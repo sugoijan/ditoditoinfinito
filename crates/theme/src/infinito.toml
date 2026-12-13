@@ -58,6 +58,11 @@ numbers_weight = 800
 # group of notes some choice changes, quiet where this tile keeps the
 # group as it was, in the accent where its choice simplified it.
 "Chooser.Kept" = "#c9c2bb8c"
+# The credits' roll's mark round an entry's words while it is focused or
+# under the mouse (round CR1b, the maintainer's note of 2026-12-13: the
+# roll's lines are no buttons, so no outline and never the column's
+# width): a quiet light wash, legible over the rain and the band.
+"Credits.Mark" = "#f2eee91f"
 "Chooser.Simplified" = "#ff6ea0"
 # A CPU's level as five stars (`ddi_ui::stars`): levels 1 to 5 silver
 # from the left over empty outlines, 6 to 10 gold over silver. The
@@ -322,6 +327,18 @@ numbers_weight = 800
 "Credits.Idle" = 3.0
 "Credits.Ramp" = 0.5
 "Credits.Band" = 0.6
+# Round CR1b: how long the roll brakes to its stop on the thank-you line
+# from full speed (seconds), and its mark's room round the words (virtual
+# pixels across and down) and its corners.
+"Credits.EndEase" = 1.5
+"Credits.MarkPadX" = 10
+"Credits.MarkPadY" = 3
+"Credits.MarkRadius" = 6
+# How far the mouse moves (virtual pixels) within how long (seconds)
+# before it counts as a person's doing (`Cx::activity`, round CR1b): the
+# credits' roll stops for it, never for a mouse nudged or resting.
+"Pointer.Activity" = 6
+"Pointer.ActivityTime" = 0.3
 # Lists moving fast blur their rows along them: by this share of a 60th
 # of a second's travel past this speed (virtual pixels a second); none
 # slower, none at rest or under reduced motion.

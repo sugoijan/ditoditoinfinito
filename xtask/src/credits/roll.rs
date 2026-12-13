@@ -566,6 +566,7 @@ pub(super) fn roll(s: &Sources, people: &People, tools: &Tools) -> Result<Roll> 
             .collect();
         roll.songs.push(ddi_library::credits::SongLine {
             song: i,
+            title: song.title.clone(),
             licenses: license_names(song.parts.iter().map(|p| &p.spdx)),
             adapted: !song.modifications.is_empty(),
             parts,

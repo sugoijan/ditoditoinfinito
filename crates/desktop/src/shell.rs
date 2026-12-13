@@ -3415,33 +3415,71 @@ fn types_text(down: bool, was_typing: bool, typing: bool, preedit: bool, m: Modi
     down && was_typing && typing && !preedit && !m.command()
 }
 
-/// The credits' roll: the generated credits when they are there (`xtask
-/// gen-credits`: the desktop's, with its own Rust libraries), found
-/// beside the assets as the bundled songs' index is (not from the
-/// working folder): the repository's `target/credits/` from its
+/// The desktop build's credits' roll, compiled in (`credits/roll-desktop.json`,
+/// written by `xtask gen-credits`, round CR1b).
+pub(crate) fn credits_roll() -> ddi_library::credits::CompiledRoll {
+    theme_screens::credits::compiled(include_str!("../../../credits/roll-desktop.json"))
+}
+
+/// The credits' details (notices, licence texts, the crates), read at
+/// run time beside the assets as the bundled songs' index is (not from
+/// the working folder): the repository's `target/credits/` from its
 /// `assets/` or from the assets a build staged in `target/<profile>/`
-/// (a `cargo run`, a test), else a package's `assets/credits/`; else
-/// the sample. A song's Go to the song opens song select on it where
-/// the library is there (`songs`), as the play history's does.
+/// (a `cargo run`, a test), else a package's `assets/credits/`. Taken
+/// by the screen only with its roll's key; where they are absent,
+/// unreadable or another build's, one warning a run says how to make
+/// them.
+pub(crate) fn credits_details() -> Result<theme_screens::credits::Credits, String> {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    let assets = crate::images::assets();
+    let key = credits_roll().key;
+    // The first of them that is this build's; else why none is.
+    let mut read = Err("absent".to_string());
+    for p in [
+        assets.join("../target/credits/credits-desktop.json"),
+        assets.join("../../credits/credits-desktop.json"),
+        assets.join("credits/credits-desktop.json"),
+    ] {
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        match theme_screens::credits::parse(&text) {
+            Ok(c) if c.roll_key == key => {
+                read = Ok(c);
+                break;
+            }
+            Ok(_) => read = Err("another build's".to_string()),
+            Err(e) => read = Err(format!("unreadable: {e}")),
+        }
+    }
+    if let Err(why) = &read {
+        WARNED.call_once(|| {
+            ddi_log::warn!(
+                target: "ddi::credits",
+                why = %why,
+                "the credits' details are not this build's: run `cargo run -p xtask -- gen-credits`"
+            );
+        });
+    }
+    read
+}
+
+/// The credits' roll over its details ([`credits_details`]). A song's
+/// Go to the song opens song select on it where the library is there
+/// (`songs`), as the play history's does.
 pub(crate) fn credits_screen(
     env: &ThemeEnv,
     songs: Option<Rc<crate::songs::Songs>>,
     sound: Option<SharedPlayer>,
 ) -> theme_screens::credits_roll::CreditsRoll {
-    let assets = crate::images::assets();
-    let credits = [
-        assets.join("../target/credits/credits-desktop.json"),
-        assets.join("../../credits/credits-desktop.json"),
-        assets.join("credits/credits-desktop.json"),
-    ]
-    .iter()
-    .find_map(|p| std::fs::read_to_string(p).ok())
-    .and_then(|t| theme_screens::credits::parse(&t).ok())
-    .unwrap_or_else(theme_screens::credits::sample);
+    let feed: theme_screens::credits_roll::CreditsFeed =
+        Rc::new(std::cell::RefCell::new(Some(credits_details())));
     let e = env.clone();
-    theme_screens::credits_roll::CreditsRoll::with(
+    let again = feed.clone();
+    theme_screens::credits_roll::CreditsRoll::new(
         env.clone(),
-        credits,
+        credits_roll(),
+        feed,
         Rc::new(move |call, cx| {
             use theme_screens::credits_roll::CreditsCall;
             match call {
@@ -3452,6 +3490,7 @@ pub(crate) fn credits_screen(
                         cx.replace(crate::songs::screen(&e, songs, sound.clone()));
                     }
                 }
+                CreditsCall::FetchDetails => *again.borrow_mut() = Some(credits_details()),
             }
         }),
     )

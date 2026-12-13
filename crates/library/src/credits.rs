@@ -198,7 +198,7 @@ pub struct FontCredit {
 /// The video decoder: FFmpeg and what is linked with it, the web's module
 /// (`video/build.sh`) or the desktop's helper (`video/build-native.sh`),
 /// each build's file its own's (components, notices).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct VideoCredit {
     pub name: String,
     pub version: String,
@@ -274,6 +274,18 @@ pub struct Roll {
     pub game_notice: String,
 }
 
+/// One build's roll as the game compiles it in (`credits/roll-web.json`,
+/// `credits/roll-desktop.json`, written by `xtask gen-credits`, round
+/// CR1b): its lines never come from a file read at run time. `key` is
+/// a hash of the roll's own JSON, which the build's details file
+/// (`credits.json`, `credits-desktop.json`) carries too as `roll_key`:
+/// details are shown only where the keys match.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CompiledRoll {
+    pub key: String,
+    pub roll: Roll,
+}
+
 /// A person of "Made by" (`credits/people.toml`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PersonCredit {
@@ -316,6 +328,9 @@ pub struct WorkCredit {
 pub struct SongLine {
     /// The song (an index into `songs`).
     pub song: usize,
+    /// Its title, as the roll shows it (data).
+    #[serde(default)]
+    pub title: String,
     /// Its parts' licences by name, each once, in their order.
     pub licenses: Vec<String>,
     /// Whether its record lists a change: "adapted".

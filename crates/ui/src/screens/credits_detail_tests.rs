@@ -214,3 +214,118 @@ fn a_charts_part_names_each_chart_in_song_selects_words() {
     // An uncredited chart is left out.
     assert_eq!(f.muted.len(), 1, "{:?}", f.muted);
 }
+
+/// The active outline (its line and gap round the focused item) lies
+/// inside the column's clip for every item of every level of every
+/// pop-up, the first one included (round CR1b: the maintainer saw it cut
+/// at the first item).
+#[test]
+fn the_active_outline_lies_inside_the_clip_at_every_level() {
+    use std::rc::Rc;
+    for (what, c, p) in all_credits() {
+        let mut env = crate::screens::test_kit::env();
+        env.platform = p;
+        let out = env.metric("Active.Width", 3.0) + env.metric("Active.Gap", 3.0);
+        let source: super::CreditsSource = Rc::new(std::cell::RefCell::new(Rc::new(c.clone())));
+        for key in every_key(&c, p) {
+            let n = level(&c, &key, p).unwrap();
+            let mut d = super::CreditDialog {
+                env: env.clone(),
+                credits: Rc::new(c.clone()),
+                source: source.clone(),
+                shell: Rc::new(|_, _| {}),
+                levels: Vec::new(),
+                shared: Rc::default(),
+                screen: crate::screens::DESIGN,
+                scale: 1.0,
+                slide: None,
+            };
+            assert!(d.push(&key), "{what}: {key}");
+            let [x, y, w, h] = d.column_place();
+            let clip = [x - 8.0, y, x + w + 8.0, y + h];
+            let items = d.levels.last().map_or(0, |l| l.column.items());
+            let shared = d.levels();
+            let mut harness = crate::screens::test_kit::harness();
+            // Over a screen, as the roll opens it.
+            harness.push(crate::screens::sample::credits_page(&env, &c));
+            harness.run(0.3);
+            assert!(harness.ui.push_dialog(d));
+            harness.run(0.3);
+            // From the first item as it opens (or as the keys reach it,
+            // a long text scrolled first) to the last, each item's
+            // outline checked as it is focused.
+            let mut seen = Vec::new();
+            for _ in 0..400 {
+                let focused = harness.ui.focused().map(str::to_owned);
+                assert_eq!(
+                    focused.as_deref(),
+                    Some("Column"),
+                    "{what}: {key}: {seen:?}"
+                );
+                if let Some(i) = shared.borrow().focus
+                    && seen.last() != Some(&i)
+                {
+                    let b = harness
+                        .ui
+                        .bounds(&format!("Item{i}"))
+                        .unwrap_or_else(|| panic!("{what}: {key}: Item{i}"));
+                    let o = [b[0] - out, b[1] - out, b[2] + out, b[3] + out];
+                    assert!(
+                        o[0] >= clip[0] - 0.01
+                            && o[1] >= clip[1] - 0.01
+                            && o[2] <= clip[2] + 0.01
+                            && o[3] <= clip[3] + 0.01,
+                        "{what}: {key}: Item{i}'s outline {o:?} outside {clip:?} ({:?})",
+                        n.title
+                    );
+                    seen.push(i);
+                }
+                if seen.len() == items {
+                    break;
+                }
+                harness.key("ArrowDown", "ArrowDown");
+                harness.run(0.05);
+            }
+            assert_eq!(seen, (0..items).collect::<Vec<_>>(), "{what}: {key}");
+        }
+    }
+}
+
+/// The libraries' pop-up shows its list first: a line about them, then
+/// where the MPL-2.0 libraries' source is as a row of its own (the
+/// statement and its links a level further), then the standard library
+/// and the crates (round CR1b).
+#[test]
+fn the_libraries_list_comes_first_and_the_mpl_statement_a_row_away() {
+    let mut checked = 0;
+    for (what, c, p) in all_credits() {
+        let Some(mpl) = every_key(&c, p).into_iter().find(|k| k.ends_with("/mpl")) else {
+            continue;
+        };
+        let parent = mpl.trim_end_matches("/mpl");
+        let n = level(&c, parent, p).unwrap();
+        assert!(matches!(n.blocks[0], Block::Text(_)), "{what}");
+        let rows = rows_of(&n.blocks);
+        assert_eq!(rows[0], mpl, "{what}");
+        assert!(
+            rows[1].ends_with("/std") || rows[1].contains("/crate:"),
+            "{what}"
+        );
+        // No link to a crate's source before the rows.
+        assert!(
+            !n.blocks.iter().any(|b| matches!(b, Block::Link { .. })),
+            "{what}"
+        );
+        let s = level(&c, &mpl, p).unwrap();
+        assert!(
+            s.title.ends_with("Source of the MPL-2.0 libraries"),
+            "{what}"
+        );
+        assert!(
+            s.blocks.iter().any(|b| matches!(b, Block::Link { .. })),
+            "{what}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0, "no credits with MPL-2.0 libraries");
+}

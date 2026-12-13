@@ -22,7 +22,7 @@ pub use ddi_library::credits::{
 
 use super::page::{Block, PageDoc, PageTitle};
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct Credits {
     pub songs: Vec<SongCredit>,
     #[serde(default)]
@@ -44,6 +44,69 @@ pub struct Credits {
     /// generator.
     #[serde(default)]
     pub roll: Roll,
+    /// The key of the roll these details belong to
+    /// ([`ddi_library::credits::CompiledRoll`]): the screen takes them
+    /// only with its own compiled-in roll's (round CR1b).
+    #[serde(default)]
+    pub roll_key: String,
+    /// Whether the details are here: a file read is; the compiled-in
+    /// roll alone ([`Credits::without_details`]) is not.
+    #[serde(skip)]
+    pub details: Details,
+}
+
+/// Whether the credits' details (notices, licence texts, crate lists)
+/// came with the compiled-in roll (`docs/plans/credits.md`, round CR1b).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Details {
+    /// Read, with the roll's own key.
+    #[default]
+    Here,
+    /// Being read (the web's fetch).
+    Loading,
+    /// Not there, unreadable or another roll's.
+    Absent,
+}
+
+impl Details {
+    pub fn name(self) -> &'static str {
+        match self {
+            Details::Here => "here",
+            Details::Loading => "loading",
+            Details::Absent => "absent",
+        }
+    }
+}
+
+impl Credits {
+    /// The compiled-in roll with no details (yet).
+    pub fn without_details(roll: Roll, details: Details) -> Credits {
+        Credits {
+            roll,
+            details,
+            ..Credits::default()
+        }
+    }
+
+    /// `read` (the build's details file) over the compiled-in `roll`:
+    /// its details where its key is `key`, else the roll alone, absent.
+    pub fn over(roll: Roll, key: &str, read: Result<Credits, String>) -> Credits {
+        match read {
+            Ok(c) if c.roll_key == key && !key.is_empty() => Credits {
+                roll,
+                details: Details::Here,
+                ..c
+            },
+            _ => Credits::without_details(roll, Details::Absent),
+        }
+    }
+}
+
+/// A build's compiled-in roll from its file's text (`credits/roll-web.json`,
+/// `credits/roll-desktop.json`, which each shell `include_str!`s).
+pub fn compiled(json: &str) -> ddi_library::credits::CompiledRoll {
+    // Checked by the generator and the tests: never unreadable.
+    serde_json::from_str(json).unwrap_or_default()
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

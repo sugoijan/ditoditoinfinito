@@ -1,20 +1,30 @@
 //! The credits as a roll (`docs/plans/credits.md`, section 5, stages 2
 //! and 3, round CR1, 2026-12-12; the maintainer's choices of 2026-12-11
-//! and 2026-12-12): the generator's lines (`credits.json`'s
-//! [`Roll`](ddi_library::credits::Roll)) over the start menu's rain on a
-//! soft band, rolling up by themselves after a while with no input, with
-//! the header, the footer, the scrollbar and the pointer hidden while it
-//! rolls; any input stops it and brings them back. Each entry opens a
-//! pop-up of its details over the paused roll ([`CreditDialog`]).
+//! and 2026-12-12; round CR1b, 2026-12-13): the generator's lines (a
+//! [`Roll`](ddi_library::credits::Roll) compiled into the game, each
+//! build its own, [`super::credits::compiled`]) over the start menu's
+//! rain on a soft band, rolling up by themselves from the screen's first
+//! frame, the header, the footer, the scrollbar and the pointer hidden
+//! while nobody does anything; input stops it and brings them back, and
+//! `Credits.Idle` seconds without any it rolls on and they go again.
+//! It begins with the game's title exactly where the start menu draws
+//! it ([`super::start::title_place`]), the rest coming up from the
+//! screen's bottom. Each entry opens a pop-up of its details over the
+//! paused roll ([`CreditDialog`]), read at run time and taken only with
+//! the roll's own key ([`Credits::over`]).
 //!
 //! **States** (5.3): Rolling (moving, the bars hidden), Paused (stopped by
 //! input, the bars shown, rolling again after `Credits.Idle` seconds with
-//! no input), Held (a pop-up open: nothing moves), Ended (the thank-you
-//! line at the screen's middle: the bars stay) and Still (reduced
-//! motion: it never moves by itself and the bars never hide). Where it
-//! is is a function of the clock and the input: while rolling it moves
-//! by `Credits.Speed` times the time since it began rolling, eased in
-//! over `Credits.Ramp`; otherwise only by hand.
+//! no input), Held (a pop-up open: nothing moves), Ended (eased to its
+//! stop with the thank-you line at the screen's middle, over
+//! `Credits.EndEase` seconds; the bars come only with input and go again
+//! after the idle time) and Still (reduced motion: it never moves by
+//! itself and the bars never hide). Where it is is a function of the
+//! clock and the input: while rolling it moves by `Credits.Speed` times
+//! the time since it began rolling, eased in over `Credits.Ramp`;
+//! otherwise only by hand. What counts as input is a person's doing
+//! ([`Cx::activity`]): a press, a wheel, a key, or the mouse moved past
+//! `Pointer.Activity`; never the press that opened the screen.
 //!
 //! **Input** (5.4): Up and Down step from entry to entry (the first press
 //! focuses the entry nearest the middle and does nothing else), Page Up,
@@ -29,9 +39,10 @@ use ddi_actor::{Actor, Kind};
 use ddi_engine::MenuInput as HintAction;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm};
+use ddi_library::credits::Roll;
 use serde::Serialize;
 
-use super::credits::Credits;
+use super::credits::{Credits, Details};
 use super::credits_detail::{self, CreditDialog};
 use super::dialog::wrap_lines;
 use super::{Edge, Env, footer, frame, ground, header, left, right};
@@ -44,10 +55,14 @@ use crate::nav::{Focusable, MenuAction};
 use crate::screen::{Cx, Handled, Input, Screen};
 use crate::widgets::scrollbar::Scrollbar;
 
-/// Where the shell puts the credits once read (or why they could not
-/// be); the screen takes them on its next frame, or on
-/// [`super::page::PAGE_CHANGED`].
+/// Where the shell puts the credits' details once read (or why they
+/// could not be); the screen takes them on its next frame, or on
+/// [`super::page::PAGE_CHANGED`], where their key is its roll's.
 pub type CreditsFeed = Rc<RefCell<Option<Result<Credits, String>>>>;
+
+/// The credits the roll and its pop-up show now: the roll, and its
+/// details where they came ([`Details`]).
+pub type CreditsSource = Rc<RefCell<Rc<Credits>>>;
 
 /// What the screen asks of its shell.
 #[derive(Clone, Debug, PartialEq)]
@@ -61,6 +76,10 @@ pub enum CreditsCall {
         chart: usize,
         style: String,
     },
+    /// The details are absent and a pop-up opened: read them again into
+    /// the feed (the web fetches `credits.json` once more; desktop reads
+    /// its file).
+    FetchDetails,
 }
 
 pub type CreditsShell = Rc<dyn Fn(CreditsCall, &mut Cx)>;
@@ -128,8 +147,10 @@ struct Line {
 /// the web's `__DDI_DEBUG.ui.theme.credits`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct CreditsView {
-    /// `rolling`, `paused`, `held`, `ended` or `still`; `loading`.
+    /// `rolling`, `paused`, `held`, `ended` or `still`.
     pub state: String,
+    /// The details: `here`, `loading` or `absent` ([`Details`]).
+    pub details: String,
     pub scroll: f32,
     /// Where it stops: the thank-you line at the screen's middle.
     pub end: f32,
@@ -165,11 +186,22 @@ pub struct CreditsRoll {
     rain: super::MenuRain,
     feed: CreditsFeed,
     shell: CreditsShell,
-    credits: Option<Rc<Credits>>,
-    error: Option<String>,
+    /// The compiled-in roll's key.
+    key: String,
+    credits: Rc<Credits>,
+    /// Shared with the pop-up, which follows details coming in.
+    source: CreditsSource,
     screen: [f32; 2],
     zoom: f32,
     compact: bool,
+    /// The start menu's layout size and zoom, which the rain is drawn
+    /// at, so it goes on exactly as it was there.
+    rain_fit: ([f32; 2], f32),
+    /// Where the title is at the roll's top: its middle's height and its
+    /// size, in the screen's units (the start menu's place).
+    title: (f32, [f32; 2]),
+    /// Each entry's mark: its words' left and right.
+    marks: Vec<[f32; 2]>,
     lines: Vec<Line>,
     entries: Vec<Entry>,
     /// Each entry's span in the roll: its top and bottom.
@@ -182,9 +214,14 @@ pub struct CreditsRoll {
     /// Rolling since (the clock's time), and from where.
     rolling: Option<(f64, f32)>,
     bars_hidden: bool,
-    /// Input counted as the last until this time (a pop-up's closing,
-    /// the screen's opening).
+    /// Input counted as the last until this time (a pop-up's closing).
     quiet_from: f64,
+    /// When the screen opened: a person's doing before it (the press
+    /// that opened it) is not counted.
+    opened: Option<f64>,
+    /// When it should look again by itself (to roll on, or to hide the
+    /// bars at the end).
+    wake: Option<f64>,
     /// A touch went down while it rolled: its tap only stops it.
     swallow_tap: bool,
     /// Dragging the scrollbar's thumb: where it was grabbed.
@@ -196,18 +233,30 @@ pub struct CreditsRoll {
 }
 
 impl CreditsRoll {
-    pub fn new(env: Env, feed: CreditsFeed, shell: CreditsShell) -> CreditsRoll {
+    /// The build's compiled-in roll, its details still to come through
+    /// `feed` (the web's fetch).
+    pub fn new(
+        env: Env,
+        compiled: ddi_library::credits::CompiledRoll,
+        feed: CreditsFeed,
+        shell: CreditsShell,
+    ) -> CreditsRoll {
+        let credits = Rc::new(Credits::without_details(compiled.roll, Details::Loading));
         CreditsRoll {
             env,
             live: Default::default(),
             rain: Default::default(),
             feed,
             shell,
-            credits: None,
-            error: None,
+            key: compiled.key,
+            source: Rc::new(RefCell::new(credits.clone())),
+            credits,
             screen: super::DESIGN,
             zoom: 1.0,
             compact: false,
+            rain_fit: (super::DESIGN, 1.0),
+            title: (0.0, [0.0; 2]),
+            marks: Vec::new(),
             lines: Vec::new(),
             entries: Vec::new(),
             spans: Vec::new(),
@@ -218,6 +267,8 @@ impl CreditsRoll {
             rolling: None,
             bars_hidden: false,
             quiet_from: f64::NEG_INFINITY,
+            opened: None,
+            wake: None,
             swallow_tap: false,
             grabbed: None,
             open: None,
@@ -226,29 +277,38 @@ impl CreditsRoll {
         }
     }
 
-    /// With the credits already read (desktop, tests).
-    pub fn with(env: Env, credits: Credits, shell: CreditsShell) -> CreditsRoll {
-        let feed: CreditsFeed = Rc::new(RefCell::new(Some(Ok(credits))));
-        CreditsRoll::new(env, feed, shell)
+    /// With the details already read, or why not (desktop, tests).
+    pub fn with(
+        env: Env,
+        compiled: ddi_library::credits::CompiledRoll,
+        details: Result<Credits, String>,
+        shell: CreditsShell,
+    ) -> CreditsRoll {
+        let feed: CreditsFeed = Rc::new(RefCell::new(Some(details)));
+        let mut roll = CreditsRoll::new(env, compiled, feed, shell);
+        roll.take_feed();
+        roll
     }
 
+    /// The details from the feed, where it has them: taken where their
+    /// key is the roll's, else absent.
     fn take_feed(&mut self) -> bool {
         let Some(r) = self.feed.borrow_mut().take() else {
             return false;
         };
-        match r {
-            Ok(c) => {
-                self.credits = Some(Rc::new(c));
-                self.error = None;
-            }
-            Err(e) => self.error = Some(e),
-        }
+        let roll = self.credits.roll.clone();
+        self.credits = Rc::new(Credits::over(roll, &self.key, r));
+        *self.source.borrow_mut() = self.credits.clone();
         true
     }
 
-    fn place(&mut self, vp: ddi_actor::screen::VirtualScreen) -> bool {
+    fn place(&mut self, viewport: &ddi_actor::screen::Viewport) -> bool {
         let before = (self.screen, self.zoom);
+        let vp = viewport.screen;
+        self.rain_fit = super::narrow_fit(&self.env, vp);
+        let ([_, ty], size) = super::start::title_place(&self.env, viewport);
         let (screen, zoom, compact) = super::compact_fit(&self.env, vp);
+        self.title = (ty / zoom, [size[0] / zoom, size[1] / zoom]);
         self.screen = screen;
         self.zoom = zoom;
         self.compact = compact;
@@ -269,35 +329,22 @@ impl CreditsRoll {
 
     /// The lines from the credits, laid out at the column's width.
     fn lay_out(&mut self) {
+        let (title_y, [_, title_h]) = self.title;
         let mut b = Builder {
             lines: Vec::new(),
             entries: Vec::new(),
-            y: self.top(),
+            // The title's line: its middle where the start menu has it.
+            y: title_y - title_h / 2.0 - 12.0,
             width: self.column[1],
             compact: self.compact,
-            title_h: self
-                .env
-                .metric("TitleMenu.TitleHeight", 48.0)
-                .min(self.screen[1] / 4.0),
+            title_h,
+            first_at: self.screen[1],
         };
-        match &self.credits {
-            Some(c) => lines(&mut b, c),
-            None => {
-                b.push(Style::Title, String::new(), None);
-                let text: String = match &self.error {
-                    None => pm::credits_loading().into(),
-                    Some(e) => pm::credits_unreadable(super::errors::error_text(e)).into(),
-                };
-                b.gap(24.0);
-                b.wrapped(Style::Quiet, &text, None);
-            }
-        }
+        lines(&mut b, &self.credits.roll);
         // The thank-you line half a screen below the last, which the roll
         // stops on at the screen's middle.
-        if self.credits.is_some() {
-            b.gap(self.screen[1] / 2.0);
-            b.push(Style::Thanks, pm::credits_roll_thanks().into(), None);
-        }
+        b.gap(self.screen[1] / 2.0);
+        b.push(Style::Thanks, pm::credits_roll_thanks().into(), None);
         self.lines = b.lines;
         self.entries = b.entries;
         self.spans = (0..self.entries.len())
@@ -310,15 +357,53 @@ impl CreditsRoll {
                 span
             })
             .collect();
+        self.marks = (0..self.entries.len())
+            .map(|e| {
+                let mut m = [f32::MAX, f32::MIN];
+                for l in self.lines.iter().filter(|l| l.entry == Some(e)) {
+                    let [a, b] = self.words(l);
+                    m = [m[0].min(a), m[1].max(b)];
+                }
+                m
+            })
+            .collect();
         let last = self.lines.last().map_or(0.0, |l| l.y + l.h / 2.0);
-        self.end = if self.credits.is_some() {
-            (last - self.screen[1] / 2.0).max(0.0)
-        } else {
-            0.0
-        };
+        self.end = (last - self.screen[1] / 2.0).max(0.0);
         self.scroll = self.scroll.clamp(0.0, self.end);
         if self.focus.is_some_and(|f| f >= self.entries.len()) {
             self.focus = None;
+        }
+    }
+
+    /// The text size, weight and color a line's style draws in.
+    fn font(style: Style) -> (f32, u16, &'static str) {
+        match style {
+            Style::Heading => (22.0, 700, "Text"),
+            Style::Subheading => (15.0, 700, "Muted"),
+            Style::SongTitle | Style::Thanks => (17.0, 700, "Text"),
+            Style::Quiet => (12.0, 400, "Muted"),
+            _ => (15.0, 400, "Text"),
+        }
+    }
+
+    /// Where a line's words are across the screen: their left and right.
+    fn words(&self, l: &Line) -> [f32; 2] {
+        let [cx0, cw] = self.column;
+        let mid = self.screen[0] / 2.0;
+        match l.style {
+            Style::Labeled if !self.compact => {
+                let label_w = 180.0_f32.min(cw * 0.3);
+                let left = if l.label.is_empty() {
+                    cx0 + label_w
+                } else {
+                    cx0 + label_w - 16.0 - look::mono_width(&l.label, 13.0)
+                };
+                [left, cx0 + label_w + look::mono_width(&l.text, 15.0)]
+            }
+            style => {
+                let half = look::mono_width(&l.text, Self::font(style).0) / 2.0;
+                [mid - half, mid + half]
+            }
         }
     }
 
@@ -326,8 +411,15 @@ impl CreditsRoll {
         let env = self.env.clone();
         let [w, h] = self.screen;
         let mut children = vec![ground(&env, self.screen)];
-        if let Some(rain) = self.rain.actor(&env, cx, self.screen) {
-            children.push(rain);
+        // The rain as the start menu draws it, at its size and zoom.
+        let (rain_size, rain_zoom) = self.rain_fit;
+        if let Some(rain) = self.rain.actor(&env, cx, rain_size) {
+            let mut f = frame("Rain", vec![rain]);
+            let z = rain_zoom / self.zoom;
+            if z != 1.0 {
+                call(&mut f, "zoom", &[z]);
+            }
+            children.push(f);
         }
         // The band under the column, the rain beside it.
         let band_w = self.column[1] + if self.compact { 24.0 } else { 96.0 };
@@ -344,6 +436,14 @@ impl CreditsRoll {
         children.push(self.roll_actor(cx));
         children.push(self.bar_actor());
         if self.compact {
+            // A shade behind the Back button and the title, so that the
+            // roll's lines passing under them never show through them;
+            // it comes and goes with them (the header's place in
+            // `BARS`).
+            let mut shade = quad("Header", [w + 64.0, 176.0], env.color("Ground"));
+            call(&mut shade, "softedge", &[32.0]);
+            call(&mut shade, "xy", &[w / 2.0, 16.0]);
+            children.push(shade);
             children.push(super::back_button(&env, [40.0, 40.0], [32.0, 28.0]));
             children.push(left(
                 env.text(
@@ -386,15 +486,43 @@ impl CreditsRoll {
                 ("Back", Edge::HeaderBar),
                 ("Title", Edge::HeaderBar),
                 ("Footer", Edge::FooterBar),
+                // The band fades in under the roll; the rain and the
+                // ground stay as the start menu left them.
+                ("Band", Edge::None),
                 ("Roll", Edge::Right),
-                ("Roll.Bar", Edge::Right),
             ],
         );
+        // The roll is there from the first frame (its title where the
+        // start menu's was): only its leaving slides.
+        if let Some(roll) = root.children_mut().iter_mut().find(|c| c.name == "Roll") {
+            roll.remove_command("On");
+        }
         self.bar_commands(&mut root);
+        if self.bars_hidden {
+            self.bars_gone(&mut root);
+        }
         if self.zoom != 1.0 {
             call(&mut root, "zoom", &[self.zoom]);
         }
         root
+    }
+
+    /// The bars hidden at once, as built (the screen's first frame, a
+    /// layout made again while they are away): they come in only with
+    /// [`Self::show_bars`], never with the screen's entrance.
+    fn bars_gone(&self, root: &mut Actor) {
+        use crate::ui::{BARS_ON, BARS_STAY};
+        for (name, _) in BARS {
+            let Some(part) = root.children_mut().iter_mut().find(|c| c.name == name) else {
+                continue;
+            };
+            if part.has_command(BARS_ON) {
+                look::command_of(part, BARS_ON, "finishtweening");
+                look::command_of(part, BARS_STAY, "finishtweening");
+            }
+            crate::widgets::play(part, "Bars.Gone");
+            part.finish_tweening();
+        }
     }
 
     /// The bars' own commands to hide and come back while the screen
@@ -413,6 +541,11 @@ impl CreditsRoll {
                 part,
                 "Bars.Hide",
                 &format!("finishtweening;accelerate,{t_out};diffusealpha,0;addy,{d}"),
+            );
+            look::command_of(
+                part,
+                "Bars.Gone",
+                &format!("finishtweening;diffusealpha,0;addy,{d}"),
             );
             look::command_of(
                 part,
@@ -455,18 +588,16 @@ impl CreditsRoll {
             let name = format!("Line{i}");
             match l.style {
                 Style::Title => {
-                    if self.credits.is_none() && l.text.is_empty() {
-                        // While loading, the title alone.
-                    }
-                    let tw = env.metric("TitleMenu.TitleWidth", 520.0).min(w - 32.0);
-                    let spec = Spec::new([tw, l.h - 24.0], ddi_l10n::msg::common::game_name());
+                    // The start menu's title, at its size.
+                    let [tw, th] = self.title.1;
+                    let spec = Spec::new([tw, th], ddi_l10n::msg::common::game_name());
                     let mut title = env
                         .look
                         .component("TitleMenu.Title", &spec)
                         .unwrap_or_else(|| env.text(&name, &spec.text, 30.0, 700, "Text"));
                     title.name = "RollTitle".into();
                     if let Some(source) = env.look.image("TitleMenu.Title") {
-                        let texture = cx.texture(source, tw.max(l.h));
+                        let texture = cx.texture(source, tw.max(th));
                         super::sprites_mut(&mut title, &mut |s| s.texture = texture);
                     }
                     call(&mut title, "xy", &[mid, y]);
@@ -487,35 +618,37 @@ impl CreditsRoll {
                     ));
                 }
                 style => {
-                    let (size, weight, color) = match style {
-                        Style::Heading => (22.0, 700, "Text"),
-                        Style::Subheading => (15.0, 700, "Muted"),
-                        Style::SongTitle | Style::Thanks => (17.0, 700, "Text"),
-                        Style::Quiet => (12.0, 400, "Muted"),
-                        _ => (15.0, 400, "Text"),
-                    };
+                    let (size, weight, color) = Self::font(style);
                     let mut t = env.text(&name, &l.text, size, weight, color);
                     call(&mut t, "xy", &[mid, y]);
                     c.push(t);
                 }
             }
         }
-        // Each entry's area: lit under its text when focused, a hit area
-        // over it.
+        // Each entry's area, round its own words: the quiet mark under
+        // them when focused or under the mouse (the same), a hit area
+        // over them. Never the column's width, never an outline: the
+        // roll's lines are not buttons (round CR1b).
+        let pad = [
+            env.metric("Credits.MarkPadX", 10.0),
+            env.metric("Credits.MarkPadY", 3.0),
+        ];
+        let radius = env.metric("Credits.MarkRadius", 6.0);
         for (e, [top, bottom]) in self.spans.iter().enumerate() {
             if *bottom < from || *top > to {
                 continue;
             }
-            let size = [cw + 16.0, bottom - top + 6.0];
-            let at = [cx0 + cw / 2.0, (top + bottom) / 2.0];
+            let [left, right] = self.marks[e];
+            let size = [right - left + 2.0 * pad[0], bottom - top + 2.0 * pad[1]];
+            let at = [(left + right) / 2.0, (top + bottom) / 2.0];
             if self.focus == Some(e) {
-                let mut lit = quad("", size, env.color("Selected"));
-                call(&mut lit, "cornerradius", &[6.0]);
+                let mut lit = quad("Credits.Mark", size, env.color("Credits.Mark"));
+                call(&mut lit, "cornerradius", &[radius]);
                 call(&mut lit, "xy", &at);
                 c.insert(0, lit);
             }
             let mut hit = quad(&format!("Entry{e}"), size, [0.0, 0.0, 0.0, 0.004]);
-            call(&mut hit, "cornerradius", &[6.0]);
+            call(&mut hit, "cornerradius", &[radius]);
             call(&mut hit, "xy", &at);
             c.push(hit);
         }
@@ -526,20 +659,16 @@ impl CreditsRoll {
         clip
     }
 
-    /// The scrollbar's track: beside the column, between the bars.
+    /// The scrollbar's track: at the screen's right edge, between the
+    /// bars (round CR1b: never beside the column).
     fn bar_track(&self) -> [f32; 3] {
-        let [cx0, cw] = self.column;
         let top = self.top();
         let bottom = if self.compact {
             12.0
         } else {
             self.env.metric("Footer.Height", 40.0) + 12.0
         };
-        let x = if self.compact {
-            self.screen[0] - 8.0
-        } else {
-            cx0 + cw + 40.0
-        };
+        let x = self.screen[0] - BAR - if self.compact { 2.0 } else { 8.0 };
         [x, top, self.screen[1] - top - bottom]
     }
 
@@ -636,15 +765,25 @@ impl CreditsRoll {
     }
 
     fn open(&mut self, e: usize, root: &mut Actor, cx: &mut Cx) {
-        let Some(credits) = self.credits.clone() else {
-            return;
-        };
         let Some(entry) = self.entries.get(e).cloned() else {
             return;
         };
         self.focus = Some(e);
         self.draw(root, cx);
-        let dialog = CreditDialog::new(self.env.clone(), credits, &entry, self.shell.clone());
+        if self.credits.details == Details::Absent {
+            // Asked again (the web's fetch once more): the pop-up says
+            // they are loading, then shows them or says they are absent.
+            let roll = self.credits.roll.clone();
+            self.credits = Rc::new(Credits::without_details(roll, Details::Loading));
+            *self.source.borrow_mut() = self.credits.clone();
+            (self.shell)(CreditsCall::FetchDetails, cx);
+        }
+        let dialog = CreditDialog::new(
+            self.env.clone(),
+            self.source.clone(),
+            &entry,
+            self.shell.clone(),
+        );
         self.open = Some(dialog.levels());
         self.held = true;
         cx.overlay(dialog, true);
@@ -656,14 +795,22 @@ impl CreditsRoll {
         self.show_bars(root, true);
     }
 
+    /// When a person last did something on this screen
+    /// ([`Cx::activity`]), never before it opened.
+    fn last_doing(&self, cx: &Cx) -> f64 {
+        let a = cx.activity();
+        match self.opened {
+            Some(o) if a > o => a,
+            _ => f64::NEG_INFINITY,
+        }
+    }
+
     fn leave(&self, cx: &mut Cx) {
         (self.shell)(CreditsCall::Leave, cx);
     }
 
     fn state_name(&self, cx: &Cx) -> &'static str {
-        if self.credits.is_none() {
-            "loading"
-        } else if self.env.reduced() {
+        if self.env.reduced() {
             "still"
         } else if cx.dialog_over() || self.held {
             "held"
@@ -691,6 +838,7 @@ impl CreditsRoll {
         };
         let view = CreditsView {
             state: self.state_name(cx).into(),
+            details: self.credits.details.name().into(),
             scroll: self.scroll,
             end: self.end,
             bars: !self.bars_hidden,
@@ -736,6 +884,46 @@ impl CreditsRoll {
         };
         d as f32
     }
+
+    /// Where the roll is `t` seconds after it began rolling from `from`:
+    /// as [`Self::rolled`], then braking evenly to a stop at the end over
+    /// `Credits.EndEase` seconds from full speed (round CR1b), its speed
+    /// never jumping. Reaches the end exactly and stays.
+    fn rolled_to(&self, from: f32, t: f64) -> f32 {
+        let end = f64::from(self.end);
+        let from = f64::from(from);
+        if from >= end {
+            return self.end;
+        }
+        let speed = f64::from(self.env.metric("Credits.Speed", 40.0)).max(1e-3);
+        let ramp = f64::from(self.env.metric("Credits.Ramp", 0.5)).max(0.0);
+        let ease = f64::from(self.env.metric("Credits.EndEase", 1.5)).max(0.0);
+        // Braking from full speed takes this far.
+        let brake = speed * ease / 2.0;
+        let t = t.max(0.0);
+        let at = from + f64::from(self.rolled(t));
+        let start = (end - brake).max(from);
+        if ease <= 0.0 || at <= start {
+            return at.min(end) as f32;
+        }
+        // When it reached the brake's start, and how fast it went then.
+        let d = start - from;
+        let (t1, v) = if ramp > 0.0 && d < speed * ramp / 2.0 {
+            let t1 = (2.0 * ramp * d / speed).sqrt();
+            (t1, speed * t1 / ramp)
+        } else {
+            (d / speed + ramp / 2.0, speed)
+        };
+        let left = end - start;
+        if v <= 1e-6 || left <= 0.0 {
+            return self.end;
+        }
+        // Even braking over what is left: from `v` to 0 in `2·left/v`.
+        let stop = 2.0 * left / v;
+        let tau = (t - t1).clamp(0.0, stop);
+        let a = v / stop;
+        (start + v * tau - a * tau * tau / 2.0).min(end) as f32
+    }
 }
 
 impl Screen for CreditsRoll {
@@ -765,7 +953,10 @@ impl Screen for CreditsRoll {
 
     fn active_element(&self, focused: Option<&str>) -> Option<String> {
         match focused {
-            Some("Roll") => self.focus.map(|e| format!("Entry{e}")),
+            // No outline on the roll's entries (round CR1b): its mark
+            // (`Credits.Mark`) is drawn by the roll itself, the same for
+            // the mouse and the keys.
+            Some("Roll") => None,
             Some("Back") if !self.compact => Some("Link.Back".into()),
             f => f.map(str::to_owned),
         }
@@ -784,8 +975,7 @@ impl Screen for CreditsRoll {
     }
 
     fn wake_at(&self) -> Option<f64> {
-        (self.rolling.is_none() && !self.env.reduced() && !self.held && self.scroll < self.end)
-            .then(|| self.quiet_from + f64::from(self.env.metric("Credits.Idle", 3.0)))
+        self.wake
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -798,9 +988,14 @@ impl Screen for CreditsRoll {
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
         self.take_feed();
-        self.place(cx.viewport().screen);
+        self.place(cx.viewport());
         self.lay_out();
-        self.quiet_from = cx.time();
+        // The press that opened the screen is not counted: it rolls from
+        // its first frame, its bars away (but under reduced motion).
+        if self.opened.is_none() {
+            self.opened = Some(cx.time());
+            self.bars_hidden = !self.env.reduced();
+        }
         let root = self.tree(cx);
         self.publish(cx);
         root
@@ -811,21 +1006,16 @@ impl Screen for CreditsRoll {
             return;
         }
         let now = cx.time();
-        let mut relay = self.place(cx.viewport().screen);
-        if self.take_feed() {
-            relay = true;
-        }
-        if relay {
+        self.take_feed();
+        if self.place(cx.viewport()) {
             self.lay_out();
             let left = root.tween_time_left();
             *root = self.tree(cx);
             super::relaid(root, left, cx);
-            // Its bars as built: shown.
-            self.bars_hidden = false;
-            self.rolling = None;
         }
-        self.rain.tick(&self.env, cx, root, self.screen);
+        self.rain.tick(&self.env, cx, root, self.rain_fit.0);
         self.live.tick(root, "Wordmark", &self.env, cx);
+        self.live.tick(root, "RollTitle", &self.env, cx);
         // A pop-up open holds it; its closing counts as input.
         if cx.dialog_over() {
             self.held = true;
@@ -838,37 +1028,56 @@ impl Screen for CreditsRoll {
             self.quiet_from = now;
         }
         let idle = f64::from(self.env.metric("Credits.Idle", 3.0));
-        let quiet = now - cx.last_input().max(self.quiet_from);
-        let may_roll = self.credits.is_some()
-            && !self.env.reduced()
-            && !self.held
-            && !cx.entering()
-            && self.grabbed.is_none();
-        if may_roll && self.rolling.is_none() && quiet >= idle && self.scroll < self.end {
-            // It rolls again from where it is: the focus let go, the bars
-            // and the pointer hidden.
-            self.rolling = Some((now, self.scroll));
-            self.focus = None;
-            if matches!(cx.focused(), Some("Back" | "Link.Back")) {
-                cx.focus("Roll");
+        let last = self.last_doing(cx).max(self.quiet_from);
+        let quiet = now - last;
+        // Under the web's loader it waits: it rolls from where the
+        // loader reveals it.
+        let free = !self.env.reduced() && !self.held && self.grabbed.is_none() && !cx.holding();
+        if free && self.rolling.is_none() && quiet >= idle {
+            if self.scroll < self.end {
+                // It rolls (again) from where it is: the focus let go,
+                // the bars and the pointer hidden.
+                self.rolling = Some((now, self.scroll));
+                self.focus = None;
+                if matches!(cx.focused(), Some("Back" | "Link.Back")) {
+                    cx.focus("Roll");
+                }
+                self.show_bars(root, false);
+            } else if !self.bars_hidden {
+                // At the end, left alone again: the bars go, the roll
+                // stays.
+                self.focus = None;
+                if matches!(cx.focused(), Some("Back" | "Link.Back")) {
+                    cx.focus("Roll");
+                }
+                self.show_bars(root, false);
+                self.draw(root, cx);
             }
-            self.show_bars(root, false);
+        }
+        if quiet < idle && self.rolling.is_none() {
+            // Someone did something (the mouse moved, a pop-up closed):
+            // the bars come, wherever it stands.
+            self.show_bars(root, true);
         }
         if let Some((since, from)) = self.rolling {
-            if !may_roll || quiet < idle {
+            if !free || quiet < idle {
                 self.stop(root);
             } else {
-                let to = (from + self.rolled(now - since)).min(self.end);
+                let to = self.rolled_to(from, now - since);
                 self.scroll = to;
                 if to >= self.end {
-                    // The end: the bars come in and stay.
-                    self.stop(root);
+                    // The end, eased into: it stays, and so do the bars
+                    // away (they come with input alone).
+                    self.rolling = None;
                 }
                 self.draw(root, cx);
             }
         } else if self.env.reduced() || self.held {
             self.show_bars(root, true);
         }
+        self.wake =
+            (self.rolling.is_none() && free && (self.scroll < self.end || !self.bars_hidden))
+                .then_some(last + idle);
         self.publish(cx);
     }
 
@@ -877,15 +1086,11 @@ impl Screen for CreditsRoll {
             let left = root.tween_time_left();
             *root = self.tree(cx);
             super::relaid(root, left, cx);
-            self.bars_hidden = false;
-            self.rolling = None;
         }
-        if m.name == super::page::PAGE_CHANGED && self.take_feed() {
-            self.lay_out();
-            let left = root.tween_time_left();
-            *root = self.tree(cx);
-            super::relaid(root, left, cx);
-            self.bars_hidden = false;
+        // The details came: nothing of the roll changes (its pop-up
+        // follows them, [`CreditDialog`]).
+        if m.name == super::page::PAGE_CHANGED {
+            self.take_feed();
         }
     }
 
@@ -902,7 +1107,7 @@ impl CreditsRoll {
         // mouse as the roll moves): it stops the roll at once.
         // (A focus a key or a press moved counts; one the roll moved
         // itself does not.)
-        let real = cx.last_input() >= cx.time();
+        let real = self.last_doing(cx) >= cx.time();
         let was_rolling = self.rolling.is_some();
         if real {
             self.stop(root);
@@ -1071,6 +1276,10 @@ struct Builder {
     width: f32,
     compact: bool,
     title_h: f32,
+    /// Where the first line after the title begins at the latest: the
+    /// screen's bottom, so the roll's lines come up from below while the
+    /// title stands where the start menu had it.
+    first_at: f32,
 }
 
 impl Builder {
@@ -1206,7 +1415,7 @@ fn licenses_line(licenses: &[String], adapted: bool) -> String {
 }
 
 /// The roll's entries, in its order.
-pub fn entries(c: &Credits) -> Vec<Entry> {
+pub fn entries(r: &Roll) -> Vec<Entry> {
     let mut b = Builder {
         lines: Vec::new(),
         entries: Vec::new(),
@@ -1214,16 +1423,44 @@ pub fn entries(c: &Credits) -> Vec<Entry> {
         width: 720.0,
         compact: false,
         title_h: 48.0,
+        first_at: 0.0,
     };
-    lines(&mut b, c);
+    lines(&mut b, r);
     b.entries
 }
 
-/// The roll's lines, in its order (5.2).
-fn lines(b: &mut Builder, c: &Credits) {
-    let r = &c.roll;
+/// The roll's lines' texts in its order, each with its heading's rank
+/// (1 a heading, 2 a subheading, 0 a line): a test's view, no heading
+/// without lines under it.
+pub fn texts(r: &Roll) -> Vec<(u8, String)> {
+    let mut b = Builder {
+        lines: Vec::new(),
+        entries: Vec::new(),
+        y: 0.0,
+        width: 720.0,
+        compact: false,
+        title_h: 48.0,
+        first_at: 0.0,
+    };
+    lines(&mut b, r);
+    b.lines
+        .into_iter()
+        .filter(|l| l.style != Style::Title)
+        .map(|l| {
+            let rank = match l.style {
+                Style::Heading => 1,
+                Style::Subheading => 2,
+                _ => 0,
+            };
+            (rank, l.text)
+        })
+        .collect()
+}
+
+/// The roll's lines, in its order (5.2). A heading only over lines.
+fn lines(b: &mut Builder, r: &Roll) {
     b.push(Style::Title, String::new(), None);
-    b.gap(24.0);
+    b.gap(24.0_f32.max(b.first_at - b.y));
     // Made by.
     if !r.people.is_empty() {
         b.push(Style::Heading, pm::credits_roll_made_by().into(), None);
@@ -1234,16 +1471,15 @@ fn lines(b: &mut Builder, c: &Credits) {
         b.gap(40.0);
     }
     // With the work of.
-    b.push(Style::Heading, pm::credits_roll_with_work().into(), None);
-    b.gap(12.0);
+    if !(r.songs.is_empty() && r.noteskins.is_empty() && r.readings.is_empty()) {
+        b.push(Style::Heading, pm::credits_roll_with_work().into(), None);
+        b.gap(12.0);
+    }
     for line in &r.songs {
-        let Some(song) = c.songs.get(line.song) else {
-            continue;
-        };
         let e = b.entry(Entry::Song(line.song));
         b.wrapped(
             Style::SongTitle,
-            UiText::data(&song.title).as_ref(),
+            UiText::data(&line.title).as_ref(),
             Some(e),
         );
         b.wrapped(
@@ -1296,9 +1532,11 @@ fn lines(b: &mut Builder, c: &Credits) {
         }
     }
     // Built with.
-    b.gap(48.0);
-    b.push(Style::Heading, pm::credits_roll_built_with().into(), None);
-    b.gap(12.0);
+    if !(r.groups.is_empty() && r.marks.is_empty()) {
+        b.gap(48.0);
+        b.push(Style::Heading, pm::credits_roll_built_with().into(), None);
+        b.gap(12.0);
+    }
     for (i, g) in r.groups.iter().enumerate() {
         let e = b.entry(Entry::Group(i));
         let names: String = match g.group.as_str() {
@@ -1317,14 +1555,11 @@ fn lines(b: &mut Builder, c: &Credits) {
             b.wrapped(Style::Quiet, UiText::data(&m.line).as_ref(), Some(e));
         }
     }
-    // The game's own licence, then Privacy and Terms of use.
+    // The game's source code and its licence, then Privacy and Terms
+    // of use.
     b.gap(40.0);
     let e = b.entry(Entry::Game);
-    b.wrapped(
-        Style::Name,
-        pm::credits_roll_game(ddi_l10n::msg::common::game_name()).as_ref(),
-        Some(e),
-    );
+    b.push(Style::Name, pm::credits_roll_source_code().into(), Some(e));
     let e = b.entry(Entry::Privacy);
     b.push(Style::Name, pm::privacy().into(), Some(e));
     let e = b.entry(Entry::Terms);

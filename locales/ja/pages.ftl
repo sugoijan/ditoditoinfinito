@@ -254,7 +254,11 @@ pages-credits-roll-libraries-count = Rustと{ $count }個のライブラリー
 
 pages-credits-roll-more = { $names }ほか{ $count }件
 
-pages-credits-roll-game = { $game } · MIT
+pages-credits-roll-source-code = ソースコード
+
+pages-credits-details-absent = この項目の詳細を読み込めませんでした。
+
+pages-credits-mpl-source = MPL-2.0のライブラリーのソース
 
 pages-credits-roll-thanks = プレイしてくれてありがとう！
 

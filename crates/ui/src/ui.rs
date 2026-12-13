@@ -358,6 +358,16 @@ pub struct Ui {
     /// When the last input came, on [`Ui::time`]'s clock, and whether the
     /// shell has stills to draw ahead (round PL, [`Ui::ahead_ok`]).
     last_input: f64,
+    /// When a person last did something ([`Cx::activity`]): a press of a
+    /// key, a button or the mouse, a wheel, a touch, typing, or the mouse
+    /// moved further than the top screen's look's `Pointer.Activity`
+    /// virtual pixels within `Pointer.ActivityTime` seconds; never a
+    /// release, nor a mouse's slightest move (round CR1b).
+    activity: f64,
+    /// Where the mouse's travel is measured from, and since when.
+    travel_from: Option<([f32; 2], f64)>,
+    /// Where the mouse last was, for [`Ui::is_activity`].
+    mouse_seen: Option<[f32; 2]>,
     /// When a screen last came, went or moved in or out (round PA2): the
     /// idle second counts from it too.
     screens_changed: f64,
@@ -454,6 +464,9 @@ impl Ui {
             loader_bar: None,
             input_time: None,
             last_input: 0.0,
+            activity: f64::NEG_INFINITY,
+            travel_from: None,
+            mouse_seen: None,
             screens_changed: 0.0,
             ahead_wanted: false,
             active_time: 0.0,
@@ -1043,6 +1056,9 @@ impl Ui {
         // Any input stops drawing ahead for a second (round PL).
         if !matches!(event, UiEvent::Focus(_) | UiEvent::Resize { .. }) {
             self.last_input = self.time;
+        }
+        if self.is_activity(&event) {
+            self.activity = self.time;
         }
         if (matches!(&event, UiEvent::Key(k) if k.down)
             || matches!(&event, UiEvent::Menu(m) if m.down)
@@ -2233,6 +2249,7 @@ impl Ui {
         );
         cx.input_time = self.input_time;
         cx.last_input = self.last_input;
+        cx.activity = self.activity;
         cx.wall_ms = self.wall_ms;
         cx.holding = self.held;
         cx.menu_key = self.menu_key;
@@ -3344,6 +3361,59 @@ impl Ui {
             }
         }
         None
+    }
+
+    /// Whether `event` is a person doing something ([`Ui::activity`]).
+    fn is_activity(&mut self, event: &UiEvent) -> bool {
+        match event {
+            UiEvent::Key(k) => k.down,
+            UiEvent::Menu(m) => m.down,
+            UiEvent::Pad(e) => e.pressed,
+            UiEvent::Wheel(_) | UiEvent::Text(_) | UiEvent::Paste(_) => true,
+            UiEvent::Pointer(p) => match p.phase {
+                PointerPhase::Down => true,
+                // A finger or a held button dragging.
+                PointerPhase::Move if p.kind != PointerKind::Mouse || p.buttons != 0 => true,
+                PointerPhase::Move => {
+                    let (far, within) = self
+                        .layers
+                        .last()
+                        .and_then(|l| l.screen.presentation())
+                        .map_or((6.0, 0.3), |pr| {
+                            (
+                                crate::look::metric(pr.look, "Pointer.Activity", 6.0),
+                                f64::from(crate::look::metric(
+                                    pr.look,
+                                    "Pointer.ActivityTime",
+                                    0.3,
+                                )),
+                            )
+                        });
+                    let pos = self.viewport.to_virtual(p.pos);
+                    let now = self.time;
+                    let prev = self.mouse_seen.replace(pos);
+                    // Measured from where it was a moment ago at most: a
+                    // slow drift never adds up, a jump after a rest does.
+                    let from = match self.travel_from {
+                        Some((from, since)) if now - since <= within => from,
+                        _ => {
+                            let from = prev.unwrap_or(pos);
+                            self.travel_from = Some((from, now));
+                            from
+                        }
+                    };
+                    let d = ((pos[0] - from[0]).powi(2) + (pos[1] - from[1]).powi(2)).sqrt();
+                    if d >= far {
+                        self.travel_from = Some((pos, now));
+                        true
+                    } else {
+                        false
+                    }
+                }
+                _ => false,
+            },
+            _ => false,
+        }
     }
 
     fn pointer(&mut self, e: PointerEvent) {

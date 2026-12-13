@@ -549,6 +549,7 @@ pub fn results_screen(env: &Env) -> ResultsScreen {
 /// `credits.json`: made-up entries, an announcer's Japanese name among
 /// them (data, drawn by the system's fonts as song titles are).
 pub const CREDITS: &str = r#"{
+  "roll_key": "sample",
   "songs": [{
     "id": "beatucada", "title": "Beatucada", "artist": "Kurio Prokos",
     "source_url": "https://example.org/songs", "source_path": "Beatucada",
@@ -627,7 +628,7 @@ pub const CREDITS: &str = r#"{
         {"kind": "announcer", "name": "ガキンさん", "parts": [{"part": "all", "spdx": "CC0-1.0", "holders": ["すごいジャン"], "url": "https://creativecommons.org/publicdomain/zero/1.0/"}], "notice": ""}
       ]
     }],
-    "songs": [{"song": 0, "licenses": ["CC BY 4.0"], "adapted": true, "parts": [
+    "songs": [{"song": 0, "title": "Beatucada", "licenses": ["CC BY 4.0"], "adapted": true, "parts": [
       {"part": "music", "people": ["Kurio Prokos"]},
       {"part": "charts", "people": ["Someone With A Rather Long Name", "Another", "Daniel Rotwind"]}
     ]}],
@@ -677,7 +678,11 @@ pub fn credits_screen(env: &Env, credits: &super::credits::Credits) -> super::cr
     let leave_env = env.clone();
     super::credits_roll::CreditsRoll::with(
         env.clone(),
-        credits.clone(),
+        ddi_library::credits::CompiledRoll {
+            key: credits.roll_key.clone(),
+            roll: credits.roll.clone(),
+        },
+        Ok(credits.clone()),
         Rc::new(move |call, cx| {
             if call == super::credits_roll::CreditsCall::Leave {
                 super::leave(&leave_env, cx, true);

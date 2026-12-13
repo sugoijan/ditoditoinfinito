@@ -7,10 +7,13 @@
 //!   is the play route's `#/calibrate/run?mode=…`, as before, with the
 //!   testing parameters kept: `crate::router::testing`), the offsets of
 //!   every device, and resetting them (asked first).
-//! - **Credits**: `credits/credits.json` (`xtask gen-credits`) as the
-//!   roll (`ddi_ui::screens::credits_roll`, `docs/plans/credits.md`); a
-//!   pop-up's links open in a new tab from the press, a song's Go to the
-//!   song opens song select on it.
+//! - **Credits**: the web build's roll, compiled in
+//!   (`credits/roll-web.json`, `xtask gen-credits`), as
+//!   `ddi_ui::screens::credits_roll` (`docs/plans/credits.md`); its
+//!   details fetched from `credits/credits.json` as the screen opens, and
+//!   again when a pop-up opens while they are absent; a pop-up's links
+//!   open in a new tab from the press, a song's Go to the song opens song
+//!   select on it.
 //! - **Experimental settings** at `#/experimental`
 //!   (`ddi_ui::screens::experimental`): the switches for testing the game,
 //!   kept in the settings as they change.
@@ -60,7 +63,7 @@ pub(crate) enum Msg {
 pub(crate) struct PagePage {
     ui: UiPage,
     feed: PageFeed,
-    /// The credits once read, for the roll.
+    /// The credits' details once read, for the roll.
     credits: ddi_ui::screens::credits_roll::CreditsFeed,
     host: Rc<RefCell<Option<std::rc::Weak<RefCell<Host>>>>>,
     /// The audience's page run while hidden (`crate::room::AudienceUnseen`).
@@ -214,12 +217,29 @@ impl PagePage {
             multiplayer_arrived();
             ui.push(audience_screen(&env, link));
         } else if which == Which::Credits {
+            let (feed, host) = (self.credits.clone(), self.host.clone());
             ui.push(ddi_ui::screens::credits_roll::CreditsRoll::new(
                 env.clone(),
+                ddi_ui::screens::credits::compiled(include_str!(
+                    "../../../../credits/roll-web.json"
+                )),
                 self.credits.clone(),
-                Rc::new(|call, cx| {
+                Rc::new(move |call, cx| {
                     use ddi_ui::screens::credits_roll::CreditsCall;
                     match call {
+                        // Fetched once more (a pop-up opened while they
+                        // were absent).
+                        CreditsCall::FetchDetails => {
+                            let (feed, host) = (feed.clone(), host.clone());
+                            wasm_bindgen_futures::spawn_local(async move {
+                                let r = crate::songs::fetch_text("credits/credits.json").await;
+                                *feed.borrow_mut() =
+                                    Some(r.and_then(|t| ddi_ui::screens::credits::parse(&t)));
+                                if let Some(weak) = host.borrow().clone() {
+                                    ui_host::broadcast_soon(weak, PAGE_CHANGED);
+                                }
+                            });
+                        }
                         CreditsCall::Leave => cx.request(UiRequest::Back),
                         // As the play history's Go to the song does.
                         CreditsCall::GoToSong { song, chart, style } => {

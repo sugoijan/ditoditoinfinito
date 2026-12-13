@@ -527,10 +527,21 @@ pages-credits-roll-libraries-count = Rust and its { $count } libraries
 #   $count (Number) - how many are not named
 pages-credits-roll-more = { $names } and { $count } more
 
-# The game's own entry near the end: its name and its license's name.
-# Variables:
-#   $game (String) - the game's name
-pages-credits-roll-game = { $game } · MIT
+# The game's own entry near the end of the credits' roll, which opens
+# the game's source, its copyright notice and its license (MIT): the
+# game's source code (round CR1b: the license's name alone read as a
+# relation to a university). Also the title of the pop-up it opens.
+pages-credits-roll-source-code = Source code
+
+# In a credits pop-up, when this entry's details (the notices and the
+# license texts the game reads beside it) could not be read or belong
+# to another version of the game; the roll itself is always whole.
+pages-credits-details-absent = This entry's details could not be read.
+
+# The first row of the Rust libraries' list in the credits, opening the
+# statement about where the source of the libraries under the Mozilla
+# Public License 2.0 is, and its links.
+pages-credits-mpl-source = Source of the MPL-2.0 libraries
 
 # The roll's last line, where it stops at the screen's middle.
 pages-credits-roll-thanks = Thank you for playing!

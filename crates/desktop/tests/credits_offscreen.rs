@@ -80,8 +80,9 @@ fn the_credits_roll_draws_with_the_header_a_scrollbar_and_a_pop_up() {
     let band = ui.bounds("Band").expect("Band");
     let bar = ui.bounds("Roll.Bar").expect("Roll.Bar");
     let thumb = ui.bounds("Thumb").expect("Thumb");
+    // At the screen's right edge (round CR1b), never beside the column.
     assert!(
-        bar[0] >= band[0] && bar[2] <= 1280.0,
+        bar[0] >= band[2] - 40.0 && bar[2] <= 1280.0 && bar[2] >= 1264.0,
         "bar {bar:?} band {band:?}"
     );
     assert!(
@@ -124,18 +125,22 @@ fn libraries(env: &Env) -> String {
     panic!("no libraries line in {entries:?}");
 }
 
-/// The credits the shell reads.
+/// The credits the shell shows: its compiled-in roll over the details
+/// it reads, where they are this build's.
 fn credits() -> ddi_ui::screens::credits::Credits {
+    use ddi_ui::screens::credits;
+    let compiled = credits::compiled(include_str!("../../../credits/roll-desktop.json"));
     let assets = ddi_desktop::images::assets();
-    [
+    let read = [
         assets.join("../target/credits/credits-desktop.json"),
         assets.join("../../credits/credits-desktop.json"),
         assets.join("credits/credits-desktop.json"),
     ]
     .iter()
     .find_map(|p| std::fs::read_to_string(p).ok())
-    .and_then(|t| ddi_ui::screens::credits::parse(&t).ok())
-    .unwrap_or_else(ddi_ui::screens::credits::sample)
+    .ok_or_else(|| "absent".to_string())
+    .and_then(|t| credits::parse(&t));
+    credits::Credits::over(compiled.roll, &compiled.key, read)
 }
 
 #[test]
@@ -147,7 +152,9 @@ fn the_credits_roll_rolls_with_its_bars_hidden() {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut gpu = Gpu::new(device, queue, format);
     let (mut ui, env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], false);
-    // Past the idle time: rolling, the bars hidden.
+    // Rolling from its first frame, the bars hidden.
+    frames(&mut ui, 0.1);
+    assert_eq!(view(&env).state, "rolling");
     frames(&mut ui, 6.0);
     let v = view(&env);
     assert_eq!(v.state, "rolling", "{v:?}");
@@ -193,10 +200,17 @@ fn the_desktop_credits_carry_the_fonts_notices_and_the_mpl_sources() {
     assert!(has("https://github.com/pdeljanov/Symphonia"));
     assert!(has("video/ddi-video-helper.LICENSE.txt"));
     assert!(notices > 300, "{notices}");
-    // The libraries' pop-up lists every crate, the standard library first.
+    // The libraries' pop-up lists every crate: the MPL-2.0 libraries'
+    // source a row away first, then the standard library.
+    assert_eq!(
+        c.details,
+        ddi_ui::screens::credits::Details::Here,
+        "run `cargo run -p xtask -- gen-credits`"
+    );
     open(&mut ui, &env, &libraries(&env));
     let v = view(&env);
     let rows: Vec<&String> = v.rows.iter().collect();
-    assert!(rows[0].ends_with("/std"), "{rows:?}");
-    assert_eq!(rows.len(), 1 + c.rust.as_ref().unwrap().crates.len());
+    assert!(rows[0].ends_with("/mpl"), "{rows:?}");
+    assert!(rows[1].ends_with("/std"), "{rows:?}");
+    assert_eq!(rows.len(), 2 + c.rust.as_ref().unwrap().crates.len());
 }

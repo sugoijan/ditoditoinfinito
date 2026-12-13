@@ -70,6 +70,9 @@ struct CreditsJson {
     /// What the Credits screen's roll shows: one build's
     /// ([`Self::for_platform`]).
     roll: Roll,
+    /// The key of this build's compiled-in roll ([`CompiledRoll`]): the
+    /// game takes this file's details only where it matches its own.
+    roll_key: String,
     /// Every bundled skin, ours too: the makers' works.
     #[serde(skip)]
     all_skins: Vec<SkinCredit>,
@@ -751,6 +754,7 @@ fn collect(root: &Path) -> Result<CreditsJson> {
         rust: None,
         rust_std: roll::std_credit(),
         roll: Roll::default(),
+        roll_key: String::new(),
         all_skins,
         people: roll::read_people(root)?,
         tools: roll::read_tools(root)?,
@@ -1217,22 +1221,46 @@ pub(crate) fn gen_credits(check: bool) -> Result<()> {
     }
     let out_dir = root.join("target/credits");
     fs::create_dir_all(&out_dir)?;
-    // The web's file (served, fetched by the Credits page) carries the web
-    // build's crates; the desktop's its own.
-    credits.for_platform("web")?;
-    let json = serde_json::to_string(&credits)? + "\n";
-    write_if_changed(&out_dir.join("credits.json"), &json)?;
-    credits.for_platform("desktop")?;
-    let desktop = serde_json::to_string(&credits)? + "\n";
-    write_if_changed(&out_dir.join("credits-desktop.json"), &desktop)?;
+    // Each build's roll, compiled into the game (committed, checked fresh
+    // with the rest), and its details: the web's file (served, fetched by
+    // the Credits screen) carries the web build's crates; the desktop's
+    // its own. Both carry the roll's key.
+    for (platform, details) in [("web", "credits.json"), ("desktop", "credits-desktop.json")] {
+        credits.for_platform(platform)?;
+        let compiled = compiled_roll(&credits.roll)?;
+        credits.roll_key = compiled.key.clone();
+        let name = format!("roll-{platform}.json");
+        crate::generated(
+            &root.join("credits").join(&name),
+            &(serde_json::to_string_pretty(&compiled)? + "\n"),
+            check,
+            &name,
+            "gen-credits",
+        )?;
+        let json = serde_json::to_string(&credits)? + "\n";
+        write_if_changed(&out_dir.join(details), &json)?;
+    }
     if !check {
         println!(
-            "wrote credits/CREDITS.md and target/credits/credits.json ({} songs, {} fonts)",
+            "wrote credits/CREDITS.md, credits/roll-*.json and target/credits/credits.json ({} songs, {} fonts)",
             credits.songs.len(),
             credits.fonts.len()
         );
     }
     Ok(())
+}
+
+/// A build's roll with its key: the first 16 hex digits of the SHA-256
+/// of its compact JSON. Nothing in a roll depends on the toolchain, the
+/// machine or the day (xtask's `a_roll_names_no_toolchain_path_or_day`).
+fn compiled_roll(roll: &Roll) -> Result<ddi_library::credits::CompiledRoll> {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(serde_json::to_string(roll)?.as_bytes());
+    let key: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    Ok(ddi_library::credits::CompiledRoll {
+        key,
+        roll: roll.clone(),
+    })
 }
 
 /// Written only where it differs ([`crate::generated`]).
@@ -1243,6 +1271,38 @@ fn write_if_changed(path: &Path, content: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rolls the game compiles in name no toolchain, no path of this
+    /// machine and no day, so they are the same wherever they are made
+    /// (`gen-credits --check` in CI), and every one of their tiers has
+    /// something in it.
+    #[test]
+    fn a_roll_names_no_toolchain_path_or_day() {
+        let root = crate::repo_root();
+        for platform in ["web", "desktop"] {
+            let text =
+                fs::read_to_string(root.join(format!("credits/roll-{platform}.json"))).unwrap();
+            let c: ddi_library::credits::CompiledRoll = serde_json::from_str(&text).unwrap();
+            assert_eq!(
+                c.key,
+                compiled_roll(&c.roll).unwrap().key,
+                "{platform}: its key"
+            );
+            for bad in ["rustc", "/Users/", "/home/", "target/"] {
+                assert!(!text.contains(bad), "{platform}: {bad:?} in its roll");
+            }
+            let r = &c.roll;
+            assert!(
+                !r.people.is_empty() && !r.songs.is_empty() && !r.groups.is_empty(),
+                "{platform}"
+            );
+            assert!(
+                !r.noteskins.is_empty() && !r.readings.is_empty() && !r.marks.is_empty(),
+                "{platform}"
+            );
+            assert!(r.songs.iter().all(|s| !s.title.is_empty()), "{platform}");
+        }
+    }
 
     /// A credited file name's `*` (round EM3: Noto's flags beside its
     /// emoji) is any run of characters, and nothing else is loose.

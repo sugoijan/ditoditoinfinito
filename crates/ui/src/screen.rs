@@ -554,6 +554,8 @@ pub struct Cx {
     pub(crate) dialog_over: bool,
     /// When the UI last handled an input ([`Cx::last_input`]).
     pub(crate) last_input: f64,
+    /// When a person last did something ([`Cx::activity`]).
+    pub(crate) activity: f64,
     pub(crate) notices_wait: bool,
     /// The screen is coming in still ([`Cx::entering`]).
     pub(crate) entering: bool,
@@ -591,6 +593,7 @@ impl Cx {
             yielding_over: false,
             dialog_over: false,
             last_input: 0.0,
+            activity: f64::NEG_INFINITY,
             notices_wait: false,
             entering: false,
             hints: std::rc::Rc::default(),
@@ -737,6 +740,16 @@ impl Cx {
     /// (the credits' roll pauses for it).
     pub fn last_input(&self) -> f64 {
         self.last_input
+    }
+
+    /// When a person last did something, on [`Cx::time`]'s clock: a
+    /// press (a key, a button, the mouse, a finger), a wheel, typing, or
+    /// the mouse moved further than the look's `Pointer.Activity`
+    /// virtual pixels within `Pointer.ActivityTime` seconds; never a
+    /// release, nor a mouse's slightest move (the credits' roll stops
+    /// for it, round CR1b). Never before the first.
+    pub fn activity(&self) -> f64 {
+        self.activity
     }
 
     /// The shell's clock in seconds ([`crate::Ui::set_clock`]): one the

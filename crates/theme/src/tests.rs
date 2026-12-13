@@ -265,6 +265,11 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     roll.push(sample::credits_screen(&env, &screens::credits::sample()));
     roll.run(4.0);
     assert_eq!(state.borrow().credits.as_ref().unwrap().state, "rolling");
+    // The mouse moved (how far counts) and an entry's mark (round CR1b).
+    roll.hover([200.0, 200.0]);
+    roll.hover([400.0, 400.0]);
+    roll.key("ArrowDown", "ArrowDown");
+    roll.run(0.1);
     // Song select, then results (both panel sets), then options.
     let mut h = harness([1280.0, 720.0], DESIGN);
     h.push(sample::select_screen(&env, None));

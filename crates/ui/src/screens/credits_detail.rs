@@ -16,8 +16,10 @@ use ddi_actor::Actor;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm};
 
-use super::credits::{CodeCredit, Credits, PartCredit, SOURCE, privacy, terms};
-use super::credits_roll::{CreditsCall, CreditsShell, Entry, group_label, part_label, person_name};
+use super::credits::{CodeCredit, Credits, Details, PartCredit, SOURCE, privacy, terms};
+use super::credits_roll::{
+    CreditsCall, CreditsShell, CreditsSource, Entry, group_label, part_label, person_name,
+};
 use super::data::Platform;
 use super::dialog::{dialog_root, foot_button, shell};
 use super::page::{Block, PageColumn, PageDoc, PageTitle};
@@ -47,6 +49,8 @@ pub struct Levels {
     /// The level's items in order (`link:<url>`, `button:<id>`): its
     /// `Item<n>`.
     pub items: Vec<String>,
+    /// The focused item's index.
+    pub focus: Option<usize>,
 }
 
 /// A song's pop-up's button that goes to it in song select.
@@ -204,6 +208,16 @@ pub fn level(c: &Credits, key: &str, platform: Platform) -> Option<Node> {
     };
     let r = &c.roll;
     let num = |s: &str, prefix: &str| s.strip_prefix(prefix)?.parse::<usize>().ok();
+    // What the roll alone cannot show: its name, and that the details
+    // are loading or absent (round CR1b).
+    if c.details != Details::Here
+        && let Some(title) = needs_details(r, kind, index, second)
+    {
+        return Some(Node {
+            title,
+            blocks: vec![missing(c.details)],
+        });
+    }
     match (kind, second) {
         ("person", None) => {
             let p = r.people.get(index)?;
@@ -226,6 +240,9 @@ pub fn level(c: &Credits, key: &str, platform: Platform) -> Option<Node> {
         ("person", Some(s)) => {
             let w = r.people.get(index)?.works.get(num(s, "work:")?)?;
             let mut b = Vec::new();
+            if w.kind == "announcer" && c.details != Details::Here {
+                b.push(missing(c.details));
+            }
             // A voice: what made it, at Advanced its revision.
             if w.kind == "announcer"
                 && let Some(a) = c.announcers.iter().find(|a| a.name == w.name)
@@ -387,7 +404,7 @@ pub fn level(c: &Credits, key: &str, platform: Platform) -> Option<Node> {
                 b.push(Block::Mono(r.game_notice.clone()));
             }
             Some(Node {
-                title: pm::credits_roll_game(common::game_name()).into(),
+                title: pm::credits_roll_source_code().into(),
                 blocks: b,
             })
         }
@@ -395,6 +412,44 @@ pub fn level(c: &Credits, key: &str, platform: Platform) -> Option<Node> {
         ("terms", None) => fold_node(terms(platform.l10n())),
         _ => None,
     }
+}
+
+/// An entry's title where its level needs the details (`None`: the
+/// roll alone shows it).
+fn needs_details(
+    r: &ddi_library::credits::Roll,
+    kind: &str,
+    index: usize,
+    second: Option<&str>,
+) -> Option<String> {
+    match kind {
+        "song" => {
+            let t = &r.songs.iter().find(|l| l.song == index)?.title;
+            Some(data(t))
+        }
+        "skin" => Some(data(&r.noteskins.get(index)?.name)),
+        "reading" => Some(data(r.readings.get(index)?.people.join(", "))),
+        "mark" => Some(data(&r.marks.get(index)?.line)),
+        "group" => {
+            let g = r.groups.get(index)?;
+            match (g.group.as_str(), second) {
+                ("tools" | "speech" | "assistants", None) => None,
+                _ => Some(group_label(&g.group)),
+            }
+        }
+        _ => None,
+    }
+}
+
+/// The plain words for details loading or absent.
+fn missing(details: Details) -> Block {
+    Block::Muted(
+        match details {
+            Details::Loading => pm::credits_loading(),
+            _ => pm::credits_details_absent(),
+        }
+        .into(),
+    )
 }
 
 fn fold_node(b: Block) -> Option<Node> {
@@ -585,36 +640,15 @@ fn group(
             })
         }
         ("libraries", None) => {
+            // The list first (round CR1b); where the MPL-2.0 libraries'
+            // source is, its first row, one level further.
             let mut b = Vec::new();
             if let Some(r) = &c.rust {
                 b.push(Block::Text(
                     pm::credits_rust_about(platform.l10n(), r.crates.len()).into(),
                 ));
-                let sourced: Vec<_> = r
-                    .crates
-                    .iter()
-                    .filter(|k| !k.source_url.is_empty())
-                    .collect();
-                if !sourced.is_empty() {
-                    b.push(Block::Text(pm::credits_rust_source().into()));
-                    let mut repositories: Vec<&str> = Vec::new();
-                    for k in &sourced {
-                        b.push(Block::Link {
-                            label: data(format!("{} {}", k.name, k.version)),
-                            url: k.source_url.clone(),
-                        });
-                        if !k.repository.is_empty()
-                            && !repositories.contains(&k.repository.as_str())
-                        {
-                            repositories.push(&k.repository);
-                        }
-                    }
-                    for url in repositories {
-                        b.push(Block::Link {
-                            label: pm::credits_repository(url).into(),
-                            url: url.into(),
-                        });
-                    }
+                if r.crates.iter().any(|k| !k.source_url.is_empty()) {
+                    b.push(row(format!("{first}/mpl"), pm::credits_mpl_source().into()));
                 }
             }
             if let Some(s) = &c.rust_std {
@@ -638,6 +672,38 @@ fn group(
             }
             Some(Node {
                 title: label,
+                blocks: b,
+            })
+        }
+        ("libraries", Some("mpl")) => {
+            let r = c.rust.as_ref()?;
+            let sourced: Vec<_> = r
+                .crates
+                .iter()
+                .filter(|k| !k.source_url.is_empty())
+                .collect();
+            if sourced.is_empty() {
+                return None;
+            }
+            let mut b = vec![Block::Text(pm::credits_rust_source().into())];
+            let mut repositories: Vec<&str> = Vec::new();
+            for k in &sourced {
+                b.push(Block::Link {
+                    label: data(format!("{} {}", k.name, k.version)),
+                    url: k.source_url.clone(),
+                });
+                if !k.repository.is_empty() && !repositories.contains(&k.repository.as_str()) {
+                    repositories.push(&k.repository);
+                }
+            }
+            for url in repositories {
+                b.push(Block::Link {
+                    label: pm::credits_repository(url).into(),
+                    url: url.into(),
+                });
+            }
+            Some(Node {
+                title: path(&String::from(pm::credits_mpl_source())),
                 blocks: b,
             })
         }
@@ -747,7 +813,7 @@ fn group(
 /// levels their rows open (a test's walk).
 pub fn every_key(c: &Credits, platform: Platform) -> Vec<String> {
     let mut out = Vec::new();
-    for e in super::credits_roll::entries(c) {
+    for e in super::credits_roll::entries(&c.roll) {
         let key = e.key();
         let Some(n) = level(c, &key, platform) else {
             continue;
@@ -789,7 +855,10 @@ struct Level {
 
 pub struct CreditDialog {
     env: Env,
+    /// The credits it shows, and where newer ones come (the details
+    /// coming in while it is open).
     credits: Rc<Credits>,
+    source: CreditsSource,
     shell: CreditsShell,
     levels: Vec<Level>,
     shared: Rc<RefCell<Levels>>,
@@ -800,10 +869,17 @@ pub struct CreditDialog {
 }
 
 impl CreditDialog {
-    pub fn new(env: Env, credits: Rc<Credits>, entry: &Entry, shell: CreditsShell) -> CreditDialog {
+    pub fn new(
+        env: Env,
+        source: CreditsSource,
+        entry: &Entry,
+        shell: CreditsShell,
+    ) -> CreditDialog {
+        let credits = source.borrow().clone();
         let mut d = CreditDialog {
             env,
             credits,
+            source,
             shell,
             levels: Vec::new(),
             shared: Rc::default(),
@@ -868,6 +944,7 @@ impl CreditDialog {
             .last()
             .map(|l| l.column.item_keys())
             .unwrap_or_default();
+        s.focus = self.levels.last().and_then(|l| l.column.focus());
     }
 
     fn tree(&mut self, cx: &mut Cx) -> Actor {
@@ -1036,6 +1113,30 @@ impl Screen for CreditDialog {
     }
 
     fn update(&mut self, _dt: f32, root: &mut Actor, cx: &mut Cx) {
+        let focus = self.levels.last().and_then(|l| l.column.focus());
+        if self.shared.borrow().focus != focus {
+            self.publish();
+        }
+        let fresh = self.source.borrow().clone();
+        if !Rc::ptr_eq(&fresh, &self.credits) {
+            // The details came (or are absent again): every level shown
+            // anew, where it still is.
+            self.credits = fresh;
+            let keys: Vec<String> = self.levels.drain(..).map(|l| l.key).collect();
+            for k in keys {
+                if !self.push(&k) {
+                    break;
+                }
+            }
+            *root = self.build(cx);
+            root.finish_tweening();
+            if cx.focused() == Some("Column")
+                && let Some(l) = self.levels.last_mut()
+            {
+                l.column.focus_first(root);
+            }
+            return;
+        }
         let (screen, _) = super::narrow_fit(&self.env, cx.viewport().screen);
         if screen != self.screen {
             *root = self.build(cx);
@@ -1083,6 +1184,7 @@ impl Screen for CreditDialog {
         if let Some(id) = l.column.take_pressed() {
             self.pressed(id, root, cx);
         }
+        self.publish();
         handled
     }
 }

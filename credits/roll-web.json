@@ -1,0 +1,724 @@
+{
+  "key": "d5c3b52bf814c65e",
+  "roll": {
+    "people": [
+      {
+        "id": "sugoijan",
+        "name": "すごいジャン",
+        "latin": "sugoijan",
+        "link": "https://sugoijan.dev/",
+        "roles": [],
+        "works": [
+          {
+            "kind": "game",
+            "name": "Dito Dito Infinito",
+            "parts": [
+              {
+                "part": "",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "noteskin",
+            "name": "Infinito",
+            "parts": [
+              {
+                "part": "original SVG artwork, WGSL materials, Lua and metrics",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "announcer",
+            "name": "Mr. Clank",
+            "parts": [
+              {
+                "part": "all",
+                "spdx": "CC0-1.0",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                "declared": ""
+              }
+            ],
+            "notice": ""
+          },
+          {
+            "kind": "announcer",
+            "name": "ガキンさん",
+            "parts": [
+              {
+                "part": "all",
+                "spdx": "CC0-1.0",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                "declared": ""
+              }
+            ],
+            "notice": ""
+          },
+          {
+            "kind": "code",
+            "name": "Dancing hand runtime assets",
+            "parts": [
+              {
+                "part": "",
+                "spdx": "MIT AND CC0-1.0 AND CC-BY-4.0",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                "declared": ""
+              }
+            ],
+            "notice": "Dancing hand runtime asset notices\n\nThe hand mesh in hand.glb derives from Dan Ulrich's Hand - Realistic in\nBlender Human Base Meshes v1.4.1 (CC0 1.0,\nhttps://www.blender.org/download/demo-files/). MZiemys' skeleton (CC0 1.0,\nhttps://blendswap.com/blend/17281) was a reference for its bones. The\nmodeling, rigging, skin weights and corrective morphs, the calibration in\nmodel.json and the code are by すごいジャン (MIT).\n\nThe studies that made model.json planned the hand's motion on Beatucada's\ncharts: chart by Timo Kitsune, from OutFox Serenity, CC BY 4.0\n(https://creativecommons.org/licenses/by/4.0/).\n\nThe development studies also compared the hand against material that is in\nnone of these files: WAVEFILE's MikuMikuDance motion (by hino), a reference\nHatsune Miku model, and the salsa CMU60_01 from the CMU Graphics Lab Motion\nCapture Database (mocap.cs.cmu.edu). The hand has no Miku geometry, and\nthese files hold no recorded dance or motion capture: the GLB's one\nanimation track is a static carrier of two identical zero keys. The hand\nand its calibration are original work that does not meaningfully use\nWAVEFILE's motion; the Miku model and the CMU salsa served only the\nstudies' comparisons and previews (the maintainer's assessment, 2026-11-06)."
+          },
+          {
+            "kind": "noteskin",
+            "name": "Alpha-Arrows",
+            "parts": [
+              {
+                "part": "the Lua and metrics.ini",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "noteskin",
+            "name": "Dake",
+            "parts": [
+              {
+                "part": "the Center button's line in NoteSkin.lua and Center Tap Note.lua",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "noteskin",
+            "name": "DanOni",
+            "parts": [
+              {
+                "part": "derived SVG artwork and Lua behavior",
+                "spdx": "MIT",
+                "holders": [
+                  "2018 tickle",
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) 2018 tickle\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "noteskin",
+            "name": "Delta",
+            "parts": [
+              {
+                "part": "the center's images, adapted from the skin's",
+                "spdx": "CC-BY-3.0",
+                "holders": [
+                  "shakesoda",
+                  "すごいジャン"
+                ],
+                "url": "https://creativecommons.org/licenses/by/3.0/",
+                "declared": ""
+              },
+              {
+                "part": "the changes to NoteSkin.lua",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "noteskin",
+            "name": "Peters-DDR",
+            "parts": [
+              {
+                "part": "parameter declarations, explosion toggle, routing, new element Lua, original square geometry and SVG shapes",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              },
+              {
+                "part": "new raster composition for center, derived holds, rolls and layered mines (original pixels retain the Unlicense above)",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          },
+          {
+            "kind": "noteskin",
+            "name": "Peters-DDR-Vivid",
+            "parts": [
+              {
+                "part": "fallback and animation metrics additions, center sprite Lua and earlier square model geometry",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              },
+              {
+                "part": "new raster center Vivid composition (original pixels retain the Unlicense above)",
+                "spdx": "MIT",
+                "holders": [
+                  "すごいジャン"
+                ],
+                "url": "https://opensource.org/license/mit",
+                "declared": ""
+              }
+            ],
+            "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+          }
+        ]
+      }
+    ],
+    "songs": [
+      {
+        "song": 0,
+        "title": "Beatucada",
+        "licenses": [
+          "CC BY-SA 4.0",
+          "CC BY 4.0"
+        ],
+        "adapted": false,
+        "parts": [
+          {
+            "part": "music",
+            "people": [
+              "Kurio Prokos"
+            ]
+          },
+          {
+            "part": "charts",
+            "people": [
+              "Timo Kitsune",
+              "Daniel Rotwind",
+              "Chriszo",
+              "Marukomuru",
+              "DJGRS"
+            ]
+          },
+          {
+            "part": "graphics",
+            "people": [
+              "Jose Varela"
+            ]
+          }
+        ]
+      },
+      {
+        "song": 1,
+        "title": "Into My Dream",
+        "licenses": [
+          "CC BY 4.0"
+        ],
+        "adapted": true,
+        "parts": [
+          {
+            "part": "music",
+            "people": [
+              "Lagoona (Andreas Viklund)"
+            ]
+          },
+          {
+            "part": "charts",
+            "people": [
+              "Daniel Rotwind",
+              "-YOSEFU-",
+              "48productions",
+              "K.TURN",
+              "Chriszo",
+              "Marukomuru"
+            ]
+          },
+          {
+            "part": "graphics",
+            "people": [
+              "Kevin Turner",
+              "Step Revolution"
+            ]
+          }
+        ]
+      },
+      {
+        "song": 2,
+        "title": "Some Things Must (OutFox Edit)",
+        "licenses": [
+          "CC BY 4.0",
+          "CC BY 3.0"
+        ],
+        "adapted": false,
+        "parts": [
+          {
+            "part": "music",
+            "people": [
+              "Sevish"
+            ]
+          },
+          {
+            "part": "charts",
+            "people": [
+              "Daniel Rotwind",
+              "Sevish",
+              "-YOSEFU-",
+              "Sudospective",
+              "Marukomuru",
+              "Chriszo",
+              "Jack5",
+              "Kaede",
+              "Ario"
+            ]
+          },
+          {
+            "part": "graphics",
+            "people": [
+              "Jack5"
+            ]
+          }
+        ]
+      },
+      {
+        "song": 3,
+        "title": "Sweeteners",
+        "licenses": [
+          "CC BY 3.0",
+          "CC BY 4.0"
+        ],
+        "adapted": false,
+        "parts": [
+          {
+            "part": "music",
+            "people": [
+              "Jack5"
+            ]
+          },
+          {
+            "part": "charts",
+            "people": [
+              "Jack5",
+              "Daniel Rotwind",
+              "Marukomuru"
+            ]
+          },
+          {
+            "part": "graphics",
+            "people": [
+              "Lirodon"
+            ]
+          }
+        ]
+      }
+    ],
+    "collections": [
+      "OutFox Serenity"
+    ],
+    "noteskins": [
+      {
+        "index": 0,
+        "trained": 0,
+        "name": "Alpha-Arrows",
+        "people": [
+          "Aozora Tori"
+        ],
+        "licenses": [
+          "Apache License 2.0"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 1,
+        "trained": 0,
+        "name": "CF_ALLOY",
+        "people": [
+          "Peter Lawrence"
+        ],
+        "licenses": [
+          "The Unlicense"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 2,
+        "trained": 0,
+        "name": "CF_CHROME",
+        "people": [
+          "Peter Lawrence",
+          "JangaFX LLC"
+        ],
+        "licenses": [
+          "The Unlicense",
+          "CC0 1.0"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 3,
+        "trained": 0,
+        "name": "CF_VIBRANT",
+        "people": [
+          "Peter Lawrence"
+        ],
+        "licenses": [
+          "The Unlicense"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 4,
+        "trained": 0,
+        "name": "Dake",
+        "people": [
+          "hanubeki"
+        ],
+        "licenses": [
+          "Apache License 2.0"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 5,
+        "trained": 0,
+        "name": "DanOni",
+        "people": [
+          "tickle"
+        ],
+        "licenses": [
+          "MIT"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 6,
+        "trained": 0,
+        "name": "Delta",
+        "people": [
+          "shakesoda",
+          "AJ Kelly, the StepMania development team and other contributors"
+        ],
+        "licenses": [
+          "CC BY 3.0",
+          "StepMania's licence (MIT-style)"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 7,
+        "trained": 0,
+        "name": "Peters-DDR",
+        "people": [
+          "Peter Lawrence"
+        ],
+        "licenses": [
+          "The Unlicense"
+        ],
+        "adapted": true
+      },
+      {
+        "index": 8,
+        "trained": 0,
+        "name": "Peters-DDR-Vivid",
+        "people": [
+          "Peter Lawrence"
+        ],
+        "licenses": [
+          "The Unlicense"
+        ],
+        "adapted": true
+      }
+    ],
+    "readings": [
+      {
+        "index": 1,
+        "trained": 0,
+        "name": "A TV Nishinippon announcer reading kumonoito (the Koniwa corpus, tnc)",
+        "people": [
+          "テレビ西日本 (TV Nishinippon)"
+        ],
+        "licenses": [
+          "CC BY 3.0"
+        ],
+        "adapted": false
+      }
+    ],
+    "groups": [
+      {
+        "group": "fonts",
+        "names": [
+          "Iosevka Custom",
+          "Iosevka Term",
+          "Noto Sans CJK JP",
+          "Dosis"
+        ],
+        "count": 12,
+        "items": []
+      },
+      {
+        "group": "video",
+        "names": [
+          "FFmpeg",
+          "zlib",
+          "wasi-libc",
+          "compiler-rt"
+        ],
+        "count": 4,
+        "items": []
+      },
+      {
+        "group": "code",
+        "names": [
+          "danoniplus",
+          "StepMania",
+          "Noto Sans CJK JP",
+          "Etterna's MinaCalc"
+        ],
+        "count": 7,
+        "items": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          8
+        ]
+      },
+      {
+        "group": "emoji",
+        "names": [
+          "Noto Emoji",
+          "region-flags",
+          "Wikimedia Commons",
+          "todobanderas.com"
+        ],
+        "count": 4,
+        "items": [
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "group": "hand",
+        "names": [
+          "Dan Ulrich",
+          "MZiemys",
+          "Timo Kitsune"
+        ],
+        "count": 1,
+        "items": [
+          7
+        ]
+      },
+      {
+        "group": "libraries",
+        "names": [
+          "Rust"
+        ],
+        "count": 172,
+        "items": []
+      },
+      {
+        "group": "tools",
+        "names": [
+          "Kokoro-82M",
+          "misaki",
+          "pyopenjtalk",
+          "UniDic",
+          "FFmpeg (libmp3lame)",
+          "SoundCraft",
+          "Blender",
+          "SkinCraft",
+          "fonttools",
+          "uharfbuzz",
+          "ttf-parser",
+          "rsvg-convert",
+          "oxipng",
+          "sips"
+        ],
+        "count": 14,
+        "items": []
+      },
+      {
+        "group": "speech",
+        "names": [
+          "Kokoro-82M"
+        ],
+        "count": 1,
+        "items": []
+      },
+      {
+        "group": "assistants",
+        "names": [
+          "Claude",
+          "Codex"
+        ],
+        "count": 2,
+        "items": []
+      }
+    ],
+    "tools": [
+      {
+        "name": "Kokoro-82M",
+        "made": "The announcers' voices: their speech, synthesized (assets/announcers/Clank/*/PROVENANCE.toml).",
+        "link": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX",
+        "assistant": false
+      },
+      {
+        "name": "misaki",
+        "made": "The announcer lines' text read as sounds for Kokoro-82M (assets/announcers/Clank/*/PROVENANCE.toml, its versions).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "pyopenjtalk",
+        "made": "The Japanese announcer lines' text read as sounds for Kokoro-82M (assets/announcers/Clank/ja/PROVENANCE.toml, its versions).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "UniDic",
+        "made": "The dictionary the Japanese announcer lines were read with (unidic-lite, assets/announcers/Clank/ja/PROVENANCE.toml, its versions).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "FFmpeg (libmp3lame)",
+        "made": "The announcers' sounds encoded as MP3 (assets/announcers/Clank/*/PROVENANCE.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "SoundCraft",
+        "made": "The Stadium effect's filter responses, captured from it (assets/announcer-filters/PROVENANCE.toml).",
+        "link": "https://github.com/storytold/soundcraft",
+        "assistant": false
+      },
+      {
+        "name": "Blender",
+        "made": "The controller hints' pictures, rendered in it (tools/controller-design/README.md).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "SkinCraft",
+        "made": "The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml, tools/noteskin-peters/design/).",
+        "link": "https://github.com/sugoijan/skincraft",
+        "assistant": false
+      },
+      {
+        "name": "fonttools",
+        "made": "The bundled fonts cut to what the game draws, and the title's lettering shaped (assets/fonts/PROVENANCE.toml, assets/title/PROVENANCE.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "uharfbuzz",
+        "made": "The title's lettering shaped (assets/title/PROVENANCE.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "ttf-parser",
+        "made": "The outline of 語 cut from Noto Sans CJK JP (credits/THIRD_PARTY.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "rsvg-convert",
+        "made": "Noto Emoji's flags drawn as pictures (assets/emotes/noto/PROVENANCE.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "oxipng",
+        "made": "Noto Emoji's flags' pictures made smaller, losslessly (assets/emotes/noto/PROVENANCE.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "sips",
+        "made": "Into My Dream's banner cut and scaled from its background (assets/songs/into-my-dream/PROVENANCE.toml).",
+        "link": "",
+        "assistant": false
+      },
+      {
+        "name": "Claude",
+        "made": "",
+        "link": "",
+        "assistant": true
+      },
+      {
+        "name": "Codex",
+        "made": "",
+        "link": "",
+        "assistant": true
+      }
+    ],
+    "models": [
+      {
+        "name": "Kokoro-82M",
+        "made": [
+          "Mr. Clank",
+          "ガキンさん"
+        ],
+        "link": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX"
+      }
+    ],
+    "marks": [
+      {
+        "line": "TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch Interactive, Inc. or its affiliates.",
+        "code": 6
+      }
+    ],
+    "game_holders": [
+      "すごいジャン"
+    ],
+    "game_notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
+  }
+}

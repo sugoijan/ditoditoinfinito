@@ -43,12 +43,84 @@ pub struct StartScreen {
     rain: super::MenuRain,
     /// The title stands in place on the first entrance ([`Self::in_place`]).
     in_place: bool,
+    /// The title stayed where it is as the screen left for the credits,
+    /// whose roll begins with it there (round CR1b): its exit is put back
+    /// once the screen is current again.
+    title_kept: bool,
     /// Where the first choice lands, for a shell's loader bar
     /// ([`Screen::loader_place`]).
     first_choice: Option<[f32; 3]>,
     /// What the debug state was last told: the hints' keys (`None`: the
     /// keyboard's) and the compact layout.
     published: Option<(Option<[String; 2]>, bool)>,
+}
+
+/// Where the start menu's parts are, in its own units ([`layout`]).
+struct Layout {
+    size: [f32; 2],
+    zoom: f32,
+    /// The choices' width, their rows' height and the gap between them.
+    width: f32,
+    row: f32,
+    gap: f32,
+    title_height: f32,
+    /// The title's top.
+    top: f32,
+}
+
+/// The start menu laid out on `viewport` with `choices` choices.
+fn layout(env: &Env, viewport: &ddi_actor::screen::Viewport, choices: usize) -> Layout {
+    let (size, zoom) = super::narrow_fit(env, viewport.screen);
+    let [w, h] = size;
+    let width = env.metric("TitleMenu.Width", 380.0).min(w - 32.0);
+    let css_scale = viewport.scale / viewport.ratio * zoom;
+    let row = env
+        .metric("TitleMenu.RowHeight", 52.0)
+        .max(44.0 / css_scale);
+    let gap = env.metric("TitleMenu.Gap", 12.0);
+    let menu_height = choices as f32 * (row + gap) - gap;
+    let title_height = env
+        .metric("TitleMenu.TitleHeight", 48.0)
+        .min((h - menu_height - 36.0).max(24.0));
+    let total = menu_height + title_height + 20.0;
+    let top = ((h - total) / 2.0).max(8.0);
+    Layout {
+        size,
+        zoom,
+        width,
+        row,
+        gap,
+        title_height,
+        top,
+    }
+}
+
+thread_local! {
+    /// How many choices the start menu last laid out (its title's place
+    /// depends on it): Quit or not.
+    static CHOICES: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Where the start menu draws its title on `viewport`, as the screen
+/// sees it (its middle and its size, the menu's zoom applied): the
+/// credits' roll begins with the title exactly there (round CR1b). The
+/// menu's choices as it last had them; before it was ever shown, the
+/// desktop's five (with Quit), the web's four.
+pub fn title_place(env: &Env, viewport: &ddi_actor::screen::Viewport) -> ([f32; 2], [f32; 2]) {
+    let choices = CHOICES
+        .get()
+        .unwrap_or(if env.platform == super::data::Platform::Desktop {
+            5
+        } else {
+            4
+        });
+    let l = layout(env, viewport, choices);
+    let [w, _] = l.size;
+    let tw = env.metric("TitleMenu.TitleWidth", 520.0).min(w - 32.0);
+    (
+        [w / 2.0 * l.zoom, (l.top + l.title_height / 2.0) * l.zoom],
+        [tw * l.zoom, l.title_height * l.zoom],
+    )
 }
 
 impl StartScreen {
@@ -63,6 +135,7 @@ impl StartScreen {
             live: Default::default(),
             rain: Default::default(),
             in_place: false,
+            title_kept: false,
             first_choice: None,
             published: None,
         }
@@ -98,18 +171,20 @@ impl StartScreen {
     }
 
     fn tree(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let (size, zoom) = super::narrow_fit(&self.env, vp);
+        let Layout {
+            size,
+            zoom,
+            width,
+            row,
+            gap,
+            title_height,
+            top,
+        } = layout(&self.env, cx.viewport(), self.choices().len());
+        CHOICES.set(Some(self.choices().len()));
         self.size = size;
         self.zoom = zoom;
-        let [w, h] = size;
+        let [w, _] = size;
         let env = &self.env;
-        let width = env.metric("TitleMenu.Width", 380.0).min(w - 32.0);
-        let css_scale = cx.viewport().scale / cx.viewport().ratio * zoom;
-        let row = env
-            .metric("TitleMenu.RowHeight", 52.0)
-            .max(44.0 / css_scale);
-        let gap = env.metric("TitleMenu.Gap", 12.0);
         use ddi_l10n::msg::start;
         let mut entries = vec![
             ("Singleplayer", start::singleplayer(), "TitleMenu.Primary"),
@@ -120,13 +195,7 @@ impl StartScreen {
         if self.desktop {
             entries.push(("Quit", start::quit(), "TitleMenu.Choice"));
         }
-        let menu_height = entries.len() as f32 * (row + gap) - gap;
-        let title_height = env
-            .metric("TitleMenu.TitleHeight", 48.0)
-            .min((h - menu_height - 36.0).max(24.0));
         let header = title_height + 20.0;
-        let total = menu_height + header;
-        let top = ((h - total) / 2.0).max(8.0);
         let mut children = vec![ground(env, size)];
         if let Some(background) = self.rain.actor(env, cx, size) {
             children.push(background);
@@ -286,6 +355,10 @@ impl Screen for StartScreen {
         if !cx.is_current_screen() {
             return;
         }
+        if std::mem::take(&mut self.title_kept) {
+            // Back from the credits: the title's exit as it was.
+            super::transitions(root, &self.env, &[("Title", super::Edge::Top)]);
+        }
         if self.in_place && !cx.holding() {
             // The first `On` was played at the push: the title's entrance
             // is back for the next (the screen uncovered again; under the
@@ -312,7 +385,7 @@ impl Screen for StartScreen {
     fn animating(&self) -> bool {
         self.live.animating(&self.env) || self.rain.animating(&self.env)
     }
-    fn input(&mut self, input: &Input, _root: &mut Actor, cx: &mut Cx) -> Handled {
+    fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
         match input {
             Input::Hover {
                 target: Some(target),
@@ -339,6 +412,16 @@ impl Screen for StartScreen {
             }
             Input::Activate { name } => {
                 if let Some(choice) = self.choices().into_iter().find(|c| c.id() == name) {
+                    if choice == Choice::Credits
+                        && let Some(title) =
+                            root.children_mut().iter_mut().find(|c| c.name == "Title")
+                    {
+                        // Only the choices leave: the credits' roll begins
+                        // with the title where it is, the rain going on.
+                        crate::look::command_of(title, "Off", "");
+                        crate::look::command_of(title, "Cancel", "");
+                        self.title_kept = true;
+                    }
                     (self.action)(choice, cx);
                 }
                 Handled::Yes
