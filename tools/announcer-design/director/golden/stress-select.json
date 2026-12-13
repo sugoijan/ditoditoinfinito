@@ -1,0 +1,694 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 0.2,
+      "kind": "intro",
+      "source": 0
+    },
+    {
+      "at": 0.9,
+      "kind": "comment_hard",
+      "source": 1
+    },
+    {
+      "at": 1.4,
+      "kind": "comment_chasing",
+      "source": 2
+    },
+    {
+      "at": 4.0,
+      "kind": "comment_repeat",
+      "source": 3
+    },
+    {
+      "at": 4.3,
+      "kind": "comment_stretch",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "select",
+      "phase": "arrived"
+    },
+    {
+      "at": 0.9,
+      "region": "select",
+      "phase": "started"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "select",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 0.2,
+        "line": "select music intro",
+        "take": 0,
+        "file": "Clank/en/select music intro/choose-your-next-song.mp3",
+        "voiced_end": 1.55,
+        "sound_end": 2.29
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 0.9,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 0.9,
+        "line": "select music comment hard",
+        "take": 0,
+        "file": "Clank/en/select music comment hard/brave-choice.mp3",
+        "voiced_end": 1.9100000000000001,
+        "sound_end": 2.572
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 2,
+        "at": 1.9100000000000001,
+        "line": "select music comment general",
+        "take": 0,
+        "file": "Clank/en/select music comment general/good-choice.mp3",
+        "voiced_end": 2.79,
+        "sound_end": 3.451
+      },
+      {
+        "do": "start",
+        "sound": 4,
+        "entry": 3,
+        "at": 4.0,
+        "line": "select music comment repeat",
+        "take": 0,
+        "file": "Clank/en/select music comment repeat/back-for-another-go.mp3",
+        "voiced_end": 5.1899999999999995,
+        "sound_end": 5.881
+      },
+      {
+        "do": "start",
+        "sound": 5,
+        "entry": 4,
+        "at": 5.1899999999999995,
+        "line": "select music comment general",
+        "take": 1,
+        "file": "Clank/en/select music comment general/let-s-do-it.mp3",
+        "voiced_end": 6.069999999999999,
+        "sound_end": 6.757
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 0.2,
+        "kind": "intro",
+        "moment": 0,
+        "source": 0,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "select music intro",
+        "until": 1.7,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 0.2,
+            "take": 0,
+            "voiced_end": 1.55,
+            "sound_end": 2.29,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 0.9,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "comment_over_intro",
+            "next": 0.9
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 0.20 (take 1): its voice to 1.55, its sound to 2.29.",
+          "Cut at 0.90 by #1 comment_hard: song select's comment cuts the intro; faded over 60 ms (linear); the next line starts at 0.900, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 0.2,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 0.9,
+        "kind": "comment_hard",
+        "moment": 1,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": "select music comment hard",
+        "until": 2.4,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 0.9,
+            "take": 0,
+            "voiced_end": 1.9100000000000001,
+            "sound_end": 2.572,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 0.90 (take 1): its voice to 1.91, its sound to 2.57."
+        ],
+        "state": {
+          "at": 0.9,
+          "speaking": {
+            "entry": 0,
+            "kind": "intro",
+            "line": "select music intro",
+            "class": "remark",
+            "sense": "neutral",
+            "start": 0.2,
+            "voiced_end": 1.55,
+            "sound_end": 2.29
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 1.4,
+        "kind": "comment_chasing",
+        "moment": 2,
+        "source": 2,
+        "class": "event",
+        "sense": "praise",
+        "line": "select music comment general",
+        "until": 2.9,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "select music comment chasing",
+            "said": "select music comment general"
+          },
+          {
+            "step": "waited",
+            "at": 1.4,
+            "behind": 1,
+            "until": 2.9
+          },
+          {
+            "step": "said",
+            "at": 1.9100000000000001,
+            "take": 0,
+            "voiced_end": 2.79,
+            "sound_end": 3.451,
+            "sound": 3
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "The pack has no \"select music comment chasing\"; its fallback \"select music comment general\" is said instead.",
+          "At 1.40, #1 comment_hard (Event) was speaking: a new Event waits for its voiced end, still worth saying until 2.90.",
+          "Said at 1.91 (take 1): its voice to 2.79, its sound to 3.45."
+        ],
+        "state": {
+          "at": 1.4,
+          "speaking": {
+            "entry": 1,
+            "kind": "comment_hard",
+            "line": "select music comment hard",
+            "class": "event",
+            "sense": "neutral",
+            "start": 0.9,
+            "voiced_end": 1.9100000000000001,
+            "sound_end": 2.572
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 4.0,
+        "kind": "comment_repeat",
+        "moment": 3,
+        "source": 3,
+        "class": "event",
+        "sense": "neutral",
+        "line": "select music comment repeat",
+        "until": 5.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 4.0,
+            "take": 0,
+            "voiced_end": 5.1899999999999995,
+            "sound_end": 5.881,
+            "sound": 4
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 4.00 (take 1): its voice to 5.19, its sound to 5.88."
+        ],
+        "state": {
+          "at": 4.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 4.3,
+        "kind": "comment_stretch",
+        "moment": 4,
+        "source": 4,
+        "class": "event",
+        "sense": "neutral",
+        "line": "select music comment general",
+        "until": 5.8,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "select music comment stretch",
+            "said": "select music comment general"
+          },
+          {
+            "step": "waited",
+            "at": 4.3,
+            "behind": 3,
+            "until": 5.8
+          },
+          {
+            "step": "said",
+            "at": 5.1899999999999995,
+            "take": 1,
+            "voiced_end": 6.069999999999999,
+            "sound_end": 6.757,
+            "sound": 5
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "The pack has no \"select music comment stretch\"; its fallback \"select music comment general\" is said instead.",
+          "At 4.30, #3 comment_repeat (Event) was speaking: a new Event waits for its voiced end, still worth saying until 5.80.",
+          "Said at 5.19 (take 2): its voice to 6.07, its sound to 6.76."
+        ],
+        "state": {
+          "at": 4.3,
+          "speaking": {
+            "entry": 3,
+            "kind": "comment_repeat",
+            "line": "select music comment repeat",
+            "class": "event",
+            "sense": "neutral",
+            "start": 4.0,
+            "voiced_end": 5.1899999999999995,
+            "sound_end": 5.881
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 0.2,
+        "speaking": {
+          "entry": 0,
+          "kind": "intro",
+          "line": "select music intro",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 0.2,
+          "voiced_end": 1.55,
+          "sound_end": 2.29
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 0.9,
+        "speaking": {
+          "entry": 1,
+          "kind": "comment_hard",
+          "line": "select music comment hard",
+          "class": "event",
+          "sense": "neutral",
+          "start": 0.9,
+          "voiced_end": 1.9100000000000001,
+          "sound_end": 2.572
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "select music intro",
+            "from": 0.9,
+            "until": 0.96
+          }
+        ]
+      },
+      {
+        "at": 1.4,
+        "speaking": {
+          "entry": 1,
+          "kind": "comment_hard",
+          "line": "select music comment hard",
+          "class": "event",
+          "sense": "neutral",
+          "start": 0.9,
+          "voiced_end": 1.9100000000000001,
+          "sound_end": 2.572
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "comment_chasing",
+            "class": "event",
+            "until": 2.9
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 1.9100000000000001,
+        "speaking": {
+          "entry": 2,
+          "kind": "comment_chasing",
+          "line": "select music comment general",
+          "class": "event",
+          "sense": "praise",
+          "start": 1.9100000000000001,
+          "voiced_end": 2.79,
+          "sound_end": 3.451
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.79,
+        "speaking": {
+          "entry": 2,
+          "kind": "comment_chasing",
+          "line": "select music comment general",
+          "class": "event",
+          "sense": "praise",
+          "start": 1.9100000000000001,
+          "voiced_end": 2.79,
+          "sound_end": 3.451
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.451,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 4.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "comment_repeat",
+          "line": "select music comment repeat",
+          "class": "event",
+          "sense": "neutral",
+          "start": 4.0,
+          "voiced_end": 5.1899999999999995,
+          "sound_end": 5.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 4.3,
+        "speaking": {
+          "entry": 3,
+          "kind": "comment_repeat",
+          "line": "select music comment repeat",
+          "class": "event",
+          "sense": "neutral",
+          "start": 4.0,
+          "voiced_end": 5.1899999999999995,
+          "sound_end": 5.881
+        },
+        "waiting": [
+          {
+            "entry": 4,
+            "kind": "comment_stretch",
+            "class": "event",
+            "until": 5.8
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 5.1899999999999995,
+        "speaking": {
+          "entry": 4,
+          "kind": "comment_stretch",
+          "line": "select music comment general",
+          "class": "event",
+          "sense": "neutral",
+          "start": 5.1899999999999995,
+          "voiced_end": 6.069999999999999,
+          "sound_end": 6.757
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 6.069999999999999,
+        "speaking": {
+          "entry": 4,
+          "kind": "comment_stretch",
+          "line": "select music comment general",
+          "class": "event",
+          "sense": "neutral",
+          "start": 5.1899999999999995,
+          "voiced_end": 6.069999999999999,
+          "sound_end": 6.757
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 6.757,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

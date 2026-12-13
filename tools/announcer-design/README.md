@@ -420,3 +420,32 @@ settings, seed, text, request id and time; for Kokoro's (`samples`,
 `pack` and its clips), the model's revision, the voice, the text, its
 phonemes and the versions it was made with. A pack bundled later carries
 the same in its `PROVENANCE.toml`.
+
+## The director's study
+
+A development page that runs the announcer director's core
+(`crates/voice-director/`, `voice-director-v0`, provisional, not called by
+the game) as wasm and draws what it decides: timelines, the state under a
+cursor, the rules with two sets side by side, a graph for each type of
+play, the lines and a pack (`docs/plans/announcer-revamp.md`, section
+2.18). English only; never packaged or linked from the game. From the
+repository root:
+
+```sh
+# The built-in pack's reading and lengths (assets/announcers/ read only).
+cargo run -p ddi-director-study --bin pack
+# The core and the library's pack reading as wasm (about 2.2 MB).
+cargo build -p ddi-director-study --lib --target wasm32-unknown-unknown --release
+# Serve the repository root (any static server; this one ships with the
+# verify skill) and open http://127.0.0.1:PORT/tools/announcer-design/director/
+node .claude/skills/verify/serve.mjs . PORT
+```
+
+The scenarios in `director/scenarios/` are written by hand; `study.rs`
+turns their happenings into moments. Their traces are kept in
+`director/golden/`: `cargo test -p ddi-director-study --test golden`
+checks them (`DDI_WRITE_GOLDEN=1` rewrites them, and `--bin pack --
+--fixture tools/announcer-design/director/golden/pack.json` the pack they
+use), and `node tools/announcer-design/director/compare.mjs` checks the
+wasm gives the same text. A folder picked in the page is read there only;
+nothing is uploaded. Play starts its sound from the press, at a low volume.

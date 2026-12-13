@@ -1,0 +1,45 @@
+{
+  "id": "draft-remarks",
+  "title": "Draft 2.6: the evaluation's remarks and their cooldown",
+  "place": "play",
+  "to": 60,
+  "about": "Section 2.6 (proposed, scripted): the hidden evaluation changes state; a remark is said at most once in 10 s (the remarks' cooldown). Rough has no line in the built-in pack and nothing to fall back to.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "evaluation",
+      "at": 12.0,
+      "state": "even"
+    },
+    {
+      "what": "evaluation",
+      "at": 18.0,
+      "state": "strong"
+    },
+    {
+      "what": "evaluation",
+      "at": 25.0,
+      "state": "on_fire"
+    },
+    {
+      "what": "hit",
+      "at": 26.0,
+      "combo": 300
+    },
+    {
+      "what": "evaluation",
+      "at": 40.0,
+      "state": "rough"
+    },
+    {
+      "what": "evaluation",
+      "at": 52.0,
+      "state": "even"
+    }
+  ],
+  "from": 0,
+  "assumes": []
+}

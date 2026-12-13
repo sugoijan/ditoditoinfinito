@@ -2178,6 +2178,9 @@ Rust and the browser are implementation details, not advertised features.
   (opt-in: `DDI_MSD_ORACLE`, `DDI_MSD_CORPUS`, `DDI_MSD_WRITE_FIXTURE`);
   the oracle's numbers in `tests/fixture.json`, checked natively and under
   WASI. Pure, natively tested.
+- `crates/voice-director/` the announcer director's core
+  (`ddi-voice-director`, round AV2): serde only, called by nothing in the
+  game yet; its study is under Commands, near the announcer's tools.
 - `crates/chat/` a room host's Twitch chat behind the play (`ddi-chat`,
   `docs/plans/multiplayer-twitch.md`, part C): Twitch's EventSub socket
   messages read (`eventsub.rs`; its fixtures in `tests/fixtures/`,
@@ -3723,6 +3726,22 @@ Rust and the browser are implementation details, not advertised features.
   comparison reference. `capture_stadium.py` and `stadium-soundcraft.json`
   preserve optional recapture with SoundCraft 0.20.1; no production path
   needs it. `pack-endings.toml` preserves the lead study.
+- The announcer director's study (round AV2, a development tool, English
+  only, never packaged or linked from the game;
+  `docs/plans/announcer-revamp.md`, section 2.18): the core,
+  `crates/voice-director/` (`ddi-voice-director`, serde only, pure:
+  moments, a pack's lines and rules in, a voice's commands, a trace and
+  states out, every stop a fade; `voice-director-v0`, provisional, its
+  values the draft's recommendations, nothing in the game calls it yet),
+  run as wasm with the library's pack reading by
+  `tools/announcer-design/director/` (`ddi-director-study`): `cargo run
+  -p ddi-director-study --bin pack`, `cargo build -p ddi-director-study
+  --lib --target wasm32-unknown-unknown --release`, then serve the
+  repository root and open `/tools/announcer-design/director/`; its
+  golden traces in `director/golden/` (`cargo test -p
+  ddi-director-study --test golden`, `DDI_WRITE_GOLDEN=1` rewrites them;
+  `node tools/announcer-design/director/compare.mjs` the wasm's against
+  them).
 
 Prefer the latest released versions of dependencies; check crates.io before
 adding one and refresh the lockfile with `cargo update`.

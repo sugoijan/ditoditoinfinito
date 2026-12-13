@@ -557,7 +557,7 @@ so.
   from a pack to the voice bus, when each line is said in a play, a
   battle stage, the results and song select, every constant and line,
   what it knows of the player, and what exists against the maintainer's
-  six characteristics. Part 2, the design's first draft, nothing decided: the layers (facts, moments, one director for every place, lines, the voice), classes and cuts, one player model for difficulty, trouble spots and song select, a hidden evaluation, the retort, the trace, open choices, questions for the maintainer and a build order.
+  six characteristics. Part 2, the design's first draft, nothing decided: the layers (facts, moments, one director for every place, lines, the voice), classes and cuts, one player model for difficulty, trouble spots and song select, a hidden evaluation, the retort, the trace, open choices, questions for the maintainer and a build order. Round AV2 (2026-12-14): the director's core, `crates/voice-director/`, called by nothing yet, and its study page, `tools/announcer-design/director/` (section 2.18); no open choice decided.
 - [Play HUD](play-hud.md) (2026-10-29): done; accepted study ported
   to the shared renderer and checked offscreen. Life trails, Iosevka type,
   combo tiers and still title watermark. The life gauge four lanes wide

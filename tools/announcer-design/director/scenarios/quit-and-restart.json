@@ -1,0 +1,57 @@
+{
+  "id": "quit-and-restart",
+  "title": "A quit, then a restart",
+  "place": "play",
+  "to": 20,
+  "about": "A restart ends the line speaking with the stop's fade and drops what waits; today `stop_all` stops everything (desktop with a 5 ms fade, the web with none).",
+  "happenings": [
+    {
+      "what": "opening",
+      "at": 0.5,
+      "which": "ready"
+    },
+    {
+      "what": "opening",
+      "at": 1.6,
+      "which": "here_we_go"
+    },
+    {
+      "what": "first_note",
+      "at": 2.6
+    },
+    {
+      "what": "hit",
+      "at": 6.0,
+      "combo": 100
+    },
+    {
+      "what": "miss",
+      "at": 6.4,
+      "combo": 104
+    },
+    {
+      "what": "restart",
+      "at": 6.8
+    },
+    {
+      "what": "opening",
+      "at": 8.0,
+      "which": "here_we_go"
+    },
+    {
+      "what": "first_note",
+      "at": 9.0
+    },
+    {
+      "what": "comment",
+      "at": 14.0,
+      "which": "good"
+    },
+    {
+      "what": "quit",
+      "at": 14.5
+    }
+  ],
+  "from": 0,
+  "assumes": []
+}

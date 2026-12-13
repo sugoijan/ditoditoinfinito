@@ -1,0 +1,21 @@
+{
+  "id": "draft-select",
+  "title": "Draft 2.8: song select's intro and a comment",
+  "place": "select",
+  "to": 6,
+  "about": "Song select: the intro, then a chart started before it ends; the comment cuts the intro (section 2.8) rather than playing over it.",
+  "happenings": [
+    {
+      "what": "select",
+      "at": 0.3,
+      "which": "intro"
+    },
+    {
+      "what": "select",
+      "at": 1.1,
+      "which": "comment_new"
+    }
+  ],
+  "from": 0,
+  "assumes": []
+}

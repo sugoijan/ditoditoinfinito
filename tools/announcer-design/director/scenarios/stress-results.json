@@ -1,0 +1,41 @@
+{
+  "id": "stress-results",
+  "title": "Stress: every results line at once",
+  "place": "results",
+  "to": 14,
+  "about": "Every results line raised at the grade's landing: a first clear, a new record, a full combo, the grade and a cheer.",
+  "happenings": [
+    {
+      "what": "landed",
+      "at": 0.5
+    },
+    {
+      "what": "results",
+      "at": 0.5,
+      "kind": "first_clear"
+    },
+    {
+      "what": "results",
+      "at": 0.5,
+      "kind": "new_record"
+    },
+    {
+      "what": "results",
+      "at": 0.5,
+      "kind": "full_combo_result"
+    },
+    {
+      "what": "results",
+      "at": 0.5,
+      "kind": "grade",
+      "line": "evaluation aa"
+    },
+    {
+      "what": "results",
+      "at": 0.5,
+      "kind": "cheer"
+    }
+  ],
+  "from": 0,
+  "assumes": []
+}

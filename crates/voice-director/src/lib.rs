@@ -1,0 +1,349 @@
+//! The announcer's director (`docs/plans/announcer-revamp.md`, part 2,
+//! sections 2.2, 2.3, 2.8 and 2.9), as a pure state machine: rules, a
+//! pack's lines and timed moments in; commands (start this take at t, fade
+//! that sound from t) and a trace (every moment's fate and why, with the
+//! state it was decided in) out. No clock, no audio, no I/O, no logging.
+//!
+//! PROVISIONAL, and a study: nothing in the game calls it. The announcer
+//! a player hears is still `ddi_session::announcer`'s. The study page
+//! (`tools/announcer-design/director/`) runs this crate compiled to wasm,
+//! so that what it shows is what this code decides, never a second copy
+//! of the rules.
+//!
+//! Every number and every open choice of the draft that changes what the
+//! director does is data in [`Rules`], each defaulting to the draft's
+//! recommendation ([`Rules::default`]). None of those choices is decided.
+
+mod plays;
+mod rules;
+mod run;
+mod words;
+
+pub use plays::{Branch, Edge, Phase, PlayType, plays};
+pub use rules::{
+    Action, ByClass, Choices, Class, Cut, Group, Kind, Origin, PlaceRule, Retort, Rules, Sense,
+    Shape, Tag, draft_fallbacks,
+};
+pub use run::run;
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The rules' name, for the record (provisional).
+pub const RULES: &str = "voice-director-v0";
+
+/// The shortest fade the director asks for, seconds, whatever the rules
+/// say: never a stop without a fade.
+pub const MIN_FADE: f64 = 0.005;
+
+/// Where a voice speaks: each has its own director.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Place {
+    /// A play of one's own.
+    Play,
+    /// A battle stage.
+    Stage,
+    /// The results.
+    Results,
+    /// Song select.
+    Select,
+    /// A kept play's replay.
+    Replay,
+    /// A stage watched (a spectator's, or a player out of it).
+    Watched,
+    /// Calibration's test.
+    Calibration,
+    /// The chart editor's playtest.
+    Playtest,
+}
+
+/// A pack as the director needs it: which lines it has, their takes'
+/// lengths, and the fallbacks of every line, present or not.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pack {
+    pub name: String,
+    pub lines: Vec<PackLine>,
+    /// A line's id to the lines said in its place, in order, where the
+    /// pack lacks it (the line itself not listed).
+    #[serde(default)]
+    pub fallbacks: BTreeMap<String, Vec<String>>,
+}
+
+/// One line a pack has.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PackLine {
+    /// The line's id: its folder's name (`gameplay combo stopped`).
+    pub id: String,
+    pub takes: Vec<Take>,
+    /// A class the pack gives the line, taken only where it is lower than
+    /// its moment's and the rules allow it (O16).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<Class>,
+}
+
+/// One sound of a line.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Take {
+    /// The sound's path in the pack, where there is a sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// Its whole length, seconds.
+    pub length: f64,
+    /// Its voiced length (the length less its tail), seconds.
+    pub voiced: f64,
+    /// Marked by the pack as not praise, whatever its line's sense (O3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub neutral: bool,
+}
+
+/// A moment worth telling, at a time on the voice's clock.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Moment {
+    pub at: f64,
+    /// A [`Kind`]'s id.
+    pub kind: String,
+    /// The line to say, where the kind's own is not it (a milestone's
+    /// count, a results grade).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    /// The judgment a mistake's moments are about: one mistake, one line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<u32>,
+    /// The latest time it may start, where the moment knows one (an
+    /// attack's first shock coming into view); else its kind's worth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<f64>,
+    /// What raised it, for the study (a happening's index).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<usize>,
+}
+
+/// What the director asks of the voice.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum Command {
+    /// Start take `take` of `line` at `at`; `sound` names it for a fade.
+    Start {
+        sound: usize,
+        entry: usize,
+        at: f64,
+        line: String,
+        take: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file: Option<String>,
+        voiced_end: f64,
+        sound_end: f64,
+    },
+    /// Fade sound `sound` out from `at` over `seconds` along `shape`,
+    /// then stop it. Every stop is one: the director asks for no stop
+    /// without a fade ([`MIN_FADE`]).
+    Fade {
+        sound: usize,
+        entry: usize,
+        at: f64,
+        seconds: f64,
+        shape: Shape,
+    },
+}
+
+/// A run's result.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Run {
+    pub rules: String,
+    pub place: Place,
+    pub commands: Vec<Command>,
+    pub trace: Vec<Entry>,
+    /// The director's state after each instant something changed.
+    pub states: Vec<State>,
+}
+
+/// One moment's record.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    pub id: usize,
+    pub at: f64,
+    pub kind: String,
+    /// Its index among the moments given; none for one the director
+    /// raised (the retort).
+    pub moment: Option<usize>,
+    pub source: Option<usize>,
+    pub class: Option<Class>,
+    pub sense: Option<Sense>,
+    /// The line it resolved to in the pack, after fallbacks.
+    pub line: Option<String>,
+    pub until: Option<f64>,
+    pub subject: Option<u32>,
+    pub steps: Vec<Step>,
+    pub fate: Fate,
+    /// The trace's own words for what was decided and why.
+    pub words: Vec<String>,
+    /// The director's state when it was decided.
+    pub state: State,
+}
+
+/// What happened to a moment, in order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub enum Step {
+    /// The director raised it, answering entry `answering` (the retort).
+    Raised {
+        answering: usize,
+    },
+    /// The pack's class taken in place of the moment's (O16).
+    Lowered {
+        from: Class,
+        to: Class,
+    },
+    /// Its line was not in the pack; said with a fallback.
+    FellBack {
+        wanted: String,
+        said: String,
+    },
+    /// Queued behind entry `behind`.
+    Waited {
+        at: f64,
+        behind: usize,
+        until: Option<f64>,
+    },
+    Said {
+        at: f64,
+        take: usize,
+        voiced_end: f64,
+        sound_end: f64,
+        sound: usize,
+    },
+    /// Cut by entry `by`, under `rule`: faded out from `at` over
+    /// `fade`, the next line starting at `next`.
+    Cut {
+        at: f64,
+        by: usize,
+        fade: f64,
+        shape: Shape,
+        rule: CutRule,
+        next: f64,
+    },
+    Dropped {
+        at: f64,
+        reason: Reason,
+    },
+    /// Known to the director, never said itself (a mistake's marker).
+    Noted {
+        at: f64,
+    },
+}
+
+/// Which rule made a cut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CutRule {
+    /// The table's cell for the two classes.
+    Table,
+    /// A strictly higher order in a class where that cuts.
+    HigherOrder,
+    /// O13: a battle line over a milestone.
+    BattleOverMilestone,
+    /// Section 2.8: song select's comment over the intro.
+    CommentOverIntro,
+    /// The retort over the praise it answers (O4).
+    Retort,
+    /// A play's quit or restart: everything ends.
+    Stop,
+}
+
+/// Why a moment was not said.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
+pub enum Reason {
+    /// No kind of that id in the rules.
+    UnknownKind,
+    /// Its kind is not said in this place, or the rules leave it out here.
+    NotHere,
+    /// Neither its line nor any fallback is in the pack.
+    NoLine { tried: Vec<String> },
+    /// Its family cools down until then.
+    Cooldown { family: String, until: f64 },
+    /// The table drops it while entry `by` of that class speaks.
+    Outranked { by: usize, class: Class },
+    /// It could not start before its window closed.
+    WindowPassed {
+        until: f64,
+        free_at: f64,
+        behind: usize,
+    },
+    /// The same mistake was told by entry `by`.
+    ToldBy { by: usize },
+    /// The play was quit or restarted (entry `by`) while it waited.
+    Stopped { by: usize },
+}
+
+/// A moment's end, in one word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fate {
+    Said,
+    WaitedThenSaid,
+    SaidThenCut,
+    Dropped,
+    Told,
+    Noted,
+}
+
+/// The director's state at an instant.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct State {
+    pub at: f64,
+    /// The line said last, until its sound ends (in its tail after its
+    /// voiced end).
+    pub speaking: Option<Speaking>,
+    pub waiting: Vec<Waiting>,
+    /// The families cooling down, each until when.
+    pub cooldowns: Vec<Cooldown>,
+    pub retort: RetortState,
+    /// Sounds fading out (cut or stopped), each until when.
+    pub fading: Vec<Fading>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fading {
+    pub entry: usize,
+    pub line: String,
+    pub from: f64,
+    pub until: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Speaking {
+    pub entry: usize,
+    pub kind: String,
+    pub line: String,
+    pub class: Class,
+    pub sense: Sense,
+    pub start: f64,
+    pub voiced_end: f64,
+    pub sound_end: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Waiting {
+    pub entry: usize,
+    pub kind: String,
+    pub class: Class,
+    pub until: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Cooldown {
+    pub family: String,
+    pub until: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RetortState {
+    pub used: u32,
+    pub limit: u32,
+    pub last: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests;

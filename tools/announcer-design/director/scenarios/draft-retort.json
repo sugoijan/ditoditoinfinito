@@ -1,0 +1,35 @@
+{
+  "id": "draft-retort",
+  "title": "Draft 2.9: the retort",
+  "place": "play",
+  "to": 66,
+  "about": "Section 2.9's sequence: the same miss with a pack that has the retort's line (a placeholder, assumed lengths): one mistake, one line; the retort cuts the praise (O4) and combo broken is told by it.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 50.0
+    },
+    {
+      "what": "hit",
+      "at": 60.0,
+      "combo": 100
+    },
+    {
+      "what": "miss",
+      "at": 61.2,
+      "combo": 128
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay retort",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ],
+  "from": 55
+}

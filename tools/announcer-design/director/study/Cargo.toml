@@ -1,0 +1,32 @@
+[package]
+name = "ddi-director-study"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "DitoDitoInfinito: the announcer director's study (a development tool, never shipped)"
+publish = false
+
+# The study page's half in Rust (`tools/announcer-design/director/`): its
+# scripted scenarios made into moments (`study`), the director run on
+# them, JSON in and out, exported as plain functions for wasm; natively,
+# the built-in pack measured for the page (`src/bin/pack.rs`) and the
+# golden traces (`tests/golden.rs`).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ddi-voice-director.workspace = true
+# A pack read as the game reads it: its scan, `announcer.ini`, its script
+# on the sandboxed Lua, its pool, every line's fallbacks, a sound's tail
+# (`packs`). The parameters' values are the noteskins' type.
+ddi-library.workspace = true
+ddi-noteskin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The built-in pack's sounds decoded natively (`src/bin/pack.rs`).
+ddi-platform = { workspace = true, features = ["decode-all"] }

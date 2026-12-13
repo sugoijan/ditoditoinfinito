@@ -1,0 +1,450 @@
+//! The director on scripted time: moments at given seconds, a pack of
+//! made-up lengths. Nothing waits on a clock.
+
+use super::*;
+
+fn line(id: &str, length: f64, voiced: f64) -> PackLine {
+    PackLine {
+        id: id.to_string(),
+        takes: vec![Take {
+            file: None,
+            length,
+            voiced,
+            neutral: false,
+        }],
+        class: None,
+    }
+}
+
+fn pack(with_retort: bool) -> Pack {
+    let mut lines = vec![
+        line("gameplay 100 combo", 2.1, 1.5),
+        line("gameplay 200 combo", 2.1, 1.5),
+        line("gameplay combo stopped", 2.1, 1.4),
+        line("gameplay comment hot", 1.9, 1.2),
+        line("gameplay comment good", 1.9, 1.3),
+        line("gameplay life lost", 1.5, 1.0),
+        line("gameplay cleared", 2.0, 1.4),
+        line("battle attack incoming", 2.0, 1.4),
+        line("battle life critical", 2.2, 1.6),
+        line("battle survivors 2", 1.9, 1.3),
+        line("evaluation aaa", 1.5, 1.0),
+        line("evaluation new record", 1.8, 1.2),
+        line("evaluation cheer", 1.6, 1.1),
+        line("select music intro", 1.8, 1.2),
+        line("select music comment general", 1.7, 1.1),
+    ];
+    if with_retort {
+        lines.push(line("gameplay retort", 1.6, 1.0));
+    }
+    Pack {
+        name: "test".into(),
+        lines,
+        fallbacks: draft_fallbacks(),
+    }
+}
+
+fn m(at: f64, kind: &str) -> Moment {
+    Moment {
+        at,
+        kind: kind.into(),
+        line: None,
+        subject: None,
+        until: None,
+        source: None,
+    }
+}
+
+fn about(at: f64, kind: &str, subject: u32) -> Moment {
+    Moment {
+        subject: Some(subject),
+        ..m(at, kind)
+    }
+}
+
+fn fates(r: &Run) -> Vec<(String, Fate)> {
+    r.trace.iter().map(|e| (e.kind.clone(), e.fate)).collect()
+}
+
+fn said_at(r: &Run, id: usize) -> Option<f64> {
+    r.trace[id].steps.iter().find_map(|s| match s {
+        Step::Said { at, .. } => Some(*at),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_combo_break_cuts_a_milestone_where_the_pack_has_no_retort() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            m(60.0, "milestone"),
+            about(61.2, "combo_broken", 1),
+            about(61.2, "mistake", 1),
+        ],
+    );
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    let broken = r.trace.iter().find(|e| e.kind == "combo_broken").unwrap();
+    assert_eq!(broken.fate, Fate::Said);
+    assert!(r.commands.iter().any(
+        |c| matches!(c, Command::Fade { at, seconds, .. } if *at == 61.2 && *seconds == 0.06)
+    ));
+}
+
+#[test]
+fn the_retort_tells_the_mistake_once_and_cuts_the_praise() {
+    let r = run(
+        &Rules::default(),
+        &pack(true),
+        Place::Play,
+        &[
+            m(40.0, "comment_hot"),
+            about(40.8, "combo_broken", 7),
+            about(40.8, "mistake", 7),
+        ],
+    );
+    let f = fates(&r);
+    assert_eq!(f[0], ("comment_hot".into(), Fate::SaidThenCut));
+    assert_eq!(f[1], ("retort".into(), Fate::Said));
+    assert_eq!(f[2].1, Fate::Told);
+    assert_eq!(f[3].1, Fate::Told);
+    assert_eq!(r.states.last().unwrap().retort.used, 1);
+}
+
+#[test]
+fn a_retort_that_follows_waits_for_the_praise_voiced_end() {
+    let mut rules = Rules::default();
+    rules.retort.cuts = false;
+    let r = run(
+        &rules,
+        &pack(true),
+        Place::Play,
+        &[m(40.0, "comment_hot"), about(40.8, "mistake", 1)],
+    );
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
+    assert_eq!(said_at(&r, 1), Some(41.2));
+}
+
+#[test]
+fn no_retort_before_its_first_second_nor_past_its_budget() {
+    let r = run(
+        &Rules::default(),
+        &pack(true),
+        Place::Play,
+        &[m(1.0, "comment_hot"), about(1.5, "mistake", 1)],
+    );
+    assert!(r.trace.iter().all(|e| e.kind != "retort"));
+    let r = run(
+        &Rules::default(),
+        &pack(true),
+        Place::Play,
+        &[
+            m(20.0, "comment_hot"),
+            about(20.5, "mistake", 1),
+            m(40.0, "comment_hot"),
+            about(40.5, "mistake", 2),
+        ],
+    );
+    assert_eq!(r.trace.iter().filter(|e| e.kind == "retort").count(), 1);
+}
+
+#[test]
+fn a_milestone_waits_behind_a_remark_within_its_window() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(30.0, "comment_good"), m(31.0, "milestone")],
+    );
+    assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
+    assert_eq!(said_at(&r, 1), Some(31.3));
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(30.0, "comment_good"), m(30.1, "milestone")],
+    );
+    assert_eq!(r.trace[1].fate, Fate::Dropped);
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::WindowPassed { .. },
+            ..
+        })
+    ));
+}
+
+#[test]
+fn a_remark_family_cools_down() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(30.0, "comment_good"), m(35.0, "comment_hot")],
+    );
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Cooldown { .. },
+            ..
+        })
+    ));
+}
+
+#[test]
+fn in_a_frame_the_urgent_goes_first_and_the_milestone_is_dropped() {
+    let mut attack = m(60.0, "attack_incoming");
+    attack.until = Some(63.0);
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Stage,
+        &[m(60.0, "milestone"), attack],
+    );
+    let incoming = r
+        .trace
+        .iter()
+        .find(|e| e.kind == "attack_incoming")
+        .unwrap();
+    assert_eq!(incoming.fate, Fate::Said);
+    let milestone = r.trace.iter().find(|e| e.kind == "milestone").unwrap();
+    assert!(matches!(
+        milestone.steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Outranked { .. },
+            ..
+        })
+    ));
+}
+
+#[test]
+fn o13_lets_a_battle_line_cut_a_milestone() {
+    let moments = [m(60.0, "milestone"), m(60.5, "survivors")];
+    let r = run(&Rules::default(), &pack(false), Place::Stage, &moments);
+    assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
+    let mut rules = Rules::default();
+    rules.choices.battle_cuts_milestones = true;
+    let r = run(&rules, &pack(false), Place::Stage, &moments);
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    assert_eq!(r.trace[1].fate, Fate::Said);
+}
+
+#[test]
+fn a_higher_urgent_cuts_a_lower_one() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Stage,
+        &[m(10.0, "life_critical"), m(10.5, "attack_incoming")],
+    );
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    assert!(matches!(
+        r.trace[0].steps.last(),
+        Some(Step::Cut {
+            rule: CutRule::HigherOrder,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn o16_a_pack_lowers_combo_broken_so_it_never_cuts() {
+    let mut p = pack(false);
+    for l in &mut p.lines {
+        if l.id == "gameplay combo stopped" {
+            l.class = Some(Class::Event);
+        }
+    }
+    let moments = [m(60.0, "milestone"), about(61.0, "combo_broken", 1)];
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
+    let mut rules = Rules::default();
+    rules.choices.pack_may_lower_class = false;
+    let r = run(&rules, &p, Place::Play, &moments);
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+}
+
+#[test]
+fn o3_a_neutral_take_draws_no_retort() {
+    let mut p = pack(true);
+    for l in &mut p.lines {
+        if l.id == "gameplay comment hot" {
+            l.takes[0].neutral = true;
+        }
+    }
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[m(40.0, "comment_hot"), about(40.8, "mistake", 1)],
+    );
+    assert!(r.trace.iter().all(|e| e.kind != "retort"));
+}
+
+#[test]
+fn a_new_line_falls_back_or_is_not_said() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(20.0, "remark_strong"), m(40.0, "remark_rough")],
+    );
+    assert_eq!(r.trace[0].line.as_deref(), Some("gameplay comment hot"));
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::NoLine { .. },
+            ..
+        })
+    ));
+}
+
+#[test]
+fn the_results_are_a_queue() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Results,
+        &[m(0.0, "new_record"), m(0.0, "grade"), m(0.0, "cheer")],
+    );
+    let starts: Vec<f64> = (0..3).map(|i| said_at(&r, i).unwrap()).collect();
+    assert_eq!(starts, vec![0.0, 1.2, 2.2]);
+}
+
+#[test]
+fn the_comment_cuts_the_intro() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Select,
+        &[m(0.4, "intro"), m(1.0, "comment_general")],
+    );
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    assert_eq!(r.trace[1].fate, Fate::Said);
+}
+
+#[test]
+fn every_entry_has_words_and_a_run_is_the_same_twice() {
+    let moments = [
+        m(60.0, "milestone"),
+        about(60.4, "combo_broken", 1),
+        about(60.4, "mistake", 1),
+        m(61.0, "life_lost"),
+        m(61.0, "comment_hot"),
+        m(61.0, "remark_rough"),
+    ];
+    let a = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    let b = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    assert_eq!(a, b);
+    assert!(a.trace.iter().all(|e| !e.words.is_empty()));
+}
+
+#[test]
+fn a_cut_is_a_fade_and_the_next_line_starts_as_the_rules_say() {
+    let mut rules = Rules::default();
+    rules.cut.fade = 0.12;
+    rules.cut.shape = Shape::EqualPower;
+    rules.cut.next_after = 0.15;
+    let r = run(
+        &rules,
+        &pack(false),
+        Place::Play,
+        &[m(60.0, "milestone"), about(60.5, "combo_broken", 1)],
+    );
+    assert!(r.commands.iter().any(|c| matches!(
+        c,
+        Command::Fade { at, seconds, shape: Shape::EqualPower, .. } if *at == 60.5 && *seconds == 0.12
+    )));
+    assert_eq!(said_at(&r, 1), Some(60.65));
+    // Never a fade under the least, whatever the rules say.
+    rules.cut.fade = 0.0;
+    let r = run(
+        &rules,
+        &pack(false),
+        Place::Play,
+        &[m(60.0, "milestone"), about(60.5, "combo_broken", 1)],
+    );
+    assert!(r.commands.iter().all(|c| match c {
+        Command::Fade { seconds, .. } => *seconds >= MIN_FADE,
+        _ => true,
+    }));
+}
+
+#[test]
+fn a_quit_fades_the_line_and_drops_what_waits() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            m(30.0, "comment_good"),
+            m(30.5, "milestone"),
+            m(30.8, "stop"),
+        ],
+    );
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Stopped { by: 2 },
+            ..
+        })
+    ));
+    assert!(
+        r.commands
+            .iter()
+            .any(|c| matches!(c, Command::Fade { at, .. } if *at == 30.8))
+    );
+}
+
+#[test]
+fn calibration_speaks_nothing_and_a_replay_reads_no_earlier_plays() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Calibration,
+        &[m(20.0, "milestone")],
+    );
+    assert_eq!(r.trace[0].fate, Fate::Dropped);
+    let mut p = pack(false);
+    p.lines.push(line("evaluation first clear", 1.5, 1.0));
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Results,
+        &[m(0.0, "first_clear")],
+    );
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    let rules = Rules::default();
+    assert!(!rules.told_in(rules.kind("first_clear").unwrap(), Place::Replay));
+}
+
+#[test]
+fn every_branch_names_a_kind_and_a_phase_of_its_play() {
+    let rules = Rules::default();
+    for play in plays() {
+        for b in &play.branches {
+            assert!(rules.kind(&b.kind).is_some(), "{}: {}", play.title, b.kind);
+            for p in &b.phases {
+                assert!(
+                    play.phases.iter().any(|x| &x.id == p),
+                    "{}: {p}",
+                    play.title
+                );
+            }
+        }
+        for e in &play.edges {
+            for p in [&e.from, &e.to] {
+                assert!(
+                    play.phases.iter().any(|x| &x.id == p),
+                    "{}: {p}",
+                    play.title
+                );
+            }
+        }
+    }
+}

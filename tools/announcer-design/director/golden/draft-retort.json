@@ -1,0 +1,408 @@
+{
+  "assumed": [
+    "gameplay retort"
+  ],
+  "moments": [
+    {
+      "at": 60.0,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 1
+    },
+    {
+      "at": 61.2,
+      "kind": "combo_broken",
+      "subject": 2,
+      "source": 2
+    },
+    {
+      "at": 61.2,
+      "kind": "mistake",
+      "subject": 2,
+      "source": 2
+    }
+  ],
+  "phases": [
+    {
+      "at": 55.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 50.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 60.0,
+        "line": "gameplay 100 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+        "voiced_end": 61.38,
+        "sound_end": 62.064
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 61.2,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 61.2,
+        "line": "gameplay retort",
+        "take": 0,
+        "voiced_end": 62.2,
+        "sound_end": 62.800000000000004
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 60.0,
+        "kind": "milestone",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 61.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 60.0,
+            "take": 0,
+            "voiced_end": 61.38,
+            "sound_end": 62.064,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 61.2,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "retort",
+            "next": 61.2
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 60.00 (take 1): its voice to 61.38, its sound to 62.06.",
+          "Cut at 61.20 by #1 retort: the retort cuts the praise it answers (O4: cuts); faded over 60 ms (linear); the next line starts at 61.200, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 60.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 61.2,
+        "kind": "retort",
+        "moment": null,
+        "source": 2,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay retort",
+        "until": 61.78,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "raised",
+            "answering": 0
+          },
+          {
+            "step": "said",
+            "at": 61.2,
+            "take": 0,
+            "voiced_end": 62.2,
+            "sound_end": 62.800000000000004,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Raised by the director: a mistake landed while #0 milestone (praise) was being said or just after.",
+          "Said at 61.20 (take 1): its voice to 62.20, its sound to 62.80."
+        ],
+        "state": {
+          "at": 61.2,
+          "speaking": {
+            "entry": 0,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 60.0,
+            "voiced_end": 61.38,
+            "sound_end": 62.064
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 61.2,
+        "kind": "combo_broken",
+        "moment": 1,
+        "source": 2,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 61.2,
+            "reason": {
+              "why": "told_by",
+              "by": 1
+            }
+          }
+        ],
+        "fate": "told",
+        "words": [
+          "Told by #1 retort: one mistake is told once."
+        ],
+        "state": {
+          "at": 61.2,
+          "speaking": {
+            "entry": 1,
+            "kind": "retort",
+            "line": "gameplay retort",
+            "class": "event",
+            "sense": "neutral",
+            "start": 61.2,
+            "voiced_end": 62.2,
+            "sound_end": 62.800000000000004
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 1,
+            "limit": 2,
+            "last": 61.2
+          },
+          "fading": [
+            {
+              "entry": 0,
+              "line": "gameplay 100 combo",
+              "from": 61.2,
+              "until": 61.260000000000005
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 61.2,
+        "kind": "mistake",
+        "moment": 2,
+        "source": 2,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 61.2,
+            "reason": {
+              "why": "told_by",
+              "by": 1
+            }
+          }
+        ],
+        "fate": "told",
+        "words": [
+          "Told by #1 retort: one mistake is told once."
+        ],
+        "state": {
+          "at": 61.2,
+          "speaking": {
+            "entry": 1,
+            "kind": "retort",
+            "line": "gameplay retort",
+            "class": "event",
+            "sense": "neutral",
+            "start": 61.2,
+            "voiced_end": 62.2,
+            "sound_end": 62.800000000000004
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 1,
+            "limit": 2,
+            "last": 61.2
+          },
+          "fading": [
+            {
+              "entry": 0,
+              "line": "gameplay 100 combo",
+              "from": 61.2,
+              "until": 61.260000000000005
+            }
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 60.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 60.0,
+          "voiced_end": 61.38,
+          "sound_end": 62.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 61.2,
+        "speaking": {
+          "entry": 1,
+          "kind": "retort",
+          "line": "gameplay retort",
+          "class": "event",
+          "sense": "neutral",
+          "start": 61.2,
+          "voiced_end": 62.2,
+          "sound_end": 62.800000000000004
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 1,
+          "limit": 2,
+          "last": 61.2
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "gameplay 100 combo",
+            "from": 61.2,
+            "until": 61.260000000000005
+          }
+        ]
+      },
+      {
+        "at": 62.2,
+        "speaking": {
+          "entry": 1,
+          "kind": "retort",
+          "line": "gameplay retort",
+          "class": "event",
+          "sense": "neutral",
+          "start": 61.2,
+          "voiced_end": 62.2,
+          "sound_end": 62.800000000000004
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 1,
+          "limit": 2,
+          "last": 61.2
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 62.800000000000004,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 1,
+          "limit": 2,
+          "last": 61.2
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

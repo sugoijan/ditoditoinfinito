@@ -1,0 +1,107 @@
+{
+  "id": "stress-battle-stretch",
+  "title": "Stress: a battle stage's busy stretch",
+  "place": "stage",
+  "to": 40,
+  "about": "Twenty seconds of a busy stage: attacks both ways, steps, survivors, milestones and breaks.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 8.0,
+      "combo": 100
+    },
+    {
+      "what": "battle",
+      "at": 8.4,
+      "event": "attack_launched"
+    },
+    {
+      "what": "battle",
+      "at": 9.0,
+      "event": "attack_incoming",
+      "until": 11.0
+    },
+    {
+      "what": "miss",
+      "at": 9.5,
+      "combo": 140
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "step_down",
+      "until": 13.5
+    },
+    {
+      "what": "battle",
+      "at": 13.0,
+      "event": "survivors",
+      "line": "battle survivors 5"
+    },
+    {
+      "what": "battle",
+      "at": 15.0,
+      "event": "attack_incoming",
+      "until": 17.0
+    },
+    {
+      "what": "battle",
+      "at": 15.2,
+      "event": "attack_incoming",
+      "until": 17.5
+    },
+    {
+      "what": "hit",
+      "at": 18.0,
+      "combo": 100
+    },
+    {
+      "what": "battle",
+      "at": 18.3,
+      "event": "life_critical"
+    },
+    {
+      "what": "battle",
+      "at": 21.0,
+      "event": "attack_launched"
+    },
+    {
+      "what": "battle",
+      "at": 21.1,
+      "event": "survivors",
+      "line": "battle survivors 2"
+    },
+    {
+      "what": "miss",
+      "at": 22.0,
+      "combo": 150
+    },
+    {
+      "what": "battle",
+      "at": 24.0,
+      "event": "step_up",
+      "until": 25.0
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "battle",
+      "at": 33.0,
+      "event": "stage_won"
+    }
+  ],
+  "from": 0,
+  "assumes": []
+}

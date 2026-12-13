@@ -1,0 +1,389 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 0.8,
+      "kind": "new_record",
+      "source": 1
+    },
+    {
+      "at": 0.8,
+      "kind": "grade",
+      "line": "evaluation aaa",
+      "source": 2
+    },
+    {
+      "at": 0.8,
+      "kind": "cheer",
+      "source": 3
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "results",
+      "phase": "reveal"
+    },
+    {
+      "at": 0.8,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "results",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 0.8,
+        "line": "evaluation new record",
+        "take": 0,
+        "file": "Clank/en/evaluation new record/a-new-record.mp3",
+        "voiced_end": 1.79,
+        "sound_end": 2.55
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 1.79,
+        "line": "evaluation aaa",
+        "take": 0,
+        "file": "Clank/en/evaluation aaa/brilliant-performance.mp3",
+        "voiced_end": 3.17,
+        "sound_end": 3.828
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 3.17,
+        "line": "evaluation cheer",
+        "take": 0,
+        "file": "Clank/en/evaluation cheer/bravo.mp3",
+        "voiced_end": 3.9,
+        "sound_end": 4.554
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 0.8,
+        "kind": "new_record",
+        "moment": 0,
+        "source": 1,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "evaluation new record",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 0.8,
+            "take": 0,
+            "voiced_end": 1.79,
+            "sound_end": 2.55,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 0.80 (take 1): its voice to 1.79, its sound to 2.55."
+        ],
+        "state": {
+          "at": 0.8,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 0.8,
+        "kind": "grade",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "evaluation aaa",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 0.8,
+            "behind": 0,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 1.79,
+            "take": 0,
+            "voiced_end": 3.17,
+            "sound_end": 3.828,
+            "sound": 1
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "At 0.80, #0 new_record (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 1.79 (take 1): its voice to 3.17, its sound to 3.83."
+        ],
+        "state": {
+          "at": 0.8,
+          "speaking": {
+            "entry": 0,
+            "kind": "new_record",
+            "line": "evaluation new record",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 0.8,
+            "voiced_end": 1.79,
+            "sound_end": 2.55
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 0.8,
+        "kind": "cheer",
+        "moment": 2,
+        "source": 3,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "evaluation cheer",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 0.8,
+            "behind": 0,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 3.17,
+            "take": 0,
+            "voiced_end": 3.9,
+            "sound_end": 4.554,
+            "sound": 2
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "At 0.80, #0 new_record (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 3.17 (take 1): its voice to 3.90, its sound to 4.55."
+        ],
+        "state": {
+          "at": 0.8,
+          "speaking": {
+            "entry": 0,
+            "kind": "new_record",
+            "line": "evaluation new record",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 0.8,
+            "voiced_end": 1.79,
+            "sound_end": 2.55
+          },
+          "waiting": [
+            {
+              "entry": 1,
+              "kind": "grade",
+              "class": "outcome",
+              "until": null
+            }
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 0.8,
+        "speaking": {
+          "entry": 0,
+          "kind": "new_record",
+          "line": "evaluation new record",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 0.8,
+          "voiced_end": 1.79,
+          "sound_end": 2.55
+        },
+        "waiting": [
+          {
+            "entry": 1,
+            "kind": "grade",
+            "class": "outcome",
+            "until": null
+          },
+          {
+            "entry": 2,
+            "kind": "cheer",
+            "class": "outcome",
+            "until": null
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 1.79,
+        "speaking": {
+          "entry": 1,
+          "kind": "grade",
+          "line": "evaluation aaa",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 1.79,
+          "voiced_end": 3.17,
+          "sound_end": 3.828
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "cheer",
+            "class": "outcome",
+            "until": null
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.17,
+        "speaking": {
+          "entry": 2,
+          "kind": "cheer",
+          "line": "evaluation cheer",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 3.17,
+          "voiced_end": 3.9,
+          "sound_end": 4.554
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.9,
+        "speaking": {
+          "entry": 2,
+          "kind": "cheer",
+          "line": "evaluation cheer",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 3.17,
+          "voiced_end": 3.9,
+          "sound_end": 4.554
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 4.554,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

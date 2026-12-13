@@ -1,0 +1,36 @@
+{
+  "id": "stress-select",
+  "title": "Stress: song select, charts started quickly",
+  "place": "select",
+  "to": 10,
+  "about": "The intro, then three charts started one after another, and the draft's comments (proposed, scripted, the player model's).",
+  "happenings": [
+    {
+      "what": "select",
+      "at": 0.2,
+      "which": "intro"
+    },
+    {
+      "what": "select",
+      "at": 0.9,
+      "which": "comment_hard"
+    },
+    {
+      "what": "select",
+      "at": 1.4,
+      "which": "comment_chasing"
+    },
+    {
+      "what": "select",
+      "at": 4.0,
+      "which": "comment_repeat"
+    },
+    {
+      "what": "select",
+      "at": 4.3,
+      "which": "comment_stretch"
+    }
+  ],
+  "from": 0,
+  "assumes": []
+}

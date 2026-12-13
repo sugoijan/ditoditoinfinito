@@ -1,0 +1,73 @@
+{
+  "id": "stress-ten-in-a-second",
+  "title": "Stress: ten moments in one second",
+  "place": "stage",
+  "to": 66,
+  "about": "Ten moments inside one second, three in one frame: the frame is taken by class, then order; the rest wait within their windows or are dropped.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 50.0
+    },
+    {
+      "what": "hit",
+      "at": 60.0,
+      "combo": 500
+    },
+    {
+      "what": "battle",
+      "at": 60.0,
+      "event": "attack_launched"
+    },
+    {
+      "what": "battle",
+      "at": 60.0,
+      "event": "survivors",
+      "line": "battle survivors 4"
+    },
+    {
+      "what": "battle",
+      "at": 60.1,
+      "event": "attack_incoming",
+      "until": 62.0
+    },
+    {
+      "what": "miss",
+      "at": 60.25,
+      "combo": 512
+    },
+    {
+      "what": "life_lost",
+      "at": 60.3,
+      "left": 3
+    },
+    {
+      "what": "battle",
+      "at": 60.4,
+      "event": "life_critical"
+    },
+    {
+      "what": "comment",
+      "at": 60.5,
+      "which": "good"
+    },
+    {
+      "what": "battle",
+      "at": 60.6,
+      "event": "step_down",
+      "until": 61.5
+    },
+    {
+      "what": "battle",
+      "at": 60.8,
+      "event": "attack_launched"
+    },
+    {
+      "what": "evaluation",
+      "at": 60.9,
+      "state": "rough"
+    }
+  ],
+  "from": 58,
+  "assumes": []
+}

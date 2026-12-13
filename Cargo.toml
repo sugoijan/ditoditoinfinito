@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "tools/danoni-importer", "tools/source-sdk", "tools/source-test-plugins", "tools/danoni-dump/rust", "tools/danoni-dump/desktop-probe", "tools/danoni-dump/pack-verify", "video/protocol", "video/helper", "xtask"]
+members = ["crates/*", "tools/danoni-importer", "tools/source-sdk", "tools/source-test-plugins", "tools/announcer-design/director/study", "tools/danoni-dump/rust", "tools/danoni-dump/desktop-probe", "tools/danoni-dump/pack-verify", "video/protocol", "video/helper", "xtask"]
 # `app` is the game: built for wasm by Trunk (site/index.html) it starts the
 # web shell, built natively (a bare `cargo run`) the desktop shell.
 default-members = ["crates/app"]
@@ -46,6 +46,7 @@ ddi-shell = { path = "crates/shell" }
 ddi-l10n = { path = "crates/l10n" }
 ddi-room = { path = "crates/room" }
 ddi-battle-plan = { path = "crates/battle-plan" }
+ddi-voice-director = { path = "crates/voice-director" }
 ddi-share-protocol = { path = "crates/share-protocol" }
 ddi-log = { path = "crates/log" }
 

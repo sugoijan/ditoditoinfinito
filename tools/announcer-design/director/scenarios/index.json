@@ -1,0 +1,62 @@
+[
+  {
+    "id": "draft-combo-end",
+    "title": "Draft 2.4: the combo's end",
+    "draft": true
+  },
+  {
+    "id": "draft-retort",
+    "title": "Draft 2.9: the retort",
+    "draft": true
+  },
+  {
+    "id": "draft-stage-queue",
+    "title": "Draft 2.3: a battle line behind a combo line",
+    "draft": true
+  },
+  {
+    "id": "draft-remarks",
+    "title": "Draft 2.6: the evaluation's remarks and their cooldown",
+    "draft": true
+  },
+  {
+    "id": "draft-results",
+    "title": "Draft 2.8: the results as a queue",
+    "draft": true
+  },
+  {
+    "id": "draft-select",
+    "title": "Draft 2.8: song select's intro and a comment",
+    "draft": true
+  },
+  {
+    "id": "stress-ten-in-a-second",
+    "title": "Stress: ten moments in one second",
+    "draft": false
+  },
+  {
+    "id": "stress-urgent-on-urgent",
+    "title": "Stress: an urgent moment during an urgent line",
+    "draft": false
+  },
+  {
+    "id": "stress-battle-stretch",
+    "title": "Stress: a battle stage's busy stretch",
+    "draft": false
+  },
+  {
+    "id": "stress-results",
+    "title": "Stress: every results line at once",
+    "draft": false
+  },
+  {
+    "id": "stress-select",
+    "title": "Stress: song select, charts started quickly",
+    "draft": false
+  },
+  {
+    "id": "quit-and-restart",
+    "title": "A quit, then a restart",
+    "draft": false
+  }
+]

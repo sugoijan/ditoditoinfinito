@@ -1261,6 +1261,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ddi-director-study"
+version = "0.1.0"
+dependencies = [
+ "ddi-library",
+ "ddi-noteskin",
+ "ddi-platform",
+ "ddi-voice-director",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ddi-engine"
 version = "0.1.0"
 dependencies = [
@@ -1620,6 +1632,13 @@ dependencies = [
 [[package]]
 name = "ddi-video-protocol"
 version = "0.1.0"
+
+[[package]]
+name = "ddi-voice-director"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "ddi-web"

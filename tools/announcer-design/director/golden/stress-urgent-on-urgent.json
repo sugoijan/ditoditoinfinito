@@ -1,0 +1,565 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 10.0,
+      "kind": "life_critical",
+      "source": 1
+    },
+    {
+      "at": 10.5,
+      "kind": "attack_incoming",
+      "until": 12.5,
+      "source": 2
+    },
+    {
+      "at": 10.7,
+      "kind": "life_critical",
+      "source": 3
+    },
+    {
+      "at": 11.0,
+      "kind": "eliminated",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 8.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 2.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 11.0,
+      "region": "play",
+      "phase": "out"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 10.0,
+        "line": "battle life critical",
+        "take": 0,
+        "file": "Clank/en/battle life critical/careful-you-re-nearly-out.mp3",
+        "voiced_end": 11.68,
+        "sound_end": 12.350999999999999
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 10.5,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 10.5,
+        "line": "battle attack incoming",
+        "take": 0,
+        "file": "Clank/en/battle attack incoming/attack-incoming.mp3",
+        "voiced_end": 11.7,
+        "sound_end": 12.407
+      },
+      {
+        "do": "fade",
+        "sound": 2,
+        "entry": 1,
+        "at": 11.0,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 4,
+        "entry": 3,
+        "at": 11.0,
+        "line": "battle eliminated",
+        "take": 0,
+        "file": "Clank/en/battle eliminated/out-of-this-stage.mp3",
+        "voiced_end": 12.17,
+        "sound_end": 12.802
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 10.0,
+        "kind": "life_critical",
+        "moment": 0,
+        "source": 1,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle life critical",
+        "until": 11.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 10.0,
+            "take": 0,
+            "voiced_end": 11.68,
+            "sound_end": 12.350999999999999,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 10.5,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "higher_order",
+            "next": 10.5
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 10.00 (take 1): its voice to 11.68, its sound to 12.35.",
+          "Cut at 10.50 by #1 attack_incoming: a higher order in the same class cuts it; faded over 60 ms (linear); the next line starts at 10.500, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 10.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 10.5,
+        "kind": "attack_incoming",
+        "moment": 1,
+        "source": 2,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle attack incoming",
+        "until": 12.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 10.5,
+            "take": 0,
+            "voiced_end": 11.7,
+            "sound_end": 12.407,
+            "sound": 2
+          },
+          {
+            "step": "cut",
+            "at": 11.0,
+            "by": 3,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "higher_order",
+            "next": 11.0
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 10.50 (take 1): its voice to 11.70, its sound to 12.41.",
+          "Cut at 11.00 by #3 eliminated: a higher order in the same class cuts it; faded over 60 ms (linear); the next line starts at 11.000, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 10.5,
+          "speaking": {
+            "entry": 0,
+            "kind": "life_critical",
+            "line": "battle life critical",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 10.0,
+            "voiced_end": 11.68,
+            "sound_end": 12.350999999999999
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 10.7,
+        "kind": "life_critical",
+        "moment": 2,
+        "source": 3,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle life critical",
+        "until": 11.7,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 10.7,
+            "behind": 1,
+            "until": 11.7
+          },
+          {
+            "step": "dropped",
+            "at": 11.7,
+            "reason": {
+              "why": "window_passed",
+              "until": 11.7,
+              "free_at": 12.17,
+              "behind": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "At 10.70, #1 attack_incoming (Urgent) was speaking: a new Urgent waits for its voiced end, still worth saying until 11.70.",
+          "Dropped at 11.70: the voice was held by #3 eliminated until 12.17, past its window, which closed at 11.70."
+        ],
+        "state": {
+          "at": 10.7,
+          "speaking": {
+            "entry": 1,
+            "kind": "attack_incoming",
+            "line": "battle attack incoming",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 10.5,
+            "voiced_end": 11.7,
+            "sound_end": 12.407
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 16.5
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 11.0,
+        "kind": "eliminated",
+        "moment": 3,
+        "source": 4,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle eliminated",
+        "until": 12.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 11.0,
+            "take": 0,
+            "voiced_end": 12.17,
+            "sound_end": 12.802,
+            "sound": 4
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 11.00 (take 1): its voice to 12.17, its sound to 12.80."
+        ],
+        "state": {
+          "at": 11.0,
+          "speaking": {
+            "entry": 1,
+            "kind": "attack_incoming",
+            "line": "battle attack incoming",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 10.5,
+            "voiced_end": 11.7,
+            "sound_end": 12.407
+          },
+          "waiting": [
+            {
+              "entry": 2,
+              "kind": "life_critical",
+              "class": "urgent",
+              "until": 11.7
+            }
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 16.5
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 10.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "life_critical",
+          "line": "battle life critical",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 10.0,
+          "voiced_end": 11.68,
+          "sound_end": 12.350999999999999
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 10.5,
+        "speaking": {
+          "entry": 1,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 10.5,
+          "voiced_end": 11.7,
+          "sound_end": 12.407
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 16.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "battle life critical",
+            "from": 10.5,
+            "until": 10.56
+          }
+        ]
+      },
+      {
+        "at": 10.7,
+        "speaking": {
+          "entry": 1,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 10.5,
+          "voiced_end": 11.7,
+          "sound_end": 12.407
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "life_critical",
+            "class": "urgent",
+            "until": 11.7
+          }
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 16.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 11.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "eliminated",
+          "line": "battle eliminated",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 11.0,
+          "voiced_end": 12.17,
+          "sound_end": 12.802
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "life_critical",
+            "class": "urgent",
+            "until": 11.7
+          }
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 16.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 1,
+            "line": "battle attack incoming",
+            "from": 11.0,
+            "until": 11.06
+          }
+        ]
+      },
+      {
+        "at": 11.7,
+        "speaking": {
+          "entry": 3,
+          "kind": "eliminated",
+          "line": "battle eliminated",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 11.0,
+          "voiced_end": 12.17,
+          "sound_end": 12.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 16.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 12.17,
+        "speaking": {
+          "entry": 3,
+          "kind": "eliminated",
+          "line": "battle eliminated",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 11.0,
+          "voiced_end": 12.17,
+          "sound_end": 12.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 16.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 12.802,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 16.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,2277 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 1.0,
+      "kind": "stage_begin",
+      "source": 0
+    },
+    {
+      "at": 8.0,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 2
+    },
+    {
+      "at": 8.4,
+      "kind": "attack_launched",
+      "source": 3
+    },
+    {
+      "at": 9.0,
+      "kind": "attack_incoming",
+      "until": 11.0,
+      "source": 4
+    },
+    {
+      "at": 9.5,
+      "kind": "combo_broken",
+      "subject": 5,
+      "source": 5
+    },
+    {
+      "at": 9.5,
+      "kind": "mistake",
+      "subject": 5,
+      "source": 5
+    },
+    {
+      "at": 12.0,
+      "kind": "step_down",
+      "until": 13.5,
+      "source": 6
+    },
+    {
+      "at": 13.0,
+      "kind": "survivors",
+      "line": "battle survivors 5",
+      "source": 7
+    },
+    {
+      "at": 15.0,
+      "kind": "attack_incoming",
+      "until": 17.0,
+      "source": 8
+    },
+    {
+      "at": 15.2,
+      "kind": "attack_incoming",
+      "until": 17.5,
+      "source": 9
+    },
+    {
+      "at": 18.0,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 10
+    },
+    {
+      "at": 18.3,
+      "kind": "life_critical",
+      "source": 11
+    },
+    {
+      "at": 21.0,
+      "kind": "attack_launched",
+      "source": 12
+    },
+    {
+      "at": 21.1,
+      "kind": "survivors",
+      "line": "battle survivors 2",
+      "source": 13
+    },
+    {
+      "at": 22.0,
+      "kind": "combo_broken",
+      "subject": 14,
+      "source": 14
+    },
+    {
+      "at": 22.0,
+      "kind": "mistake",
+      "subject": 14,
+      "source": 14
+    },
+    {
+      "at": 24.0,
+      "kind": "step_up",
+      "until": 25.0,
+      "source": 15
+    },
+    {
+      "at": 30.0,
+      "kind": "cleared",
+      "source": 16
+    },
+    {
+      "at": 33.0,
+      "kind": "stage_won",
+      "source": 17
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 33.0,
+      "region": "play",
+      "phase": "decided"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 1.0,
+        "line": "battle stage begin",
+        "take": 0,
+        "file": "Clank/en/battle stage begin/here-comes-the-next-stage.mp3",
+        "voiced_end": 2.65,
+        "sound_end": 3.299
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 8.0,
+        "line": "gameplay 100 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+        "voiced_end": 9.379999999999999,
+        "sound_end": 10.064
+      },
+      {
+        "do": "fade",
+        "sound": 1,
+        "entry": 1,
+        "at": 9.0,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 3,
+        "at": 9.0,
+        "line": "battle attack incoming",
+        "take": 0,
+        "file": "Clank/en/battle attack incoming/attack-incoming.mp3",
+        "voiced_end": 10.2,
+        "sound_end": 10.907
+      },
+      {
+        "do": "start",
+        "sound": 4,
+        "entry": 6,
+        "at": 12.0,
+        "line": "battle step down",
+        "take": 0,
+        "file": "Clank/en/battle step down/easier-chart.mp3",
+        "voiced_end": 12.92,
+        "sound_end": 13.672
+      },
+      {
+        "do": "start",
+        "sound": 5,
+        "entry": 8,
+        "at": 15.0,
+        "line": "battle attack incoming",
+        "take": 1,
+        "file": "Clank/en/battle attack incoming/heads-up-attack.mp3",
+        "voiced_end": 16.4,
+        "sound_end": 17.09
+      },
+      {
+        "do": "start",
+        "sound": 6,
+        "entry": 10,
+        "at": 18.0,
+        "line": "gameplay 100 combo",
+        "take": 1,
+        "file": "Clank/en/gameplay 100 combo/one-hundred-combo.mp3",
+        "voiced_end": 19.29,
+        "sound_end": 19.985
+      },
+      {
+        "do": "fade",
+        "sound": 6,
+        "entry": 10,
+        "at": 18.3,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 8,
+        "entry": 11,
+        "at": 18.3,
+        "line": "battle life critical",
+        "take": 0,
+        "file": "Clank/en/battle life critical/careful-you-re-nearly-out.mp3",
+        "voiced_end": 19.98,
+        "sound_end": 20.651
+      },
+      {
+        "do": "start",
+        "sound": 9,
+        "entry": 12,
+        "at": 21.0,
+        "line": "battle attack launched",
+        "take": 0,
+        "file": "Clank/en/battle attack launched/attack-launched.mp3",
+        "voiced_end": 22.14,
+        "sound_end": 22.802
+      },
+      {
+        "do": "fade",
+        "sound": 9,
+        "entry": 12,
+        "at": 22.0,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 11,
+        "entry": 14,
+        "at": 22.0,
+        "line": "gameplay combo stopped",
+        "take": 0,
+        "file": "Clank/en/gameplay combo stopped/combo-broken.mp3",
+        "voiced_end": 23.13,
+        "sound_end": 23.802
+      },
+      {
+        "do": "start",
+        "sound": 12,
+        "entry": 16,
+        "at": 24.0,
+        "line": "battle step up",
+        "take": 0,
+        "file": "Clank/en/battle step up/harder-chart.mp3",
+        "voiced_end": 24.96,
+        "sound_end": 25.672
+      },
+      {
+        "do": "start",
+        "sound": 13,
+        "entry": 17,
+        "at": 30.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 31.18,
+        "sound_end": 31.881
+      },
+      {
+        "do": "start",
+        "sound": 14,
+        "entry": 18,
+        "at": 33.0,
+        "line": "battle stage won",
+        "take": 0,
+        "file": "Clank/en/battle stage won/stage-won.mp3",
+        "voiced_end": 34.06,
+        "sound_end": 34.776
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 1.0,
+        "kind": "stage_begin",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle stage begin",
+        "until": 2.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.0,
+            "take": 0,
+            "voiced_end": 2.65,
+            "sound_end": 3.299,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.00 (take 1): its voice to 2.65, its sound to 3.30."
+        ],
+        "state": {
+          "at": 1.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 8.0,
+        "kind": "milestone",
+        "moment": 1,
+        "source": 2,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 9.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 8.0,
+            "take": 0,
+            "voiced_end": 9.379999999999999,
+            "sound_end": 10.064,
+            "sound": 1
+          },
+          {
+            "step": "cut",
+            "at": 9.0,
+            "by": 3,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 9.0
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 8.00 (take 1): its voice to 9.38, its sound to 10.06.",
+          "Cut at 9.00 by #3 attack_incoming: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 9.000, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 8.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 8.4,
+        "kind": "attack_launched",
+        "moment": 2,
+        "source": 3,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle attack launched",
+        "until": 9.4,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 8.4,
+            "behind": 1,
+            "until": 9.4
+          },
+          {
+            "step": "dropped",
+            "at": 9.4,
+            "reason": {
+              "why": "window_passed",
+              "until": 9.4,
+              "free_at": 10.2,
+              "behind": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "At 8.40, #1 milestone (Remark) was speaking: a new Event waits for its voiced end, still worth saying until 9.40.",
+          "Dropped at 9.40: the voice was held by #3 attack_incoming until 10.20, past its window, which closed at 9.40."
+        ],
+        "state": {
+          "at": 8.4,
+          "speaking": {
+            "entry": 1,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 8.0,
+            "voiced_end": 9.379999999999999,
+            "sound_end": 10.064
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 9.0,
+        "kind": "attack_incoming",
+        "moment": 3,
+        "source": 4,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle attack incoming",
+        "until": 11.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 9.0,
+            "take": 0,
+            "voiced_end": 10.2,
+            "sound_end": 10.907,
+            "sound": 3
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 9.00 (take 1): its voice to 10.20, its sound to 10.91."
+        ],
+        "state": {
+          "at": 9.0,
+          "speaking": {
+            "entry": 1,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 8.0,
+            "voiced_end": 9.379999999999999,
+            "sound_end": 10.064
+          },
+          "waiting": [
+            {
+              "entry": 2,
+              "kind": "attack_launched",
+              "class": "event",
+              "until": 9.4
+            }
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 9.5,
+        "kind": "combo_broken",
+        "moment": 4,
+        "source": 5,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "gameplay combo stopped",
+        "until": 10.1,
+        "subject": 5,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 9.5,
+            "reason": {
+              "why": "window_passed",
+              "until": 10.1,
+              "free_at": 10.2,
+              "behind": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 9.50: the voice was held by #3 attack_incoming until 10.20, past its window, which closed at 10.10."
+        ],
+        "state": {
+          "at": 9.5,
+          "speaking": {
+            "entry": 3,
+            "kind": "attack_incoming",
+            "line": "battle attack incoming",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 9.0,
+            "voiced_end": 10.2,
+            "sound_end": 10.907
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 15.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "at": 9.5,
+        "kind": "mistake",
+        "moment": 5,
+        "source": 5,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 5,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 9.5
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "Noted at 9.50, never said itself: a mistake's marker, which may draw the retort."
+        ],
+        "state": {
+          "at": 9.5,
+          "speaking": {
+            "entry": 3,
+            "kind": "attack_incoming",
+            "line": "battle attack incoming",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 9.0,
+            "voiced_end": 10.2,
+            "sound_end": 10.907
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 15.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "at": 12.0,
+        "kind": "step_down",
+        "moment": 6,
+        "source": 6,
+        "class": "event",
+        "sense": "bad_news",
+        "line": "battle step down",
+        "until": 13.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 12.0,
+            "take": 0,
+            "voiced_end": 12.92,
+            "sound_end": 13.672,
+            "sound": 4
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 12.00 (take 1): its voice to 12.92, its sound to 13.67."
+        ],
+        "state": {
+          "at": 12.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 15.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 7,
+        "at": 13.0,
+        "kind": "survivors",
+        "moment": 7,
+        "source": 7,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 13.0,
+            "reason": {
+              "why": "no_line",
+              "tried": [
+                "battle survivors 5"
+              ]
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 13.00: the pack has none of \"battle survivors 5\"."
+        ],
+        "state": {
+          "at": 13.0,
+          "speaking": {
+            "entry": 6,
+            "kind": "step_down",
+            "line": "battle step down",
+            "class": "event",
+            "sense": "bad_news",
+            "start": 12.0,
+            "voiced_end": 12.92,
+            "sound_end": 13.672
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 15.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 8,
+        "at": 15.0,
+        "kind": "attack_incoming",
+        "moment": 8,
+        "source": 8,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle attack incoming",
+        "until": 17.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 15.0,
+            "take": 1,
+            "voiced_end": 16.4,
+            "sound_end": 17.09,
+            "sound": 5
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 15.00 (take 2): its voice to 16.40, its sound to 17.09."
+        ],
+        "state": {
+          "at": 15.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 9,
+        "at": 15.2,
+        "kind": "attack_incoming",
+        "moment": 9,
+        "source": 9,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle attack incoming",
+        "until": 17.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 15.2,
+            "reason": {
+              "why": "cooldown",
+              "family": "attack_incoming",
+              "until": 21.0
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 15.20: its family \"attack_incoming\" cools down until 21.00."
+        ],
+        "state": {
+          "at": 15.2,
+          "speaking": {
+            "entry": 8,
+            "kind": "attack_incoming",
+            "line": "battle attack incoming",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 15.0,
+            "voiced_end": 16.4,
+            "sound_end": 17.09
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 21.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 10,
+        "at": 18.0,
+        "kind": "milestone",
+        "moment": 10,
+        "source": 10,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 19.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 18.0,
+            "take": 1,
+            "voiced_end": 19.29,
+            "sound_end": 19.985,
+            "sound": 6
+          },
+          {
+            "step": "cut",
+            "at": 18.3,
+            "by": 11,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 18.3
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 18.00 (take 2): its voice to 19.29, its sound to 19.98.",
+          "Cut at 18.30 by #11 life_critical: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 18.300, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 18.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 21.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 11,
+        "at": 18.3,
+        "kind": "life_critical",
+        "moment": 11,
+        "source": 11,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "battle life critical",
+        "until": 19.3,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 18.3,
+            "take": 0,
+            "voiced_end": 19.98,
+            "sound_end": 20.651,
+            "sound": 8
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 18.30 (take 1): its voice to 19.98, its sound to 20.65."
+        ],
+        "state": {
+          "at": 18.3,
+          "speaking": {
+            "entry": 10,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 18.0,
+            "voiced_end": 19.29,
+            "sound_end": 19.985
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "attack_incoming",
+              "until": 21.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 12,
+        "at": 21.0,
+        "kind": "attack_launched",
+        "moment": 12,
+        "source": 12,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle attack launched",
+        "until": 22.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 21.0,
+            "take": 0,
+            "voiced_end": 22.14,
+            "sound_end": 22.802,
+            "sound": 9
+          },
+          {
+            "step": "cut",
+            "at": 22.0,
+            "by": 14,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 22.0
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 21.00 (take 1): its voice to 22.14, its sound to 22.80.",
+          "Cut at 22.00 by #14 combo_broken: the table cuts a Event line for a new Urgent; faded over 60 ms (linear); the next line starts at 22.000, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 21.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 13,
+        "at": 21.1,
+        "kind": "survivors",
+        "moment": 13,
+        "source": 13,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle survivors 2",
+        "until": 22.1,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 21.1,
+            "reason": {
+              "why": "window_passed",
+              "until": 22.1,
+              "free_at": 22.14,
+              "behind": 12
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 21.10: the voice was held by #12 attack_launched until 22.14, past its window, which closed at 22.10."
+        ],
+        "state": {
+          "at": 21.1,
+          "speaking": {
+            "entry": 12,
+            "kind": "attack_launched",
+            "line": "battle attack launched",
+            "class": "event",
+            "sense": "neutral",
+            "start": 21.0,
+            "voiced_end": 22.14,
+            "sound_end": 22.802
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 14,
+        "at": 22.0,
+        "kind": "combo_broken",
+        "moment": 14,
+        "source": 14,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "gameplay combo stopped",
+        "until": 22.6,
+        "subject": 14,
+        "steps": [
+          {
+            "step": "said",
+            "at": 22.0,
+            "take": 0,
+            "voiced_end": 23.13,
+            "sound_end": 23.802,
+            "sound": 11
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 22.00 (take 1): its voice to 23.13, its sound to 23.80."
+        ],
+        "state": {
+          "at": 22.0,
+          "speaking": {
+            "entry": 12,
+            "kind": "attack_launched",
+            "line": "battle attack launched",
+            "class": "event",
+            "sense": "neutral",
+            "start": 21.0,
+            "voiced_end": 22.14,
+            "sound_end": 22.802
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 15,
+        "at": 22.0,
+        "kind": "mistake",
+        "moment": 15,
+        "source": 14,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 14,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 22.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "Noted at 22.00, never said itself: a mistake's marker, which may draw the retort."
+        ],
+        "state": {
+          "at": 22.0,
+          "speaking": {
+            "entry": 14,
+            "kind": "combo_broken",
+            "line": "gameplay combo stopped",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 22.0,
+            "voiced_end": 23.13,
+            "sound_end": 23.802
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 24.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 12,
+              "line": "battle attack launched",
+              "from": 22.0,
+              "until": 22.06
+            }
+          ]
+        }
+      },
+      {
+        "id": 16,
+        "at": 24.0,
+        "kind": "step_up",
+        "moment": 16,
+        "source": 15,
+        "class": "event",
+        "sense": "praise",
+        "line": "battle step up",
+        "until": 25.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 24.0,
+            "take": 0,
+            "voiced_end": 24.96,
+            "sound_end": 25.672,
+            "sound": 12
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 24.00 (take 1): its voice to 24.96, its sound to 25.67."
+        ],
+        "state": {
+          "at": 24.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 17,
+        "at": 30.0,
+        "kind": "cleared",
+        "moment": 17,
+        "source": 16,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.18,
+            "sound_end": 31.881,
+            "sound": 13
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 18,
+        "at": 33.0,
+        "kind": "stage_won",
+        "moment": 18,
+        "source": 17,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "battle stage won",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 33.0,
+            "take": 0,
+            "voiced_end": 34.06,
+            "sound_end": 34.776,
+            "sound": 14
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 33.00 (take 1): its voice to 34.06, its sound to 34.78."
+        ],
+        "state": {
+          "at": 33.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 1.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.65,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.299,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 8.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 8.0,
+          "voiced_end": 9.379999999999999,
+          "sound_end": 10.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 8.4,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 8.0,
+          "voiced_end": 9.379999999999999,
+          "sound_end": 10.064
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "attack_launched",
+            "class": "event",
+            "until": 9.4
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 9.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 9.0,
+          "voiced_end": 10.2,
+          "sound_end": 10.907
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "attack_launched",
+            "class": "event",
+            "until": 9.4
+          }
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 1,
+            "line": "gameplay 100 combo",
+            "from": 9.0,
+            "until": 9.06
+          }
+        ]
+      },
+      {
+        "at": 9.4,
+        "speaking": {
+          "entry": 3,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 9.0,
+          "voiced_end": 10.2,
+          "sound_end": 10.907
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 9.5,
+        "speaking": {
+          "entry": 3,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 9.0,
+          "voiced_end": 10.2,
+          "sound_end": 10.907
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 10.2,
+        "speaking": {
+          "entry": 3,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 9.0,
+          "voiced_end": 10.2,
+          "sound_end": 10.907
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 10.907,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 12.0,
+        "speaking": {
+          "entry": 6,
+          "kind": "step_down",
+          "line": "battle step down",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 12.0,
+          "voiced_end": 12.92,
+          "sound_end": 13.672
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 12.92,
+        "speaking": {
+          "entry": 6,
+          "kind": "step_down",
+          "line": "battle step down",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 12.0,
+          "voiced_end": 12.92,
+          "sound_end": 13.672
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 13.0,
+        "speaking": {
+          "entry": 6,
+          "kind": "step_down",
+          "line": "battle step down",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 12.0,
+          "voiced_end": 12.92,
+          "sound_end": 13.672
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 13.672,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 15.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 15.0,
+        "speaking": {
+          "entry": 8,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 15.0,
+          "voiced_end": 16.4,
+          "sound_end": 17.09
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 15.2,
+        "speaking": {
+          "entry": 8,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 15.0,
+          "voiced_end": 16.4,
+          "sound_end": 17.09
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 16.4,
+        "speaking": {
+          "entry": 8,
+          "kind": "attack_incoming",
+          "line": "battle attack incoming",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 15.0,
+          "voiced_end": 16.4,
+          "sound_end": 17.09
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 17.09,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 18.0,
+        "speaking": {
+          "entry": 10,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 18.0,
+          "voiced_end": 19.29,
+          "sound_end": 19.985
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 18.3,
+        "speaking": {
+          "entry": 11,
+          "kind": "life_critical",
+          "line": "battle life critical",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 18.3,
+          "voiced_end": 19.98,
+          "sound_end": 20.651
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 10,
+            "line": "gameplay 100 combo",
+            "from": 18.3,
+            "until": 18.36
+          }
+        ]
+      },
+      {
+        "at": 19.98,
+        "speaking": {
+          "entry": 11,
+          "kind": "life_critical",
+          "line": "battle life critical",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 18.3,
+          "voiced_end": 19.98,
+          "sound_end": 20.651
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.651,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "attack_incoming",
+            "until": 21.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.0,
+        "speaking": {
+          "entry": 12,
+          "kind": "attack_launched",
+          "line": "battle attack launched",
+          "class": "event",
+          "sense": "neutral",
+          "start": 21.0,
+          "voiced_end": 22.14,
+          "sound_end": 22.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.1,
+        "speaking": {
+          "entry": 12,
+          "kind": "attack_launched",
+          "line": "battle attack launched",
+          "class": "event",
+          "sense": "neutral",
+          "start": 21.0,
+          "voiced_end": 22.14,
+          "sound_end": 22.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 22.0,
+        "speaking": {
+          "entry": 14,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 22.0,
+          "voiced_end": 23.13,
+          "sound_end": 23.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 12,
+            "line": "battle attack launched",
+            "from": 22.0,
+            "until": 22.06
+          }
+        ]
+      },
+      {
+        "at": 23.13,
+        "speaking": {
+          "entry": 14,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 22.0,
+          "voiced_end": 23.13,
+          "sound_end": 23.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 23.802,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 24.0,
+        "speaking": {
+          "entry": 16,
+          "kind": "step_up",
+          "line": "battle step up",
+          "class": "event",
+          "sense": "praise",
+          "start": 24.0,
+          "voiced_end": 24.96,
+          "sound_end": 25.672
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 24.96,
+        "speaking": {
+          "entry": 16,
+          "kind": "step_up",
+          "line": "battle step up",
+          "class": "event",
+          "sense": "praise",
+          "start": 24.0,
+          "voiced_end": 24.96,
+          "sound_end": 25.672
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 25.672,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 17,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.18,
+        "speaking": {
+          "entry": 17,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.881,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 33.0,
+        "speaking": {
+          "entry": 18,
+          "kind": "stage_won",
+          "line": "battle stage won",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 33.0,
+          "voiced_end": 34.06,
+          "sound_end": 34.776
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.06,
+        "speaking": {
+          "entry": 18,
+          "kind": "stage_won",
+          "line": "battle stage won",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 33.0,
+          "voiced_end": 34.06,
+          "sound_end": 34.776
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.776,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

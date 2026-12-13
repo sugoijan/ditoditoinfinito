@@ -1,0 +1,25 @@
+{
+  "id": "draft-combo-end",
+  "title": "Draft 2.4: the combo's end",
+  "place": "play",
+  "to": 66,
+  "about": "Section 2.4: combo 100 said, a miss 1.2 s later breaks a combo of 128. Today the shared 2 s gap drops the break; under the draft it cuts the milestone (a 60 ms fade). The built-in pack has no retort line, so combo broken is said.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 50.0
+    },
+    {
+      "what": "hit",
+      "at": 60.0,
+      "combo": 100
+    },
+    {
+      "what": "miss",
+      "at": 61.2,
+      "combo": 128
+    }
+  ],
+  "from": 55,
+  "assumes": []
+}

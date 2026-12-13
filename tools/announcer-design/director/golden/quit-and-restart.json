@@ -1,0 +1,1029 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 0.5,
+      "kind": "ready",
+      "source": 0
+    },
+    {
+      "at": 1.6,
+      "kind": "here_we_go",
+      "source": 1
+    },
+    {
+      "at": 6.0,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 3
+    },
+    {
+      "at": 6.4,
+      "kind": "combo_broken",
+      "subject": 4,
+      "source": 4
+    },
+    {
+      "at": 6.4,
+      "kind": "mistake",
+      "subject": 4,
+      "source": 4
+    },
+    {
+      "at": 6.8,
+      "kind": "stop",
+      "source": 5
+    },
+    {
+      "at": 6.8,
+      "kind": "restart",
+      "source": 5
+    },
+    {
+      "at": 8.0,
+      "kind": "here_we_go",
+      "source": 6
+    },
+    {
+      "at": 14.0,
+      "kind": "comment_good",
+      "source": 8
+    },
+    {
+      "at": 14.5,
+      "kind": "stop",
+      "source": 9
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 2.6,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 6.8,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 9.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 14.5,
+      "region": "play",
+      "phase": "quit"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 0.5,
+        "line": "gameplay ready",
+        "take": 0,
+        "file": "Clank/en/gameplay ready/are-you-ready.mp3",
+        "voiced_end": 1.4140000000000001,
+        "sound_end": 1.4140000000000001
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 1.6,
+        "line": "gameplay here we go normal",
+        "take": 0,
+        "file": "Clank/en/gameplay here we go normal/and-go.mp3",
+        "voiced_end": 2.749,
+        "sound_end": 2.749
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 6.0,
+        "line": "gameplay 100 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+        "voiced_end": 7.38,
+        "sound_end": 8.064
+      },
+      {
+        "do": "fade",
+        "sound": 2,
+        "entry": 2,
+        "at": 6.4,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 4,
+        "entry": 3,
+        "at": 6.4,
+        "line": "gameplay combo stopped",
+        "take": 0,
+        "file": "Clank/en/gameplay combo stopped/combo-broken.mp3",
+        "voiced_end": 7.53,
+        "sound_end": 8.202
+      },
+      {
+        "do": "fade",
+        "sound": 4,
+        "entry": 3,
+        "at": 6.8,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 6,
+        "entry": 6,
+        "at": 6.8,
+        "line": "gameplay restart",
+        "take": 0,
+        "file": "Clank/en/gameplay restart/from-the-top.mp3",
+        "voiced_end": 7.7669999999999995,
+        "sound_end": 7.7669999999999995
+      },
+      {
+        "do": "start",
+        "sound": 7,
+        "entry": 7,
+        "at": 8.0,
+        "line": "gameplay here we go normal",
+        "take": 1,
+        "file": "Clank/en/gameplay here we go normal/here-we-go.mp3",
+        "voiced_end": 8.967,
+        "sound_end": 8.967
+      },
+      {
+        "do": "start",
+        "sound": 8,
+        "entry": 8,
+        "at": 14.0,
+        "line": "gameplay comment good",
+        "take": 0,
+        "file": "Clank/en/gameplay comment good/good-keep-going.mp3",
+        "voiced_end": 15.26,
+        "sound_end": 15.933
+      },
+      {
+        "do": "fade",
+        "sound": 8,
+        "entry": 8,
+        "at": 14.5,
+        "seconds": 0.06,
+        "shape": "linear"
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 0.5,
+        "kind": "ready",
+        "moment": 0,
+        "source": 0,
+        "class": "opening",
+        "sense": "neutral",
+        "line": "gameplay ready",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 0.5,
+            "take": 0,
+            "voiced_end": 1.4140000000000001,
+            "sound_end": 1.4140000000000001,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 0.50 (take 1): its voice to 1.41, its sound to 1.41."
+        ],
+        "state": {
+          "at": 0.5,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 1.6,
+        "kind": "here_we_go",
+        "moment": 1,
+        "source": 1,
+        "class": "opening",
+        "sense": "neutral",
+        "line": "gameplay here we go normal",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.6,
+            "take": 0,
+            "voiced_end": 2.749,
+            "sound_end": 2.749,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.60 (take 1): its voice to 2.75, its sound to 2.75."
+        ],
+        "state": {
+          "at": 1.6,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 6.0,
+        "kind": "milestone",
+        "moment": 2,
+        "source": 3,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 7.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 6.0,
+            "take": 0,
+            "voiced_end": 7.38,
+            "sound_end": 8.064,
+            "sound": 2
+          },
+          {
+            "step": "cut",
+            "at": 6.4,
+            "by": 3,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 6.4
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 6.00 (take 1): its voice to 7.38, its sound to 8.06.",
+          "Cut at 6.40 by #3 combo_broken: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 6.400, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 6.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 6.4,
+        "kind": "combo_broken",
+        "moment": 3,
+        "source": 4,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "gameplay combo stopped",
+        "until": 7.0,
+        "subject": 4,
+        "steps": [
+          {
+            "step": "said",
+            "at": 6.4,
+            "take": 0,
+            "voiced_end": 7.53,
+            "sound_end": 8.202,
+            "sound": 4
+          },
+          {
+            "step": "cut",
+            "at": 6.8,
+            "by": 5,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "stop",
+            "next": 6.8
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 6.40 (take 1): its voice to 7.53, its sound to 8.20.",
+          "Cut at 6.80 by #5 stop: the play was quit or restarted; faded over 60 ms (linear)."
+        ],
+        "state": {
+          "at": 6.4,
+          "speaking": {
+            "entry": 2,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 6.0,
+            "voiced_end": 7.38,
+            "sound_end": 8.064
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 6.4,
+        "kind": "mistake",
+        "moment": 4,
+        "source": 4,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 4,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 6.4
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "Noted at 6.40, never said itself: a mistake's marker, which may draw the retort."
+        ],
+        "state": {
+          "at": 6.4,
+          "speaking": {
+            "entry": 3,
+            "kind": "combo_broken",
+            "line": "gameplay combo stopped",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 6.4,
+            "voiced_end": 7.53,
+            "sound_end": 8.202
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 8.4
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 2,
+              "line": "gameplay 100 combo",
+              "from": 6.4,
+              "until": 6.46
+            }
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "at": 6.8,
+        "kind": "stop",
+        "moment": 5,
+        "source": 5,
+        "class": "opening",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 6.8
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 6.80 the play was quit or restarted: the line speaking fades, everything waiting is dropped."
+        ],
+        "state": {
+          "at": 6.8,
+          "speaking": {
+            "entry": 3,
+            "kind": "combo_broken",
+            "line": "gameplay combo stopped",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 6.4,
+            "voiced_end": 7.53,
+            "sound_end": 8.202
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 8.4
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "at": 6.8,
+        "kind": "restart",
+        "moment": 6,
+        "source": 5,
+        "class": "opening",
+        "sense": "neutral",
+        "line": "gameplay restart",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 6.8,
+            "take": 0,
+            "voiced_end": 7.7669999999999995,
+            "sound_end": 7.7669999999999995,
+            "sound": 6
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 6.80 (take 1): its voice to 7.77, its sound to 7.77."
+        ],
+        "state": {
+          "at": 6.8,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 8.4
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 3,
+              "line": "gameplay combo stopped",
+              "from": 6.8,
+              "until": 6.859999999999999
+            }
+          ]
+        }
+      },
+      {
+        "id": 7,
+        "at": 8.0,
+        "kind": "here_we_go",
+        "moment": 7,
+        "source": 6,
+        "class": "opening",
+        "sense": "neutral",
+        "line": "gameplay here we go normal",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 8.0,
+            "take": 1,
+            "voiced_end": 8.967,
+            "sound_end": 8.967,
+            "sound": 7
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 8.00 (take 2): its voice to 8.97, its sound to 8.97."
+        ],
+        "state": {
+          "at": 8.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 8.4
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 8,
+        "at": 14.0,
+        "kind": "comment_good",
+        "moment": 8,
+        "source": 8,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "gameplay comment good",
+        "until": 16.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 14.0,
+            "take": 0,
+            "voiced_end": 15.26,
+            "sound_end": 15.933,
+            "sound": 8
+          },
+          {
+            "step": "cut",
+            "at": 14.5,
+            "by": 9,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "stop",
+            "next": 14.5
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 14.00 (take 1): its voice to 15.26, its sound to 15.93.",
+          "Cut at 14.50 by #9 stop: the play was quit or restarted; faded over 60 ms (linear)."
+        ],
+        "state": {
+          "at": 14.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 9,
+        "at": 14.5,
+        "kind": "stop",
+        "moment": 9,
+        "source": 9,
+        "class": "opening",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 14.5
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 14.50 the play was quit or restarted: the line speaking fades, everything waiting is dropped."
+        ],
+        "state": {
+          "at": 14.5,
+          "speaking": {
+            "entry": 8,
+            "kind": "comment_good",
+            "line": "gameplay comment good",
+            "class": "remark",
+            "sense": "neutral",
+            "start": 14.0,
+            "voiced_end": 15.26,
+            "sound_end": 15.933
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "remarks",
+              "until": 24.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 0.5,
+        "speaking": {
+          "entry": 0,
+          "kind": "ready",
+          "line": "gameplay ready",
+          "class": "opening",
+          "sense": "neutral",
+          "start": 0.5,
+          "voiced_end": 1.4140000000000001,
+          "sound_end": 1.4140000000000001
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 1.4140000000000001,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 1.6,
+        "speaking": {
+          "entry": 1,
+          "kind": "here_we_go",
+          "line": "gameplay here we go normal",
+          "class": "opening",
+          "sense": "neutral",
+          "start": 1.6,
+          "voiced_end": 2.749,
+          "sound_end": 2.749
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.749,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 6.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 6.0,
+          "voiced_end": 7.38,
+          "sound_end": 8.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 6.4,
+        "speaking": {
+          "entry": 3,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 6.4,
+          "voiced_end": 7.53,
+          "sound_end": 8.202
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 8.4
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 2,
+            "line": "gameplay 100 combo",
+            "from": 6.4,
+            "until": 6.46
+          }
+        ]
+      },
+      {
+        "at": 6.8,
+        "speaking": {
+          "entry": 6,
+          "kind": "restart",
+          "line": "gameplay restart",
+          "class": "opening",
+          "sense": "neutral",
+          "start": 6.8,
+          "voiced_end": 7.7669999999999995,
+          "sound_end": 7.7669999999999995
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 8.4
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 3,
+            "line": "gameplay combo stopped",
+            "from": 6.8,
+            "until": 6.859999999999999
+          }
+        ]
+      },
+      {
+        "at": 7.7669999999999995,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 8.4
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 8.0,
+        "speaking": {
+          "entry": 7,
+          "kind": "here_we_go",
+          "line": "gameplay here we go normal",
+          "class": "opening",
+          "sense": "neutral",
+          "start": 8.0,
+          "voiced_end": 8.967,
+          "sound_end": 8.967
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 8.4
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 8.967,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 14.0,
+        "speaking": {
+          "entry": 8,
+          "kind": "comment_good",
+          "line": "gameplay comment good",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 14.0,
+          "voiced_end": 15.26,
+          "sound_end": 15.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 14.5,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 8,
+            "line": "gameplay comment good",
+            "from": 14.5,
+            "until": 14.56
+          }
+        ]
+      }
+    ]
+  }
+}

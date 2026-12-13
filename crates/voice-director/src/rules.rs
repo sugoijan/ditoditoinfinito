@@ -1,0 +1,873 @@
+//! The rules as data, with the draft's recommended values as defaults
+//! (`docs/plans/announcer-revamp.md`, sections 2.3 and 2.9). Nothing here
+//! is decided: the maintainer studies these with the study page.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// A moment's class, from least to most urgent (the derived order is
+/// that rank). Opening lines stand outside the draft's four: placed by a
+/// play's start and never cut by default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    Remark,
+    Event,
+    Outcome,
+    Urgent,
+    Opening,
+}
+
+impl Class {
+    pub const ALL: [Class; 5] = [
+        Class::Opening,
+        Class::Urgent,
+        Class::Outcome,
+        Class::Event,
+        Class::Remark,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Class::Remark => "Remark",
+            Class::Event => "Event",
+            Class::Outcome => "Outcome",
+            Class::Urgent => "Urgent",
+            Class::Opening => "Opening",
+        }
+    }
+}
+
+/// Praise, bad news or neutral (section 2.9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sense {
+    Praise,
+    BadNews,
+    Neutral,
+}
+
+/// What a new moment does to the line being said.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Action {
+    /// The line speaking fades out; the new one starts at once.
+    Cut,
+    /// The new one waits for the line's voiced end, within its window.
+    Wait,
+    /// The new one is not said.
+    Drop,
+}
+
+/// A fade's curve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shape {
+    /// The gain falls in a straight line.
+    Linear,
+    /// The gain follows a quarter cosine (equal power): it holds a little
+    /// longer, then falls.
+    EqualPower,
+    /// The gain falls fast, then slowly (exponential in decibels).
+    Exponential,
+}
+
+/// How a line is ended for another, or for a stop.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Cut {
+    /// The fade, seconds (never under [`crate::MIN_FADE`]).
+    pub fade: f64,
+    pub shape: Shape,
+    /// When the next line starts, seconds after the fade's start: 0 over
+    /// the fade, the fade's length at its end, more a gap.
+    pub next_after: f64,
+}
+
+/// What a place tells.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlaceRule {
+    pub place: crate::Place,
+    /// The groups of moments told there.
+    pub groups: Vec<Group>,
+    /// Kinds with these tags are left out there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<Tag>,
+}
+
+/// Where a kind of moment is told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Group {
+    /// A play's own (also told in a stage, which is a play).
+    Play,
+    /// A battle stage's alone.
+    Battle,
+    Results,
+    Select,
+}
+
+/// Whether a kind is a moment of today's announcer or of the draft.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    Today,
+    Draft,
+}
+
+/// What a kind is, for the rules that single some out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tag {
+    /// About a mistake: may draw the retort, told once.
+    Mistake,
+    /// A combo milestone (O13).
+    Milestone,
+    /// The hidden evaluation's remark (O15).
+    Evaluation,
+    /// Song select's intro.
+    Intro,
+    /// Song select's comment on a chart started.
+    Comment,
+    /// The retort (C6), raised by the director itself.
+    Retort,
+    /// A play's quit or restart: ends the line speaking (with a fade) and
+    /// everything waiting.
+    Stop,
+    /// Needs the player's earlier plays (first clear, new record): left
+    /// out where there are none to read (a replay, a playtest).
+    Prior,
+}
+
+/// A kind of moment.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Kind {
+    pub id: String,
+    pub group: Group,
+    pub origin: Origin,
+    pub class: Class,
+    pub sense: Sense,
+    /// The order inside its class: a higher one waiting goes first (the
+    /// battle's priorities, `BATTLE_VOICE_V3`).
+    #[serde(default)]
+    pub order: u8,
+    /// Its cooldown's family, in [`Rules::cooldowns`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    /// How long after it is raised it may still start, seconds; none: no
+    /// limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worth: Option<f64>,
+    /// Its line; none for a marker never said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<Tag>,
+}
+
+impl Kind {
+    pub fn has(&self, tag: Tag) -> bool {
+        self.tags.contains(&tag)
+    }
+}
+
+/// One value a class.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ByClass<T> {
+    pub opening: T,
+    pub urgent: T,
+    pub outcome: T,
+    pub event: T,
+    pub remark: T,
+}
+
+impl<T: Copy> ByClass<T> {
+    pub fn get(&self, class: Class) -> T {
+        match class {
+            Class::Opening => self.opening,
+            Class::Urgent => self.urgent,
+            Class::Outcome => self.outcome,
+            Class::Event => self.event,
+            Class::Remark => self.remark,
+        }
+    }
+}
+
+/// The retort (C6).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Retort {
+    pub enabled: bool,
+    /// O4: it cuts the praise (true) or follows its voiced end (false).
+    pub cuts: bool,
+    /// O5: how long after the praise's voiced end a mistake still draws
+    /// it, seconds.
+    pub window: f64,
+    /// Seconds between two retorts.
+    pub cooldown: f64,
+    /// Retorts a play at most.
+    pub per_play: u32,
+    /// Never before this second of the voice's clock (a play's start).
+    pub not_before: f64,
+    /// In a battle stage, against the player's own praise (never a
+    /// battle line).
+    pub in_stage: bool,
+}
+
+/// The draft's open choices that change what the director does, each
+/// with its recommendation as the default. None is decided.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Choices {
+    /// O13: in a stage, a battle line cuts a combo milestone (the table
+    /// says an Event waits behind a Remark).
+    pub battle_cuts_milestones: bool,
+    /// O15: the evaluation's remarks are told in a battle stage.
+    pub evaluation_in_stage: bool,
+    /// O16: a pack may lower a line's class.
+    pub pack_may_lower_class: bool,
+    /// O3: a pack may mark a praise take as neutral (it draws no retort).
+    pub pack_may_mark_neutral: bool,
+    /// Section 2.8 (not an O-number): song select's comment on a chart
+    /// started cuts the intro.
+    pub comment_cuts_intro: bool,
+}
+
+/// Everything the director decides by.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rules {
+    pub name: String,
+    /// What a new moment of a class (outer) does to the line speaking of
+    /// a class (inner).
+    pub table: ByClass<ByClass<Action>>,
+    /// The classes in which a strictly higher order cuts a line of the
+    /// same class (attack incoming cutting life critical).
+    pub higher_order_cuts: Vec<Class>,
+    /// How a cut ends the line speaking (section 2.3, "How a cut
+    /// sounds").
+    pub cut: Cut,
+    /// How a quit or a restart ends it (today: `stop_all`).
+    pub stop: Cut,
+    /// The next line may start over a tail (`voice-tail-v0`); else at the
+    /// sound's end.
+    pub speak_over_tail: bool,
+    /// Each family's cooldown, seconds from a line's start.
+    pub cooldowns: BTreeMap<String, f64>,
+    pub retort: Retort,
+    pub choices: Choices,
+    /// What each place tells.
+    pub places: Vec<PlaceRule>,
+    pub kinds: Vec<Kind>,
+}
+
+impl Rules {
+    pub fn kind(&self, id: &str) -> Option<&Kind> {
+        self.kinds.iter().find(|k| k.id == id)
+    }
+
+    /// Whether `kind` is told in `place`, by the place's rule (and O15).
+    pub fn told_in(&self, kind: &Kind, place: crate::Place) -> bool {
+        let Some(rule) = self.places.iter().find(|p| p.place == place) else {
+            return false;
+        };
+        let stage_left_out = place == crate::Place::Stage
+            && kind.has(Tag::Evaluation)
+            && !self.choices.evaluation_in_stage;
+        rule.groups.contains(&kind.group)
+            && !kind.tags.iter().any(|t| rule.without.contains(t))
+            && !stage_left_out
+    }
+}
+
+/// The draft's fallbacks for its new lines (section 2.10), by line id:
+/// today's lines fall back as `ddi_library::announcer::Line::chain` says,
+/// which a pack's builder gives beside these.
+pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
+    [
+        ("gameplay remark even", &["gameplay comment good"][..]),
+        ("gameplay remark strong", &["gameplay comment hot"]),
+        ("gameplay remark on fire", &["gameplay comment hot"]),
+        ("gameplay spot clean first", &["gameplay spot clean"]),
+        (
+            "select music comment chasing",
+            &["select music comment general"],
+        ),
+        (
+            "select music comment favorite",
+            &["select music comment general"],
+        ),
+        (
+            "select music comment stretch",
+            &["select music comment general"],
+        ),
+        (
+            "select music comment comfortable",
+            &["select music comment general"],
+        ),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect()))
+    .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn kind(
+    id: &str,
+    group: Group,
+    origin: Origin,
+    class: Class,
+    sense: Sense,
+    order: u8,
+    family: Option<&str>,
+    worth: Option<f64>,
+    line: Option<&str>,
+    tags: &[Tag],
+) -> Kind {
+    Kind {
+        id: id.to_string(),
+        group,
+        origin,
+        class,
+        sense,
+        order,
+        family: family.map(str::to_string),
+        worth,
+        line: line.map(str::to_string),
+        tags: tags.to_vec(),
+    }
+}
+
+fn kinds() -> Vec<Kind> {
+    use Class::*;
+    use Group::*;
+    use Origin::*;
+    use Sense::*;
+    let opening = |id: &str, line: &str| {
+        kind(
+            id,
+            Play,
+            Today,
+            Opening,
+            Neutral,
+            0,
+            None,
+            None,
+            Some(line),
+            &[],
+        )
+    };
+    let remark = |id: &str, origin, sense, line: &str, tags: &[Tag]| {
+        kind(
+            id,
+            Play,
+            origin,
+            Remark,
+            sense,
+            0,
+            Some("remarks"),
+            Some(2.0),
+            Some(line),
+            tags,
+        )
+    };
+    let battle = |id: &str, class, sense, order, line: &str, worth| {
+        kind(
+            id,
+            Battle,
+            Today,
+            class,
+            sense,
+            order,
+            None,
+            worth,
+            Some(line),
+            &[],
+        )
+    };
+    let result = |id: &str, sense, line: &str| {
+        kind(
+            id,
+            Results,
+            Today,
+            Outcome,
+            sense,
+            0,
+            None,
+            None,
+            Some(line),
+            &[],
+        )
+    };
+    let comment = |id: &str, origin, sense, line: &str| {
+        kind(
+            id,
+            Select,
+            origin,
+            Event,
+            sense,
+            0,
+            None,
+            Some(1.5),
+            Some(line),
+            &[Tag::Comment],
+        )
+    };
+    let ev = Tag::Evaluation;
+    let mut k = vec![
+        kind(
+            "stop",
+            Play,
+            Today,
+            Opening,
+            Neutral,
+            255,
+            None,
+            None,
+            None,
+            &[Tag::Stop],
+        ),
+        opening("ready", "gameplay ready"),
+        opening("here_we_go", "gameplay here we go normal"),
+        opening("restart", "gameplay restart"),
+        kind(
+            "milestone",
+            Play,
+            Today,
+            Remark,
+            Praise,
+            0,
+            None,
+            Some(1.0),
+            Some("gameplay 100 combo"),
+            &[Tag::Milestone],
+        ),
+        kind(
+            "combo_broken",
+            Play,
+            Today,
+            Urgent,
+            BadNews,
+            0,
+            Some("combo_broken"),
+            Some(0.6),
+            Some("gameplay combo stopped"),
+            &[Tag::Mistake],
+        ),
+        kind(
+            "mistake",
+            Play,
+            Draft,
+            Event,
+            BadNews,
+            0,
+            None,
+            None,
+            None,
+            &[Tag::Mistake],
+        ),
+        kind(
+            "life_lost",
+            Play,
+            Today,
+            Event,
+            BadNews,
+            0,
+            Some("life_lost"),
+            Some(1.0),
+            Some("gameplay life lost"),
+            &[],
+        ),
+        kind(
+            "last_life",
+            Play,
+            Today,
+            Urgent,
+            BadNews,
+            0,
+            None,
+            Some(1.0),
+            Some("gameplay last life"),
+            &[],
+        ),
+        remark("danger", Today, BadNews, "gameplay comment danger", &[]),
+        remark("oni", Today, Neutral, "gameplay comment oni", &[]),
+        remark("comment_hot", Today, Praise, "gameplay comment hot", &[]),
+        remark("comment_good", Today, Neutral, "gameplay comment good", &[]),
+        remark(
+            "remark_rough",
+            Draft,
+            BadNews,
+            "gameplay remark rough",
+            &[ev],
+        ),
+        remark("remark_even", Draft, Neutral, "gameplay remark even", &[ev]),
+        remark(
+            "remark_strong",
+            Draft,
+            Praise,
+            "gameplay remark strong",
+            &[ev],
+        ),
+        remark(
+            "remark_on_fire",
+            Draft,
+            Praise,
+            "gameplay remark on fire",
+            &[ev],
+        ),
+        kind(
+            "spot_clean",
+            Play,
+            Draft,
+            Event,
+            Praise,
+            0,
+            None,
+            Some(1.5),
+            Some("gameplay spot clean"),
+            &[],
+        ),
+        kind(
+            "spot_clean_first",
+            Play,
+            Draft,
+            Event,
+            Praise,
+            0,
+            None,
+            Some(1.5),
+            Some("gameplay spot clean first"),
+            &[],
+        ),
+        kind(
+            "retort",
+            Play,
+            Draft,
+            Event,
+            Neutral,
+            0,
+            None,
+            None,
+            Some("gameplay retort"),
+            &[Tag::Retort],
+        ),
+        kind(
+            "failed",
+            Play,
+            Today,
+            Outcome,
+            BadNews,
+            0,
+            None,
+            None,
+            Some("gameplay failed"),
+            &[],
+        ),
+        kind(
+            "cleared",
+            Play,
+            Today,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            Some("gameplay cleared"),
+            &[],
+        ),
+        kind(
+            "full_combo",
+            Play,
+            Today,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            Some("gameplay full combo"),
+            &[],
+        ),
+    ];
+    k.extend([
+        kind(
+            "attack_incoming",
+            Battle,
+            Today,
+            Urgent,
+            BadNews,
+            30,
+            Some("attack_incoming"),
+            Some(1.0),
+            Some("battle attack incoming"),
+            &[],
+        ),
+        battle(
+            "eliminated",
+            Urgent,
+            BadNews,
+            40,
+            "battle eliminated",
+            Some(1.0),
+        ),
+        battle(
+            "life_critical",
+            Urgent,
+            BadNews,
+            20,
+            "battle life critical",
+            Some(1.0),
+        ),
+        battle("step_up", Event, Praise, 12, "battle step up", Some(1.0)),
+        battle(
+            "step_down",
+            Event,
+            BadNews,
+            12,
+            "battle step down",
+            Some(1.0),
+        ),
+        battle(
+            "survivors",
+            Event,
+            Neutral,
+            10,
+            "battle survivors 2",
+            Some(1.0),
+        ),
+        battle(
+            "attack_launched",
+            Event,
+            Neutral,
+            8,
+            "battle attack launched",
+            Some(1.0),
+        ),
+        battle(
+            "match_begin",
+            Event,
+            Neutral,
+            5,
+            "battle match begin",
+            Some(1.0),
+        ),
+        battle(
+            "stage_begin",
+            Event,
+            Neutral,
+            5,
+            "battle stage begin",
+            Some(1.0),
+        ),
+        battle(
+            "final_stage",
+            Event,
+            Neutral,
+            5,
+            "battle final stage",
+            Some(1.0),
+        ),
+        battle(
+            "song_finished",
+            Outcome,
+            Neutral,
+            5,
+            "battle song finished",
+            None,
+        ),
+        battle("stage_won", Outcome, Praise, 40, "battle stage won", None),
+        battle(
+            "stage_not_won",
+            Outcome,
+            BadNews,
+            40,
+            "battle stage not won",
+            None,
+        ),
+        battle(
+            "stage_drawn",
+            Outcome,
+            Neutral,
+            40,
+            "battle stage drawn",
+            None,
+        ),
+        battle("match_won", Outcome, Praise, 40, "battle match won", None),
+        battle(
+            "match_not_won",
+            Outcome,
+            BadNews,
+            40,
+            "battle match not won",
+            None,
+        ),
+        battle(
+            "match_drawn",
+            Outcome,
+            Neutral,
+            40,
+            "battle match drawn",
+            None,
+        ),
+        kind(
+            "first_clear",
+            Results,
+            Today,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            Some("evaluation first clear"),
+            &[Tag::Prior],
+        ),
+        kind(
+            "new_record",
+            Results,
+            Today,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            Some("evaluation new record"),
+            &[Tag::Prior],
+        ),
+        result("full_combo_result", Praise, "evaluation full combo w1"),
+        result("grade", Neutral, "evaluation aaa"),
+        result("cheer", Praise, "evaluation cheer"),
+        result("quit", Neutral, "evaluation quit"),
+        kind(
+            "intro",
+            Select,
+            Today,
+            Remark,
+            Neutral,
+            0,
+            None,
+            Some(1.5),
+            Some("select music intro"),
+            &[Tag::Intro],
+        ),
+        comment("comment_new", Today, Neutral, "select music comment new"),
+        comment(
+            "comment_repeat",
+            Today,
+            Neutral,
+            "select music comment repeat",
+        ),
+        comment("comment_hard", Today, Neutral, "select music comment hard"),
+        comment(
+            "comment_general",
+            Today,
+            Neutral,
+            "select music comment general",
+        ),
+        comment(
+            "comment_chasing",
+            Draft,
+            Praise,
+            "select music comment chasing",
+        ),
+        comment(
+            "comment_favorite",
+            Draft,
+            Neutral,
+            "select music comment favorite",
+        ),
+        comment(
+            "comment_stretch",
+            Draft,
+            Neutral,
+            "select music comment stretch",
+        ),
+        comment(
+            "comment_comfortable",
+            Draft,
+            Neutral,
+            "select music comment comfortable",
+        ),
+    ]);
+    k
+}
+
+impl Default for Rules {
+    fn default() -> Rules {
+        use Action::*;
+        let row = |opening, urgent, outcome, event, remark| ByClass {
+            opening,
+            urgent,
+            outcome,
+            event,
+            remark,
+        };
+        Rules {
+            name: crate::RULES.to_string(),
+            table: ByClass {
+                opening: row(Wait, Wait, Wait, Wait, Wait),
+                urgent: row(Wait, Wait, Wait, Cut, Cut),
+                outcome: row(Wait, Wait, Wait, Wait, Cut),
+                event: row(Wait, Wait, Wait, Wait, Wait),
+                remark: row(Wait, Drop, Drop, Wait, Wait),
+            },
+            higher_order_cuts: vec![Class::Urgent],
+            cut: self::Cut {
+                fade: 0.06,
+                shape: Shape::Linear,
+                next_after: 0.0,
+            },
+            stop: self::Cut {
+                fade: 0.06,
+                shape: Shape::Linear,
+                next_after: 0.0,
+            },
+            speak_over_tail: true,
+            cooldowns: [
+                ("combo_broken", 2.0),
+                ("life_lost", 2.0),
+                ("remarks", 10.0),
+                ("attack_incoming", 6.0),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
+            retort: Retort {
+                enabled: true,
+                cuts: true,
+                window: 0.4,
+                cooldown: 60.0,
+                per_play: 2,
+                not_before: 10.0,
+                in_stage: true,
+            },
+            choices: Choices {
+                battle_cuts_milestones: false,
+                evaluation_in_stage: false,
+                pack_may_lower_class: true,
+                pack_may_mark_neutral: true,
+                comment_cuts_intro: true,
+            },
+            places: places(),
+            kinds: kinds(),
+        }
+    }
+}
+
+fn places() -> Vec<PlaceRule> {
+    use crate::Place;
+    let rule = |place, groups: &[Group], without: &[Tag]| PlaceRule {
+        place,
+        groups: groups.to_vec(),
+        without: without.to_vec(),
+    };
+    vec![
+        rule(Place::Play, &[Group::Play], &[]),
+        rule(Place::Stage, &[Group::Play, Group::Battle], &[]),
+        rule(Place::Results, &[Group::Results], &[]),
+        rule(Place::Select, &[Group::Select], &[]),
+        // As today: a replay and a playtest speak in play; they read no
+        // earlier plays (`Prior` is none).
+        rule(Place::Replay, &[Group::Play], &[Tag::Prior]),
+        rule(Place::Playtest, &[Group::Play], &[Tag::Prior]),
+        // A watched stage: the battle's lines only, as today.
+        rule(Place::Watched, &[Group::Battle], &[]),
+        // Calibration speaks nothing (`Announcer::on` false).
+        rule(Place::Calibration, &[], &[]),
+    ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "draft-stage-queue",
+  "title": "Draft 2.3: a battle line behind a combo line",
+  "place": "stage",
+  "to": 40,
+  "about": "Section 1.3.7's stage rows under the draft: a battle line waits behind a milestone within its 1 s window or is dropped; an attack incoming keeps its own deadline; a step line waits until its boundary.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 20.0
+    },
+    {
+      "what": "hit",
+      "at": 30.0,
+      "combo": 200
+    },
+    {
+      "what": "battle",
+      "at": 30.6,
+      "event": "survivors",
+      "line": "battle survivors 2"
+    },
+    {
+      "what": "battle",
+      "at": 31.0,
+      "event": "attack_incoming",
+      "until": 33.0
+    },
+    {
+      "what": "battle",
+      "at": 31.2,
+      "event": "step_up",
+      "until": 32.0
+    },
+    {
+      "what": "battle",
+      "at": 34.0,
+      "event": "attack_launched"
+    }
+  ],
+  "from": 28,
+  "assumes": []
+}

@@ -1,0 +1,36 @@
+{
+  "id": "stress-urgent-on-urgent",
+  "title": "Stress: an urgent moment during an urgent line",
+  "place": "stage",
+  "to": 18,
+  "about": "Life critical speaking; an attack incoming (higher order) cuts it; a second life critical waits; an elimination (highest order) cuts the attack line.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 2.0
+    },
+    {
+      "what": "battle",
+      "at": 10.0,
+      "event": "life_critical"
+    },
+    {
+      "what": "battle",
+      "at": 10.5,
+      "event": "attack_incoming",
+      "until": 12.5
+    },
+    {
+      "what": "battle",
+      "at": 10.7,
+      "event": "life_critical"
+    },
+    {
+      "what": "battle",
+      "at": 11.0,
+      "event": "eliminated"
+    }
+  ],
+  "from": 8,
+  "assumes": []
+}

@@ -1,0 +1,1557 @@
+{
+  "name": "The built-in pack's English voice, measured",
+  "lines": [
+    {
+      "id": "battle attack incoming",
+      "takes": [
+        {
+          "file": "Clank/en/battle attack incoming/attack-incoming.mp3",
+          "length": 1.907,
+          "voiced": 1.2
+        },
+        {
+          "file": "Clank/en/battle attack incoming/heads-up-attack.mp3",
+          "length": 2.09,
+          "voiced": 1.4
+        },
+        {
+          "file": "Clank/en/battle attack incoming/incoming.mp3",
+          "length": 1.515,
+          "voiced": 0.78
+        },
+        {
+          "file": "Clank/en/battle attack incoming/watch-out-shocks-coming.mp3",
+          "length": 2.247,
+          "voiced": 1.58
+        }
+      ]
+    },
+    {
+      "id": "battle attack launched",
+      "takes": [
+        {
+          "file": "Clank/en/battle attack launched/attack-launched.mp3",
+          "length": 1.802,
+          "voiced": 1.14
+        },
+        {
+          "file": "Clank/en/battle attack launched/off-it-goes.mp3",
+          "length": 1.646,
+          "voiced": 1.0
+        },
+        {
+          "file": "Clank/en/battle attack launched/shocks-away.mp3",
+          "length": 1.672,
+          "voiced": 1.0
+        },
+        {
+          "file": "Clank/en/battle attack launched/take-that.mp3",
+          "length": 1.515,
+          "voiced": 0.86
+        }
+      ]
+    },
+    {
+      "id": "battle eliminated",
+      "takes": [
+        {
+          "file": "Clank/en/battle eliminated/out-of-this-stage.mp3",
+          "length": 1.802,
+          "voiced": 1.17
+        },
+        {
+          "file": "Clank/en/battle eliminated/that-s-it-for-this-stage.mp3",
+          "length": 2.064,
+          "voiced": 1.44
+        },
+        {
+          "file": "Clank/en/battle eliminated/you-re-out.mp3",
+          "length": 1.463,
+          "voiced": 0.8
+        }
+      ]
+    },
+    {
+      "id": "battle final stage",
+      "takes": [
+        {
+          "file": "Clank/en/battle final stage/final-stage.mp3",
+          "length": 1.829,
+          "voiced": 1.19
+        },
+        {
+          "file": "Clank/en/battle final stage/last-stage-make-it-count.mp3",
+          "length": 2.586,
+          "voiced": 1.84
+        },
+        {
+          "file": "Clank/en/battle final stage/this-is-the-final-stage.mp3",
+          "length": 2.508,
+          "voiced": 1.87
+        }
+      ]
+    },
+    {
+      "id": "battle life critical",
+      "takes": [
+        {
+          "file": "Clank/en/battle life critical/careful-you-re-nearly-out.mp3",
+          "length": 2.351,
+          "voiced": 1.68
+        },
+        {
+          "file": "Clank/en/battle life critical/hang-on-life-s-low.mp3",
+          "length": 2.247,
+          "voiced": 1.57
+        },
+        {
+          "file": "Clank/en/battle life critical/your-life-is-critical.mp3",
+          "length": 2.064,
+          "voiced": 1.39
+        }
+      ]
+    },
+    {
+      "id": "battle match begin",
+      "takes": [
+        {
+          "file": "Clank/en/battle match begin/it-s-battle-time.mp3",
+          "length": 1.907,
+          "voiced": 1.26
+        },
+        {
+          "file": "Clank/en/battle match begin/let-the-match-begin.mp3",
+          "length": 2.011,
+          "voiced": 1.33
+        },
+        {
+          "file": "Clank/en/battle match begin/the-match-begins.mp3",
+          "length": 1.881,
+          "voiced": 1.23
+        }
+      ]
+    },
+    {
+      "id": "battle match drawn",
+      "takes": [
+        {
+          "file": "Clank/en/battle match drawn/a-shared-victory.mp3",
+          "length": 1.855,
+          "voiced": 1.19
+        },
+        {
+          "file": "Clank/en/battle match drawn/the-match-is-a-tie.mp3",
+          "length": 2.064,
+          "voiced": 1.35
+        }
+      ]
+    },
+    {
+      "id": "battle match not won",
+      "takes": [
+        {
+          "file": "Clank/en/battle match not won/match-over-good-fight.mp3",
+          "length": 2.273,
+          "voiced": 1.6
+        },
+        {
+          "file": "Clank/en/battle match not won/next-time-it-s-yours.mp3",
+          "length": 2.194,
+          "voiced": 1.55
+        },
+        {
+          "file": "Clank/en/battle match not won/not-your-match-this-time.mp3",
+          "length": 2.273,
+          "voiced": 1.57
+        }
+      ]
+    },
+    {
+      "id": "battle match won",
+      "takes": [
+        {
+          "file": "Clank/en/battle match won/champion.mp3",
+          "length": 1.463,
+          "voiced": 0.79
+        },
+        {
+          "file": "Clank/en/battle match won/victory-is-yours.mp3",
+          "length": 2.09,
+          "voiced": 1.45
+        },
+        {
+          "file": "Clank/en/battle match won/you-win-the-match.mp3",
+          "length": 1.802,
+          "voiced": 1.16
+        }
+      ]
+    },
+    {
+      "id": "battle song finished",
+      "takes": [
+        {
+          "file": "Clank/en/battle song finished/and-the-song-is-done.mp3",
+          "length": 2.011,
+          "voiced": 1.27
+        },
+        {
+          "file": "Clank/en/battle song finished/winner-to-the-very-end.mp3",
+          "length": 2.22,
+          "voiced": 1.5
+        }
+      ]
+    },
+    {
+      "id": "battle stage begin",
+      "takes": [
+        {
+          "file": "Clank/en/battle stage begin/here-comes-the-next-stage.mp3",
+          "length": 2.299,
+          "voiced": 1.65
+        },
+        {
+          "file": "Clank/en/battle stage begin/next-stage.mp3",
+          "length": 1.646,
+          "voiced": 1.0
+        },
+        {
+          "file": "Clank/en/battle stage begin/on-to-the-next-stage.mp3",
+          "length": 2.064,
+          "voiced": 1.41
+        }
+      ]
+    },
+    {
+      "id": "battle stage drawn",
+      "takes": [
+        {
+          "file": "Clank/en/battle stage drawn/first-place-is-shared.mp3",
+          "length": 2.116,
+          "voiced": 1.37
+        },
+        {
+          "file": "Clank/en/battle stage drawn/it-s-a-draw.mp3",
+          "length": 1.646,
+          "voiced": 0.92
+        }
+      ]
+    },
+    {
+      "id": "battle stage not won",
+      "takes": [
+        {
+          "file": "Clank/en/battle stage not won/not-this-stage.mp3",
+          "length": 1.75,
+          "voiced": 1.1
+        },
+        {
+          "file": "Clank/en/battle stage not won/so-close-next-stage.mp3",
+          "length": 2.403,
+          "voiced": 1.75
+        },
+        {
+          "file": "Clank/en/battle stage not won/you-made-it-through.mp3",
+          "length": 1.776,
+          "voiced": 1.07
+        }
+      ]
+    },
+    {
+      "id": "battle stage won",
+      "takes": [
+        {
+          "file": "Clank/en/battle stage won/stage-won.mp3",
+          "length": 1.776,
+          "voiced": 1.06
+        },
+        {
+          "file": "Clank/en/battle stage won/the-stage-is-yours.mp3",
+          "length": 2.064,
+          "voiced": 1.4
+        },
+        {
+          "file": "Clank/en/battle stage won/you-win-the-stage.mp3",
+          "length": 1.933,
+          "voiced": 1.28
+        }
+      ]
+    },
+    {
+      "id": "battle step down",
+      "takes": [
+        {
+          "file": "Clank/en/battle step down/easier-chart.mp3",
+          "length": 1.672,
+          "voiced": 0.92
+        },
+        {
+          "file": "Clank/en/battle step down/regroup.mp3",
+          "length": 1.437,
+          "voiced": 0.7
+        },
+        {
+          "file": "Clank/en/battle step down/step-down.mp3",
+          "length": 1.646,
+          "voiced": 0.98
+        }
+      ]
+    },
+    {
+      "id": "battle step up",
+      "takes": [
+        {
+          "file": "Clank/en/battle step up/harder-chart.mp3",
+          "length": 1.672,
+          "voiced": 0.96
+        },
+        {
+          "file": "Clank/en/battle step up/level-up.mp3",
+          "length": 1.515,
+          "voiced": 0.75
+        },
+        {
+          "file": "Clank/en/battle step up/step-up.mp3",
+          "length": 1.515,
+          "voiced": 0.85
+        }
+      ]
+    },
+    {
+      "id": "battle survivors 2",
+      "takes": [
+        {
+          "file": "Clank/en/battle survivors 2/down-to-two.mp3",
+          "length": 1.646,
+          "voiced": 0.96
+        },
+        {
+          "file": "Clank/en/battle survivors 2/it-s-a-duel.mp3",
+          "length": 1.593,
+          "voiced": 0.9
+        },
+        {
+          "file": "Clank/en/battle survivors 2/two-left.mp3",
+          "length": 1.515,
+          "voiced": 0.76
+        }
+      ]
+    },
+    {
+      "id": "battle survivors 4",
+      "takes": [
+        {
+          "file": "Clank/en/battle survivors 4/four-left.mp3",
+          "length": 1.62,
+          "voiced": 0.86
+        },
+        {
+          "file": "Clank/en/battle survivors 4/only-four-remain.mp3",
+          "length": 2.038,
+          "voiced": 1.33
+        }
+      ]
+    },
+    {
+      "id": "evaluation a",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation a/good-job.mp3",
+          "length": 1.541,
+          "voiced": 0.88
+        },
+        {
+          "file": "Clank/en/evaluation a/very-nice.mp3",
+          "length": 1.646,
+          "voiced": 0.98
+        },
+        {
+          "file": "Clank/en/evaluation a/well-danced.mp3",
+          "length": 1.567,
+          "voiced": 0.84
+        }
+      ]
+    },
+    {
+      "id": "evaluation aa",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation aa/excellent.mp3",
+          "length": 1.463,
+          "voiced": 0.75
+        },
+        {
+          "file": "Clank/en/evaluation aa/great-performance.mp3",
+          "length": 1.855,
+          "voiced": 1.23
+        },
+        {
+          "file": "Clank/en/evaluation aa/now-that-s-dancing.mp3",
+          "length": 1.985,
+          "voiced": 1.3
+        }
+      ]
+    },
+    {
+      "id": "evaluation aaa",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation aaa/brilliant-performance.mp3",
+          "length": 2.038,
+          "voiced": 1.38
+        },
+        {
+          "file": "Clank/en/evaluation aaa/outstanding.mp3",
+          "length": 1.672,
+          "voiced": 0.98
+        },
+        {
+          "file": "Clank/en/evaluation aaa/superb-dancing.mp3",
+          "length": 2.011,
+          "voiced": 1.33
+        }
+      ]
+    },
+    {
+      "id": "evaluation aaaa",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation aaaa/masterful.mp3",
+          "length": 1.646,
+          "voiced": 0.95
+        },
+        {
+          "file": "Clank/en/evaluation aaaa/phenomenal.mp3",
+          "length": 1.463,
+          "voiced": 0.79
+        },
+        {
+          "file": "Clank/en/evaluation aaaa/simply-perfect.mp3",
+          "length": 1.855,
+          "voiced": 1.21
+        }
+      ]
+    },
+    {
+      "id": "evaluation b",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation b/good-effort.mp3",
+          "length": 1.463,
+          "voiced": 0.8
+        },
+        {
+          "file": "Clank/en/evaluation b/nice-work.mp3",
+          "length": 1.62,
+          "voiced": 0.85
+        },
+        {
+          "file": "Clank/en/evaluation b/not-bad-at-all.mp3",
+          "length": 1.802,
+          "voiced": 1.12
+        }
+      ]
+    },
+    {
+      "id": "evaluation c",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation c/getting-there.mp3",
+          "length": 1.541,
+          "voiced": 0.83
+        },
+        {
+          "file": "Clank/en/evaluation c/keep-practicing.mp3",
+          "length": 1.776,
+          "voiced": 1.11
+        },
+        {
+          "file": "Clank/en/evaluation c/you-got-through-it.mp3",
+          "length": 1.776,
+          "voiced": 1.11
+        }
+      ]
+    },
+    {
+      "id": "evaluation cheer",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation cheer/bravo.mp3",
+          "length": 1.384,
+          "voiced": 0.73
+        },
+        {
+          "file": "Clank/en/evaluation cheer/woo-hoo.mp3",
+          "length": 1.437,
+          "voiced": 0.73
+        },
+        {
+          "file": "Clank/en/evaluation cheer/yeah-fantastic.mp3",
+          "length": 2.038,
+          "voiced": 1.28
+        }
+      ]
+    },
+    {
+      "id": "evaluation d",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation d/it-can-only-get-better.mp3",
+          "length": 2.09,
+          "voiced": 1.39
+        },
+        {
+          "file": "Clank/en/evaluation d/practice-makes-perfect.mp3",
+          "length": 2.22,
+          "voiced": 1.56
+        },
+        {
+          "file": "Clank/en/evaluation d/that-was-a-tough-one.mp3",
+          "length": 1.855,
+          "voiced": 1.18
+        }
+      ]
+    },
+    {
+      "id": "evaluation e",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation e/better-luck-next-time.mp3",
+          "length": 2.116,
+          "voiced": 1.43
+        },
+        {
+          "file": "Clank/en/evaluation e/don-t-give-up.mp3",
+          "length": 1.541,
+          "voiced": 0.8
+        },
+        {
+          "file": "Clank/en/evaluation e/shake-it-off-and-try-again.mp3",
+          "length": 2.351,
+          "voiced": 1.69
+        }
+      ]
+    },
+    {
+      "id": "evaluation first clear",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation first clear/first-clear-nicely-done.mp3",
+          "length": 2.508,
+          "voiced": 1.78
+        },
+        {
+          "file": "Clank/en/evaluation first clear/you-cleared-it.mp3",
+          "length": 1.646,
+          "voiced": 0.93
+        },
+        {
+          "file": "Clank/en/evaluation first clear/your-first-clear-on-this-one-congratulat.mp3",
+          "length": 3.788,
+          "voiced": 3.15
+        }
+      ]
+    },
+    {
+      "id": "evaluation full combo w1",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation full combo w1/a-perfect-full-combo-incredible.mp3",
+          "length": 3.004,
+          "voiced": 2.32
+        },
+        {
+          "file": "Clank/en/evaluation full combo w1/every-step-perfect-outstanding.mp3",
+          "length": 3.135,
+          "voiced": 2.46
+        }
+      ]
+    },
+    {
+      "id": "evaluation full combo w2",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation full combo w2/a-full-combo-and-nearly-perfect.mp3",
+          "length": 3.004,
+          "voiced": 2.37
+        },
+        {
+          "file": "Clank/en/evaluation full combo w2/superb-full-combo.mp3",
+          "length": 2.194,
+          "voiced": 1.51
+        }
+      ]
+    },
+    {
+      "id": "evaluation full combo w3",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation full combo w3/full-combo-great-work.mp3",
+          "length": 2.482,
+          "voiced": 1.73
+        },
+        {
+          "file": "Clank/en/evaluation full combo w3/full-combo-nicely-done.mp3",
+          "length": 2.612,
+          "voiced": 1.87
+        }
+      ]
+    },
+    {
+      "id": "evaluation full combo w4",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation full combo w4/a-full-combo-well-played.mp3",
+          "length": 2.612,
+          "voiced": 1.88
+        },
+        {
+          "file": "Clank/en/evaluation full combo w4/full-combo-you-held-it-together.mp3",
+          "length": 2.821,
+          "voiced": 2.13
+        }
+      ]
+    },
+    {
+      "id": "evaluation new record",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation new record/a-new-record.mp3",
+          "length": 1.75,
+          "voiced": 0.99
+        },
+        {
+          "file": "Clank/en/evaluation new record/new-personal-best.mp3",
+          "length": 1.985,
+          "voiced": 1.26
+        },
+        {
+          "file": "Clank/en/evaluation new record/that-s-your-best-yet.mp3",
+          "length": 2.011,
+          "voiced": 1.27
+        }
+      ]
+    },
+    {
+      "id": "evaluation quit",
+      "takes": [
+        {
+          "file": "Clank/en/evaluation quit/calling-it-there-no-problem.mp3",
+          "length": 2.586,
+          "voiced": 1.91
+        },
+        {
+          "file": "Clank/en/evaluation quit/maybe-next-time.mp3",
+          "length": 1.855,
+          "voiced": 1.17
+        },
+        {
+          "file": "Clank/en/evaluation quit/taking-a-break-fair-enough.mp3",
+          "length": 2.482,
+          "voiced": 1.73
+        }
+      ]
+    },
+    {
+      "id": "gameplay 100 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+          "length": 2.064,
+          "voiced": 1.38
+        },
+        {
+          "file": "Clank/en/gameplay 100 combo/one-hundred-combo.mp3",
+          "length": 1.985,
+          "voiced": 1.29
+        }
+      ]
+    },
+    {
+      "id": "gameplay 1000 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 1000 combo/a-thousand-in-a-row-incredible.mp3",
+          "length": 3.056,
+          "voiced": 2.38
+        },
+        {
+          "file": "Clank/en/gameplay 1000 combo/one-thousand-combo.mp3",
+          "length": 2.142,
+          "voiced": 1.44
+        }
+      ]
+    },
+    {
+      "id": "gameplay 1500 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 1500 combo/fifteen-hundred-combo.mp3",
+          "length": 2.22,
+          "voiced": 1.56
+        },
+        {
+          "file": "Clank/en/gameplay 1500 combo/fifteen-hundred-in-a-row.mp3",
+          "length": 2.534,
+          "voiced": 1.84
+        }
+      ]
+    },
+    {
+      "id": "gameplay 200 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 200 combo/two-hundred-combo.mp3",
+          "length": 1.959,
+          "voiced": 1.28
+        },
+        {
+          "file": "Clank/en/gameplay 200 combo/two-hundred-in-a-row.mp3",
+          "length": 2.325,
+          "voiced": 1.64
+        }
+      ]
+    },
+    {
+      "id": "gameplay 2000 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 2000 combo/two-thousand-combo.mp3",
+          "length": 2.038,
+          "voiced": 1.35
+        },
+        {
+          "file": "Clank/en/gameplay 2000 combo/two-thousand-in-a-row-unbelievable.mp3",
+          "length": 3.265,
+          "voiced": 2.57
+        }
+      ]
+    },
+    {
+      "id": "gameplay 300 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 300 combo/three-hundred-combo.mp3",
+          "length": 2.142,
+          "voiced": 1.47
+        },
+        {
+          "file": "Clank/en/gameplay 300 combo/three-hundred-in-a-row.mp3",
+          "length": 2.403,
+          "voiced": 1.73
+        }
+      ]
+    },
+    {
+      "id": "gameplay 400 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 400 combo/four-hundred-combo.mp3",
+          "length": 2.116,
+          "voiced": 1.45
+        },
+        {
+          "file": "Clank/en/gameplay 400 combo/four-hundred-in-a-row.mp3",
+          "length": 2.403,
+          "voiced": 1.71
+        }
+      ]
+    },
+    {
+      "id": "gameplay 500 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 500 combo/five-hundred-combo.mp3",
+          "length": 2.194,
+          "voiced": 1.52
+        },
+        {
+          "file": "Clank/en/gameplay 500 combo/five-hundred-in-a-row.mp3",
+          "length": 2.482,
+          "voiced": 1.78
+        }
+      ]
+    },
+    {
+      "id": "gameplay 600 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 600 combo/six-hundred-combo.mp3",
+          "length": 2.064,
+          "voiced": 1.41
+        },
+        {
+          "file": "Clank/en/gameplay 600 combo/six-hundred-in-a-row.mp3",
+          "length": 2.456,
+          "voiced": 1.78
+        }
+      ]
+    },
+    {
+      "id": "gameplay 700 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 700 combo/seven-hundred-combo.mp3",
+          "length": 2.247,
+          "voiced": 1.58
+        },
+        {
+          "file": "Clank/en/gameplay 700 combo/seven-hundred-in-a-row.mp3",
+          "length": 2.534,
+          "voiced": 1.86
+        }
+      ]
+    },
+    {
+      "id": "gameplay 800 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 800 combo/eight-hundred-combo.mp3",
+          "length": 2.038,
+          "voiced": 1.35
+        },
+        {
+          "file": "Clank/en/gameplay 800 combo/eight-hundred-in-a-row.mp3",
+          "length": 2.247,
+          "voiced": 1.56
+        }
+      ]
+    },
+    {
+      "id": "gameplay 900 combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay 900 combo/nine-hundred-combo.mp3",
+          "length": 2.09,
+          "voiced": 1.38
+        },
+        {
+          "file": "Clank/en/gameplay 900 combo/nine-hundred-in-a-row.mp3",
+          "length": 2.247,
+          "voiced": 1.54
+        }
+      ]
+    },
+    {
+      "id": "gameplay cleared",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+          "length": 1.881,
+          "voiced": 1.18
+        },
+        {
+          "file": "Clank/en/gameplay cleared/cleared.mp3",
+          "length": 1.384,
+          "voiced": 0.67
+        },
+        {
+          "file": "Clank/en/gameplay cleared/stage-cleared.mp3",
+          "length": 1.829,
+          "voiced": 1.09
+        },
+        {
+          "file": "Clank/en/gameplay cleared/well-done.mp3",
+          "length": 1.463,
+          "voiced": 0.77
+        },
+        {
+          "file": "Clank/en/gameplay cleared/you-made-it.mp3",
+          "length": 1.541,
+          "voiced": 0.79
+        }
+      ]
+    },
+    {
+      "id": "gameplay combo overflow",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay combo overflow/amazing.mp3",
+          "length": 1.567,
+          "voiced": 0.82
+        },
+        {
+          "file": "Clank/en/gameplay combo overflow/don-t-stop-now.mp3",
+          "length": 1.776,
+          "voiced": 1.08
+        },
+        {
+          "file": "Clank/en/gameplay combo overflow/keep-that-combo-alive.mp3",
+          "length": 2.273,
+          "voiced": 1.53
+        },
+        {
+          "file": "Clank/en/gameplay combo overflow/still-going.mp3",
+          "length": 1.698,
+          "voiced": 1.0
+        },
+        {
+          "file": "Clank/en/gameplay combo overflow/the-combo-keeps-growing.mp3",
+          "length": 2.168,
+          "voiced": 1.49
+        },
+        {
+          "file": "Clank/en/gameplay combo overflow/unstoppable.mp3",
+          "length": 1.62,
+          "voiced": 0.94
+        }
+      ]
+    },
+    {
+      "id": "gameplay combo stopped",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay combo stopped/combo-broken.mp3",
+          "length": 1.802,
+          "voiced": 1.13
+        },
+        {
+          "file": "Clank/en/gameplay combo stopped/oh-shake-it-off.mp3",
+          "length": 1.959,
+          "voiced": 1.18
+        },
+        {
+          "file": "Clank/en/gameplay combo stopped/ouch-keep-going.mp3",
+          "length": 2.038,
+          "voiced": 1.33
+        },
+        {
+          "file": "Clank/en/gameplay combo stopped/that-s-alright-keep-dancing.mp3",
+          "length": 2.534,
+          "voiced": 1.85
+        }
+      ]
+    },
+    {
+      "id": "gameplay comment danger",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay comment danger/careful-now.mp3",
+          "length": 1.646,
+          "voiced": 0.96
+        },
+        {
+          "file": "Clank/en/gameplay comment danger/don-t-give-up-now.mp3",
+          "length": 1.829,
+          "voiced": 1.15
+        },
+        {
+          "file": "Clank/en/gameplay comment danger/focus-you-can-do-this.mp3",
+          "length": 2.456,
+          "voiced": 1.8
+        },
+        {
+          "file": "Clank/en/gameplay comment danger/hang-in-there.mp3",
+          "length": 1.724,
+          "voiced": 1.0
+        },
+        {
+          "file": "Clank/en/gameplay comment danger/hold-on.mp3",
+          "length": 1.515,
+          "voiced": 0.81
+        },
+        {
+          "file": "Clank/en/gameplay comment danger/stay-with-it.mp3",
+          "length": 1.646,
+          "voiced": 0.9
+        }
+      ]
+    },
+    {
+      "id": "gameplay comment good",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay comment good/good-keep-going.mp3",
+          "length": 1.933,
+          "voiced": 1.26
+        },
+        {
+          "file": "Clank/en/gameplay comment good/keep-it-steady.mp3",
+          "length": 1.698,
+          "voiced": 1.03
+        },
+        {
+          "file": "Clank/en/gameplay comment good/looking-good.mp3",
+          "length": 1.567,
+          "voiced": 0.83
+        },
+        {
+          "file": "Clank/en/gameplay comment good/nice-and-easy.mp3",
+          "length": 1.933,
+          "voiced": 1.24
+        },
+        {
+          "file": "Clank/en/gameplay comment good/nice.mp3",
+          "length": 1.358,
+          "voiced": 0.72
+        },
+        {
+          "file": "Clank/en/gameplay comment good/stay-with-the-beat.mp3",
+          "length": 1.933,
+          "voiced": 1.18
+        },
+        {
+          "file": "Clank/en/gameplay comment good/that-s-it.mp3",
+          "length": 1.437,
+          "voiced": 0.74
+        },
+        {
+          "file": "Clank/en/gameplay comment good/you-ve-got-this.mp3",
+          "length": 1.672,
+          "voiced": 1.03
+        }
+      ]
+    },
+    {
+      "id": "gameplay comment hot",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay comment hot/brilliant.mp3",
+          "length": 1.384,
+          "voiced": 0.68
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/keep-it-up.mp3",
+          "length": 1.515,
+          "voiced": 0.76
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/look-at-those-feet-go.mp3",
+          "length": 2.038,
+          "voiced": 1.38
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/now-that-s-dancing.mp3",
+          "length": 1.985,
+          "voiced": 1.3
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/perfect-rhythm.mp3",
+          "length": 1.698,
+          "voiced": 1.03
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/smooth-moves.mp3",
+          "length": 1.855,
+          "voiced": 1.2
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/you-re-on-fire.mp3",
+          "length": 1.75,
+          "voiced": 1.07
+        },
+        {
+          "file": "Clank/en/gameplay comment hot/you-re-unstoppable.mp3",
+          "length": 1.907,
+          "voiced": 1.22
+        }
+      ]
+    },
+    {
+      "id": "gameplay comment oni",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay comment oni/careful-every-life-counts.mp3",
+          "length": 2.534,
+          "voiced": 1.9
+        },
+        {
+          "file": "Clank/en/gameplay comment oni/keep-your-cool.mp3",
+          "length": 1.75,
+          "voiced": 1.06
+        },
+        {
+          "file": "Clank/en/gameplay comment oni/no-mistakes.mp3",
+          "length": 1.724,
+          "voiced": 1.07
+        },
+        {
+          "file": "Clank/en/gameplay comment oni/stay-sharp.mp3",
+          "length": 1.672,
+          "voiced": 0.92
+        },
+        {
+          "file": "Clank/en/gameplay comment oni/steady-now-every-step-counts.mp3",
+          "length": 2.769,
+          "voiced": 2.13
+        }
+      ]
+    },
+    {
+      "id": "gameplay failed",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay failed/not-this-time.mp3",
+          "length": 1.75,
+          "voiced": 1.08
+        },
+        {
+          "file": "Clank/en/gameplay failed/oh-no.mp3",
+          "length": 1.437,
+          "voiced": 0.7
+        },
+        {
+          "file": "Clank/en/gameplay failed/so-close-try-again.mp3",
+          "length": 2.482,
+          "voiced": 1.74
+        },
+        {
+          "file": "Clank/en/gameplay failed/that-s-the-end-of-that-one.mp3",
+          "length": 2.194,
+          "voiced": 1.52
+        }
+      ]
+    },
+    {
+      "id": "gameplay full combo",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay full combo/full-combo.mp3",
+          "length": 1.776,
+          "voiced": 1.1
+        },
+        {
+          "file": "Clank/en/gameplay full combo/you-kept-the-combo.mp3",
+          "length": 1.907,
+          "voiced": 1.23
+        }
+      ]
+    },
+    {
+      "id": "gameplay full combo w1",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay full combo w1/absolutely-flawless.mp3",
+          "length": 2.038,
+          "voiced": 1.38
+        },
+        {
+          "file": "Clank/en/gameplay full combo w1/not-one-step-out-of-place.mp3",
+          "length": 2.299,
+          "voiced": 1.64
+        },
+        {
+          "file": "Clank/en/gameplay full combo w1/perfection-every-single-step.mp3",
+          "length": 2.795,
+          "voiced": 2.05
+        }
+      ]
+    },
+    {
+      "id": "gameplay full combo w2",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay full combo w2/brilliant-full-combo.mp3",
+          "length": 2.116,
+          "voiced": 1.45
+        },
+        {
+          "file": "Clank/en/gameplay full combo w2/full-combo-so-close-to-perfect.mp3",
+          "length": 2.978,
+          "voiced": 2.33
+        }
+      ]
+    },
+    {
+      "id": "gameplay full combo w3",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay full combo w3/full-combo-well-done.mp3",
+          "length": 2.299,
+          "voiced": 1.57
+        },
+        {
+          "file": "Clank/en/gameplay full combo w3/that-s-a-full-combo.mp3",
+          "length": 1.985,
+          "voiced": 1.32
+        }
+      ]
+    },
+    {
+      "id": "gameplay here we go normal",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay here we go normal/and-go.mp3",
+          "length": 1.149,
+          "voiced": 1.149
+        },
+        {
+          "file": "Clank/en/gameplay here we go normal/here-we-go.mp3",
+          "length": 0.967,
+          "voiced": 0.967
+        },
+        {
+          "file": "Clank/en/gameplay here we go normal/let-s-dance.mp3",
+          "length": 1.045,
+          "voiced": 1.045
+        },
+        {
+          "file": "Clank/en/gameplay here we go normal/let-s-go.mp3",
+          "length": 0.914,
+          "voiced": 0.914
+        }
+      ]
+    },
+    {
+      "id": "gameplay last life",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay last life/last-life-make-it-count.mp3",
+          "length": 2.377,
+          "voiced": 1.7
+        },
+        {
+          "file": "Clank/en/gameplay last life/one-life-left.mp3",
+          "length": 1.829,
+          "voiced": 1.08
+        },
+        {
+          "file": "Clank/en/gameplay last life/this-is-it-your-last-life.mp3",
+          "length": 2.56,
+          "voiced": 1.8
+        }
+      ]
+    },
+    {
+      "id": "gameplay life lost",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay life lost/careful-that-cost-you-a-life.mp3",
+          "length": 2.664,
+          "voiced": 1.91
+        },
+        {
+          "file": "Clank/en/gameplay life lost/life-lost.mp3",
+          "length": 1.698,
+          "voiced": 0.94
+        },
+        {
+          "file": "Clank/en/gameplay life lost/there-goes-a-life.mp3",
+          "length": 1.829,
+          "voiced": 1.07
+        }
+      ]
+    },
+    {
+      "id": "gameplay ready",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay ready/are-you-ready.mp3",
+          "length": 0.914,
+          "voiced": 0.914
+        },
+        {
+          "file": "Clank/en/gameplay ready/get-ready.mp3",
+          "length": 0.914,
+          "voiced": 0.914
+        },
+        {
+          "file": "Clank/en/gameplay ready/here-it-comes-ready.mp3",
+          "length": 1.567,
+          "voiced": 1.567
+        },
+        {
+          "file": "Clank/en/gameplay ready/ready.mp3",
+          "length": 0.705,
+          "voiced": 0.705
+        }
+      ]
+    },
+    {
+      "id": "gameplay restart",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay restart/from-the-top.mp3",
+          "length": 0.967,
+          "voiced": 0.967
+        },
+        {
+          "file": "Clank/en/gameplay restart/let-s-try-that-again.mp3",
+          "length": 1.515,
+          "voiced": 1.515
+        },
+        {
+          "file": "Clank/en/gameplay restart/once-more.mp3",
+          "length": 0.914,
+          "voiced": 0.914
+        },
+        {
+          "file": "Clank/en/gameplay restart/take-two.mp3",
+          "length": 0.967,
+          "voiced": 0.967
+        }
+      ]
+    },
+    {
+      "id": "select music comment general",
+      "takes": [
+        {
+          "file": "Clank/en/select music comment general/good-choice.mp3",
+          "length": 1.541,
+          "voiced": 0.88
+        },
+        {
+          "file": "Clank/en/select music comment general/let-s-do-it.mp3",
+          "length": 1.567,
+          "voiced": 0.88
+        },
+        {
+          "file": "Clank/en/select music comment general/nice-pick.mp3",
+          "length": 1.593,
+          "voiced": 0.89
+        },
+        {
+          "file": "Clank/en/select music comment general/ooh-i-like-this-one.mp3",
+          "length": 2.116,
+          "voiced": 1.41
+        },
+        {
+          "file": "Clank/en/select music comment general/sounds-good-to-me.mp3",
+          "length": 1.855,
+          "voiced": 1.17
+        }
+      ]
+    },
+    {
+      "id": "select music comment hard",
+      "takes": [
+        {
+          "file": "Clank/en/select music comment hard/brave-choice.mp3",
+          "length": 1.672,
+          "voiced": 1.01
+        },
+        {
+          "file": "Clank/en/select music comment hard/feeling-bold-today.mp3",
+          "length": 2.142,
+          "voiced": 1.44
+        },
+        {
+          "file": "Clank/en/select music comment hard/now-that-s-a-challenge.mp3",
+          "length": 2.064,
+          "voiced": 1.39
+        },
+        {
+          "file": "Clank/en/select music comment hard/ooh-a-tough-one.mp3",
+          "length": 2.011,
+          "voiced": 1.3
+        },
+        {
+          "file": "Clank/en/select music comment hard/that-s-a-hard-one-good-luck.mp3",
+          "length": 2.612,
+          "voiced": 1.86
+        }
+      ]
+    },
+    {
+      "id": "select music comment new",
+      "takes": [
+        {
+          "file": "Clank/en/select music comment new/a-first-time-for-everything.mp3",
+          "length": 2.351,
+          "voiced": 1.65
+        },
+        {
+          "file": "Clank/en/select music comment new/fresh-territory.mp3",
+          "length": 1.881,
+          "voiced": 1.21
+        },
+        {
+          "file": "Clank/en/select music comment new/never-played-this-one-let-s-find-out.mp3",
+          "length": 3.082,
+          "voiced": 2.42
+        },
+        {
+          "file": "Clank/en/select music comment new/something-new-let-s-see-what-you-ve-got.mp3",
+          "length": 3.082,
+          "voiced": 2.34
+        }
+      ]
+    },
+    {
+      "id": "select music comment repeat",
+      "takes": [
+        {
+          "file": "Clank/en/select music comment repeat/back-for-another-go.mp3",
+          "length": 1.881,
+          "voiced": 1.19
+        },
+        {
+          "file": "Clank/en/select music comment repeat/once-more-with-feeling.mp3",
+          "length": 2.064,
+          "voiced": 1.37
+        },
+        {
+          "file": "Clank/en/select music comment repeat/round-two.mp3",
+          "length": 1.593,
+          "voiced": 0.91
+        },
+        {
+          "file": "Clank/en/select music comment repeat/this-one-again-let-s-nail-it.mp3",
+          "length": 2.664,
+          "voiced": 2.0
+        }
+      ]
+    },
+    {
+      "id": "select music intro",
+      "takes": [
+        {
+          "file": "Clank/en/select music intro/choose-your-next-song.mp3",
+          "length": 2.09,
+          "voiced": 1.35
+        },
+        {
+          "file": "Clank/en/select music intro/let-s-find-something-to-dance-to.mp3",
+          "length": 2.664,
+          "voiced": 1.99
+        },
+        {
+          "file": "Clank/en/select music intro/pick-a-song.mp3",
+          "length": 1.672,
+          "voiced": 0.98
+        },
+        {
+          "file": "Clank/en/select music intro/this-is-ddi-pick-a-song.mp3",
+          "length": 2.847,
+          "voiced": 2.15
+        },
+        {
+          "file": "Clank/en/select music intro/welcome-to-ddi.mp3",
+          "length": 2.168,
+          "voiced": 1.49
+        },
+        {
+          "file": "Clank/en/select music intro/what-shall-we-dance-to.mp3",
+          "length": 1.985,
+          "voiced": 1.29
+        }
+      ]
+    }
+  ],
+  "fallbacks": {
+    "battle eliminated": [
+      "gameplay failed"
+    ],
+    "battle final stage": [
+      "battle stage begin",
+      "gameplay ready"
+    ],
+    "battle life critical": [
+      "gameplay comment danger"
+    ],
+    "battle match begin": [
+      "battle stage begin",
+      "gameplay ready"
+    ],
+    "battle song finished": [
+      "gameplay cleared"
+    ],
+    "battle stage begin": [
+      "gameplay ready"
+    ],
+    "evaluation aaaaa": [
+      "evaluation aaaa"
+    ],
+    "evaluation e": [
+      "evaluation f"
+    ],
+    "evaluation f": [
+      "evaluation e"
+    ],
+    "gameplay 1100 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1200 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1300 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1400 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1500 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1600 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1700 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1800 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 1900 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2000 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2100 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2200 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2300 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2400 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2500 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2600 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2700 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2800 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 2900 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay 3000 combo": [
+      "gameplay combo overflow"
+    ],
+    "gameplay full combo w1": [
+      "gameplay full combo"
+    ],
+    "gameplay full combo w2": [
+      "gameplay full combo"
+    ],
+    "gameplay full combo w3": [
+      "gameplay full combo"
+    ],
+    "gameplay remark even": [
+      "gameplay comment good"
+    ],
+    "gameplay remark on fire": [
+      "gameplay comment hot"
+    ],
+    "gameplay remark strong": [
+      "gameplay comment hot"
+    ],
+    "gameplay restart": [
+      "gameplay ready"
+    ],
+    "gameplay spot clean first": [
+      "gameplay spot clean"
+    ],
+    "select music comment chasing": [
+      "select music comment general"
+    ],
+    "select music comment comfortable": [
+      "select music comment general"
+    ],
+    "select music comment favorite": [
+      "select music comment general"
+    ],
+    "select music comment stretch": [
+      "select music comment general"
+    ]
+  }
+}

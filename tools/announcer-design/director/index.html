@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- The announcer director's study (a development tool, never shipped).
+     Build and open it as tools/announcer-design/README.md says. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Announcer director: study</title>
+<link rel="stylesheet" href="study.css">
+</head>
+<body>
+<header>
+  <h1>Announcer director <span class="muted">study, <code>voice-director-v0</code> (provisional)</span></h1>
+  <p class="notice">Scripted scenarios, not plays: each happening is written by hand. The decisions,
+    the words under "Why" and the pack's reading are the game's own Rust compiled to wasm
+    (<code>ddi-voice-director</code>, <code>ddi-library</code>); this page draws them and decides nothing.
+    Moments marked <span class="tag draft">draft</span> have no maker in the game yet.</p>
+  <div class="toolbar">
+    <label>Scenario <select id="scenario"></select></label>
+    <label>Pack <select id="pack"></select></label>
+    <label class="file">Read a pack folder… <input id="folder" type="file" webkitdirectory multiple></label>
+    <label><input id="compare" type="checkbox"> Rules A and B side by side</label>
+    <button id="play" type="button">Play</button>
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.1"></label>
+    <button id="theme" type="button" title="Dark or light">Light</button>
+  </div>
+  <p id="status" class="muted" role="status"></p>
+</header>
+
+<main>
+  <section id="timelines" aria-label="Timelines"></section>
+  <section class="zoom">
+    <button id="fit" type="button">Fit</button>
+    <button id="zoomin" type="button">Zoom in</button>
+    <button id="zoomout" type="button">Zoom out</button>
+    <span class="muted">Click to place the cursor; drag a happening (top lane) to move it; wheel or the buttons to zoom; drag the empty lanes to pan.</span>
+  </section>
+  <section id="cursor" aria-label="The director's state at the cursor"></section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="graph" aria-selected="true">Graph</button>
+    <button role="tab" data-tab="rules">Rules</button>
+    <button role="tab" data-tab="lines">Lines</button>
+    <button role="tab" data-tab="packview">Pack</button>
+    <button role="tab" data-tab="happenings">Happenings</button>
+    <button role="tab" data-tab="checks">Checks</button>
+  </nav>
+  <section id="graph" class="tab"></section>
+  <section id="rules" class="tab" hidden></section>
+  <section id="lines" class="tab" hidden></section>
+  <section id="packview" class="tab" hidden></section>
+  <section id="happenings" class="tab" hidden></section>
+  <section id="checks" class="tab" hidden></section>
+</main>
+<script type="module" src="study.js"></script>
+</body>
+</html>

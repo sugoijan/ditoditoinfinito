@@ -9,6 +9,13 @@ part 1 says so (section 1.9). Part 2 is the design's first draft:
 proposals, open choices with a recommendation each, and questions for
 the maintainer; nothing here is decided.
 
+Round AV2 (2026-12-13 and 2026-12-14) built the director's core as a
+crate nobody calls yet, `crates/voice-director/`, and a study page that
+runs it (section 2.18). On 2026-12-13 the maintainer answered the draft
+with "That seems good" and asked for the visualizer; that answer decided
+none of the open choices O1 to O16 (section 2.13), and every value the
+core holds is the draft's recommendation, provisional.
+
 References are `file:function` (a line number where it helps), from the
 `dev` branch at `b1fb91614`. The shorter names:
 
@@ -1473,6 +1480,11 @@ Found while mapping (section 1), for him to decide:
 
 Each step ships alone and can be heard and tested by the maintainer.
 
+0. **The core and its study, unwired** (round AV2, built): the
+   director as `ddi-voice-director` (`voice-director-v0`, provisional),
+   its trace, golden traces of the worked timelines, and the study page
+   of section 2.18, which the maintainer iterates on before anything in
+   the game calls the core. Today's announcer is unchanged.
 1. **The trace and "now speaking"**, no change to what is said: the
    `SoundId` kept, the trace in place of `Report`, golden traces of part
    1's timelines, `__DDI_DEBUG.announcer.trace`, the overlay's line.
@@ -1507,3 +1519,128 @@ measured against people. That is why the proposal keeps Unknown as a
 state that says nothing, ships the evaluation against fixed bands before
 it compares with anything (step 4 before step 5), and makes every number
 a named, versioned value with a trace to tune it by.
+
+### 2.18 The visualizer (round AV2)
+
+The maintainer, 2026-12-13: "That seems good, but this model can easily
+get complex to predict, so it would be ideal if we can build a
+visualizer that encompasses the state-changes, priority, etc, and makes
+it possible to see how and when each announcer line can be played. Such
+a visualizer could also help announcer-pack authors if we bundle it in
+the announcer studio, although I want to iterate and review it before we
+make it available. Does that make sense?"
+
+And on 2026-12-14, having seen the map page: "Oh, I hadn't seen the
+annoucer-map page. It's a great start. Some details: it would be great
+to see how a given pack is expected to play out, the cut-offs should
+also have some sort of quick transition that avoids a hard cutoff of the
+audio, and visualization-wise ideally we'd have some sort of branching
+and state-machine, so that it's possible to see which line even (and the
+pool of lines it picks from) would play at each step during every type
+of play."
+
+#### It runs the real core
+
+The rules are subtle enough that a second copy would drift from the
+first, so the page restates none of them. The director is
+`crates/voice-director/` (`ddi-voice-director`, serde only, pure, no
+clock and no I/O): moments in, at their times, a pack's lines and their
+takes' lengths, and rules; out come the commands a voice would get
+(`Start`, `Fade`), one trace entry for each moment with its steps and
+English words for each, and the director's state after every change.
+Every number and every open choice that is the director's is rules data
+with the draft's recommendation (`Rules::default()`). The study crate,
+`tools/announcer-design/director/study/` (`ddi-director-study`, never
+packaged), compiles that core to wasm with the library's own pack
+reading (its scan, its `announcer.ini`, its `announcer.lua` run on the
+sandboxed Lua, its pool resolved per language, `voice-tail-v0` for a
+sound's voiced end), so a pack picked in the page is read exactly as the
+game reads it. Native tests and the page run the same twelve scenarios
+and must give the same trace, byte for byte.
+
+A thin piece of the study (`study.rs`) turns written happenings (a hit,
+a miss, a life lost, a battle event…) into moments. Its scenarios are
+scripted: nothing in the page is a real play, and the moments the draft
+proposes (the evaluation's remarks, spot clean, the retort's mistake
+marker) have no maker in the game yet; the page marks them `draft`.
+
+#### What it shows
+
+- A timeline: the happenings (dragged, added and removed, the trace
+  remade at once), the phases (a play's course and the evaluation's
+  band), the moments in a row a class, each marked by its fate (said,
+  waited then said, said then cut, dropped, told by another, noted), the
+  voice (each sound's voiced part, its tail fainter, a cut drawn as its
+  fade's slope), what waits and until when, and the cooldowns.
+- Under the cursor: what is speaking (its sense and voiced end), what is
+  fading, what waits with its deadline, each cooldown's remainder, the
+  retort's budget, the director's own states (quiet, speaking, tail,
+  fading, with the count waiting) lit as they are, and the selected
+  moment's steps in the core's words.
+- The rules: the class table, the cuts' fades, the cooldowns, the
+  retort, the open choices that are the director's (O3, O4, O5, O13,
+  O15, O16 and section 2.8's comment over the intro), each kind's class,
+  order and worth; a changed value marked with its reset; two sets side
+  by side.
+- A graph for each type of play (an own play, a battle stage, the
+  results, song select, a replay, a watched stage, calibration, a
+  playtest): its phases, the moments raised in each with their
+  conditions, class, sense and line, that line's pool in the chosen pack
+  (or its fallback, or silence), and what the director may do with it.
+  It is laid out from data the core exposes (`ddi_voice_director::plays`,
+  the rules' table and places), so a changed rule changes the graph;
+  proposed branches are dashed. A selected moment lights its phase, its
+  branch and the take drawn; a branch lists every scenario's moments
+  that took it.
+- The lines: for each kind, whether it can ever be said here and when,
+  and how often it was raised, said, cut, late or dropped in the
+  scenario, and why.
+- The pack: the built-in pack in each language and mixed, a plain
+  StepMania-layout pack, a folder picked in the page (read in the page
+  only, nothing uploaded; lengths decoded there, else assumed and said
+  so), and an editable copy (lines removed or added, lengths, a line's
+  class under O16, a take neutral under O3).
+- Play: the scenario through the pack's own sounds with the commands'
+  fades, the context made in the press, the volume low; a short tone
+  where a line has no sound.
+
+#### A cut is never a hard cut
+
+The draft's `CUT_FADE` (section 2.9) said a cut fades, but not how the
+next line is timed against the fade, nor that a quit or a restart fades
+too. In the core every stop is a `Fade` of at least `MIN_FADE` (5 ms):
+`Rules::cut` (fade 60 ms, linear, the next line at the fade's start) for
+a cut, `Rules::stop` (the same) for a quit or a restart, the fade's
+length, shape (linear, equal power, exponential) and the next line's
+start (`next_after`: 0 over the fade, the fade's length as it ends, more
+a gap) all rules, provisional, for the maintainer to hear. Today, a
+quit, a restart, an interruption or a watched stage left calls
+`stop_all`: desktop's mixer fades every sound, the voice bus too, over
+5 ms; the web's `stop_all` stops each source at once, with no fade.
+
+#### Bundling it into the studio, later
+
+Not done, and not to be done before the maintainer has iterated on the
+page. What it would take: the director wired into the game first (step
+2), so the studio shows what the game would do; the page's views made
+as the studio's screens (canvas, the UI core, every word a message in
+every language) rather than an HTML page; the studio's draft as the
+pack (its takes, its tags and the script it exports); and the
+scenarios drawn from the studio's own scenes rather than written ones.
+What his iteration should settle first: the views worth keeping, the
+words a pack author reads (the trace's are a developer's), which rules
+an author may see or change (none of the director's are a pack's but
+O3 and O16), and O1 to O16 themselves.
+
+#### Found while building it
+
+- Openings (ready, here we go, restart) needed a class above the four
+  of section 2.3, which nothing cuts and everything waits behind.
+- Places beyond the four of section 2.8 (a replay, a watched stage,
+  calibration, a playtest) needed rules of their own: what each tells.
+- Within one frame, moments are taken by class, then order; the draft
+  left that and ties unsaid. A window's end at the same instant as the
+  voice freeing is decided for the waiting moment's expiry first.
+- The retort's draft says one mistake draws one retort, not how many in
+  one frame: the core takes at most one a frame.
+

@@ -1,0 +1,280 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 0.3,
+      "kind": "intro",
+      "source": 0
+    },
+    {
+      "at": 1.1,
+      "kind": "comment_new",
+      "source": 1
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "select",
+      "phase": "arrived"
+    },
+    {
+      "at": 1.1,
+      "region": "select",
+      "phase": "started"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "select",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 0.3,
+        "line": "select music intro",
+        "take": 0,
+        "file": "Clank/en/select music intro/choose-your-next-song.mp3",
+        "voiced_end": 1.6500000000000001,
+        "sound_end": 2.3899999999999997
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 1.1,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 1.1,
+        "line": "select music comment new",
+        "take": 0,
+        "file": "Clank/en/select music comment new/a-first-time-for-everything.mp3",
+        "voiced_end": 2.75,
+        "sound_end": 3.451
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 0.3,
+        "kind": "intro",
+        "moment": 0,
+        "source": 0,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "select music intro",
+        "until": 1.8,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 0.3,
+            "take": 0,
+            "voiced_end": 1.6500000000000001,
+            "sound_end": 2.3899999999999997,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 1.1,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "comment_over_intro",
+            "next": 1.1
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 0.30 (take 1): its voice to 1.65, its sound to 2.39.",
+          "Cut at 1.10 by #1 comment_new: song select's comment cuts the intro; faded over 60 ms (linear); the next line starts at 1.100, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 0.3,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 1.1,
+        "kind": "comment_new",
+        "moment": 1,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": "select music comment new",
+        "until": 2.6,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.1,
+            "take": 0,
+            "voiced_end": 2.75,
+            "sound_end": 3.451,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.10 (take 1): its voice to 2.75, its sound to 3.45."
+        ],
+        "state": {
+          "at": 1.1,
+          "speaking": {
+            "entry": 0,
+            "kind": "intro",
+            "line": "select music intro",
+            "class": "remark",
+            "sense": "neutral",
+            "start": 0.3,
+            "voiced_end": 1.6500000000000001,
+            "sound_end": 2.3899999999999997
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 0.3,
+        "speaking": {
+          "entry": 0,
+          "kind": "intro",
+          "line": "select music intro",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 0.3,
+          "voiced_end": 1.6500000000000001,
+          "sound_end": 2.3899999999999997
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 1.1,
+        "speaking": {
+          "entry": 1,
+          "kind": "comment_new",
+          "line": "select music comment new",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.1,
+          "voiced_end": 2.75,
+          "sound_end": 3.451
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "select music intro",
+            "from": 1.1,
+            "until": 1.1600000000000001
+          }
+        ]
+      },
+      {
+        "at": 2.75,
+        "speaking": {
+          "entry": 1,
+          "kind": "comment_new",
+          "line": "select music comment new",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.1,
+          "voiced_end": 2.75,
+          "sound_end": 3.451
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.451,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}
