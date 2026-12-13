@@ -3449,7 +3449,8 @@ pub(crate) fn credits_details() -> Result<theme_screens::credits::Credits, Strin
                 break;
             }
             Ok(_) => read = Err("another build's".to_string()),
-            Err(e) => read = Err(format!("unreadable: {e}")),
+            // Fixed words only: the parser's own would quote the file.
+            Err(_) => read = Err("unreadable".to_string()),
         }
     }
     if let Err(why) = &read {

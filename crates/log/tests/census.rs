@@ -93,6 +93,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     // the driver's words of a device lost.
     ("desktop/src/shell.rs", "message = %message", Device),
     ("desktop/src/shell.rs", "reason = ?reason", Kind),
+    // why the credits' details were not taken: one of three fixed words
+    // (absent, unreadable, another build's; round CR1b).
+    ("desktop/src/shell.rs", "why = %why", Kind),
     ("desktop/src/sources/find.rs", "operation = %op", Kind),
     ("desktop/src/sources/find.rs", "plugin = %plugin", Kind),
     ("desktop/src/sources/mod.rs", "error = %e.kind()", Kind),
