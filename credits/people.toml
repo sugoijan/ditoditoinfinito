@@ -6,7 +6,11 @@
 # "Made by" (tier (a)). A work is one they made, never another's work
 # they adapted to fit the game: the bundled noteskins other than Infinito
 # stay their authors' alone, their changes listed on each skin's own entry
-# (the maintainer's word of 2026-12-13). Every other entry only joins the spellings the
+# (the maintainer's word of 2026-12-13). The built-in announcer's two
+# voices are not claimed either (the same day): they are text through a
+# speech model, the text not final, and recordings by people are to
+# replace them; the roll names the model and the readings a voice
+# learned from. Every other entry only joins the spellings the
 # records give one person (`also`), for "With the work of"; their names
 # and their works stay as the records write them.
 #
@@ -31,8 +35,6 @@ link = "https://sugoijan.dev/"
 works = [
   "game",
   "noteskin:Infinito",
-  "announcer:Mr. Clank",
-  "announcer:ガキンさん",
   "code:Dancing hand runtime assets",
 ]
 

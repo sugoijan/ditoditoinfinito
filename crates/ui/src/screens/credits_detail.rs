@@ -16,7 +16,9 @@ use ddi_actor::Actor;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm};
 
-use super::credits::{CodeCredit, Credits, Details, PartCredit, SOURCE, privacy, terms};
+use super::credits::{
+    AnnouncerCredit, CodeCredit, Credits, Details, PartCredit, SOURCE, privacy, terms,
+};
 use super::credits_roll::{
     CreditsCall, CreditsShell, CreditsSource, Entry, group_label, part_label, person_name,
 };
@@ -170,6 +172,29 @@ fn code_blocks(k: &CodeCredit) -> Vec<Block> {
     b
 }
 
+/// A voice made with a speech model: its language and what made it, the
+/// model's page, and at Advanced the model's revision and the day.
+fn voice_blocks(a: &AnnouncerCredit) -> Vec<Block> {
+    let mut b = vec![
+        Block::Text(data(format!("{}: {}", a.language, a.made_with))),
+        Block::Link {
+            label: pm::credits_model(&a.model_url).into(),
+            url: a.model_url.clone(),
+        },
+    ];
+    if ddi_l10n::advanced() {
+        b.push(Block::Muted(
+            if a.made.is_empty() {
+                pm::credits_revision(short(&a.revision))
+            } else {
+                pm::credits_revision_made(short(&a.revision), &a.made)
+            }
+            .into(),
+        ));
+    }
+    b
+}
+
 fn row(id: String, label: String) -> Block {
     Block::Action { id, label }
 }
@@ -247,24 +272,7 @@ pub fn level(c: &Credits, key: &str, platform: Platform) -> Option<Node> {
             if w.kind == "announcer"
                 && let Some(a) = c.announcers.iter().find(|a| a.name == w.name)
             {
-                b.push(Block::Text(data(format!(
-                    "{}: {}",
-                    a.language, a.made_with
-                ))));
-                b.push(Block::Link {
-                    label: pm::credits_model(&a.model_url).into(),
-                    url: a.model_url.clone(),
-                });
-                if ddi_l10n::advanced() {
-                    b.push(Block::Muted(
-                        if a.made.is_empty() {
-                            pm::credits_revision(short(&a.revision))
-                        } else {
-                            pm::credits_revision_made(short(&a.revision), &a.made)
-                        }
-                        .into(),
-                    ));
-                }
+                b.extend(voice_blocks(a));
             }
             b.extend(part_links(&w.parts));
             if !w.notice.is_empty() {
@@ -780,6 +788,20 @@ fn group(
                     b.push(Block::Link {
                         label: data(&m.link),
                         url: m.link.clone(),
+                    });
+                }
+            }
+            // Each voice made with a model: what made it and the licence
+            // it is released under, here whether or not a person lists it
+            // among their works. The licence alone, by name: a voice a
+            // model made is nobody's credit (the maintainer, 2026-12-13).
+            for a in c.announcers.iter().filter(|a| !a.made_with.is_empty()) {
+                b.push(Block::Subheading(data(&a.name)));
+                b.extend(voice_blocks(a));
+                for p in &a.parts {
+                    b.push(Block::Link {
+                        label: data(&p.spdx),
+                        url: p.url.clone(),
                     });
                 }
             }

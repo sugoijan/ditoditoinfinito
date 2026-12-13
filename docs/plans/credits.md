@@ -633,6 +633,10 @@ on 2026-12-11. They stand as follows:
    does not want them to imply they are his original work. Only Infinito
    is his among the skins; a changed skin's own entry lists what was
    changed and under which licence.
+   The same day he took the built-in announcer's two voices out of his
+   works too: they are "basically text through a TTS", the text is not
+   final, and voice-acted recordings are to replace them. The roll still
+   names the speech model and the readings one voice learned from.
 3. Font designers are in (c), the designer named on the item.
 4. StepMania, Etterna and danoniplus are in (c) only. The game's format
    support is not a credit.
