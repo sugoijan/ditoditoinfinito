@@ -552,6 +552,12 @@ so.
   Opus, the browser's encoder first and `rusty-opus` behind it;
   StepMania's formats only under an Advanced checkbox, off by default. Desktop follows with its
   pickers, no drop.
+- [Announcer revamp](announcer-revamp.md) (2026-12-13): design in
+  progress (round AV). Part 1, the announcer as it is: the data path
+  from a pack to the voice bus, when each line is said in a play, a
+  battle stage, the results and song select, every constant and line,
+  what it knows of the player, and what exists against the maintainer's
+  six characteristics. Part 2, the design, is to come.
 - [Play HUD](play-hud.md) (2026-10-29): done; accepted study ported
   to the shared renderer and checked offscreen. Life trails, Iosevka type,
   combo tiers and still title watermark. The life gauge four lanes wide
