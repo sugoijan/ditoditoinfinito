@@ -274,7 +274,7 @@ the overflow, and passes over the other counts' folders).
 The comments, the combos and `life lost` share one gap: each waits 2 s
 after the last of them (10 s for a comment), and one that comes sooner
 is dropped, not delayed, as in StepMania. `last life` speaks whatever
-the gap. Lines may overlap. A quit or a restart stops what is speaking;
+the gap, and starts the gap again as the others do. Lines may overlap. A quit or a restart stops what is speaking;
 a fail does not, so `gameplay failed` carries into the results.
 
 ### On the results
@@ -299,7 +299,8 @@ says nothing then). Grades become StepMania's seven by letter for
 rules whose grades are those letters (SM5's; DDR's, their `+` and `-`
 dropped), and by place for the rest, rounded as StepMania 5.1 does (ITG's
 ★★★★ and ★★★ are `aaaa`, ★★ and ★ `aaa`, and so on). FFR's rules have no
-grades, so no grade line. Autoplay, replays and playtests say neither
+grades, so no grade line. Autoplay, replays, playtests, calibration,
+the studio's scenes, the CPU player and a battle stage say neither
 `first clear` nor `new record`.
 
 ### On song select
@@ -307,10 +308,10 @@ grades, so no grade line. Autoplay, replays and playtests say neither
 | Folder | When | Who |
 |---|---|---|
 | `select music intro` | Each time song select shows | SM |
-| `select music comment repeat` | A chart chosen that was played in this run | SM |
-| `select music comment new` | A chart chosen that has never been played under these rules | SM |
-| `select music comment hard` | A chart chosen of meter 10 or more | SM |
-| `select music comment general` | Any other chart chosen | SM |
+| `select music comment repeat` | A chart started (Enter or Start) that was played in this run | SM |
+| `select music comment new` | A chart started that has never been played under these rules | SM |
+| `select music comment hard` | A chart started of meter 10 or more | SM |
+| `select music comment general` | Any other chart started | SM |
 
 ### In battle
 

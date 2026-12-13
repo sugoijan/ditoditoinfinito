@@ -194,7 +194,8 @@ the rules chosen now.
   - replace a summary;
   - remove records;
   - export everything.
-- **Web.** IndexedDB, `ddi-library` version 3, with two new stores,
+- **Web.** IndexedDB, `ddi-library` (version 3 added these two stores;
+  version 4 since, for imported announcers),
   both keyed by `<time>-<random>`: `plays` (the raw record as JSON, the
   log and the timing as bytes) and `play_summaries` (the summary as
   JSON), so the start reads the summaries without the logs.
@@ -469,7 +470,8 @@ One screen across every song, as the maintainer approved it.
    max combo, fast/slow, hits, mean, σ, judge version), `History` (the
    summaries in memory; unreadable ones listed apart, never dropped;
    stale ones by song; bests by chart content, `best_key` and assist,
-   with the best score (`score_value`: money, else percent, else EX) and
+   with the best score (`score_value`: DDI's score, else money, else
+   percent, else EX) and
    the best lamp from any plays, the count, the last played and
    `pending` while a play under the key is stale; autoplay never counts,
    failed plays count, as StepMania keeps them graded Failed), `rework`
@@ -780,4 +782,5 @@ Review fixes (2026-10-16):
 - Judging becomes independent of the display's frame rate.
 - A chart's identity is its content, so bests do not survive a change to
   its notes.
-- Autoplay is kept but never counts; quits and calibration are not kept.
+- Autoplay is kept but never counts; calibration is not kept. A quit is
+  kept (since 2026-10-28, graded QUIT) and never counts.

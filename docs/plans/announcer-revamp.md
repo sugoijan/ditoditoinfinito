@@ -5,8 +5,9 @@ of the announcer as it is before he designs its revamp, with six
 characteristics in mind (C1 to C6, listed in the last section of part 1).
 Part 1 is that map: facts only, each with where it is in the code. Where
 a document and the code disagree, the code is what the game does, and
-part 1 says so (section 1.9). Part 2, the design, is to come; nothing
-here is decided.
+part 1 says so (section 1.9). Part 2 is the design's first draft:
+proposals, open choices with a recommendation each, and questions for
+the maintainer; nothing here is decided.
 
 References are `file:function` (a line number where it helps), from the
 `dev` branch at `b1fb91614`. The shorter names:
@@ -638,6 +639,10 @@ In each case the code is what the game does.
    length; the code agrees. No disagreement, but worth noting: nothing
    there stops two menu lines overlapping.
 
+Items 1, 2 and 4 are corrected in `docs/announcer-lines.md` with part
+2. Item 3 is a code comment and a test name, left for the maintainer
+(section 2.14).
+
 ### 1.10 Against the characteristics
 
 The maintainer's six characteristics, each with what serves it today and
@@ -715,6 +720,790 @@ retort that takes it back.**
   of the line's start (section 1.7), and in a stage it is gated the same
   way and waits at most 1 s for the busy line.
 
-## 2. The design
+## 2. The design (a first draft)
 
-To come (round AV, part C).
+A first draft for the maintainer to study and change. Nothing in it is
+decided: each part is a proposal, each open choice is listed with a
+recommendation (section 2.13), and the questions about his ratings crates
+are his to answer (section 2.14). Names in `code` are proposed names, not
+code that exists, unless the text says it exists.
+
+Where the directions given for this draft were wrong or need care, the
+text says so where it meets them; section 2.15 gathers them.
+
+### 2.1 What it aims at
+
+- **C1 to C6**, as the maintainer put them (section 1.10).
+- **One rule for every place a voice speaks**: a play of one's own, a
+  battle stage, the results and song select. Today a play of one's own
+  follows StepMania 5.1's shared gap, a stage follows `BATTLE_VOICE_V3`,
+  and the results and song select follow neither.
+- **Packs of the StepMania family keep working**: a pack's folders still
+  give its lines; a new moment a pack has no line for is either said with
+  an older line that means the same, or not said at all. Never a wrong
+  line.
+- **Tuned by testing**: every decision recorded with its reason
+  (section 2.11), every number named and versioned in one place.
+- **The limits of part 1 and of the survey of what the game knows of a
+  player** (`target/scratch/av/player-knowledge.md`, section 9): nothing
+  the announcer reads feeds judging; nothing from the history is read
+  during a play; Lua runs at load only; nothing leaves the device.
+
+### 2.2 The layers
+
+```mermaid
+flowchart LR
+  subgraph F["1. Facts"]
+    P["The play: Player's tally,<br/>combo, life, judgments"]
+    B["The battle: events, steps"]
+    R["The results: Ending, Prior"]
+    S["Song select: the chart<br/>started, favorites"]
+    O["Outlook: the player model's<br/>snapshot for this chart"]
+  end
+  subgraph M["2. Moments"]
+    MK["named, with data, a class,<br/>a sense and a 'worth saying until'"]
+  end
+  subgraph D["3. Director"]
+    DS["now speaking, waiting moments,<br/>cooldowns, the trace"]
+  end
+  subgraph L["4. Lines"]
+    PL["the pool: moment to line,<br/>fallbacks, takes"]
+  end
+  subgraph V["5. Voice"]
+    VB["decoded sounds, the voice bus,<br/>start, cut with a fade"]
+  end
+  F --> M --> D --> L --> V
+  V -. "said, voiced end, cut" .-> D
+  PM[("Player model<br/>(kept plays, ratings)")] -->|"once, before the play"| O
+```
+
+| Layer | What it is | What it may read | Where it lives |
+|---|---|---|---|
+| Facts | what happened: the engine's and the session's state as they are today, and the outlook | anything of the play, the battle, the results, song select; the outlook, a value handed in before the play | as today: `ddi-engine`, `ddi-session`, `ddi-ui`'s state |
+| Moments | the things worth telling, named, with their data (the combo broke at 214; a trouble spot ended clean; the evaluation went up) | the facts of this frame and the last; nothing of lines or sounds | `ddi-session`, `announcer/moments.rs` (play, stage, results); song select's in `ddi-ui`'s state, beside `comment()` |
+| Director | what is said now, what waits, what is cut, what is dropped and why | moments, its own state (now speaking, waiting, cooldowns), the lines' voiced lengths, the clock | `ddi-session`, `announcer/director.rs`: pure, no audio; one type for all four places |
+| Lines | which line (folder) and which take says a moment | the pool built at load, the moment's data for a pack's conditions | `ddi-library` (`Line`, the pool, the script) as today |
+| Voice | the sounds and the bus | the decoded sounds | the shells' `AudioBackend` as today, plus one method (section 2.3) |
+
+What changes in each:
+
+- **Facts**: nothing new is computed in the engine. The session reads a
+  few more things the Player already has (the tally, the judgments of the
+  frame), and is handed one more value before a play, the outlook
+  (section 2.5).
+- **Moments**: new. Today `Moment` is a bag of numbers and `tick` both
+  reads it and decides; the proposal splits those. A moment is a value:
+  its kind, its data, the time it was raised, its class (section 2.3),
+  its sense (section 2.9), how long it stays worth saying, and, for a
+  mistake, which judgment it is about (so that one mistake is told once).
+- **Director**: new, and it replaces both the shared gap (`since`,
+  `gated`) and `StageVoice`. It is a pure state machine over the
+  moments of a frame and the clock; it returns what to start and what to
+  cut, and a trace entry for every moment it saw.
+- **Lines**: `Line` grows by the new moments' folders; the fallback
+  chains carry compatibility (section 2.10).
+- **Voice**: the announcer keeps the `SoundId` it is given, and can cut
+  a sound.
+
+### 2.3 C1: classes, and what cuts what
+
+**The classes.** Four, from most to least urgent. A moment's class is the
+game's; a pack may lower it for its own lines but never raise it
+(section 2.10).
+
+| Class | What it is for | Moments (today's lines where they exist) |
+|---|---|---|
+| Urgent | what the player should hear now, because it changes how they play | combo broken (`gameplay combo stopped`), last life, life critical, attack incoming, eliminated |
+| Outcome | how something ended | failed, cleared, full combo, stage won, not won, drawn, match won, not won, drawn, song finished; every results line |
+| Event | something happened worth telling, not urgent | life lost, attack launched, steps up and down, survivors, a trouble spot ended clean (C3), the retort (C6), match begin, stage begin, final stage |
+| Remark | praise and commentary | combo milestones, the evaluation's remarks (C5, in place of `comment hot`, `good`), danger, oni |
+
+Opening lines (ready, here we go, restart) stand outside the classes:
+they are placed by the play's start as today and never cut.
+
+**What a new moment does to the line being said.** The rule reads the
+new moment's class against the class of the line speaking:
+
+| New \ Speaking | Remark | Event | Outcome | Urgent |
+|---|---|---|---|---|
+| Urgent | cut | cut | wait | wait (cut by a higher order) |
+| Outcome | cut | wait | wait | wait |
+| Event | wait | wait | wait | wait |
+| Remark | wait | wait | dropped | dropped |
+
+- **Cut**: the line speaking fades out and the new one starts at once
+  (below).
+- **Wait**: the new moment waits for the voiced end of the line
+  speaking, and is said then if it is still worth saying; else it is
+  dropped, and the trace says why.
+- **Dropped**: a Remark waits only within its short window (a
+  milestone 1 s, a remark 2 s) and never behind an Outcome or an Urgent
+  line. Praise said late is worse than none.
+- **Within a class**, the battle's numbers (`VoicePolicy::priority`) are
+  kept as an order: a higher one waiting goes before a lower one waiting;
+  a strictly higher one of the same class may cut a lower one only in the
+  Urgent class (attack incoming cutting life critical, for example). This
+  is where `BATTLE_VOICE_V3` folds in: its priorities become class plus
+  order, its windows become "worth saying until" (below), and
+  `incoming_again` stays as a cooldown.
+- **Moments of one frame** are taken by class, then order, then the
+  time they were raised. Today a combo line decided in a frame always
+  goes before the battle's lines of that frame (`tick` runs first); that
+  ends.
+
+**"Worth saying until".** Every moment carries the latest time it may
+start. Proposed values (named in one policy, `voice-director-v0`):
+
+| Moment | Worth saying until |
+|---|---|
+| combo broken | 0.6 s after the break |
+| a combo milestone | 1.0 s after it (today's `combo_window`) |
+| an evaluation remark | 2.0 s |
+| a trouble spot clean | 1.5 s after the spot's end |
+| the retort | 0.4 s after the praise's voiced end (section 2.9) |
+| attack incoming | before its first shock comes into view (today's `battle_by`) |
+| steps up and down | their boundary (today's `battle_patient`) |
+| other battle lines | 1.0 s (today: no limit behind a combo line) |
+| outcome lines | until the results (they are said; nothing outranks them but Urgent) |
+| results lines | a queue, said in order, no limit |
+
+The directions asked for exactly this: in a stage today a battle line
+waits behind a combo or end line without limit (section 1.9, item 3).
+With these values none waits without limit.
+
+**Cooldowns**, in place of the shared gap. The shared 2 s gap mixes two
+jobs: not talking over oneself, and not talking too often. The director's
+"now speaking" does the first; the second becomes a cooldown per family:
+
+| Family | Cooldown | Today |
+|---|---|---|
+| combo milestones | none of their own (a milestone does not come twice in 2 s) | shared 2 s gap |
+| combo broken | 2.0 s, and only once the combo was at least 50 | shared 2 s gap |
+| life lost | 2.0 s | shared 2 s gap |
+| remarks (the evaluation, danger, oni) | 10 s since the last remark was said | `COMMENT_GAP` 10 s since any gated line |
+| attack incoming | 6 s | `incoming_again` 6 s |
+| the retort | 60 s and at most two a play (section 2.9) | none |
+
+**How a cut sounds.** A fade of 60 ms (`CUT_FADE`, tuned by ear), the
+new line starting at the cut's start, over the fade. Desktop's `stop_at`
+fades in 5 ms, which is click-free but sounds like a tape stopped; a few
+tens of milliseconds sounds like someone interrupted. The cut line's tail
+goes with it: a cut is the end of that sound.
+
+**What the voice needs.** Today the announcer drops the `SoundId`
+`play_voice` returns (`say_found`). It keeps it as part of "now
+speaking". Then:
+
+- **Fading to zero with `set_volume` is enough to be heard right on both
+  shells today**: desktop ramps the voice's gain in the mixer, the web
+  ramps the sound's own `GainNode`.
+- **A faded sound keeps costing a voice until its buffer ends.** On
+  desktop it stays in the mixer's voices (`MAX_VOICES`, 64) and is mixed
+  at zero; on the web its source node plays on, silent, until `onended`
+  frees it. The announcer's sounds are at most a few seconds and a cut
+  comes at most every few seconds, so the cost is a voice or two for a
+  second or two: harmless, but untidy.
+- **The smallest change** is one method on the trait with a default
+  body, so that no shell or test backend has to change to build:
+
+  ```rust
+  /// Ends playing sound `id` with a linear fade of `seconds`; nothing
+  /// for a sound that ended. By default a fade to silence that plays on.
+  fn stop(&mut self, id: SoundId, seconds: f64) {
+      self.set_volume(id, 0.0, seconds);
+  }
+  ```
+
+  Desktop overrides it with its gain ramp and `stop_at` the fade's end;
+  the web with its ramp and its source's `stop(now + seconds)`. Step 2
+  of the build order (section 2.16) may ship with the default alone.
+
+**Does a cut line count as said?** Proposed: yes, for its shuffle (the
+bag drew it; the same take should not come straight back) and for its
+family's cooldown; and the trace marks it cut, with when and by what. A
+cut milestone is not raised again.
+
+**A short urgent line against a long one.** The director does not know a
+line's words but it knows its voiced length. An Urgent line is cut by
+nothing but a strictly higher Urgent one, so a long one holds the voice
+long. Proposed: the game measures it and the trace warns of an Urgent
+take whose voiced length is over 1.5 s; the studio says so to an author
+(section 2.12); nothing is refused.
+
+**What a pack may say of its own lines** (bounded by the game, section
+2.10): lower a line's class (a pack whose "combo broken" is a long
+speech may make it an Event, so it never cuts); mark a take as not
+praise (so it never draws a retort). Nothing else: the game keeps the
+classes, the cuts, the windows and the cooldowns.
+
+**The director's states**, for one voice:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Quiet
+  Quiet --> Speaking: a moment is said
+  Speaking --> Speaking: a moment waits (queued with its 'until')
+  Speaking --> Cutting: an Urgent or Outcome moment outranks it
+  Cutting --> Speaking: the fade has started, the new line starts
+  Speaking --> Tail: voiced end
+  Tail --> Speaking: a waiting moment still worth saying, or a new one
+  Tail --> Quiet: the sound ends
+  Quiet --> Quiet: a moment dropped (cooldown, no line, not worth it)
+```
+
+The next line may start over a tail as today (`voice-tail-v0`): Tail is
+"not speaking" for every rule but the retort's window.
+
+### 2.4 The combo's end, as an example of C1
+
+The case the maintainer named. A play of one's own, combo 100 said at
+0.0 s (voiced to about 1.5 s), a miss at 1.2 s, the combo was 128.
+
+- **Today**: the break is due at 1.2 s; the shared gap was set at 0.0 s,
+  so the break is dropped (`gated`, counted in `Report::dropped`). The
+  player hears "100 combo" to its end and nothing of the break.
+- **Proposed**: the break is an Urgent moment worth saying until 1.8 s;
+  the milestone speaking is a Remark; the break cuts it (60 ms fade) and
+  is said at 1.2 s. Because the milestone is praise and the break lands
+  inside its voice, it is also the retort's case (section 2.9): one
+  mistake, one line, the retort where the pack has one, else "combo
+  broken".
+
+### 2.5 C2, C3, C4: one player model
+
+**What it is.** A value worked out from the kept plays (and the chart
+ratings at hand), never stored as truth, always possible to make again.
+It lives in `ddi-ui`'s state beside the history (proposed
+`crates/ui/src/state/history/model.rs`), because the history, the
+favorites and the ratings' caches are there. Versioned by name
+(`player-model-v0`); a change to how it is made raises the name, and
+anything kept of it is made again.
+
+```mermaid
+flowchart TB
+  SU["Summaries<br/>(in memory from the start)"] --> PM
+  RE["Records' timelines<br/>(read lazily, off the frame)"] --> SP
+  RA["Chart ratings at hand<br/>(meter; MSD; the estimate)"] --> PM
+  FA["Favorites"] --> PM
+  PM["Player model<br/>per comparable key: plays, recency, trend,<br/>best, the next letter's gap;<br/>the player's level on each scale"]
+  SP["Trouble spots<br/>per chart (C3)"]
+  PM --> OU
+  SP --> OU
+  OU["Outlook: one chart, one ruleset,<br/>made before the play"] --> SE["Session: moments"]
+  PM --> SS["Song select: its comment (C4)"]
+  PM -.-> ST["A stats screen, later"]
+```
+
+**Comparable plays.** As the history already means it (survey, section
+3): the same digest, the same `RulesetKey::best_key()`, the same assist,
+counting (not autoplayed, not quit). Turn and shuffle are not in the key,
+and the model does not need them: everything it reads is by time, not by
+lane. Two additions: a quit's timeline counts for trouble spots up to the
+quit (the player met those parts; open choice O8), and a failed play's
+accuracy is not averaged with finished ones (it stops early and its
+remaining notes are unjudged): a fail counts as a fail.
+
+**What it holds.**
+
+| For | It holds | Made from |
+|---|---|---|
+| a chart (comparable key) | plays, the last played, plays since the best last improved, the recent accuracies (the last five), the best, its gap to the next letter | summaries |
+| the player, on each scale | the level they play comfortably at: on the song's meter, on MSD's overall where it is rated, on the estimate's level where it is rated (and, if the maintainer agrees, on the estimate's CPU levels) | summaries and the ratings at hand |
+| a chart | its trouble spots | records' timelines |
+| a song | favorite or not; plays over all its charts | favorites, summaries |
+
+**The next letter's gap.** The directions point to `next-hint-v1`, but
+`next_hint` needs the combo's course (`Results::course`), which no play
+keeps (survey, section 1). It can be had for the best play by judging its
+log again off the frame (the reworker's way, a fraction of a millisecond
+for a chart), or the model can use the plain gap between the best's
+percent and the next letter's floor. Proposed for v0: the plain gap,
+which is enough to say "close"; `next_hint` from the best's log later,
+for words like "a full combo gets you there" (open choice O10).
+
+**Where and when it is computed.** Never in a play, never on the start's
+path. From the summaries, on the thread or the turns the history already
+uses, after the history is loaded, and again after each kept play (it is
+small: a pass over summaries in memory). Trouble spots need records, read
+lazily: they are worked out for a chart when it is chosen on song select,
+off the frame (desktop's history thread; the web's IndexedDB reads are
+already asynchronous), kept in memory for the session by digest. If they
+are not ready when the play starts, the play has none and says nothing of
+them.
+
+**The outlook.** What a play is handed, once, before it starts (as
+`Prior` is today; it may replace `Prior`, which it contains): the
+chart's plays and best, the expected accuracy (C2, or none), the stretch
+(below), the trouble spots as song-time spans (C3), the best's pace at
+each part (C5, section 2.6), and whether the song is a favorite. It never
+changes during the play. A play with no outlook (a replay, calibration, a
+stage, the studio, the CPU) has none of the moments that need one.
+
+#### C2: how much of a stretch a chart is for this player
+
+The proposal has two scales: one needs nothing from the maintainer's
+crates, the other waits for his answer.
+
+**Without his crates (v0).** The player's level on a scale is where
+their results on that scale's charts fall from comfortable to hard:
+
+1. For each scale a chart has (the song's meter always; MSD's overall
+   where the chart is rated under MSD; the estimate's level where rated
+   under the estimate), take the player's recent counting, finished,
+   unassisted plays under the same ruleset basis (DDI and its Timing
+   difficulty; others by their own key), their best accuracy per chart.
+2. Fit, per scale, the level at which their accuracy crosses a
+   comfortable line (90% under DDI, about an S) and a hard line (75%,
+   an A's floor), a robust fit over the last 50 charts (a median per
+   level, then interpolated; the details for the build).
+3. For a chart: if it has comparable plays, its own recent accuracy and
+   fails decide; else its rating on the best scale it has, against the
+   player's levels on that scale.
+4. **Stretch**, a few states: Unknown (fewer than five charts played on
+   that scale and none of this one), Comfortable, Fair, A stretch, Out of
+   reach (they failed it, or the chart is two levels past their hard
+   line).
+
+MSD's `ssr` is not used: it rates a score by Etterna's Wife accuracy,
+which the game does not compute (survey, section 8); MSD's overall is
+used as a level number like the meter, nothing more.
+
+**With his crates (if he agrees).** `ddi_rating::estimate`'s `means` (for
+each CPU level 1 to 10, the expected Accuracy and eight skill costs) is
+computed and then dropped by `ChartEstimate::from_rating_json` (the
+profile is made from it, `manifest.rs:matched_profile`). Kept, it would
+place a player: on each rated chart, the CPU level whose expected
+Accuracy matches theirs; across charts, a robust median of those; for a
+new chart, its expected Accuracy at the player's level. Its limits, which
+the model would respect: original dance-single charts in its domains;
+its basis is DDI Normal Practice at 1x, so only plays under DDI Normal
+(Practice on or off, they share bests), unassisted, place a player
+directly; the CPU scale was fitted to targets, not to people. Whether to
+keep `means`, and where, is his question (section 2.14), never a step of
+this plan.
+
+**Moments it gives** (song select, C4): a stretch, comfortable, in
+place of `select music comment hard`, which reads the meter
+against a fixed 10. With the stretch Unknown, today's rule stays.
+
+#### C3: trouble spots
+
+**Parts.** A solo play has no battle plan, but the plan's checkpoints are
+a function of the chart alone: `ddi_battle_plan::checkpoints(song, chart,
+rules)` every `checkpoint_beats` (4) beats. `ddi-ui` and `ddi-session`
+already depend on `ddi-battle-plan`, so a solo chart is cut into
+four-beat parts by the same code, read-only. Four beats is too short a
+span to tell (two seconds at 120 BPM), so a spot is a run of parts:
+
+- **A part's errors**, per play: the misses, W5s, holds let go and mines
+  in it (a judgment placed by its note's time, the event's time less its
+  offset, in the song's seconds less the play's `song_offset`, so plays
+  under different song offsets agree). W4s are not errors (open choice
+  O9). A part's rate is its errors over its notes.
+- **A trouble part**: one reached by at least three comparable plays,
+  with an error in at least two of the last three that reached it, and a
+  rate at least twice the player's own mean part rate on this chart (so a
+  hard chart does not make every part a spot).
+- **A spot**: two or more trouble parts in a row, joined across one
+  clean part, at most 16 beats; at most three spots a chart, the worst
+  first.
+
+**Invalidation.** Nothing is kept that cannot be made again: spots are
+worked out per digest per session, again after a new play of that chart
+is kept, and again when `player-model-v0` changes. A changed chart has a
+new digest and no spots. A re-judged play's timeline is as it was played;
+that is right for spots, which are about what the player met.
+
+**Moments.** Raised at a spot's end: **spot clean** (no error inside it),
+an Event of praise; a stronger **spot clean, first time** when no kept
+play ever went through it clean. Before a spot: nothing (open choice O7:
+a warning before it is the most useful and the most distracting line of
+all; recommended not in v0). A spot failed: nothing (no line rubs a
+known weakness in).
+
+#### C4: song select
+
+**Moments** when a chart is started, each a candidate; the director says
+one, the first that applies in this order:
+
+1. **Chasing**: the chart's comparable plays are at least three in the
+   last 30 days, the best has not improved in the last three, and the
+   next letter is close (its gap at most 3 points of percent) or the
+   stretch is Fair or A stretch.
+2. **Favorite**: the song is a favorite (any of its charts; favorites are
+   by song, bests by chart).
+3. **A stretch** / **comfortable** (C2), where the
+   stretch is known.
+4. Today's four in their order: repeat, new, hard (meter 10 or more,
+   only where the stretch is Unknown), general.
+
+**When.** Today `comment()` decides only when a chart is started (Enter
+or Start). Proposed: keep it there in v0. Said on resting on a song, the
+lines would compete with the preview's music, the intro and the
+browsing: a list scrolled through changes song several times a second,
+so a rest line needs a dwell (at least `MENU_WAIT`, 1.5 s), once per song
+a session, and a cooldown (20 s) to stay tolerable, and even then it is
+the chattiest place in the game. That is open choice O6.
+
+**Chatter.** At a start there is one line already, and the new ones only
+choose which. Nothing is added.
+
+### 2.6 C5: a hidden evaluation
+
+**What it measures.** Three numbers, all from what the Player has, each a
+few operations a frame:
+
+- **Accuracy so far**: points over the most of the notes judged so far.
+  DDI's `DdiScoreView::accuracy` divides by the whole chart's most, so it
+  climbs from zero; the tally and the public constants (`TAP_POINTS`,
+  `MOST_TAP_POINTS`, `UNIT_POINTS`) give the judged-so-far one cheaply.
+- **The recent trend**: the same over the last eight bars, kept as the
+  ladder keeps its share of taps in the three best tiers
+  (`Player::best_taps`, by bars), but for points. Measured, never
+  stored.
+- **Against what**: the outlook's expectation (C2, or the chart's own
+  recent accuracy), else the best's pace (below), else nothing, and then
+  fixed bands only.
+
+**The best's pace without the ghost.** The ghost's lead exists only when
+the ghost is on (it judges a second Player). The best play's timeline is
+kept, so the outlook can carry the best's points at each four-beat part,
+made before the play; the evaluation compares the play's points at each
+part boundary with it. Nothing runs beside the play.
+
+**States**, a few, with hysteresis so they do not flap:
+
+| State | Means | Entered when |
+|---|---|---|
+| Rough | well below what is expected (or under 60% with no expectation) | the trend has been below for two bars, by at least 3 points |
+| Even | about as expected | otherwise |
+| Strong | above it | the trend above for two bars, by at least 2 points |
+| On fire | far above it, or 98% and up | the same, by at least 5, or absolute |
+
+A state is left only after two bars the other way, and the director
+keeps the Remark cooldown (10 s), so a play hears at most one remark in
+ten seconds and only when something changed, or every 20 s of no change
+(today's heartbeat, `COMMENT_GAP`, made slower).
+
+**Which lines it takes over.** Under DDI: `gameplay comment hot` and
+`gameplay comment good`, which today read life (`comment hot` is "no loss
+lately", survey section 6). They become the evaluation's remarks: Strong
+and On fire say `comment hot` (and new folders, where a pack has them),
+Even says `comment good`, Rough says a new folder, or nothing (never
+`comment danger`, which is about failing). **What stays**: `comment
+danger` (life under 20%), `life lost`, `last life`, `comment oni`, and in
+a stage `life critical`: the real danger of failing is the life's to
+tell. Other rulesets keep today's comments in v0.
+
+**In a battle stage**: off in v0. A stage's rules are the room's, its
+chart may be another rung of a ladder, and its voice is the battle's. A
+stage's own lines already tell what matters there.
+
+### 2.7 Determinism, replays, rooms, privacy
+
+- **The same play told the same.** The outlook is fixed before the play;
+  moments are functions of the judged state; the director is a pure
+  function of moments and the clock; the takes are drawn from seeded
+  bags (`Bags::new(seed)`, as today). Given the same log, outlook and
+  seed, the same moments, decisions and takes. The clock is the host's
+  `now`, as today, so a frame's timing may move a decision by a frame;
+  the director's tests run it on a fake clock.
+- **Nothing feeds judging.** The announcer is never in the log.
+- **Replays**: no outlook (the history as it was when the play was played
+  is not kept). A replay speaks as today plus the evaluation against
+  fixed bands and the retort. Open choice O11: rebuild the outlook from
+  plays before the replay's time.
+- **A watched stage**: the battle's lines only, as today.
+- **Rooms**: nothing of the model or the trace goes to a room; the room's
+  protocol and its model revision do not change.
+- **Privacy**: the model is local, made from local plays; the trace
+  names songs by library id and lines by folder, as the logging's rule
+  asks (`docs/plans/logging.md`, "What a record carries").
+
+### 2.8 One director for every place
+
+| Place | Moments | Today | Proposed |
+|---|---|---|---|
+| a play of one's own | combo, break, life, evaluation, spots, retort, ending | 5.1's gap | the director |
+| a battle stage | the battle's, steps, combo, break, ending, retort | `BATTLE_VOICE_V3` | the director, `BATTLE_VOICE_V3`'s numbers as class, order and windows |
+| the results | the results' lines in order, the cheer | a sequence | the director's queue: nothing cuts, nothing is dropped |
+| song select | intro, the comment | `MenuVoice`, waits for the sound | the director, with one rule added: the start's comment cuts the intro |
+
+### 2.9 C6: senses, now speaking, the retort
+
+**A sense on each moment.** Praise, bad news or neutral; the line
+inherits its moment's sense, and the take its line's.
+
+| Sense | Moments |
+|---|---|
+| Praise | combo milestones, the evaluation's Strong and On fire, spot clean, full combo, cleared, stage won, match won, new record, first clear, the high grades |
+| Bad news | combo broken, life lost, last life, danger, life critical, eliminated, failed, the evaluation's Rough, attack incoming, stage and match not won |
+| Neutral | everything else: ready, here we go, the evaluation's Even, song finished, steps, match and stage begin, the song select comments but chasing (praise) |
+
+A pack's script may mark a take as neutral when its words are not praise
+(a sarcastic take of a milestone), so that it draws no retort; nothing
+else (open choice O3).
+
+**Now speaking** is the director's state: the moment, the line, its
+sense and class, when it started, its voiced end and its sound's end (as
+`voiced_length` gives them today), the `SoundId`.
+
+**The retort.** A moment raised when a mistake lands while a praise line
+is voiced (between its start and its voiced end) or within 0.4 s after
+(`RETORT_AFTER`, open choice O5).
+
+- **A mistake** is what makes combo broken (a miss, a hold let go, a mine
+  under a ruleset that breaks the combo), and under DDI also a life lost
+  of 10 or more, whatever the combo was.
+- **One mistake, one line.** The mistake's judgment is the moment's
+  subject. When a mistake raises both combo broken and the retort, the
+  director keeps one: the retort where the pack has it and it is not in
+  its cooldown, else combo broken. The trace says the other was "told by"
+  the one kept.
+- **It cuts.** The retort is an Event, but it is the one Event that cuts
+  a line: the line it answers. Its timing is the joke; a retort after the
+  praise's end lands half a second after the player knew. Open choice O4
+  is to let the praise finish and follow it.
+- **How often.** At most once in 60 s and twice a play; never in the
+  first 10 s of a play; in a stage only against the player's own praise
+  (a combo line), never a battle line.
+- **A pack without the line**: combo broken where it is due, else
+  nothing. Never a fallback to another line of bad news.
+
+```mermaid
+sequenceDiagram
+  participant P as Play (facts)
+  participant M as Moments
+  participant D as Director
+  participant V as Voice
+  P->>M: combo 100
+  M->>D: milestone (Remark, praise)
+  D->>V: say "100 combo" (until voiced end 1.5 s)
+  P->>M: miss at 1.2 s (combo was 128)
+  M->>D: combo broken (Urgent) and retort (subject: the same miss)
+  D->>D: one mistake: keep the retort, mark combo broken "told by"
+  D->>V: cut "100 combo" (60 ms fade)
+  D->>V: say the retort
+```
+
+**The mirror** (bad news said as the player recovers). Within the two
+seconds of a bad news line, a recovery cannot be known: one good
+judgment is not a recovery. It is a different moment, a comeback: after
+a bad news line, the evaluation climbing back to Even or better within
+20 s. Recommended: not in v0, then as an Event of praise if testing
+wants it (open choice O12).
+
+### 2.10 The script and compatibility
+
+**The rule stays**: Lua runs once, at load, and leaves plain tables;
+nothing of Lua runs in a play (`script.rs`, its limits as today).
+
+**StepMania-family packs.** A new moment a pack lacks falls back through
+`Line`'s chains in Rust, as fallbacks work today, to an older line that
+means the same, or to nothing:
+
+| New moment | Falls back to |
+|---|---|
+| combo broken | `gameplay combo stopped` (it is today's folder; no new folder needed) |
+| the evaluation's Strong, On fire | `gameplay comment hot` |
+| the evaluation's Even | `gameplay comment good` |
+| the evaluation's Rough | nothing |
+| spot clean, spot clean first time | nothing |
+| the retort | nothing (combo broken where it is due) |
+| chasing, favorite, stretch, comfortable | `select music comment general` (chasing: `repeat` when it applies) |
+
+The directions suggest carrying compatibility in a script the game ships
+rather than in fallbacks. Examined: the chains already exist, are tested,
+and cost nothing at load; a shipped script would run Lua for every pack,
+and the studio's export would have to reproduce it. Recommended: chains
+for compatibility, the script surface for a pack that opts in (open
+choice O2).
+
+**What a pack's script may add** (a sketch, in the same surface):
+
+```lua
+local pack = Announcer.pack()
+-- A take for a new moment, with a condition from a fixed vocabulary.
+pack:take("en/combo broken/big.ogg", {
+  events = { "gameplay combo broken" },
+  when = { combo_at_least = 200 },
+})
+-- A take that is not praise, so a mistake under it draws no retort.
+pack:take("en/gameplay 100 combo/sure.ogg", { sense = "neutral" })
+-- A line made less urgent: it never cuts.
+pack:line("gameplay combo broken", { class = "event" })
+return pack
+```
+
+- `when`: conditions over the moment's data, from a fixed vocabulary the
+  game documents (combo, the combo it broke at, life band, the
+  evaluation's state, stretch, plays, favorite), evaluated by Rust when
+  the moment is told. A take whose condition fails is not drawn; a line
+  left with none falls back.
+- `sense`: only `neutral`, on a take of a praise line.
+- `class`: only lower than the moment's.
+- **Today's scripts keep working**: `pack:take`, `tag`, `languages` and
+  `Announcer.*` are unchanged; a script that says nothing of the new
+  keys gets the defaults.
+- **The studio's export** writes the plain layout where it says it all,
+  else the script with the new keys where the author set them, read back
+  through the pool before it is offered (`Draft::check`), as today.
+
+### 2.11 Seeing it: the trace
+
+Every moment the director sees leaves an entry: raised at, kind, class,
+sense, worth-until, subject, and its outcome:
+
+- said (at, take, voiced end), waited (until), cut (at, by what);
+- dropped, with why: its cooldown (which, until when), outranked (by
+  what speaking), no longer worth saying, the pack has no line, its sound
+  not decoded yet, not for this purpose (a replay's, a stage's), told by
+  another moment (the same mistake).
+
+The trace replaces `Report` (its `spoken`, `ends`, `dropped`, `missing`
+are views of it), so there is one record and not two. It is a ring of the
+last 256 entries a voice. It is read by:
+
+- tests: golden traces of the worked timelines of part 1 and section 2.4;
+- the web's `__DDI_DEBUG.announcer.trace`; desktop's log at `debug`
+  under `ddi::announcer` (`DDI_LOG=ddi::announcer=debug`);
+- the debug overlay, one line: now speaking, the last decision and why;
+- the studio's scene director (`SaidWords::next`), which reads `Report`
+  today.
+
+### 2.12 What each new moment owes the studio
+
+As every line does today (section 1.8), plus what the new layers need:
+
+| Moment | Its scene | Placeholder example |
+|---|---|---|
+| combo broken | today's `combo stopped` scene | today's |
+| the retort | a staged play: a milestone said, a miss placed inside its voice (the scene needs the director, so the studio runs it) | synthetic, plainly a placeholder |
+| the evaluation's states | a staged play judged to the state's accuracy, its outlook given an expectation | synthetic |
+| spot clean, first time | a staged play with an outlook made for the scene: one spot on Beatucada Medium, its notes judged clean | synthetic |
+| chasing, favorite, stretch, comfortable | song select's data shaped as today's comments are (`scene.rs:menu`): a favorite song, made-up bests with plays, a rating against made-up levels | synthetic |
+
+Each also owes its `Line` variant, name and "when" in every language,
+its place in the draft's list, its entry in `examples.toml` (synthetic,
+never a line to ship) and in `docs/announcer-lines.md`. The studio also
+shows, per line, its class and sense, and warns of an Urgent take whose
+voiced length is over 1.5 s.
+
+### 2.13 Open choices
+
+Each with a recommendation and what it costs. None is decided.
+
+| # | Choice | Recommendation | Cost |
+|---|---|---|---|
+| O1 | Four classes as in 2.3, or numeric priorities everywhere as `BATTLE_VOICE_V3` has | classes, with the battle's numbers as an order inside them | the battle's numbers keep a second meaning |
+| O2 | Compatibility by `Line`'s chains in Rust, or by a script the game ships | chains | a pack wanting other fallbacks must script them |
+| O3 | Whether a pack may set a take's sense | only to neutral, on a praise take | a pack cannot invent new ironies |
+| O4 | The retort cuts the praise, or follows its voiced end | cuts | a cut sounds abrupt in some packs; tuned by `CUT_FADE` |
+| O5 | The retort's window after the praise's voiced end | 0.4 s | a miss in the tail draws a retort only just after |
+| O6 | Song select's lines on a start only, or on resting on a song too | start only | C4's lines heard less often |
+| O7 | A line before a trouble spot | none in v0 | the most useful line is left out at first |
+| O8 | A quit's timeline in trouble spots | yes, up to the quit | a quit for another reason (a call) counts its last part |
+| O9 | W4s as errors for spots | no | a player whose trouble is W4s has no spots |
+| O10 | The next letter's gap: plain, or `next_hint` from the best's log | plain in v0 | "close" without saying how |
+| O11 | A replay's outlook rebuilt from earlier plays | no | replays say less than the play did |
+| O12 | The mirror (a comeback after bad news) | later, as its own moment | none now |
+| O13 | Battle lines may cut milestones in a stage (Event over Remark is "wait" in 2.3) | no: wait, within 1 s | a battle line may be dropped for a milestone, as today |
+| O14 | Under DDI, `comment hot` and `good` move to the evaluation at once, or as an option | at once, in its step | a pack's hot line now means "playing above yourself" |
+| O15 | The evaluation in a battle stage | off | a stage has no remarks of the play's accuracy |
+| O16 | A pack lowering a line's class | yes | a pack can make combo broken quiet |
+
+### 2.14 Questions for the maintainer
+
+About his ratings crates (asked, never planned as steps):
+
+1. May `ChartEstimate` keep `means` (or its Accuracy column alone, 10
+   numbers a chart) where the estimate is cached (`ddi.estimate.v1`),
+   so the player model can place a player on the CPU scale? Or would he
+   rather the crate offered a "level for this Accuracy on this chart"
+   itself?
+2. Its basis is DDI Normal Practice at 1x: is there a conversion he
+   trusts for plays on Easy or Hard timing, or should the model place
+   only Normal plays?
+3. The CPU scale was fitted to targets, not to people. Is it right to
+   read a person's level on it at all, or should the model stay on the
+   meter and the estimate's 1 to 19 level until it is measured against
+   people?
+4. The model would want the estimate for charts the player plays even
+   while Chart ratings shows MSD or the song's own. Should the estimate
+   be made in the background whatever source is shown (it is about
+   2.7 ms a chart in a worker)?
+5. For C3, a chart's own hard places (where the estimate or MSD find the
+   most demand) could stand in for a player's spots before they have
+   plays. Does he want either crate to return a per-part difficulty
+   later?
+
+Found while mapping (section 1), for him to decide:
+
+6. `evaluation aaaaa` is never raised (no DDI grade maps to it), and
+   `evaluation f` is heard only as `e`'s fallback. Should either map to
+   something, or leave the list?
+7. Song select's comment and the results' `Prior` read different bests
+   under an assist (`best_of` and `best_of_play` differ in the assist
+   key), so a chart may be "new" on song select and a "new record" on
+   the results, or not. Which is meant?
+8. The doc comment of `Announcer::battle` ("never delayed") and the test
+   name `a_battle_line_speaks_over_less_and_never_waits` say what the
+   code does not (section 1.9, item 3). Left as they are, for him.
+
+### 2.15 Where the directions needed care
+
+- **"A fast fade to zero by gain ramp may be enough"**: it is enough to
+  be heard right; it keeps a voice alive until the buffer ends on both
+  shells (section 2.3). The default-bodied `stop` covers both.
+- **"Replace the shared gap with something that says why"**: yes, but
+  the gap did two jobs; the 10 s comment cadence is a cooldown of its
+  own, kept (section 2.3).
+- **"`next-hint` gives the smallest step to the next letter"**: only at
+  the results, with the play's course, which no kept play has (section
+  2.5).
+- **"Four-beat checkpoints as parts"**: the right unit, too short a span
+  to tell; spots join them (section 2.5).
+- **"Pace against the best is the ghost's"**: only with the ghost on;
+  the best's timeline gives a pace at each part without it (section
+  2.6).
+- **"A shipped script for compatibility"**: weighed against the chains
+  in section 2.10.
+
+### 2.16 The build order
+
+Each step ships alone and can be heard and tested by the maintainer.
+
+1. **The trace and "now speaking"**, no change to what is said: the
+   `SoundId` kept, the trace in place of `Report`, golden traces of part
+   1's timelines, `__DDI_DEBUG.announcer.trace`, the overlay's line.
+2. **The director and C1**: classes, cuts, "worth saying until",
+   cooldowns; `voice-director-v0` in place of the shared gap and of
+   `StageVoice`; combo broken cuts praise; the trait's `stop` with its
+   default body, then the shells' own. Heard: breaks said, battle lines
+   that waited without limit now dropped after 1 s.
+3. **Senses and the retort (C6)**: the senses table, the new folder, its
+   scene and placeholder example; silent in packs without it.
+4. **The evaluation against fixed bands (C5)**: accuracy so far and the
+   trend; under DDI, `comment hot` and `good` move to it. Needs no model.
+5. **The player model v0 and song select (C2, C4)**: from summaries
+   alone: plays, recency, the chase, the stretch on the meter (and MSD
+   and the estimate's level where rated); song select's new comments; the
+   outlook replaces `Prior`; the evaluation compares with the
+   expectation and the best's pace.
+6. **Trouble spots (C3)**: records read off the frame when a chart is
+   chosen; four-beat parts; spot clean.
+7. **The script's new keys**: `when`, `sense`, `class`, the studio's
+   export and checks.
+8. **If the maintainer agrees**: the estimate's `means` for a level on
+   the CPU scale (section 2.14).
+
+### 2.17 The riskiest part
+
+The player model's judgments in C2 and C5: they say something about the
+player, and a wrong one (calling a chart comfortable when they fail it, or
+"rough" on a good play by a new player) is worse than silence. With few
+plays every estimate is noise, and the absolute scales were never
+measured against people. That is why the proposal keeps Unknown as a
+state that says nothing, ships the evaluation against fixed bands before
+it compares with anything (step 4 before step 5), and makes every number
+a named, versioned value with a trace to tune it by.
