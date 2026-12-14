@@ -1385,7 +1385,8 @@ impl ResultsScreen {
             .is_some_and(|t| t.number >= t.of);
         let tab = if last { Tab::Standings } else { CHOSEN.get() };
         // Its grade revealed as a play's is (round SR; the screen's
-        // `reveal`, a play just finished and not under reduced motion),
+        // `reveal`, a play just finished, drawn still under reduced
+        // motion on the same schedule),
         // the standings opening on the match before the stage.
         self.stage = Some(StageMode {
             room,
@@ -1728,7 +1729,8 @@ impl ResultsScreen {
     /// The standings' reorder moves on (round SR): it begins once the
     /// grade has landed (at once where nothing was revealed), the room has
     /// confirmed the stage and the standings show; at the end at once where
-    /// a press skipped, under reduced motion, or once over. At rest, a
+    /// a press skipped, under reduced motion (once the grade has landed, at
+    /// the same moment as with motion), or once over. At rest, a
     /// change of the room's order slides the rows again, nothing else.
     /// Whether it drew.
     fn stage_reorder(&mut self, changed: bool, root: &mut Actor) -> bool {

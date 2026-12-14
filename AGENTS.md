@@ -550,7 +550,13 @@ Rust and the browser are implementation details, not advertised features.
   a play just finished its grade climbs the ruleset's ladder on a
   counter's wheel, after two laps the same for every play, and lands, `results_reveal.rs`, round AN, `docs/plans/theme.md`, "The grade
   revealed": the theme's `Reveal.*`, any press skips it, the results'
-  line waits for it, `ResultsActions::landed`,
+  line waits for it, `ResultsActions::landed`; under reduced motion the
+  same waits, the window still, a "?" where a grade would stand less
+  than `Reveal.ReducedHold` (the laps, the climb's fastest steps), then
+  each grade of the climb in place, dimmed until it lands, no count
+  (the maintainer, 2026-12-14: "I think reduced motion should have the
+  same waits, just with a non-animated or less animated wheel";
+  `Schedule::still_at`, `Reveal.ReducedDim`),
   `SessionConfig::results_line_waits`; a room's stage played the same
   since round SR, its battle line waiting with it,
   `PlaySession::stage_reported`, a watched stage's none),
@@ -2875,14 +2881,15 @@ Rust and the browser are implementation details, not advertised features.
   `Standing.*`: the table opens on the match as it stood before the
   stage, its places and totals (a first stage as seated, every total 0,
   no place), and once the grade has landed (at once where none is
-  revealed: a watched stage, reduced motion), the room has confirmed the
+  revealed: a watched stage), the room has confirmed the
   stage and the tab shows, the stage's awards and places come in, the
   totals count, the lines slide to the match's new order (the one going
   up drawn over), each line's move coming in after its place, a vector
   triangle up (`Standing.Up`) or down (`Standing.Down`) with the places
   moved small beside it, or a flat dash (`Standing.Same`), by place
   (tied lines share it; none on a first stage), and the match's result
-  with them; any press shows the end, reduced motion at once, once a
+  with them; any press shows the end, reduced motion at the landing
+  without sliding, once a
   stage, a later change of order only sliding, `StageMode`'s `Reorder`;
   `StageTable::order_before`, `StageRow::total_before`,
   `room::match_order`, `room::places_before`), and Graphs; Left and Right or the shoulders change

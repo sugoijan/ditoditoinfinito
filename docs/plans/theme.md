@@ -415,8 +415,8 @@ last change will happen or not)."
   replay's, a kept play's, an announcer studio scene's, a watched
   stage's (no grade of one's own: its Standings move at once), never
   failed (F), quit (QUIT) or a grade outside the ruleset's ladder (FFR's
-  none), never under reduced motion; covered by another screen it ends
-  (coming back, everything is there).
+  none); under reduced motion on the same schedule, drawn still (below);
+  covered by another screen it ends (coming back, everything is there).
 - **The climb** (`ddi_ui::screens::results_reveal`, pure, a function of
   the seconds since the screen opened; after the laps, below). The ruleset's grades worst first
   (`GradeTable`'s tiers reversed, then all-W2's and all-W1's, DDI's
@@ -480,6 +480,39 @@ last change will happen or not)."
   values from the screen's opening in `Reveal.Count` (1.6 s, through the
   laps), the same whatever the grade (`Counted::at_once`). The lamp and
   the next letter's line come in as the grade lands.
+- **Reduced motion** (2026-12-14, the maintainer: "I think reduced
+  motion should have the same waits, just with a non-animated or less
+  animated wheel"; until then nothing was revealed under reduced motion,
+  everything there at once and the line said at once). The schedule is
+  the same: each grade comes, the climb stops, the grade lands, the line
+  is said and a stage's standings move at the same instants as with
+  motion, a press skips it the same way (`Schedule::still_at` reads its
+  moments from `Schedule::at`; tests hold the two to the same frames).
+  Only the drawing differs: no roll, strain, creep, overshoot, flash or
+  count. The window shows the grade reached at rest in its place, changed
+  by a cut at its step (reduced motion's screens move nothing, though
+  they may fade, as `transitions_whole` does). A grade that would stand
+  less than `Reveal.ReducedHold` (0.3 s) before the next step is a still
+  "?" instead (`results_reveal::PLACEHOLDER`): the laps change the letter
+  about eight times a second, and a climb starts at up to that pace too
+  (DDI's first steps about six a second, a seventeen-grade ladder's ten
+  first at the laps' pace), which is itself a motion; so the window
+  changes about three times a second at most (the count of the common
+  guideline against flashing, taken as a guide), the "?" then the
+  climb's slower steps in place, so the player still sees the grade
+  coming and the stop drawing near (DDI's A: "?", then B, then A). One
+  rule for every ruleset's ladder, the ladder's waits alone deciding, so
+  until its moment every play that reached a grade still looks the same.
+  The grade (or the "?") stands dimmed to
+  `Reveal.ReducedDim` (0.5) of its opacity until it lands, then fades to
+  full over `Reveal.Land` as the lamp and the next letter's line fade in,
+  so the landing is told without a flash. The percent and the accuracy
+  jump to each grade's floor and to their values at the landing; the
+  scores are at their values from the first frame. `Reveal.ReducedHold`
+  is there for comparison: 0 shows every step, the laps' too (a letter
+  eight times a second); 0.13 DDI's whole climb and no lap; a hold longer
+  than any wait (9) the landing alone, the "?" until it (the calmest,
+  but nothing then says how near the stop is).
 - **Skip.** Any press (a key, a button, a pad, a tap or click) shows
   everything at once and does nothing else; presses in the results'
   first `SETTLE` seconds are let go as before (they do not skip).
@@ -489,8 +522,8 @@ last change will happen or not)."
   kept for the results): said once the reveal is over, the grade at rest
   and every number counted (the maintainer, 2026-11-29: "the announcer
   line could wait for the animation to finish before playing"),
-  `Reveal.SayAfter` (none) later; at once on a skip, at once where
-  nothing is revealed.
+  `Reveal.SayAfter` (none) later, under reduced motion too; at once on a
+  skip, at once where nothing is revealed.
 - **Clips** for the maintainer (the first version's and the wheel's) are
   kept outside the repository (round AN's note).
 
@@ -537,7 +570,8 @@ player fell, while animating the reordering."
   counted under it as before; nothing pages during the motion.
 - **Skip and reduced motion.** Any press while it moves (or one that
   skips the grade's reveal) shows the end; under reduced motion the end
-  at once, the totals not counting.
+  once the grade has landed (at the same moment as with motion, since
+  2026-12-14), without sliding, the totals not counting.
 - **Once.** It plays once a stage; the room changing the order after it
   (nothing does today: a confirmed stage's totals are fixed) would slide
   the lines alone, the moves still against the match before the stage.

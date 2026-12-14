@@ -678,6 +678,15 @@ fn found_songs_go_into_a_room_without_being_imported() {
         w.h.ui.update(0.05);
         assert_eq!(top(&w.h.ui), "results", "{id}");
         w.h.ui.update(3.0);
+        // To the end of the grade's reveal, which keeps its waits under
+        // reduced motion too (2026-12-14): a press during it shows it
+        // whole and does nothing else.
+        for _ in 0..100 {
+            if !env.state.borrow().revealing {
+                break;
+            }
+            w.h.ui.update(0.1);
+        }
         common::ui::key(&mut w.h.ui, "Escape", "Escape");
         w.h.ui.update(0.5);
         draws.poll(&mut host, &mut w.h.ui, &env);

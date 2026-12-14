@@ -181,17 +181,17 @@ fn a_press_skips_and_does_nothing_else() {
     }
 }
 
-/// Nothing revealed under reduced motion, on a replay's or a kept play's
-/// results: the grade as it is from the first frame, the shell told at
-/// once.
+/// Nothing revealed on a replay's or a kept play's results: the grade as
+/// it is from the first frame, the shell told at once. (Reduced motion
+/// was a case here until 2026-12-14; it keeps the reveal's waits now,
+/// [`reduced_motion_keeps_the_waits`].)
 #[test]
 fn shown_at_once_where_it_is_not_revealed() {
-    for case in ["reduced", "replay", "kept", "none"] {
+    for case in ["replay", "kept", "none"] {
         let env = env();
         let state = env.state.clone();
         let mut data = revealed();
         match case {
-            "reduced" => env.reduced_motion.set(true),
             "replay" => data.kind = ResultsKind::Replay,
             "kept" => data.kind = ResultsKind::Kept,
             _ => data.reveal = None,
@@ -205,6 +205,95 @@ fn shown_at_once_where_it_is_not_revealed() {
         assert_eq!(grade(&h), "A", "{case}");
         assert_eq!(text(&h, "Score"), "6123456", "{case}");
     }
+}
+
+/// One frame of the screen as a test reads it: the grade it says, the
+/// window's first place's word and height, the percent, the score, the
+/// lamp's opacity, whether it reveals, whether the shell was told.
+type Seen = (String, String, f32, String, String, f32, bool, bool);
+
+/// The screen's frames at 60 a second for 6 s, under reduced motion or
+/// not, a key pressed at `press` (a frame's index) where given.
+fn frames(reduced: bool, press: Option<usize>) -> Vec<Seen> {
+    let env = env();
+    env.reduced_motion.set(reduced);
+    let state = env.state.clone();
+    let log: Log = Rc::default();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(env, revealed(), actions(&log)));
+    (0..360)
+        .map(|i| {
+            if press == Some(i) {
+                h.key("Enter", "Enter");
+            }
+            h.run(1.0 / 60.0);
+            (
+                grade(&h),
+                text(&h, "WheelA0"),
+                h.actor("WheelA0").current().pos[1],
+                text(&h, "StatValue0"),
+                text(&h, "Score"),
+                h.actor("Lamp").base_alpha,
+                state.borrow().revealing,
+                log.borrow().iter().any(|l| l == "landed"),
+            )
+        })
+        .collect()
+}
+
+/// Under reduced motion the reveal keeps its waits (the maintainer,
+/// 2026-12-14: "I think reduced motion should have the same waits, just
+/// with a non-animated or less animated wheel"): the grade the screen
+/// says, the end of the reveal and the shell told, frame for frame as
+/// with motion; a press skips it at the same moment; only the drawing
+/// differs: the window at rest, a placeholder through the laps and the
+/// climb's fastest steps, then each grade of it in place, the percent at
+/// each grade's floor
+/// and the score at its value without counting, the lamp in at the
+/// landing.
+#[test]
+fn reduced_motion_keeps_the_waits() {
+    let (moving, still) = (frames(false, None), frames(true, None));
+    let moments = |f: &[Seen]| -> Vec<(String, bool, bool)> {
+        f.iter().map(|s| (s.0.clone(), s.6, s.7)).collect()
+    };
+    assert_eq!(moments(&moving), moments(&still));
+    let told = still.iter().position(|s| s.7).expect("told");
+    // The best lands about 5 s in, the worst about 2.3 s: A between.
+    assert!((120..300).contains(&told), "{told}");
+    // Drawn still: the window at rest, the placeholder, then B and A (D
+    // and C would stand less than `Reveal.ReducedHold`).
+    assert!(still.iter().all(|s| s.2 == 0.0));
+    let mut words: Vec<String> = Vec::new();
+    for s in still.iter().filter(|s| s.6) {
+        if words.last() != Some(&s.1) {
+            words.push(s.1.clone());
+        }
+    }
+    assert_eq!(words, ["?", "B", "A"]);
+    // The numbers never count: the score at its value from the first
+    // frame, the percent changing only with the grade (its floor) or to
+    // its value at the landing.
+    assert!(still.iter().all(|s| s.4 == "6123456"));
+    assert_eq!(still[0].3, "0.00%");
+    for w in still.windows(2) {
+        if w[0].3 != w[1].3 {
+            assert!(w[0].0 != w[1].0 || w[1].3 == "86.90%", "{w:?}");
+        }
+    }
+    assert!(
+        moving[..60].iter().any(|s| s.4 != "6123456"),
+        "motion counts"
+    );
+    // The lamp out until the grade lands, in once it is told.
+    let landing = still.iter().position(|s| s.5 > 0.0).expect("the lamp");
+    assert!(still[..landing].iter().all(|s| s.5 == 0.0) && landing < told);
+    assert_eq!(still[told].5, 1.0);
+    // A press skips it on the same frame either way.
+    let (moving, still) = (frames(false, Some(60)), frames(true, Some(60)));
+    assert_eq!(moments(&moving), moments(&still));
+    assert!(still[60].7 && !still[59].7 && !still[60].6);
+    assert_eq!(still[60].0, "A");
 }
 
 /// A top grade of two words lands on two lines, as built.

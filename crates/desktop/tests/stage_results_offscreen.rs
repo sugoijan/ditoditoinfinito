@@ -330,3 +330,79 @@ fn a_stages_results_reveal_the_grade_then_move_the_standings() {
     assert_eq!(v.rows.len(), 24);
     assert!(ddi_l10n::set_language("en"));
 }
+
+/// Under reduced motion the grade keeps its waits (the maintainer,
+/// 2026-12-14: "I think reduced motion should have the same waits, just
+/// with a non-animated or less animated wheel"): a play's results and a
+/// stage's, drawn at a few instants on a fixed clock (60 a second), the
+/// window still: "?" through the laps and the climb's fastest steps
+/// (about 1.0 s), B then A in place, dimmed (2.0 s, 2.4 s), A landing
+/// (2.8 s, from 2.61 s, the lamp fading in), at rest (3.5 s); a stage's
+/// standings the match before it until the grade lands, then the match
+/// after it, never sliding (`stage-results-reduced-<case>-<t>.png`).
+#[test]
+fn under_reduced_motion_the_grade_keeps_its_waits() {
+    let mut pictures = common::gpu::Pictures::new();
+    let size = [1280, 720];
+    assert!(ddi_l10n::set_language("en"));
+    let wheel = |ui: &Ui| match ui.actor("WheelA0").map(|a| &a.kind) {
+        Some(ddi_actor::Kind::Text(t)) => t.text().to_string(),
+        _ => String::new(),
+    };
+    for case in ["play", "stage"] {
+        let (env, look) = env();
+        env.reduced_motion.set(true);
+        let mut ui = ui_for(&look, size);
+        let mut data = revealed();
+        let room = (case == "stage").then(|| {
+            let r = room(3, 3);
+            play(&r, &[1, 2, 0, 3]);
+            let s = play(&r, &[0, 3, 2, 1]);
+            (r, s)
+        });
+        let screen = match &room {
+            Some((r, s)) => ResultsScreen::new(env.clone(), data, ResultsActions::default())
+                .with_room(r.clone(), s.stage),
+            None => {
+                data.kind = ResultsKind::Play;
+                data.lamp = Some("FULL COMBO".into());
+                data.next_grade = Some("S with 12 more".into());
+                ResultsScreen::new(env.clone(), data, ResultsActions::default())
+            }
+        };
+        ui.push(screen);
+        ui.handle(UiEvent::Resize {
+            size: [size[0] as f32, size[1] as f32],
+            ratio: 1.0,
+        });
+        // Each instant (in frames): what the window says, revealing still.
+        let instants = [
+            (60, "?", true),
+            (120, "B", true),
+            (144, "A", true),
+            (168, "A", true),
+            (210, "", false),
+        ];
+        let mut frame = 0;
+        for (at, word, revealing) in instants {
+            while frame < at {
+                ui.update(1.0 / 60.0);
+                frame += 1;
+            }
+            assert_eq!(env.state.borrow().revealing, revealing, "{case} {at}");
+            if revealing {
+                assert_eq!(wheel(&ui), word, "{case} {at}");
+            }
+            if let Some(v) = env.state.borrow().stage.clone() {
+                let want = if revealing { "before" } else { "after" };
+                assert_eq!(v.reorder, want, "{case} {at}");
+            }
+            let t = format!("{:.1}", f64::from(at) / 60.0);
+            pictures.shot(
+                &mut ui,
+                size,
+                &format!("stage-results-reduced-{case}-{t}.png"),
+            );
+        }
+    }
+}

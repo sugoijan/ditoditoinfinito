@@ -88,7 +88,8 @@ pub struct ResultsActions {
     pub replay: Option<ActionFn>,
     pub offset: Option<OffsetFn>,
     /// The grade has landed (round AN: at once where nothing is
-    /// revealed; at the reveal's stop, or the press that skips it): the
+    /// revealed; at the reveal's end, under reduced motion too, or the
+    /// press that skips it): the
     /// shell's announcer says the results' line now. Called once.
     pub landed: Option<ActionFn>,
 }
@@ -315,13 +316,14 @@ struct Revealing {
 impl ResultsScreen {
     pub fn new(env: Env, data: ResultsData, actions: ResultsActions) -> ResultsScreen {
         // The grade revealed only on a play just finished (a room's stage
-        // too, round SR), and never under reduced motion
-        // (`results_reveal.rs`).
+        // too, round SR); under reduced motion on the same schedule, drawn
+        // still (the maintainer, 2026-12-14: "the same waits";
+        // `results_reveal.rs`).
         let timing = super::results_reveal::RevealTiming::from_env(&env);
         let reveal = data
             .reveal
             .clone()
-            .filter(|_| matches!(data.kind, ResultsKind::Play | ResultsKind::Stage) && !env.reduced())
+            .filter(|_| matches!(data.kind, ResultsKind::Play | ResultsKind::Stage))
             .map(|r| {
                 use super::results_reveal::{Schedule, lap_grades, tape};
                 let lap = lap_grades(&r.ladder, timing.lap_grades);
@@ -1924,13 +1926,26 @@ impl ResultsScreen {
         let Some(r) = self.reveal.as_mut() else {
             return true;
         };
-        let f = r.schedule.at(f64::from(self.age), &r.data.shares);
-        if f.done {
-            return true;
-        }
-        let look = super::results_reveal::look(&f, &r.timing);
+        let age = f64::from(self.age);
+        // Under reduced motion the same moments, drawn still: the grade in
+        // place, the numbers without counting (`Schedule::still_at`).
+        let (grade, look, share, count) = if self.env.reduced() {
+            let f = r.schedule.still_at(age, &r.data.shares);
+            if f.done {
+                return true;
+            }
+            let look = super::results_reveal::still_look(&f, &r.timing);
+            (f.grade, look, f.share, 1.0)
+        } else {
+            let f = r.schedule.at(age, &r.data.shares);
+            if f.done {
+                return true;
+            }
+            let look = super::results_reveal::look(&f, &r.timing);
+            (f.grade, look, f.share, f.count)
+        };
         // A score counts from the opening; a percent with the wheel.
-        let shown = |c: &super::data::Counted| if c.at_once { f.count } else { f.share };
+        let shown = |c: &super::data::Counted| if c.at_once { count } else { share };
         let (score, stats) = (
             r.data.score.map(|c| c.text_at(shown(&c))),
             r.data
@@ -1939,15 +1954,15 @@ impl ResultsScreen {
                 .map(|c| c.map(|c| c.text_at(shown(&c))))
                 .collect::<Vec<_>>(),
         );
-        r.shown = Some(f.grade);
+        r.shown = Some(grade);
         // The grade reached, under the wheel (what the screen says it is).
-        let reached = r.data.ladder.get(f.grade).cloned().unwrap_or_default();
+        let reached = r.data.ladder.get(grade).cloned().unwrap_or_default();
         let (ladder, timing) = (r.tape.clone(), r.timing);
         if let Some(b) = hit::find_mut(root, "ScoreBox") {
             let first = reached.split_once(' ').map_or(reached.as_str(), |(a, _)| a);
             set_text(b, "Grade", &String::from(UiText::data(first)));
         }
-        self.show_wheel(root, &ladder, look.wheel, look.flash, &timing);
+        self.show_wheel(root, &ladder, &look, &timing);
         self.show_numbers(root, score.as_deref(), &stats);
         self.show_after(root, look.after);
         false
@@ -1999,23 +2014,24 @@ impl ResultsScreen {
         }
     }
 
-    /// The wheel at `wheel` (in places of its tape, `ladder`: the laps,
-    /// then the ruleset's grades): the two grades in
+    /// The wheel as `look` has it (`wheel` in places of its tape,
+    /// `ladder`: the laps, then the ruleset's grades): the two grades in
     /// its window, each where the grade stands at rest, moved along the
     /// wheel ([`super::results_reveal::place`]), its color `flash` of the
-    /// way to white.
+    /// way to white and at `alpha`; under reduced motion's placeholder,
+    /// that alone.
     fn show_wheel(
         &self,
         root: &mut Actor,
         ladder: &[String],
-        wheel: f64,
-        flash: f32,
+        look: &super::results_reveal::GradeLook,
         timing: &super::results_reveal::RevealTiming,
     ) {
+        let (wheel, flash) = (look.wheel, look.flash);
         let gold = self.env.color("Gold");
         let color: [f32; 4] = std::array::from_fn(|i| {
             if i == 3 {
-                gold[3]
+                gold[3] * look.alpha.clamp(0.0, 1.0)
             } else {
                 gold[i] + (1.0 - gold[i]) * flash.clamp(0.0, 1.0)
             }
@@ -2027,7 +2043,18 @@ impl ResultsScreen {
         let first = (wheel.floor().max(0.0) as usize).min(top);
         for i in 0..2 {
             let g = first + i;
-            let grade = ladder.get(g).filter(|_| g <= top).map_or("", String::as_str);
+            let grade = if look.placeholder {
+                if i == 0 {
+                    super::results_reveal::PLACEHOLDER
+                } else {
+                    ""
+                }
+            } else {
+                ladder
+                    .get(g)
+                    .filter(|_| g <= top)
+                    .map_or("", String::as_str)
+            };
             let (_, fit) = grade_fit(grade);
             let line = 64.0 * fit;
             let words = grade.split_once(' ');

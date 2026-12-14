@@ -24,6 +24,20 @@
 //! share of their values ([`super::data::GradeReveal::shares`]), and count
 //! the rest only as the grade lands.
 //!
+//! Under reduced motion (the maintainer, 2026-12-14: "I think reduced
+//! motion should have the same waits, just with a non-animated or less
+//! animated wheel") the schedule is the same: each grade comes, the climb
+//! stops and the grade lands at the same instants ([`Schedule::still_at`]
+//! reads them from [`Schedule::at`]). Only the drawing differs: no roll,
+//! strain, creep, overshoot, flash or count. The window shows the grade
+//! reached in place, changed by a cut at its step, but a grade that would
+//! stand less than `Reveal.ReducedHold` (the laps, the climb's fastest
+//! steps) is a still placeholder ([`PLACEHOLDER`]) instead, so the window
+//! changes about three times a second at most; the grade stands dimmed
+//! (`Reveal.ReducedDim`) until it lands, then fades to its full color as
+//! the lamp and the next letter's line fade in; the numbers jump to each
+//! grade's floor and to their values at the landing.
+//!
 //! Pure: a function of the seconds since the screen opened, so the same
 //! at any frame rate. Every timing is the theme's (`Reveal.*`).
 
@@ -77,7 +91,19 @@ pub struct RevealTiming {
     /// default, the maintainer's pick, 2026-11-29) from above, the one
     /// shown going down.
     pub up: bool,
+    /// Under reduced motion: how long a grade must stand before the next
+    /// step for the window to show it (`Reveal.ReducedHold`); a shorter
+    /// one is the placeholder. 0 shows every step, the laps' too; one
+    /// longer than any wait, the landing alone.
+    pub hold: f64,
+    /// Under reduced motion: the grade's opacity until it lands
+    /// (`Reveal.ReducedDim`); it fades to full over the landing.
+    pub dim: f32,
 }
+
+/// What reduced motion shows in the window where no grade is shown: the
+/// grade is still to come.
+pub const PLACEHOLDER: &str = "?";
 
 impl Default for RevealTiming {
     fn default() -> RevealTiming {
@@ -99,6 +125,8 @@ impl Default for RevealTiming {
             flash: 0.3,
             pitch: 70.0,
             up: false,
+            hold: 0.3,
+            dim: 0.5,
         }
     }
 }
@@ -128,6 +156,8 @@ impl RevealTiming {
             flash: env.metric("Reveal.Flash", d.flash).clamp(0.0, 1.0),
             pitch: env.metric("Reveal.Pitch", d.pitch).max(1.0),
             up: env.metric("Reveal.Up", 0.0) >= 0.5,
+            hold: m("Reveal.ReducedHold", d.hold).max(0.0),
+            dim: env.metric("Reveal.ReducedDim", d.dim).clamp(0.0, 1.0),
         }
     }
 }
@@ -165,6 +195,24 @@ pub struct Frame {
     /// screen's opening, the same whatever the grade.
     pub count: f64,
     /// Everything shown as it is.
+    pub done: bool,
+}
+
+/// What reduced motion shows at a second ([`Schedule::still_at`]): the
+/// same moments as [`Frame`]'s, the grade in place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StillFrame {
+    /// The grade reached, as [`Frame::grade`].
+    pub grade: usize,
+    /// The wheel's place shown in the window, at rest; none: the
+    /// placeholder.
+    pub shown: Option<usize>,
+    /// The landing's progress, as [`Frame::land`].
+    pub land: Option<f32>,
+    /// The share of their values the numbers tied to the grade show:
+    /// each grade's floor's at its step, theirs at the landing.
+    pub share: f64,
+    /// Everything shown as it is, as [`Frame::done`].
     pub done: bool,
 }
 
@@ -316,6 +364,62 @@ impl Schedule {
         self.timing.creep * (b / self.timing.breath) * smooth((t - (at - b)) / b)
     }
 
+    /// How many of the steps have come by `t`: they come at their times,
+    /// to the grade earned (the best's own is its landing).
+    fn passed(&self, t: f64) -> usize {
+        let top = self.earned >= self.steps.len();
+        let rolled = if top {
+            self.earned.saturating_sub(1)
+        } else {
+            self.earned
+        };
+        self.steps[..rolled.min(self.steps.len())]
+            .iter()
+            .filter(|&&s| s <= t)
+            .count()
+    }
+
+    /// What reduced motion shows `t` seconds after the screen opened: the
+    /// moments [`Schedule::at`]'s (the grade reached, the landing, the
+    /// end), so nothing waits more or less than with motion; the grade at
+    /// rest in the window where it stands long enough
+    /// (`Reveal.ReducedHold`), else the placeholder, the numbers
+    /// at each grade's floor without counting, the scores at their values.
+    pub fn still_at(&self, t: f64, shares: &[f64]) -> StillFrame {
+        let f = self.at(t, shares);
+        let share_of = |g: usize| shares.get(g).copied().unwrap_or(1.0).clamp(0.0, 1.0);
+        let landed = f.land.is_some();
+        let place = if landed { self.earned } else { self.passed(t) };
+        // How long the place shown would stand: the wait to the next
+        // step (the ladder's alone, whatever was earned: the stop comes
+        // when that step would have).
+        let stands = |p: usize| {
+            let from = if p == 0 {
+                self.timing.delay
+            } else {
+                self.steps[p - 1]
+            };
+            self.steps.get(p).map_or(f64::INFINITY, |next| next - from)
+        };
+        let shown = (landed || stands(place) >= self.timing.hold).then_some(place);
+        // The numbers say no more than the window: a grade's floor where
+        // it shows one, the worst's under the placeholder.
+        let share = if landed {
+            1.0
+        } else if shown.is_some() {
+            share_of(f.grade)
+        } else {
+            share_of(0)
+        };
+        StillFrame {
+            grade: f.grade,
+            shown,
+            land: f.land,
+            share,
+            done: f.done,
+        }
+    }
+
     /// What shows `t` seconds after the screen opened, the numbers at
     /// `shares` (a grade's each, [`super::data::GradeReveal::shares`]).
     pub fn at(&self, t: f64, shares: &[f64]) -> Frame {
@@ -329,18 +433,7 @@ impl Schedule {
         .value(t);
         let share_of = |g: usize| shares.get(g).copied().unwrap_or(1.0).clamp(0.0, 1.0);
         let stop = self.stop();
-        let top = self.earned >= self.steps.len();
-        // The steps come at their times, to the grade earned (the best's
-        // own is its landing).
-        let rolled = if top {
-            self.earned.saturating_sub(1)
-        } else {
-            self.earned
-        };
-        let passed = self.steps[..rolled.min(self.steps.len())]
-            .iter()
-            .filter(|&&s| s <= t)
-            .count();
+        let passed = self.passed(t);
         // The wheel: each roll a count from where the wheel is (its
         // creep with it) to the next grade; one not finished goes on from
         // where it is when the next begins.
@@ -406,12 +499,15 @@ impl Schedule {
 
 /// How the grade is drawn at a frame: where the wheel is (in grades), how
 /// far its color goes toward white, the lamp's and the next letter's
-/// line's opacity.
+/// line's opacity, the grade's own opacity, and whether the window holds
+/// the placeholder (reduced motion's, [`still_look`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GradeLook {
     pub wheel: f64,
     pub flash: f32,
     pub after: f32,
+    pub alpha: f32,
+    pub placeholder: bool,
 }
 
 /// [`GradeLook`] of `f` under `t`.
@@ -421,12 +517,32 @@ pub fn look(f: &Frame, t: &RevealTiming) -> GradeLook {
             wheel: f.wheel,
             flash: (1.0 - l).powi(2) * t.flash,
             after: ease_out(f64::from(l)) as f32,
+            alpha: 1.0,
+            placeholder: false,
         },
         None => GradeLook {
             wheel: f.wheel,
             flash: 0.0,
             after: 0.0,
+            alpha: 1.0,
+            placeholder: false,
         },
+    }
+}
+
+/// [`GradeLook`] of reduced motion's `f` under `t`: the wheel at rest on
+/// the place shown, never toward white; until the landing the grade (or
+/// the placeholder) at `t.dim`, then fading to full over it as the lamp
+/// and the next letter's line fade in, evenly (fades, as reduced motion's
+/// screens make theirs: `transitions_whole`).
+pub fn still_look(f: &StillFrame, t: &RevealTiming) -> GradeLook {
+    let l = f.land.unwrap_or(0.0).clamp(0.0, 1.0);
+    GradeLook {
+        wheel: f.shown.unwrap_or(0) as f64,
+        flash: 0.0,
+        after: l,
+        alpha: t.dim + (1.0 - t.dim) * l,
+        placeholder: f.shown.is_none(),
     }
 }
 
@@ -692,6 +808,149 @@ mod tests {
         let one = Schedule::new(1, 0, LAP, t);
         assert_eq!(one.stop(), t.delay);
         assert!(one.at(one.end(), &[1.0]).done);
+    }
+
+    /// Under reduced motion the same waits (the maintainer, 2026-12-14):
+    /// at every instant the grade reached, the landing's progress and the
+    /// end are the motion's, whatever `Reveal.ReducedHold` shows; the
+    /// window at rest on a whole place, never toward white, the numbers
+    /// only at a grade's floor or at their values.
+    #[test]
+    fn reduced_motion_keeps_the_waits() {
+        let shares = shares();
+        for hold in [0.0, 0.13, 0.3, 99.0] {
+            let t = RevealTiming {
+                hold,
+                ..RevealTiming::default()
+            };
+            for (len, lap) in [(DDI, LAP), (17, LAP), (3, 3), (1, 1)] {
+                for earned in 0..len {
+                    let s = Schedule::new(len, earned, lap, t);
+                    let mut i = 0;
+                    while f64::from(i) / 240.0 <= s.end() + 0.2 {
+                        let at = f64::from(i) / 240.0;
+                        let (m, r) = (s.at(at, &shares), s.still_at(at, &shares));
+                        assert_eq!(
+                            (m.grade, m.land, m.done),
+                            (r.grade, r.land, r.done),
+                            "{hold} {len} {earned} at {at}"
+                        );
+                        let look = still_look(&r, &t);
+                        assert_eq!(look.wheel.fract(), 0.0);
+                        assert_eq!(look.flash, 0.0);
+                        let floor = shares.get(r.grade).copied().unwrap_or(1.0);
+                        assert!(
+                            r.share == 1.0 || r.share == floor || r.share == shares[0],
+                            "{hold} {len} {earned} at {at}: {r:?}"
+                        );
+                        i += 1;
+                    }
+                    // Done where the motion's is: at its end.
+                    assert!(s.still_at(s.end() + 1e-3, &shares).done);
+                    assert!(!s.still_at(s.end() - 1e-3, &shares).done);
+                    // Nobody can tell whether the last change comes:
+                    // until the stop, as a play that goes on.
+                    if earned + 1 < len {
+                        let on = Schedule::new(len, earned + 1, lap, t);
+                        let mut i = 0;
+                        while f64::from(i) / 240.0 < s.stop() {
+                            let at = f64::from(i) / 240.0;
+                            assert_eq!(s.still_at(at, &shares), on.still_at(at, &shares));
+                            i += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The words the window shows of DDI's climb to A under `t`, each
+    /// change once, with when it came.
+    fn still_words(t: RevealTiming, len: usize, earned: usize) -> Vec<(String, f64)> {
+        let ladder: Vec<String> = (0..len)
+            .map(|g| {
+                ["D", "C", "B", "A", "S", "SS", "SSS", "Absolute Dito"]
+                    .get(g)
+                    .map_or(format!("G{g}"), |w| w.to_string())
+            })
+            .collect();
+        let lap = lap_grades(&ladder, t.lap_grades);
+        let tape = tape(&ladder, &lap, t.laps);
+        let s = Schedule::new(len, earned, lap.len(), t);
+        let mut seen: Vec<(String, f64)> = Vec::new();
+        let mut i = 0;
+        while f64::from(i) / 960.0 <= s.end() {
+            let at = f64::from(i) / 960.0;
+            let f = s.still_at(at, &shares());
+            let look = still_look(&f, &t);
+            let word = if look.placeholder {
+                PLACEHOLDER.to_string()
+            } else {
+                tape[look.wheel as usize].clone()
+            };
+            if seen.last().map(|(w, _)| w) != Some(&word) {
+                seen.push((word, at));
+            }
+            if f.land.is_none() {
+                assert_eq!((look.alpha, look.after), (t.dim, 0.0));
+            }
+            i += 1;
+        }
+        let end = still_look(&s.still_at(s.end(), &shares()), &t);
+        assert_eq!((end.alpha, end.after, end.placeholder), (1.0, 1.0, false));
+        seen
+    }
+
+    /// What `Reveal.ReducedHold` shows of DDI's climb to A: by default
+    /// the placeholder through the laps and the climb's two fastest
+    /// steps, then B and A in place at the motion's steps; 0 every step,
+    /// the laps' too; just over the laps' step the whole climb; longer
+    /// than any wait the landing alone. Dimmed until the landing, full at
+    /// its end.
+    #[test]
+    fn reduced_motion_shows_the_steps_in_place() {
+        let words = |hold: f64| -> Vec<String> {
+            let t = RevealTiming {
+                hold,
+                ..RevealTiming::default()
+            };
+            still_words(t, DDI, 3).into_iter().map(|(w, _)| w).collect()
+        };
+        assert_eq!(words(0.3), ["?", "B", "A"]);
+        assert_eq!(
+            words(0.0),
+            [
+                "D", "C", "B", "A", "S", "D", "C", "B", "A", "S", "D", "C", "B", "A"
+            ]
+        );
+        assert_eq!(words(0.13), ["?", "D", "C", "B", "A"]);
+        assert_eq!(words(99.0), ["?", "A"]);
+        // B comes in place at the motion's own step into it.
+        let t = RevealTiming::default();
+        let s = Schedule::new(DDI, 3, LAP, t);
+        let into_b = s.steps[s.offset() + 1];
+        assert!(still_look(&s.still_at(into_b - 1e-9, &shares()), &t).placeholder);
+        let b = still_look(&s.still_at(into_b, &shares()), &t);
+        assert_eq!(b.wheel, (s.offset() + 2) as f64);
+    }
+
+    /// By default the window changes no faster than `Reveal.ReducedHold`
+    /// (about three times a second at most), on every grade of DDI's
+    /// ladder and of a seventeen-grade one (ITG's length), whose climb
+    /// starts at the laps' pace.
+    #[test]
+    fn reduced_motion_changes_slowly() {
+        let t = RevealTiming::default();
+        for len in [DDI, 17] {
+            for earned in 0..len {
+                let seen = still_words(t, len, earned);
+                assert!(
+                    seen.windows(2).all(|w| w[1].1 - w[0].1 >= t.hold - 2e-3),
+                    "{len} {earned}: {seen:?}"
+                );
+                assert_eq!(seen[0].0, PLACEHOLDER, "{len} {earned}");
+            }
+        }
     }
 
     /// The laps: the single-letter grades (DDI's D to S, ITG's D, C, B,

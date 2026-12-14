@@ -131,6 +131,15 @@ fn a_practice_match_plays_its_stages_and_comes_back_to_the_room() {
         assert!(ui.bounds("SongList").is_some());
         assert!(ui.bounds("Retry").is_none());
         ui.update(3.0);
+        // To the end of the grade's reveal, which keeps its waits under
+        // reduced motion too (2026-12-14): a press during it shows it
+        // whole and does nothing else.
+        for _ in 0..100 {
+            if !env.state.borrow().revealing {
+                break;
+            }
+            ui.update(0.1);
+        }
         // Where the graphs are: the Standings tab first (feedback round
         // B), the stage confirmed, the player and the three CPUs each
         // with how they performed, as their engine-judged plays say.

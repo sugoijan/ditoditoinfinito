@@ -273,6 +273,22 @@ display = "Dosis, Iosevka Term, system-ui, sans-serif"
 "Reveal.Pitch" = 70
 "Reveal.Flash" = 0.3
 "Reveal.Land" = 0.5
+# Under reduced motion the reveal keeps the same waits (the maintainer,
+# 2026-12-14: "I think reduced motion should have the same waits, just
+# with a non-animated or less animated wheel"): each grade comes, the
+# climb stops and the grade lands at the same instants, drawn without
+# rolling, straining, creeping, overshoot, flash or counting. The window
+# shows the grade reached in place, changed by a cut at its step, but a
+# grade that would stand less than ReducedHold seconds before the next
+# step is a still "?" instead (the laps, about eight letters a second,
+# and the climb's fastest steps), so the window changes about three
+# times a second at most. 0 shows every step, the laps' too; a hold
+# longer than any wait (9) the landing alone, the "?" until it. Until it
+# lands the grade (or the "?") stands at ReducedDim of its opacity,
+# fading to full over Land as the lamp and the next letter's line fade
+# in.
+"Reveal.ReducedHold" = 0.3
+"Reveal.ReducedDim" = 0.5
 # The scores (DDI's sum, its combo part, money) count from the screen's
 # opening to their values in Count seconds, whatever the grade; the
 # percent and the accuracy, which the letters read, stay with the wheel.

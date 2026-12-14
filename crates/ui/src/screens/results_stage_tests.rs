@@ -1311,6 +1311,72 @@ fn reduced_motion_shows_the_standings_at_rest() {
     }
 }
 
+/// Under reduced motion a stage whose grade is revealed keeps the same
+/// waits (the maintainer, 2026-12-14): the grade lands, the shell is told
+/// and the standings leave the match before the stage on the same frame
+/// as with motion; then they stand at their end, never sliding.
+#[test]
+fn reduced_motion_waits_for_the_grade_as_motion_does() {
+    super::results::forget_tab();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let revealed = || {
+        let mut data = sample::results();
+        data.kind = ResultsKind::Stage;
+        data.grade = "B".into();
+        data.reveal = Some(super::data::GradeReveal {
+            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+            earned: 2,
+            shares: vec![0.0, 0.5, 0.8, 1.0],
+            score: None,
+            stats: Vec::new(),
+        });
+        data
+    };
+    // Each frame's (told, the standings' state), at 60 a second.
+    let run = |reduced: bool| -> Vec<(u32, String)> {
+        let env = env();
+        if reduced {
+            env.follow_motion(crate::state::settings::ReducedMotion::On, false);
+        }
+        let landed: Rc<RefCell<u32>> = Rc::default();
+        let log = landed.clone();
+        let actions = ResultsActions {
+            landed: Some(
+                Rc::new(move |_: &Env, _: &mut crate::Cx| *log.borrow_mut() += 1)
+                    as super::results::ActionFn,
+            ),
+            ..ResultsActions::default()
+        };
+        let mut h = harness();
+        h.push(
+            ResultsScreen::new(env.clone(), revealed(), actions)
+                .with_room(room.clone(), order.stage),
+        );
+        (0..600)
+            .map(|_| {
+                h.run(1.0 / 60.0);
+                (*landed.borrow(), view(&env).reorder.to_string())
+            })
+            .collect()
+    };
+    let (moving, still) = (run(false), run(true));
+    let told = |frames: &[(u32, String)]| frames.iter().position(|(n, _)| *n == 1);
+    let left_before = |frames: &[(u32, String)]| frames.iter().position(|(_, r)| r != "before");
+    let at = told(&moving).expect("told with motion");
+    assert!(at > 60, "a wait before the landing: {at}");
+    assert_eq!(told(&still), Some(at), "told on the same frame");
+    assert_eq!(left_before(&moving), left_before(&still));
+    assert!(left_before(&still).is_some_and(|f| f >= at));
+    assert!(still.iter().all(|(_, r)| r != "moving"), "never sliding");
+    assert!(moving.iter().any(|(_, r)| r == "moving"));
+    assert_eq!(
+        still.last().map(|(n, r)| (*n, r.as_str())),
+        Some((1, "after"))
+    );
+}
+
 /// A stage the player watched: no grade of their own, so the standings
 /// move at once, as after a reveal.
 #[test]
