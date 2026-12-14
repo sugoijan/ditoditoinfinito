@@ -62,7 +62,7 @@ pub fn run_json(input: &str) -> String {
                 Ok(r) => r,
                 Err(e) => return error(&e),
             };
-            let moments = study::moments(&i.scenario);
+            let moments = study::moments(&i.scenario, &rules);
             let (pack, assumed) = study::with_assumed(&i.scenario, &i.pack);
             let run = ddi_voice_director::run(&rules, &pack, i.scenario.place, &moments);
             let reveals = i

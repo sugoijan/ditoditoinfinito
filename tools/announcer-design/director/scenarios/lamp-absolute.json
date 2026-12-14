@@ -1,0 +1,39 @@
+{
+  "id": "lamp-absolute",
+  "title": "Lamp then grade: Absolute Dito, one line",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's proposal of 2026-12-14 (nothing adopted): under DDI the results say the lamp's line as the grade lands, then the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up (O21: lamp then grade). The lines are raised from what the play came to; switch O21 and O20 in the Rules tab to compare. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. Every tap Absolute: the top lamp and the top grade at once, so no lamp line comes before the grade's: Absolute Dito's own line says both, then the new record, then the cheer. The end's full combo line waits (O20), so nothing said it before.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "Absolute Dito",
+      "facts": {
+        "lamp": "absolute_dito",
+        "new_record": true
+      }
+    }
+  ]
+}

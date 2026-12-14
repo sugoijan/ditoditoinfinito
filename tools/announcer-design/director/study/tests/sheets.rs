@@ -157,7 +157,7 @@ fn pack_toml_and_the_document_say_what_the_sheets_say() {
     let root = root();
     let toml = read(&root.join("tools/announcer-design/pack.toml"));
     let lines = files::provisional(&toml).unwrap();
-    assert_eq!(lines.len(), 20);
+    assert_eq!(lines.len(), 26);
     let made = files::apply_toml(&toml, &files::toml_section(&rules, &lines).unwrap()).unwrap();
     assert!(
         made == toml,

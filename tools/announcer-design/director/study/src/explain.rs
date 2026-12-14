@@ -5,7 +5,9 @@
 //! they differ.
 
 use crate::sheets::cut_words;
-use ddi_voice_director::{Action, AfterSkip, Class, EndLine, Rules, Tag};
+use ddi_voice_director::{
+    Action, AfterSkip, Class, EndFullCombo, EndLine, ResultsShape, Rules, Tag,
+};
 use serde::Serialize;
 
 /// A short paragraph: a heading and its sentences.
@@ -331,8 +333,19 @@ fn end_and_results(rules: &Rules) -> Paragraph {
             }
         ),
         "Settings opened over the results fades whatever is being said, drops everything waiting, and nothing more is said there, coming back included (D4).".to_string(),
-        "Under reduced motion the grade lands after the same waits as with the wheel, so the lines come at the same moments (D1, being built).".to_string(),
+        "Under reduced motion the grade lands after the same waits as with the wheel, so the lines come at the same moments (D1, built in round RM).".to_string(),
     ];
+    s.push(match c.results_shape {
+        ResultsShape::LampThenGrade => "Under DDI, as the grade lands: the lamp's line first where the play earned a lamp above Clear (Break Flag, Full Combo, Great Flag, Glorious Full Combo, Glorious Flag, Amazing Full Combo), then the grade's line (Absolute Dito, the top lamp and the top grade at once, one line), then at most one of first clear, new record or near the next letter, then the cheer from SS up (O21: lamp then grade, the maintainer's proposal of 2026-12-14, nothing adopted).".to_string(),
+        ResultsShape::GradeFirst => "Under DDI, as the grade lands: the grade's line first, then at most one of first clear, new record or near the next letter, then the cheer from SS up; the full combo is left to the play's end line (O21: round AV5's order, nothing adopted).".to_string(),
+    });
+    if c.results_shape == ResultsShape::LampThenGrade {
+        s.push(match c.end_full_combo {
+            EndFullCombo::LampWaits => "The play's end then says only cleared: its full combo line waits for the lamp's, which says it as the grade lands, so the wheel keeps it (O20: the lamp waits).".to_string(),
+            EndFullCombo::Both => "The play's end says its full combo line, then cleared, as today, and the lamp's line says the full combo again on the results (O20: both).".to_string(),
+            EndFullCombo::ResultsLeave => "The play's end says its full combo line, then cleared, as today; the results then leave the lamp's line out, a Break Flag's kept, since no full combo was said for it (O20: the results leave it).".to_string(),
+        });
+    }
     s.push(match c.results_at_most {
         None => "Every results line of a landing is said, in a queue (O19, proposed: at most two).".to_string(),
         Some(n) => format!("At most {n} results lines of a landing are said, the cheer apart; the rest are dropped (O19, proposed)."),
@@ -488,7 +501,7 @@ pub fn choices() -> Vec<Choice> {
         Choice {
             id: "O18",
             question: "After a press skips the reveal (D3, decided: what was being said fades, what waited is dropped), what do the lines the landing raises do?",
-            a: "Only the first is said (recommended): one line, as StepMania's evaluation says one; under the proposal of 2.21 the grade's.",
+            a: "Only the first is said (recommended): one line, as StepMania's evaluation says one; under lamp then grade (O21) the lamp's where the play earned one above Clear, else the grade's.",
             b: "Every one is said, in a queue, as at a landing by itself. (A third answer: none.)",
             path: &["choices", "after_skip"],
             value: json!("all"),
@@ -504,6 +517,26 @@ pub fn choices() -> Vec<Choice> {
             value: json!(2),
             show: "stress-results",
             watch: "Today's order (first clear, new record, full combo, the grade): under B the full combo and the grade are dropped, which is why the proposal raises the grade first.",
+        },
+        Choice {
+            id: "O21",
+            question: "The maintainer's proposal of 2026-12-14 (nothing adopted): under DDI, in what order does a landing raise the results' lines?",
+            a: "The lamp's line (Break Flag, the full combos and their flags), then the grade's; Absolute Dito one line for both; then at most one of first clear, new record or near the next letter; then the cheer (his proposal, the default while it is studied).",
+            b: "The grade's line first, then at most one of today's lines and the cheer; the full combo left to the play's end line (round AV5's order).",
+            path: &["choices", "results_shape"],
+            value: json!("grade_first"),
+            show: "lamp-glorious-flag-ss",
+            watch: "As the SS lands: the Glorious Flag's line, then the SS's under A; the SS's first under B, and the end at 30 said the full combo.",
+        },
+        Choice {
+            id: "O20",
+            question: "Under lamp then grade, the play's end line and the results' lamp line would both say the full combo: what gives?",
+            a: "The end says only cleared; the full combo waits for the lamp's line as the grade lands (recommended: nothing on the field shows a full combo at the play's end, so the wheel keeps it, and a flag's line is more exact than the end's).",
+            b: "Both, as today's lines would: the end says its full combo line, then cleared, and the lamp's line says it again. (A third answer: the end keeps its line and the results leave the lamp's out where the end said a full combo.)",
+            path: &["choices", "end_full_combo"],
+            value: json!("both"),
+            show: "lamp-full-combo-a",
+            watch: "At 30: cleared alone under A (the full combo a marker); the full combo's line then cleared under B. The lamp's line on the results either way.",
         },
         Choice {
             id: "O16",

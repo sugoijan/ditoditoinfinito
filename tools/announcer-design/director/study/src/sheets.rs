@@ -62,7 +62,11 @@ const BLANK: Situation = Situation {
 
 /// The proposal of round AV5 (section 2.21): when the grade's own line
 /// is said.
-const GRADE_PROPOSED: &str = "Under DDI, on the results as the grade lands, first of the results' lines; then at most one of first clear, new record or near the next letter (O19), then the cheer from SS up, as today. Not on a fail's or a quit's results. A StepMania-family pack without it says the folder today's game says for that grade.";
+const GRADE_PROPOSED: &str = "Under DDI, on the results as the grade lands: after the lamp's line where the play earned a lamp above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then grade), else first (round AV5's order, O21's other answer); then at most one of first clear, new record or near the next letter, then the cheer from SS up, as today. Not on a fail's or a quit's results. A StepMania-family pack without it says the folder today's game says for that grade.";
+
+/// The proposal of round AV6 (the maintainer's, 2026-12-14; section
+/// 2.21): when the lamp's own line is said.
+const LAMP_PROPOSED: &str = "Proposed by the maintainer on 2026-12-14 (nothing adopted): under DDI, on the results as the grade lands, the first of the results' lines, the grade's line right after it (O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the top lamp and the top grade at once, is said by the grade's line alone. Not on a fail's or a quit's results, nor in a battle stage. Under O20's recommendation the play's end said only cleared, so this is the first time the full combo is said; where the end said it (O20: both) it is said a second time, and O20's other answer leaves this line out then.";
 
 const BATTLE_LATE: &str = "At once where nothing speaks; after a combo or end line's voice (no window); over a battle line of lower priority (both play); dropped behind one of equal or higher priority.";
 
@@ -688,6 +692,92 @@ pub fn situations() -> Vec<Situation> {
             show: "reveal-top",
             proposed: false,
         },
+        // ------------------------------------- results, proposed (AV6)
+        Situation {
+            id: "lamp_break_flag",
+            title: "Results: Break Flag (proposed, the lamp)",
+            kind: "lamp",
+            lines: &["evaluation lamp break flag"],
+            when_proposed: Some(LAMP_PROPOSED),
+            saw: "BREAK FLAG has just appeared in gold beside the grade as it landed: exactly one break in the whole play (a Good, a Too late or a Miss, a mine stepped on, a hold or roll let go, or a stray press counted as a Boo); everything else kept the combo. Nothing on the field said so at the play's end.",
+            not_assume: &[
+                "That the combo broke: a hold let go or a Boo counts as the break but leaves the combo running, and the play's end may even have said a full combo for a Boo.",
+                "Which judgment it was, or where.",
+                "The grade: it is said next.",
+            ],
+            show: "lamp-break-flag-b",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "lamp_full_combo",
+            title: "Results: Full Combo (proposed, the lamp)",
+            kind: "lamp",
+            lines: &["evaluation lamp full combo"],
+            when_proposed: Some(LAMP_PROPOSED),
+            saw: "FULL COMBO has just appeared beside the grade: no break, the worst judgment a Great, more than one of them.",
+            not_assume: &[
+                "A high grade: a full combo of Greats may be an A or lower.",
+                "That it was said before: under O20's recommendation the play's end said only cleared.",
+            ],
+            show: "lamp-full-combo-a",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "lamp_great_flag",
+            title: "Results: Great Flag (proposed, the lamp)",
+            kind: "lamp",
+            lines: &["evaluation lamp great flag"],
+            when_proposed: Some(LAMP_PROPOSED),
+            saw: "GREAT FLAG has just appeared beside the grade: no break, exactly one Great, every other tap Glorious or better: one judgment short of a Glorious Full Combo.",
+            not_assume: &[
+                "Where the one Great was.",
+                "That they know the flag's name: say what it means (one away from the next full combo).",
+            ],
+            show: "lamp-full-combo-a",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "lamp_glorious_full_combo",
+            title: "Results: Glorious Full Combo (proposed, the lamp)",
+            kind: "lamp",
+            lines: &["evaluation lamp glorious full combo"],
+            when_proposed: Some(LAMP_PROPOSED),
+            saw: "GLORIOUS FULL COMBO has just appeared beside the grade: no break, the worst judgment a Glorious, more than one of them.",
+            not_assume: &["The grade: SS and SSS both come with it, and it is said next."],
+            show: "lamp-glorious-flag-ss",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "lamp_glorious_flag",
+            title: "Results: Glorious Flag (proposed, the lamp)",
+            kind: "lamp",
+            lines: &["evaluation lamp glorious flag"],
+            when_proposed: Some(LAMP_PROPOSED),
+            saw: "GLORIOUS FLAG has just appeared beside the grade: no break, exactly one Glorious, every other tap Amazing or better: one judgment short of an Amazing Full Combo.",
+            not_assume: &["Where the one Glorious was.", "The grade: it is said next."],
+            show: "lamp-glorious-flag-ss",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "lamp_amazing_full_combo",
+            title: "Results: Amazing Full Combo (proposed, the lamp)",
+            kind: "lamp",
+            lines: &["evaluation lamp amazing full combo"],
+            when_proposed: Some(LAMP_PROPOSED),
+            saw: "AMAZING FULL COMBO has just appeared beside the grade: no break, every tap Amazing or better, but not every one Absolute (that would be Absolute Dito, said by the grade's line alone).",
+            not_assume: &[
+                "That it was perfect: Absolute Dito is the perfect play.",
+                "The grade: it is said next.",
+            ],
+            show: "lamp-skip",
+            proposed: true,
+            ..BLANK
+        },
         // ------------------------------------- results, proposed (AV5)
         Situation {
             id: "grade_d",
@@ -736,7 +826,7 @@ pub fn situations() -> Vec<Situation> {
             when_proposed: Some(GRADE_PROPOSED),
             saw: "An A has just landed: 75 % to under 89 %.",
             not_assume: &[
-                "A full combo: the end line said that, where there was one.",
+                "A full combo: where there was one, the lamp's line said it just before (the end line under round AV5's order).",
                 "That the next letter was near: near the next letter says that.",
             ],
             show: "proposal-near",
@@ -750,7 +840,9 @@ pub fn situations() -> Vec<Situation> {
             lines: &["evaluation grade s"],
             when_proposed: Some(GRADE_PROPOSED),
             saw: "An S has just landed: 89 % to under 95 %.",
-            not_assume: &["A full combo: the end line said that, where there was one."],
+            not_assume: &[
+                "A full combo: where there was one, the lamp's line said it just before (the end line under round AV5's order).",
+            ],
             show: "proposal-near",
             proposed: true,
             ..BLANK
@@ -762,7 +854,9 @@ pub fn situations() -> Vec<Situation> {
             lines: &["evaluation grade ss"],
             when_proposed: Some(GRADE_PROPOSED),
             saw: "An SS has just landed: 95 % to under 99 %. The cheer follows it.",
-            not_assume: &["A full combo: the end line said that, where there was one."],
+            not_assume: &[
+                "A full combo: where there was one, the lamp's line said it just before (the end line under round AV5's order).",
+            ],
             show: "proposal-top",
             proposed: true,
             ..BLANK
@@ -785,12 +879,12 @@ pub fn situations() -> Vec<Situation> {
             kind: "grade",
             lines: &["evaluation grade absolute"],
             when_proposed: Some(GRADE_PROPOSED),
-            saw: "Absolute Dito has just landed: every tap and lift at the best judgment, no mine stepped on, every hold and roll held. The end line said the full combo a few seconds ago. Also an autoplay's or a CPU's (Absolute Bot), in a replay.",
+            saw: "Absolute Dito has just landed: every tap and lift at the best judgment, no mine stepped on, every hold and roll held. It is the top lamp and the top grade at once (ABSOLUTE DITO beside it), and this one line says both: under the maintainer's proposal of 2026-12-14 no lamp line comes before it, and the play's end said only cleared (O20's recommendation). Also an autoplay's or a CPU's (Absolute Bot), in a replay.",
             not_assume: &[
                 "That a person played it: an autoplay's replay gets it too.",
                 "That it is their first: first clear and new record say what is new.",
             ],
-            show: "proposal-top",
+            show: "lamp-absolute",
             proposed: true,
             ..BLANK
         },
@@ -800,7 +894,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "near_next",
             lines: &["evaluation near next"],
             when_proposed: Some(
-                "Under DDI, after the grade's line, where the results' own next-grade hint (`next-hint-v1`) says the next letter was one change away (one more note at a tier or better, one Miss fewer, and so on: the hint's smallest step changes one note). Never with first clear or new record (O19 lets one), never after SSS or Absolute Dito, never on a fail's or a quit's results.",
+                "Under DDI, after the grade's line, where the results' own next-grade hint (`next-hint-v1`) says the next letter was one change away (one more note at a tier or better, one Miss fewer, and so on: the hint's smallest step changes one note). Never with first clear or new record (the results say at most one of the three), never after SSS or Absolute Dito, never on a fail's or a quit's results.",
             ),
             saw: "The grade has just been said, and under it the results show one quiet line: the smallest change that would have given the next letter. Here it was one note.",
             not_assume: &[
@@ -1342,7 +1436,12 @@ fn cut_by(rules: &Rules, kind: &Kind) -> Vec<String> {
     } else if rules.higher_order_cuts.contains(&kind.class) {
         by.push(format!("{} of a higher order", class_words(kind.class)));
     }
-    if kind.sense == Sense::Praise && rules.retort.enabled && rules.retort.cuts {
+    // No retort on the results: a play's mistakes are over there.
+    if kind.sense == Sense::Praise
+        && kind.group != ddi_voice_director::Group::Results
+        && rules.retort.enabled
+        && rules.retort.cuts
+    {
         by.push("the retort, where a mistake lands while it is said".into());
     }
     if kind.has(Tag::Milestone) && rules.choices.battle_cuts_milestones {
@@ -1376,7 +1475,7 @@ pub fn landing_words() -> String {
         .collect::<Vec<_>>();
     let (lo, hi) = (all[0].1, all[all.len() - 1].1);
     format!(
-        "the grade lands {} to {} after the results open, by the grade earned (under DDI: {}), the results opening {} after the last note's end ({} after a fail). Any press lands it at once (a key, a pad's button or a tap only from {} on; a mouse's or a finger's press at any time). Nothing is revealed, and it is told as the results open, after a fail or a quit and on a replay's results; under reduced motion today too, but the maintainer decided on 2026-12-14 (D1, being built) that reduced motion keeps the same waits, its wheel drawn still",
+        "the grade lands {} to {} after the results open, by the grade earned (under DDI: {}), the results opening {} after the last note's end ({} after a fail). Any press lands it at once (a key, a pad's button or a tap only from {} on; a mouse's or a finger's press at any time). Nothing is revealed, and it is told as the results open, after a fail or a quit and on a replay's results. Under reduced motion the grade lands after the same waits, its wheel drawn still (D1, decided by the maintainer on 2026-12-14, built in round RM)",
         seconds(lo),
         seconds(hi),
         list(&by),
@@ -1428,8 +1527,15 @@ fn end_line_before(rules: &Rules, kind: &Kind, results: bool) -> String {
                 "it waits for the end line's voice to end where at most {bound} is left, else is dropped (O17: drop)"
             ),
         };
+        let ends = if c.results_shape == ddi_voice_director::ResultsShape::LampThenGrade
+            && c.end_full_combo == ddi_voice_director::EndFullCombo::LampWaits
+        {
+            "cleared or failed; under DDI's lamp then grade, the full combo's line waits for the lamp's (O20: the lamp waits), and today's game says it before cleared"
+        } else {
+            "cleared, the full combo's line then cleared, or failed"
+        };
         format!(
-            "The play's end line (cleared, the full combo's line then cleared, or failed), begun at the last note: it may still be being said where nothing is revealed (a replay, a fail's results). A press that skips the reveal fades it (D3). Today this line then plays over it; under the draft's director the two never speak at once (D2): {rule}."
+            "The play's end line ({ends}), begun at the last note: it may still be being said where nothing is revealed (a replay, a fail's results). A press that skips the reveal fades it (D3). Today this line then plays over it; under the draft's director the two never speak at once (D2): {rule}."
         )
     } else {
         format!(

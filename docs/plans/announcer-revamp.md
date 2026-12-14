@@ -1420,7 +1420,9 @@ Each with a recommendation and what it costs. None is decided.
 | O16 | A pack lowering a line's class | yes | a pack can make combo broken quiet |
 | O17 | D2's way (round AV5): a results line past the bound (3 s) over the play's end line cuts it, waits, or is dropped | cut | a long end line faded mid-word |
 | O18 | After a skip (D3): the landing's lines all, the first, or none | the first | a record or a full combo unsaid after an impatient press |
-| O19 | Results lines a landing says, the cheer apart (part of 2.21's proposal) | every one until the proposal is taken; two with it | today's order would lose the grade under a cap |
+| O19 | Results lines a landing says, the cheer apart (part of 2.21's proposal) | every one: under the lamp then the grade the results talk at most about 7.5 s after the landing (round AV6); two would keep the lamp's and the grade's | at most four lines after a wheel of up to 5 s |
+| O20 | Under the lamp then the grade (round AV6): the play's end line and the lamp's line would both say a full combo; the end says only cleared and the full combo waits for the lamp's line, both say it, or the results leave the lamp's line out | the lamp waits | a full combo unsaid for 3 to 6 s after the last note |
+| O21 | Under DDI, the results' order (round AV6): the lamp's line then the grade's (the maintainer's proposal), or the grade's first with the full combo left to the end line (round AV5's) | the lamp then the grade | one line more on the results |
 
 ### 2.14 Questions for the maintainer
 
@@ -2258,13 +2260,482 @@ comment general, then silence.
 
 **Show me**: the study's scenario `show-select-comments`.
 
+#### Results: Break Flag (proposed, the lamp)
+
+Line: `evaluation lamp break flag`.
+
+**Said when**: Proposed, not in the game yet: Proposed by the maintainer
+on 2026-12-14 (nothing adopted): under DDI, on the results as the grade
+lands, the first of the results' lines, the grade's line right after it
+(O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the
+top lamp and the top grade at once, is said by the grade's line alone.
+Not on a fail's or a quit's results, nor in a battle stage. Under O20's
+recommendation the play's end said only cleared, so this is the first
+time the full combo is said; where the end said it (O20: both) it is
+said a second time, and O20's other answer leaves this line out then.
+
+**What the player just did or saw**: BREAK FLAG has just appeared in
+gold beside the grade as it landed: exactly one break in the whole play
+(a Good, a Too late or a Miss, a mine stepped on, a hold or roll let go,
+or a stray press counted as a Boo); everything else kept the combo.
+Nothing on the field said so at the play's end.
+
+**It may not assume**:
+
+- That the combo broke: a hold let go or a Boo counts as the break but
+  leaves the combo running, and the play's end may even have said a full
+  combo for a Boo.
+- Which judgment it was, or where.
+- The grade: it is said next.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation lamp break flag: nothing in its
+place; silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Break flag! Just one slip."
+- "A break flag! So close."
+
+**Show me**: the study's scenario `lamp-break-flag-b`.
+
+#### Results: Full Combo (proposed, the lamp)
+
+Line: `evaluation lamp full combo`.
+
+**Said when**: Proposed, not in the game yet: Proposed by the maintainer
+on 2026-12-14 (nothing adopted): under DDI, on the results as the grade
+lands, the first of the results' lines, the grade's line right after it
+(O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the
+top lamp and the top grade at once, is said by the grade's line alone.
+Not on a fail's or a quit's results, nor in a battle stage. Under O20's
+recommendation the play's end said only cleared, so this is the first
+time the full combo is said; where the end said it (O20: both) it is
+said a second time, and O20's other answer leaves this line out then.
+
+**What the player just did or saw**: FULL COMBO has just appeared beside
+the grade: no break, the worst judgment a Great, more than one of them.
+
+**It may not assume**:
+
+- A high grade: a full combo of Greats may be an A or lower.
+- That it was said before: under O20's recommendation the play's end
+  said only cleared.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation lamp full combo: evaluation full
+combo w3, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Full combo!"
+- "A full combo! Nicely kept."
+
+**Show me**: the study's scenario `lamp-full-combo-a`.
+
+#### Results: Great Flag (proposed, the lamp)
+
+Line: `evaluation lamp great flag`.
+
+**Said when**: Proposed, not in the game yet: Proposed by the maintainer
+on 2026-12-14 (nothing adopted): under DDI, on the results as the grade
+lands, the first of the results' lines, the grade's line right after it
+(O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the
+top lamp and the top grade at once, is said by the grade's line alone.
+Not on a fail's or a quit's results, nor in a battle stage. Under O20's
+recommendation the play's end said only cleared, so this is the first
+time the full combo is said; where the end said it (O20: both) it is
+said a second time, and O20's other answer leaves this line out then.
+
+**What the player just did or saw**: GREAT FLAG has just appeared beside
+the grade: no break, exactly one Great, every other tap Glorious or
+better: one judgment short of a Glorious Full Combo.
+
+**It may not assume**:
+
+- Where the one Great was.
+- That they know the flag's name: say what it means (one away from the
+  next full combo).
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation lamp great flag: evaluation lamp full
+combo, then evaluation full combo w3, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Great flag! Just one great."
+- "A great flag!"
+
+**Show me**: the study's scenario `lamp-full-combo-a`.
+
+#### Results: Glorious Full Combo (proposed, the lamp)
+
+Line: `evaluation lamp glorious full combo`.
+
+**Said when**: Proposed, not in the game yet: Proposed by the maintainer
+on 2026-12-14 (nothing adopted): under DDI, on the results as the grade
+lands, the first of the results' lines, the grade's line right after it
+(O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the
+top lamp and the top grade at once, is said by the grade's line alone.
+Not on a fail's or a quit's results, nor in a battle stage. Under O20's
+recommendation the play's end said only cleared, so this is the first
+time the full combo is said; where the end said it (O20: both) it is
+said a second time, and O20's other answer leaves this line out then.
+
+**What the player just did or saw**: GLORIOUS FULL COMBO has just
+appeared beside the grade: no break, the worst judgment a Glorious, more
+than one of them.
+
+**It may not assume**: The grade: SS and SSS both come with it, and it
+is said next.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation lamp glorious full combo: evaluation
+full combo w2, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "A glorious full combo!"
+- "Glorious full combo! Beautiful."
+
+**Show me**: the study's scenario `lamp-glorious-flag-ss`.
+
+#### Results: Glorious Flag (proposed, the lamp)
+
+Line: `evaluation lamp glorious flag`.
+
+**Said when**: Proposed, not in the game yet: Proposed by the maintainer
+on 2026-12-14 (nothing adopted): under DDI, on the results as the grade
+lands, the first of the results' lines, the grade's line right after it
+(O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the
+top lamp and the top grade at once, is said by the grade's line alone.
+Not on a fail's or a quit's results, nor in a battle stage. Under O20's
+recommendation the play's end said only cleared, so this is the first
+time the full combo is said; where the end said it (O20: both) it is
+said a second time, and O20's other answer leaves this line out then.
+
+**What the player just did or saw**: GLORIOUS FLAG has just appeared
+beside the grade: no break, exactly one Glorious, every other tap
+Amazing or better: one judgment short of an Amazing Full Combo.
+
+**It may not assume**:
+
+- Where the one Glorious was.
+- The grade: it is said next.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation lamp glorious flag: evaluation lamp
+glorious full combo, then evaluation full combo w2, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Glorious flag! Just one short."
+- "A glorious flag!"
+
+**Show me**: the study's scenario `lamp-glorious-flag-ss`.
+
+#### Results: Amazing Full Combo (proposed, the lamp)
+
+Line: `evaluation lamp amazing full combo`.
+
+**Said when**: Proposed, not in the game yet: Proposed by the maintainer
+on 2026-12-14 (nothing adopted): under DDI, on the results as the grade
+lands, the first of the results' lines, the grade's line right after it
+(O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the
+top lamp and the top grade at once, is said by the grade's line alone.
+Not on a fail's or a quit's results, nor in a battle stage. Under O20's
+recommendation the play's end said only cleared, so this is the first
+time the full combo is said; where the end said it (O20: both) it is
+said a second time, and O20's other answer leaves this line out then.
+
+**What the player just did or saw**: AMAZING FULL COMBO has just
+appeared beside the grade: no break, every tap Amazing or better, but
+not every one Absolute (that would be Absolute Dito, said by the grade's
+line alone).
+
+**It may not assume**:
+
+- That it was perfect: Absolute Dito is the perfect play.
+- The grade: it is said next.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation lamp amazing full combo: evaluation
+full combo w1, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "An amazing full combo!"
+- "Amazing full combo! Every step!"
+
+**Show me**: the study's scenario `lamp-skip`.
+
 #### Results: a D (proposed)
 
 Line: `evaluation grade d`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2286,9 +2757,9 @@ under 42 %. The wheel came to rest on the lowest letter.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2301,13 +2772,14 @@ under 42 %. The wheel came to rest on the lowest letter.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2334,8 +2806,10 @@ under 42 %. The wheel came to rest on the lowest letter.
 Line: `evaluation grade c`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2355,9 +2829,9 @@ new record says that.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2370,13 +2844,14 @@ new record says that.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2403,8 +2878,10 @@ new record says that.
 Line: `evaluation grade b`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2424,9 +2901,9 @@ new record says that.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2439,13 +2916,14 @@ new record says that.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2472,8 +2950,10 @@ new record says that.
 Line: `evaluation grade a`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2483,7 +2963,8 @@ that grade.
 
 **It may not assume**:
 
-- A full combo: the end line said that, where there was one.
+- A full combo: where there was one, the lamp's line said it just before
+  (the end line under round AV5's order).
 - That the next letter was near: near the next letter says that.
 
 **How late it can be heard**:
@@ -2495,9 +2976,9 @@ that grade.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2510,13 +2991,14 @@ that grade.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2543,8 +3025,10 @@ that grade.
 Line: `evaluation grade s`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2552,8 +3036,8 @@ that grade.
 **What the player just did or saw**: An S has just landed: 89 % to under
 95 %.
 
-**It may not assume**: A full combo: the end line said that, where there
-was one.
+**It may not assume**: A full combo: where there was one, the lamp's
+line said it just before (the end line under round AV5's order).
 
 **How late it can be heard**:
 
@@ -2564,9 +3048,9 @@ was one.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2579,13 +3063,14 @@ was one.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2612,8 +3097,10 @@ was one.
 Line: `evaluation grade ss`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2621,8 +3108,8 @@ that grade.
 **What the player just did or saw**: An SS has just landed: 95 % to
 under 99 %. The cheer follows it.
 
-**It may not assume**: A full combo: the end line said that, where there
-was one.
+**It may not assume**: A full combo: where there was one, the lamp's
+line said it just before (the end line under round AV5's order).
 
 **How late it can be heard**:
 
@@ -2633,9 +3120,9 @@ was one.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2648,13 +3135,14 @@ was one.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2682,8 +3170,10 @@ silence.
 Line: `evaluation grade sss`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
@@ -2703,9 +3193,9 @@ line.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2718,13 +3208,14 @@ line.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2752,16 +3243,21 @@ silence.
 Line: `evaluation grade absolute`.
 
 **Said when**: Proposed, not in the game yet: Under DDI, on the results
-as the grade lands, first of the results' lines; then at most one of
-first clear, new record or near the next letter (O19), then the cheer
+as the grade lands: after the lamp's line where the play earned a lamp
+above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then
+grade), else first (round AV5's order, O21's other answer); then at most
+one of first clear, new record or near the next letter, then the cheer
 from SS up, as today. Not on a fail's or a quit's results. A
 StepMania-family pack without it says the folder today's game says for
 that grade.
 
 **What the player just did or saw**: Absolute Dito has just landed:
 every tap and lift at the best judgment, no mine stepped on, every hold
-and roll held. The end line said the full combo a few seconds ago. Also
-an autoplay's or a CPU's (Absolute Bot), in a replay.
+and roll held. It is the top lamp and the top grade at once (ABSOLUTE
+DITO beside it), and this one line says both: under the maintainer's
+proposal of 2026-12-14 no lamp line comes before it, and the play's end
+said only cleared (O20's recommendation). Also an autoplay's or a CPU's
+(Absolute Bot), in a replay.
 
 **It may not assume**:
 
@@ -2777,9 +3273,9 @@ an autoplay's or a CPU's (Absolute Bot), in a replay.
   Any press lands it at once (a key, a pad's button or a tap only from
   0.6 s on; a mouse's or a finger's press at any time). Nothing is
   revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results; under reduced motion today too, but the
-  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
-  keeps the same waits, its wheel drawn still.
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2792,13 +3288,14 @@ an autoplay's or a CPU's (Absolute Bot), in a replay.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
@@ -2819,7 +3316,7 @@ then evaluation aaaa, then silence.
 - "Flawless! Every single step, perfect!"
 - "Not one step out of place. I have no words. Only beeps."
 
-**Show me**: the study's scenario `proposal-top`.
+**Show me**: the study's scenario `lamp-absolute`.
 
 #### Results: near the next letter (proposed)
 
@@ -2829,8 +3326,9 @@ Line: `evaluation near next`.
 grade's line, where the results' own next-grade hint (`next-hint-v1`)
 says the next letter was one change away (one more note at a tier or
 better, one Miss fewer, and so on: the hint's smallest step changes one
-note). Never with first clear or new record (O19 lets one), never after
-SSS or Absolute Dito, never on a fail's or a quit's results.
+note). Never with first clear or new record (the results say at most one
+of the three), never after SSS or Absolute Dito, never on a fail's or a
+quit's results.
 
 **What the player just did or saw**: The grade has just been said, and
 under it the results show one quiet line: the smallest change that would
@@ -2850,9 +3348,9 @@ have given the next letter. Here it was one note.
   lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
   mouse's or a finger's press at any time). Nothing is revealed, and it
   is told as the results open, after a fail or a quit and on a replay's
-  results; under reduced motion today too, but the maintainer decided on
-  2026-12-14 (D1, being built) that reduced motion keeps the same waits,
-  its wheel drawn still.
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
 - Under the draft's director: at once where the voice is free; behind
   opening lines, urgent lines, outcome lines, and event lines it waits
   for that line's voice to end, as long as it takes.
@@ -2865,22 +3363,21 @@ have given the next letter. Here it was one note.
 - The end of one of the opening lines, urgent lines, outcome lines, and
   event lines it waited behind.
 - One of the remarks cut short by it.
-- The play's end line (cleared, the full combo's line then cleared, or
-  failed), begun at the last note: it may still be being said where
-  nothing is revealed (a replay, a fail's results). A press that skips
-  the reveal fades it (D3). Today this line then plays over it; under
-  the draft's director the two never speak at once (D2): it waits for
-  the end line's voice to end where at most 3 s is left, else cuts it
-  (O17: cut).
+- The play's end line (cleared or failed; under DDI's lamp then grade,
+  the full combo's line waits for the lamp's (O20: the lamp waits), and
+  today's game says it before cleared), begun at the last note: it may
+  still be being said where nothing is revealed (a replay, a fail's
+  results). A press that skips the reveal fades it (D3). Today this line
+  then plays over it; under the draft's director the two never speak at
+  once (D2): it waits for the end line's voice to end where at most 3 s
+  is left, else cuts it (O17: cut).
 
 **What it cuts, and what cuts it**:
 
 - It cuts remarks being said (a 60 ms straight fade, the new line
   starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
 
 **Where**: Told in the results.
 
@@ -3129,7 +3626,7 @@ Proposed under DDI:
 | Near the next letter | `evaluation near next` | after the grade, where `next-hint-v1`'s smallest step changes one note; never after SSS or Absolute Dito | none: silence |
 | First clear | `evaluation first clear` (ours) | after the grade, first of the three | none |
 | New record | `evaluation new record` | after the grade, where no first clear | none |
-| Full combo | none on the results | the end line said it (`gameplay full combo w1` …), never late in a play of one's own; a stage's results say no such line today either | as today |
+| Full combo | none on the results (round AV6 proposes the lamp's line here, below) | the end line said it (`gameplay full combo w1` …), never late in a play of one's own; a stage's results say no such line today either | as today |
 | A fail's results | `evaluation e`, as today | as they open, after `gameplay failed` (D2) | `evaluation f` |
 | A quit's results | `evaluation quit`, as today | as they open | none |
 | A stage's, the match's | the battle's lines, as today (no grade line) | once the grade landed and the room confirmed | as today |
@@ -3156,7 +3653,7 @@ new line falls back to the folder today's game says (draft fallbacks in
 provisional texts are in 2.19, made by the voice tool offline and
 pronounced without a dictionary entry; the top grade's texts avoid the
 game's name, which Kokoro's dictionary lacks: saying "Absolute Dito"
-needs the maintainer's pronunciation in `pack.toml`'s `[kokoro.words]`.
+needs the maintainer's pronunciation in `pack.toml`'s `[kokoro.words]`. Round AV6 made candidates for him to choose from (below).
 
 Scenarios: `proposal-top` (SSS: the grade, the record, the cheer; the
 full combo left to the end line), `proposal-near` (an A, then near the
@@ -3180,3 +3677,193 @@ line alone). Each sets O19 to two for itself; O19's default stays today's
   end line said.
 
 New open choices: O17, O18 and O19 (2.13).
+
+#### The lamp's line, then the grade's (round AV6, a proposal)
+
+The maintainer, 2026-12-14: "Are you sure it can't say Dito? We have
+lines that say it and it sounds fine. What if we had a line for the
+"flag" (I forgot what we call it) like "full combo" or "break flag" etc,
+followed by the grade line?"
+
+He proposed it; nothing is adopted. The study builds it as the default
+of a new open choice, O21, with round AV5's order kept beside it.
+
+**Saying the game's name.** No bundled English line says "Dito": the
+English pack says "DDI" (`select music intro`'s "Welcome to DDI!" and
+"This is DDI. Pick a song!"), which the voice tool's dictionary (misaki, the British
+lexicon of `bm_george`) reads as three letters, `dˌiːdˌiːˈI`
+("dee-dee-EYE"). The Japanese pack says ディトイン. "Dito" and
+"Infinito" are not in the dictionary (misaki 0.9.4 marks them unknown),
+and the tool stops on a word it cannot read rather than guess
+(`kokoro.py`'s `phonemes`), which is why 2.21 kept them out of the
+provisional texts. The voice can say them once they are spelled. `pack.toml`'s `[kokoro.words]` gives a word a
+pronunciation of its own, and is empty. Candidates for him to listen to
+and choose from, made offline with the pack's voice, settings and
+stadium effect under `target/announcer-director/kokoro-dito/` (never
+bundled, no `[kokoro.words]` entry committed; its `CANDIDATES.txt` lists
+every file, its text and phonemes and how to play them):
+
+| Placeholder | Spelling (misaki) | Sounds like |
+| --- | --- | --- |
+| Dito1 | `dˈiːtQ` | DEE-toh |
+| Dito2 | `dˈiːtɔ` | DEE-taw, as in Italian |
+| Dito3 | `dˈɪtQ` | DIT-oh, as "ditto" |
+| Dito4 | `dˈItQ` | DYE-toh |
+| InfinitoA | `ˌɪnfɪnˈiːtQ` | in-fin-EE-toh |
+| InfinitoB | `ˌinfinˈiːtɔ` | een-feen-EE-taw |
+
+Each Dito is said alone, as "Absolute Dito" and in "Welcome to Dito Dito
+Infinito" with InfinitoA; Dito1 and Dito2 with InfinitoB too: 14 files.
+His choice would become one `[kokoro.words]` entry; until then every
+provisional text still avoids the name.
+
+**DDI's lamps** (`ddi_engine::rules::ddi::Lamp::of`). A break is a Good,
+a Too late or a Miss, a mine or a shock stepped on, a hold or roll let
+go, or a Boo; a let-go hold and a Boo leave the combo running but count
+as breaks. The results show the lamp's words beside the grade as it
+lands (`Lamp::label`), nothing for a plain clear, a fail or a quit.
+
+| Lamp | Earned by | The results show | Its line (proposed) | Today's full combo line at the play's end |
+| --- | --- | --- | --- | --- |
+| Failed | the play failed | nothing | none (`evaluation e`, the grade's) | none |
+| Clear | no taps, or two breaks or more | nothing | none: the end said "cleared" and the grade says how it went | none |
+| Break Flag | exactly one break | BREAK FLAG | `evaluation lamp break flag` | none (but see Boos below) |
+| Full Combo | no break, more than one Great | FULL COMBO | `evaluation lamp full combo` | `gameplay full combo w3` |
+| Great Flag | no break, exactly one Great, the rest Glorious or better | GREAT FLAG | `evaluation lamp great flag` | `w3` |
+| Glorious Full Combo | no break, no Great, more than one Glorious | GLORIOUS FULL COMBO | `evaluation lamp glorious full combo` | `w2` |
+| Glorious Flag | no break, no Great, exactly one Glorious | GLORIOUS FLAG | `evaluation lamp glorious flag` | `w2` |
+| Amazing Full Combo | no break, every tap Amazing or better, not all Absolute | AMAZING FULL COMBO | `evaluation lamp amazing full combo` | `w1` |
+| Absolute Dito | every tap Absolute, no shock, nothing let go, no Boo | ABSOLUTE DITO | none of its own: `evaluation grade absolute` says the lamp and the grade at once, one line | `w1` |
+
+Each lamp line falls back, for a StepMania-family pack, to the line
+today's results say for that play (draft fallbacks in `rules.rs`): Full
+Combo to `evaluation full combo w3`; Great Flag to `evaluation lamp full
+combo`, then `w3`; Glorious Full Combo to `w2`; Glorious Flag to
+`evaluation lamp glorious full combo`, then `w2`; Amazing Full Combo to
+`w1`; Break Flag to nothing (StepMania has no such moment). StepMania's
+own chains add nothing here: `evaluation full combo w1` to `w4` each fall
+back to nothing, and the play's `gameplay full combo w1` to `w3` fall
+back to `gameplay full combo` (`Line::chain`).
+
+A quirk found on the way, the game's, unchanged: the play's end decides
+its full combo line by StepMania's rule, which counts no Boo
+(`FullCombo::evaluate`), while the lamp counts Boos as breaks. A play
+with one Boo and nothing else hears a full combo line at its end and
+gets BREAK FLAG; with two Boos, a full combo line and a plain clear.
+Under O20's recommendation the end no longer says it, so the question
+goes away for DDI's plays.
+
+**Under the other rulesets** nothing changes: StepMania's one results
+line by its precedence (first clear, a new record after an earlier play,
+`evaluation full combo w1` to `w4` for the full combo's kind, the grade,
+a first play's record), then the cheer. That full combo line is their
+nearest thing to a lamp line, and said only where nothing ranks before
+it. DDR A's LIFE4 clear and single digit perfects and FFR's flags have
+no line of their own (not checked further this round).
+
+**What the play shows at its end.** Nothing marks a full combo on the
+field: the HUD's combo number changes only by hundreds, and no
+full-combo effect is drawn (`crates/render`, `crates/shell`). The end's
+full combo line is therefore the only place the full combo is told
+before the results, and the lamp's words appear only as the grade lands.
+Saying it at the end spoils the lamp the wheel is about to show.
+
+**The end line against the lamp's line (O20, open).** Under the lamp
+then the grade, a full combo would be said twice, once at the last note
+and again as the grade lands (today's game already does this where a
+pack has both, in its bundled voice: "Perfection! Every single step!" at
+the end, "A perfect full combo! Incredible!" on the results when no
+first clear or record outranks it).
+
+- **The lamp waits** (recommended, `choices.end_full_combo: lamp_waits`):
+  the end says only "cleared" (or "failed"); the full combo's line waits
+  for the results' lamp line. The wheel stays a reveal, the flag is told
+  exactly (a Great Flag is more than "a full combo of Greats"), and the
+  Boo quirk above goes. Cost: nothing is said of the full combo for 3 to
+  6 s after the last note (the results open 1 s after it, the grade lands
+  2.16 s to 5 s later); a replay's and a fail's results reveal nothing,
+  so there it is at once.
+- **Both** (`both`): the end keeps its line, then cleared; the lamp's
+  line says it again. Cost: said twice, the second time 3 to 6 s
+  later.
+- **The results leave it** (`results_leave`): the end keeps its line;
+  the results leave out the lamp's line where the end said a full combo
+  (a Break Flag's line kept, the end having said none). Cost: the flags'
+  exact words are lost, and the wheel reveals what was already said.
+
+In the study the end's full combo becomes a marker (`full_combo_waits`)
+under the first, and the results' lamp a marker (`lamp_told`) under the
+third, each explained in the trace's words.
+
+**Order and count after the wheel (O21, open).** As the grade lands:
+the lamp's line (where above Clear), the grade's line, at most one of
+first clear, new record or near the next letter (in that order of
+worth), then the cheer from SS up. Never anything after a fail's `e`.
+At most four lines.
+
+Timed in the study with the built-in English voice and the provisional
+lines (2.19), the takes the page chose, from the grade's landing to the
+last sound's end; "longest" with every line's longest take:
+
+| Case | Lines | Grade lands after opening | Talking after the landing | Longest takes |
+| --- | --- | --- | --- | --- |
+| Low: a plain Clear, a C, a first clear (`lamp-clear-c`) | grade, first clear | 2.39 s | 3.9 s | 5.2 s |
+| Middle: a Full Combo, an A, the S near (`lamp-full-combo-a`) | lamp, grade, near next | 3.11 s | 5.0 s | 7.3 s |
+| Top: a Glorious Flag, an SS, a record (`lamp-glorious-flag-ss`) | lamp, grade, record, cheer | 4.25 s | 6.0 s | 7.5 s |
+| Top: Absolute Dito, a record (`lamp-absolute`) | grade, record, cheer | 5.00 s | 5.0 s | 7.2 s |
+
+So the results talk for up to about 10 s from opening (5 s of wheel and
+up to 5 to 7.5 s of lines). What gives way where it is long, O19
+revisited: with a cap of two (`results_at_most: 2`, the cheer apart) the
+lamp's and the grade's lines stay and the third (first clear, record or
+near) gives way, the top case's talk falling to about 4 s (6.2 s with the
+longest takes). The recommendation stays no cap: the results screen does
+not move on by itself, and a press skips it all (O18).
+
+**After a skip (O18).** Under "first", the one line said after a press
+that skipped the wheel is the lamp's where the play earned one above
+Clear, else the grade's (`lamp-skip`: an Amazing Full Combo with SSS,
+the lamp's line alone).
+
+**The lines.** Their sheets are in 2.19 and their provisional texts in
+`pack.toml`'s `[[provisional]]`, made by the voice tool under
+`target/announcer-director/kokoro/` only, short and pronounced without
+any dictionary entry (none says "Dito"):
+
+| Line | Provisional texts |
+| --- | --- |
+| `evaluation lamp break flag` | "Break flag! Just one slip." / "A break flag! So close." |
+| `evaluation lamp full combo` | "Full combo!" / "A full combo! Nicely kept." |
+| `evaluation lamp great flag` | "Great flag! Just one great." / "A great flag!" |
+| `evaluation lamp glorious full combo` | "A glorious full combo!" / "Glorious full combo! Beautiful." |
+| `evaluation lamp glorious flag` | "Glorious flag! Just one short." / "A glorious flag!" |
+| `evaluation lamp amazing full combo` | "An amazing full combo!" / "Amazing full combo! Every step!" |
+
+The grade lines' sheets now say the full combo was told by the lamp's
+line just before (or the end line under AV5's order); Absolute Dito's
+says it is one line for the top lamp and the top grade. No existing
+provisional text changed.
+
+**In the study.** The core (`crates/voice-director/`): the kinds `lamp`
+(Outcome, praise, `Tag::Lamp`), `full_combo_waits` and `lamp_told`
+(markers, never said), the lamp lines' fallbacks, and two choices the
+caller reads, `choices.results_shape` (`lamp_then_grade` or
+`grade_first`) and `choices.end_full_combo` (`lamp_waits`, `both`,
+`results_leave`). A results opening may now give what the play came to,
+`facts` (`lamp`, `first_clear`, `new_record`, `near_next`), in place of
+its lines, and the study raises the lines from them under those two
+choices; AV5's scenarios keep their lines written out and are now
+titled "Round AV5's order". The Rules tab says both in sentences and has
+their cards (O21's Show me: `lamp-glorious-flag-ss`; O20's:
+`lamp-full-combo-a`).
+
+| Scenario | Shows | Under the recommendations |
+| --- | --- | --- |
+| `lamp-break-flag-b` | one break, a B, a record | cleared at the end; the Break Flag's line, the B's, the record |
+| `lamp-full-combo-a` (O20's card) | a full combo of Greats, an A, the S near | cleared alone at the end; the Full Combo's line, the A's, near next |
+| `lamp-glorious-flag-ss` (O21's card) | one Glorious, an SS, a record | the Glorious Flag's line, the SS's, the record, the cheer |
+| `lamp-absolute` | every tap Absolute, a record | one line for the lamp and the grade, the record, the cheer |
+| `lamp-clear-c` | two breaks or more, a C, a first clear | no lamp line; the C's, the first clear |
+| `lamp-skip` | an Amazing Full Combo, SSS, a skip at 0.7 s | the lamp's line alone (O18) |
+
+New open choices: O20 and O21 (2.13).

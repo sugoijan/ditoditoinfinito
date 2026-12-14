@@ -1,0 +1,57 @@
+{
+  "id": "lamp-skip",
+  "title": "Lamp then grade: a skip, then the lamp's line",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's proposal of 2026-12-14 (nothing adopted): under DDI the results say the lamp's line as the grade lands, then the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up (O21: lamp then grade). The lines are raised from what the play came to; switch O21 and O20 in the Rules tab to compare. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. An Amazing Full Combo with SSS; the player presses 0.7 s into the results, mid-climb (D3). Under O18's recommendation only the landing's first line is said: here the lamp's, so the SSS, the new record and the cheer are dropped.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SSS",
+      "facts": {
+        "lamp": "amazing_full_combo",
+        "new_record": true
+      },
+      "skip": {
+        "at": 0.7
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation lamp amazing full combo",
+      "takes": [
+        {
+          "length": 2.325,
+          "voiced": 1.65
+        },
+        {
+          "length": 3.056,
+          "voiced": 2.28
+        }
+      ]
+    }
+  ]
+}

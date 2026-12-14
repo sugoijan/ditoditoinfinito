@@ -1,0 +1,54 @@
+{
+  "id": "lamp-glorious-flag-ss",
+  "title": "Lamp then grade: a Glorious Flag with an SS",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's proposal of 2026-12-14 (nothing adopted): under DDI the results say the lamp's line as the grade lands, then the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up (O21: lamp then grade). The lines are raised from what the play came to; switch O21 and O20 in the Rules tab to compare. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. One Glorious, every other tap Amazing. As the SS lands (4.25 s into the results), the Glorious Flag's line, the SS's, the new record, then the cheer. Under round AV5's order (O21) the SS's line comes first and the end said the full combo.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w2"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SS",
+      "facts": {
+        "lamp": "glorious_flag",
+        "new_record": true
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation lamp glorious flag",
+      "takes": [
+        {
+          "length": 2.9,
+          "voiced": 2.17
+        },
+        {
+          "length": 2.011,
+          "voiced": 1.24
+        }
+      ]
+    }
+  ]
+}

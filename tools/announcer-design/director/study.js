@@ -247,7 +247,7 @@ function happeningLabel(h) {
     case "play_end": return `end: ${h.outcome}`;
     case "battle": return h.event + (h.until != null ? ` (until ${h.until})` : "");
     case "results": return h.kind;
-    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.covered != null ? `, Settings opened over them ${h.covered} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
+    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.covered != null ? `, Settings opened over them ${h.covered} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.facts ? `; the play came to ${h.facts.lamp.replace(/_/g, " ")}${h.facts.first_clear ? ", a first clear" : ""}${h.facts.new_record ? ", a new record" : ""}${h.facts.near_next ? ", the next letter near" : ""} (its lines raised by O21 and O20)` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
     case "select": return h.which;
     default: return h.what.replace(/_/g, " ");
   }
@@ -764,6 +764,8 @@ function renderRules() {
   ${ruleRow(["choices", "end_line_bound"], "The bound: the most it waits", "num", { o: "O17", step: 0.25, unit: "s" })}
   ${ruleRow(["choices", "after_skip"], "After a press skips the reveal (D3), the landing's lines", "select", { o: "O18", options: ["all", "first", "nothing"] })}
   ${ruleRow(["choices", "results_at_most"], "Results lines a landing says, the cheer apart (proposed)", "optnum", { o: "O19", step: 1 })}
+  ${ruleRow(["choices", "results_shape"], "Under DDI, the results' order (from a play's facts): lamp then grade (his proposal) or grade first (round AV5)", "select", { o: "O21", options: ["lamp_then_grade", "grade_first"] })}
+  ${ruleRow(["choices", "end_full_combo"], "Under lamp then grade, the end's full combo: the lamp waits, both, or the results leave it", "select", { o: "O20", options: ["lamp_waits", "both", "results_leave"] })}
   <p class="small muted">Not switches here: O1 is the table itself (edit it above); O2 (chains or a shipped script) and O14 (when hot and good move to the evaluation) are the lines' layer; O6 to O12 are about how moments are made (song select's, trouble spots', the next letter's, a replay's, the comeback): the scenarios script those moments, so the director has nothing to switch.</p>
   </div>
   </div>
@@ -1134,6 +1136,9 @@ const TEMPLATES = {
   results_open: { grade: "S", says: [{ kind: "grade", line: "evaluation a" }] },
   // Optional on a results opening: "skip": { "at": 2, "by": "key" }, "covered": 3,
   // "reveal": "wheel" | "reduced_motion" | "none".
+  // Or, under DDI, what the play came to, its lines raised by O21 and O20
+  // (round AV6) in place of "says": "facts": { "lamp": "break_flag",
+  // "first_clear": false, "new_record": true, "near_next": false }.
 };
 
 function renderHappenings() {

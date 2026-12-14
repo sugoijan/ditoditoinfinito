@@ -197,8 +197,8 @@ pub enum How {
     #[default]
     Wheel,
     /// Under reduced motion: the same waits as the wheel's, its wheel
-    /// drawn still or nearly (D1, decided 2026-12-14, being built in
-    /// round RM; until then the game shows everything at once).
+    /// drawn still (D1, decided 2026-12-14, built in round RM:
+    /// `Schedule::still_at`).
     ReducedMotion,
     /// Results that reveal nothing: a replay, a calibration test, a scene.
     None,

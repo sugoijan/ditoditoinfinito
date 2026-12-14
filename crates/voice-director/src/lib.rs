@@ -21,8 +21,8 @@ mod words;
 
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    Action, AfterSkip, ByClass, Choices, Class, Cut, EndLine, Group, Kind, Origin, PlaceRule,
-    Retort, Rules, Sense, Shape, Tag, draft_fallbacks,
+    Action, AfterSkip, ByClass, Choices, Class, Cut, EndFullCombo, EndLine, Group, Kind, Origin,
+    PlaceRule, ResultsShape, Retort, Rules, Sense, Shape, Tag, draft_fallbacks,
 };
 pub use run::run;
 

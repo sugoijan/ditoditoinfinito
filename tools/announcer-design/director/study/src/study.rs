@@ -5,7 +5,7 @@
 //! later steps of the build order).
 
 use crate::reveal::{How, Shown, Skip};
-use ddi_voice_director::{Class, Moment, Pack, PackLine, Place};
+use ddi_voice_director::{Class, EndFullCombo, Moment, Pack, PackLine, Place, ResultsShape, Rules};
 use serde::{Deserialize, Serialize};
 
 /// A scenario: what happens, when, and where.
@@ -133,6 +133,12 @@ pub enum Happening {
         /// The results' lines raised as the grade lands, in order.
         #[serde(default)]
         says: Vec<Say>,
+        /// What the play came to under DDI (round AV6): where given, the
+        /// lines are raised from it by the rules' O21 (the results' order)
+        /// and O20 (the end's full combo against the lamp), and `says` is
+        /// left empty.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        facts: Option<Facts>,
         /// A room's stage's battle line: raised as the grade lands, or
         /// once the room confirms the stage where that is later.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -186,6 +192,127 @@ pub enum Happening {
     /// Song select: its intro shown, or a chart started with a comment
     /// (comment_new, comment_chasing...).
     Select { at: f64, which: String },
+}
+
+/// What a DDI play came to, for the results' lines to be raised from
+/// (round AV6). The grade is the opening's own.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Facts {
+    /// The play's lamp (`ddi::Lamp`): failed, clear, break_flag,
+    /// full_combo, great_flag, glorious_full_combo, glorious_flag,
+    /// amazing_full_combo, absolute_dito.
+    pub lamp: String,
+    /// The chart's first clear under these rules.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first_clear: bool,
+    /// A new best after an earlier play.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_record: bool,
+    /// The next letter one change away (`next-hint-v1`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub near_next: bool,
+}
+
+/// The lamp's own line, where the lamp has one: Failed and Clear none
+/// (the end line said them), Absolute Dito none (the grade's line says
+/// it, one line for the top lamp and the top grade).
+pub fn lamp_line(lamp: &str) -> Option<String> {
+    let words = match lamp {
+        "break_flag" => "break flag",
+        "full_combo" => "full combo",
+        "great_flag" => "great flag",
+        "glorious_full_combo" => "glorious full combo",
+        "glorious_flag" => "glorious flag",
+        "amazing_full_combo" => "amazing full combo",
+        _ => return None,
+    };
+    Some(format!("evaluation lamp {words}"))
+}
+
+/// Whether a lamp is a full combo (Absolute Dito too): the play's end
+/// says a full combo's line for it today.
+pub fn lamp_is_full_combo(lamp: &str) -> bool {
+    matches!(
+        lamp,
+        "full_combo"
+            | "great_flag"
+            | "glorious_full_combo"
+            | "glorious_flag"
+            | "amazing_full_combo"
+            | "absolute_dito"
+    )
+}
+
+/// The grade's line by DDI's own letters (round AV5), `evaluation e`
+/// after a fail.
+pub fn grade_line(grade: Option<&str>, lamp: &str) -> Option<String> {
+    if lamp == "failed" {
+        return Some("evaluation e".into());
+    }
+    let g = grade?;
+    Some(if g == "Absolute Dito" {
+        "evaluation grade absolute".into()
+    } else {
+        format!("evaluation grade {}", g.to_lowercase())
+    })
+}
+
+/// The results' lines a landing raises from a play's facts, in order,
+/// under O21 and O20; `end_full_combo`: whether the play's end raised a
+/// full combo's line.
+pub fn says_of(
+    facts: &Facts,
+    grade: Option<&str>,
+    rules: &Rules,
+    end_full_combo: bool,
+) -> Vec<Say> {
+    let say = |kind: &str, line: Option<String>| Say {
+        kind: kind.into(),
+        line,
+    };
+    let c = &rules.choices;
+    let mut out = Vec::new();
+    if c.results_shape == ResultsShape::LampThenGrade
+        && let Some(l) = lamp_line(&facts.lamp)
+    {
+        if c.end_full_combo == EndFullCombo::ResultsLeave && end_full_combo {
+            out.push(say("lamp_told", None));
+        } else {
+            out.push(say("lamp", Some(l)));
+        }
+    }
+    if let Some(l) = grade_line(grade, &facts.lamp) {
+        out.push(say("grade", Some(l)));
+    }
+    if facts.lamp == "failed" {
+        return out;
+    }
+    // At most one of today's lines, the first that applies.
+    if facts.first_clear {
+        out.push(say("first_clear", None));
+    } else if facts.new_record {
+        out.push(say("new_record", None));
+    } else if facts.near_next {
+        out.push(say("near_next", None));
+    }
+    // The cheer from SS up (today's: aa or better).
+    if matches!(grade, Some("SS" | "SSS" | "Absolute Dito")) {
+        out.push(say("cheer", None));
+    }
+    out
+}
+
+/// Whether the scenario's end full combo waits for the lamp (O20's
+/// lamp_waits under O21's lamp_then_grade, its results told from facts):
+/// the lamp says what the play came to, whatever it is (a play with Boos
+/// keeps the full combo at its end today but not its lamp).
+fn end_waits(s: &Scenario, rules: &Rules) -> bool {
+    let c = &rules.choices;
+    c.results_shape == ResultsShape::LampThenGrade
+        && c.end_full_combo == EndFullCombo::LampWaits
+        && s.happenings
+            .iter()
+            .any(|h| matches!(h, Happening::ResultsOpen { facts: Some(_), .. }))
 }
 
 /// A results line raised as the grade lands.
@@ -274,9 +401,12 @@ pub fn revealed(h: &Happening) -> Option<Shown> {
     ))
 }
 
-/// The moments a scenario's happenings raise, in order.
-pub fn moments(s: &Scenario) -> Vec<Moment> {
+/// The moments a scenario's happenings raise, in order, under `rules`
+/// (which read only O20 and O21 here, for results told from facts).
+pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
     let mut out = Vec::new();
+    let waits = end_waits(s, rules);
+    let mut end_full_combo = false;
     for (i, h) in s.happenings.iter().enumerate() {
         match h {
             Happening::Hit { at, combo } => {
@@ -333,10 +463,17 @@ pub fn moments(s: &Scenario) -> Vec<Moment> {
                 out.push(moment(*at, kind, i));
             }
             Happening::Opening { at, which } => out.push(moment(*at, which, i)),
-            Happening::PlayEnd { at, outcome, line } => out.push(Moment {
-                line: line.clone(),
-                ..moment(*at, outcome, i)
-            }),
+            Happening::PlayEnd { at, outcome, line } => {
+                if outcome == "full_combo" && waits {
+                    out.push(moment(*at, "full_combo_waits", i));
+                    continue;
+                }
+                end_full_combo |= outcome == "full_combo";
+                out.push(Moment {
+                    line: line.clone(),
+                    ..moment(*at, outcome, i)
+                })
+            }
             Happening::Battle {
                 at,
                 event,
@@ -353,8 +490,21 @@ pub fn moments(s: &Scenario) -> Vec<Moment> {
             }),
             Happening::Select { at, which } => out.push(moment(*at, which, i)),
             Happening::ResultsOpen {
-                says, stage, place, ..
+                says,
+                stage,
+                place,
+                facts,
+                grade,
+                ..
             } => {
+                let derived;
+                let says = match facts {
+                    Some(f) => {
+                        derived = says_of(f, grade.as_deref(), rules, end_full_combo);
+                        &derived
+                    }
+                    None => says,
+                };
                 let Some(shown) = revealed(h) else { continue };
                 let to = Some(place.unwrap_or(Place::Results));
                 // The voice goes on to the results as the grade lands,

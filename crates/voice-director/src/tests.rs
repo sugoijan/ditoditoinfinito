@@ -637,3 +637,50 @@ fn every_branch_names_a_kind_and_a_phase_of_its_play() {
         }
     }
 }
+
+#[test]
+fn a_lamp_line_falls_back_to_the_full_combo_it_is_and_a_break_flag_to_nothing() {
+    let mut p = pack(false);
+    p.lines.push(line("evaluation full combo w2", 2.0, 1.4));
+    let lamp = |at: f64, l: &str| Moment {
+        line: Some(format!("evaluation lamp {l}")),
+        ..m(at, "lamp")
+    };
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Results,
+        &[lamp(5.0, "glorious flag"), lamp(20.0, "break flag")],
+    );
+    // A Glorious Flag is a glorious full combo: StepMania's w2 folder.
+    assert_eq!(r.trace[0].line.as_deref(), Some("evaluation full combo w2"));
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::NoLine { tried },
+            ..
+        }) if tried == &["evaluation lamp break flag".to_string()]
+    ));
+}
+
+#[test]
+fn o20s_markers_are_noted_and_never_said() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            m(30.0, "full_combo_waits"),
+            m(30.0, "cleared"),
+            Moment {
+                place: Some(Place::Results),
+                ..m(35.0, "lamp_told")
+            },
+        ],
+    );
+    let f = fates(&r);
+    assert_eq!(f[0], ("full_combo_waits".into(), Fate::Noted));
+    assert_eq!(f[1], ("cleared".into(), Fate::Said));
+    assert_eq!(f[2], ("lamp_told".into(), Fate::Noted));
+    assert!(r.commands.len() == 1, "only cleared is said");
+}

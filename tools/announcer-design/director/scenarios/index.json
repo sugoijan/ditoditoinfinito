@@ -196,17 +196,47 @@
   },
   {
     "id": "proposal-top",
-    "title": "Proposal 2.21: the results of a top play",
+    "title": "Round AV5's order: the results of a top play",
     "draft": false
   },
   {
     "id": "proposal-near",
-    "title": "Proposal 2.21: an A, the S near",
+    "title": "Round AV5's order: an A, the S near",
     "draft": false
   },
   {
     "id": "proposal-skip",
-    "title": "Proposal 2.21: a skip, then one line",
+    "title": "Round AV5's order: a skip, then one line",
+    "draft": false
+  },
+  {
+    "id": "lamp-break-flag-b",
+    "title": "Lamp then grade: a Break Flag with a B",
+    "draft": false
+  },
+  {
+    "id": "lamp-full-combo-a",
+    "title": "Lamp then grade: a Full Combo with an A",
+    "draft": false
+  },
+  {
+    "id": "lamp-glorious-flag-ss",
+    "title": "Lamp then grade: a Glorious Flag with an SS",
+    "draft": false
+  },
+  {
+    "id": "lamp-absolute",
+    "title": "Lamp then grade: Absolute Dito, one line",
+    "draft": false
+  },
+  {
+    "id": "lamp-clear-c",
+    "title": "Lamp then grade: a plain Clear with a C",
+    "draft": false
+  },
+  {
+    "id": "lamp-skip",
+    "title": "Lamp then grade: a skip, then the lamp's line",
     "draft": false
   }
 ]
