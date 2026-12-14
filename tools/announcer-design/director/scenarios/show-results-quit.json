@@ -4,16 +4,16 @@
   "place": "results",
   "from": 0,
   "to": 5,
-  "about": "The results of a quit play: once the grade (QUIT) lands, evaluation quit alone.",
+  "about": "The results of a quit play: a quit has no grade to climb, so nothing is revealed and evaluation quit is said as the results open, alone.",
   "happenings": [
     {
-      "what": "landed",
-      "at": 0.8
-    },
-    {
-      "what": "results",
-      "at": 0.8,
-      "kind": "quit"
+      "what": "results_open",
+      "at": 0.0,
+      "says": [
+        {
+          "kind": "quit"
+        }
+      ]
     }
   ],
   "assumes": []

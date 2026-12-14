@@ -128,5 +128,35 @@
     "id": "show-o16",
     "title": "Show me O16: a pack makes combo stopped quiet",
     "draft": false
+  },
+  {
+    "id": "reveal-low",
+    "title": "The results' reveal: a low grade",
+    "draft": false
+  },
+  {
+    "id": "reveal-top",
+    "title": "The results' reveal: the best grade",
+    "draft": false
+  },
+  {
+    "id": "reveal-skip",
+    "title": "The results' reveal skipped mid-climb",
+    "draft": false
+  },
+  {
+    "id": "reveal-skip-over-end",
+    "title": "The reveal skipped over the play's end line",
+    "draft": false
+  },
+  {
+    "id": "reveal-replay",
+    "title": "A replay's results: nothing revealed",
+    "draft": false
+  },
+  {
+    "id": "reveal-stage",
+    "title": "A stage's results: the grade, then the battle line",
+    "draft": false
   }
 ]

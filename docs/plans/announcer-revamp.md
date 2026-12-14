@@ -2256,3 +2256,83 @@ comment general, then silence.
 **Show me**: the study's scenario `show-select-comments`.
 
 <!-- sheets:end -->
+
+### 2.20 The results' reveal and the announcer (round AV4)
+
+The maintainer, 2026-12-14: "For the eval scenarios, are we considering
+the "roll" that delays the score reveal and its announcer line?" Only in
+part, before this round: the study landed every grade 0.8 s (or 0.5 s)
+after the results opened, for any grade, with no press, no play before
+it and no results that reveal nothing. It now follows the game.
+
+What the game does (read from `results_reveal.rs`, `results.rs`,
+`play.rs`'s `grade_reveal`, `PlaySession::announce_results`,
+`say_results_line`, `stage_reported` and `Purpose::reveals_grade`; the
+game unchanged):
+
+- A play finishes 1 s after its last note's end (`END_MARGIN`; later
+  while a hold's outcome shows), 1.8 s after a fail (`FAIL_HOLD`), and
+  its results open then. The play's end line (cleared, or the full
+  combo's line then cleared, or failed) was begun at the last note and
+  may still be being said.
+- The results' line is held (`HeldLine`) until the grade lands: the
+  wheel's two laps, then a climb that slows toward the grade earned, a
+  landing of 0.5 s, and every number tied to it counted
+  (`Schedule::end`), then `Reveal.SayAfter` (0). Under DDI, seconds after
+  the results open:
+
+  | Grade | Lands |
+  | --- | --- |
+  | D | 2.16 |
+  | C | 2.39 |
+  | B | 2.70 |
+  | A | 3.11 |
+  | S | 3.62 |
+  | SS | 4.25 |
+  | SSS | 5.00 |
+  | Absolute Dito | 5.00 |
+
+  SSS and Absolute Dito land together: the wheel strains toward the best
+  grade at the same instant and either rolls on or falls back.
+- Any press lands it at once, and the line is said then. A key, a pad's
+  button or a tap's activation in the results' first 0.6 s (`SETTLE`) is
+  swallowed and skips nothing; a mouse's or a finger's press skips at any
+  time. Settings opened over the results lands it too.
+- Nothing is revealed, and the line is said as the results open, under
+  reduced motion, for a failed or quit play (no grade to climb), and on
+  a replay's, a calibration test's and a studio scene's results.
+- A room's stage reveals its grade as a play does; its battle line
+  (`stage_results`) comes once the grade has landed and the room has
+  confirmed the stage, whichever is later, and waits for a combo or end
+  line still being said. A stage's results say no grade line.
+- Today's results line (the first the pack has) does not wait for the
+  play's end line: where the grade lands early or nothing is revealed, it
+  is said over it.
+
+In the study (`tools/announcer-design/director/study/src/reveal.rs`,
+checked natively against the theme's values and the game's own schedule
+by `tests/reveal.rs`): a happening `results_open` with the grade earned,
+how it is shown (the wheel, reduced motion, none), a press and the lines
+raised as it lands; the timeline draws the wheel's laps, each grade
+reached, the stop and the landing, and marks where the grade lands. The
+scenarios `reveal-low`, `reveal-top`, `reveal-skip`,
+`reveal-skip-over-end`, `reveal-replay` and `reveal-stage` run a play's
+end into its results on one timeline; `draft-results`, `stress-results`
+and `show-results-quit` open their results as the game would.
+
+One timeline spanning a play and its results needed one thing of the
+core: the director took one place for a whole run. A moment may now
+carry the place the voice goes on to (`Moment::place`), and the trace
+names the place an entry was decided in where it is not the run's
+(`Entry::place`); a line still being said goes on as it was. This is the
+smallest piece; the draft's director, one for every place, will need
+the shells to tell it the place as it changes. A stage's results have
+no place of their own in the core: the study keeps them in the stage's.
+
+Open questions for the maintainer (none of them adopted):
+
+- Should anything be said during the wheel: the reveal starting as a
+  moment of its own?
+- Should a long reveal shorten what follows it (the results' queue)?
+- Should the play's end line and the grade's line know of each other
+  (the end line has already said "cleared")?

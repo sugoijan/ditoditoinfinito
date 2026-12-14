@@ -144,6 +144,12 @@ pub struct Moment {
     /// What raised it, for the study (a happening's index).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<usize>,
+    /// Where it is raised, where the voice has gone on from the run's
+    /// place (a play's results opening while its end line is still
+    /// being said): the director's place from this moment on, the line
+    /// speaking going on as it was (round AV4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
 }
 
 /// What the director asks of the voice.
@@ -178,6 +184,7 @@ pub enum Command {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Run {
     pub rules: String,
+    /// The place it started in (a moment may move it on: [`Moment::place`]).
     pub place: Place,
     pub commands: Vec<Command>,
     pub trace: Vec<Entry>,
@@ -201,6 +208,9 @@ pub struct Entry {
     pub line: Option<String>,
     pub until: Option<f64>,
     pub subject: Option<u32>,
+    /// Where it was decided, where that is not the run's place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
     pub steps: Vec<Step>,
     pub fate: Fate,
     /// The trace's own words for what was decided and why.

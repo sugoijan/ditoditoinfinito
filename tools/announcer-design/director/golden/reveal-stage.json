@@ -1,0 +1,405 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 30.0,
+      "kind": "cleared",
+      "source": 1
+    },
+    {
+      "at": 34.62245806652022,
+      "kind": "stage_not_won",
+      "source": 2,
+      "place": "stage"
+    }
+  ],
+  "phases": [
+    {
+      "at": 28.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 31.0,
+      "region": "results",
+      "phase": "reveal"
+    },
+    {
+      "at": 31.0,
+      "region": "wheel",
+      "phase": "wait"
+    },
+    {
+      "at": 31.3,
+      "region": "wheel",
+      "phase": "laps"
+    },
+    {
+      "at": 32.5,
+      "region": "wheel",
+      "phase": "D"
+    },
+    {
+      "at": 32.661152545309264,
+      "region": "wheel",
+      "phase": "C"
+    },
+    {
+      "at": 32.889915805371146,
+      "region": "wheel",
+      "phase": "B"
+    },
+    {
+      "at": 33.20195346957863,
+      "region": "wheel",
+      "phase": "A"
+    },
+    {
+      "at": 33.60940705599453,
+      "region": "wheel",
+      "phase": "S"
+    },
+    {
+      "at": 34.12245806652022,
+      "region": "wheel",
+      "phase": "lands on S"
+    },
+    {
+      "at": 34.62245806652022,
+      "region": "wheel",
+      "phase": "at rest"
+    },
+    {
+      "at": 34.62245806652022,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "reveals": [
+    [
+      2,
+      {
+        "opened": 31.0,
+        "landed": 34.62245806652022,
+        "natural": 34.62245806652022,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": null,
+        "wheel": [
+          [
+            31.0,
+            "wait"
+          ],
+          [
+            31.3,
+            "laps"
+          ],
+          [
+            32.5,
+            "D"
+          ],
+          [
+            32.661152545309264,
+            "C"
+          ],
+          [
+            32.889915805371146,
+            "B"
+          ],
+          [
+            33.20195346957863,
+            "A"
+          ],
+          [
+            33.60940705599453,
+            "S"
+          ],
+          [
+            34.12245806652022,
+            "lands on S"
+          ],
+          [
+            34.62245806652022,
+            "at rest"
+          ]
+        ]
+      }
+    ]
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 30.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 31.18,
+        "sound_end": 31.881
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 34.62245806652022,
+        "line": "battle stage not won",
+        "take": 0,
+        "file": "Clank/en/battle stage not won/not-this-stage.mp3",
+        "voiced_end": 35.72245806652022,
+        "sound_end": 36.37245806652022
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 30.0,
+        "kind": "cleared",
+        "moment": 0,
+        "source": 1,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.18,
+            "sound_end": 31.881,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 34.62245806652022,
+        "kind": "stage_not_won",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "bad_news",
+        "line": "battle stage not won",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 34.62245806652022,
+            "take": 0,
+            "voiced_end": 35.72245806652022,
+            "sound_end": 36.37245806652022,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 34.62 (take 1): its voice to 35.72, its sound to 36.37."
+        ],
+        "state": {
+          "at": 34.62245806652022,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.18,
+        "speaking": {
+          "entry": 0,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.881,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.62245806652022,
+        "speaking": {
+          "entry": 1,
+          "kind": "stage_not_won",
+          "line": "battle stage not won",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 34.62245806652022,
+          "voiced_end": 35.72245806652022,
+          "sound_end": 36.37245806652022
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 35.72245806652022,
+        "speaking": {
+          "entry": 1,
+          "kind": "stage_not_won",
+          "line": "battle stage not won",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 34.62245806652022,
+          "voiced_end": 35.72245806652022,
+          "sound_end": 36.37245806652022
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 36.37245806652022,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

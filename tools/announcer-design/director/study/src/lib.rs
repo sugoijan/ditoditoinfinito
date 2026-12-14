@@ -14,6 +14,7 @@ pub mod explain;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod files;
 pub mod packs;
+pub mod reveal;
 pub mod sheets;
 pub mod study;
 
@@ -39,6 +40,9 @@ pub struct Output {
     pub moments: Vec<Moment>,
     /// The play's phase from each time on.
     pub phases: Vec<study::PhaseAt>,
+    /// Each results opening's reveal (round AV4), by its happening.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reveals: Vec<(usize, reveal::Shown)>,
     pub run: Run,
 }
 
@@ -58,9 +62,17 @@ pub fn run_json(input: &str) -> String {
             let moments = study::moments(&i.scenario);
             let (pack, assumed) = study::with_assumed(&i.scenario, &i.pack);
             let run = ddi_voice_director::run(&rules, &pack, i.scenario.place, &moments);
+            let reveals = i
+                .scenario
+                .happenings
+                .iter()
+                .enumerate()
+                .filter_map(|(n, h)| study::revealed(h).map(|r| (n, r)))
+                .collect();
             json(&Output {
                 assumed,
                 phases: study::phases(&i.scenario),
+                reveals,
                 moments,
                 run,
             })

@@ -2,28 +2,25 @@
   "id": "draft-results",
   "title": "Draft 2.8: the results as a queue",
   "place": "results",
-  "to": 10,
-  "about": "The results under one director: once the grade lands, its lines are said in order, each at the last one's voiced end, never over each other (today the cheer comes 2.5 s after the line's start, unchecked).",
+  "to": 12,
+  "about": "The results under one director: once the grade (SSS) lands, as the game times it (5.0 s after the results open, as Absolute Dito's would), its lines are said in order, each at the last one's voiced end, never over each other (today the cheer comes 2.5 s after the line's start, unchecked).",
   "happenings": [
     {
-      "what": "landed",
-      "at": 0.8
-    },
-    {
-      "what": "results",
-      "at": 0.8,
-      "kind": "new_record"
-    },
-    {
-      "what": "results",
-      "at": 0.8,
-      "kind": "grade",
-      "line": "evaluation aaa"
-    },
-    {
-      "what": "results",
-      "at": 0.8,
-      "kind": "cheer"
+      "what": "results_open",
+      "at": 0.0,
+      "grade": "SSS",
+      "says": [
+        {
+          "kind": "new_record"
+        },
+        {
+          "kind": "grade",
+          "line": "evaluation aaa"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
     }
   ],
   "from": 0,

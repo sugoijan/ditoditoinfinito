@@ -1264,9 +1264,12 @@ dependencies = [
 name = "ddi-director-study"
 version = "0.1.0"
 dependencies = [
+ "ddi-engine",
  "ddi-library",
  "ddi-noteskin",
  "ddi-platform",
+ "ddi-session",
+ "ddi-ui",
  "ddi-voice-director",
  "serde",
  "serde_json",

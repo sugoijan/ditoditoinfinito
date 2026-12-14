@@ -33,3 +33,11 @@ ddi-platform = { workspace = true, features = ["decode-all"] }
 # `pack.toml`'s provisional lines read, for their sheets (`src/files.rs`)
 # and the page's pack (`src/bin/pack.rs`).
 toml.workspace = true
+
+[dev-dependencies]
+# The reveal's restatement checked against the game's own
+# (`tests/reveal.rs`): natively, never in the wasm.
+ddi-ui.workspace = true
+ddi-engine.workspace = true
+ddi-session.workspace = true
+toml.workspace = true

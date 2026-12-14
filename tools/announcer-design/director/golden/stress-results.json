@@ -4,43 +4,154 @@
   ],
   "moments": [
     {
-      "at": 0.5,
+      "at": 4.25,
       "kind": "first_clear",
-      "source": 1
+      "source": 0,
+      "place": "results"
     },
     {
-      "at": 0.5,
+      "at": 4.25,
       "kind": "new_record",
-      "source": 2
+      "source": 0
     },
     {
-      "at": 0.5,
+      "at": 4.25,
       "kind": "full_combo_result",
-      "source": 3
+      "source": 0
     },
     {
-      "at": 0.5,
+      "at": 4.25,
       "kind": "grade",
       "line": "evaluation aa",
-      "source": 4
+      "source": 0
     },
     {
-      "at": 0.5,
+      "at": 4.25,
       "kind": "cheer",
-      "source": 5
+      "source": 0
     }
   ],
   "phases": [
     {
       "at": 0.0,
       "region": "results",
+      "phase": "opening"
+    },
+    {
+      "at": 0.0,
+      "region": "results",
       "phase": "reveal"
     },
     {
-      "at": 0.5,
+      "at": 0.0,
+      "region": "wheel",
+      "phase": "wait"
+    },
+    {
+      "at": 0.3,
+      "region": "wheel",
+      "phase": "laps"
+    },
+    {
+      "at": 1.5000000000000004,
+      "region": "wheel",
+      "phase": "D"
+    },
+    {
+      "at": 1.6611525453092604,
+      "region": "wheel",
+      "phase": "C"
+    },
+    {
+      "at": 1.8899158053711473,
+      "region": "wheel",
+      "phase": "B"
+    },
+    {
+      "at": 2.2019534695786325,
+      "region": "wheel",
+      "phase": "A"
+    },
+    {
+      "at": 2.609407055994534,
+      "region": "wheel",
+      "phase": "S"
+    },
+    {
+      "at": 3.12245806652022,
+      "region": "wheel",
+      "phase": "SS"
+    },
+    {
+      "at": 3.7500000000000004,
+      "region": "wheel",
+      "phase": "lands on SS"
+    },
+    {
+      "at": 4.25,
+      "region": "wheel",
+      "phase": "at rest"
+    },
+    {
+      "at": 4.25,
       "region": "results",
       "phase": "landed"
     }
+  ],
+  "reveals": [
+    [
+      0,
+      {
+        "opened": 0.0,
+        "landed": 4.25,
+        "natural": 4.25,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": null,
+        "wheel": [
+          [
+            0.0,
+            "wait"
+          ],
+          [
+            0.3,
+            "laps"
+          ],
+          [
+            1.5000000000000004,
+            "D"
+          ],
+          [
+            1.6611525453092604,
+            "C"
+          ],
+          [
+            1.8899158053711473,
+            "B"
+          ],
+          [
+            2.2019534695786325,
+            "A"
+          ],
+          [
+            2.609407055994534,
+            "S"
+          ],
+          [
+            3.12245806652022,
+            "SS"
+          ],
+          [
+            3.7500000000000004,
+            "lands on SS"
+          ],
+          [
+            4.25,
+            "at rest"
+          ]
+        ]
+      }
+    ]
   ],
   "run": {
     "rules": "voice-director-v0",
@@ -50,65 +161,65 @@
         "do": "start",
         "sound": 0,
         "entry": 0,
-        "at": 0.5,
+        "at": 4.25,
         "line": "evaluation first clear",
         "take": 0,
         "file": "Clank/en/evaluation first clear/first-clear-nicely-done.mp3",
-        "voiced_end": 2.2800000000000002,
-        "sound_end": 3.008
+        "voiced_end": 6.03,
+        "sound_end": 6.758
       },
       {
         "do": "start",
         "sound": 1,
         "entry": 1,
-        "at": 2.2800000000000002,
+        "at": 6.03,
         "line": "evaluation new record",
         "take": 0,
         "file": "Clank/en/evaluation new record/a-new-record.mp3",
-        "voiced_end": 3.2700000000000005,
-        "sound_end": 4.03
+        "voiced_end": 7.0200000000000005,
+        "sound_end": 7.78
       },
       {
         "do": "start",
         "sound": 2,
         "entry": 2,
-        "at": 3.2700000000000005,
+        "at": 7.0200000000000005,
         "line": "evaluation full combo w1",
         "take": 0,
         "file": "Clank/en/evaluation full combo w1/a-perfect-full-combo-incredible.mp3",
-        "voiced_end": 5.59,
-        "sound_end": 6.274000000000001
+        "voiced_end": 9.34,
+        "sound_end": 10.024000000000001
       },
       {
         "do": "start",
         "sound": 3,
         "entry": 3,
-        "at": 5.59,
+        "at": 9.34,
         "line": "evaluation aa",
         "take": 0,
         "file": "Clank/en/evaluation aa/excellent.mp3",
-        "voiced_end": 6.34,
-        "sound_end": 7.053
+        "voiced_end": 10.09,
+        "sound_end": 10.803
       },
       {
         "do": "start",
         "sound": 4,
         "entry": 4,
-        "at": 6.34,
+        "at": 10.09,
         "line": "evaluation cheer",
         "take": 0,
         "file": "Clank/en/evaluation cheer/bravo.mp3",
-        "voiced_end": 7.07,
-        "sound_end": 7.724
+        "voiced_end": 10.82,
+        "sound_end": 11.474
       }
     ],
     "trace": [
       {
         "id": 0,
-        "at": 0.5,
+        "at": 4.25,
         "kind": "first_clear",
         "moment": 0,
-        "source": 1,
+        "source": 0,
         "class": "outcome",
         "sense": "praise",
         "line": "evaluation first clear",
@@ -117,19 +228,19 @@
         "steps": [
           {
             "step": "said",
-            "at": 0.5,
+            "at": 4.25,
             "take": 0,
-            "voiced_end": 2.2800000000000002,
-            "sound_end": 3.008,
+            "voiced_end": 6.03,
+            "sound_end": 6.758,
             "sound": 0
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 0.50 (take 1): its voice to 2.28, its sound to 3.01."
+          "Said at 4.25 (take 1): its voice to 6.03, its sound to 6.76."
         ],
         "state": {
-          "at": 0.5,
+          "at": 4.25,
           "speaking": null,
           "waiting": [
             
@@ -149,10 +260,10 @@
       },
       {
         "id": 1,
-        "at": 0.5,
+        "at": 4.25,
         "kind": "new_record",
         "moment": 1,
-        "source": 2,
+        "source": 0,
         "class": "outcome",
         "sense": "praise",
         "line": "evaluation new record",
@@ -161,35 +272,35 @@
         "steps": [
           {
             "step": "waited",
-            "at": 0.5,
+            "at": 4.25,
             "behind": 0,
             "until": null
           },
           {
             "step": "said",
-            "at": 2.2800000000000002,
+            "at": 6.03,
             "take": 0,
-            "voiced_end": 3.2700000000000005,
-            "sound_end": 4.03,
+            "voiced_end": 7.0200000000000005,
+            "sound_end": 7.78,
             "sound": 1
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 0.50, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 2.28 (take 1): its voice to 3.27, its sound to 4.03."
+          "At 4.25, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 6.03 (take 1): its voice to 7.02, its sound to 7.78."
         ],
         "state": {
-          "at": 0.5,
+          "at": 4.25,
           "speaking": {
             "entry": 0,
             "kind": "first_clear",
             "line": "evaluation first clear",
             "class": "outcome",
             "sense": "praise",
-            "start": 0.5,
-            "voiced_end": 2.2800000000000002,
-            "sound_end": 3.008
+            "start": 4.25,
+            "voiced_end": 6.03,
+            "sound_end": 6.758
           },
           "waiting": [
             
@@ -209,10 +320,10 @@
       },
       {
         "id": 2,
-        "at": 0.5,
+        "at": 4.25,
         "kind": "full_combo_result",
         "moment": 2,
-        "source": 3,
+        "source": 0,
         "class": "outcome",
         "sense": "praise",
         "line": "evaluation full combo w1",
@@ -221,35 +332,35 @@
         "steps": [
           {
             "step": "waited",
-            "at": 0.5,
+            "at": 4.25,
             "behind": 0,
             "until": null
           },
           {
             "step": "said",
-            "at": 3.2700000000000005,
+            "at": 7.0200000000000005,
             "take": 0,
-            "voiced_end": 5.59,
-            "sound_end": 6.274000000000001,
+            "voiced_end": 9.34,
+            "sound_end": 10.024000000000001,
             "sound": 2
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 0.50, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 3.27 (take 1): its voice to 5.59, its sound to 6.27."
+          "At 4.25, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 7.02 (take 1): its voice to 9.34, its sound to 10.02."
         ],
         "state": {
-          "at": 0.5,
+          "at": 4.25,
           "speaking": {
             "entry": 0,
             "kind": "first_clear",
             "line": "evaluation first clear",
             "class": "outcome",
             "sense": "praise",
-            "start": 0.5,
-            "voiced_end": 2.2800000000000002,
-            "sound_end": 3.008
+            "start": 4.25,
+            "voiced_end": 6.03,
+            "sound_end": 6.758
           },
           "waiting": [
             {
@@ -274,10 +385,10 @@
       },
       {
         "id": 3,
-        "at": 0.5,
+        "at": 4.25,
         "kind": "grade",
         "moment": 3,
-        "source": 4,
+        "source": 0,
         "class": "outcome",
         "sense": "neutral",
         "line": "evaluation aa",
@@ -286,35 +397,35 @@
         "steps": [
           {
             "step": "waited",
-            "at": 0.5,
+            "at": 4.25,
             "behind": 0,
             "until": null
           },
           {
             "step": "said",
-            "at": 5.59,
+            "at": 9.34,
             "take": 0,
-            "voiced_end": 6.34,
-            "sound_end": 7.053,
+            "voiced_end": 10.09,
+            "sound_end": 10.803,
             "sound": 3
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 0.50, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 5.59 (take 1): its voice to 6.34, its sound to 7.05."
+          "At 4.25, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 9.34 (take 1): its voice to 10.09, its sound to 10.80."
         ],
         "state": {
-          "at": 0.5,
+          "at": 4.25,
           "speaking": {
             "entry": 0,
             "kind": "first_clear",
             "line": "evaluation first clear",
             "class": "outcome",
             "sense": "praise",
-            "start": 0.5,
-            "voiced_end": 2.2800000000000002,
-            "sound_end": 3.008
+            "start": 4.25,
+            "voiced_end": 6.03,
+            "sound_end": 6.758
           },
           "waiting": [
             {
@@ -345,10 +456,10 @@
       },
       {
         "id": 4,
-        "at": 0.5,
+        "at": 4.25,
         "kind": "cheer",
         "moment": 4,
-        "source": 5,
+        "source": 0,
         "class": "outcome",
         "sense": "praise",
         "line": "evaluation cheer",
@@ -357,35 +468,35 @@
         "steps": [
           {
             "step": "waited",
-            "at": 0.5,
+            "at": 4.25,
             "behind": 0,
             "until": null
           },
           {
             "step": "said",
-            "at": 6.34,
+            "at": 10.09,
             "take": 0,
-            "voiced_end": 7.07,
-            "sound_end": 7.724,
+            "voiced_end": 10.82,
+            "sound_end": 11.474,
             "sound": 4
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 0.50, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 6.34 (take 1): its voice to 7.07, its sound to 7.72."
+          "At 4.25, #0 first_clear (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 10.09 (take 1): its voice to 10.82, its sound to 11.47."
         ],
         "state": {
-          "at": 0.5,
+          "at": 4.25,
           "speaking": {
             "entry": 0,
             "kind": "first_clear",
             "line": "evaluation first clear",
             "class": "outcome",
             "sense": "praise",
-            "start": 0.5,
-            "voiced_end": 2.2800000000000002,
-            "sound_end": 3.008
+            "start": 4.25,
+            "voiced_end": 6.03,
+            "sound_end": 6.758
           },
           "waiting": [
             {
@@ -423,16 +534,16 @@
     ],
     "states": [
       {
-        "at": 0.5,
+        "at": 4.25,
         "speaking": {
           "entry": 0,
           "kind": "first_clear",
           "line": "evaluation first clear",
           "class": "outcome",
           "sense": "praise",
-          "start": 0.5,
-          "voiced_end": 2.2800000000000002,
-          "sound_end": 3.008
+          "start": 4.25,
+          "voiced_end": 6.03,
+          "sound_end": 6.758
         },
         "waiting": [
           {
@@ -473,16 +584,16 @@
         ]
       },
       {
-        "at": 2.2800000000000002,
+        "at": 6.03,
         "speaking": {
           "entry": 1,
           "kind": "new_record",
           "line": "evaluation new record",
           "class": "outcome",
           "sense": "praise",
-          "start": 2.2800000000000002,
-          "voiced_end": 3.2700000000000005,
-          "sound_end": 4.03
+          "start": 6.03,
+          "voiced_end": 7.0200000000000005,
+          "sound_end": 7.78
         },
         "waiting": [
           {
@@ -517,16 +628,16 @@
         ]
       },
       {
-        "at": 3.2700000000000005,
+        "at": 7.0200000000000005,
         "speaking": {
           "entry": 2,
           "kind": "full_combo_result",
           "line": "evaluation full combo w1",
           "class": "outcome",
           "sense": "praise",
-          "start": 3.2700000000000005,
-          "voiced_end": 5.59,
-          "sound_end": 6.274000000000001
+          "start": 7.0200000000000005,
+          "voiced_end": 9.34,
+          "sound_end": 10.024000000000001
         },
         "waiting": [
           {
@@ -555,16 +666,16 @@
         ]
       },
       {
-        "at": 5.59,
+        "at": 9.34,
         "speaking": {
           "entry": 3,
           "kind": "grade",
           "line": "evaluation aa",
           "class": "outcome",
           "sense": "neutral",
-          "start": 5.59,
-          "voiced_end": 6.34,
-          "sound_end": 7.053
+          "start": 9.34,
+          "voiced_end": 10.09,
+          "sound_end": 10.803
         },
         "waiting": [
           {
@@ -587,16 +698,16 @@
         ]
       },
       {
-        "at": 6.34,
+        "at": 10.09,
         "speaking": {
           "entry": 4,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 6.34,
-          "voiced_end": 7.07,
-          "sound_end": 7.724
+          "start": 10.09,
+          "voiced_end": 10.82,
+          "sound_end": 11.474
         },
         "waiting": [
           
@@ -614,16 +725,16 @@
         ]
       },
       {
-        "at": 7.07,
+        "at": 10.82,
         "speaking": {
           "entry": 4,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 6.34,
-          "voiced_end": 7.07,
-          "sound_end": 7.724
+          "start": 10.09,
+          "voiced_end": 10.82,
+          "sound_end": 11.474
         },
         "waiting": [
           
@@ -641,7 +752,7 @@
         ]
       },
       {
-        "at": 7.724,
+        "at": 11.474,
         "speaking": null,
         "waiting": [
           

@@ -4,33 +4,153 @@
   ],
   "moments": [
     {
-      "at": 0.8,
+      "at": 5.0,
       "kind": "new_record",
-      "source": 1
+      "source": 0,
+      "place": "results"
     },
     {
-      "at": 0.8,
+      "at": 5.0,
       "kind": "grade",
       "line": "evaluation aaa",
-      "source": 2
+      "source": 0
     },
     {
-      "at": 0.8,
+      "at": 5.0,
       "kind": "cheer",
-      "source": 3
+      "source": 0
     }
   ],
   "phases": [
     {
       "at": 0.0,
       "region": "results",
+      "phase": "opening"
+    },
+    {
+      "at": 0.0,
+      "region": "results",
       "phase": "reveal"
     },
     {
-      "at": 0.8,
+      "at": 0.0,
+      "region": "wheel",
+      "phase": "wait"
+    },
+    {
+      "at": 0.3,
+      "region": "wheel",
+      "phase": "laps"
+    },
+    {
+      "at": 1.5000000000000004,
+      "region": "wheel",
+      "phase": "D"
+    },
+    {
+      "at": 1.6611525453092604,
+      "region": "wheel",
+      "phase": "C"
+    },
+    {
+      "at": 1.8899158053711473,
+      "region": "wheel",
+      "phase": "B"
+    },
+    {
+      "at": 2.2019534695786325,
+      "region": "wheel",
+      "phase": "A"
+    },
+    {
+      "at": 2.609407055994534,
+      "region": "wheel",
+      "phase": "S"
+    },
+    {
+      "at": 3.12245806652022,
+      "region": "wheel",
+      "phase": "SS"
+    },
+    {
+      "at": 3.7500000000000004,
+      "region": "wheel",
+      "phase": "SSS"
+    },
+    {
+      "at": 4.5,
+      "region": "wheel",
+      "phase": "lands on SSS"
+    },
+    {
+      "at": 5.0,
+      "region": "wheel",
+      "phase": "at rest"
+    },
+    {
+      "at": 5.0,
       "region": "results",
       "phase": "landed"
     }
+  ],
+  "reveals": [
+    [
+      0,
+      {
+        "opened": 0.0,
+        "landed": 5.0,
+        "natural": 5.0,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": null,
+        "wheel": [
+          [
+            0.0,
+            "wait"
+          ],
+          [
+            0.3,
+            "laps"
+          ],
+          [
+            1.5000000000000004,
+            "D"
+          ],
+          [
+            1.6611525453092604,
+            "C"
+          ],
+          [
+            1.8899158053711473,
+            "B"
+          ],
+          [
+            2.2019534695786325,
+            "A"
+          ],
+          [
+            2.609407055994534,
+            "S"
+          ],
+          [
+            3.12245806652022,
+            "SS"
+          ],
+          [
+            3.7500000000000004,
+            "SSS"
+          ],
+          [
+            4.5,
+            "lands on SSS"
+          ],
+          [
+            5.0,
+            "at rest"
+          ]
+        ]
+      }
+    ]
   ],
   "run": {
     "rules": "voice-director-v0",
@@ -40,43 +160,43 @@
         "do": "start",
         "sound": 0,
         "entry": 0,
-        "at": 0.8,
+        "at": 5.0,
         "line": "evaluation new record",
         "take": 0,
         "file": "Clank/en/evaluation new record/a-new-record.mp3",
-        "voiced_end": 1.79,
-        "sound_end": 2.55
+        "voiced_end": 5.99,
+        "sound_end": 6.75
       },
       {
         "do": "start",
         "sound": 1,
         "entry": 1,
-        "at": 1.79,
+        "at": 5.99,
         "line": "evaluation aaa",
         "take": 0,
         "file": "Clank/en/evaluation aaa/brilliant-performance.mp3",
-        "voiced_end": 3.17,
-        "sound_end": 3.828
+        "voiced_end": 7.37,
+        "sound_end": 8.028
       },
       {
         "do": "start",
         "sound": 2,
         "entry": 2,
-        "at": 3.17,
+        "at": 7.37,
         "line": "evaluation cheer",
         "take": 0,
         "file": "Clank/en/evaluation cheer/bravo.mp3",
-        "voiced_end": 3.9,
-        "sound_end": 4.554
+        "voiced_end": 8.1,
+        "sound_end": 8.754
       }
     ],
     "trace": [
       {
         "id": 0,
-        "at": 0.8,
+        "at": 5.0,
         "kind": "new_record",
         "moment": 0,
-        "source": 1,
+        "source": 0,
         "class": "outcome",
         "sense": "praise",
         "line": "evaluation new record",
@@ -85,19 +205,19 @@
         "steps": [
           {
             "step": "said",
-            "at": 0.8,
+            "at": 5.0,
             "take": 0,
-            "voiced_end": 1.79,
-            "sound_end": 2.55,
+            "voiced_end": 5.99,
+            "sound_end": 6.75,
             "sound": 0
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 0.80 (take 1): its voice to 1.79, its sound to 2.55."
+          "Said at 5.00 (take 1): its voice to 5.99, its sound to 6.75."
         ],
         "state": {
-          "at": 0.8,
+          "at": 5.0,
           "speaking": null,
           "waiting": [
             
@@ -117,10 +237,10 @@
       },
       {
         "id": 1,
-        "at": 0.8,
+        "at": 5.0,
         "kind": "grade",
         "moment": 1,
-        "source": 2,
+        "source": 0,
         "class": "outcome",
         "sense": "neutral",
         "line": "evaluation aaa",
@@ -129,35 +249,35 @@
         "steps": [
           {
             "step": "waited",
-            "at": 0.8,
+            "at": 5.0,
             "behind": 0,
             "until": null
           },
           {
             "step": "said",
-            "at": 1.79,
+            "at": 5.99,
             "take": 0,
-            "voiced_end": 3.17,
-            "sound_end": 3.828,
+            "voiced_end": 7.37,
+            "sound_end": 8.028,
             "sound": 1
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 0.80, #0 new_record (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 1.79 (take 1): its voice to 3.17, its sound to 3.83."
+          "At 5.00, #0 new_record (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 5.99 (take 1): its voice to 7.37, its sound to 8.03."
         ],
         "state": {
-          "at": 0.8,
+          "at": 5.0,
           "speaking": {
             "entry": 0,
             "kind": "new_record",
             "line": "evaluation new record",
             "class": "outcome",
             "sense": "praise",
-            "start": 0.8,
-            "voiced_end": 1.79,
-            "sound_end": 2.55
+            "start": 5.0,
+            "voiced_end": 5.99,
+            "sound_end": 6.75
           },
           "waiting": [
             
@@ -177,10 +297,10 @@
       },
       {
         "id": 2,
-        "at": 0.8,
+        "at": 5.0,
         "kind": "cheer",
         "moment": 2,
-        "source": 3,
+        "source": 0,
         "class": "outcome",
         "sense": "praise",
         "line": "evaluation cheer",
@@ -189,35 +309,35 @@
         "steps": [
           {
             "step": "waited",
-            "at": 0.8,
+            "at": 5.0,
             "behind": 0,
             "until": null
           },
           {
             "step": "said",
-            "at": 3.17,
+            "at": 7.37,
             "take": 0,
-            "voiced_end": 3.9,
-            "sound_end": 4.554,
+            "voiced_end": 8.1,
+            "sound_end": 8.754,
             "sound": 2
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 0.80, #0 new_record (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 3.17 (take 1): its voice to 3.90, its sound to 4.55."
+          "At 5.00, #0 new_record (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 7.37 (take 1): its voice to 8.10, its sound to 8.75."
         ],
         "state": {
-          "at": 0.8,
+          "at": 5.0,
           "speaking": {
             "entry": 0,
             "kind": "new_record",
             "line": "evaluation new record",
             "class": "outcome",
             "sense": "praise",
-            "start": 0.8,
-            "voiced_end": 1.79,
-            "sound_end": 2.55
+            "start": 5.0,
+            "voiced_end": 5.99,
+            "sound_end": 6.75
           },
           "waiting": [
             {
@@ -243,16 +363,16 @@
     ],
     "states": [
       {
-        "at": 0.8,
+        "at": 5.0,
         "speaking": {
           "entry": 0,
           "kind": "new_record",
           "line": "evaluation new record",
           "class": "outcome",
           "sense": "praise",
-          "start": 0.8,
-          "voiced_end": 1.79,
-          "sound_end": 2.55
+          "start": 5.0,
+          "voiced_end": 5.99,
+          "sound_end": 6.75
         },
         "waiting": [
           {
@@ -281,16 +401,16 @@
         ]
       },
       {
-        "at": 1.79,
+        "at": 5.99,
         "speaking": {
           "entry": 1,
           "kind": "grade",
           "line": "evaluation aaa",
           "class": "outcome",
           "sense": "neutral",
-          "start": 1.79,
-          "voiced_end": 3.17,
-          "sound_end": 3.828
+          "start": 5.99,
+          "voiced_end": 7.37,
+          "sound_end": 8.028
         },
         "waiting": [
           {
@@ -313,16 +433,16 @@
         ]
       },
       {
-        "at": 3.17,
+        "at": 7.37,
         "speaking": {
           "entry": 2,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 3.17,
-          "voiced_end": 3.9,
-          "sound_end": 4.554
+          "start": 7.37,
+          "voiced_end": 8.1,
+          "sound_end": 8.754
         },
         "waiting": [
           
@@ -340,16 +460,16 @@
         ]
       },
       {
-        "at": 3.9,
+        "at": 8.1,
         "speaking": {
           "entry": 2,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 3.17,
-          "voiced_end": 3.9,
-          "sound_end": 4.554
+          "start": 7.37,
+          "voiced_end": 8.1,
+          "sound_end": 8.754
         },
         "waiting": [
           
@@ -367,7 +487,7 @@
         ]
       },
       {
-        "at": 4.554,
+        "at": 8.754,
         "speaking": null,
         "waiting": [
           

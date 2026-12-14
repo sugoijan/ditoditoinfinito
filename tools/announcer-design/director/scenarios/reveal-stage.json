@@ -1,0 +1,30 @@
+{
+  "id": "reveal-stage",
+  "title": "A stage's results: the grade, then the battle line",
+  "place": "stage",
+  "from": 28,
+  "to": 38,
+  "about": "A room's stage played to its end, the player still in but not first. The results open 1 s after the last note; the room confirms the stage 0.4 s later, but its battle line waits for the grade (S) to land, 3.62 s in (round SR); no grade line in a stage. Then the standings reorder. The core has no place for a stage's results: the stage's place stands for it (battle lines only).",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "S",
+      "place": "stage",
+      "says": [],
+      "stage": {
+        "event": "stage_not_won",
+        "confirmed": 0.4
+      }
+    }
+  ]
+}

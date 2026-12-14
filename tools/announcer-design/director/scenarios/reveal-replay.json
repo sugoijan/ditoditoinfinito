@@ -1,0 +1,31 @@
+{
+  "id": "reveal-replay",
+  "title": "A replay's results: nothing revealed",
+  "place": "replay",
+  "from": 28,
+  "to": 36,
+  "about": "A replay ends with cleared at 30.0; its results open 1 s later and reveal nothing (a replay, a calibration test and a studio scene never do; nor does reduced motion, nor a failed or quit play): the grade's line as they open, while cleared is still being said (its voice until 31.18). No first clear or record: a replay reads no earlier plays.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SS",
+      "reveal": "none",
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation aa"
+        }
+      ]
+    }
+  ]
+}

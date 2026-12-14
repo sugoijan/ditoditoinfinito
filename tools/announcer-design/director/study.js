@@ -247,6 +247,7 @@ function happeningLabel(h) {
     case "play_end": return `end: ${h.outcome}`;
     case "battle": return h.event + (h.until != null ? ` (until ${h.until})` : "");
     case "results": return h.kind;
+    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
     case "select": return h.which;
     default: return h.what.replace(/_/g, " ");
   }
@@ -301,8 +302,8 @@ function timelineSvg(set) {
   });
 
   // Phases.
-  const py = lane("phases", 26);
   const regions = [...new Set(out.phases.map((p) => p.region))];
+  const py = lane("phases", Math.max(26, regions.length * 13));
   regions.forEach((r, ri) => {
     const ps = out.phases.filter((p) => p.region === r);
     ps.forEach((p, i) => {
@@ -310,9 +311,17 @@ function timelineSvg(set) {
       const hue = (p.phase.length * 47 + p.phase.charCodeAt(0) * 13) % 360;
       const yy = py + ri * 13;
       const lx = Math.max(x(p.at), GUTTER) + 3;
-      parts.push(`<rect x="${x(p.at)}" y="${yy}" width="${Math.max(0, x(end) - x(p.at))}" height="12" fill="hsl(${hue} 45% 45% / 0.45)"><title>${esc(r)}: ${esc(p.phase)} from ${p.at}</title></rect>${x(end) - lx > 30 ? `<text x="${lx}" y="${yy + 10}" class="small">${esc(p.phase)}</text>` : ""}`);
+      parts.push(`<rect x="${x(p.at)}" y="${yy}" width="${Math.max(0, x(end) - x(p.at))}" height="12" fill="hsl(${hue} 45% 45% / 0.45)"><title>${esc(r)}: ${esc(p.phase)} from ${p.at}</title></rect>${x(end) - lx > p.phase.length * 6.6 + 4 ? `<text x="${lx}" y="${yy + 10}" class="small">${esc(p.phase)}</text>` : ""}`);
     });
   });
+
+  // The results' reveal (round AV4): where the grade lands, and a press
+  // that landed it early (or was swallowed).
+  for (const [, rv] of out.reveals || []) {
+    const lx = x(rv.landed);
+    parts.push(`<line class="reveal-land" x1="${lx}" x2="${lx}" y1="${hy}" y2="${y + CLASSES.length * 14 + 60}"><title>The grade lands at ${rv.landed.toFixed(2)}: the results' line is told${rv.none_because ? ` (nothing revealed: ${esc(rv.none_because)})` : ""}${rv.skipped ? `; a press landed it, ${(rv.natural - rv.landed).toFixed(2)} s before it would have` : ""}</title></line><text class="small reveal-label" x="${lx + 3}" y="${py - 2}">grade lands${rv.skipped ? " (skipped)" : ""}</text>`);
+    if (rv.skipped && rv.natural != null) parts.push(`<line class="reveal-natural" x1="${x(rv.natural)}" x2="${x(rv.natural)}" y1="${py}" y2="${py + regions.length * 13}"><title>Without the press it would have landed at ${rv.natural.toFixed(2)}</title></line>`);
+  }
 
   // Moments by class.
   const my = lane("moments", CLASSES.length * 14);
@@ -1114,7 +1123,8 @@ const TEMPLATES = {
   first_note: {}, hit: { combo: 100 }, miss: { combo: 60 }, life_lost: { left: 2 }, danger: {}, safe: {},
   comment: { which: "good" }, evaluation: { state: "strong" }, spot_clean: { first: false },
   opening: { which: "ready" }, play_end: { outcome: "cleared" }, battle: { event: "attack_incoming", until: null },
-  results: { kind: "grade", line: "evaluation aaa" }, select: { which: "comment_new" }, quit: {}, restart: {}, landed: {},
+  results: { kind: "grade", line: "evaluation aaa" }, select: { which: "comment_new" }, quit: {}, restart: {},
+  results_open: { grade: "S", says: [{ kind: "grade", line: "evaluation a" }] },
 };
 
 function renderHappenings() {

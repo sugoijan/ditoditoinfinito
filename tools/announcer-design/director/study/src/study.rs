@@ -4,6 +4,7 @@
 //! evaluation, trouble spots and the player model come from real plays in
 //! later steps of the build order).
 
+use crate::reveal::{How, Shown, Skip};
 use ddi_voice_director::{Class, Moment, Pack, PackLine, Place};
 use serde::{Deserialize, Serialize};
 
@@ -67,8 +68,39 @@ pub enum Happening {
     Quit { at: f64 },
     /// The play restarted (R held): a stop, then the restart's opening.
     Restart { at: f64 },
-    /// The results' grade landed.
+    /// The results' grade landed (a time written by hand: the scenarios
+    /// before round AV4; [`Happening::ResultsOpen`] times it as the game
+    /// does).
     Landed { at: f64 },
+    /// The results open (round AV4): the grade revealed as the game times
+    /// it ([`crate::reveal`]), the lines raised as it lands, a stage's
+    /// battle line once the room has confirmed the stage too.
+    ResultsOpen {
+        at: f64,
+        /// The grade earned, by its name on the ladder; none: failed or
+        /// quit (nothing to climb).
+        #[serde(default)]
+        grade: Option<String>,
+        /// The ruleset whose ladder it climbs (DDI's where missing).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ruleset: Option<String>,
+        #[serde(default)]
+        reveal: How,
+        /// A press during the reveal, seconds after the results opened.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skip: Option<Skip>,
+        /// The results' lines raised as the grade lands, in order.
+        #[serde(default)]
+        says: Vec<Say>,
+        /// A room's stage's battle line: raised as the grade lands, or
+        /// once the room confirms the stage where that is later.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stage: Option<StageSay>,
+        /// The place the voice goes on to: the results (a stage's results
+        /// stay in the stage's place: the core has no place for them).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<Place>,
+    },
     /// Today's comment, as today's announcer would raise it (hot, good,
     /// danger or oni).
     Comment { at: f64, which: String },
@@ -115,6 +147,26 @@ pub enum Happening {
     Select { at: f64, which: String },
 }
 
+/// A results line raised as the grade lands.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Say {
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+}
+
+/// A stage's battle line at its results.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StageSay {
+    pub event: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    /// When the room confirmed the stage, seconds after the results
+    /// opened.
+    #[serde(default)]
+    pub confirmed: f64,
+}
+
 impl Happening {
     pub fn at(&self) -> f64 {
         match self {
@@ -127,6 +179,7 @@ impl Happening {
             | Happening::Quit { at }
             | Happening::Restart { at }
             | Happening::Landed { at }
+            | Happening::ResultsOpen { at, .. }
             | Happening::Comment { at, .. }
             | Happening::Evaluation { at, .. }
             | Happening::SpotClean { at, .. }
@@ -151,7 +204,31 @@ fn moment(at: f64, kind: &str, source: usize) -> Moment {
         subject: None,
         until: None,
         source: Some(source),
+        place: None,
     }
+}
+
+/// The reveal of a results opening (none for any other happening).
+pub fn revealed(h: &Happening) -> Option<Shown> {
+    let Happening::ResultsOpen {
+        at,
+        grade,
+        ruleset,
+        reveal,
+        skip,
+        ..
+    } = h
+    else {
+        return None;
+    };
+    let ladder = crate::reveal::ladder(ruleset.as_deref().unwrap_or("ddi")).unwrap_or(&[]);
+    Some(crate::reveal::shown(
+        *at,
+        ladder,
+        grade.as_deref(),
+        *reveal,
+        *skip,
+    ))
 }
 
 /// The moments a scenario's happenings raise, in order.
@@ -232,6 +309,31 @@ pub fn moments(s: &Scenario) -> Vec<Moment> {
                 ..moment(*at, kind, i)
             }),
             Happening::Select { at, which } => out.push(moment(*at, which, i)),
+            Happening::ResultsOpen {
+                says, stage, place, ..
+            } => {
+                let Some(shown) = revealed(h) else { continue };
+                let to = Some(place.unwrap_or(Place::Results));
+                // The voice goes on to the results as the grade lands,
+                // with the first of the lines raised then.
+                let mut first = true;
+                let mut place_once = || std::mem::replace(&mut first, false).then_some(to).flatten();
+                for say in says {
+                    out.push(Moment {
+                        line: say.line.clone(),
+                        place: place_once(),
+                        ..moment(shown.landed, &say.kind, i)
+                    });
+                }
+                if let Some(st) = stage {
+                    let at = shown.landed.max(shown.opened + st.confirmed);
+                    out.push(Moment {
+                        line: st.line.clone(),
+                        place: place_once(),
+                        ..moment(at, &st.event, i)
+                    });
+                }
+            }
         }
     }
     out
@@ -277,7 +379,16 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
         region: "play",
         phase: phase.to_string(),
     };
+    let opens = s
+        .happenings
+        .iter()
+        .any(|h| matches!(h, Happening::ResultsOpen { .. }));
     let first = match s.place {
+        Place::Results if opens => PhaseAt {
+            at: s.from,
+            region: "results",
+            phase: "opening".into(),
+        },
         Place::Results => PhaseAt {
             at: s.from,
             region: "results",
@@ -327,6 +438,34 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
                 region: "results",
                 phase: "landed".into(),
             }),
+            Happening::ResultsOpen { .. } => {
+                // The results' own phases and the wheel's, in a lane of
+                // its own.
+                if let Some(shown) = revealed(h) {
+                    let mut more = Vec::new();
+                    if shown.none_because.is_none() {
+                        more.push(PhaseAt {
+                            at,
+                            region: "results",
+                            phase: "reveal".into(),
+                        });
+                    }
+                    more.extend(shown.wheel.iter().map(|(t, name)| PhaseAt {
+                        at: *t,
+                        region: "wheel",
+                        phase: name.clone(),
+                    }));
+                    more.push(PhaseAt {
+                        at: shown.landed,
+                        region: "results",
+                        phase: "landed".into(),
+                    });
+                    for p in more {
+                        push(&mut out, p);
+                    }
+                }
+                None
+            }
             Happening::Select { which, .. } => Some(PhaseAt {
                 at,
                 region: "select",
@@ -340,15 +479,20 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
             _ => None,
         };
         if let Some(p) = next {
-            let same = out
-                .iter()
-                .rev()
-                .find(|q| q.region == p.region)
-                .is_some_and(|q| q.phase == p.phase);
-            if !same {
-                out.push(p);
-            }
+            push(&mut out, p);
         }
     }
     out
+}
+
+/// A phase from a time on, where it changes its region's.
+fn push(out: &mut Vec<PhaseAt>, p: PhaseAt) {
+    let same = out
+        .iter()
+        .rev()
+        .find(|q| q.region == p.region)
+        .is_some_and(|q| q.phase == p.phase);
+    if !same {
+        out.push(p);
+    }
 }

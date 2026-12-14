@@ -556,7 +556,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "quit",
             lines: &["evaluation quit"],
             when_today: Some(
-                "On the results of a play that was quit (Escape held or pressed twice, the quit button), once the grade has landed where the results wait for it; alone, nothing after it. In a battle stage too.",
+                "On the results of a play that was quit (Escape held or pressed twice, the quit button), as they open (a quit has no grade to reveal); alone, nothing after it. In a battle stage too.",
             ),
             saw: "They left the play before its end; the results show QUIT, not a grade.",
             not_assume: &[
@@ -585,7 +585,7 @@ pub fn situations() -> Vec<Situation> {
             often_today: Some(
                 "Once, and only one of the results' lines is said (the first the pack has).",
             ),
-            show: "stress-results",
+            show: "reveal-low",
             ..BLANK
         },
         Situation {
@@ -604,7 +604,7 @@ pub fn situations() -> Vec<Situation> {
             ],
             late_today: Some("Said once the grade lands."),
             often_today: Some("Once, as the first the pack has of the results' list."),
-            show: "draft-results",
+            show: "reveal-top",
             ..BLANK
         },
         Situation {
@@ -656,7 +656,7 @@ pub fn situations() -> Vec<Situation> {
             ],
             late_today: Some("Said once the grade lands."),
             often_today: Some("Once, as the first the pack has of the results' list."),
-            show: "draft-results",
+            show: "reveal-low",
             ..BLANK
         },
         Situation {
@@ -677,7 +677,7 @@ pub fn situations() -> Vec<Situation> {
             ),
             often_today: Some("Once."),
             before: Some("Always the results' line (a record, a full combo or the grade)."),
-            show: "draft-results",
+            show: "reveal-top",
         },
         // -------------------------------------------------- song select
         Situation {
@@ -1010,10 +1010,10 @@ pub fn situations() -> Vec<Situation> {
             saw: "They finished the stage but someone else won it.",
             not_assume: &["Their place.", "That they played badly."],
             late_today: Some(
-                "Once the room confirms the stage, after a play's end line still speaking.",
+                "Once the room confirms the stage, never over a play's end line still being said.",
             ),
             often_today: Some("Once a stage."),
-            show: "show-match-not-won",
+            show: "reveal-stage",
             ..BLANK
         },
         Situation {
@@ -1223,6 +1223,74 @@ fn cut_by(rules: &Rules, kind: &Kind) -> Vec<String> {
     by
 }
 
+/// The battle's lines said at a stage's results (beside the results'
+/// own group).
+const AT_RESULTS: &[&str] = &[
+    "stage_won",
+    "stage_not_won",
+    "stage_drawn",
+    "song_finished",
+    "match_won",
+    "match_not_won",
+    "match_drawn",
+];
+
+/// When the results' grade lands, in words (round AV4, [`crate::reveal`]).
+pub fn landing_words() -> String {
+    use crate::reveal::{FAIL_HOLD, END_MARGIN, SETTLE, ddi_landings};
+    let all = ddi_landings();
+    let by = all
+        .iter()
+        .map(|(g, t)| format!("{g} {}", seconds(*t)))
+        .collect::<Vec<_>>();
+    let (lo, hi) = (all[0].1, all[all.len() - 1].1);
+    format!(
+        "the grade lands {} to {} after the results open, by the grade earned (under DDI: {}), the results opening {} after the last note's end ({} after a fail). Any press lands it at once (a key, a pad's button or a tap only from {} on; a mouse's or a finger's press at any time). Nothing is revealed, and it is told as the results open, under reduced motion, after a fail or a quit, and on a replay's results",
+        seconds(lo),
+        seconds(hi),
+        list(&by),
+        seconds(END_MARGIN),
+        seconds(FAIL_HOLD),
+        seconds(SETTLE),
+    )
+}
+
+/// A results line's lateness under the reveal.
+fn reveal_late(kind: &str) -> String {
+    match kind {
+        "quit" => "Today: as the results open: a quit's results reveal nothing (no grade to climb).".into(),
+        "cheer" => format!(
+            "Today: 2.5 s after the results' line starts, whatever its length (it may overlap a long line); that line is told as {}.",
+            landing_words()
+        ),
+        k if AT_RESULTS.contains(&k) => format!(
+            "Today, at a stage's results: once the room has confirmed the stage and the grade has landed, whichever comes later; {} (a stage's results reveal the grade as a play's do).",
+            landing_words()
+        ),
+        _ => format!("Today: told as {}.", landing_words()),
+    }
+}
+
+/// What a results line may come right after: the play's end line, still
+/// being said where nothing is revealed or the reveal was skipped.
+fn end_line_before(rules: &Rules, kind: &Kind, results: bool) -> String {
+    let end = rules.kind("cleared").map_or(Class::Outcome, |k| k.class);
+    let draft = match rules.table.get(kind.class).get(end) {
+        Action::Cut => "cuts it",
+        Action::Wait => "waits for its voice to end",
+        Action::Drop => "is dropped",
+    };
+    if results {
+        format!(
+            "The play's end line (cleared, the full combo's line then cleared, or failed), begun at the last note: it may still be being said where the reveal is skipped or nothing is revealed (a replay, reduced motion, a fail). Today this line then plays over it; under the draft's director it {draft}."
+        )
+    } else {
+        format!(
+            "At a stage's results: the play's end line (cleared, the full combo's line then cleared, or failed), begun at the last note, where the grade landed early (a press) while it was still being said. Today this line waits for its end; under the draft's director it {draft}."
+        )
+    }
+}
+
 /// The sheets, their computed rows made from `rules` and the lines'
 /// catalog.
 pub fn sheets(rules: &Rules, lines: &[LineInfo]) -> Vec<Sheet> {
@@ -1269,9 +1337,18 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         s.not_assume.iter().map(|n| n.to_string()).collect(),
     );
     // How late.
+    let at_results = group == "results" || AT_RESULTS.contains(&s.kind);
     let mut late = Vec::new();
-    if let Some(t) = s.late_today {
+    // The results' own lines: when the reveal lets them be said, as the
+    // game times it (round AV4); the battle's said at a stage's results
+    // too: their own words, then that.
+    if group == "results" {
+        late.push(reveal_late(s.kind));
+    } else if let Some(t) = s.late_today {
         late.push(format!("Today: {t}"));
+    }
+    if at_results && group != "results" {
+        late.push(reveal_late(s.kind));
     }
     let waits = classes(rules, kind.class, Action::Wait);
     let drops = classes(rules, kind.class, Action::Drop);
@@ -1317,6 +1394,9 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             "One of the {} cut short by it.",
             classes_words(&cuts)
         ));
+    }
+    if at_results && s.kind != "cheer" {
+        before.push(end_line_before(rules, kind, group == "results"));
     }
     push("What may be heard just before it", before);
     // Cuts.

@@ -52,6 +52,7 @@ fn m(at: f64, kind: &str) -> Moment {
         subject: None,
         until: None,
         source: None,
+        place: None,
     }
 }
 
@@ -421,6 +422,37 @@ fn calibration_speaks_nothing_and_a_replay_reads_no_earlier_plays() {
     assert_eq!(r.trace[0].fate, Fate::Said);
     let rules = Rules::default();
     assert!(!rules.told_in(rules.kind("first_clear").unwrap(), Place::Replay));
+}
+
+/// One voice from a play into its results (round AV4): the play's end
+/// line still being said as the results' grade lands; the results' line
+/// told there, waiting for it under the draft's table (an outcome line
+/// behind an outcome line), never over it. Without the move it is not
+/// told at all in a play.
+#[test]
+fn a_moment_moves_the_voice_on_to_the_results() {
+    let moments = [
+        m(10.0, "cleared"),
+        Moment {
+            line: Some("evaluation aaa".into()),
+            place: Some(Place::Results),
+            ..m(11.0, "grade")
+        },
+    ];
+    let r = run(&Rules::default(), &pack(false), Place::Play, &moments);
+    assert_eq!(r.place, Place::Play);
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
+    assert_eq!(said_at(&r, 1), Some(11.4));
+    assert_eq!((r.trace[0].place, r.trace[1].place), (None, Some(Place::Results)));
+    let stayed = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(10.0, "cleared"), m(11.0, "grade")],
+    );
+    assert_eq!(stayed.trace[1].fate, Fate::Dropped);
+    assert!(stayed.trace[1].words[0].contains("not told in a play"), "{:?}", stayed.trace[1].words);
 }
 
 #[test]

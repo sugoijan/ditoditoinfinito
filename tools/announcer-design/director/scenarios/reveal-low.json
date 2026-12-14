@@ -1,0 +1,38 @@
+{
+  "id": "reveal-low",
+  "title": "The results' reveal: a play's end, then a low grade (C)",
+  "place": "play",
+  "from": 28,
+  "to": 38,
+  "about": "The last note at 30.0 and cleared; the results open 1 s later (the play finishes 1 s after its last note's end), the wheel turns its two laps and climbs to C, and the grade lands 2.39 s after the results open: the first clear and the grade's line then. Today only the first of the results' lines the pack has is said (the first clear).",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 27.0,
+      "combo": 20
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "C",
+      "says": [
+        {
+          "kind": "first_clear"
+        },
+        {
+          "kind": "grade",
+          "line": "evaluation d"
+        }
+      ]
+    }
+  ]
+}

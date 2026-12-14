@@ -1,0 +1,41 @@
+{
+  "id": "reveal-skip",
+  "title": "The results' reveal skipped mid-climb (SS)",
+  "place": "play",
+  "from": 28,
+  "to": 38,
+  "about": "As the low grade's, but the player presses a key 2 s into the results, mid-climb: the grade lands at once (it would have landed 4.25 s in), its line and the cheer with it. The end line is long over.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 27.0,
+      "combo": 20
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SS",
+      "skip": {
+        "at": 2.0
+      },
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation aa"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
+    }
+  ]
+}

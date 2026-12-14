@@ -9,6 +9,10 @@ use std::collections::BTreeMap;
 
 /// Runs the director of `place` over `moments` (in any order: taken by
 /// time, those of one instant as one frame).
+///
+/// A moment with a place of its own moves the director there from its
+/// instant on ([`Moment::place`]): one voice going on from a play into
+/// its results.
 pub fn run(rules: &Rules, pack: &Pack, place: Place, moments: &[Moment]) -> Run {
     let mut d = Director::new(rules, pack, place);
     let mut order: Vec<usize> = (0..moments.len()).collect();
@@ -58,7 +62,9 @@ struct Queued {
 
 struct Director<'a> {
     rules: &'a Rules,
+    /// Where it decides now; `started` where it began.
     place: Place,
+    started: Place,
     lines: BTreeMap<&'a str, &'a PackLine>,
     pack: &'a Pack,
     now: Option<Now>,
@@ -95,6 +101,7 @@ impl<'a> Director<'a> {
         Director {
             rules,
             place,
+            started: place,
             lines,
             pack,
             now: None,
@@ -230,6 +237,10 @@ impl<'a> Director<'a> {
         let rules = self.rules;
         let mut frame: Vec<(Option<usize>, Moment)> =
             idx.iter().map(|&i| (Some(i), moments[i].clone())).collect();
+        // The voice gone on to another place: decided there from now on.
+        if let Some(p) = frame.iter().find_map(|(_, m)| m.place) {
+            self.place = p;
+        }
         // One mistake, one line: a mistake landing inside praise draws
         // the retort, which tells it for every moment about it.
         let mut told: BTreeMap<u32, usize> = BTreeMap::new();
@@ -256,6 +267,7 @@ impl<'a> Director<'a> {
                         subject: Some(s),
                         until: None,
                         source: m.source,
+                        place: None,
                     },
                 ));
             }
@@ -306,6 +318,7 @@ impl<'a> Director<'a> {
             line: None,
             until: None,
             subject: m.subject,
+            place: (self.place != self.started).then_some(self.place),
             steps: Vec::new(),
             fate: Fate::Dropped,
             words: Vec::new(),
@@ -696,12 +709,13 @@ impl<'a> Director<'a> {
 
     fn finish(mut self) -> Run {
         for i in 0..self.trace.len() {
-            let words = crate::words::words(&self.trace[i], &self.trace, self.place);
+            let at = self.trace[i].place.unwrap_or(self.started);
+            let words = crate::words::words(&self.trace[i], &self.trace, at);
             self.trace[i].words = words;
         }
         Run {
             rules: self.rules.name.clone(),
-            place: self.place,
+            place: self.started,
             commands: self.commands,
             trace: self.trace,
             states: self.states,

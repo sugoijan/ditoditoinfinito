@@ -1,0 +1,50 @@
+{
+  "id": "reveal-skip-over-end",
+  "title": "The reveal skipped while the play's end line is still being said",
+  "place": "play",
+  "from": 28,
+  "to": 40,
+  "about": "The full combo's line, then cleared, run on into the results. A key 0.7 s in (a key before 0.6 s would be swallowed) lands SSS at 31.7 while cleared is still being said (until 32.56). Today the new record starts 0.03 s later, over cleared. The draft's director: an outcome line behind an outcome line waits for its voice to end.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SSS",
+      "skip": {
+        "at": 0.7
+      },
+      "says": [
+        {
+          "kind": "new_record"
+        },
+        {
+          "kind": "grade",
+          "line": "evaluation aaa"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
+    }
+  ]
+}
