@@ -37,9 +37,12 @@ repo = "onnx-community/Kokoro-82M-v1.0-ONNX"
 revision = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"
 model = "onnx/model.onnx"
 
-# Words Kokoro's dictionary lacks, in misaki's phonemes (none yet: it
-# says "DDI" as its letters).
+# Words Kokoro's dictionary lacks, in misaki's phonemes. The game's name
+# near its Italian sound, the maintainer's choice by ear of 2026-12-14:
+# DEE-toh, in-fi-NEE-toh. ("DDI" it says as its letters.)
 [kokoro.words]
+Dito = "dˈiːtQ"
+Infinito = "ˌɪnfɪnˈiːtQ"
 
 # --- On song select --------------------------------------------------------
 
@@ -1664,6 +1667,7 @@ folder = "evaluation grade absolute"  # provisional
 texts = [
   "Flawless! Every single step, perfect!",
   "Not one step out of place. I have no words. Only beeps.",
+  "Absolute Dito! Every step, perfect!",
 ]
 
 # Results: near the next letter (proposed): PROVISIONAL texts, to be rewritten.

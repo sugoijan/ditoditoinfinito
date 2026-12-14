@@ -3315,6 +3315,7 @@ then evaluation aaaa, then silence.
 
 - "Flawless! Every single step, perfect!"
 - "Not one step out of place. I have no words. Only beeps."
+- "Absolute Dito! Every step, perfect!"
 
 **Show me**: the study's scenario `lamp-absolute`.
 
@@ -3716,6 +3717,13 @@ Each Dito is said alone, as "Absolute Dito" and in "Welcome to Dito Dito
 Infinito" with InfinitoA; Dito1 and Dito2 with InfinitoB too: 14 files.
 His choice would become one `[kokoro.words]` entry; until then every
 provisional text still avoids the name.
+
+**Chosen** (the maintainer, 2026-12-14: "It should sound a bit close to
+what it sounds in Italian, so more like DEE-toh and infi-NEE-toh"):
+Dito1 and InfinitoA, now `Dito = "dˈiːtQ"` and
+`Infinito = "ˌɪnfɪnˈiːtQ"` in `pack.toml`'s `[kokoro.words]`. One
+provisional take of the top grade's line says the name ("Absolute Dito!
+Every step, perfect!"); no bundled line says it, and none was made again.
 
 **DDI's lamps** (`ddi_engine::rules::ddi::Lamp::of`). A break is a Good,
 a Too late or a Miss, a mine or a shock stepped on, a hold or roll let
