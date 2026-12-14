@@ -603,7 +603,7 @@ fn the_three_choices_number_the_bundled_charts() {
                 None => assert!(c.meter_is_songs(), "{what}"),
             }
             ratings::set_mode(ratings::Source::Estimate);
-            let est = ddi_rating::estimate(&song, *index).ok().filter(|e| e.within_scalar_domain);
+            let est = ddi_rating::estimate_for_song_select(&song, *index).ok().filter(|e| e.within_scalar_domain);
             match est {
                 Some(e) => {
                     // To a tenth everywhere (round AD).

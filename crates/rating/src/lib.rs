@@ -29,7 +29,7 @@ pub struct Estimate {
     /// The decimal estimate and its round-half-up display level.
     pub decimal: f64,
     pub level: u8,
-    /// Qualification for `decimal` and `level`. Requires 48+ heads and no
+    /// Qualification for `decimal` and `level`. The original network requires 48+ heads and no
     /// lifts. Through 1,200 source notes the duration is 15–180 seconds.
     /// At 1,201–4,800 notes duration and playable-head density determine
     /// qualification within the tested 15–600 second range. At 4,801–8,000
@@ -43,6 +43,10 @@ pub struct Estimate {
     pub within_matched_profile_domain: bool,
     /// Per-skill qualification at the displayed chart level, in SKILL_NAMES order.
     pub matched_spokes: Option<MatchedSpokes>,
+    /// When present, this balanced lane curve determined the song-select
+    /// decimal. The original network predictions remain available in `means`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lane_accuracy: Option<[f64; 10]>,
     /// At balanced CPU levels 1–10: mean raw Accuracy, then eight skill costs
     /// (balanced minus weakened Accuracy in percentage points, SKILL_NAMES order).
     pub means: [[f64; 9]; 10],
@@ -53,10 +57,14 @@ pub struct Estimate {
 }
 
 /// Bit k describes skill k. A skill in neither mask has no qualified value.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct MatchedSpokes {
     pub numeric: u8,
     pub inactive: u8,
+    /// Signed costs of the complete lane readout, in skill order. Inactive
+    /// entries remain zero. Supersedes the network and per-skill overrides.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lane_costs_pp: Option<[f64; 8]>,
     /// Signed display cost for a qualified 1,201–3,200-note Jumpstream spoke.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jumpstream_cost_pp: Option<f64>,
@@ -84,6 +92,18 @@ impl MatchedSpokes {
         decimal: f64,
         means: &[[f64; 9]; 10],
     ) -> Self {
+        Self::original(chart, opportunity, decimal, means, false).unwrap()
+    }
+
+    // When the cheap checks already require a complete lane pass, avoid
+    // calculating the subset of lane costs that would be discarded.
+    fn original(
+        chart: &features::Chart,
+        opportunity: [bool; 8],
+        decimal: f64,
+        means: &[[f64; 9]; 10],
+        skip_partial: bool,
+    ) -> Option<Self> {
         let mut jumpstream_cost_pp = None;
         let mut stamina_cost_pp = None;
         let mut jackspeed_cost_pp = None;
@@ -97,6 +117,21 @@ impl MatchedSpokes {
                 let chordjack = opportunity[5] && (decimal == 19.0 || !chart.has_long_chord_run());
                 let technical = opportunity[6] && decimal == 19.0;
                 let evasion = opportunity[7] && mines_per_head < 0.20;
+                let stream = opportunity[0]
+                    && decimal < 19.0
+                    && mines_per_head <= 1.0
+                    && radar::stream_display_stable(decimal, means);
+                let jumpstream =
+                    opportunity[1] && (decimal == 19.0 || !chart.has_clustered_triples());
+                let stamina = decimal == 19.0 || mines_per_head < 0.20;
+                if skip_partial
+                    && ((opportunity[0] && !stream)
+                        || (opportunity[1] && !jumpstream)
+                        || (opportunity[5] && !chordjack)
+                        || (opportunity[7] && !evasion))
+                {
+                    return None;
+                }
                 [
                     _,
                     jackspeed_cost_pp,
@@ -108,14 +143,8 @@ impl MatchedSpokes {
                     decimal,
                     [false, opportunity[4], chordjack, technical, evasion],
                 );
-                let stream = opportunity[0]
-                    && decimal < 19.0
-                    && mines_per_head <= 1.0
-                    && radar::stream_display_stable(decimal, means);
-                let jumpstream =
-                    opportunity[1] && (decimal == 19.0 || !chart.has_clustered_triples());
-                let network_spokes = if decimal == 19.0 { 0b1100 } else { 0b0100 };
-                network_spokes
+                0b0100 // Handstream
+                    | (u8::from(stamina) << 3)
                     | u8::from(stream)
                     | (u8::from(jumpstream) << 1)
                     | (u8::from(evasion_cost_pp.is_some()) << 7)
@@ -132,6 +161,13 @@ impl MatchedSpokes {
                 let evasion = opportunity[7]
                     && (mines_per_head < 0.20
                         || (decimal == 19. && (0.25..=1.).contains(&mines_per_head)));
+                if skip_partial
+                    && ((opportunity[0] && !stream)
+                        || (opportunity[1] && jumpstream_cost_pp.is_none())
+                        || (opportunity[7] && !evasion))
+                {
+                    return None;
+                }
                 [
                     stamina_cost_pp,
                     jackspeed_cost_pp,
@@ -168,7 +204,8 @@ impl MatchedSpokes {
                 inactive |= 1 << k;
             }
         }
-        Self {
+        Some(Self {
+            lane_costs_pp: None,
             numeric: validated & !inactive,
             inactive,
             jumpstream_cost_pp,
@@ -177,7 +214,7 @@ impl MatchedSpokes {
             chordjack_cost_pp,
             technical_cost_pp,
             evasion_cost_pp,
-        }
+        })
     }
 }
 
@@ -298,11 +335,11 @@ fn readout(
     Readout { targets, profile }
 }
 
-fn map_rating(chart: &features::Chart, means: &[[f64; 9]; 10]) -> f64 {
-    let loss = means
-        .iter()
+fn map_rating(chart: &features::Chart, accuracy: [f64; 10]) -> f64 {
+    let loss = accuracy
+        .into_iter()
         .zip(coefficients::REFERENCE)
-        .map(|(r, e)| ((100. - r[0]) * (1. + chart.units / chart.heads) - (100. - e)).max(0.))
+        .map(|(r, e)| ((100. - r) * (1. + chart.units / chart.heads) - (100. - e)).max(0.))
         .sum::<f64>()
         / 10.;
     let signal = loss + 2. * chart.heads / chart.duration;
@@ -322,37 +359,152 @@ fn map_rating(chart: &features::Chart, means: &[[f64; 9]; 10]) -> f64 {
 /// Estimate an original dance-single chart without simulating plays.
 /// `index` is its zero-based index in the imported song.
 pub fn estimate(song: &Song, index: usize) -> Result<Estimate, String> {
+    evaluate(song, index, false)
+}
+
+/// Prefer the original estimate. If the level or an active spoke is missing,
+/// compute the full matched profile and its own level through 3,200 notes.
+/// Run in the ratings worker and cache by chart digest.
+pub fn estimate_for_song_select(song: &Song, index: usize) -> Result<Estimate, String> {
+    evaluate(song, index, true)
+}
+
+fn evaluate(song: &Song, index: usize, complete: bool) -> Result<Estimate, String> {
     let chart = features::extract(song, index)?;
     let (means, opportunity) = network::predict(&chart);
-    let decimal = map_rating(&chart, &means);
+    let decimal = map_rating(&chart, means.map(|row| row[0]));
     let scalar_qualified = chart.qualifies_scalar(decimal);
+    let complete = complete && chart.source_notes <= 3200;
     let three_keys = opportunity[2];
     let calibrated = |widths| {
         chart
             .readouts_studied
             .then(|| readout(&means, widths, chart.mines > 0, three_keys))
     };
-    Ok(Estimate {
+    let mut result = Estimate {
         estimator: ESTIMATOR,
         scale: SCALE,
         chart_digest: song.chart_digest(index),
         within_scalar_domain: scalar_qualified,
         within_studied_domain: chart.readouts_studied,
         within_matched_profile_domain: chart.matched_profile_studied,
-        matched_spokes: scalar_qualified
-            .then(|| MatchedSpokes::for_chart(&chart, opportunity, decimal, &means)),
+        matched_spokes: if scalar_qualified {
+            MatchedSpokes::original(&chart, opportunity, decimal, &means, complete)
+        } else {
+            None
+        },
+        lane_accuracy: None,
         decimal,
         level: decimal.round() as u8,
         expected: calibrated(&coefficients::EXPECTED),
         conservative: calibrated(&coefficients::TEACHER),
         means,
-    })
+    };
+    if complete
+        && !result
+            .matched_spokes
+            .as_ref()
+            .is_some_and(|s| s.numeric | s.inactive == u8::MAX)
+        && let Some(lane) = technical::complete(&chart, opportunity)
+    {
+        let numeric = opportunity
+            .iter()
+            .enumerate()
+            .fold(0u8, |mask, (i, &present)| mask | (u8::from(present) << i));
+        result.decimal = lane.decimal;
+        result.level = lane.decimal.round() as u8;
+        result.within_scalar_domain = true;
+        result.within_matched_profile_domain = true;
+        result.lane_accuracy = Some(lane.accuracy);
+        result.matched_spokes = Some(MatchedSpokes {
+            numeric,
+            inactive: !numeric,
+            lane_costs_pp: Some(lane.costs),
+            ..Default::default()
+        });
+    } else if scalar_qualified && result.matched_spokes.is_none() {
+        // If numerical integration failed, preserve the original partial profile.
+        result.matched_spokes = Some(MatchedSpokes::for_chart(
+            &chart,
+            opportunity,
+            decimal,
+            &means,
+        ));
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use ddi_chart::formats::sm::{parse_sm, parse_ssc};
+
+    #[test]
+    fn song_select_reuses_complete_estimates_and_stops_at_3200() {
+        for (n, bpm, fallback) in [(128usize, 120, false), (3200, 60, true), (3201, 60, false)] {
+            let mut rows = vec!["1000"; n];
+            rows.resize(n.next_multiple_of(16), "0000");
+            let measures: Vec<_> = rows.chunks(16).map(|rows| rows.join("\n")).collect();
+            let song = parse_sm(&format!(
+                "#BPMS:0={bpm};#NOTES:dance-single::Hard:1::{};",
+                measures.join(",\n")
+            ))
+            .unwrap();
+            let original = estimate(&song, 0).unwrap();
+            let selected = estimate_for_song_select(&song, 0).unwrap();
+            assert_eq!(selected.lane_accuracy.is_some(), fallback);
+            if fallback {
+                assert!(!original.within_scalar_domain);
+                assert!(selected.within_scalar_domain && selected.within_matched_profile_domain);
+                assert!(!selected.within_studied_domain);
+                let spokes = selected.matched_spokes.unwrap();
+                assert_eq!(spokes.inactive, 0b1010_0110);
+                assert_eq!(spokes.numeric, !spokes.inactive);
+            } else {
+                assert_eq!(
+                    serde_json::to_string(&selected).unwrap(),
+                    serde_json::to_string(&original).unwrap()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn song_select_rematches_every_active_cost_when_only_part_was_qualified() {
+        use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
+
+        // All eight skills have opportunities. The mine ratio withholds
+        // Evasion, and the triples share the same two-second window.
+        let rows = ["1M00", "0101", "1110", "00M1"].repeat(4).join("\n");
+        let song = parse_sm(&format!(
+            "#BPMS:0=130;#NOTES:dance-single::Hard:1::{};",
+            vec![rows; 30].join(",\n")
+        ))
+        .unwrap();
+        let original = estimate(&song, 0).unwrap();
+        assert_eq!(original.matched_spokes.unwrap().numeric & 128, 0);
+        let selected = estimate_for_song_select(&song, 0).unwrap();
+        assert_eq!(selected.means, original.means);
+        let chart = features::extract(&song, 0).unwrap();
+        assert_eq!(
+            selected.decimal,
+            map_rating(&chart, selected.lane_accuracy.unwrap())
+        );
+        let costs = selected
+            .matched_spokes
+            .as_ref()
+            .unwrap()
+            .lane_costs_pp
+            .unwrap();
+        let cached =
+            ChartEstimate::from_rating_json(&serde_json::to_string(&selected).unwrap()).unwrap();
+        assert_eq!(
+            cached.profile.unwrap(),
+            costs.map(|cost| {
+                ProfileSpoke::Numeric(((cost.max(0.) * 100.).round() / 100.) as f32)
+            })
+        );
+    }
 
     #[test]
     fn short_mine_charts_withhold_only_long_chord_runs_below_the_ceiling() {
@@ -479,7 +631,7 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b1111_0111), (19.0, 0b1111_1110)] {
+                for (decimal, numeric) in [(18.999, 0b1111_1111), (19.0, 0b1111_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
@@ -597,10 +749,10 @@ mod tests {
     }
 
     #[test]
-    fn evasion_qualification_uses_playable_heads_and_the_unrounded_chart_level() {
+    fn evasion_and_stamina_use_playable_heads_and_the_unrounded_chart_level() {
         for (heads, mines, decimal, numeric) in [
-            (800, 159, 16., true),
-            (800, 160, 16., false),
+            (800, 159, 18.999, true),
+            (800, 160, 18.999, false),
             (800, 160, 19., false),
             (800, 200, 19., false), // The longer band alone qualifies these mine-heavy charts.
             (1199, 1, 16., true),
@@ -638,6 +790,7 @@ mod tests {
             let chart = features::extract(&song, 0).unwrap();
             assert_eq!(chart.source_notes, heads + mines);
             let mut opportunity = [false; 8];
+            opportunity[3] = true;
             opportunity[7] = true;
             let spokes = MatchedSpokes::for_chart(&chart, opportunity, decimal, &[[0.; 9]; 10]);
             assert_eq!(
@@ -647,6 +800,11 @@ mod tests {
             );
             assert_eq!(spokes.numeric & 128 != 0, numeric);
             assert_eq!(spokes.inactive & 128, 0);
+            if chart.source_notes <= 1200 {
+                assert_eq!(spokes.numeric & 8 != 0, numeric || decimal == 19.0);
+                assert_eq!(spokes.inactive & 8, 0);
+                assert!(spokes.stamina_cost_pp.is_none());
+            }
         }
     }
 

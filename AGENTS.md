@@ -2140,13 +2140,22 @@ Rust and the browser are implementation details, not advertised features.
   `ddi_rating::estimate` takes an imported dance-single chart and returns its
   1–19 estimate (scalar qualification through 1,200 source notes and by
   duration and head density at 1,201–4,800, then only an exact 19 through 8,000),
-  score curve and calibrated skill profiles (through 900). Song select’s matched-level
-  radar carries per-spoke numeric, inactive and unavailable states. Full numeric
+  score curve and calibrated skill profiles (through 900). Both song-select workers
+  call `ddi_rating::estimate_for_song_select`, cached by chart digest with
+  `PROFILE_RULE` v26. For up to 3,200 source notes, if the original estimate
+  lacks a qualified scalar or any active spoke, the fallback integrates five
+  combinations of play form and timing lean across the lanes. Its ten balanced
+  Accuracy estimates (`lane_accuracy`) determine the scalar and it rematches
+  all eight costs (`lane_costs_pp`) there. The network's `means` and all-level
+  calibration stay unchanged. Failed integration keeps the prior result.
+  The original matched-level radar carries per-spoke numeric, inactive and
+  unavailable states. In that first pass, full numeric
   qualification covers 1,200 mine-free source notes and 900 with mines. At 901–1,200 notes with playable mines,
   Stream qualifies below 19 before rounding with a single-head row, at most one playable mine
   per playable head and a stable display under the same check as at 1,201–3,200 notes.
   Technical uses the original network cost below 19 and the shared lane readout at exactly 19 before rounding.
-  Evasion uses the shared lane readout below 0.20 playable mines per playable head.
+  Below 0.20 playable mines per playable head, Evasion uses the shared lane readout
+  and Stamina uses the original network cost.
   JackSpeed uses the shared lane readout with a single-head row, and the original Handstream cost
   qualifies with a row of three or more heads. Below 19, Jumpstream uses its original cost with an
   exactly-two-head row and at most two rows of three or more heads in every closed two-second window. At an unrounded scalar

@@ -1,4 +1,4 @@
-//! Expected Stamina, JackSpeed, Chordjack, Technical and Evasion costs at the chart's displayed level.
+//! Expected raw Accuracy and skill costs at the chart’s displayed level.
 //! Propagate the frozen timing laws through per-lane head assignment and mine locks.
 use super::{features::Chart, prior::erf};
 use ddi_engine::cpu::HOLD_MODEL_V1 as HOLD;
@@ -582,94 +582,138 @@ fn lane(
     }
     Some(out)
 }
-fn estimate(
-    g: &Geometry,
-    level: usize,
-    skills: &Skills,
-    meta: &[Vec<Meta>; 4],
-    counts: &[Vec<usize>; 4],
-    plans: &[Vec<Option<PurePlan>>; 4],
-    grids: &mut TimingGrids,
-) -> Option<Counts> {
-    let mut masks = vec![0u8; g.rows.len()];
-    for (j, lane) in g.lanes.iter().enumerate() {
-        for &t in &lane.heads {
-            masks[row(g, t)] |= 1 << j;
+struct Prepared {
+    g: Geometry,
+    meta: [Vec<Meta>; 4],
+    counts: [Vec<usize>; 4],
+    plans: [Vec<Option<PurePlan>>; 4],
+}
+impl Prepared {
+    fn estimate(
+        &self,
+        level: usize,
+        skills: &Skills,
+        grids: &mut TimingGrids,
+        quadrature: Quadrature,
+    ) -> Option<Counts> {
+        let Self {
+            g,
+            meta,
+            counts,
+            plans,
+        } = self;
+        let mut masks = vec![0u8; g.rows.len()];
+        for (j, lane) in g.lanes.iter().enumerate() {
+            for &t in &lane.heads {
+                masks[row(g, t)] |= 1 << j;
+            }
         }
-    }
-    let a = &CPU_LEVELS_V2.levels[level];
-    let m = a.model;
-    let strengths = skills.values();
-    let endurance = (strengths[3] * strengths[6]).sqrt();
-    let floor = a.floor * HOLD.drop_share / endurance;
-    let drop = g
-        .rows
-        .iter()
-        .zip(&masks)
-        .map(|((_, d), &mask)| {
-            let (_, _, load) = row_response(a, skills, d, m);
-            std::array::from_fn(|j| {
-                let hand = if j < 2 { 3 } else { 12 };
-                let load = load * if mask & hand != 0 { HOLD.same_hand } else { 1. };
-                (m.lapse_over(a.floor, (load - m.onset).max(0.)) * HOLD.drop_share / endurance)
-                    .min(m.most_lapse)
-            })
-        })
-        .collect::<Vec<_>>();
-    let drops = HoldDrops {
-        masks,
-        per_row: drop,
-        floor,
-    };
-    let mine_model = &MINE_RESPONSE_V1;
-    let base = mine_model.table.response(mine_model.table.avoidance(level));
-    let evasion = skills.evasion();
-    let risks: [Vec<MineRisk>; 4] = std::array::from_fn(|j| {
-        g.lanes[j]
-            .mines
+        let a = &CPU_LEVELS_V2.levels[level];
+        let m = a.model;
+        let strengths = skills.values();
+        let endurance = (strengths[3] * strengths[6]).sqrt();
+        let floor = a.floor * HOLD.drop_share / endurance;
+        let drop = g
+            .rows
             .iter()
-            .zip(&counts[j])
-            .map(|(&time, &count)| {
-                let mut risk = MineRisk {
-                    count,
-                    free_hit: base.hit,
-                    held_hit: base.hit,
-                };
-                if evasion != 1. {
-                    let mut context = mine_model.context(&g.notes, time, j as u8);
-                    risk.free_hit = mine_model.response(base, evasion, context).hit;
-                    // The held lane is occupied even when its head is outside the context window.
-                    context.beside = true;
-                    risk.held_hit = mine_model.response(base, evasion, context).hit;
-                }
-                risk
+            .zip(&masks)
+            .map(|((_, d), &mask)| {
+                let (_, _, load) = row_response(a, skills, d, m);
+                std::array::from_fn(|j| {
+                    let hand = if j < 2 { 3 } else { 12 };
+                    let load = load * if mask & hand != 0 { HOLD.same_hand } else { 1. };
+                    (m.lapse_over(a.floor, (load - m.onset).max(0.)) * HOLD.drop_share / endurance)
+                        .min(m.most_lapse)
+                })
             })
-            .collect()
-    });
-    let mut stats = Counts::default();
-    let worth: Vec<Vec<_>> = meta
-        .iter()
-        .enumerate()
-        .map(|(j, hs)| {
-            hs.iter()
-                .enumerate()
-                .map(|(i, &md)| body_worth(g, j, i, md, &drops, &risks[j]))
+            .collect::<Vec<_>>();
+        let drops = HoldDrops {
+            masks,
+            per_row: drop,
+            floor,
+        };
+        let mine_model = &MINE_RESPONSE_V1;
+        let base = mine_model.table.response(mine_model.table.avoidance(level));
+        let evasion = skills.evasion();
+        let risks: [Vec<MineRisk>; 4] = std::array::from_fn(|j| {
+            g.lanes[j]
+                .mines
+                .iter()
+                .zip(&counts[j])
+                .map(|(&time, &count)| {
+                    let mut risk = MineRisk {
+                        count,
+                        free_hit: base.hit,
+                        held_hit: base.hit,
+                    };
+                    if evasion != 1. {
+                        let mut context = mine_model.context(&g.notes, time, j as u8);
+                        risk.free_hit = mine_model.response(base, evasion, context).hit;
+                        // The held lane is occupied even when its head is outside the context window.
+                        context.beside = true;
+                        risk.held_hit = mine_model.response(base, evasion, context).hit;
+                    }
+                    risk
+                })
                 .collect()
-        })
-        .collect();
-    let z3 = 3_f64.sqrt();
-    let nodes = [(-z3, 1. / 6.), (0., 2. / 3.), (z3, 1. / 6.)];
-    for (z, p) in nodes {
-        for (v, q) in nodes {
+        });
+        let mut stats = Counts::default();
+        let worth: Vec<Vec<_>> = meta
+            .iter()
+            .enumerate()
+            .map(|(j, hs)| {
+                hs.iter()
+                    .enumerate()
+                    .map(|(i, &md)| body_worth(g, j, i, md, &drops, &risks[j]))
+                    .collect()
+            })
+            .collect();
+        for &(z, v, weight) in quadrature.nodes() {
             let laws = laws(g, level, skills, z, v, grids);
             for (j, md) in meta.iter().enumerate() {
                 let ev = events(g, j, &laws, md, &drops, &risks[j]);
                 let res = lane(g, j, &laws, md, &ev, &worth[j], &plans[j])?;
-                stats.accumulate(res, p * q);
+                stats.accumulate(res, weight);
             }
         }
+        Some(stats)
     }
-    Some(stats)
+}
+
+// The original readouts use the product rule. The complete fallback must also
+// evaluate ten balanced levels. Its cross retains the same three-point marginal
+// weights for both timing lean and form, omitting their simultaneous extremes.
+#[derive(Clone, Copy)]
+enum Quadrature {
+    Product,
+    Cross,
+}
+impl Quadrature {
+    fn nodes(self) -> &'static [(f64, f64, f64)] {
+        const Z: f64 = 1.7320508075688772; // sqrt(3)
+        const P: f64 = 1. / 6.;
+        const Q: f64 = 2. / 3.;
+        match self {
+            Self::Product => &[
+                (-Z, -Z, P * P),
+                (-Z, 0., P * Q),
+                (-Z, Z, P * P),
+                (0., -Z, Q * P),
+                (0., 0., Q * Q),
+                (0., Z, Q * P),
+                (Z, -Z, P * P),
+                (Z, 0., P * Q),
+                (Z, Z, P * P),
+            ],
+            Self::Cross => &[
+                (-Z, 0., P),
+                (Z, 0., P),
+                (0., -Z, P),
+                (0., Z, P),
+                (0., 0., 1. / 3.),
+            ],
+        }
+    }
 }
 
 // Bound the representation of same-lane mine walls. Preserve sparse mines exactly;
@@ -692,81 +736,162 @@ fn compress_wall(ms: &mut Vec<f64>) -> Vec<usize> {
     *ms = reps;
     counts
 }
+impl Prepared {
+    fn new(chart: &Chart) -> Self {
+        let mut g = Geometry {
+            notes: Vec::new(),
+            lanes: Default::default(),
+            rows: Vec::new(),
+        };
+        let mut meta: [Vec<Meta>; 4] = Default::default();
+        for row in &chart.rows {
+            if row.demand.count > 0 {
+                g.rows.push((row.time, row.demand));
+            }
+            let [taps, holds, rolls, lifts, mines] = row.masks;
+            for (j, lane) in g.lanes.iter_mut().enumerate() {
+                let bit = 1 << j;
+                if mines & bit != 0 {
+                    lane.mines.push(row.time);
+                }
+                if (taps | holds | rolls | lifts) & bit != 0 {
+                    lane.heads.push(row.time);
+                    g.notes.push((row.time, j as u8));
+                    meta[j].push(Meta {
+                        end: row.time + row.durations[j],
+                        roll: rolls & bit != 0,
+                    });
+                }
+            }
+        }
+        let counts = std::array::from_fn(|j| compress_wall(&mut g.lanes[j].mines));
+        let plans = pure_plans(&g);
+        Self {
+            g,
+            meta,
+            counts,
+            plans,
+        }
+    }
+    fn costs<const N: usize>(
+        &self,
+        chart: &Chart,
+        decimal: f64,
+        requested: [bool; N],
+        axes: [usize; N],
+        balanced_curve: Option<&[Counts; 10]>,
+    ) -> [Option<f64>; N] {
+        let rule = if balanced_curve.is_some() {
+            Quadrature::Cross
+        } else {
+            Quadrature::Product
+        };
+        let (lo, hi, f) = super::radar::matched_levels(decimal);
+        let mut totals = requested.map(|enabled| enabled.then_some([0.; 4]));
+        for (level, weight) in [(lo, 1. - f), (hi, f)] {
+            if weight <= 0. {
+                continue;
+            }
+            let mut grids = TimingGrids::new();
+            let mut play = |skills: &Skills| self.estimate(level, skills, &mut grids, rule);
+            let sample;
+            let balanced = if let Some(curve) = balanced_curve {
+                &curve[level]
+            } else {
+                let Some(base) = play(&Skills::default()) else {
+                    return [None; N];
+                };
+                sample = base;
+                &sample
+            };
+            for (axis, total) in axes.into_iter().zip(&mut totals) {
+                let Some(parts) = total else { continue };
+                let mut strengths = [1.; 8];
+                strengths[axis] = 0.75;
+                let Some(weak) = play(&Skills::from_values(&strengths).unwrap()) else {
+                    *total = None;
+                    continue;
+                };
+                // A perfect head earns 50 points, a miss costs 120 and a mine costs 50.
+                let delta = [
+                    2. * (weak.timing_loss - balanced.timing_loss),
+                    340. * (balanced.heads - weak.heads),
+                    100. * (weak.mine_hits.iter().sum::<f64>()
+                        - balanced.mine_hits.iter().sum::<f64>()),
+                    100. * (balanced.hold_units - weak.hold_units),
+                ];
+                for (part, change) in parts.iter_mut().zip(delta) {
+                    *part += weight * change / (chart.heads + chart.units);
+                }
+            }
+        }
+        std::array::from_fn(|i| {
+            totals[i]
+                .map(|parts| {
+                    if axes[i] == 6 {
+                        calibrated_cost(parts, decimal)
+                    } else {
+                        parts.iter().sum::<f64>()
+                    }
+                })
+                .filter(|v| v.is_finite())
+        })
+    }
+}
+
 /// Signed Stamina, JackSpeed, Chordjack, Technical and Evasion costs, respectively, relative to the same balanced play.
 pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 5]) -> [Option<f64>; 5] {
     if requested == [false; 5] {
         return [None; 5];
     }
-    let mut g = Geometry {
-        notes: Vec::new(),
-        lanes: Default::default(),
-        rows: Vec::new(),
-    };
-    let mut meta: [Vec<Meta>; 4] = Default::default();
-    for row in &chart.rows {
-        if row.demand.count > 0 {
-            g.rows.push((row.time, row.demand));
-        }
-        let [taps, holds, rolls, lifts, mines] = row.masks;
-        for (j, lane) in g.lanes.iter_mut().enumerate() {
-            let bit = 1 << j;
-            if mines & bit != 0 {
-                lane.mines.push(row.time);
-            }
-            if (taps | holds | rolls | lifts) & bit != 0 {
-                lane.heads.push(row.time);
-                g.notes.push((row.time, j as u8));
-                meta[j].push(Meta {
-                    end: row.time + row.durations[j],
-                    roll: rolls & bit != 0,
-                });
-            }
+    Prepared::new(chart).costs(chart, decimal, requested, [3, 4, 5, 6, 7], None)
+}
+
+pub(super) struct Complete {
+    pub decimal: f64,
+    pub accuracy: [f64; 10],
+    pub costs: [f64; 8],
+}
+
+/// Estimate one consistent scalar and profile. At a different scalar the
+/// bracketing abilities can change, so every active spoke is rematched.
+pub(super) fn complete(chart: &Chart, active: [bool; 8]) -> Option<Complete> {
+    let plan = Prepared::new(chart);
+    let mut curve: [Counts; 10] = std::array::from_fn(|_| Counts::default());
+    let mut grids = TimingGrids::new();
+    for (level, sample) in curve.iter_mut().enumerate() {
+        *sample = plan.estimate(level, &Skills::default(), &mut grids, Quadrature::Cross)?;
+    }
+    // DDI Normal Practice. Count timing loss, missed heads, unearned hold
+    // units and mines in points relative to 50 points per perfect unit.
+    let accuracy = curve.each_ref().map(|base| {
+        100. - (2. * base.timing_loss
+            + 340. * (chart.heads - base.heads)
+            + 100. * (chart.units - base.hold_units + base.mine_hits.iter().sum::<f64>()))
+            / (chart.heads + chart.units)
+    });
+    if !accuracy.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let decimal = super::map_rating(chart, accuracy);
+    let parts = plan.costs(
+        chart,
+        decimal,
+        active,
+        [0, 1, 2, 3, 4, 5, 6, 7],
+        Some(&curve),
+    );
+    let mut costs = [0.; 8];
+    for (i, present) in active.into_iter().enumerate() {
+        if present {
+            costs[i] = parts[i]?;
         }
     }
-    let counts = std::array::from_fn(|j| compress_wall(&mut g.lanes[j].mines));
-    let plans = pure_plans(&g);
-    let (lo, hi, f) = super::radar::matched_levels(decimal);
-    let mut totals = requested.map(|enabled| enabled.then_some([0.; 4]));
-    for (level, weight) in [(lo, 1. - f), (hi, f)] {
-        if weight <= 0. {
-            continue;
-        }
-        let mut grids = TimingGrids::new();
-        let mut play =
-            |skills: &Skills| estimate(&g, level, skills, &meta, &counts, &plans, &mut grids);
-        let Some(balanced) = play(&Skills::default()) else {
-            return [None; 5];
-        };
-        for (axis, total) in [3, 4, 5, 6, 7].into_iter().zip(&mut totals) {
-            let Some(parts) = total else { continue };
-            let mut strengths = [1.; 8];
-            strengths[axis] = 0.75;
-            let Some(weak) = play(&Skills::from_values(&strengths).unwrap()) else {
-                *total = None;
-                continue;
-            };
-            // A perfect head earns 50 points, a miss costs 120 and a mine costs 50.
-            let delta = [
-                2. * (weak.timing_loss - balanced.timing_loss),
-                340. * (balanced.heads - weak.heads),
-                100. * (weak.mine_hits.iter().sum::<f64>()
-                    - balanced.mine_hits.iter().sum::<f64>()),
-                100. * (balanced.hold_units - weak.hold_units),
-            ];
-            for (part, change) in parts.iter_mut().zip(delta) {
-                *part += weight * change / (chart.heads + chart.units);
-            }
-        }
-    }
-    let [stamina, jackspeed, chordjack, technical, evasion] = totals;
-    [
-        stamina.map(|parts| parts.iter().sum::<f64>()),
-        jackspeed.map(|parts| parts.iter().sum::<f64>()),
-        chordjack.map(|parts| parts.iter().sum::<f64>()),
-        technical.map(|parts| calibrated_cost(parts, decimal)),
-        evasion.map(|parts| parts.iter().sum::<f64>()),
-    ]
-    .map(|cost| cost.filter(|v| v.is_finite()))
+    Some(Complete {
+        decimal,
+        accuracy,
+        costs,
+    })
 }
 struct Head {
     center: [f64; 5],

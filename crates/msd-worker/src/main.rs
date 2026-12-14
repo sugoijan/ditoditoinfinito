@@ -84,7 +84,7 @@ fn main() {
                     let entry = Array::new();
                     entry.push(&JsValue::from(index as f64));
                     entry.push(&JsValue::from_str(&song.chart_digest(index).to_string()));
-                    match ddi_rating::estimate(&song, index)
+                    match ddi_rating::estimate_for_song_select(&song, index)
                         .ok()
                         .and_then(|e| serde_json::to_string(&e).ok())
                     {

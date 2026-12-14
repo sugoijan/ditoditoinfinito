@@ -897,11 +897,11 @@ pub fn rate_song(song: &ddi_chart::Song, charts: &[usize], estimates: &[usize]) 
     out
 }
 
-/// Chart `index` of `song` estimated (`ddi_rating::estimate`) and read as
+/// Chart `index` of `song` estimated (`ddi_rating::estimate_for_song_select`) and read as
 /// the game keeps it (through the estimator's JSON, as the web's worker
 /// hands it over: [`ChartEstimate::from_rating_json`]).
 pub fn estimate_chart(song: &ddi_chart::Song, index: usize) -> Option<ChartEstimate> {
-    let e = ddi_rating::estimate(song, index).ok()?;
+    let e = ddi_rating::estimate_for_song_select(song, index).ok()?;
     ChartEstimate::from_rating_json(&serde_json::to_string(&e).ok()?)
 }
 

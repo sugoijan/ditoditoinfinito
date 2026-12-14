@@ -331,7 +331,7 @@ pub struct ChartEstimate {
 
 /// Cache version for qualification of the scalar and displayed profile and
 /// for the matched-profile readout. Kept with the estimator and scale IDs.
-pub const PROFILE_RULE: &str = "lane-matched-profile-v25";
+pub const PROFILE_RULE: &str = "lane-matched-profile-v26";
 
 /// The skill profile of a chart estimated at `decimal` (1 to 19) from the
 /// estimator's `means` (a row a CPU level, 1 to 10: the balanced Accuracy,
@@ -351,7 +351,8 @@ pub fn matched_profile(decimal: f64, means: &[[f64; 9]; 10]) -> [f64; 8] {
 
 impl ChartEstimate {
     /// Reads the scalar, its qualification, and the per-skill states from
-    /// estimator JSON. Numeric spokes use the qualified Jumpstream, Stamina, JackSpeed, Chordjack, Technical or Evasion costs when
+    /// estimator JSON. A complete lane readout overrides all network costs.
+    /// Otherwise numeric spokes use the qualified Jumpstream, Stamina, JackSpeed, Chordjack, Technical or Evasion costs when
     /// supplied and [`matched_profile`] of the means otherwise.
     /// Older estimates carry a single qualification flag for the full profile.
     pub fn from_rating_json(json: &str) -> Option<ChartEstimate> {
@@ -359,6 +360,7 @@ impl ChartEstimate {
         struct SpokeMasks {
             numeric: u8,
             inactive: u8,
+            lane_costs_pp: Option<[f64; 8]>,
             jumpstream_cost_pp: Option<f64>,
             stamina_cost_pp: Option<f64>,
             jackspeed_cost_pp: Option<f64>,
@@ -383,6 +385,7 @@ impl ChartEstimate {
         let masks = e.matched_spokes.or(studied.then_some(SpokeMasks {
             numeric: u8::MAX,
             inactive: 0,
+            lane_costs_pp: None,
             jumpstream_cost_pp: None,
             stamina_cost_pp: None,
             jackspeed_cost_pp: None,
@@ -409,6 +412,9 @@ impl ChartEstimate {
             }
             if let Some(cost) = m.evasion_cost_pp {
                 costs[7] = cost.max(0.0);
+            }
+            if let Some(lane) = m.lane_costs_pp {
+                costs = lane.map(|c| c.max(0.0));
             }
             std::array::from_fn(|k| {
                 if m.inactive & (1 << k) != 0 {
