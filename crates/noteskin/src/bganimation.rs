@@ -1,5 +1,5 @@
 //! A song's background animations in the formats StepMania 3.9 and ITG
-//! read (`docs/plans/scripted-backgrounds.md`, step 6), built natively:
+//! read (plan `scripted-backgrounds`, step 6), built natively:
 //! a folder of the song's with a `default.xml` (OpenITG's actor tree, the
 //! nodes `crate::legacy` reads), else a `BGAnimation.ini` (`[BGAnimation]`
 //! and its `Layer<N>` sections), else StepMania 3.0's folder of layers

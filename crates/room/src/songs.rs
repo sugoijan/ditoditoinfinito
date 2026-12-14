@@ -1,5 +1,5 @@
 //! The room's song list (room model revision 17, round RL1: stage 1 of
-//! `docs/plans/multiplayer-room-songs.md`): the songs an online room's
+//! plan `multiplayer-room-songs`): the songs an online room's
 //! stages are picked from, apart from each member's library and the same
 //! for everyone, mirrored as the rest of the room is.
 //!
@@ -136,7 +136,7 @@ impl ListRules {
 
 /// Who may add songs to the room's list: the owner's room setting "Who
 /// can add songs" (room model revision 21, round RL3, stage 3 of
-/// `docs/plans/multiplayer-room-songs.md`; the maintainer, 2026-11-19:
+/// plan `multiplayer-room-songs`; the maintainer, 2026-11-19:
 /// Hosts by default, Everyone a setting the host turns on). Hosts and
 /// co-hosts may fill the whole list either way; anyone else, under
 /// Everyone, half of it ([`ListRules::per_person`]). Turned back to

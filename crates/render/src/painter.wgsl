@@ -4,7 +4,7 @@
 // with one color a corner, perhaps smeared along a motion blur. Colors and texels are encoded values with
 // straight alpha, drawn to a plain (non-sRGB) target: blending happens
 // in encoded values, as StepMania and the browser blend
-// (`docs/plans/ui-core.md`, P11). Over a play's sRGB surface (WebGL2)
+// (plan `ui-core`, P11). Over a play's sRGB surface (WebGL2)
 // they are decoded at the end (`to_target`), and blend in linear light.
 
 struct Globals {

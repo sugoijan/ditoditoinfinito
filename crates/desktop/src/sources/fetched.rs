@@ -1,5 +1,5 @@
 //! Songs fetched from a source and played without importing them
-//! (`docs/plans/source-plugins.md`, "Playing from memory: what
+//! (plan `source-plugins`, "Playing from memory: what
 //! changes"): found by their ids (`src:<16 hex digits>:<n>`) where the
 //! library finds a song ([`crate::library::song`]), their files read from
 //! the store (`ddi_source_host::store`: in memory, or where they are for

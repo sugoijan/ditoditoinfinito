@@ -1,5 +1,5 @@
 //! The announcer studio's packs as pools of takes, through the shell with
-//! no GPU, no sound device and no window (`docs/plans/announcer-studio.md`,
+//! no GPU, no sound device and no window (plan `announcer-studio`,
 //! "Packs as pools"): a draft in two languages, Mixed, a switchable tag
 //! and a recording said for two lines, exported as a zip and used in the
 //! game, read back by desktop's own announcers as the game reads them.

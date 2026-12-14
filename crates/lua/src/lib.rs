@@ -1,5 +1,5 @@
 //! StepMania's Lua, run so that a player never has to trust a script
-//! (`docs/plans/lua.md`): lunita, our hardened fork of piccolo (memory
+//! (plan `lua`): lunita, our hardened fork of piccolo (memory
 //! and string limits checked before allocating, fuel charged in proportion
 //! to work, no panics, Lua 5.1's behaviour), with what StepMania adds on
 //! top: the `cmd` keyword ([`cmd`]) and Lua 5.1's globals ([`sandbox`]).

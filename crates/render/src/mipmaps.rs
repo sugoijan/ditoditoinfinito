@@ -1,6 +1,6 @@
 //! Mipmaps for a texture already filled at level 0, drawn level by level
 //! (WebGPU and WebGL2 make none themselves): for noteskins' model textures,
-//! which StepMania draws mipmapped (`docs/plans/models.md`), and the 2D
+//! which StepMania draws mipmapped (plan `models`), and the 2D
 //! pass's images (`crate::painter`), which are drawn smaller than decoded.
 
 use std::collections::HashMap;

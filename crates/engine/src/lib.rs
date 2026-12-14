@@ -23,7 +23,7 @@
 //! - [`history`]: a play's input log, its replay, and its judgements as
 //!   a record keeps them.
 //!
-//! See `docs/PLAN.md` §3.3.
+//! See the main plan's §3.3.
 
 pub mod appearance;
 pub mod autoplay;
@@ -53,10 +53,10 @@ pub use ddi_platform;
 /// The version of how plays are judged: raised whenever judging, scoring,
 /// grading or a gauge changes what a play shows, so that a record judged
 /// by an older version is judged again from its log
-/// (`docs/plans/play-history.md`). 2: DDR A's plays keep their gauge,
+/// (plan `play-history`). 2: DDR A's plays keep their gauge,
 /// FLARE rank and FLARE SKILL, and earn LIFE4's lamps
-/// (`docs/plans/rulesets.md`). 3: DDI's grades ask less of the percent
-/// (`rules::ddi::GRADES`, `docs/plans/ddi-ruleset.md`, "Grades"). 4:
+/// (plan `rulesets`). 3: DDI's grades ask less of the percent
+/// (`rules::ddi::GRADES`, plan `ddi-ruleset`, "Grades"). 4:
 /// DDI's score is its proportional part plus its absolute score
 /// (`rules::ddi::DdiScoreView::score`, "Score"). 5: DDI's score counts
 /// its combos (`rules::ddi::COMBO_SCORE`, `ddi-combo-v0`, "Combos

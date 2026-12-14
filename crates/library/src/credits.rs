@@ -2,7 +2,7 @@
 //! and the Credits screen reads. One declaration, so that the two cannot
 //! drift apart; the file's fields are in the order they are declared.
 //!
-//! Since round CR1 (2026-12-12, `docs/plans/credits.md`, stage 1) it also
+//! Since round CR1 (2026-12-12, plan `credits`, stage 1) it also
 //! carries what the Credits screen's roll shows, [`Roll`]: its lines made
 //! by the generator from the records, so that the screen invents nothing.
 //! Every field added then has a default, so a file written before reads.
@@ -231,7 +231,7 @@ pub struct ComponentCredit {
     pub short: String,
 }
 
-/// What the roll shows, in its order (`docs/plans/credits.md`, 5.2): its
+/// What the roll shows, in its order (plan `credits`, 5.2): its
 /// lines are the generator's, every name data (no licence's name since
 /// round CR1d: those are in the pop-ups); the screen
 /// adds only its headings and labels, which are messages.

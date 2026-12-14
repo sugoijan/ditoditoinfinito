@@ -1,4 +1,4 @@
-//! Options → Plugins (`docs/plans/source-plugins.md`, stage 4) on the
+//! Options → Plugins (plan `source-plugins`, stage 4) on the
 //! desktop's own Options and song select, over a scratch home whose
 //! plugins folder holds four: the well-behaved example
 //! (`ddi_source_test_plugins::example`), one that crashes at once, one

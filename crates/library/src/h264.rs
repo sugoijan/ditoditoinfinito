@@ -1,5 +1,5 @@
 //! H.264 for decoders that are not the FFmpeg module (WebCodecs;
-//! `docs/plans/video-backgrounds.md`, step 6): the sequence parameter set
+//! plan `video-backgrounds`, step 6): the sequence parameter set
 //! (size, codec string, color tags, reorder delay), the NAL units of a
 //! chunk, and the module's frame times and exact seeks, so a movie plays
 //! frame for frame the same through either decoder.

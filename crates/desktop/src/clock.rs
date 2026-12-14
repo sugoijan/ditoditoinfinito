@@ -1,6 +1,6 @@
 //! The process's host clock: one epoch, an `Instant` taken at start, that
 //! audio, input and the history all stamp against
-//! (`docs/plans/desktop.md`, section 1: "Host time"). [`ddi_platform::HostTime`]
+//! (plan `desktop`, section 1: "Host time"). [`ddi_platform::HostTime`]
 //! is seconds since it, as `performance.now()/1000` is on the web.
 
 use std::sync::OnceLock;

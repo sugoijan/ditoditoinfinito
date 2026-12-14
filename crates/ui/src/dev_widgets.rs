@@ -1,4 +1,4 @@
-//! The widget developer screen (`docs/plans/ui-core.md`, step 4): every
+//! The widget developer screen (plan `ui-core`, step 4): every
 //! widget on one screen, run by both shells (`#/ui-dev?screen=widgets`,
 //! the desktop's `--widgets`, or the developer screen's Widgets button).
 //!

@@ -1,5 +1,5 @@
-//! A play's background movies, both shells' (`docs/plans/video-backgrounds.md`,
-//! steps 4–9; `docs/plans/native-video.md`): which movie segments have a
+//! A play's background movies, both shells' (plan `video-backgrounds`,
+//! steps 4–9; plan `native-video`): which movie segments have a
 //! decoder (on each background layer the current segment and the next
 //! one starting within [`LEAD_SECONDS`], a file current on both layers
 //! once, [`backgrounds::movie_segments_at`]), each driven by a
@@ -65,7 +65,7 @@ pub trait MovieShell {
 }
 
 /// A song's scripts' movie to decode now ([`MovieSlots::update_clips`],
-/// `docs/plans/phase-8-gaps.md`, step 3): its file's name for the shell,
+/// plan `phase-8-gaps`, step 3): its file's name for the shell,
 /// where its clock stands (movie seconds, before looping) and whether it
 /// loops.
 #[derive(Clone, Debug, PartialEq)]
@@ -766,7 +766,7 @@ pub struct BackdropTextures {
 }
 
 /// A generated background's texture in a play's backdrop
-/// (`ddi_library::generative`, `docs/plans/phase-8-gaps.md` decision 4).
+/// (`ddi_library::generative`, plan `phase-8-gaps` decision 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Generated {
     /// Its renderer id.

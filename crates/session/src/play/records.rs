@@ -1,5 +1,5 @@
 //! A play's start and its end in the log (round LP,
-//! `docs/plans/logging.md`, "A play's records"): one record each, made at
+//! plan `logging`, "A play's records"): one record each, made at
 //! the play's edges ([`super::PlaySession::start`], and the tick that
 //! ends it), never in a frame of its own. A song by its library id
 //! ([`super::SessionConfig::song_id`]), never a path or a title; the

@@ -1,4 +1,4 @@
-//! What a skin's images cost once loaded (`docs/plans/noteskin-svg.md`,
+//! What a skin's images cost once loaded (plan `noteskin-svg`,
 //! step 3): each image the skin asked for, with its file's hash, the size
 //! the skin sees, the pixels decoded and what became of it, against the
 //! skin's budget ([`MAX_PIXELS`]). Both shells fill it as they decode, so

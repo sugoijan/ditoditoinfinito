@@ -1,4 +1,4 @@
-//! Phase 10's rulesets (`docs/plans/rulesets.md`): DDR EXTREME's score,
+//! Phase 10's rulesets (plan `rulesets`): DDR EXTREME's score,
 //! grades and combo, DDR A's other gauges (LIFE4, RISKY, FLARE, FLOATING
 //! FLARE) with the FLARE rank and FLARE SKILL a play keeps, DDR X's
 //! SuperNOVA2 score and its grades by the chart's difficulty, and that each

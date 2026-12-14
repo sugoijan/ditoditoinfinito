@@ -294,7 +294,7 @@ first.
 
 ## Terms the two wordings, Options' sections and Find songs settled on (round JA2, 2026-11-28, an agent's review)
 
-The Basic level's plain words (`docs/plans/ui-levels.md`, "Two wordings")
+The Basic level's plain words (plan `ui-levels`, "Two wordings")
 and the newer areas chose these; a native review may change any of them,
 here first.
 

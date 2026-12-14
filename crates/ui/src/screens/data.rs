@@ -172,7 +172,7 @@ impl ChartEntry {
     }
 
     /// Its meter as its row shows it: MSD to a tenth, the estimate's
-    /// level, where shown; at the Basic level (`docs/plans/ui-levels.md`,
+    /// level, where shown; at the Basic level (plan `ui-levels`,
     /// stage 2) as [`Self::meter_text`], MSD whole.
     pub fn meter_text_fine(&self) -> String {
         match self.shown_rating() {
@@ -225,7 +225,7 @@ pub struct Best {
 }
 
 /// A kept play of a chart, as song select's plays list shows it
-/// (`docs/plans/play-history.md`, Replays).
+/// (plan `play-history`, Replays).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayRow {
     /// The play's id (its replay, its results).
@@ -339,7 +339,7 @@ pub enum Platform {
 
 impl Platform {
     /// Its name as messages select on it (`$platform`: `web`, `desktop`;
-    /// `docs/plans/localization.md`, "Message files").
+    /// plan `localization`, "Message files").
     pub fn l10n(self) -> &'static str {
         match self {
             Platform::Web => "web",
@@ -706,12 +706,12 @@ pub struct SelectData {
     pub import: ImportView,
     /// Plays started here are autoplayed (for the session; not counted).
     pub autoplay: bool,
-    /// Songs shared by link (`docs/plans/shared-songs.md`): the list is
+    /// Songs shared by link (plan `shared-songs`): the list is
     /// the share's songs alone, nothing is added, edited or managed.
     pub shared: Option<SharedView>,
 }
 
-/// How sharing a pack goes (`docs/plans/shared-songs.md`): the shell's
+/// How sharing a pack goes (plan `shared-songs`): the shell's
 /// upload as the Share dialog shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ShareView {
@@ -737,7 +737,7 @@ pub enum ShareState {
 }
 
 /// The shares a token may see, as Options' Shares dialog shows them
-/// (`docs/plans/shared-songs.md`): read by the shell when the dialog
+/// (plan `shared-songs`): read by the shell when the dialog
 /// opens, again after a deletion.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SharesView {
@@ -803,7 +803,7 @@ pub struct SharedView {
     /// "expires in 3 days"; `None`: it never does.
     pub expires: Option<String>,
     /// Songs found by a song source and played without importing them
-    /// (desktop, `docs/plans/source-plugins.md`, stage 2): `pack` is then
+    /// (desktop, plan `source-plugins`, stage 2): `pack` is then
     /// the source's name, and nothing expires.
     #[cfg(not(target_arch = "wasm32"))]
     pub found: bool,
@@ -1067,7 +1067,7 @@ impl Counted {
     }
 }
 
-/// What a results screen is of (`docs/plans/play-history.md`, Replays).
+/// What a results screen is of (plan `play-history`, Replays).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ResultsKind {
     /// A play just played: Retry, and its replay once it is kept.
@@ -1077,7 +1077,7 @@ pub enum ResultsKind {
     Replay,
     /// A kept play opened from its list: its replay.
     Kept,
-    /// A multiplayer stage's play (`docs/plans/multiplayer-prototype-progress.md`,
+    /// A multiplayer stage's play (plan `multiplayer-prototype-progress`,
     /// M3): no Retry (a stage is played once), "Back to room" for Song
     /// list, not kept.
     Stage,
@@ -1264,7 +1264,7 @@ pub struct OptionDef {
     pub description: String,
     /// A heading above it ("SCROLL").
     pub heading: Option<String>,
-    /// The level it shows at (`docs/plans/ui-levels.md`): a Basic row at
+    /// The level it shows at (plan `ui-levels`): a Basic row at
     /// both, an Advanced one at Advanced alone (`super::options_levels`).
     pub level: crate::state::settings::Level,
     /// Its value under the default settings, or its declared default (a

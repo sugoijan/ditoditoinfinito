@@ -1,5 +1,5 @@
 //! A staged start (`Player::start_staged`, the announcer studio's scenes,
-//! `docs/plans/announcer-studio.md`, step 4): a play begun part-way with
+//! plan `announcer-studio`, step 4): a play begun part-way with
 //! the presses before its start judged at once is where a play of the
 //! same presses from the song's start is at that second (its counts, its
 //! combo, its life and score), and judges what follows as that play does;

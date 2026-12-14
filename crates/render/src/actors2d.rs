@@ -1,5 +1,5 @@
 //! Actors on the 2D pass: what actors draw ([`ddi_actor::Drawn`]) as a
-//! [`DrawList`] (`docs/plans/ui-core.md`, "Draw list"). Units are the
+//! [`DrawList`] (plan `ui-core`, "Draw list"). Units are the
 //! list's: the actors are drawn into them (a screen draws its actors at
 //! the transform of its virtual screen over the painter's scale).
 //!

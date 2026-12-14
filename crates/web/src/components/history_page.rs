@@ -1,5 +1,5 @@
 //! The play history at `#/history` (`ddi_ui::screens::history`,
-//! `docs/plans/play-history.md`, "The history screen"): every kept play
+//! plan `play-history`, "The history screen"): every kept play
 //! over the library, our theme's screen on the app's canvas. Results and
 //! Watch replay go to the play route's replays (`#/play?replay=<id>`),
 //! Remove is song select's plays list's removal (`crate::history`), and

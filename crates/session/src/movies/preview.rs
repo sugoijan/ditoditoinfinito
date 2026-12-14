@@ -1,5 +1,5 @@
 //! Song select's preview movie (`.ssc` `#PREVIEWVID`,
-//! `docs/plans/lane-covers.md`, "Preview video"), both shells': the song
+//! plan `lane-covers`, "Preview video"), both shells': the song
 //! song select shows is followed each frame ([`PreviewMovie::follow`]);
 //! once the selection has settled ([`SETTLE_SECONDS`], the sample's own
 //! wait) its movie plays, muted, looping, from its start, on a schedule

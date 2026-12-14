@@ -13,12 +13,12 @@ pub struct Purpose {
     pub replay: bool,
     /// A calibration test instead of a song.
     pub calibration: bool,
-    /// The chart editor's playtest (`docs/plans/editor.md`).
+    /// The chart editor's playtest (plan `editor`).
     pub playtest: bool,
     /// The announcer studio's scene in play
-    /// (`docs/plans/announcer-studio.md`).
+    /// (plan `announcer-studio`).
     pub scene: bool,
-    /// The solo CPU demonstration (`docs/plans/cpu-player.md`).
+    /// The solo CPU demonstration (plan `cpu-player`).
     pub cpu: bool,
     /// A multiplayer room's stage, played or watched.
     pub stage: bool,
@@ -30,7 +30,7 @@ impl Purpose {
         self == Purpose::default()
     }
 
-    /// Kept in the history (`docs/plans/play-history.md`): a play for
+    /// Kept in the history (plan `play-history`): a play for
     /// itself only; never a test, a replay, a scene, a CPU's or a stage.
     pub fn keeps(self) -> bool {
         self.ordinary()
@@ -38,7 +38,7 @@ impl Purpose {
 
     /// Given the chart's best play's ghost where the settings ask
     /// (`Settings::ghost`): a play for itself only (a playtest "has no
-    /// ghost", `docs/plans/editor.md`).
+    /// ghost", plan `editor`).
     pub fn has_ghost(self) -> bool {
         self.ordinary()
     }
@@ -59,7 +59,7 @@ impl Purpose {
     }
 
     /// Whether the start prompt's quiet line suggests calibrating or not
-    /// (`screens::prompt::timing_hint`, `docs/plans/quiet-calibration.md`),
+    /// (`screens::prompt::timing_hint`, plan `quiet-calibration`),
     /// the play autoplayed where `auto`: never on a calibration test, a
     /// replay, an announcer studio scene or a room's stage, nor under
     /// autoplay (nobody's timing is played there).
@@ -74,7 +74,7 @@ mod tests {
 
     /// Every purpose against every predicate, as desktop decided them
     /// (`play::host::begin`, `Play::record`), but for the playtest's
-    /// ghost, which the web never gave and `docs/plans/editor.md` says it
+    /// ghost, which the web never gave and plan `editor` says it
     /// has not.
     #[test]
     fn each_purpose_keeps_ghosts_and_tells_as_the_shells_decided() {

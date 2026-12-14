@@ -1,4 +1,4 @@
-//! Find songs on desktop (`docs/plans/source-plugins.md`, stage 2): the
+//! Find songs on desktop (plan `source-plugins`, stage 2): the
 //! page's model ([`ddi_ui::screens::find_songs`]) over the sources the
 //! game holds ([`super::Sources`]). It asks the chosen source (a search
 //! once the field rests, a page more, a fetch), takes the host's answers

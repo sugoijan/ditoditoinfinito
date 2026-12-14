@@ -1,4 +1,4 @@
-//! A chart's skill radar on song select (`docs/plans/msd-ratings.md`): the
+//! A chart's skill radar on song select (plan `msd-ratings`): the
 //! seven skillsets of its MSD (Stream at the top, then clockwise
 //! Jumpstream, Handstream, Stamina, JackSpeed, Chordjack, Technical), each
 //! spoke's length its skillset as a share of the chart's overall rating
@@ -293,7 +293,7 @@ pub struct Placed {
     pub caption: Rect,
 }
 
-/// The label rule (`docs/plans/msd-ratings.md`, round Z1): the labels'
+/// The label rule (plan `msd-ratings`, round Z1): the labels'
 /// text is the radar's size (a sixteenth of its height, 9 to 13 px; the
 /// numbers 2 px larger); a
 /// spoke's label is its skillset's name over its number, put beyond the

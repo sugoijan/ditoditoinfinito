@@ -1,4 +1,4 @@
-//! The credits' pop-up (`docs/plans/credits.md`, 5.5, round CR1): an
+//! The credits' pop-up (plan `credits`, 5.5, round CR1): an
 //! entry's details over the paused roll, in a column of page blocks
 //! that scrolls by hand ([`PageColumn`]), with levels inside: a row of
 //! a list opens its thing in the same pop-up, the title showing the way

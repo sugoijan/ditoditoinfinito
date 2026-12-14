@@ -52,7 +52,7 @@ another. `loudness` has a few lines of each pack made at several levels
 packs are to be is heard there.
 `pack --provisional` makes a pack file's `[[provisional]]` lines instead
 (lines for moments the game does not raise yet, which the announcer
-director's study plays; docs/plans/announcer-revamp.md, section 2.19),
+director's study plays; plan `announcer-revamp`, section 2.19),
 as a pack of their own named `<name> provisional`, never bundled: the
 game's catalog does not know their folders, and a bundled pack's script
 would refuse a folder it does not know.
@@ -903,7 +903,7 @@ def bundle(path, pack, state):
                 'holders = ["テレビ西日本 (TV Nishinippon)"]',
             ]
     # What each sound says: the announcer studio's examples
-    # (docs/plans/announcer-studio.md, decision 3).
+    # (plan `announcer-studio`, decision 3).
     lines += ["", "# What each sound says, as the pack file writes it.", "[said]"]
     said = {rel.split("/", 2)[2]: c["text"] for rel, c in records.items()}
     lines += [f"{toml_str(rel)} = {toml_str(text)}" for rel, text in sorted(said.items())]

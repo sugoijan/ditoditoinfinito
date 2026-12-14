@@ -1,6 +1,6 @@
 //! A chart's Groove radar values (stream, voltage, air, freeze, chaos), as
 //! StepMania 5.1 computes its radar values, for song select's radar under
-//! "Chart ratings: From the song" (`docs/plans/msd-ratings.md`).
+//! "Chart ratings: From the song" (plan `msd-ratings`).
 //!
 //! The logic of `NoteDataUtil::CalculateRadarValues` (`src/NoteDataUtil.cpp`
 //! of StepMania's `5_1-new` branch, commit `7cbaff8c`; MIT-style licence,

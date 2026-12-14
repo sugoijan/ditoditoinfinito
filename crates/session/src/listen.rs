@@ -1,4 +1,4 @@
-//! The chart editor's listening (`docs/plans/editor.md`, step 5): the
+//! The chart editor's listening (plan `editor`, step 5): the
 //! song's music from a second on, and the song second heard now, on
 //! either shell's audio. As a play hears it (`ddi_engine::clock`): the
 //! output's latency and the player's audio offset taken off the context

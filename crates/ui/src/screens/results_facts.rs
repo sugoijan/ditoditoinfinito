@@ -14,7 +14,7 @@ use super::data::{ResultsData, ResultsKind, SongEntry};
 use super::play::{PlayInfo, hand_off_note, mark_replay, results_data, results_notes};
 use super::results::{OffsetFn, ResultsScreen};
 
-/// The solo CPU a play was (`docs/plans/cpu-player.md`), as its results
+/// The solo CPU a play was (plan `cpu-player`), as its results
 /// describe it ([`super::prompt::cpu_description_at`]).
 #[derive(Clone, Copy, Debug)]
 pub struct CpuShown {

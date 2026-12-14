@@ -12,7 +12,7 @@ pub enum Derivation {
     /// A Dancing☆Onigiri chart without its onigiri lane.
     WithoutOnigiri { source: usize },
     /// A pump chart without its center panels, the rest of each pad turned
-    /// an eighth clockwise onto a dance pad (`docs/plans/chart-simplification.md`).
+    /// an eighth clockwise onto a dance pad (plan `chart-simplification`).
     WithoutCenter { source: usize },
     /// A pump single chart on Dancing☆Onigiri's 5 keys, its center on the
     /// onigiri, its corners turned as [`Derivation::WithoutCenter`]
@@ -104,7 +104,7 @@ impl Derivation {
     /// Whether the version is played by its source's game, pump, though
     /// drawn and bound as another layout: StepMania's pump game ticks
     /// holds, which the chart's author wrote them for
-    /// (`docs/plans/pump.md`). A 5-key chart on pump single is not: its
+    /// (plan `pump`). A 5-key chart on pump single is not: its
     /// holds are Dancing☆Onigiri's.
     pub fn pump_game(&self) -> bool {
         matches!(

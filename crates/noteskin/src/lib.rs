@@ -5,9 +5,9 @@
 //! names plus the text of its `metrics.ini` and `.redir` files; images are
 //! the shell's.
 //!
-//! Follows StepMania 5.1 (`5_1-new` @ 825467b); `docs/research/noteskins.md`
-//! has the sources, `docs/plans/noteskins.md` the steps. A skin's own Lua
-//! runs at load in a sandboxed VM ([`lua`], `docs/plans/lua.md`); without
+//! Follows StepMania 5.1 (`5_1-new` @ 825467b); research note `noteskins`
+//! has the sources, plan `noteskins` the steps. A skin's own Lua
+//! runs at load in a sandboxed VM ([`lua`], plan `lua`); without
 //! it, what needs Lua is reported and drawn built in. Skins may also use
 //! SVG images, our extension ([`svg`]), and declare parameters the player
 //! sets, another ([`params`]).

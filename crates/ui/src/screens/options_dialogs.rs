@@ -29,7 +29,7 @@ use crate::widgets::field::{FieldEvent, SearchField};
 /// Told the token typed.
 pub type TokenFn = Rc<dyn Fn(&str, &mut Cx)>;
 
-/// The upload token (`docs/plans/shared-songs.md`): one field to paste
+/// The upload token (plan `shared-songs`): one field to paste
 /// it into, Save and Cancel. It shows while typed; the row never shows
 /// it after.
 pub struct TokenDialog {
@@ -158,7 +158,7 @@ pub type DeleteFn = Rc<dyn Fn(&str)>;
 /// Opens the share (by id) in the game; `false`: the link opens instead.
 pub type OpenShareFn = Rc<dyn Fn(&str, &mut Cx) -> bool>;
 
-/// Options' Shares dialog (`docs/plans/shared-songs.md`): the shares the
+/// Options' Shares dialog (plan `shared-songs`): the shares the
 /// token may see, as the shell reads them into the feed
 /// ([`SharesFeed`], [`SHARES_CHANGED`]): each with its pack, songs,
 /// size and time left; the chosen one's link copied or opened, or the

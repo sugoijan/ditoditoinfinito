@@ -1,6 +1,6 @@
 //! A multiplayer stage's CPU opponents beside the field
-//! (`docs/plans/multiplayer-prototype-progress.md`, M3, M6, M6b and the
-//! feedback round of 2026-11-12; `docs/plans/multiplayer-ui.md`, "Play and
+//! (plan `multiplayer-prototype-progress`, M3, M6, M6b and the
+//! feedback round of 2026-11-12; plan `multiplayer-ui`, "Play and
 //! spectator layout" and "Faithful miniature fields"), in the side space,
 //! never over the field.
 //!
@@ -154,7 +154,7 @@ const SCORE_TOP: f32 = 33.0;
 const LOCK_LANE: [f32; 4] = [0.0, 0.0, 0.0, 0.42];
 const LOCK_TINT: [f32; 4] = [0.62, 0.42, 1.0, 0.50];
 
-/// PROVISIONAL sizes (`docs/plans/multiplayer-prototype-progress.md`, the
+/// PROVISIONAL sizes (plan `multiplayer-prototype-progress`, the
 /// feedback round of 2026-11-12), all in logical pixels or lanes.
 ///
 /// A miniature's lane: at least this for a room's opponents (eight at
@@ -1156,7 +1156,7 @@ fn rooms(whole: Region, keep: &[[f32; 4]], h: f32) -> Vec<Region> {
     regions
 }
 
-/// PROVISIONAL (`watch-v0`, `docs/plans/multiplayer-prototype-progress.md`,
+/// PROVISIONAL (`watch-v0`, plan `multiplayer-prototype-progress`,
 /// "Watching a stage"): a watched stage's grid, where nobody's field is
 /// the large one ([`arrange_grid`]).
 ///
@@ -1407,7 +1407,7 @@ pub struct Rotation {
     pub fade: f32,
 }
 
-/// PROVISIONAL (`docs/plans/multiplayer-prototype-progress.md`, M7c):
+/// PROVISIONAL (plan `multiplayer-prototype-progress`, M7c):
 /// a calm turn of eight seconds, the change darkening for 0.4 s.
 pub const ROTATION_V0: Rotation = Rotation {
     every: 8.0,

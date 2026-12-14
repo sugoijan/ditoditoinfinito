@@ -281,7 +281,7 @@ pub enum Command {
         on: bool,
     },
     /// Remove `participant` from the room (room model revision 18,
-    /// `docs/plans/multiplayer-twitch.md` B5 and B9). From a member, a
+    /// plan `multiplayer-twitch` B5 and B9). From a member, a
     /// host's or a co-host's Kick (`Capability::Kick`, whom:
     /// `RoomState::may_kick`): told to everyone
     /// ([`Event::MemberRemoved`]), the person's sockets closed 4403

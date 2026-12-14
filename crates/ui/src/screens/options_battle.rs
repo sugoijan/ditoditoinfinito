@@ -1,4 +1,4 @@
-//! Settings' pictures of a Battle stage (round PX-H, `docs/plans/ui-levels.md`,
+//! Settings' pictures of a Battle stage (round PX-H, plan `ui-levels`,
 //! section 33): each a stage's whole screen the game plays and draws, the
 //! player's field in the middle and the opponents' fields at its sides, as
 //! a stage places and chooses them. The scene describes the stage

@@ -1,9 +1,9 @@
-//! FFR levels in the library on disk (`docs/plans/phase-10.md`, step 2):
+//! FFR levels in the library on disk (plan `phase-10`, step 2):
 //! a folder of level SWFs and a `beatBox` text beside its music, scanned
 //! in place, each level a song; played headless on a fake clock, the
 //! music taken out of the SWF, every note autoplayed to the top tier,
 //! under the ruleset chosen and, each chart left to its game's rules,
-//! under FFR's (`docs/plans/rulesets.md`, "FFR"); each note judged where
+//! under FFR's (plan `rulesets`, "FFR"); each note judged where
 //! R^3 judges it in the music (half a frame into its frame, as many frames
 //! earlier as the SWF's sound stream starts after its frame 2), and each
 //! play's log replayed to the same results.

@@ -1,5 +1,5 @@
 //! The desktop's host for song source plugins
-//! (`docs/plans/source-plugins.md`, stage 1). A plugin is a native program
+//! (plan `source-plugins`, stage 1). A plugin is a native program
 //! a player installs in the data folder's `plugins/<id>/`: trusted, with
 //! the player's own access, doing its own network and file I/O, and never
 //! confined by the game. What the host owes the game whatever the plugin:

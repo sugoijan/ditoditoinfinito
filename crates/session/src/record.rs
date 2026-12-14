@@ -1,4 +1,4 @@
-//! What the play history keeps of a play (`docs/plans/play-history.md`),
+//! What the play history keeps of a play (plan `play-history`),
 //! built the same way by both shells from the session's [`PlayFacts`]:
 //! what it was of, every parameter it ran with, its timing and its devices.
 

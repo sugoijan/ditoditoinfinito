@@ -1,6 +1,6 @@
 //! A skin whose holds are long notes of its SVG (`Def.LongNote`,
 //! with lifts as `Def.Lift`,
-//! `docs/plans/noteskin-scene.md`): the head, a body tile repeated from the
+//! plan `noteskin-scene`): the head, a body tile repeated from the
 //! head's join and a cap, their parts' roles (band, envelope, shadow,
 //! protect, outside) drawn with the stencil, the band painted by the
 //! skin's material along the note, in both scroll directions. Drawn by the

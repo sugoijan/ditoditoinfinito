@@ -1,4 +1,4 @@
-//! Replays on desktop (`docs/plans/play-history.md`, Replays): a kept
+//! Replays on desktop (plan `play-history`, Replays): a kept
 //! play read back, its chart found (where the record says, else in a song
 //! with a chart of its content: the library's, or one fetched in this
 //! run; a found song's play whose song is not loaded is refused as a

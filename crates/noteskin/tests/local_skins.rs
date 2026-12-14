@@ -537,7 +537,7 @@ struct PlayCost {
 }
 
 /// What the trees use that StepMania draws and this game drew otherwise
-/// before (`docs/plans/ui-core.md`, step 1.2): actors set up for it, and
+/// before (plan `ui-core`, step 1.2): actors set up for it, and
 /// what one draw of each tree now gives (`DDI_NOTESKINS_DRAWN`).
 fn drawn_report(trees: &mut [(usize, &str, Box<ddi_actor::Actor>)]) -> String {
     use ddi_actor::{Actor, Blend, Drawn, Kind, UNTEXTURED, ZTest};

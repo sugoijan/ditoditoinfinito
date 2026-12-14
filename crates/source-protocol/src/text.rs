@@ -1,4 +1,4 @@
-//! A plugin's own text (`docs/plans/source-plugins.md`, "Text from a
+//! A plugin's own text (plan `source-plugins`, "Text from a
 //! plugin"): data the app shows framed by its own messages, never a
 //! sentence or a button of the app's, and never in `locales/`.
 

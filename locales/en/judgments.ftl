@@ -1,4 +1,4 @@
-# The DDI ruleset's judgment words (docs/plans/ddi-ruleset.md, "Timing
+# The DDI ruleset's judgment words (plan `ddi-ruleset`, "Timing
 # tiers"), shown in the player's language when Options → Screen → Judgment
 # words is "In your language" (the default): over the field during a play
 # (one word, large, short-lived), in the results' rows ("Fantastic /

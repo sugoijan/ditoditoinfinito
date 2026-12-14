@@ -1,4 +1,4 @@
-//! StepMania 5.1's random backgrounds (`docs/plans/phase-8-gaps.md`,
+//! StepMania 5.1's random backgrounds (plan `phase-8-gaps`,
 //! step 1): the movies of the player's `RandomMovies` folder that play
 //! behind a song without background changes, in place of a `-random-`
 //! change, and in place of a first-layer file found nowhere. Read from

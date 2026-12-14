@@ -1,4 +1,4 @@
-//! A single line of editable text (`docs/plans/ui-core.md`, P5): its
+//! A single line of editable text (plan `ui-core`, P5): its
 //! text, selection and composition, in two modes.
 //!
 //! - **Mirror** (the web): the platform edits. A hidden textarea holds the

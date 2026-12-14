@@ -1,5 +1,5 @@
 //! The spectrum of what a sound preview plays, as heard now (round PX-D,
-//! `docs/plans/ui-levels.md`, section 29): the volumes' dials' picture
+//! plan `ui-levels`, section 29): the volumes' dials' picture
 //! and the strip under Assist clap's and Mine sound's scenes.
 //!
 //! - One vertical line a frequency band, low to high from the left

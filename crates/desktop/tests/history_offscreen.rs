@@ -1,5 +1,5 @@
 //! The play history (`ddi_ui::screens::history`, `crate::play_history`;
-//! `docs/plans/play-history.md`, "The history screen") on desktop, over a
+//! plan `play-history`, "The history screen") on desktop, over a
 //! scratch home: a song of a scratch library played twice (every note
 //! missed: a player's plays, kept), three more plays of it on earlier
 //! days put beside them, then

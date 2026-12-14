@@ -1,4 +1,4 @@
-//! A new song from a music file (`docs/plans/editor.md`, "New songs"),
+//! A new song from a music file (plan `editor`, "New songs"),
 //! as both shells make it: its title and artist from the file's tags
 //! (`ddi_library::tags`), else the title from its name; its folder,
 //! named after the title, in the pack [`PACK`]; the editor on it.

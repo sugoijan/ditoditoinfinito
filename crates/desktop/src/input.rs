@@ -1,8 +1,8 @@
-//! The window's input beyond winit's events (`docs/plans/desktop.md`,
+//! The window's input beyond winit's events (plan `desktop`,
 //! 7.4): keys' times ([`crate::keyboard`]), the controllers
 //! ([`crate::pads`]), whose edges and connected pads go to the UI core
 //! as they are (it resolves them to menu actions, or hands them on to a
-//! screen binding controls, `docs/plans/controller-input-core.md`); and
+//! screen binding controls, plan `controller-input-core`); and
 //! the options screen's view of them.
 
 use std::rc::Rc;

@@ -1,5 +1,5 @@
-//! StepMania 3.9's and OpenITG's noteskin format (`docs/research/noteskins.md`
-//! section 11; `docs/plans/legacy-skins.md`): which skins are in it, and its
+//! StepMania 3.9's and OpenITG's noteskin format (research note `noteskins`
+//! section 11; plan `legacy-skins`): which skins are in it, and its
 //! actor files read into one node tree, as `XNode` holds them: `.actor`
 //! (an INI whose `[Actor]` section is a node), `.sprite` (`[Sprite]`),
 //! `.model` (`[Model]`) and `.xml` (a tree of elements, children under
@@ -355,7 +355,7 @@ const HOLD_SCORES: [(&str, Option<&str>); 3] = [("None", None), ("NG", None), ("
 const EXPLOSION_EVENTS: [&str; 8] = ["W1", "W2", "W3", "W4", "W5", "Miss", "HitMine", "Held"];
 
 /// `@NOTESKIN:GetPath('<button>','<element>')`, the only Lua the format's
-/// skins use in a `File` (`docs/research/noteskins.md` section 11): its
+/// skins use in a `File` (research note `noteskins` section 11): its
 /// button and element.
 fn get_path_call(expr: &str) -> Option<(&str, &str)> {
     let args = expr

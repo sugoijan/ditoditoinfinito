@@ -10,7 +10,7 @@ description = "DitoDitoInfinito: the web's SVG rasterizer for noteskins, a worke
 
 # Trunk builds it into the site as a worker (index.html, `data-type="worker"`);
 # the web shell starts a few while a skin's SVG images load
-# (docs/plans/noteskin-svg.md, step 1). Natively it is empty.
+# (plan `noteskin-svg`, step 1). Natively it is empty.
 [[bin]]
 name = "svg-worker"
 path = "src/main.rs"

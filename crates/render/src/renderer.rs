@@ -430,7 +430,7 @@ impl Renderer {
     }
 
     /// A layer drawn over the backdrop and under the field from the next
-    /// frame on (the room host's chat, `docs/plans/multiplayer-twitch.md`,
+    /// frame on (the room host's chat, plan `multiplayer-twitch`,
     /// C7): `texture`, premultiplied, the target's size, in the play's 2D
     /// painter's format, at `opacity`; `None` draws none.
     pub fn set_chat_layer(&mut self, device: &wgpu::Device, layer: Option<(&wgpu::Texture, f32)>) {
@@ -1395,7 +1395,7 @@ enum FilterPath {
 /// over black, and no back layers lie between). The filter darkens a
 /// background behind the lanes: over the plain ground alone it would
 /// draw a dark field on a dark screen, so it is left out
-/// (`docs/plans/overlays.md`, "Field filter").
+/// (plan `overlays`, "Field filter").
 fn filter_path(amount: f32, lanes: bool, behind: bool, in_shaders: bool) -> FilterPath {
     if amount <= 0.0 || !lanes || !behind {
         FilterPath::None

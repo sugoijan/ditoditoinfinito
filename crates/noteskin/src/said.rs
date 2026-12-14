@@ -1,4 +1,4 @@
-//! A skin as a record names it (`docs/plans/logging.md`, "What a record
+//! A skin as a record names it (plan `logging`, "What a record
 //! carries"; round LG2): a bundled skin by its key and the built-in arrows
 //! by theirs, the game's own; an imported skin `imported`, never its key,
 //! which is its folder's name, the person's. Both shells' records go
@@ -14,7 +14,7 @@ use std::borrow::Cow;
 use std::fmt;
 
 /// What a record may write of a thing, as a `said` function decided it
-/// (round S6C, `docs/plans/logging.md`, "Who may say what"): the words
+/// (round S6C, plan `logging`, "Who may say what"): the words
 /// alone, written by `%` (`error = %said::other(&e)`), never the thing.
 /// The record helpers that take one ([`crate::said`]'s,
 /// `ddi_shell::play_log`'s, the room's records) cannot be given a raw

@@ -1,4 +1,4 @@
-//! Favorite songs on song select (`docs/plans/song-navigation.md`,
+//! Favorite songs on song select (plan `song-navigation`,
 //! "Favorites"; the maintainer, 2026-11-18).
 //!
 //! - **A song is a favorite or not** (the song, not a chart), kept on the

@@ -1,4 +1,4 @@
-//! The experimental settings screen (`docs/plans/ui-levels.md`, stage 4)
+//! The experimental settings screen (plan `ui-levels`, stage 4)
 //! drawn offscreen on this machine's GPU as the desktop window draws it
 //! (`--screen experimental`), wide and at a phone's sizes, in English and
 //! Japanese: the warning first, a switch turned on (marked in gold, its

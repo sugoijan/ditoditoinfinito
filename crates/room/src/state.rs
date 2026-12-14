@@ -789,7 +789,7 @@ impl Match {
 }
 
 /// What a member is doing now, derived from the room's separate facts
-/// (`docs/plans/multiplayer-ui.md`, State model). Viewing results is not
+/// (plan `multiplayer-ui`, State model). Viewing results is not
 /// among them: it changes nothing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

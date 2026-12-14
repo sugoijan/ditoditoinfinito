@@ -1,4 +1,4 @@
-//! Calibration's picture (round PX-D, `docs/plans/ui-levels.md`, section
+//! Calibration's picture (round PX-D, plan `ui-levels`, section
 //! 29): three things that should happen at one instant and do not, on one
 //! time axis, a line at the instant the game's clock says (the critical
 //! line) and each of the three a little off it:

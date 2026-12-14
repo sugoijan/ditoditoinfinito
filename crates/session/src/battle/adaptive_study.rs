@@ -1,6 +1,6 @@
 //! Opt-in study: the match rule "Charts: Adaptive" (`adaptive-v5`,
 //! `ddi_engine::ladder`;
-//! `docs/plans/multiplayer-prototype-progress.md`, "Adaptive charts" and
+//! plan `multiplayer-prototype-progress`, "Adaptive charts" and
 //! "Feedback round D").
 //!
 //! `cargo test --release -p ddi-session --lib adaptive_study -- --ignored

@@ -1,5 +1,5 @@
 //! Adaptive charts: stepping down and up a song's ladder (a multiplayer
-//! match's rule "Charts: Adaptive", `docs/plans/multiplayer-prototype-progress.md`,
+//! match's rule "Charts: Adaptive", plan `multiplayer-prototype-progress`,
 //! "Adaptive charts"). PROVISIONAL, named: [`ADAPTIVE_V5`] (what is
 //! played, [`ADAPTIVE`]; `adaptive-v0` and `adaptive-v1` were retired on
 //! 2026-11-14, `adaptive-v2` and `adaptive-v3` on 2026-11-15, `adaptive-v4`
@@ -114,7 +114,7 @@ pub struct AdaptiveRule {
 /// a chart the barrier to step up should be higher than it originally
 /// is, and if you manage to step up and end up stepping down, you can't
 /// step up again"). Every rung's score as earned. The values measured in
-/// `docs/plans/multiplayer-prototype-progress.md`, "Feedback round H",
+/// plan `multiplayer-prototype-progress`, "Feedback round H",
 /// "Round D1" and "Round P1a".
 pub const ADAPTIVE_V5: AdaptiveRule = AdaptiveRule {
     name: "adaptive-v5",

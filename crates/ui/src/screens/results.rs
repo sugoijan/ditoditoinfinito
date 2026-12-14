@@ -1,5 +1,5 @@
-//! Results (`docs/plans/theme.md`, drawn in layout A;
-//! `docs/plans/ui-core.md`, step 6.1):
+//! Results (plan `theme`, drawn in layout A;
+//! plan `ui-core`, step 6.1):
 //!
 //! - **Left**: the song and the chart, the mods, the grade, the score
 //!   (money, percent or "—", as the ruleset scores) and EX where the
@@ -38,7 +38,7 @@
 //! What the buttons do is the shell's ([`ResultsActions`]); without them
 //! (the developer route) Next leaves the screen.
 //!
-//! Replays (`docs/plans/play-history.md`): "Watch replay" (V) where the
+//! Replays (plan `play-history`): "Watch replay" (V) where the
 //! shell offers it; a replay's results ([`ResultsKind::Replay`]) offer
 //! "Watch again" in Again's place, a kept play's ([`ResultsKind::Kept`])
 //! its replay and no Again; both are marked REPLAY and say Back.

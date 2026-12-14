@@ -1,6 +1,6 @@
 //! The ten levels a CPU opponent plays at
-//! (`docs/plans/cpu-player.md`, "Ten levels";
-//! `docs/plans/multiplayer-prototype-progress.md`, feedback round A).
+//! (plan `cpu-player`, "Ten levels";
+//! plan `multiplayer-prototype-progress`, feedback round A).
 //!
 //! Levels 6 to 10 are the five frozen strengths ([`super::STRENGTHS`],
 //! the solo CPU's `relaxed` to `expert`), unchanged: the same chart, seed
@@ -15,7 +15,7 @@
 //! its gauge empties.
 //!
 //! PROVISIONAL: [`CPU_LEVELS_V0`]'s values were chosen by measurement
-//! over local arcade packs (the tables in `docs/plans/cpu-player.md`),
+//! over local arcade packs (the tables in plan `cpu-player`),
 //! never against people. A level is strength relative to the chart's own
 //! difficulty plus that lapse: never a skill rating.
 //!
@@ -23,7 +23,7 @@
 //! in real units, the same on every chart (`super::absolute`), so that a
 //! level keeps up with some charts and is lost on others. Its ten rungs
 //! were chosen by measurement over local arcade packs too (what each
-//! keeps up with: `docs/plans/cpu-player.md`), never against people.
+//! keeps up with: plan `cpu-player`), never against people.
 //! `cpu-levels-v2` ([`CPU_LEVELS_V2`], round V, room model revision 14)
 //! keeps them absolute and gives them a person's shape (`super::absolute`,
 //! `cpu-model-v2`): a lean of their own, hits that loosen long before
@@ -232,7 +232,7 @@ const fn ability_v2(spread_ms: f64, speed: f64, floor: f64, lean_ms: f64, drift_
 }
 
 /// `cpu-levels-v1` (PROVISIONAL, rungs chosen by measurement over charts,
-/// never against people; `docs/plans/cpu-player.md`): each level's
+/// never against people; plan `cpu-player`): each level's
 /// spread on a comfortable note (milliseconds), the notes a second it
 /// keeps up with, and its chance of leaving a note out where nothing is
 /// hard, the same on every chart (`super::absolute`).
@@ -252,7 +252,7 @@ pub const CPU_LEVELS_V1: AbilityTable = AbilityTable {
     ],
 };
 
-/// `cpu-levels-v2` (PROVISIONAL, round V, `docs/plans/cpu-player.md`):
+/// `cpu-levels-v2` (PROVISIONAL, round V, plan `cpu-player`):
 /// each level's spread about its own lean on a comfortable note
 /// (milliseconds), the notes a second it keeps up with, its chance of
 /// leaving a note out where nothing is hard, its lean's and its drift's

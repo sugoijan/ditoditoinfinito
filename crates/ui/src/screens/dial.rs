@@ -1,4 +1,4 @@
-//! A dial (round ST4, `docs/plans/ui-levels.md`, section 24; the
+//! A dial (round ST4, plan `ui-levels`, section 24; the
 //! proposal's Mock C): the chooser of a setting whose value is a number.
 //! One large picture of the number's effect that follows it live, the
 //! number set large with a sentence of what it means, and a track with

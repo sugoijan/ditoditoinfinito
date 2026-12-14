@@ -1,4 +1,4 @@
-//! The chart editor's audio view on desktop (`docs/plans/editor.md`,
+//! The chart editor's audio view on desktop (plan `editor`,
 //! "The audio view"): the picture the editor screen painted, handed
 //! over by its host ([`show`]), written into the texture the painter
 //! shows as `editor-audio` before the UI's frame, only when it is a new

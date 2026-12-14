@@ -1,4 +1,4 @@
-//! The mixer, run in the output callback (`docs/plans/desktop.md`, D2):
+//! The mixer, run in the output callback (plan `desktop`, D2):
 //! what a play needs of Web Audio and no more. Voices of decoded PCM
 //! started on a frame of the output timeline, each with a gain that
 //! follows scheduled events (set, hold, linear ramp, and the exponential
@@ -643,7 +643,7 @@ mod tests {
         assert_eq!(buf[2], 1.0);
     }
 
-    /// `voice-tail-v0` (`docs/plans/announcers.md`, "A line ends where its
+    /// `voice-tail-v0` (plan `announcers`, "A line ends where its
     /// voice ends"): the announcer's next line may start over a line's
     /// fading tail, and the voice's bus mixes the two: the tail is not
     /// cut, the new line is heard over it, and the first sound ends at its

@@ -5,12 +5,12 @@
 # `announcer-filters/` on first use, under a revision made from these two
 # files alone (`crates/library/build.rs`), so this record changes neither.
 # Recorded from what `tools/announcer-design/README.md` and
-# `docs/plans/announcers.md` (the FFmpeg section and "Shared Rust studio
+# plan `announcers` (the FFmpeg section and "Shared Rust studio
 # and generation processing") say of them; xtask's tests check the files
 # and their hashes against it.
 what = "Impulse responses of an EQ and of a delay and room, captured from SoundCraft 0.20.1 with the approved stadium recipe. Generated filter data: no SoundCraft DSP source is used."
 # "The generated filter data is covered by the project's MIT annotation
-# in REUSE.toml" (docs/plans/announcers.md): its default annotation.
+# in REUSE.toml" (plan `announcers`): its default annotation.
 license = "MIT"
 captured_with = "SoundCraft 0.20.1"
 recipe = "tools/announcer-design/stadium-soundcraft.json"

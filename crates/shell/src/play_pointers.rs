@@ -1,5 +1,5 @@
 //! Which pointer holds what on a play, for both shells (round PU,
-//! 2026-11-24; `docs/plans/touch-controls.md`, "One pointer handling"):
+//! 2026-11-24; plan `touch-controls`, "One pointer handling"):
 //! fingers, the mouse and a pen landing on a lane's touch control, the
 //! quit button, a stage's attack policy label, the music's volume
 //! ([`crate::play_volume`]) or a watched stage's fields and skip plate.

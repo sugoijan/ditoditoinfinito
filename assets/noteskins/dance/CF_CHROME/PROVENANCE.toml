@@ -1,6 +1,6 @@
 # CF_CHROME by Peter Lawrence: its dance files, byte for byte, with the
 # repository's LICENSE and README.md. Its taps, lifts and mines are
-# MilkShape models (docs/plans/models.md). CF_VIBRANT and CF_ALLOY fall
+# MilkShape models (plan `models`). CF_VIBRANT and CF_ALLOY fall
 # back on it.
 author = "Peter Lawrence"
 credit = "Peter Lawrence · The Unlicense (mine explosion: JangaFX, CC0)"

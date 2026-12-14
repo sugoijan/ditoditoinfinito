@@ -1971,7 +1971,7 @@ fn title_background_freezes_without_losing_its_place() {
 }
 
 /// The menus' parts come in from their edges and leave to them, screens
-/// following each other (`docs/plans/theme.md`, "Transitions"): song
+/// following each other (plan `theme`, "Transitions"): song
 /// select's header from above, its footer from below, the wheel from the
 /// right and the song's side from the left; the start menu leaves before
 /// song select comes in, and comes in again after it; reduced motion
@@ -2527,7 +2527,7 @@ fn song_selects_footer_hints_never_overlap() {
 /// (`ddi_ui::testing::rounded`) over the sample library at three sizes,
 /// Chart ratings on the song's and on MSD, and after a chart and a song
 /// changed by keys; a phone's sideways too. Recorded again with the song
-/// side's square and radar (`docs/plans/song-navigation.md`, "The song
+/// side's square and radar (plan `song-navigation`, "The song
 /// side"), round SLB; the phone's three again in round SLB2 (its
 /// short side's cover square). Round DB moved the phone's third twice
 /// (the song Down reaches has more than five Single charts: a place for

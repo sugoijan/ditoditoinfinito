@@ -1,4 +1,4 @@
-//! Sources built into the app (`docs/plans/source-plugins.md`, section
+//! Sources built into the app (plan `source-plugins`, section
 //! 5, "This computer"): the game's own code, run in process on a thread
 //! an operation, behind the same requests and events as a plugin's
 //! ([`crate::Host::request`], [`crate::Event`]). The host treats one as it

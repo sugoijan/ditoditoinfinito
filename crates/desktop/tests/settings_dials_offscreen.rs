@@ -1,4 +1,4 @@
-//! Settings' dials and On/Off choosers (round ST4, `docs/plans/ui-levels.md`,
+//! Settings' dials and On/Off choosers (round ST4, plan `ui-levels`,
 //! section 24) as the desktop window draws them, offscreen on this
 //! machine's GPU, with no sound device (Settings' sample has none to play
 //! on): every dial and every On/Off chooser at 1280×720 in English, five of

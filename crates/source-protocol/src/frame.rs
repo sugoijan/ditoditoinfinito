@@ -1,4 +1,4 @@
-//! Version 1's framing (`docs/plans/source-plugins.md`, "Framing"):
+//! Version 1's framing (plan `source-plugins`, "Framing"):
 //!
 //! ```text
 //! u32 big-endian  length of the rest (4 + json + attachment), at most MAX_FRAME_BYTES

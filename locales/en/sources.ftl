@@ -1,4 +1,4 @@
-# Find songs in a first form (desktop only; docs/plans/source-plugins.md,
+# Find songs in a first form (desktop only; plan `source-plugins`,
 # stage 2): a page that searches song sources (folders on this computer,
 # and plugins the player installed) without adding what it finds to the
 # library, plays a song found, or imports it. A source's own name and
@@ -302,7 +302,7 @@ sources-added-folder = Added “{ $folder }” to your song folders. Its songs a
 sources-in-folders = This song is in your song folder “{ $folder }” already, so it is in your library.
 
 # Options → Plugins (desktop only, shown with Show advanced options On;
-# docs/plans/source-plugins.md, stage 4): the plugins installed in the
+# plan `source-plugins`, stage 4): the plugins installed in the
 # plugins folder, each switched on or off, and This computer's switch. A
 # plugin's own name, version, publisher, page and hosts are data, never
 # these messages.

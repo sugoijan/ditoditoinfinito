@@ -1,4 +1,4 @@
-//! A play drawn (`docs/plans/desktop.md`, section 3): the play field's
+//! A play drawn (plan `desktop`, section 3): the play field's
 //! renderer over the window's surface, through its sRGB view with skins
 //! blending through the plain one (D6, the web's WebGPU arrangement), in
 //! the frame body both shells share (`ddi_shell::play_view`) over
@@ -223,7 +223,7 @@ pub struct View {
     /// (`ddi_shell::play_volume`).
     pub volume_at: Option<ddi_shell::play_volume::VolumeAt>,
     /// The touch controls to place and draw this frame, and where the
-    /// last frame placed them (`docs/plans/touch-controls.md`).
+    /// last frame placed them (plan `touch-controls`).
     pub touch_spec: Option<ddi_shell::touch_controls::TouchSpec>,
     pub touch_at: Option<ddi_ui::touch_controls::Controls>,
     /// The refresh the next frame is for, when the shell's pacing knows
@@ -370,7 +370,7 @@ impl View {
         self.view.generated().is_some()
     }
 
-    /// The song's scripts (`docs/plans/scripted-backgrounds.md`), loaded
+    /// The song's scripts (plan `scripted-backgrounds`), loaded
     /// (`None`: none, or they did not load; the song background then
     /// shows in their place). Their textures go up, and skins' quads are
     /// drawn, from their first frame.

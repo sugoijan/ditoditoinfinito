@@ -1,5 +1,5 @@
 //! Calibration's menu at `#/calibrate` and the credits at `#/credits`
-//! (`docs/plans/ui-core.md`, step 6.4): our theme's page
+//! (plan `ui-core`, step 6.4): our theme's page
 //! (`ddi_ui::screens::page::PageScreen`) on the app's canvas over the
 //! whole window, as song select and options are.
 //!
@@ -9,7 +9,7 @@
 //!   every device, and resetting them (asked first).
 //! - **Credits**: the web build's roll, compiled in
 //!   (`credits/roll-web.json`, `xtask gen-credits`), as
-//!   `ddi_ui::screens::credits_roll` (`docs/plans/credits.md`); its
+//!   `ddi_ui::screens::credits_roll` (plan `credits`); its
 //!   details fetched from `credits/credits.json` as the screen opens, and
 //!   again when a pop-up opens while they are absent, and its closing
 //!   line's face, Dosis, fetched then too; a pop-up's links

@@ -15,10 +15,10 @@ pub enum PreparationMode {
     Efficient60,
 }
 /// Rolling preparation policy. `Default` is the accepted policy, approved
-/// after side-by-side review on 2026-11-02 (`docs/plans/hand-timeout-next.md`):
+/// after side-by-side review on 2026-11-02 (plan `hand-timeout-next`):
 /// one support/refit pass, guide-only stopping thirty times looser than the
 /// strict fit, and no job for a request that changes nothing; and, approved on
-/// 2026-11-03 (`docs/plans/hand-stream-mode.md`), stream mode in dense
+/// 2026-11-03 (plan `hand-stream-mode`), stream mode in dense
 /// passages. `PREVIOUS` keeps the policy before 2026-11-02 for comparisons and
 /// `exact()` any policy without stream mode. Other values are experiments that
 /// change the generated motion; each needs the motion gates and a review.
@@ -33,7 +33,7 @@ pub struct RollingOptions {
     pub guide_tolerance: f64,
     /// Start no job for a request that changes no target and no duration.
     pub skip_unchanged: bool,
-    /// Stream mode for dense passages (`docs/plans/hand-stream-mode.md`);
+    /// Stream mode for dense passages (plan `hand-stream-mode`);
     /// `None` prepares exact motion throughout.
     pub stream: Option<StreamOptions>,
 }

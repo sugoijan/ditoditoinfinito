@@ -1,5 +1,5 @@
 //! Opt-in study: attack rates in a practice stage of CPUs under DDI with
-//! the Attacks rule On (`docs/plans/multiplayer-prototype-progress.md`,
+//! the Attacks rule On (plan `multiplayer-prototype-progress`,
 //! the DDI ruleset's round 3; the M8b study's charts).
 //!
 //! `cargo test --release -p ddi-session --lib attack_rates -- --ignored

@@ -360,7 +360,7 @@ pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// (the relocatable folder, a build's profile folder) and, for an
 /// executable in a macOS app's `Contents/MacOS/`, the app's
 /// `Contents/Helpers/` (executables) and `Contents/Resources/` (the rest;
-/// `docs/plans/packaging.md`).
+/// plan `packaging`).
 pub fn package_dirs(exe: &Path) -> Vec<PathBuf> {
     let Some(dir) = exe.parent() else {
         return Vec::new();

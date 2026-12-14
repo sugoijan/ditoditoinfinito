@@ -1,5 +1,5 @@
 //! A room watched with its audience, between stages
-//! (`docs/plans/multiplayer-audience.md`, "What the game builds"): a page
+//! (plan `multiplayer-audience`, "What the game builds"): a page
 //! made from the room's public view and remade as it changes: the room's
 //! name and host, what the room is doing (what is being picked, the stage
 //! that plays), the match's rules in words, the players and the

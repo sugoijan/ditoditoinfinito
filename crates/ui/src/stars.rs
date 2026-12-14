@@ -1,5 +1,5 @@
 //! A CPU's level as five stars (the maintainer, 2026-11-12: "silver/gold
-//! star ratings", less text; `docs/plans/multiplayer-prototype-progress.md`,
+//! star ratings", less text; plan `multiplayer-prototype-progress`,
 //! feedback round A).
 //!
 //! A level is always five stars: levels 1 to 5 fill them silver from the

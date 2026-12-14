@@ -1,4 +1,4 @@
-//! The announcer studio's scenes in play (`docs/plans/announcer-studio.md`,
+//! The announcer studio's scenes in play (plan `announcer-studio`,
 //! step 4), between the studio and the play route: the studio stages a
 //! line's play (`components::studio_page`) and opens the play route on its
 //! chart with `scene=<line>` (`Route::Play`), handing over here what the

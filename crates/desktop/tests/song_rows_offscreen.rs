@@ -1,4 +1,4 @@
-//! Song select's list rows (`docs/plans/song-navigation.md`, "A song's
+//! Song select's list rows (plan `song-navigation`, "A song's
 //! row") drawn offscreen in the game's theme on this machine's GPU, over
 //! the sample library: each row the chart a press of Play would play,
 //! its level and its best's grade with its lamp's mark, "NEW" for a song

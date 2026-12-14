@@ -1,5 +1,5 @@
 //! The DDI estimate's radar's reference table (`relative-profile-v0`,
-//! round Z4, `docs/plans/msd-ratings.md`): how each of the eight skills'
+//! round Z4, plan `msd-ratings`): how each of the eight skills'
 //! costs (in points of Accuracy, at a chart's matched level,
 //! `ddi_library::manifest::matched_profile`) is spread among charts of
 //! similar difficulty, so a skill reads as its percentile among them

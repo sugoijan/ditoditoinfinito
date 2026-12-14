@@ -1,6 +1,6 @@
 //! Song select's data from the library, the settings and the play
 //! history: `ddi_ui::state::select_view` (shared with desktop since step
-//! 7.1 of `docs/plans/desktop.md`) over the web's library, whose banners
+//! 7.1 of plan `desktop`) over the web's library, whose banners
 //! and backgrounds are bundled files or stored ones; and the import
 //! dialog's views.
 

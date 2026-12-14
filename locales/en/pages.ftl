@@ -468,7 +468,7 @@ pages-credits-rust-notice-more = { $number }. { $license } — { $first }, { $se
 #   $crates (String) - the libraries with their versions, separated by ","
 pages-credits-rust-notice-for = for { $crates }
 
-## The credits as a roll (docs/plans/credits.md, section 5): the lines
+## The credits as a roll (plan `credits`, section 5): the lines
 ## that roll up over the start menu's rain, and each entry's pop-up.
 
 # The roll's first heading: who made the game. A short title, centered.

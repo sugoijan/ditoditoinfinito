@@ -1,5 +1,5 @@
 //! The multiplayer home, the join-by-link page and an invite's page with
-//! online rooms (`docs/plans/multiplayer-prototype-progress.md`, M5c,
+//! online rooms (plan `multiplayer-prototype-progress`, M5c,
 //! M7a). The home is a column of choices in the start menu's style
 //! ([`super::online_home`]); the others are pages ([`PageScreen`]) made
 //! from the [`Online`] state and made again as it changes. Join room
@@ -50,7 +50,7 @@ pub enum OnlineCall {
     /// Open this invite's page (desktop's field).
     OpenInvite(String),
     /// A seat in a room's audience was given: watch it
-    /// (`docs/plans/multiplayer-audience.md`), by `link`, its first
+    /// (plan `multiplayer-audience`), by `link`, its first
     /// socket's `ticket`.
     Watch { link: String, ticket: String },
     /// The audience's Watch was pressed (inside the press: the web makes
@@ -307,7 +307,7 @@ fn invite_doc(online: &Online, copied: bool) -> PageDoc {
     let mut joinable = false;
     let mut watch = false;
     // The room's audience offered: its own link, or the member bound
-    // reached (`docs/plans/multiplayer-audience.md`).
+    // reached (plan `multiplayer-audience`).
     let audience = view.is_some_and(|v| v.audience());
     let audience_link = view.is_some_and(|v| v.audience_link());
     // Refused by the host's Twitch lists (revision 18, B6): the neutral

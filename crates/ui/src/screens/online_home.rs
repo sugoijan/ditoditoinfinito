@@ -1,7 +1,7 @@
-//! The multiplayer home (`docs/plans/multiplayer-prototype-progress.md`,
+//! The multiplayer home (plan `multiplayer-prototype-progress`,
 //! M7a): a centered column of choices in the start menu's style, over the
 //! start menu's outline rain, under the shared header and over the shared
-//! footer. Every entry `docs/plans/multiplayer-ui.md` plans for the menu is
+//! footer. Every entry the plan `multiplayer-ui` plans for the menu is
 //! there: Quickplay and Public rooms grayed out ("Coming soon", focusable
 //! and inert), New room, Join room and, last, CPU practice (the
 //! maintainer, 2026-11-14); the first key focuses New room. The account sits at the footer's right: Sign in

@@ -10,7 +10,7 @@ description = "DitoDitoInfinito: the web's chart rating (MSD) worker, rating imp
 
 # Trunk builds it into the site as a worker (index.html, `data-type="worker"`);
 # the web shell starts one only while a chart ratings option wants ratings
-# (docs/plans/msd-ratings.md). Natively it is empty.
+# (plan `msd-ratings`). Natively it is empty.
 [[bin]]
 name = "msd-worker"
 path = "src/main.rs"

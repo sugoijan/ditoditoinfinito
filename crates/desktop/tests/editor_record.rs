@@ -1,4 +1,4 @@
-//! Recording in the chart editor on desktop (`docs/plans/editor.md`,
+//! Recording in the chart editor on desktop (plan `editor`,
 //! "Note record"), headless: no sound device, the editor's output on a
 //! fake clock; keys stamped as the OS stamps them and a fake controller's
 //! edges routed as the shell routes them (raw while recording), at host

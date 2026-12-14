@@ -9,7 +9,7 @@ repository.workspace = true
 description = "DitoDitoInfinito: a multiplayer stage's battle plan from its chart, for the devices and the room's server alike"
 publish = false
 
-# Pure: what makes a stage's battle plan (`docs/plans/multiplayer-online-play.md`,
+# Pure: what makes a stage's battle plan (plan `multiplayer-online-play`,
 # "The battle plan"), which every device and the private server's room run
 # alike, so it stays free of the UI and of I/O. The library's readers find a
 # shared song's charts as a device does (generated versions included); the

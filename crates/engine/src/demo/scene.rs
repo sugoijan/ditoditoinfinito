@@ -1,5 +1,5 @@
 //! A small scene of a play, staged for a picture in Settings (round PX-A,
-//! `docs/plans/ui-levels.md`, section 26): a few notes and the presses
+//! plan `ui-levels`, section 26): a few notes and the presses
 //! that judge them (some late, one stray, a mine stepped on, a note left
 //! to pass), played by the engine's own [`Player`] under the rules and
 //! options a choice gives, looped, so that the field preview draws what a

@@ -1,5 +1,5 @@
 //! A room host's Twitch chat behind the play, placed and drawn
-//! (`docs/plans/multiplayer-twitch.md`, C6, C7, C9, C10): the session's
+//! (plan `multiplayer-twitch`, C6, C7, C9, C10): the session's
 //! chat events (`ddi_session::chat`) taken into the layer
 //! (`ddi_chat::overlay`) on the host's clock, its items placed over the
 //! whole screen in the device's chosen style (round TW5: an ambient

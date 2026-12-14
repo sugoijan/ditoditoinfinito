@@ -1,5 +1,5 @@
 //! Songs a source finds added to an online room without importing them
-//! (`docs/plans/source-plugins.md`, stage 3), as the window does it but
+//! (plan `source-plugins`, stage 3), as the window does it but
 //! headless: the host (alice) on the desktop's own room screen over the
 //! room model's fake room (`ddi_room::fake`, no server), the server's
 //! shares faked on a loopback port of this process

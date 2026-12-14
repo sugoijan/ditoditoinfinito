@@ -986,7 +986,7 @@ impl<'gc> Convert<'_, 'gc> {
             "ActorFrame" => (Actor::new(Kind::Frame(Vec::new())), 2),
             "Model" => (self.model(t, &where_)?, 3),
             // A song's scripts' text, in the face songs' text is drawn in
-            // (`docs/plans/scripted-backgrounds.md`); skins make none.
+            // (plan `scripted-backgrounds`); skins make none.
             "BitmapText" if self.host.skin.is_song() => {
                 let text = text(self.get(t, "Text")).unwrap_or_default();
                 let text = ddi_actor::Text::new(text, song_text_style());
@@ -1206,7 +1206,7 @@ impl<'gc> Convert<'_, 'gc> {
                 }
             }
             Source::BuiltInArt(f) => builtin_sprite(self.textures, f.name()),
-            // A song's scripts' movie (`docs/plans/phase-8-gaps.md`, step
+            // A song's scripts' movie (plan `phase-8-gaps`, step
             // 3): a sprite of its texture, at the size its file's header
             // says (the shell reads it with the images' sizes).
             Source::Movie(f) if self.host.skin.is_song() => {

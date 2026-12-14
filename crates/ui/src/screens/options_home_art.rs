@@ -1,5 +1,5 @@
 //! The pictures of Settings' home's tiles (round PX-B,
-//! `docs/plans/ui-levels.md`, section 27; round ST4's Mock G before it;
+//! plan `ui-levels`, section 27; round ST4's Mock G before it;
 //! round PX-E, section 30): for four sections a drawing of its own of what
 //! the section holds, at its current choice where it has one, from the
 //! game's own art where it has it; for three the game's own render, a

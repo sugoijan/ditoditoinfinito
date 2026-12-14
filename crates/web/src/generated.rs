@@ -1,5 +1,5 @@
 //! A play's generated background's music, analyzed
-//! (`ddi_library::music`, `docs/plans/phase-8-gaps.md`, step 5): the
+//! (`ddi_library::music`, plan `phase-8-gaps`, step 5): the
 //! decoded buffer's samples read a block at a time and analyzed a few
 //! milliseconds each animation frame, as the chart editor's are
 //! (`crate::editor`), from the prompt on. The game loop draws the look

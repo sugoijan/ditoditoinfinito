@@ -1,4 +1,4 @@
-# The UI's languages (`docs/plans/localization.md`), English first: the
+# The UI's languages (plan `localization`), English first: the
 # source every other language translates.
 #
 # tag           BCP 47 (`en`, `ja`, `en-GB`); its messages in `locales/<tag>/`

@@ -6,7 +6,7 @@
 //! (StepMania `.sm`/`.ssc`, DWI, Dancing☆Onigiri, FFR). No I/O: importers
 //! take text or bytes.
 //!
-//! See `docs/PLAN.md` §3.2.
+//! See the main plan's §3.2.
 
 pub mod digest;
 pub mod formats;

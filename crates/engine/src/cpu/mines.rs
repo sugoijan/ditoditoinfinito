@@ -1,5 +1,5 @@
 //! How a CPU opponent responds to battle shocks put into its play
-//! (`docs/plans/multiplayer-prototype-progress.md`, M8b; the maintainer's
+//! (plan `multiplayer-prototype-progress`, M8b; the maintainer's
 //! decision D8: by level only). The shocks are judged honestly by its own
 //! [`crate::player::Player`] (`Player::add_hazards`); what changes is its
 //! script of presses still to come: a shock it steps on is a real press in
@@ -196,7 +196,7 @@ pub struct MineModel {
 }
 
 /// `mine-response-v1` (PROVISIONAL; measured, never against people: the
-/// tables in `docs/plans/cpu-player.md`, "Evasion"): `mine-response-v0`'s
+/// tables in plan `cpu-player`, "Evasion"): `mine-response-v0`'s
 /// levels, busy from 2 notes within half a second either side (all lanes)
 /// to its most at 8, beside a note of its lane within half a second; each
 /// adds half to `γ`.

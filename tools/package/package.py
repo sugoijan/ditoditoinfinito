@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the desktop game (docs/plans/packaging.md).
+"""Package the desktop game (plan `packaging`).
 
 `folder` makes the relocatable folder: the executable with its assets, the
 generated credits, the video decoder helper with its LGPL payload, the
@@ -203,7 +203,7 @@ def generated_icons(target, variant='release'):
 
 def languages():
     """What the packages write for the shipped languages (`xtask l10n
-    package`, docs/plans/localization.md): their tags, which Info.plist
+    package`, plan `localization`): their tags, which Info.plist
     declares, so that macOS's panels and its per-app language setting
     offer the languages the game picks from the system's, and the
     desktop entry's text in each (`locales/<tag>/shell.ftl`)."""

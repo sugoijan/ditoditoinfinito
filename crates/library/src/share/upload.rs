@@ -1,5 +1,5 @@
 //! A share's upload as the server takes it, sans-IO
-//! (`docs/plans/shared-songs.md`): the share made (`POST <base>/s`), each
+//! (plan `shared-songs`): the share made (`POST <base>/s`), each
 //! of its files put (`PUT`, one a file, then the pack's art where it
 //! comes), the share finished (`POST <base>/s/<id>/finish`), every answer
 //! read as a refusal unless it is a success. Both shells upload through

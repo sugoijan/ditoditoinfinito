@@ -1,4 +1,4 @@
-//! Song select, layout A of `docs/plans/theme.md` (the wheel):
+//! Song select, layout A of plan `theme` (the wheel):
 //!
 //! - **Left**, the selected song (`select_side.rs`, round SLB): a title
 //!   band (title, artist, length · notes · BPM; `SongInfo.Text`) over two
@@ -21,7 +21,7 @@
 //!   start menu. A fresh Up on the first row focuses the search field:
 //!   Start types there, Down or Back return to the list where it was,
 //!   Right reaches Clear (a controller's way to the search,
-//!   `docs/plans/song-navigation.md`).
+//!   plan `song-navigation`).
 //!
 //! Changing style keeps the chart's difficulty, or the closest
 //! ([`super::data::closest`]); what the player picked is kept as their
@@ -196,12 +196,12 @@ pub enum SelectCall {
     /// A notice's link was taken (its id).
     Notice(String),
     /// A kept play (by id): watch its replay, show its results, or
-    /// forget it (`docs/plans/play-history.md`, Replays).
+    /// forget it (plan `play-history`, Replays).
     WatchPlay(String),
     ShowPlay(String),
     RemovePlay(String),
     /// Open the chart editor on a song (by id) at a chart (its index):
-    /// E, where the shell offers it (`docs/plans/editor.md`).
+    /// E, where the shell offers it (plan `editor`).
     Edit {
         song: String,
         chart: usize,
@@ -213,7 +213,7 @@ pub enum SelectCall {
     /// Share a pack's songs (by id, imported ones) by link, expiring
     /// after `expires` (`1h`, `1d`, `1w`, `1m`, `never`): the shell
     /// uploads them and reports through [`Feed::share`]
-    /// (`docs/plans/shared-songs.md`).
+    /// (plan `shared-songs`).
     Share {
         pack: String,
         songs: Vec<String>,
@@ -222,7 +222,7 @@ pub enum SelectCall {
     /// Ask the server what the upload token may do (its listing,
     /// `GET <base>/s`), tell [`crate::state::share_access`] and set
     /// [`Feed::share_access`]: the Share dialog opened and nothing is
-    /// known of the token yet (`docs/plans/shared-songs.md`).
+    /// known of the token yet (plan `shared-songs`).
     ShareAccess,
 }
 
@@ -293,7 +293,7 @@ pub struct Feed {
 /// The texture the shell draws the selected song's preview movie
 /// (`#PREVIEWVID`) into; shown in the banner's place while
 /// [`Feed::preview_movie`] names the song shown
-/// (`docs/plans/lane-covers.md`, "Preview video").
+/// (plan `lane-covers`, "Preview video").
 pub const PREVIEW_MOVIE: &str = "preview-movie";
 
 /// Opens a shell's dialog over song select ([`Feed::overlay`]).
@@ -421,7 +421,7 @@ enum Item {
 }
 
 /// The order song select's footer hints leave in where they do not fit
-/// beside its links (`footer_hints`; round Y3, `docs/plans/song-navigation.md`,
+/// beside its links (`footer_hints`; round Y3, plan `song-navigation`,
 /// "The footer's hints"): the play history's H first (More has it), the
 /// editor's E, then the plays' P, a
 /// room's players' L, Delete's managing, the heart's F, the style's Tab and
@@ -1209,7 +1209,7 @@ impl SelectScreen {
     }
 
     /// More offers Find songs… where `on` (desktop's song sources,
-    /// `docs/plans/source-plugins.md`, stage 2): it asks the shell
+    /// plan `source-plugins`, stage 2): it asks the shell
     /// ([`SelectCall::Open`] `find-songs`).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_finding(mut self, on: bool) -> SelectScreen {
@@ -1766,7 +1766,7 @@ impl SelectScreen {
             }
             _ => None,
         };
-        // At the Basic level (`docs/plans/ui-levels.md`, stage 2) the
+        // At the Basic level (plan `ui-levels`, stage 2) the
         // shape and plain names without the spokes' numbers; the caption
         // keeps the chart's number, whole as its row shows it.
         let shape = shape.map(|(mut numbers, to, overall)| {

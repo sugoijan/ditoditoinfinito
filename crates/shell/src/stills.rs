@@ -1,5 +1,5 @@
 //! A chooser's stills for both shells (`ddi_ui::screens::chooser`,
-//! `docs/plans/ui-levels.md`, 4.2 and stage 5): each choice drawn once by
+//! plan `ui-levels`, 4.2 and stage 5): each choice drawn once by
 //! a field preview of their own (`ddi_render::field_preview`), as Options'
 //! preview would draw the settings that choice gives, frozen at
 //! [`STILL_SECONDS`] into the demo, then kept for the session by what

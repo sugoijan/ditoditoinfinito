@@ -1,5 +1,5 @@
 //! Choosing by the group (room model revision 22, round RL4: stage 4 of
-//! `docs/plans/multiplayer-room-songs.md`). Under the match rule "Song
+//! plan `multiplayer-room-songs`). Under the match rule "Song
 //! choice: Group" ([`SongChoice::Group`]) each member who will play the
 //! next stage marks one song of the room's list (and one of its charts)
 //! as their choice, or none ([`Choice`], [`crate::Command::Choose`]);

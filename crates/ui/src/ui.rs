@@ -1982,7 +1982,7 @@ impl Ui {
     /// left this clock just short of the deadline, no frame asked for and
     /// nothing to wake the shell again (a room's stage prompt under
     /// reduced motion stood still until the next input: the DDI ruleset's
-    /// round 3, `docs/plans/multiplayer-prototype-progress.md`). So the
+    /// round 3, plan `multiplayer-prototype-progress`). So the
     /// clock is moved on to the deadline at the least, and a frame is
     /// asked for outright.
     pub fn idle_wake(&mut self, since: &mut Option<f64>, now: f64) -> Option<f64> {

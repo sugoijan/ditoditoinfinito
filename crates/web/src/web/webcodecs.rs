@@ -1,5 +1,5 @@
 //! Background movies decoded by the browser (WebCodecs; H.264 in AVI,
-//! `docs/plans/video-backgrounds.md`, step 6). Most pack movies are H.264,
+//! plan `video-backgrounds`, step 6). Most pack movies are H.264,
 //! which every browser decodes, usually in hardware: those play without
 //! the FFmpeg module, which is then not even fetched.
 //!

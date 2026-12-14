@@ -1,5 +1,5 @@
 //! A Dancing☆Onigiri work's back and mask layers in play
-//! (`docs/plans/overlays.md`): the contents a song's layers show (its
+//! (plan `overlays`): the contents a song's layers show (its
 //! images and its texts, decoded once per song by the shell: a retry keeps
 //! them), their textures, registered as a noteskin's are (so again after a
 //! skin replaces them), and the play's timeline (`ddi_session::stage`).

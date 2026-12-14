@@ -837,7 +837,7 @@ options-key-is-start = { $control }はこのコントローラーのStartです�
 ## The number forms.
 
 
-## Controls: touch screens (docs/plans/touch-controls.md).
+## Controls: touch screens (plan `touch-controls`).
 
 options-touch-controls = タッチ操作
 options-touch-controls-buttons = ボタン
@@ -854,7 +854,7 @@ options-touch-size-standard = 標準
 options-touch-size-larger = 大きめ
 options-touch-size-description = ボタンやパッドの表示の大きさです。画面下の角を起点に大きさが変わります。「大きめ」は画面に余裕がある分だけ大きくなります。このデバイスに保存されます。
 
-## Choosers (docs/plans/ui-levels.md, stage 5): a row's choices shown
+## Choosers (plan `ui-levels`, stage 5): a row's choices shown
 ## side by side over Options, each drawn as it looks in the game.
 
 options-chooser-drawing = 描画中…

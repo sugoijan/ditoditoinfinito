@@ -1,4 +1,4 @@
-// The generative backgrounds study (docs/plans/phase-8-gaps.md, step 4):
+// The generative backgrounds study (plan `phase-8-gaps`, step 4):
 // a bundled song (or files picked) analyzed in the page, played along,
 // each candidate drawn from the music alone with every parameter live,
 // the analysis traced below, and the maintainer's choices exported as

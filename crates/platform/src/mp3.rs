@@ -1,4 +1,4 @@
-//! MP3 as StepMania 5.1 reads it (`docs/plans/desktop.md`, D9; PLAN.md
+//! MP3 as StepMania 5.1 reads it (plan `desktop`, D9; main plan
 //! decision 46): which first frame it keeps, and how far another decode
 //! of the same file sits from it.
 //!
@@ -166,7 +166,7 @@ impl FirstFrame {
     /// frame more or less (a browser that keeps the tag frame, or WebKit's
     /// extra frame at 48 kHz), the encoder delay trimmed or not, the
     /// decoder's trimmed or not. Every lag measured in Chrome, Firefox and
-    /// WebKit (PLAN.md decision 46) is one of these.
+    /// WebKit (main plan decision 46) is one of these.
     pub fn candidates(&self) -> Vec<i64> {
         let s = self.silence() as i64;
         let f = self.header.samples() as i64;
@@ -188,7 +188,7 @@ impl FirstFrame {
     }
 
     /// The lag `browser`'s `decodeAudioData` gives the file, as measured
-    /// (PLAN.md decision 46), samples at the file's rate: the answer when
+    /// (main plan decision 46), samples at the file's rate: the answer when
     /// [`align`] cannot tell. Chromium (FFmpeg) drops a tag frame and
     /// trims LAME's delay and the decoder's when the tag has LAME's
     /// figures, and so does Firefox 158 (Playwright's earlier build
@@ -221,7 +221,7 @@ impl FirstFrame {
     /// so that much of StepMania's start is cut): 0 for a simfile; for a
     /// Dancing☆Onigiri work, Chromium's lag ([`Self::expected`]), as
     /// danoniplus plays the browser's own decode and works are synced in
-    /// Chrome (PLAN.md decision 46).
+    /// Chrome (main plan decision 46).
     pub fn target_lag(&self, target: Target) -> i64 {
         match target {
             Target::StepMania => 0,

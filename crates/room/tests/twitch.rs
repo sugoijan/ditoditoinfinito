@@ -1,4 +1,4 @@
-//! Room model revision 18 (round TW1, `docs/plans/multiplayer-twitch.md`
+//! Room model revision 18 (round TW1, plan `multiplayer-twitch`
 //! B3, B5, B9, B10): a host's Kick (who may remove whom, what the room is
 //! told, a start or a stage under way, coming back by the invite), the
 //! mirror's removal (told to the others as a leave), and the room's Twitch

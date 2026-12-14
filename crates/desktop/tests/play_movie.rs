@@ -329,7 +329,7 @@ fn play_loaded(
 }
 
 /// A song without background changes plays a random movie
-/// (`docs/plans/phase-8-gaps.md`, step 1): its schedule's movie segments
+/// (plan `phase-8-gaps`, step 1): its schedule's movie segments
 /// named by the random movie's shared path, opened from a
 /// `RandomMovies` folder, its frames shown from the start.
 #[test]

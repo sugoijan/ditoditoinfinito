@@ -1,5 +1,5 @@
 //! Text as actors use it: a run of text in a style, measured by whatever
-//! draws it (`docs/plans/ui-core.md`, P4). On the web the browser measures
+//! draws it (plan `ui-core`, P4). On the web the browser measures
 //! and draws runs (Canvas2D), on desktop cosmic-text does; both answer
 //! [`TextMeasure`], so layout here never depends on the platform.
 //!
@@ -73,7 +73,7 @@ impl TextStyle {
     /// The style `text` is set in: its letters spaced ([`TextStyle::tracking`],
     /// the small capitals) only where it has no letter of a script without
     /// capitals; Japanese, Korean and their kind are drawn as written
-    /// (`docs/plans/localization.md`, "Text and fonts").
+    /// (plan `localization`, "Text and fonts").
     pub fn for_text(&self, text: &str) -> std::borrow::Cow<'_, TextStyle> {
         let uncased = |c: char| c.is_alphabetic() && !c.is_uppercase() && !c.is_lowercase();
         if self.tracking != 0 && text.chars().any(uncased) {

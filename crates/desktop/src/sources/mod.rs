@@ -1,4 +1,4 @@
-//! Song sources on desktop (`docs/plans/source-plugins.md`): where
+//! Song sources on desktop (plan `source-plugins`): where
 //! plugins and what they keep live, `--source-check` (stage 1), and since
 //! stage 2 the sources the game holds ([`Sources`]): the host
 //! (`ddi_source_host`) with the plugins switched on and "This computer"

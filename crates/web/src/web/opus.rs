@@ -1,4 +1,4 @@
-//! The Ogg Opus fallback (PLAN.md decision 9): a file the browser's
+//! The Ogg Opus fallback (main plan decision 9): a file the browser's
 //! `decodeAudioData` cannot read (WebKit builds without Opus, Safari
 //! before 18.4) is decoded by the Opus worker (`opus-worker/`, built by
 //! Trunk beside the app and fetched only now) into a float WAV at 48 kHz,

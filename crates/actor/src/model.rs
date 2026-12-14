@@ -1,5 +1,5 @@
 //! A model's data as StepMania holds it for noteskins
-//! (`docs/plans/models.md`): meshes and materials (`RageModelGeometry`,
+//! (plan `models`): meshes and materials (`RageModelGeometry`,
 //! `Model`), bones posed at a frame (`Model::SetBones`, `src/Model.cpp`),
 //! and the animated textures materials name (`AnimatedTexture`,
 //! `src/ModelTypes.cpp`); 5_1-new @ 825467b. The MilkShape files that fill

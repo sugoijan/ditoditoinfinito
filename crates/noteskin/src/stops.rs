@@ -1,4 +1,4 @@
-//! What it means when a skin's Lua stops (`docs/plans/lua.md`, "Slowness
+//! What it means when a skin's Lua stops (plan `lua`, "Slowness
 //! is not the skin's", round LT): one decision both shells take, so that a
 //! slow or busy device never costs a skin its Lua.
 //!

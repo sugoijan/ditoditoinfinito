@@ -1,9 +1,9 @@
-//! Calibration's menu (`docs/plans/ui-core.md`, step 6.4) as a
+//! Calibration's menu (plan `ui-core`, step 6.4) as a
 //! [`PageDoc`]: what the three tests do and a button to start each (the
 //! run itself is the play route's, `#/calibrate/run?mode=…`), the default
 //! offsets and every device's, and resetting them.
 //!
-//! At the Basic level (`docs/plans/ui-levels.md`, stage 2: Show advanced
+//! At the Basic level (plan `ui-levels`, stage 2: Show advanced
 //! options Off, `ddi_l10n::advanced`) its words are plain ("delays", no
 //! confidence or audio path), this device's delays are one sentence in
 //! place of the defaults and every device's list, and where it sends the
@@ -183,7 +183,7 @@ pub fn doc(settings: &Settings, max_ms: f64, last: &[String], in_use: &InUse) ->
             }
         }
     } else {
-        // Basic (`docs/plans/ui-levels.md`, stage 2): this device's
+        // Basic (plan `ui-levels`, stage 2): this device's
         // delays in a sentence (round SF: the sound output and the display
         // in use, as the shell says, `in_use`; one in use with no profile
         // yet plays on the defaults; one the shell does not know, the one

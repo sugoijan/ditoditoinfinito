@@ -1,4 +1,4 @@
-//! Settings' sections as cards (round ST2, `docs/plans/ui-levels.md`,
+//! Settings' sections as cards (round ST2, plan `ui-levels`,
 //! section 22) as the desktop window draws them, offscreen on this
 //! machine's GPU: each section at Basic and at Advanced from its top to
 //! its end, at 1280×720 in English and Japanese, Gameplay, Look and the

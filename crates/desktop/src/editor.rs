@@ -1,4 +1,4 @@
-//! The chart editor on desktop (`docs/plans/editor.md`): a song of the
+//! The chart editor on desktop (plan `editor`): a song of the
 //! library opened from song select (E) on the UI core's editor screen
 //! (`ddi_ui::screens::editor`), saved back into its folder, or a copy
 //! saved where the player picks (the system's dialog); its playtests run

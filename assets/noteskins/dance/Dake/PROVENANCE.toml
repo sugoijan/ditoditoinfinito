@@ -12,7 +12,7 @@ excluded = [
 modifications = [
     "the folder named Dake (upstream, the repository's root)",
     "NoteSkin.lua: dance's button table lists Center (\"Center\" = \"Center\"), so that a pump pad's center panel takes the _center images; a notice of the change at its top",
-    "Center Tap Note.lua added (MIT, Dito Dito Infinito): it declares the center's own art, so the center panel takes it rather than Down's (docs/plans/pump.md), and loads the tap through NoteSkin.lua",
+    "Center Tap Note.lua added (MIT, Dito Dito Infinito): it declares the center's own art, so the center panel takes it rather than Down's (plan `pump`), and loads the tap through NoteSkin.lua",
 ]
 
 [source]

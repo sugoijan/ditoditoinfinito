@@ -1,4 +1,4 @@
-//! Replays on the web (`docs/plans/play-history.md`, Replays): the play
+//! Replays on the web (plan `play-history`, Replays): the play
 //! route's `replay=<play id>`. [`ReplayLoader`] reads the kept play,
 //! finds its chart (where the record says, else any song with a chart of
 //! its content), checks the skin it was drawn with is still installed,

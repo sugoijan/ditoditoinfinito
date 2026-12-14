@@ -1,4 +1,4 @@
-//! Importing FFR levels (`docs/plans/phase-10.md`, step 2): each level
+//! Importing FFR levels (plan `phase-10`, step 2): each level
 //! among the import's files (`ddi_library::ffr`, as desktop's library
 //! finds them: the same ids and packs) read here and stored as a song:
 //! its `beatBox` and the game frame its music starts at as JSON

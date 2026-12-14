@@ -1,5 +1,5 @@
 //! A practice stage's attacks run on this device
-//! (`docs/plans/multiplayer-prototype-progress.md`, M8a and M8b): every
+//! (plan `multiplayer-prototype-progress`, M8a and M8b): every
 //! competitor's judgments handed to `ddi_room`'s [`StageBattle`] as
 //! reports, a checkpoint run once every competitor still in has been
 //! judged past its time. So what it comes to never depends on the frame

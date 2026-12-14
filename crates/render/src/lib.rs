@@ -7,7 +7,7 @@
 //! `Queue` and target view from the platform shell; never touches web-sys
 //! or winit, so it runs unchanged on web and desktop.
 //!
-//! See `docs/PLAN.md` §3.4 and `docs/plans/ui-core.md`.
+//! See the main plan's §3.4 and plan `ui-core`.
 
 pub mod actors2d;
 pub mod art;

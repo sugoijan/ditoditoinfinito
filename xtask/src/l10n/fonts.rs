@@ -1,5 +1,5 @@
 //! The languages' faces (`locales/languages.toml`'s `[[face]]`s,
-//! `docs/plans/localization.md`, "Text and fonts").
+//! plan `localization`, "Text and fonts").
 //!
 //! A language whose script the theme's text face (the Iosevka Term
 //! subset) lacks names faces of its own; each is cut from its pinned

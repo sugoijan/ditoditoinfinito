@@ -1495,7 +1495,7 @@ fn a_song_script_that_fails_loads_blank_and_one_that_loops_stops() {
     assert!(lua.failure().is_some());
 }
 
-/// Our extension (`UseTapShock=1`, `docs/plans/noteskin-authoring.md`):
+/// Our extension (`UseTapShock=1`, plan `noteskin-authoring`):
 /// a skin's `Tap Shock` is loaded as any element is, from a file of its
 /// name or by its `NoteSkin.lua`, and its Lua is told whether the play may
 /// be given a battle's shocks (`NOTESKIN:PlayHasShocks`), as Infinito's

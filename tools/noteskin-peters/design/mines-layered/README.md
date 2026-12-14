@@ -10,7 +10,7 @@ The gray metallic arrow stays in the same place in the eight original frames. Na
 
 The actual white bolt silhouettes are selected from the eight original frames. Each gets a soft radial alpha falloff and the original cyan color, then is assembled natively into `_mine electricity 4x2 (res 256x128).png`; `preview-2x/` contains the runtime sheet. The effect loops in 0.5 seconds, matching the original Sprite.LinearFrames animation. All pixel construction, masking, filtering, atlas assembly and the comparison board use native SkinCraft commands.
 
-Each mine actor contains three separate sprites: `MineCore`, complete `LocalElectricity`, and `MineLink`. The last is reserved by `[NoteDisplay] MineConnectRows=1` for stretches between actual drawn mine centers. Connections are between visible mines at the same chart beat and physical y row, at most one lane width apart. Empty lanes break the effect; lane names, indices and ordering do not define adjacency. See `docs/plans/noteskin-authoring.md` for the renderer contract. Single mines retain their complete local effect.
+Each mine actor contains three separate sprites: `MineCore`, complete `LocalElectricity`, and `MineLink`. The last is reserved by `[NoteDisplay] MineConnectRows=1` for stretches between actual drawn mine centers. Connections are between visible mines at the same chart beat and physical y row, at most one lane width apart. Empty lanes break the effect; lane names, indices and ordering do not define adjacency. See plan `noteskin-authoring` for the renderer contract. Single mines retain their complete local effect.
 
 ## Preview and checks
 

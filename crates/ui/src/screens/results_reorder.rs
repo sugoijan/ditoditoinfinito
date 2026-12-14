@@ -1,5 +1,5 @@
 //! A stage's standings reordered (round SR, 2026-12-05;
-//! `docs/plans/multiplayer-prototype-progress.md`, "The standings
+//! plan `multiplayer-prototype-progress`, "The standings
 //! reordered"). The maintainer: "the standings should start with the
 //! order before the stage, and after the grade is revealed it should show
 //! for each player an icon: '-' if no change, a green triangle up if the

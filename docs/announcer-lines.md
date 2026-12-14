@@ -6,8 +6,8 @@ its forks as they are, and speaks a few lines of its own. Those use
 folder names in StepMania's style, so a pack that has them still works
 in StepMania, which passes over folders it does not know.
 
-The plan behind this is `docs/plans/announcers.md`. The research, with
-sources, is `docs/research/announcers.md`.
+The plan behind this is the plan named `announcers`; the research,
+with sources, is the research note of that name.
 
 ## The layout
 
@@ -316,9 +316,9 @@ the studio's scenes, the CPU player and a battle stage say neither
 ### In battle
 
 Ours, heard only in multiplayer battles (for now the CPU practice of
-the multiplayer prototype, `docs/plans/multiplayer-prototype-progress.md`,
+the multiplayer prototype, plan `multiplayer-prototype-progress`,
 M4), never in a play of your own. Each names one moment of a battle as
-the local player lives it (`docs/plans/multiplayer.md`, "Announcer events
+the local player lives it (plan `multiplayer`, "Announcer events
 implied by the mechanism"). During a stage the routine lines of a play
 are left out (the comments, `life lost`, `last life` and the results'
 grades, records and cheer): the battle's lines speak instead, and a pack

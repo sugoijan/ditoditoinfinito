@@ -1,4 +1,4 @@
-//! Find songs in a first form (`docs/plans/source-plugins.md`, stage 2;
+//! Find songs in a first form (plan `source-plugins`, stage 2;
 //! desktop only, the module absent from the web's build): a page to try
 //! song sources from, "This computer" (folders the player names, searched
 //! without adding them to the library) and the plugins switched on. A
@@ -21,7 +21,7 @@
 //! Add to room in Play's place, under a result's rules.
 //!
 //! How far a result may go is its source's level, lowered by the item
-//! (`docs/plans/source-plugins.md`, "How far a song may go"): played on
+//! (plan `source-plugins`, "How far a song may go"): played on
 //! this computer only, added to rooms too, or imported as well. A button
 //! its level leaves out is absent, and the result's line says why
 //! ([`Reach`]).

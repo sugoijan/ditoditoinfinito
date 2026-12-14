@@ -1,4 +1,4 @@
-//! DDR's own gauges for the DDR A preset (`docs/plans/rulesets.md`): the
+//! DDR's own gauges for the DDR A preset (plan `rulesets`): the
 //! DANCE GAUGE option's LIFE4, RISKY, FLARE I–EX and FLOATING FLARE, and
 //! the FLARE rank and FLARE SKILL points a play earns.
 
@@ -8,7 +8,7 @@ use super::{Battery, GaugeRules, Judgement, ScoreCtx};
 use crate::judge::{JudgeEvent, JudgeEventKind};
 
 /// The DDR presets' DANCE GAUGE (DDR A3 and WORLD's option, Konami's
-/// option list; `docs/research/rules-ddr-itg-dwi.md` 3.2): the preset's
+/// option list; research note `rules-ddr-itg-dwi` 3.2): the preset's
 /// own life bar, or one of DDR's other gauges.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DdrGauge {
@@ -124,7 +124,7 @@ const FLARE_FULL: i32 = 10_000;
 /// percent, level I first: `[Perfect, Great, Good, Miss or N.G.]`.
 /// BEMANIWiki's estimates for DDR WORLD (`DanceDanceRevolution WORLD/基礎
 /// 知識`, "FLARE GAUGE"): V to EX as in A3, I to IV lowered in WORLD
-/// (`docs/plans/rulesets.md`). A Marvelous and an O.K. take nothing; an
+/// (plan `rulesets`). A Marvelous and an O.K. take nothing; an
 /// N.G. (a freeze let go, a shock stepped on) takes a Miss's share.
 const FLARE_DRAINS: [[i32; 4]; 10] = [
     [0, 10, 50, 150],

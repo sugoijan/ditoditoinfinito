@@ -1,5 +1,5 @@
 //! The start prompt of a multiplayer room's stage (M7b, the maintainer's
-//! match flow; `docs/plans/multiplayer-prototype-progress.md`): the
+//! match flow; plan `multiplayer-prototype-progress`): the
 //! readiness check. Its Start is **Ready** (one press), then **Cancel
 //! ready**, which, as Back then, takes the game's deliberate gesture, held
 //! or pressed twice ([`Undo`], feedback round O); Ready is

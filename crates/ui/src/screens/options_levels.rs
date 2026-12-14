@@ -1,4 +1,4 @@
-//! Basic and Advanced in Options (`docs/plans/ui-levels.md`, stage 1):
+//! Basic and Advanced in Options (plan `ui-levels`, stage 1):
 //! the level of each row, in one table ([`LEVELS`]), and the one-time
 //! decision for settings stored before the levels existed
 //! ([`advanced_in_effect`]). Where each row shows, the Show advanced
@@ -761,7 +761,7 @@ pub(crate) mod tests {
             assert!(advanced_in_effect(&s), "change {i}");
         }
         // The rows stage 2 brought back to Basic under plain words no
-        // longer count (`docs/plans/ui-levels.md`, section 10).
+        // longer count (plan `ui-levels`, section 10).
         let back: [fn(&mut Settings); 8] = [
             |s| s.transform.cut = ddi_engine::TimingCut::Quarters,
             |s| s.transform.at_once = ddi_engine::AtOnce::Two,

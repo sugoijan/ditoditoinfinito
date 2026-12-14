@@ -1,4 +1,4 @@
-//! The switches' drawings round ST4 added (`docs/plans/ui-levels.md`,
+//! The switches' drawings round ST4 added (plan `ui-levels`,
 //! section 24): every On/Off row at either level draws the thing it adds,
 //! as `super::options_cards_art`'s first nine do, for its On/Off chooser's
 //! tiles and its card alike. Each fills `size` around its middle, in the

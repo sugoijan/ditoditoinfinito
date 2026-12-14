@@ -1,4 +1,4 @@
-//! A page to read (`docs/plans/ui-core.md`, step 6.4): the credits and
+//! A page to read (plan `ui-core`, step 6.4): the credits and
 //! calibration's menu. Headings, paragraphs, links, buttons and folded
 //! sections ([`Block`]) in one column that scrolls, under the theme's
 //! header (a back icon and the title on a compact screen).
@@ -1947,7 +1947,7 @@ impl<M: PageModel> Screen for FedPage<M> {
 }
 
 /// A page's column alone, inside another frame at a place of its own (the
-/// credits' pop-up, `docs/plans/credits.md`, 5.5): the page's blocks laid
+/// credits' pop-up, plan `credits`, 5.5): the page's blocks laid
 /// out, drawn only where in view, stepped, scrolled by keys, the wheel, a
 /// drag and its scrollbar, exactly as a [`PageScreen`]'s, which it is in
 /// its column-only form (`Column`, `Column.Bar` and `Item<n>` in the

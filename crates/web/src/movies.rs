@@ -1,4 +1,4 @@
-//! Background movies during play (`docs/plans/video-backgrounds.md`, step
+//! Background movies during play (plan `video-backgrounds`, step
 //! 4): the movies both shells share ([`ddi_session::movies`]: on each
 //! background layer the current segment and the next one have a decoder,
 //! driven by a [`MovieTrack`] on the movie's clock, a texture per movie

@@ -1,4 +1,4 @@
-//! The web's Ogg Opus fallback (PLAN.md decision 9): a worker that decodes
+//! The web's Ogg Opus fallback (main plan decision 9): a worker that decodes
 //! one file with `rusty-opus` (`ddi_platform::opus`, desktop's decoder:
 //! the pre-skip dropped, the stream ended at its last granule, the gain
 //! applied) into a WAV of 32-bit floats at 48 kHz, which the page's

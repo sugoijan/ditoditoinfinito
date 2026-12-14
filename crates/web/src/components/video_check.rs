@@ -2,7 +2,7 @@
 //! its worker) on movies the user picks, to measure it in this browser and
 //! check the worker protocol: frames straight through, time per frame, and
 //! seeks that must land on the frames decoding straight through gave. Not
-//! linked from the menus; `docs/plans/video-backgrounds.md`, step 2.
+//! linked from the menus; plan `video-backgrounds`, step 2.
 //! `?src=a,b` checks files of the site instead (headless tests), and the
 //! results are mirrored to `window.__DDI_VIDEO_CHECK`. `?decoder=webcodecs`
 //! checks the browser's decoder (H.264 AVIs, step 6) and `?decoder=both`

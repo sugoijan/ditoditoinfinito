@@ -1,5 +1,5 @@
 //! The emotes of Settings' pictures of a room's chat (round EM,
-//! `docs/plans/multiplayer-twitch.md`, "Round EM"): what the pictures'
+//! plan `multiplayer-twitch`, "Round EM"): what the pictures'
 //! scripted chat (`ddi_shell::chat_scene`) shows in place of the shapes
 //! drawn in code.
 //!

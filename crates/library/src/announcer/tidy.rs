@@ -1,7 +1,7 @@
-//! A recording tidied (`docs/plans/announcer-studio.md`, decision 5), and
+//! A recording tidied (plan `announcer-studio`, decision 5), and
 //! our packs' sounds with it: `tools/announcer-design/kokoro.py` hands
 //! each line's speech to this code (`xtask announcer tidy`), so there is
-//! one leveler (`docs/plans/announcers.md`, "Louder packs" and "Smoother
+//! one leveler (plan `announcers`, "Louder packs" and "Smoother
 //! leveling"). The silence at both ends is cut, with short fades where it
 //! was cut, and the level is evened ([`LEVELING`]) by a chain that
 //! reaches it smoothly ([`CHAIN`]):
@@ -152,7 +152,7 @@ struct Chain {
 }
 
 /// The leveling's chain, chosen by the study over our two packs' speech
-/// (`docs/plans/announcers.md`, "Smoother leveling"): eight all-pass
+/// (plan `announcers`, "Smoother leveling"): eight all-pass
 /// stages at 200 Hz (the Japanese voice's peaks 2.8 dB lower, the
 /// English one's as they were; four stages do half of that); a
 /// compressor of four to one from 6 dB under the voiced level, over a
@@ -1452,7 +1452,7 @@ mod tests {
     }
 
     /// The study the chain's settings were chosen by
-    /// (`docs/plans/announcers.md`, "Smoother leveling"): every WAV of
+    /// (plan `announcers`, "Smoother leveling"): every WAV of
     /// each folder under `DDI_TIDY_STUDY` (mono, float or 16-bit: a
     /// pack's speech as it was made) through each chain of
     /// `DDI_TIDY_CHAINS` (`name:key=value,…;…`, [`chain_of`]; the

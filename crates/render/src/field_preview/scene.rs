@@ -1,5 +1,5 @@
 //! A Settings scene drawn by the field preview (round PX-A,
-//! `docs/plans/ui-levels.md`, section 26): a small play of a few notes and
+//! plan `ui-levels`, section 26): a small play of a few notes and
 //! the presses that judge them ([`ddi_engine::demo::scene`]), played by the
 //! engine's own player under the preview's options and drawn by this
 //! renderer as a play draws it, in the preview's skin: the field alone or
@@ -589,7 +589,7 @@ pub const MOCK_MOVIE_LOOP: f64 = 6.0;
 ///
 /// A stand-in until a bundled song has a movie: then Background videos'
 /// and Random movies' tiles show that song's movie and this goes (the
-/// maintainer, 2026-12-03; `docs/plans/video-backgrounds.md`, "Settings'
+/// maintainer, 2026-12-03; plan `video-backgrounds`, "Settings'
 /// movie tiles").
 pub fn mock_movie(t: f64) -> Vec<u8> {
     let [w, h] = MOCK_MOVIE.map(|v| v as usize);

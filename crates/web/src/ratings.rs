@@ -1,5 +1,5 @@
 //! Chart ratings (MSD) made in the background on the web
-//! (`ddi_ui::state::ratings`, `docs/plans/msd-ratings.md`): an imported
+//! (`ddi_ui::state::ratings`, plan `msd-ratings`): an imported
 //! song's simfile read from the library (`crate::songs::chart_text`) and
 //! handed to the rating worker (`crates/msd-worker`, built by Trunk beside
 //! the app, its files named by their hash: `xtask stage-msd`, index.html's

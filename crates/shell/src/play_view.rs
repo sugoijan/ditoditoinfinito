@@ -1,7 +1,7 @@
 //! A play drawn, for both shells (the web's `game_loop.rs`, desktop's
 //! `play/view.rs`): the field's renderer, the noteskin and its Lua, the
 //! song's pictures and background changes, its movies and its scripts'
-//! (`docs/plans/phase-8-gaps.md`, step 3), a work's layers, the song's
+//! (plan `phase-8-gaps`, step 3), a work's layers, the song's
 //! scripted backgrounds and foregrounds, the generated background, the
 //! dancing hand and the lyrics, all drawn in one frame body
 //! ([`PlayView::draw`]).
@@ -280,7 +280,7 @@ pub struct Screen {
     pub lyrics: bool,
     /// A touch screen: what a key does is said as what a tap does.
     pub touch: bool,
-    /// The touch controls (`docs/plans/touch-controls.md`): placed while
+    /// The touch controls (plan `touch-controls`): placed while
     /// a play is played, drawn while touch is the input source.
     pub controls: Option<crate::touch_controls::TouchSpec>,
 }
@@ -599,7 +599,7 @@ pub struct PlayView<H: PlayHost> {
     watch_drawn: Option<WatchDrawn>,
     /// A watched stage's frames as they went ([`WatchTrace`]).
     watch_trace: WatchTrace,
-    /// The song's generated background (`docs/plans/phase-8-gaps.md`,
+    /// The song's generated background (plan `phase-8-gaps`,
     /// step 5).
     generated: Option<Generated>,
     entrance: Option<Entrance>,
@@ -983,7 +983,7 @@ impl<H: PlayHost> PlayView<H> {
         )
     }
 
-    /// The song's scripts (`docs/plans/scripted-backgrounds.md`; a default
+    /// The song's scripts (plan `scripted-backgrounds`; a default
     /// view: none, or they did not load), their movies' deck anew for the
     /// shell to fill. Their text as Init left it is drawn now, while the
     /// prompt shows.
@@ -3074,7 +3074,7 @@ mod receptor_lift_tests {
         );
     }
 
-    /// The numbers for the plan (`docs/plans/touch-controls.md`, "Round
+    /// The numbers for the plan (plan `touch-controls`, "Round
     /// DE"): on devices at their pixel ratios (a phone's arrow is capped
     /// at 160 of its pixels), the receptors' row before and after (logical
     /// pixels), the arrows of the field lost, and the reading time at ×2.5

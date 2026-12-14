@@ -1,4 +1,4 @@
-//! The announcer studio's draft (`docs/plans/announcer-studio.md`): the
+//! The announcer studio's draft (plan `announcer-studio`): the
 //! recordings an author brings, each put on the line it is, and the pack
 //! they make. The shells keep each recording's bytes under its take's id
 //! (the web in IndexedDB, desktop in its data folder) and this beside

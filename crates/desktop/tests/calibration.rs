@@ -1,4 +1,4 @@
-//! Calibration's tests on desktop (`docs/plans/desktop.md`, 7.6), with no
+//! Calibration's tests on desktop (plan `desktop`, 7.6), with no
 //! device on a fake clock: the generated chart and click track played
 //! through the shared session as a song is, autoplayed following the
 //! physical cue (the heard click, the drawn arrow), so the measured

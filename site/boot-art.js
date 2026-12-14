@@ -3,7 +3,7 @@
 // progress and stops it): the title as the start menu draws it, the
 // menu's outline rain behind it and the progress bar painted the same
 // way, all on the game's clock so that the menu fades in under them
-// unchanged (docs/plans/start-menu.md; AGENTS.md, "Deployment").
+// unchanged (plan `start-menu`; AGENTS.md, "Deployment").
 //
 // The paint is Infinito's Vivid material ported from its WGSL
 // (assets/noteskins/dance/Infinito/_spiral material.wgsl with

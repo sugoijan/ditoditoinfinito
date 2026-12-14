@@ -5,7 +5,7 @@
 //!
 //! Two sets: StepMania's, which every borrowed ruleset has always shown
 //! (Simply Love's, the FA+ white Fantastic among them), and DDI's own
-//! (`docs/plans/ddi-ruleset.md`, "Hit effects": DDR's order, white for
+//! (plan `ddi-ruleset`, "Hit effects": DDR's order, white for
 //! the best, then yellow, green, blue, orange and red for a miss). A
 //! ruleset's set travels with its names ([`super::JudgeNames::palette`]).
 
@@ -75,7 +75,7 @@ pub const STEPMANIA: TierColors = TierColors {
 /// orange ("nearly a miss": next to Miss's red and away from the Boo's
 /// pink; a violet W5 would match W4's blue for a red-green deficient
 /// eye), Miss red, the Boo's pink as before. Each at least 5.9:1 against
-/// the field's ground (`docs/plans/ddi-ruleset.md`, "Hit effects"). The
+/// the field's ground (plan `ddi-ruleset`, "Hit effects"). The
 /// one table for DDI: the renderer, the theme (`Judgement.Ddi.*`, made
 /// from it) and Infinito's hit effects (`NOTESKIN:GetJudgmentColor`)
 /// read it.

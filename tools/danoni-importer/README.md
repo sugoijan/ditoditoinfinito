@@ -38,7 +38,7 @@ python3 tools/danoni-importer/build.py package --app target/debug/ddi --output /
 
 Move the whole output directory, then run `./ddi
 --danoni-importer-check` there to exercise the actual client/helper handshake.
-See [the distribution guide](../../docs/plans/danoni-importer.md) for platform
+See the distribution guide (plan `danoni-importer`) for platform
 prerequisites, video compliance payload, exact notices and build-only cache
 inputs. `DDI_IMPORTER_TEST_ONLY=1` skips preparation only for debug IPC checks;
 those unbound binaries cannot pass packaging.

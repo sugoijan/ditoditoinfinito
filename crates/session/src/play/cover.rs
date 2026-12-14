@@ -1,4 +1,4 @@
-//! The lane covers' controls during a play (`docs/plans/lane-covers.md`):
+//! The lane covers' controls during a play (plan `lane-covers`):
 //! DDR moves its LANE COVER with the cabinet's Up and Down buttons and
 //! hides or shows it with Start ([`ddi_engine::cover`]). Here Page Up and
 //! Page Down move it; Start (a controller's bound Start, Enter on a

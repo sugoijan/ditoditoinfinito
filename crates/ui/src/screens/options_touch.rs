@@ -1,4 +1,4 @@
-//! The touch controls' pictures (round PX-G, `docs/plans/ui-levels.md`,
+//! The touch controls' pictures (round PX-G, plan `ui-levels`,
 //! section 32): Touch controls, Extra button and Touch controls size,
 //! each tile a play's screen as a phone held upright shows it, drawn by
 //! the game: a scene of notes hit on time over the dusk sky

@@ -1,5 +1,5 @@
 //! The chart editor's field in the player's noteskin
-//! (`docs/plans/editor.md`, step 3): a play's frame paused at the
+//! (plan `editor`, step 3): a play's frame paused at the
 //! editor's cursor (`ddi_ui::screens::editor_field`, which places every
 //! note as play would) drawn as play draws its field, receptors, holds
 //! and notes, with no HUD and no background, into a texture of its own

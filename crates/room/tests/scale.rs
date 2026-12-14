@@ -1,5 +1,5 @@
 //! Rooms of 1+72 players and the members who watch them
-//! (`docs/plans/multiplayer-prototype-progress.md`, "Rooms of 1+72
+//! (plan `multiplayer-prototype-progress`, "Rooms of 1+72
 //! players"): the caps, the bound on members refused plainly, and what a
 //! room's state costs at 73 players and a few hundred members
 //! (`what_a_large_room_costs`, ignored: `cargo test --release -p ddi-room

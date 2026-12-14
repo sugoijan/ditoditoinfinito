@@ -1,4 +1,4 @@
-//! Part 6 of the study (2026-11-17, `docs/plans/ddi-ruleset.md`, "Should
+//! Part 6 of the study (2026-11-17, plan `ddi-ruleset`, "Should
 //! the combo score count toward the percent? A study"): what the grades
 //! would do if DDI's percent counted the combo part (`ddi-combo-v0`)
 //! (and, for reference only, with flatter tiers' points), beside what
@@ -186,7 +186,7 @@ pub(super) struct Pp {
 
 /// Another ruleset the game plays, over a play's taps alone (holds and
 /// rolls left out; mines where it scores them), as the baseline a player
-/// coming from it would expect (`docs/plans/ddi-ruleset.md`, "Should the
+/// coming from it would expect (plan `ddi-ruleset`, "Should the
 /// combo score count toward the percent? A study", "The baselines").
 pub(super) struct Base {
     pub name: &'static str,

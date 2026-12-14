@@ -1,5 +1,5 @@
 //! Settings' pictures drawn by the game itself (round PX-A,
-//! `docs/plans/ui-levels.md`, section 26): for a row that changes what a
+//! plan `ui-levels`, section 26): for a row that changes what a
 //! play looks like, each tile is a small play staged for it
 //! ([`ddi_engine::demo::scene::Scene`]: a few notes and the presses that
 //! judge them, some late, one stray, a mine stepped on), played by the

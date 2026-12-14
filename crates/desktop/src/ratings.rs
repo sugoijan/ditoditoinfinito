@@ -1,5 +1,5 @@
 //! Chart ratings (MSD) made in the background on desktop
-//! (`ddi_ui::state::ratings`, `docs/plans/msd-ratings.md`): one song at a
+//! (`ddi_ui::state::ratings`, plan `msd-ratings`): one song at a
 //! time, read and rated on a thread of its own (its chart as a play reads
 //! it, `crate::play::load::read_chart`), only while an option wants them,
 //! and none started while a play runs. Driven from the event loop beside

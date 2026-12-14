@@ -1,5 +1,5 @@
 //! A play judged again from its input log gives the same results
-//! (`docs/plans/play-history.md`, step 2): autoplays and random plays
+//! (plan `play-history`, step 2): autoplays and random plays
 //! under every ruleset, hold style and transform, live-style plays with a
 //! drifting clock, latency and offsets, a log moved to another audio
 //! offset, and the logs' and timings' binary forms.

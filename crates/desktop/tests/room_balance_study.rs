@@ -1,4 +1,4 @@
-//! Round DC's study (`docs/plans/song-navigation.md`, "In a room"): a
+//! Round DC's study (plan `song-navigation`, "In a room"): a
 //! room's song select drawn offscreen with each balance between its song's
 //! side, its list and its players panel (`ddi_ui::screens::select::
 //! ROOM_BALANCES`, picked by the testing hook `study_room_balance`), over

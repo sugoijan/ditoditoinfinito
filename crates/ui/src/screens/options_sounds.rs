@@ -1,5 +1,5 @@
 //! What a chooser's tiles play while they show (round PX-B,
-//! `docs/plans/ui-levels.md`, section 27; round PX-D, section 29): for a
+//! plan `ui-levels`, section 27; round PX-D, section 29): for a
 //! row, the [`Scene`] each of its values' tiles plays (the music's
 //! excerpt, the announcer's lines and the game's own event sounds at given
 //! seconds of a loop), which the chooser starts as the tile is focused and

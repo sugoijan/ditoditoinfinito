@@ -1,5 +1,5 @@
 //! The DDI ruleset's judgment words in a language
-//! (`docs/plans/ddi-ruleset.md`, "Names in other languages"; round 4):
+//! (plan `ddi-ruleset`, "Names in other languages"; round 4):
 //! the messages of `locales/<tag>/judgments.ftl`, shown in the language
 //! the option chooses (Options → Rules → Judgment words,
 //! `Settings::judgment_words`: English by default since 2026-11-17, a

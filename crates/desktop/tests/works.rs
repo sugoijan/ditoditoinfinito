@@ -1,4 +1,4 @@
-//! Dancing☆Onigiri works in the library on disk (`docs/plans/desktop.md`,
+//! Dancing☆Onigiri works in the library on disk (plan `desktop`,
 //! 7.5b): found as the web's import finds them (`ddi_library::works`),
 //! with the same ids and entries, read in place, played. Local works:
 //! `DDI_WORKS=<dir>` with `--ignored` lists them (`DDI_WEB_WORKS=<file>`:

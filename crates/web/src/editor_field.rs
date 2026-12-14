@@ -1,5 +1,5 @@
 //! The chart editor's field in the player's skin on the web
-//! (`ddi_render::editor_field`, `docs/plans/editor.md` step 3): the
+//! (`ddi_render::editor_field`, plan `editor` step 3): the
 //! editor screen's picture, handed over by its host ([`show`]), drawn
 //! by the editor page's frame hook ([`hook`]) into the texture the 2D
 //! pass shows as `editor-field`, before the pass and only when the

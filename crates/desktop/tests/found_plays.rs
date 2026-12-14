@@ -1,4 +1,4 @@
-//! Plays of found songs kept, and found again (`docs/plans/source-plugins.md`,
+//! Plays of found songs kept, and found again (plan `source-plugins`,
 //! "Plays of found songs"): over a scratch home, with "This computer" on
 //! (a folder of generated songs) and the example plugin installed and
 //! switched on as a real process, headless, on a fake clock (nothing pressed: plays that count).

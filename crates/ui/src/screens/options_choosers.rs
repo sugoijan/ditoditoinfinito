@@ -1,4 +1,4 @@
-//! Options' choosers (`docs/plans/ui-levels.md`, 4.4 and stage 5):
+//! Options' choosers (plan `ui-levels`, 4.4 and stage 5):
 //! which rows open one ([`kind`]) and what its tiles show ([`spec`]),
 //! each choice drawn from the settings that choice gives
 //! ([`OptionsModel::preview_settings_with`]), so that a tile shows the
@@ -1317,7 +1317,7 @@ pub(super) fn stretch_phrase(mut settings: Settings) -> Picture {
 }
 
 /// How a phrase's tiles mark the rows a choice changes (the maintainer
-/// chooses: `docs/plans/ui-levels.md`, section 16).
+/// chooses: plan `ui-levels`, section 16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PhraseMark {
     /// One outline round each of those rows' groups as they are in the

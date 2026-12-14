@@ -32,7 +32,7 @@ pub struct RoomPolicy {
     /// When an online stage settles on its members' reports (M5d).
     #[serde(default)]
     pub outcomes: OutcomePolicy,
-    /// Live play (`crate::live`, `docs/plans/multiplayer-online-play.md`):
+    /// Live play (`crate::live`, plan `multiplayer-online-play`):
     /// a stage started at one instant on the room's clock, its competitors'
     /// plays streamed, its attacks decided by the room. `None`: local
     /// practice, which judges every play on one device (a hosted room
@@ -42,7 +42,7 @@ pub struct RoomPolicy {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<LivePolicy>,
     /// An audience beyond the members (`crate::audience`,
-    /// `docs/plans/multiplayer-audience.md`): people who watch, counted and
+    /// plan `multiplayer-audience`): people who watch, counted and
     /// not listed, served by relays. `None`: the room has none (local
     /// practice). A client offers the audience's link, count and control
     /// only where it is said.
@@ -170,10 +170,10 @@ impl RoomPolicy {
         }
     }
 
-    /// The operational cap (`docs/plans/multiplayer.md`, "Eight first and
+    /// The operational cap (plan `multiplayer`, "Eight first and
     /// larger parties later"; raised to nine, eight opponents beside the
     /// player, M6b; to 73, 1+72, on 2026-11-13,
-    /// `docs/plans/multiplayer-prototype-progress.md`, "Rooms of 1+72
+    /// plan `multiplayer-prototype-progress`, "Rooms of 1+72
     /// players"). The top-biased award tables go as far
     /// (`crate::TopBiased::MAX_FIELD`).
     pub const INITIAL_COMPETITOR_CAP: u16 = 73;
@@ -186,7 +186,7 @@ impl RoomPolicy {
     pub const DEFAULT_MAX_MEMBERS: u16 = 384;
 
     /// DEVELOPMENT ONLY: a practice room's cap for trying more CPUs
-    /// than a match allows (kept for stress runs past 73) (`docs/plans/multiplayer-prototype-progress.md`,
+    /// than a match allows (kept for stress runs past 73) (plan `multiplayer-prototype-progress`,
     /// M6b). Never a hosted room's, never reachable from the game's menus.
     pub const DEVELOPMENT_COMPETITOR_CAP: u16 = 129;
 
@@ -260,7 +260,7 @@ pub struct CapExceeded {
     pub cap: u16,
 }
 
-/// How a start treats unready people (`docs/plans/multiplayer.md`, "Hosted
+/// How a start treats unready people (plan `multiplayer`, "Hosted
 /// readiness without an indefinite wait"): a pick (or Start) opens a window
 /// when someone eligible is unready; at its deadline the ready and loaded
 /// start and the others sit out the stage with zero points. Nobody's
@@ -471,7 +471,7 @@ pub struct MatchRules {
     pub awards: AwardScheme,
     /// The ruleset everyone plays the match's stages under (the
     /// maintainer, 2026-11-11, D0; DDI alone since the DDI ruleset's round
-    /// 3, `docs/plans/ddi-ruleset.md`), AS STORED OR RECEIVED: an id of
+    /// 3, plan `ddi-ruleset`), AS STORED OR RECEIVED: an id of
     /// [`MatchRules::RULESETS`], or one a room could be played under before
     /// ([`MatchRules::LEGACY_RULESETS`]), kept as it came so that rules sent
     /// back to an authority one build behind are ones it knows. Read it
@@ -970,7 +970,7 @@ impl MatchRules {
     pub const DEFAULT_RULESET: &'static str = "ddi";
 
     /// The rulesets a match may be played under: DDI alone
-    /// (`docs/plans/ddi-ruleset.md`, "What it means for multiplayer").
+    /// (plan `ddi-ruleset`, "What it means for multiplayer").
     pub const RULESETS: [&'static str; 1] = ["ddi"];
 
     /// The ids a room's rules could name before DDI was the only one

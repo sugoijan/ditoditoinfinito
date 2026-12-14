@@ -1,4 +1,4 @@
-//! A song the chart editor saved (`docs/plans/editor.md`): its list
+//! A song the chart editor saved (plan `editor`): its list
 //! entry made again from the simfile as written, its files as they were.
 //! The web keeps an imported song's entry with its stored files; after a
 //! save it is this.

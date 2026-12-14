@@ -1,5 +1,5 @@
 //! Simfile text in the legacy code pages packs were written in, told
-//! apart where the bytes are not UTF-8 (`docs/plans/format-gaps.md`,
+//! apart where the bytes are not UTF-8 (plan `format-gaps`,
 //! "Legacy encodings"). StepMania itself tries UTF-8 and then the
 //! system's code page, so a Korean pack shows its titles only on a Korean
 //! Windows; here the text decides.

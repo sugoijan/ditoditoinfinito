@@ -1,4 +1,4 @@
-//! The music's volume during a play (`docs/plans/play-hud.md`, "The
+//! The music's volume during a play (plan `play-hud`, "The
 //! music's volume", round AB, 2026-11-19): a pointer-only control beside
 //! the play's quit button, for the mouse and touch screens alike and no
 //! key or controller (the maintainer's choice: the play's keys are its
@@ -86,7 +86,7 @@ pub fn place(quit: [f32; 3], size: [f32; 2], ratio: f32) -> Place {
 
 /// [`place`] below the quit button (`down`) or above it, whatever half
 /// it is in: above it while touch controls show under it
-/// (`docs/plans/touch-controls.md`).
+/// (plan `touch-controls`).
 pub fn place_way(quit: [f32; 3], size: [f32; 2], ratio: f32, down: bool) -> Place {
     let [qx, qy, r] = quit;
     let gap = GAP * ratio;

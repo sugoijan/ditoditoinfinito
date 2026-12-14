@@ -864,7 +864,7 @@ pub(crate) async fn load_movie(
 
 /// A file of the song's scripted backgrounds (stored or linked as
 /// `bga/<path>` when imported, a bundled song's own file else;
-/// `docs/plans/scripted-backgrounds.md`). `record` as for
+/// plan `scripted-backgrounds`). `record` as for
 /// [`load_background`].
 pub(crate) async fn load_script_file(
     entry: &ManifestEntry,
@@ -875,7 +875,7 @@ pub(crate) async fn load_script_file(
 }
 
 /// An image a Dancing☆Onigiri work's back or mask layers show (stored or
-/// linked as `layer/<name>` when imported; `docs/plans/overlays.md`).
+/// linked as `layer/<name>` when imported; plan `overlays`).
 /// `record` as for [`load_background`].
 pub(crate) async fn load_layer_image(
     entry: &ManifestEntry,

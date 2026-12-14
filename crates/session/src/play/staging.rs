@@ -1,4 +1,4 @@
-//! A play staged for the announcer studio (`docs/plans/announcer-studio.md`,
+//! A play staged for the announcer studio (plan `announcer-studio`,
 //! step 4): the real play, autoplayed, from a few seconds before the
 //! moment a line is said for. What came before is given ([`Staging`]):
 //! the notes before its start judged at once as the autoplayer would

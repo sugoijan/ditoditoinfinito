@@ -1,5 +1,5 @@
 //! A stage an online room plays live (`crate::battle::live`,
-//! `docs/plans/multiplayer-online-play.md`), its plays judged by the
+//! plan `multiplayer-online-play`), its plays judged by the
 //! engine on the fake clock, through the fake room (`ddi_room::fake`):
 //! each device's play started at the room's instant, its moments and
 //! reports streamed, the others' fields fed by the room's frames, the

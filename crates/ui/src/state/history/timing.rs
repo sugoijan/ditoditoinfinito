@@ -1,5 +1,5 @@
 //! What the kept plays say of the timing on the devices in use
-//! (`docs/plans/quiet-calibration.md`): whether the hits run early or
+//! (plan `quiet-calibration`): whether the hits run early or
 //! late on them as a rule (a calibration would help), are noise around
 //! zero (the offsets are right as they are), or say nothing yet. The
 //! start prompt's quiet suggestion to calibrate is kept or dropped by

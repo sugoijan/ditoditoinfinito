@@ -10,7 +10,7 @@ description = "DitoDitoInfinito: the web's Ogg Opus fallback, a worker fetched o
 
 # Trunk builds it into the site as a worker (index.html, `data-type="worker"`);
 # the web shell starts it only when `decodeAudioData` rejects an Ogg Opus
-# file (PLAN.md decision 9). Natively it is empty.
+# file (main plan decision 9). Natively it is empty.
 [[bin]]
 name = "opus-worker"
 path = "src/main.rs"

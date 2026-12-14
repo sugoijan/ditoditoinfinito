@@ -1,5 +1,5 @@
 //! A stage's battle plan from a room's shared song (round SP,
-//! `docs/plans/multiplayer-online-play.md`, "Who makes the plan"): what the
+//! plan `multiplayer-online-play`, "Who makes the plan"): what the
 //! room's server runs between its I/O. The share lists the song's record
 //! (its library entry, which names its chart file) and its files with
 //! their sizes; the server fetches the one file the plan reads

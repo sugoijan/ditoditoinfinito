@@ -1,4 +1,4 @@
-//! A large field's opponents in a few slots (`docs/plans/multiplayer-prototype-progress.md`,
+//! A large field's opponents in a few slots (plan `multiplayer-prototype-progress`,
 //! "Rooms of 1+72 players"): which opponents a player sees beside their
 //! field when there are more than the side space has readable miniatures
 //! for ([`Rivals`]), and the ladder that makes the whole field felt

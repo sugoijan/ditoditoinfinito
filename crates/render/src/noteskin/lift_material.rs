@@ -1,5 +1,5 @@
 //! A skin's `Def.Lift`: a time-sized leading trail under its head
-//! (`docs/plans/noteskin-scene.md`).
+//! (plan `noteskin-scene`).
 use super::*;
 
 /// How far ahead of a lift its trail leads: the distance the note travels
@@ -10,7 +10,7 @@ fn lead(seconds: f32, motion: ddi_engine::frame::NoteMotion) -> f32 {
 }
 
 impl NoteskinPlay {
-    /// A `Def.Lift` (`docs/plans/noteskin-scene.md`): its trail's shadow
+    /// A `Def.Lift` (plan `noteskin-scene`): its trail's shadow
     /// and fill over the lead, faded toward its far end (in 4-unit rows,
     /// each faded from its top to its bottom), then its head as a tap's
     /// component.

@@ -3,7 +3,7 @@
 //! VideoToolbox; an explicit Windows experimental opt-in uses Media
 //! Foundation/D3D11. Windows Auto and other movies use the software
 //! decoder: FFmpeg in a sandboxed process of its own, `ddi-video-helper`
-//! (`video/helper`, `helper.rs`; `docs/plans/native-video.md`, section
+//! (`video/helper`, `helper.rs`; plan `native-video`, section
 //! 10). The OS path reuses `ddi_library::avi` and `h264` as WebCodecs
 //! does; MP4/Matroska packets come from a private helper that only
 //! demuxes (`packets.rs`). Both paths have bounded reads, callbacks and

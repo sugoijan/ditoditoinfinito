@@ -1,4 +1,4 @@
-//! The chart editor (`docs/plans/editor.md`, steps 3 and 4): a song's
+//! The chart editor (plan `editor`, steps 3 and 4): a song's
 //! chart on a field that scrolls under a fixed cursor line, later beats
 //! below, the beat grid at the snap, the timing's markers beside it; a
 //! side panel says where the cursor is and what is there; the footer

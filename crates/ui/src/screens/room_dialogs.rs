@@ -1,4 +1,4 @@
-//! The room's pop-ups (`docs/plans/multiplayer-ui.md`, "Room creation and
+//! The room's pop-ups (plan `multiplayer-ui`, "Room creation and
 //! rules study"; M7b's flow): the CPU opponents' roster ([`RosterDialog`],
 //! opened from Settings' CPU opponents cards since round ST3, when the
 //! Rules pop-up and Host options' settings went to Settings → This room),

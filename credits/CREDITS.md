@@ -114,7 +114,7 @@ Source: [https://github.com/hanubeki/dake](https://github.com/hanubeki/dake) at 
 - **the skin (images, Lua, metrics, README)**: hanubeki — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - **the Center button's line in NoteSkin.lua and Center Tap Note.lua**: すごいジャン — [MIT](https://opensource.org/license/mit)
 - Not included: the images of the other games and of buttons dance does not have (all but the 74 dance asks for and the 16 _center ones a pump pad's center panel takes); _common buttons/ (key labels for kbx), Inner Sound.wav and Outer Sound.wav, extras/ (eight variant skins)
-- Modifications: the folder named Dake (upstream, the repository's root); NoteSkin.lua: dance's button table lists Center ("Center" = "Center"), so that a pump pad's center panel takes the _center images; a notice of the change at its top; Center Tap Note.lua added (MIT, Dito Dito Infinito): it declares the center's own art, so the center panel takes it rather than Down's (docs/plans/pump.md), and loads the tap through NoteSkin.lua
+- Modifications: the folder named Dake (upstream, the repository's root); NoteSkin.lua: dance's button table lists Center ("Center" = "Center"), so that a pump pad's center panel takes the _center images; a notice of the change at its top; Center Tap Note.lua added (MIT, Dito Dito Infinito): it declares the center's own art, so the center panel takes it rather than Down's (plan `pump`), and loads the tap through NoteSkin.lua
 
 ### DanOni — tickle; Dito Dito Infinito adaptation
 

@@ -1,5 +1,5 @@
 //! The chart editor drawn offscreen on this machine's GPU in the theme,
-//! on a bundled song (`docs/plans/editor.md`): opened from song select's
+//! on a bundled song (plan `editor`): opened from song select's
 //! E on the library, its notes on the field, a note placed by a key and
 //! drawn, the menu opened by Tab over it. Skipped where there is no GPU
 //! adapter (CI). `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures.

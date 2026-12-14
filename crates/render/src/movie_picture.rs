@@ -1,5 +1,5 @@
 //! A movie drawn alone into a texture the 2D pass shows as an image: song
-//! select's preview movie (`#PREVIEWVID`, `docs/plans/lane-covers.md`,
+//! select's preview movie (`#PREVIEWVID`, plan `lane-covers`,
 //! "Preview video"). The shells' movie decks put its frames on
 //! [`MoviePicture::renderer_mut`] as they put a play's on its background
 //! pipeline (YUV planes, NV12 planes, the browser's own frames), and

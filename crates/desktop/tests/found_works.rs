@@ -1,5 +1,5 @@
 //! Dancing☆Onigiri works and FFR levels found by "This computer"
-//! (`docs/plans/source-plugins.md`, "This computer reads what the library
+//! (plan `source-plugins`, "This computer reads what the library
 //! reads"), over a scratch home and a folder of a generated work and a
 //! generated level, headless, on a fake clock (nothing pressed: plays that
 //! count):

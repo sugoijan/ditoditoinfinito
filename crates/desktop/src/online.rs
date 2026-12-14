@@ -1,5 +1,5 @@
 //! Invite-only online rooms on desktop
-//! (`docs/plans/multiplayer-prototype-progress.md`, M5c), behind no
+//! (plan `multiplayer-prototype-progress`, M5c), behind no
 //! switch since 2026-11-14: the UI core's online state (`ddi_ui::state::online`)
 //! kept for the run, its HTTP through ureq on a thread a request (as the
 //! share client does, `crate::share::agent`), a room's socket through
@@ -328,7 +328,7 @@ fn forget_store_of(room: &SharedRoom) {
 }
 
 /// The room watched with its audience by `link`
-/// (`docs/plans/multiplayer-audience.md`): its seat's client, made at
+/// (plan `multiplayer-audience`): its seat's client, made at
 /// first with the invite page's `ticket` (else asked for), its stages'
 /// songs read from the room's share on threads (`crate::room::prepare_audience`).
 pub fn audience(link: &str, ticket: Option<String>) -> SharedAudience {
@@ -514,7 +514,7 @@ pub(crate) fn try_send(
 pub struct SocketTransport {
     base: Option<String>,
     /// An audience seat's socket (`/sockets/<id>/audience/ws`,
-    /// `docs/plans/multiplayer-audience.md`), not a member's.
+    /// plan `multiplayer-audience`), not a member's.
     audience: bool,
     /// Its own keep-alive at the WebSocket layer ([`PING_AFTER`],
     /// [`DEAD_AFTER`]); off, the room's text keep-alive serves it, as on

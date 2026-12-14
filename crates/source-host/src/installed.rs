@@ -1,5 +1,5 @@
-//! The plugins installed in the data folder's `plugins/` (`docs/plans/
-//! source-plugins.md`, "Installing"): each a folder `<id>/` with its
+//! The plugins installed in the data folder's `plugins/` (plan
+//! `source-plugins`, "Installing"): each a folder `<id>/` with its
 //! manifest, `plugin.toml`, and its executable for this platform,
 //! `bin/<arch>-<os>/<executable>` (`.exe` added on Windows), whose SHA-256
 //! is shown for comparing with what its publisher lists. Reading them

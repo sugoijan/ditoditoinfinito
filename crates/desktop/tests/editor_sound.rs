@@ -1,4 +1,4 @@
-//! The chart editor's sound tools on desktop (`docs/plans/editor.md`,
+//! The chart editor's sound tools on desktop (plan `editor`,
 //! step 5), on a bundled song with no sound device: the music's
 //! overview made on its thread and drawn as the strip beside the field
 //! (offscreen on this machine's GPU, skipped without an adapter), the

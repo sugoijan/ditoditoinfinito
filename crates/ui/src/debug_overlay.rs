@@ -2,7 +2,7 @@
 //! web's play writes them into its overlay (`ddi_web`'s
 //! `GameLoop::debug_text`), and Settings' picture of the row draws them
 //! over a play's screen as that overlay shows them (round PX-I,
-//! `docs/plans/ui-levels.md`, section 34). One formatting for both, so
+//! plan `ui-levels`, section 34). One formatting for both, so
 //! that the picture's lines are the overlay's own. Logs' English, never
 //! translated (numbers and units a developer reads).
 

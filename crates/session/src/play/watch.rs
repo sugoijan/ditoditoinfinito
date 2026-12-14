@@ -1,5 +1,5 @@
 //! Watching a stage (`watch-v0`,
-//! `docs/plans/multiplayer-prototype-progress.md`, "Watching a stage"):
+//! plan `multiplayer-prototype-progress`, "Watching a stage"):
 //! what a session keeps of someone who watches rather than plays. A
 //! spectator (a member who chose Watch: no field of their own, everyone's
 //! fields over the whole screen, or one competitor followed, shown large),

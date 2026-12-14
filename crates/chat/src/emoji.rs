@@ -1,5 +1,5 @@
 //! Emoji in a room's chat drawn as emotes (round EM2,
-//! `docs/plans/multiplayer-twitch.md`, "Round EM2"): an emoji in a
+//! plan `multiplayer-twitch`, "Round EM2"): an emoji in a
 //! message's text (after C11's filters) is a piece of its own, drawn from
 //! Noto's 72-pixel image of it (`assets/emotes/noto/`, every image of the
 //! set, and since round EM3 every flag an emoji names, from Noto's waved

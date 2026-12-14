@@ -1,4 +1,4 @@
-//! The play history screen (round HS, `docs/plans/play-history.md`,
+//! The play history screen (round HS, plan `play-history`,
 //! "The history screen"): every kept play of every song, newest first, a
 //! heading a day ([`crate::state::history::list`]); a search over the
 //! songs' titles and artists and three switches over the list (these

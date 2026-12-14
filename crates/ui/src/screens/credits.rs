@@ -1,4 +1,4 @@
-//! The credits (`docs/plans/ui-core.md`, step 6.4): `credits/credits.json`
+//! The credits (plan `ui-core`, step 6.4): `credits/credits.json`
 //! (written by `xtask gen-credits`, the attribution the bundled works'
 //! licences require) as a [`PageDoc`]: the songs, the noteskins, our
 //! announcers (what made them, what their voices learned from), the
@@ -40,7 +40,7 @@ pub struct Credits {
     /// ships its notices.
     #[serde(default)]
     pub rust_std: Option<StdCredit>,
-    /// What the roll shows (`docs/plans/credits.md`, 5.2), made by the
+    /// What the roll shows (plan `credits`, 5.2), made by the
     /// generator.
     #[serde(default)]
     pub roll: Roll,
@@ -56,7 +56,7 @@ pub struct Credits {
 }
 
 /// Whether the credits' details (notices, licence texts, crate lists)
-/// came with the compiled-in roll (`docs/plans/credits.md`, round CR1b).
+/// came with the compiled-in roll (plan `credits`, round CR1b).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Details {
     /// Read, with the roll's own key.

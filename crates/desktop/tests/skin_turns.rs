@@ -1,5 +1,5 @@
 //! A hostile skin's Lua on desktop's window thread (round LT,
-//! `docs/plans/lua.md`, "Slowness is not the skin's"): a skin whose Lua
+//! plan `lua`, "Slowness is not the skin's"): a skin whose Lua
 //! behaves in the reading's pass (on its own thread) and loops forever in
 //! the second, which runs on the window's thread (a skin's Lua stays on
 //! the thread it was made on). Made in turns (`skins::Building`, what the

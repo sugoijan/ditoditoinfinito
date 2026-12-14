@@ -1,5 +1,5 @@
 //! What a generated background's frame costs, and pictures of it (round
-//! SK, `docs/plans/ui-levels.md` section 40): the generated backgrounds'
+//! SK, plan `ui-levels` section 40): the generated backgrounds'
 //! pass (`ddi_render::generative`) drawing a look into a texture of its
 //! own, with no window, sound or song.
 //!

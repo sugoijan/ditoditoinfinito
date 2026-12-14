@@ -1,10 +1,10 @@
 //! The audio path and the display the game plays on, as desktop sees
-//! them (`docs/plans/desktop.md`, 7.6; the web's play route probes its
+//! them (plan `desktop`, 7.6; the web's play route probes its
 //! own): the output's fingerprint from cpal's device and the stream's
 //! nominal latency (`Audio::fingerprint`), the display's from the
 //! window's monitor. A device seen for the first time plays on the
 //! default offsets, kept as its profile from the play on; nothing is
-//! asked or announced (`docs/plans/quiet-calibration.md`).
+//! asked or announced (plan `quiet-calibration`).
 
 use std::time::Instant;
 

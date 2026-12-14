@@ -4,7 +4,7 @@
 //! [`ClockSample`]s and [`RawInput`]s. Web and desktop shells implement
 //! these; the play session (`ddi-session`) runs on them.
 //!
-//! See `docs/PLAN.md` §3.5.
+//! See the main plan's §3.5.
 
 /// Seconds on the host's monotonic clock (`performance.now()/1000` on web,
 /// `Instant` since app start natively).
@@ -52,7 +52,7 @@ pub enum DeviceId {
 pub type SoundId = u32;
 
 /// Audio playback and the audio clock: what a play session needs of Web
-/// Audio (`docs/plans/desktop.md`, section 1, "AudioBackend grows"). Times
+/// Audio (plan `desktop`, section 1, "AudioBackend grows"). Times
 /// are the backend's context time (`AudioContext.currentTime`'s timeline).
 pub trait AudioBackend {
     type Buffer;
@@ -93,7 +93,7 @@ pub trait AudioBackend {
     ///
     /// - `offset` is on the song's timeline: a buffer with a lead (an
     ///   MP3 the web lined up with StepMania's decode, or Chrome's for a
-    ///   work; PLAN.md decision 46) is heard that much later than its
+    ///   work; main plan decision 46) is heard that much later than its
     ///   samples say, so `offset` 0 is the lead's start, not the first
     ///   sample (a negative lead starts further in);
     /// - a negative `offset` counts as 0;
@@ -111,7 +111,7 @@ pub trait AudioBackend {
     fn duration(&self, buffer: &Self::Buffer) -> f64;
     /// Plays `buffer` from its start at `start_at_context_time` (at once
     /// if past) on the voice's bus: the announcer
-    /// (`docs/plans/announcers.md`, step 3), which the master's ramps
+    /// (plan `announcers`, step 3), which the master's ramps
     /// leave alone (a fail's fade must not take `gameplay failed` with
     /// the music) but which [`Self::stop_all`] stops and the master's
     /// volume (a preview's, desktop's `--volume`) scales.

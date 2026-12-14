@@ -1,4 +1,4 @@
-//! Settings' lists and actions (round ST5, `docs/plans/ui-levels.md`,
+//! Settings' lists and actions (round ST5, plan `ui-levels`,
 //! section 25: the proposal's "Things"): a card of buttons (a song folder,
 //! a device, a controller, a key's lane, the resets, the play history,
 //! Calibration, the announcer studio, the privacy note and the terms, a

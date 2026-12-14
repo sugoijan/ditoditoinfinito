@@ -1,4 +1,4 @@
-//! The window as it was left (round WN, `docs/plans/desktop.md`, "The
+//! The window as it was left (round WN, plan `desktop`, "The
 //! window as it was left"): its size, its place, whether it was maximized
 //! or fullscreen, kept in a desktop-only value ([`KEY`], never the
 //! settings the web shares) and given back when the window is made.

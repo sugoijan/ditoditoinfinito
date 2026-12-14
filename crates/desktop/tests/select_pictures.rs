@@ -1,4 +1,4 @@
-//! Song select's pictures (round SLB, 2026-11-20; `docs/plans/song-navigation.md`,
+//! Song select's pictures (round SLB, 2026-11-20; plan `song-navigation`,
 //! "The song's side" and "In a room"), drawn offscreen for a person to
 //! look at: the wide song side under each Chart ratings source (the
 //! Groove radar under From the song), its sizes, a phone both ways up, a

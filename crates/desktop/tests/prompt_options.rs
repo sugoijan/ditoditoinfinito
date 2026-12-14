@@ -1,4 +1,4 @@
-//! The start prompt's play options (`docs/plans/start-prompt.md`): changed
+//! The start prompt's play options (plan `start-prompt`): changed
 //! on the prompt they are this play's (its skin read again for Reverse,
 //! the record keeping them) and its retry's, never the stored settings';
 //! the next song's prompt starts from those; Save as default stores them.

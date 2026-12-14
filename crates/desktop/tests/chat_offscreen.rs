@@ -1,4 +1,4 @@
-//! A room host's chat behind the play (`docs/plans/multiplayer-twitch.md`,
+//! A room host's chat behind the play (plan `multiplayer-twitch`,
 //! part C; round TW2) as the desktop window draws it, on this machine's
 //! GPU offscreen and a fake clock with no sound device: the scripted chat
 //! (`ddi_chat::script`, TESTING ONLY) beside Beatucada's Challenge
@@ -450,7 +450,7 @@ fn the_scripted_chat_is_drawn_in_both_styles() {
     }
 }
 
-/// The study (`docs/plans/multiplayer-twitch.md`, C7; round TW2): both
+/// The study (plan `multiplayer-twitch`, C7; round TW2): both
 /// styles, emotes and messages, opacity at 40, 60 and 80%, reduced
 /// motion, alone and in a stage of eight CPUs, at 1280×720 and on a phone
 /// held upright; and a frame's cost with the chat off, on and flooded.
@@ -558,7 +558,7 @@ fn study() {
     }
 }
 
-/// Round TW5's study of the emotes' look (`docs/plans/multiplayer-twitch.md`,
+/// Round TW5's study of the emotes' look (plan `multiplayer-twitch`,
 /// "Round TW5"): each candidate (`ddi_chat::overlay::LOOKS`) in both
 /// styles, alone and in a stage of eight CPUs, on a phone held upright
 /// and under reduced motion, over the `burst` script (a hype of one

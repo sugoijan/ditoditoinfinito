@@ -1,4 +1,4 @@
-//! Calibration's menu on desktop (`docs/plans/desktop.md`, 7.6): the UI
+//! Calibration's menu on desktop (plan `desktop`, 7.6): the UI
 //! core's page (`ddi_ui::screens::calibration`, the web's `#/calibrate`)
 //! with its buttons wired: a test starts as a play does
 //! (`crate::play::host`, which opens the menu again when the test is

@@ -1,5 +1,5 @@
 //! A skin's Lua, run as StepMania runs it when a skin loads
-//! (`docs/plans/lua.md`, step 3), in a [`ddi_lua::Vm`] of its own: the
+//! (plan `lua`, step 3), in a [`ddi_lua::Vm`] of its own: the
 //! `NoteSkin.lua` chain (`NoteSkinManager::LoadNoteSkinDataRecursive`),
 //! `Load()` per element with its thread variables (`PushActorTemplate`),
 //! the actor tables it returns turned into native actors
@@ -247,7 +247,7 @@ impl Default for LoadBudget {
 }
 
 /// Fuel one load of a skin's Lua may spend (each of a play's two passes;
-/// `docs/plans/lua.md`, "Slowness is not the skin's"): what decides
+/// plan `lua`, "Slowness is not the skin's"): what decides
 /// whether it loads, the same on every device. Real skins load with
 /// 0.25–0.45 million on dance single (StepMania's, ITGmania's, 345
 /// community skins); the bundled ones, on every layout a play draws them
@@ -289,7 +289,7 @@ pub struct FrameBudget {
 
 impl Default for FrameBudget {
     fn default() -> FrameBudget {
-        // Measured on the local corpus (`docs/plans/lua.md`, step 4).
+        // Measured on the local corpus (plan `lua`, step 4).
         FrameBudget {
             fuel: FRAME_FUEL,
             seconds: 0.05,
@@ -337,7 +337,7 @@ pub enum Param {
 /// keeps drawing): resolves once the host has had it.
 pub type Pause = dyn FnMut() -> Pin<Box<dyn Future<Output = ()>>>;
 
-/// A movie a song's scripts show (`docs/plans/phase-8-gaps.md`, step 3):
+/// A movie a song's scripts show (plan `phase-8-gaps`, step 3):
 /// its file and its one texture's state, shared by every sprite showing
 /// it, as StepMania 5.1 keeps one movie texture per file
 /// (`MovieTexture_Generic`: `m_fClock`, `m_fRate`, `m_bLoop`).

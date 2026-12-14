@@ -1,5 +1,5 @@
 # The experimental settings screen's entries (`#/experimental`,
-# `--screen experimental`; docs/plans/ui-levels.md, section 5 and stage
+# `--screen experimental`; plan `ui-levels`, section 5 and stage
 # 4): switches for developing and testing the game, experiments not yet
 # decided, and those kept for a few people. Nothing a player needs is only
 # here; an entry that proves itself becomes a row of Options and leaves.
@@ -30,7 +30,7 @@
 #             done (optional; the shell carries them out)
 #
 # The names, lines and actions' words are English, shown as data in every
-# language: they are for developers and testers (docs/plans/ui-levels.md,
+# language: they are for developers and testers (plan `ui-levels`,
 # open question 11; locales/README.md). The screen's own words are
 # messages.
 

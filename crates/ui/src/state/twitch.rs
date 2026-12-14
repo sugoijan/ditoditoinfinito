@@ -1,4 +1,4 @@
-//! What this device asks of Twitch (`docs/plans/multiplayer-twitch.md`,
+//! What this device asks of Twitch (plan `multiplayer-twitch`,
 //! part A) and what of a room's Twitch reaches a play (C1).
 //!
 //! - [`want_chat_scope`]: Options' "Twitch chat in rooms" turned on

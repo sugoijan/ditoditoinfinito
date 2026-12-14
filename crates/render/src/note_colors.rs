@@ -6,7 +6,7 @@
 //!   its phase shifted by its position within the beat, so subdivisions stay
 //!   apart while they shimmer, each arrow a gradient through the next part
 //!   of the cycle from tail to tip (DDR "VIVID"; measured on footage, see
-//!   `docs/research/rules-ddr-itg-dwi.md` §8.1).
+//!   research note `rules-ddr-itg-dwi` §8.1).
 //! - **Flat**: the same cycle with no shift, all notes alike (DDR "FLAT").
 //! - **Rainbow**: by position within the beat, in four color families,
 //!   each arrow carrying a gradient of its family that flows once per beat
@@ -25,7 +25,7 @@
 //! 1/8, purple to 3/16, orange to the next beat; a band includes its end),
 //! which StepMania's `ProgressAlternate` coloring matches on 4ths, 8ths
 //! and 16ths (it puts notes between them one band later).
-//! Sources in `docs/research/rules-ddr-itg-dwi.md` §8.
+//! Sources in research note `rules-ddr-itg-dwi` §8.
 
 use ddi_chart::Quantization;
 

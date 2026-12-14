@@ -1,5 +1,5 @@
 //! Sound previews a chooser or a dial plays (round PX-B,
-//! `docs/plans/ui-levels.md`, section 27): a loop of a bundled song's
+//! plan `ui-levels`, section 27): a loop of a bundled song's
 //! music with the announcer's lines and the game's own event sounds (the
 //! assist clap, the mine sound) at given moments of it, played by each
 //! shell on its audio clock while a dial or a tile is shown, and what is

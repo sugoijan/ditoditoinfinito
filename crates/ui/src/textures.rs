@@ -1,4 +1,4 @@
-//! Images for actors, by source (`docs/plans/ui-core.md`, P9): a widget
+//! Images for actors, by source (plan `ui-core`, P9): a widget
 //! asks for an image by where it comes from (a site path, `files:<key>`,
 //! a file) and the longest side it is drawn at, and gets an actor
 //! texture id to put on a sprite. The shell maps the id back to its

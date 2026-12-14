@@ -1,4 +1,4 @@
-//! A room host's Twitch chat behind the play (`docs/plans/multiplayer-twitch.md`,
+//! A room host's Twitch chat behind the play (plan `multiplayer-twitch`,
 //! part C): everything of it that needs no Twitch, pure and natively
 //! tested.
 //!

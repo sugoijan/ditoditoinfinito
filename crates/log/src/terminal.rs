@@ -1,5 +1,5 @@
 //! stderr's lines in a terminal's colors (desktop; the maintainer's wish
-//! of 2026-12-08, `docs/plans/logging.md`, "The terminal's colors"): the
+//! of 2026-12-08, plan `logging`, "The terminal's colors"): the
 //! time dim, the level in its color (error red, warn yellow, info green,
 //! debug blue, trace dim), the target and the spans dim, the message
 //! plain, each field's name dim and its value plain, the thread dim; the

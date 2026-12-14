@@ -1,4 +1,4 @@
-//! A fetched item imported (`docs/plans/source-plugins.md`, "Identity"):
+//! A fetched item imported (plan `source-plugins`, "Identity"):
 //! its songs written into the app's own import store, read by the
 //! library as more song folders (`crate::songs::Songs::scanned`), so that
 //! afterwards each is an ordinary song of the library (its id

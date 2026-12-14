@@ -1,4 +1,4 @@
-//! Find songs with "This computer" on (`docs/plans/source-plugins.md`,
+//! Find songs with "This computer" on (plan `source-plugins`,
 //! stage 2), as the window does it but headless: song select's More →
 //! Find songs, a folder of generated songs (in the build's scratch
 //! folder, nothing of anyone's) searched, a song played from it to its

@@ -1,6 +1,6 @@
 //! Ogg Opus files written from their packets (RFC 7845, the pages of RFC
 //! 3533), as `.opus`: what the announcer studio's packs hold where a
-//! take is tidied (`docs/plans/announcer-studio.md`, step 6). The packets
+//! take is tidied (plan `announcer-studio`, step 6). The packets
 //! are the browser's encoder's on the web and `rusty-opus`'s elsewhere
 //! ([`crate::opus::encode`]), so this is built on every target and takes
 //! no codec.

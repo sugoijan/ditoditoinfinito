@@ -1,5 +1,5 @@
 //! The chart editor's field in the player's noteskin
-//! (`docs/plans/editor.md`, step 3): the shell draws the notes as play
+//! (plan `editor`, step 3): the shell draws the notes as play
 //! draws them, paused at the cursor ([`FieldPicture`], drawn by
 //! `ddi_render::editor_field` into the texture [`SOURCE`]), and the
 //! screen draws over it what must read exactly: the grid, the rows'

@@ -1,7 +1,7 @@
 //! The new lines' sheets written where a person reads them: above each
-//! provisional line in `tools/announcer-design/pack.toml`, and in the
-//! revamp document's section 2.19 (`docs/plans/announcer-revamp.md`).
-//! Both are made from [`crate::sheets`] by `cargo run -p
+//! provisional line in `tools/announcer-design/pack.toml`, and in
+//! `tools/announcer-design/director/SHEETS.md` ([`DOC_PATH`]), beside the
+//! study. Both are made from [`crate::sheets`] by `cargo run -p
 //! ddi-director-study --bin sheets -- --write`; `tests/sheets.rs` fails
 //! where either differs from what the sheets say now. Native only.
 
@@ -14,10 +14,19 @@ use serde::Deserialize;
 pub const TOML_HEADING: &str =
     "# --- Provisional: lines for moments the game does not raise yet -------------";
 
-/// The markers around the document's generated part.
-pub const DOC_BEGIN: &str =
-    "<!-- sheets:begin (made by the study's `sheets --write`; edit the sheets, not this) -->";
-pub const DOC_END: &str = "<!-- sheets:end -->";
+/// The sheets' file, from the repository's root: made whole here.
+pub const DOC_PATH: &str = "tools/announcer-design/director/SHEETS.md";
+
+/// What the sheets' file says before the sheets.
+const DOC_HEAD: &str = "# The new lines' sheets
+
+<!-- Made by `cargo run -p ddi-director-study --bin sheets -- --write` from the study's sheets (`study/src/sheets.rs`); `cargo test -p ddi-director-study --test sheets` fails where this file differs. Edit the sheets, not this. -->
+
+The sheets of the provisional lines, for moments the game does not
+raise yet, with their provisional texts from
+`tools/announcer-design/pack.toml`: placeholders, to be rewritten, never
+bundled. The study's Lines tab shows every line's sheet.
+";
 
 /// A provisional line as `pack.toml` gives it.
 #[derive(Clone, Debug, Deserialize)]
@@ -64,7 +73,7 @@ pub fn toml_section(rules: &Rules, lines: &[Provisional]) -> Result<String, Stri
     out.push('\n');
     out.push_str(
         "# PROVISIONAL placeholders for the announcer revamp's draft moments
-# (docs/plans/announcer-revamp.md, section 2.19), to be rewritten. Never
+# (plan `announcer-revamp`, section 2.19), to be rewritten. Never
 # bundled: `kokoro.py pack` and `--bundle` skip [[provisional]] (the
 # game's catalog does not know these folders, and the built-in pack's
 # script would be refused whole for one it does not know). Only
@@ -97,8 +106,8 @@ pub fn apply_toml(old: &str, section: &str) -> Result<String, String> {
     Ok(format!("{}{section}", &old[..at]))
 }
 
-/// The document's generated part, between its markers (not included).
-pub fn doc_section(rules: &Rules, lines: &[Provisional]) -> Result<String, String> {
+/// The sheets of the provisional lines, each after a blank line.
+fn doc_section(rules: &Rules, lines: &[Provisional]) -> Result<String, String> {
     let all = sheets::sheets(rules, &crate::packs::lines());
     let of = sheets_of(&all, lines)?;
     let mut out = String::new();
@@ -106,21 +115,11 @@ pub fn doc_section(rules: &Rules, lines: &[Provisional]) -> Result<String, Strin
         out.push('\n');
         out.push_str(&sheets::markdown(s, &p.texts));
     }
-    out.push('\n');
     Ok(out)
 }
 
-/// The document with its generated part made again.
-pub fn apply_doc(old: &str, section: &str) -> Result<String, String> {
-    let begin = old
-        .find(DOC_BEGIN)
-        .ok_or("the document has no sheets' begin marker")?;
-    let end = old
-        .find(DOC_END)
-        .ok_or("the document has no sheets' end marker")?;
-    let from = begin + DOC_BEGIN.len();
-    if end < from {
-        return Err("the sheets' markers are out of order".into());
-    }
-    Ok(format!("{}\n{section}{}", &old[..from], &old[end..]))
+/// The sheets' file ([`DOC_PATH`]), whole.
+pub fn doc_file(rules: &Rules, lines: &[Provisional]) -> Result<String, String> {
+    let section = doc_section(rules, lines)?;
+    Ok(format!("{DOC_HEAD}{}\n", section.trim_end()))
 }

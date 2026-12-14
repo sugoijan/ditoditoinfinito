@@ -1,5 +1,5 @@
 //! A song's scripted backgrounds and foregrounds
-//! (`docs/plans/scripted-backgrounds.md`) as textured quads: their actors
+//! (plan `scripted-backgrounds`) as textured quads: their actors
 //! drawn on StepMania's screen (480 pixels tall, as wide as the scripts
 //! were told) mapped onto the background frame, its height the frame's,
 //! centered in it; their textures registered as a noteskin's are.

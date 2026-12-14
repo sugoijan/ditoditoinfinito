@@ -1,5 +1,5 @@
 //! Every format a simfile's music comes in, decoded natively (the
-//! desktop's decoder, feature `decode-all`; `docs/plans/desktop.md`, D3
+//! desktop's decoder, feature `decode-all`; plan `desktop`, D3
 //! and D9): MP3, Ogg Vorbis, Ogg Opus, FLAC, WAV and AIFF through
 //! Symphonia's readers, Opus through `rusty-opus` (pure Rust, checked
 //! against libopus in step 7.0; [`crate::opus`], the web fallback's

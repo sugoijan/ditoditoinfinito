@@ -1,4 +1,4 @@
-//! Generative backgrounds (`docs/plans/phase-8-gaps.md`, steps 4 and 5):
+//! Generative backgrounds (plan `phase-8-gaps`, steps 4 and 5):
 //! what stands in for a song's missing background, drawn from its music
 //! alone (decision 6), never from the play. The dusk sky, and four looks
 //! as the design study chose them (`tools/background-design/approved.json`),
@@ -6,7 +6,7 @@
 //!
 //! - [`Look::Sky`]: a dusk over hills with lights in the sky, its own
 //!   colors, drawn and darkened as a song's picture would be (round SK,
-//!   `docs/plans/ui-levels.md` section 40); the lights may breathe
+//!   plan `ui-levels` section 40); the lights may breathe
 //!   slowly ([`SKY`]);
 //! - [`Look::Bars`]: segmented spectrum bars along the bottom;
 //! - [`Look::Kaleidoscope`]: a rosette of two mirrors over a turning,

@@ -1,4 +1,4 @@
-//! Chart ratings on song select (`docs/plans/msd-ratings.md`): from the
+//! Chart ratings on song select (plan `msd-ratings`): from the
 //! song the numbers are the songs' and the radar the Groove radar, and
 //! nothing is rated, read or written; with Chart ratings on MSD a rated
 //! chart's number is its MSD
@@ -187,8 +187,8 @@ fn the_radar_shows_for_a_rated_chart_with_its_option_on() {
     assert!(h.ui.actor("Ladder.Row0").is_none(), "no ladder");
 }
 
-/// At the Basic level (Show advanced options Off; `docs/plans/
-/// ui-levels.md`, stage 2) the radar keeps its shape with plain names and
+/// At the Basic level (Show advanced options Off; plan
+/// `ui-levels`, stage 2) the radar keeps its shape with plain names and
 /// no spoke's number, its caption "Overall" with the chart's number as
 /// its row shows it (MSD whole); Advanced shows the skillsets' names and
 /// numbers, as before.

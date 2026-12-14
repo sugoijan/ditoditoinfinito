@@ -5,13 +5,13 @@
 //!
 //! Two presets, PROVISIONAL. [`BattlePreset::GaugeSurvivalV0`], the
 //! client study's default for the first playable slice
-//! (`docs/plans/multiplayer-prototype-progress.md`, M3): life is the
+//! (plan `multiplayer-prototype-progress`, M3): life is the
 //! ruleset's gauge; an empty gauge is out of the stage (never the match,
 //! unless the match's rules say so); no attacks, no mines added, no
 //! targeting. [`BattlePreset::GaugeAttacksV0`], the same with attacks
 //! (`crate::attacks`), which the match's Attacks rule chooses
 //! (`MatchRules::attacks`). They stand in for the design's standard battle
-//! (`docs/plans/multiplayer.md`) until that is decided, and are never
+//! (plan `multiplayer`) until that is decided, and are never
 //! presented as it.
 
 use crate::awards::{Finish, Finisher};
@@ -113,7 +113,7 @@ fn is_zero(n: &u8) -> bool {
 /// `Command::ReportOutcome`): [`Run`] in whole numbers (millionths of life
 /// and accuracy, milliseconds), so the room's state stays comparable and
 /// every authority ranks it alike. SELF-REPORTED: the room cannot check it
-/// (`docs/plans/multiplayer-prototype-progress.md`, its trust limits).
+/// (plan `multiplayer-prototype-progress`, its trust limits).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReportedRun {
@@ -210,7 +210,7 @@ impl ReportedRun {
 }
 
 /// How a starter performed, beside their run (feedback round B,
-/// `docs/plans/multiplayer-prototype-progress.md`): what a stage's
+/// plan `multiplayer-prototype-progress`): what a stage's
 /// standings show of them. SELF-REPORTED as the run is, shown only, never
 /// ranked by. Plain numbers and the ruleset's own word, so the room's
 /// state stays comparable; which tier a count belongs to is the match's
@@ -350,7 +350,7 @@ pub fn decided(entrants: &[Entrant]) -> bool {
 
 /// [`BattlePreset::GaugeSurvivalV0`]'s ranking (and
 /// [`BattlePreset::GaugeAttacksV0`]'s), best first, each group tied
-/// (`docs/plans/multiplayer.md`, "Elimination and a truthful result"):
+/// (plan `multiplayer`, "Elimination and a truthful result"):
 /// those still in by life, then by the score ([`Run::Live`]'s `score`:
 /// under DDI the sum, everyone's on the chart's own scale), or under
 /// [`RankBy::Score`] (a match's "Charts: Adaptive") by the score as

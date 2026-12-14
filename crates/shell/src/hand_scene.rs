@@ -1,5 +1,5 @@
 //! The dancing hand in a Settings scene (round PX-C,
-//! `docs/plans/ui-levels.md`, section 28): the game's own hand, prepared
+//! plan `ui-levels`, section 28): the game's own hand, prepared
 //! as a play prepares it ([`RuntimePreview`]: its planner and its motion,
 //! cooperatively, a slice of each frame), playing the scene's own notes,
 //! and drawn by the play's own picture of it ([`Host`]) as the field's

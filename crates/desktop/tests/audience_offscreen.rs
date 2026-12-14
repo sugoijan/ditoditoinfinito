@@ -1,4 +1,4 @@
-//! A stage watched with a room's audience (`docs/plans/multiplayer-audience.md`),
+//! A stage watched with a room's audience (plan `multiplayer-audience`),
 //! as the desktop window runs it, on this machine's GPU offscreen and a
 //! fake clock with no sound device: two members' scripted streams
 //! through the fake room, a seat in its audience on a relay of the fake's

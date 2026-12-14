@@ -1,4 +1,4 @@
-//! What the sources' records say (round LG3, `docs/plans/logging.md`):
+//! What the sources' records say (round LG3, plan `logging`):
 //! a plugin by its manifest's id (its author's), a folder in `plugins/`
 //! that is no plugin by no name (a person may have typed it: the
 //! maintainer's decision of 2026-12-10), and what failed by its kind,

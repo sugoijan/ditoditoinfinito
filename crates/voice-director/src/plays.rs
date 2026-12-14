@@ -5,7 +5,7 @@
 //!
 //! The director does not read these: it is told moments. They say where
 //! moments come from today (`ddi_session::announcer`, the map in part 1
-//! of `docs/plans/announcer-revamp.md`) and where the draft's would
+//! of plan `announcer-revamp`) and where the draft's would
 //! (marked `proposed`: their makers are not built; the study scripts them).
 
 use crate::Place;

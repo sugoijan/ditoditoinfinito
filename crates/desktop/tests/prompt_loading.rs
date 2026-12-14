@@ -1,4 +1,4 @@
-//! The start prompt never waits for its noteskin (`docs/plans/start-prompt.md`):
+//! The start prompt never waits for its noteskin (plan `start-prompt`):
 //! with the skin's reading slowed down (`DDI_SKIN_DELAY_MS`), Start is
 //! offered at once; pressed early it shows the loading screen, whose
 //! backdrop settles while the skin is read, and the play begins by itself

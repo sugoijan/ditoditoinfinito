@@ -288,7 +288,7 @@ impl Plays {
 
     /// Every kept play (those played under ruleset `only`, a preset's
     /// id, when given) is to be judged again under `rules`
-    /// (`docs/plans/ddi-ruleset.md`, "Re-judging"): marked as waiting, in
+    /// (plan `ddi-ruleset`, "Re-judging"): marked as waiting, in
     /// memory at once and in the store behind, for the shell's
     /// [`super::Reworker`] to judge as it does stale plays. What each came
     /// to as played stays ([`PlaySummary::worked`]). How many wait.

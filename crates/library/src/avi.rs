@@ -1,6 +1,6 @@
 //! The video stream of an AVI file, sans-IO: its header and where its
 //! chunks are, from the file's index, for decoders that take one coded
-//! frame at a time (WebCodecs; `docs/plans/video-backgrounds.md`, step 6).
+//! frame at a time (WebCodecs; plan `video-backgrounds`, step 6).
 //!
 //! Frames are numbered as FFmpeg's AVI demuxer numbers them
 //! (`libavformat/avidec.c`, 9.0): every chunk of the stream counts, but an

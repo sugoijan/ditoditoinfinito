@@ -1,7 +1,7 @@
 //! StepMania `.sm` and `.ssc` importers.
 //!
 //! Follows StepMania 5.1 (`NotesLoaderSM.cpp`, `NotesLoaderSSC.cpp`,
-//! `NoteDataUtil.cpp`) as documented in `docs/research/formats-sm-ssc-dwi.md`:
+//! `NoteDataUtil.cpp`) as documented in research note `formats-sm-ssc-dwi`:
 //!
 //! - `#OFFSET` is kept as-is (`time(beat 0) = -offset`).
 //! - `.sm` negative BPMs and negative stops are converted to warps with

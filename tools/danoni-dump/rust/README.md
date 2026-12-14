@@ -1,7 +1,7 @@
 # Rust DanOni import SDK
 
 An embeddable native URL-to-library pipeline, with a CLI over the same Rust APIs.
-The [installed runtime](../../../docs/research/danoni-rust-runtime.md) supplies the
+The installed runtime (research note `danoni-rust-runtime`) supplies the
 confined Ruffle worker, packaged Latin/Japanese fonts and dependency notices.
 Supported native imports need no Python, Node, browser, compiler or FFmpeg command.
 The default Ogg Opus encoder and decoder are pure Rust. Optional Vorbis encoding
@@ -37,12 +37,12 @@ captures. Windows and other Linux architectures cannot execute movies yet. Exact
 source frames and derived SSC timing remain separate; musical fits are provisional,
 and arbitrary author engine customizations are outside the playable export scope.
 
-The [desktop probe](../../../docs/research/danoni-desktop-integration.md) links the
+The desktop probe (research note `danoni-desktop-integration`) links the
 SDK with the real loader and play session. The optional desktop importer uses
-a separate helper process; see [the build contract](../../../docs/plans/danoni-importer.md).
-See the [consolidation review](../../../docs/research/danoni-consolidation.md)
+a separate helper process; see the build contract (plan `danoni-importer`).
+See the consolidation review (research note `danoni-consolidation`)
 for cleanup decisions and follow-ups, and the
-[Sarasa comparison](../../../docs/research/danoni-font-comparison.md) for the optional
+Sarasa comparison (research note `danoni-font-comparison`) for the optional
 font study (production fonts are unchanged).
 
 ## Commands
@@ -172,25 +172,25 @@ or bundled songs.
 
 | Stage | Commands / API | Contract |
 | --- | --- | --- |
-| Song assembly, artwork and archives | `prepare-work`, `rebuild-accepted`, `artwork`, `package-generation`, `verify-generation`, `promote`, `recover` | [Offline preparation](../../../docs/research/danoni-rust-offline.md) |
-| Decode, resample and origin alignment | `prepare-audio`, `audio` | [Audio](../../../docs/research/danoni-rust-audio.md) |
-| Musical grid estimates and evidence | `estimate-tempo`, `tempo` | [Tempo](../../../docs/research/danoni-rust-tempo.md) |
-| Passive runtime projection and SWF audio | `project-native`, `demux-native` | [Extraction](../../../docs/research/danoni-rust-extraction.md) |
-| Source-bound normalized works | `normalize-native` | [Normalization](../../../docs/research/danoni-rust-normalization.md) |
-| Confined capture | `capture-native`, `supervisor` | [Supervisor](../../../docs/research/danoni-rust-supervisor.md) |
-| Worker build and package | `prepare-worker`, `package-worker`, `verify-worker` | [Worker](../../../docs/research/danoni-rust-worker.md) |
-| Selector/capture orchestration | `extract-native`, `orchestration` | [Orchestration](../../../docs/research/danoni-rust-orchestration.md) |
-| Static page and historical cache inspection | `inspect-cached-page`, `replay-cache` | [Acquisition](../../../docs/research/danoni-rust-acquisition.md), [cache](../../../docs/research/danoni-rust-network.md) |
-| Policy-aware HTTP | `fetch-url`, `network::Fetcher` | [HTTP](../../../docs/research/danoni-rust-http.md) |
-| URL extraction and preparation | `extract-url-native`, `prepare-url-native` | [URL extraction](../../../docs/research/danoni-rust-url-native.md), [preparation](../../../docs/research/danoni-rust-url-preparation.md) |
-| Ready candidate admission and store | `inspect-import`, `install-import`, `create-store`, `verify-store`, `recover-store` | [Import](../../../docs/research/danoni-rust-import.md), [managed store](../../../docs/research/danoni-rust-managed-store.md) |
-| Progress, cancellation and resume | `import-url-native`, `bind-import`, `resume-import` | [Import jobs](../../../docs/research/danoni-rust-import-job.md) |
-| Static collections | `discover-index`, `import-index-native`, `import-discovered-native` | [Collections](../../../docs/research/danoni-rust-collections.md) |
+| Song assembly, artwork and archives | `prepare-work`, `rebuild-accepted`, `artwork`, `package-generation`, `verify-generation`, `promote`, `recover` | Offline preparation (research note `danoni-rust-offline`) |
+| Decode, resample and origin alignment | `prepare-audio`, `audio` | Audio (research note `danoni-rust-audio`) |
+| Musical grid estimates and evidence | `estimate-tempo`, `tempo` | Tempo (research note `danoni-rust-tempo`) |
+| Passive runtime projection and SWF audio | `project-native`, `demux-native` | Extraction (research note `danoni-rust-extraction`) |
+| Source-bound normalized works | `normalize-native` | Normalization (research note `danoni-rust-normalization`) |
+| Confined capture | `capture-native`, `supervisor` | Supervisor (research note `danoni-rust-supervisor`) |
+| Worker build and package | `prepare-worker`, `package-worker`, `verify-worker` | Worker (research note `danoni-rust-worker`) |
+| Selector/capture orchestration | `extract-native`, `orchestration` | Orchestration (research note `danoni-rust-orchestration`) |
+| Static page and historical cache inspection | `inspect-cached-page`, `replay-cache` | Acquisition (research note `danoni-rust-acquisition`), cache (research note `danoni-rust-network`) |
+| Policy-aware HTTP | `fetch-url`, `network::Fetcher` | HTTP (research note `danoni-rust-http`) |
+| URL extraction and preparation | `extract-url-native`, `prepare-url-native` | URL extraction (research note `danoni-rust-url-native`), preparation (research note `danoni-rust-url-preparation`) |
+| Ready candidate admission and store | `inspect-import`, `install-import`, `create-store`, `verify-store`, `recover-store` | Import (research note `danoni-rust-import`), managed store (research note `danoni-rust-managed-store`) |
+| Progress, cancellation and resume | `import-url-native`, `bind-import`, `resume-import` | Import jobs (research note `danoni-rust-import-job`) |
+| Static collections | `discover-index`, `import-index-native`, `import-discovered-native` | Collections (research note `danoni-rust-collections`) |
 
 Ogg Opus (`codec: "opus"`) is the fresh-import default. Quality 0.5 selects
 96 kbit/s mono or 192 kbit/s stereo; the 0..1 scale spans 64..128 kbit/s per
 channel. Playback is 48 kHz with pre-skip and exact final-granule trimming;
-source-rate PCM remains the tempo/preview reference. See the [Opus contract](../../../docs/research/danoni-rust-opus.md).
+source-rate PCM remains the tempo/preview reference. See the Opus contract (research note `danoni-rust-opus`).
 Vorbis (`codec: "ogg"`, feature `vorbis`) and WAV (`codec: "wav"`) remain explicit
 options. `--no-default-features --features native` gives WAV-only native output
 and requires selecting `wav` in requests. Origin correction is measured against the source runtime;
@@ -199,5 +199,5 @@ endpoint stays within the 9 ms budget. Source colours, boosts and unsupported
 presentation effects remain in provenance with explicit omissions.
 
 Rendering uses portable wgpu readback. Software-only selection requires an
-installed CPU adapter; see [rendering](../../../docs/research/danoni-rust-rendering.md)
-and the [Linux handover](../../../docs/research/danoni-rust-linux.md).
+installed CPU adapter; see rendering (research note `danoni-rust-rendering`)
+and the Linux handover (research note `danoni-rust-linux`).

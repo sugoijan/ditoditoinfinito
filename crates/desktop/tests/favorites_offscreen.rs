@@ -1,4 +1,4 @@
-//! Favorite songs on song select (`docs/plans/song-navigation.md`,
+//! Favorite songs on song select (plan `song-navigation`,
 //! "Favorites") drawn offscreen in the game's theme on this machine's
 //! GPU, over the sample library: the song's heart an outline, then filled
 //! by F with the row's small heart and the favorites' pack at the top,

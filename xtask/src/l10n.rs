@@ -1,4 +1,4 @@
-//! `l10n`: the UI's languages (`locales/`, `docs/plans/localization.md`).
+//! `l10n`: the UI's languages (`locales/`, plan `localization`).
 //!
 //! - `check`: every language has every English message and nothing else,
 //!   each parses, uses only English's variables and the terms it defines,
@@ -467,7 +467,7 @@ fn checked(root: &Path) -> Result<Vec<Row>> {
     problems.extend(fonts::check(root, &listed, &chars)?);
     if !problems.is_empty() {
         bail!(
-            "the UI's languages (locales/, docs/plans/localization.md):\n  {}",
+            "the UI's languages (locales/, plan `localization`):\n  {}",
             problems.join("\n  ")
         );
     }
@@ -668,7 +668,7 @@ const TEXT_CALLS: &[(&str, &str)] = &[
     ("add_filter(", "a file dialog's kind of file"),
 ];
 
-/// The developer pages, in English only (`docs/plans/localization.md`,
+/// The developer pages, in English only (plan `localization`,
 /// "What stays as it is").
 const DEVELOPER_PAGES: &[&str] = &[
     "crates/web/src/components/video_check.rs",
@@ -805,7 +805,7 @@ fn review(root: &Path, tag: &str, by: Reviewer, area: Option<&str>, ids: &[Strin
         );
     }
     let mut out = format!(
-        "# Reviews of the {tag} messages (docs/plans/localization.md), each\n\
+        "# Reviews of the {tag} messages (plan `localization`), each\n\
          # against hashes of the English and the translation reviewed. Written\n\
          # by `cargo run -p xtask -- l10n review`; a message not here, or here\n\
          # with other hashes, is unverified.\n\n"
@@ -944,7 +944,7 @@ mod tests {
     /// change (`DDI_L10N_BEFORE=<dir>`, the folder holding that
     /// `locales/`) wrote them: where a message has an `.advanced` wording
     /// now, it is exactly the text it had (Show advanced options On reads
-    /// as before, `docs/plans/ui-levels.md`, stage 2); elsewhere the
+    /// as before, plan `ui-levels`, stage 2); elsewhere the
     /// message is exactly as it was, unless `DDI_L10N_CHANGED` names it
     /// (ids, comma-separated). Run with `cargo test -p xtask --
     /// --ignored advanced_wordings_keep_the_text_before`.

@@ -1,5 +1,5 @@
 //! The route of songs shared by link, `#/s/<id>` (`crate::share`,
-//! `docs/plans/shared-songs.md`): the share read from the Worker, then
+//! plan `shared-songs`): the share read from the Worker, then
 //! song select on it in its shared mode, or the page saying the link is
 //! gone. Nothing shows while it loads: the boot shell, on a fresh page,
 //! or the previous screen's last frame.

@@ -280,7 +280,7 @@ thread_local! {
 }
 
 /// A TESTING AID: the touch controls' look while it is chosen
-/// (`touchlook=glass|mat|glyphs`, `docs/plans/touch-controls.md`), kept
+/// (`touchlook=glass|mat|glyphs`, plan `touch-controls`), kept
 /// for the tab; the default without it.
 pub(crate) fn touch_look() -> ddi_shell::touch_controls::Look {
     if let Some(look) = TOUCH_LOOK.get() {

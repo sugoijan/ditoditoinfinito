@@ -1,5 +1,5 @@
-//! The multiplayer room, match and stage model (`docs/plans/multiplayer.md`,
-//! `docs/plans/multiplayer-ui.md`, `docs/plans/multiplayer-prototype-handoff.md`).
+//! The multiplayer room, match and stage model (plan `multiplayer`,
+//! plan `multiplayer-ui`, plan `multiplayer-prototype-handoff`).
 //!
 //! One model for the local CPU-practice authority and the online room
 //! authority: pure, platform-free and dependency-light (serde and JSON), so
@@ -24,11 +24,11 @@
 //! over a socket each shell supplies (`Transport`). `fake::FakeServer` is
 //! the server's room in process for tests, with faults in the way.
 //!
-//! The audience (`audience`, `docs/plans/multiplayer-audience.md`): people
+//! The audience (`audience`, plan `multiplayer-audience`): people
 //! who watch a room beyond its members, counted and not listed, served by
 //! relays from frames the room coalesces from its members' (`audience-v0`).
 //!
-//! Live play in an online room (`live`, `docs/plans/multiplayer-online-play.md`):
+//! Live play in an online room (`live`, plan `multiplayer-online-play`):
 //! a shared clock, a stage started at one instant, each competitor's play
 //! streamed and gathered into one frame a tick, attacks and settlement
 //! decided by the room; the room's side sans-IO (`live::LiveServer`, which

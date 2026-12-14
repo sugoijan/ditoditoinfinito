@@ -395,7 +395,7 @@ impl<'a> Skin<'a> {
     }
 
     /// A song's folder as the Lua host's files, for its background
-    /// scripts (`docs/plans/scripted-backgrounds.md`): `folder` alone (its
+    /// scripts (plan `scripted-backgrounds`): `folder` alone (its
     /// `game` the song's pack, its `name` the song's folder), at
     /// StepMania's own path, `/Songs/<pack>/<song>/`, without fallbacks
     /// or metrics.

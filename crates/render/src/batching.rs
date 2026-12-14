@@ -6,7 +6,7 @@
 //! each a draw call with its state set again. On WebGL2 every one of them
 //! is several GL calls the browser checks on the main thread: eight
 //! miniatures' runs were about a hundred batches a frame against the
-//! play's own field's ten (`docs/plans/multiplayer-prototype-progress.md`,
+//! play's own field's ten (plan `multiplayer-prototype-progress`,
 //! "Frame cost in the browser").
 //!
 //! [`Batcher::order`] moves a quad back into an earlier batch of its own

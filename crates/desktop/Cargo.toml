@@ -33,7 +33,7 @@ ddi-session.workspace = true
 # What both shells do between the settings and the renderer.
 ddi-shell.workspace = true
 ddi-ui.workspace = true
-# The game's logging (`logging.rs`, `docs/plans/logging.md`).
+# The game's logging (`logging.rs`, plan `logging`).
 ddi-log.workspace = true
 ddi-room.workspace = true
 ddi-l10n = { workspace = true, features = ["embed-faces"] }
@@ -74,7 +74,7 @@ ureq = { version = "3.5.0", default-features = false, features = ["native-tls-no
 # The multiplayer prototype's online rooms (`src/online.rs`): a room's
 # WebSocket on a thread of its own, over the same system TLS as ureq.
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake", "native-tls"] }
-# Song source plugins (`src/sources.rs`, `docs/plans/source-plugins.md`):
+# Song source plugins (`src/sources.rs`, plan `source-plugins`):
 # the host that finds, starts and speaks to the programs players install
 # (none is shipped), and keeps the songs they fetch.
 ddi-source-host.workspace = true

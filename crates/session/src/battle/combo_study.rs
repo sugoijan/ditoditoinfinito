@@ -1,5 +1,5 @@
 //! Opt-in study: putting combos into DDI's score
-//! (`docs/plans/ddi-ruleset.md`, "DDI's score and combos: a study" and
+//! (plan `ddi-ruleset`, "DDI's score and combos: a study" and
 //! "Combos count"). It reads plays as the engine judged them and works
 //! candidate combo parts out beside the score without one; the engine's
 //! own part (`ddi-combo-v0`, [`ENGINE`]) is asserted equal to its

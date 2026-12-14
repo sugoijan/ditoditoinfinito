@@ -1,4 +1,4 @@
-//! The web's SVG rasterizer for noteskins (`docs/plans/noteskin-svg.md`,
+//! The web's SVG rasterizer for noteskins (plan `noteskin-svg`,
 //! step 1): a worker drawing a skin's SVG images with the code desktop
 //! draws them with (`ddi_noteskin::raster`), so they look the same on both
 //! shells. The page starts a few while a skin loads and ends them when it

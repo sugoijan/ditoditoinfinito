@@ -1,6 +1,6 @@
 //! The field preview's skin, as both shells keep it: the skin wanted and
 //! the layout it is readied for, the one shown, and the load running for
-//! the one wanted (`docs/plans/shell-sharing.md`, item 1). A shell starts
+//! the one wanted (plan `shell-sharing`, item 1). A shell starts
 //! its loads its own way ([`SkinLoad`]: desktop on a thread, the web in a
 //! task) and puts what comes on its `FieldPreview`; nothing is drawn
 //! until the skin wanted is in, readied for the layout wanted

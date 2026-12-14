@@ -1,5 +1,5 @@
 //! The contract between the desktop shell and `ddi-video-helper`, the
-//! sandboxed child that runs FFmpeg (`docs/plans/native-video.md`, section
+//! sandboxed child that runs FFmpeg (plan `native-video`, section
 //! 10). Platform-free and dependency-free; both sides share it.
 //!
 //! **Control** goes over the helper's stdin (requests) and stdout

@@ -1,5 +1,5 @@
 //! Where a room's song select comes back after each action
-//! (`docs/plans/song-navigation.md`, "In a room"; feedback round E2): the
+//! (plan `song-navigation`, "In a room"; feedback round E2): the
 //! picker's own list as they left it (the song, the chart, the style, the
 //! open pack, the search) across the pop-ups, a rebuild, a resize, a
 //! stage and a change of hands; the song followed is nobody's place.

@@ -1,5 +1,5 @@
 //! Every row of Options, as it was before the sections were regrouped
-//! (`docs/plans/ui-levels.md`, stage 3), held to what the model makes now:
+//! (plan `ui-levels`, stage 3), held to what the model makes now:
 //! the same rows at Basic and at Advanced, each with the same label,
 //! choices, value, level and default, and the same effect on the settings
 //! when it is changed. Only a row's section, its place in it and the

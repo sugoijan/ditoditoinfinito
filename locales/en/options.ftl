@@ -151,7 +151,7 @@ options-muted = muted
 ## Sections: tiles on Settings' home (a name about 14 letters, a line of
 ## what is in it about 60), then the rail on the left of a section (about
 ## 18 letters) or the tabs on a phone, in this order
-## (docs/plans/ui-levels.md, section 21). Help elsewhere names them as
+## (plan `ui-levels`, section 21). Help elsewhere names them as
 ## "Settings → General → Show advanced settings".
 
 # Per play: speed, reverse, the easier notes, the twists, the rules.
@@ -1801,7 +1801,7 @@ options-key-on-pad = Press it on the controller.
 options-key-is-start = { $control } is this controller's Start. Press a different one.
 
 
-## Controls: touch screens (docs/plans/touch-controls.md).
+## Controls: touch screens (plan `touch-controls`).
 
 # How a touch screen plays: buttons at the bottom left and right under
 # the thumbs, a 3×3 pad like the dance mat, or the old full-height
@@ -1828,7 +1828,7 @@ options-touch-size-standard = Standard
 options-touch-size-larger = Larger
 options-touch-size-description = How large the buttons or the pad are drawn, from their corners at the bottom of the screen. Larger grows them only where the screen has room. Saved on this device.
 
-## Choosers (docs/plans/ui-levels.md, stage 5): a row's choices shown
+## Choosers (plan `ui-levels`, stage 5): a row's choices shown
 ## side by side over Options, each drawn as it looks in the game.
 
 # A chooser's tile whose picture is still being drawn, in its place

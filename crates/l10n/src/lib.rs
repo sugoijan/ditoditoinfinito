@@ -1,4 +1,4 @@
-//! The UI's languages (`docs/plans/localization.md`).
+//! The UI's languages (plan `localization`).
 //!
 //! Messages are Fluent files under `locales/<tag>/<area>.ftl`, English
 //! the source. Each English message is a function of [`msg`], its
@@ -14,7 +14,7 @@
 //! passes through here: `qps-ploc` writes each message accented, longer
 //! and in « », data in ‹ ›; `qps-wide` in full-width letters.
 //!
-//! The level is the thread's too (`docs/plans/ui-levels.md`, stage 2):
+//! The level is the thread's too (plan `ui-levels`, stage 2):
 //! a message whose words differ between the levels gives its Advanced
 //! wording, the genre's terms, as its `.advanced` attribute, its value
 //! being the plain wording of the Basic level; [`set_advanced`] chooses,

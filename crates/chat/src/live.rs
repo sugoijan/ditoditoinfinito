@@ -1,5 +1,5 @@
 //! The live connection to Twitch's chat (round TW6,
-//! `docs/plans/multiplayer-twitch.md`, C2): a device's own socket to
+//! plan `multiplayer-twitch`, C2): a device's own socket to
 //! Twitch's EventSub (`wss://eventsub.wss.twitch.tv/ws`) as a state
 //! machine, sans-IO. The shells open and close the sockets, hand it each
 //! text frame, each close and our server's answer to "subscribe this

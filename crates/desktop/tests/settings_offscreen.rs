@@ -1,4 +1,4 @@
-//! Settings (round ST1, `docs/plans/ui-levels.md`, section 21) as the
+//! Settings (round ST1, plan `ui-levels`, section 21) as the
 //! desktop window draws it, offscreen on this machine's GPU: its home at
 //! both levels, the find field with results and with none, each of the
 //! seven sections at Advanced from its top to its end (a second place's

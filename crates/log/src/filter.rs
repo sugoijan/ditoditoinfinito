@@ -146,7 +146,7 @@ pub const DEFAULT: Max = Max::Up(Level::Info);
 /// whole path, so the account's name; what is unique to one unit of a
 /// device), at the most they record unless named (code review 3 and the
 /// rule revised on 2026-12-08; their log sites read in their sources,
-/// `docs/plans/logging.md`, "What a record carries"): fontdb,
+/// plan `logging`, "What a record carries"): fontdb,
 /// cosmic-text, usvg, resvg and fontconfig-parser warn with paths and
 /// addresses and their errors name none; rfd's name a picked file.
 /// gilrs is at the dependencies' level ([`DEPENDENCIES`]): its lines name

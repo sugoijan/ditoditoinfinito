@@ -1,5 +1,5 @@
 //! A frame drawn offscreen, for targets with no plain view (WebGL2's
-//! surface is sRGB and nothing else; `docs/plans/bundled-skins.md`, step
+//! surface is sRGB and nothing else; plan `bundled-skins`, step
 //! 5): the scene in a float texture of linear light (blending there is in
 //! linear light, as through an sRGB view), each run of a skin's quads in a
 //! plain texture holding the same frame as encoded values (blending there

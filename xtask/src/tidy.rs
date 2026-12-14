@@ -3,7 +3,7 @@
 //! and faded, the level evened by its compressor and limiter), a whole
 //! folder in one run. `tools/announcer-design/kokoro.py` makes our packs' sounds
 //! through it, so that the studio and our packs have one leveler
-//! (`docs/plans/announcers.md`, "Louder packs"). WAVs in (16-bit PCM or
+//! (plan `announcers`, "Louder packs"). WAVs in (16-bit PCM or
 //! 32-bit float), 32-bit float WAVs out under the same names, and a line
 //! of JSON for each on standard output: what was cut, the gain, what the
 //! compressor and the limiter took and how the sound measures before and

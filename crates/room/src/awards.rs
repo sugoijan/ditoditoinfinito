@@ -3,7 +3,7 @@
 //! so a later rule never rewrites an earlier stage.
 //!
 //! Named rules: `EightPlayerV1` is the working eight-player table (12, 9,
-//! 7, 5, 4, 3, 2, 1; `docs/plans/multiplayer.md`, "Stage resets and match
+//! 7, 5, 4, 3, 2, 1; plan `multiplayer`, "Stage resets and match
 //! results"). Fields of nine and more read that table stretched down the
 //! field and biased toward the top (`TopBiased*V1`, the maintainer,
 //! 2026-11-13), the bias a match rule ([`PointsBias`]). Fields under eight

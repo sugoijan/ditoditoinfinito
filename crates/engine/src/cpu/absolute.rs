@@ -1,5 +1,5 @@
 //! A CPU whose ability is absolute (`cpu-levels-v2` since round V,
-//! `cpu-levels-v1` before; `docs/plans/cpu-player.md`, "An opponent's ten
+//! `cpu-levels-v1` before; plan `cpu-player`, "An opponent's ten
 //! levels"): the same on every chart, so an easy chart is played well by
 //! a middling CPU and a chart above its head breaks it.
 //!
@@ -238,7 +238,7 @@ pub const ABSOLUTE_V1: AbsoluteModel = AbsoluteModel {
 };
 
 /// `cpu-model-v2`'s shape (`cpu-levels-v2`, PROVISIONAL; round V,
-/// `docs/plans/cpu-player.md`, "Round V"): a row's demand read as
+/// plan `cpu-player`, "Round V"): a row's demand read as
 /// `cpu-model-v1` reads it (the plan's demands are made once, with
 /// [`ABSOLUTE_V1`]'s); the spread widening from 0.65 of a limit, 1.35
 /// times as wide at the limit and 1.65 times at 1.3 times it, while

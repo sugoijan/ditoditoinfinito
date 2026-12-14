@@ -1,4 +1,4 @@
-//! Judging at an instant and at the edges of time (`docs/plans/play-history.md`,
+//! Judging at an instant and at the edges of time (plan `play-history`,
 //! step 1, from an independent review's probes): events that fall at one
 //! instant come in one order however the time is cut; a hold hit early
 //! and let go before its head; a time that is no number; an edge that

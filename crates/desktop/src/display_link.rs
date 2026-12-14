@@ -1,5 +1,5 @@
 //! The display's refreshes as the OS tells them, for the pacing
-//! (`crate::pacing`; `docs/plans/desktop.md`, "Frame pacing").
+//! (`crate::pacing`; plan `desktop`, "Frame pacing").
 //!
 //! On macOS 14 and later, the window's view's `CADisplayLink`
 //! (`NSView.displayLink(target:selector:)`), on the main run loop: each

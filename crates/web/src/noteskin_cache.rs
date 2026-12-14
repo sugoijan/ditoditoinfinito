@@ -2,7 +2,7 @@
 //! the SVG workers' drawings (`ddi_noteskin::recent`, as desktop keeps
 //! its own) and the component files' parts, and a wait so that a second
 //! load of a skin finds them, the first having ended
-//! (`docs/plans/shell-sharing.md`, item 1). The start prompt's diagram
+//! (plan `shell-sharing`, item 1). The start prompt's diagram
 //! and the play ready one skin twice, for two layouts and two Lua
 //! environments, from the same documents drawn at the same sizes.
 

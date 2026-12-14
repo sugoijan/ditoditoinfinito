@@ -1,6 +1,6 @@
 //! The song's background from its opening movie
 //! (`ddi_library::backgrounds::opening_movie`; the maintainer's decision of
-//! 2026-10-16, `docs/plans/video-backgrounds.md`): when a song's first
+//! 2026-10-16, plan `video-backgrounds`): when a song's first
 //! background change is a movie at or before its first note, the frame that
 //! movie shows when its change starts is the song's picture in song select,
 //! behind the start prompt and in the field before the change, so the cut to

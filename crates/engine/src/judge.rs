@@ -145,7 +145,7 @@ impl JudgeEventKind {
     /// What the event weighs as in a score or a gauge: a checkpoint as a
     /// `W1` when hit and a `Miss` when not, and with ticked holds a hold's
     /// own outcome as nothing (StepMania's pump weights,
-    /// `docs/plans/pump.md`); a shock as a hold kept when avoided and
+    /// plan `pump`); a shock as a hold kept when avoided and
     /// dropped when stepped on (DDR's O.K. and N.G.). `None`: it weighs
     /// nothing.
     pub fn scored_as(self, ticked: bool) -> Option<JudgeEventKind> {

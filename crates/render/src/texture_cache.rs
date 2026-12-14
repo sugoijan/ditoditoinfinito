@@ -1,4 +1,4 @@
-//! Textures by source, cached (`docs/plans/ui-core.md`, P9): banners,
+//! Textures by source, cached (plan `ui-core`, P9): banners,
 //! jackets, theme art and backgrounds are asked for by source (a bundled
 //! path, an imported file's key, a theme's file) and the size they are
 //! drawn at, decoded by the platform off the main thread (the web's

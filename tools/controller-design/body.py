@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Settings' controller body (round PX-F, `docs/plans/ui-levels.md`,
+"""Settings' controller body (round PX-F, plan `ui-levels`,
 section 31): one closed silhouette, its round shoulders and grip ends
 joined by their outer tangents and its middle cut by a round notch, so
 no corner shows where a grip meets the body; shaded in the keycaps'

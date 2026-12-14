@@ -1,4 +1,4 @@
-//! The experimental settings (`docs/plans/ui-levels.md`, section 5 and
+//! The experimental settings (plan `ui-levels`, section 5 and
 //! stage 4): switches for developing and testing the game and those kept
 //! for a few people, listed by their own screen
 //! (`crate::screens::experimental`, `#/experimental`, `--screen

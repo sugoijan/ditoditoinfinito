@@ -151,7 +151,7 @@ fn seen_key(place: &Where, id: &str) -> String {
 const DEFAULT: &str = "default";
 
 /// A state Settings is walked in (round PX-M: the rows that show only in
-/// another state than the default one, `docs/plans/ui-levels.md`,
+/// another state than the default one, plan `ui-levels`,
 /// section 41): its name in the manifest (`profile`), its slug, the
 /// sections walked, the rows exported again whatever an earlier state
 /// exported (ids starting so: a skin's parameters, a layout's lanes), the

@@ -1,5 +1,5 @@
 //! How far behind a view draws the other competitors' fields
-//! (`docs/plans/multiplayer-online-play.md`, "The views' delay"): a jitter
+//! (plan `multiplayer-online-play`, "The views' delay"): a jitter
 //! buffer, one per device, sans-IO.
 //!
 //! A remote moment reaches a device after the sender's batching, the trip

@@ -1,4 +1,4 @@
-//! The credits as a roll (`docs/plans/credits.md`, section 5, stages 2
+//! The credits as a roll (plan `credits`, section 5, stages 2
 //! and 3, round CR1, 2026-12-12; the maintainer's choices of 2026-12-11
 //! and 2026-12-12; round CR1b, 2026-12-13): the generator's lines (a
 //! [`Roll`](ddi_library::credits::Roll) compiled into the game, each

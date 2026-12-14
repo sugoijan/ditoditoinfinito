@@ -1,4 +1,4 @@
-# "Special thanks" on the Credits screen's roll (docs/plans/credits.md,
+# "Special thanks" on the Credits screen's roll (plan `credits`,
 # section 11, round CR1d), read by `cargo run -p xtask -- gen-credits`.
 # Hand-written; every name, link and reason here is the maintainer's own
 # word (2026-12-13): add none on anyone else's.

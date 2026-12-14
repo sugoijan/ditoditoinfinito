@@ -1,4 +1,4 @@
-//! An announcer as a pool of takes (`docs/plans/announcers.md`, "Pools of
+//! An announcer as a pool of takes (plan `announcers`, "Pools of
 //! takes"): a take is one sound file with the events (the lines) it may
 //! be said for, its language and its tags. A pack's folders build the
 //! pool ([`Pool::plain`]: a line folder is an event, a language folder
@@ -9,7 +9,7 @@
 //! fallbacks, shuffles, precedence and timing).
 //!
 //! A pack says what it offers in `announcer.ini`, in the format skins'
-//! `metrics.ini` uses (`docs/plans/skin-parameters.md`), with a type of
+//! `metrics.ini` uses (plan `skin-parameters`), with a type of
 //! its own, `Type=Language`, and its names in each language:
 //!
 //! ```ini

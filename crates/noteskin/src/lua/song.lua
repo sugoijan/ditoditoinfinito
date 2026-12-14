@@ -1,5 +1,5 @@
 -- What a song's background and foreground scripts read besides what skins
--- read (`docs/plans/scripted-backgrounds.md`): StepMania's screen
+-- read (plan `scripted-backgrounds`): StepMania's screen
 -- (`SCREEN_*`, `_screen`, from `Themes/_fallback/metrics.ini` and
 -- `Scripts/02 Utilities.lua`) and the song's folder. Run after the prelude,
 -- with the host's table.

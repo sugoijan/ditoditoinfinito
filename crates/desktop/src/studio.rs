@@ -1,4 +1,4 @@
-//! The announcer studio on desktop (`docs/plans/announcer-studio.md`,
+//! The announcer studio on desktop (plan `announcer-studio`,
 //! step 5): the theme's page (`ddi_ui::screens::studio`) as the web has
 //! it, over Options or by `--screen announcer`.
 //!

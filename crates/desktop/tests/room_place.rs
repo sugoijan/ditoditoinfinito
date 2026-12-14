@@ -1,5 +1,5 @@
 //! A practice room's song select comes back where it was, as
-//! singleplayer's does (`docs/plans/song-navigation.md`, "In a room";
+//! singleplayer's does (plan `song-navigation`, "In a room";
 //! feedback round E2): a new room (the last one left) starts at the last
 //! room's place and at the song picked there, the first at singleplayer's;
 //! the room never moves singleplayer's place; Options and Calibrate open

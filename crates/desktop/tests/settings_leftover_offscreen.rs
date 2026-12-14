@@ -1,4 +1,4 @@
-//! Round LR (`docs/plans/ui-levels.md`, section 42) as the desktop window
+//! Round LR (plan `ui-levels`, section 42) as the desktop window
 //! draws it, offscreen on this machine's GPU, with no sound device: a
 //! controller's Start and Back cards (Controls, a controller connected),
 //! Life difficulty's and DDR gauge's cards and Explained choosers

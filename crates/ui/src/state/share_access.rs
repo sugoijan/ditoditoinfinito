@@ -1,5 +1,5 @@
 //! What an upload token may do, as the server said it, for the session
-//! (`docs/plans/shared-songs.md`): the share dialog offers
+//! (plan `shared-songs`): the share dialog offers
 //! Forever only where the server's listing (`GET <base>/s`) named the
 //! token an administrator's. The shells ask when the dialog opens
 //! ([`ask`], `SelectCall::ShareAccess`) and tell what they heard whenever

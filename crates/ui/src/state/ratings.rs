@@ -1,4 +1,4 @@
-//! Chart ratings of the game's own (`docs/plans/msd-ratings.md`): MSD,
+//! Chart ratings of the game's own (plan `msd-ratings`): MSD,
 //! Etterna's chart difficulty (`ddi_msd`), and the DDI estimate, our own
 //! (`ddi_rating`, a try since round Z2: "The DDI estimate as a source"),
 //! shown in place of the simfiles' numbers and as song select's radar

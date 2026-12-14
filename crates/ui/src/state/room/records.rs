@@ -1,4 +1,4 @@
-//! A room as records (round LG3, `docs/plans/logging.md`, "A room's
+//! A room as records (round LG3, plan `logging`, "A room's
 //! records"): what a developer needs to follow a room from its records
 //! alone, at `ddi::room`, the same from both shells since the room client
 //! says them. State changes only, never a frame, a live batch or a

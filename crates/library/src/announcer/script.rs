@@ -1,4 +1,4 @@
-//! A pack's `announcer.lua` (`docs/plans/announcers.md`, "A pack's
+//! A pack's `announcer.lua` (plan `announcers`, "A pack's
 //! script"): run once when its sounds are chosen, on the sandboxed Lua
 //! (`ddi_lua`, Lua 5.1's globals and nothing that reaches outside), it
 //! builds the pack's pool of takes ([`super::pool::Pool`]) and returns
@@ -44,7 +44,7 @@ pub const SCRIPT: &str = "announcer.lua";
 /// A script's source, at most, in bytes.
 pub const MAX_SOURCE: usize = 64 << 10;
 /// Fuel a script's one run may spend: what decides whether it runs, the
-/// same on every device (`docs/plans/lua.md`, "Slowness is not the
+/// same on every device (plan `lua`, "Slowness is not the
 /// skin's", round LT, applied to announcers in round SF). About a quarter
 /// of a second of the fork's dearest work (0.25 µs a fuel) on a desktop.
 pub const FUEL: u64 = 1_000_000;

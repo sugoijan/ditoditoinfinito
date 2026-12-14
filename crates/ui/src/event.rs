@@ -1,5 +1,5 @@
 //! What a shell hands the UI: one [`UiEvent`] per platform event, in the
-//! platform's own handler (`docs/plans/ui-core.md`, P2). Positions are in
+//! platform's own handler (plan `ui-core`, P2). Positions are in
 //! CSS (logical) pixels from the surface's top left, as `PointerEvent`
 //! and winit's logical positions give them; the UI maps them onto its
 //! virtual screen ([`ddi_actor::screen::Viewport::to_virtual`]). Times are

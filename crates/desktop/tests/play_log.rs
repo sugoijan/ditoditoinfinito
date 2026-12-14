@@ -1,4 +1,4 @@
-//! A play's story in the log (round LP, `docs/plans/logging.md`, "A
+//! A play's story in the log (round LP, plan `logging`, "A
 //! play's records"), through desktop's play host run headless
 //! (`Host::headless`) on a fake clock with no sound device: a song read
 //! from a folder of the test's own, its title a marker, autoplayed from

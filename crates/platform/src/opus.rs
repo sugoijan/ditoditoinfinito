@@ -1,5 +1,5 @@
 //! Ogg Opus's packets through `rusty-opus` (pure Rust, BSD-3-Clause,
-//! within float rounding of libopus: `docs/plans/desktop.md` 7.0), as
+//! within float rounding of libopus: plan `desktop` 7.0), as
 //! RFC 7845 has them played: the `OpusHead`'s pre-skip dropped, its
 //! output gain applied. The stream's end (the last granule) is the
 //! caller's ([`crate::decode::Decoder`], which both shells' Opus goes

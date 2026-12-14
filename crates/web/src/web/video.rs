@@ -1,5 +1,5 @@
 //! Background movies decoded by the FFmpeg module in a worker
-//! (`video_worker.js`; `docs/plans/video-backgrounds.md`, step 2).
+//! (`video_worker.js`; plan `video-backgrounds`, step 2).
 //!
 //! One [`VideoWorker`] per play session holds the worker; each open movie is
 //! a [`WorkerVideo`] implementing [`VideoDecoder`]. The worker's script is

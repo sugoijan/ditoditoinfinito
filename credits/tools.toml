@@ -1,6 +1,6 @@
 # Tools whose output ships in the game, and the coding assistants, read
 # by `cargo run -p xtask -- gen-credits` for the Credits screen's "Built
-# with" (docs/plans/credits.md, 4.4, 4.6 and 4.7). Credited by courtesy:
+# with" (plan `credits`, 4.4, 4.6 and 4.7). Credited by courtesy:
 # their code is not in the game, so no licence text comes with them. Only
 # tools whose output ships are named (the accepted choice 14 of
 # 2026-12-11); the build's own tools (the compiler, Trunk, wasm-opt, swc)

@@ -1,5 +1,5 @@
 //! A new song from a music file on desktop, as the window does it but
-//! headless (`docs/plans/editor.md`, "New songs"): song select's Add
+//! headless (plan `editor`, "New songs"): song select's Add
 //! songs → "New song" with the picked file injected (cancelled first:
 //! nothing changes), the song's folder made in the song folder's
 //! `Dito Edits`, named from the file's tags, the editor over song select

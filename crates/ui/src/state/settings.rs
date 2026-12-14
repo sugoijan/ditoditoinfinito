@@ -1,4 +1,4 @@
-//! The player's settings (`docs/plans/ui-core.md`, P12), kept under
+//! The player's settings (plan `ui-core`, P12), kept under
 //! `ddi.settings.v1` in the installed store ([`ddi_platform::storage`]):
 //! on the web `localStorage`, as JSON, as they always were, so players keep
 //! theirs; older shapes migrate on load ([`Settings::load`]).
@@ -62,7 +62,7 @@ pub enum ChartRatings {
     Msd,
     /// The DDI estimate where the chart has one (an original Single chart
     /// inside what the estimate is qualified for), else the song's (a try
-    /// since round Z2, `docs/plans/msd-ratings.md`). Stored as
+    /// since round Z2, plan `msd-ratings`). Stored as
     /// `"Estimate"`; a build before it reads that as an unknown value,
     /// `ddi_engine::lenient`'s default, the song's number (and keeps that
     /// once it saves the settings). The default since round SLB
@@ -143,7 +143,7 @@ pub struct Settings {
     /// imported one's key); `None`: the noteskin above draws them too.
     pub pump_noteskin: Option<String>,
     /// The values set for skins' parameters
-    /// (`docs/plans/skin-parameters.md`), by skin key (Infinito's, [`INFINITO`],
+    /// (plan `skin-parameters`), by skin key (Infinito's, [`INFINITO`],
     /// whether chosen or not), then by name; a value equal to its default
     /// is not kept. Infinito's control onigiri, mine shapes, receptor fill and hit
     /// effects; old procedural controls are removed on load.
@@ -157,13 +157,13 @@ pub struct Settings {
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub video: VideoMode,
     /// Whether the movies of a `RandomMovies` folder play where StepMania
-    /// 5.1 plays them by default (`docs/plans/phase-8-gaps.md`, step 1):
+    /// 5.1 plays them by default (plan `phase-8-gaps`, step 1):
     /// behind a song without background changes, for a `-random-`
     /// change, in place of a file found nowhere.
     pub random_movies: bool,
     /// What a song without a background shows in its place
-    /// (`docs/plans/phase-8-gaps.md`, step 5): the dusk sky (the default
-    /// since round SK, `docs/plans/ui-levels.md` section 40), or a look
+    /// (plan `phase-8-gaps`, step 5): the dusk sky (the default
+    /// since round SK, plan `ui-levels` section 40), or a look
     /// drawn from its music. Never for a Dancing☆Onigiri work. The plain
     /// ground is no choice any more (a stored Off reads as the sky).
     #[serde(deserialize_with = "ddi_engine::lenient")]
@@ -199,7 +199,7 @@ pub struct Settings {
     /// moved wholesale ([`Settings::rules_moved`]). Someday the settings
     /// could keep whether a value is the default or was chosen ("X
     /// (default)" against "X (explicit)"), so a change of default moves
-    /// only those who never chose (`docs/plans/ddi-ruleset.md`, "Normal
+    /// only those who never chose (plan `ddi-ruleset`, "Normal
     /// play"); not built.
     pub ruleset: String,
     /// The move from ITG, the old default, to DDI was made (once: a
@@ -208,7 +208,7 @@ pub struct Settings {
     #[serde(default = "not_yet")]
     pub rules_moved: bool,
     /// The defaults of 2026-11-17 were put back, once
-    /// ([`DEFAULTS_RESET`]; `docs/plans/localization.md`, "Choosing the
+    /// ([`DEFAULTS_RESET`]; plan `localization`, "Choosing the
     /// language"): the language back to the system's, the judgment words
     /// to English and the cursor to the Infinito cursor, whatever was
     /// stored (a default and a choice cannot be told apart, see
@@ -225,7 +225,7 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejudge_from: Option<String>,
     /// DDI's options: its difficulty, Boos and Practice
-    /// (`docs/plans/ddi-ruleset.md`).
+    /// (plan `ddi-ruleset`).
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub ddi: DdiOptions,
     /// What the play's HUD and the bests show of a DDI score.
@@ -233,7 +233,7 @@ pub struct Settings {
     pub ddi_score: ScoreDisplay,
     /// DDI's judgment words in English (the default since 2026-11-17), in
     /// a language of their own or in the menus' language
-    /// (`docs/plans/ddi-ruleset.md`, round 4): words only, never judging,
+    /// (plan `ddi-ruleset`, round 4): words only, never judging,
     /// a match rule or a best's key.
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub judgment_words: JudgmentWords,
@@ -245,11 +245,11 @@ pub struct Settings {
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub danoni: DanoniOptions,
     /// How the StepMania presets keep holds: ticked on pump charts by
-    /// default (`docs/plans/pump.md`).
+    /// default (plan `pump`).
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub holds: HoldStyle,
     /// The fail type and life and judge difficulty under the StepMania
-    /// presets (`docs/plans/rules-options.md`).
+    /// presets (plan `rules-options`).
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub stepmania: StepManiaOptions,
     /// Seconds; positive = you hear the music later than the audio clock says.
@@ -264,7 +264,7 @@ pub struct Settings {
     pub assist_clap: bool,
     /// A sound when a mine or a shock is stepped on (on, as StepMania).
     pub mine_sound: bool,
-    /// The announcer that speaks (`docs/plans/announcers.md`): its key,
+    /// The announcer that speaks (plan `announcers`): its key,
     /// the name in lower case (`ddi_library::announcer::key`; an
     /// imported one on the web, one in the song folders on desktop), the
     /// built-in one's [`BUILT_IN_ANNOUNCER`] by default; `None`: off. One
@@ -303,7 +303,7 @@ pub struct Settings {
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub controller_styles: std::collections::BTreeMap<String, crate::controller_hints::Style>,
     /// The UI's language, a BCP 47 tag (`ja`); none: the system's
-    /// (`ddi_l10n::choose`, `docs/plans/localization.md`).
+    /// (`ddi_l10n::choose`, plan `localization`).
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub language: Option<String>,
     /// Reduced motion in the menus (no slides, the art held still): as the
@@ -317,10 +317,10 @@ pub struct Settings {
     pub cursor_size: f32,
     /// Seconds a song chosen in song select waits on its start prompt
     /// before it starts by itself; 0: it waits for Start
-    /// ([`START_COUNTDOWNS`], `docs/plans/start-prompt.md`).
+    /// ([`START_COUNTDOWNS`], plan `start-prompt`).
     pub start_countdown: f32,
     /// Basic or Advanced (Options → Interface, "Show advanced options" Off
-    /// or On; `docs/plans/ui-levels.md`, stage 1): at Basic, Options and the start
+    /// or On; plan `ui-levels`, stage 1): at Basic, Options and the start
     /// prompt hide the Advanced rows, which keep their effect (a section
     /// counts those changed, with Reset and Show). Basic for a new player.
     #[serde(deserialize_with = "ddi_engine::lenient")]
@@ -344,7 +344,7 @@ pub struct Settings {
     /// Show the signed timing error of each hit under the judgement.
     pub show_deltas: bool,
     /// Show how far ahead of the chart's best play (or behind it) a play
-    /// is, under the score (`docs/plans/play-history.md`, Replays).
+    /// is, under the score (plan `play-history`, Replays).
     pub ghost: bool,
     /// Hand accompaniment; supported plays use at most two simultaneous presses.
     pub dancing_hand: bool,
@@ -355,7 +355,7 @@ pub struct Settings {
     /// ([`Self::dancing_hand_in`]).
     pub dancing_hand_multiplayer: bool,
     /// What a chart's number is (Options → Song list): the song's own, or
-    /// a rating of the game's (MSD for now, `docs/plans/msd-ratings.md`)
+    /// a rating of the game's (MSD for now, plan `msd-ratings`)
     /// where the chart has one, and the radar song select draws. The DDI
     /// estimate by default; left out of the stored settings at its
     /// default.
@@ -373,14 +373,14 @@ pub struct Settings {
     #[serde(default = "not_yet")]
     pub ratings_moved: bool,
     /// A room's players panel on song select folded to its rail (L, its
-    /// handle, More; `docs/plans/song-navigation.md`, "In a room"): this
+    /// handle, More; plan `song-navigation`, "In a room"): this
     /// device's choice, open by default, never changed by itself.
     pub players_folded: bool,
     /// How many of a multiplayer stage's opponents have a field beside
     /// the play ([`OpponentFields`]): every one that fits, by default.
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub opponent_fields: OpponentFields,
-    /// Options → Controls, "Touch controls" (`docs/plans/touch-controls.md`):
+    /// Options → Controls, "Touch controls" (plan `touch-controls`):
     /// how a touch screen plays (`crate::touch_controls::Style`): buttons
     /// under the thumbs by default, the dance mat's pad, or the play
     /// screen's columns (legacy).
@@ -394,7 +394,7 @@ pub struct Settings {
     /// smaller or larger than standard, on this device.
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub touch_size: crate::touch_controls::Size,
-    /// Options → Multiplayer, "Twitch chat in rooms" (`docs/plans/multiplayer-twitch.md`,
+    /// Options → Multiplayer, "Twitch chat in rooms" (plan `multiplayer-twitch`,
     /// C1): how much of a room host's Twitch chat this device shows behind
     /// the play, never above the room's ceiling. Off by default (it needs
     /// the device's own Twitch access to read chat).
@@ -428,7 +428,7 @@ pub struct Settings {
     /// study).
     pub chat_opacity: u8,
     /// How much of an online room's song list this device downloads ahead
-    /// (Options → Multiplayer, [`RoomAhead`]; `docs/plans/multiplayer-room-songs.md`,
+    /// (Options → Multiplayer, [`RoomAhead`]; plan `multiplayer-room-songs`,
     /// stage 2): none stored is the device's own default
     /// ([`Settings::room_ahead`]). Left out of the stored settings then.
     #[serde(
@@ -452,7 +452,7 @@ pub struct Settings {
     /// sync with the chart (MP3 decoder delay, badly synced packs), which no
     /// device calibration can fix. Zero entries are not stored.
     pub song_offsets: BTreeMap<String, f64>,
-    /// Sharing songs by link is on (`docs/plans/shared-songs.md`): a
+    /// Sharing songs by link is on (plan `shared-songs`): a
     /// hidden switch, never a row of Options; with it Options gets its
     /// Sharing section and song select its Share…. Desktop's `--sharing
     /// on|off` stores it; the web's `#/?share=1` gives it for the page
@@ -482,7 +482,7 @@ pub struct Settings {
     pub multiplayer_watch_link: bool,
     /// The experimental settings screen was opened on this device
     /// (`#/experimental`, `--screen experimental`;
-    /// `docs/plans/ui-levels.md`, stage 4): Options then lists it under
+    /// plan `ui-levels`, stage 4): Options then lists it under
     /// Interface's Troubleshooting at Advanced, to find the way back.
     /// The screen's "Forget this screen" clears it. Left out of the
     /// stored settings while it is off.
@@ -503,7 +503,7 @@ pub struct Settings {
     )]
     pub cache_cap_gb: u32,
     /// The game's own log level (the experimental settings' `log.level`,
-    /// `docs/plans/logging.md`): what the shells' logging keeps of the
+    /// plan `logging`): what the shells' logging keeps of the
     /// game's records (`ddi_log`), the dependencies' at warn whatever it
     /// says. `DDI_LOG` (desktop) and the web's `log=` go over it for their
     /// run. Left out of the stored settings at its default.
@@ -851,7 +851,7 @@ pub enum Graphics {
 }
 
 /// How much of the interface shows ([`Settings::level`],
-/// `docs/plans/ui-levels.md`): Options' Show advanced options row, Off
+/// plan `ui-levels`): Options' Show advanced options row, Off
 /// for Basic and On for Advanced. A level hides, never
 /// changes what a setting does.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -1319,7 +1319,7 @@ fn nearest<const N: usize>(v: f32, choices: [f32; N]) -> f32 {
 }
 
 impl Settings {
-    /// The touch controls the player chose (`docs/plans/touch-controls.md`).
+    /// The touch controls the player chose (plan `touch-controls`).
     pub fn touch_choice(&self) -> crate::touch_controls::Choice {
         crate::touch_controls::Choice {
             style: self.touch_controls,
@@ -1842,7 +1842,7 @@ impl Settings {
     /// The devices a play starts on, kept with the default offsets where
     /// they have no profile yet (a profile already there is only seen
     /// again): a device meets no banner and no step, it plays on the
-    /// defaults until calibrated (`docs/plans/quiet-calibration.md`).
+    /// defaults until calibrated (plan `quiet-calibration`).
     pub fn register_devices(&mut self, profile: &ddi_platform::DeviceProfile) {
         let (audio, visual) = (self.audio_offset, self.visual_offset);
         Self::touch_profile(&mut self.audio_profiles, &profile.audio, audio);

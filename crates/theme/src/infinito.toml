@@ -1,4 +1,4 @@
-# Infinito, our theme (docs/plans/theme.md): its tunables. Colors are
+# Infinito, our theme (plan `theme`): its tunables. Colors are
 # encoded sRGB, "#rrggbb" or "#rrggbbaa"; sizes are virtual pixels of the
 # 1280×720 design; times are seconds. Every key here is read, and every
 # name the screens and the theme ask for is here: a test checks both.
@@ -340,7 +340,7 @@ display = "Dosis, Iosevka Term, system-ui, sans-serif"
 "Motion.Slide.X" = 120
 "Motion.Slide.Y" = 56
 "Motion.Stagger" = 0.05
-# The credits' roll (`docs/plans/credits.md`, 5.3 and 5.7, the
+# The credits' roll (plan `credits`, 5.3 and 5.7, the
 # maintainer's choice of 2026-12-12): how fast it rolls (virtual pixels a
 # second), how long it waits after the last input before its bars go and
 # it rolls again (seconds), how long it eases in from rest (seconds), and

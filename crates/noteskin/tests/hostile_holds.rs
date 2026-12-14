@@ -1,5 +1,5 @@
 //! How long a hostile skin's Lua can hold the thread it runs on in one
-//! go (round LT, `docs/plans/lua.md`, "Slowness is not the skin's"): at
+//! go (round LT, plan `lua`, "Slowness is not the skin's"): at
 //! load, run straight through (a thread of its own, a test) or in turns
 //! (the web's page, desktop's window: `ddi_noteskin::lua::Pause`), and in
 //! a play's frame. What is held to is counted in work (the fuel run

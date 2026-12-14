@@ -3,7 +3,7 @@
 //! the field's perspective (or the `fov` frame's around it), back faces
 //! culled, its own faces hiding each other (here sorted far to near rather than through a depth buffer,
 //! which StepMania clears after every note anyway), then textured
-//! triangles in the skin's passes. `docs/plans/models.md`.
+//! triangles in the skin's passes. Plan `models`.
 
 use ddi_actor::{FrameCamera, ModelDraw, Perspective, View, mul4, transform_point};
 

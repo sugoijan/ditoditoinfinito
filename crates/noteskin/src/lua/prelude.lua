@@ -262,7 +262,7 @@ function NOTESKIN:GetMetricA(button, name)
 	return nil
 end
 
--- Our extension (docs/plans/skin-parameters.md): the value the player set
+-- Our extension (plan `skin-parameters`): the value the player set
 -- for a parameter the skin declares in its metrics (a choice's id, a
 -- toggle's boolean, a number, a color as `color` makes one), its default
 -- when unset, nil for a name it does not declare. Each call is a copy:
@@ -273,7 +273,7 @@ function NOTESKIN:GetParameter(name)
 	return v
 end
 
--- Our extension (docs/plans/noteskin-authoring.md, "Tap Shock"): whether
+-- Our extension (plan `noteskin-authoring`, "Tap Shock"): whether
 -- the play may be given a multiplayer battle's shocks, which a skin with
 -- `UseTapShock=1` draws with its `Tap Shock` element. A skin whose
 -- `Tap Mine` can look like that element asks, to keep a chart's own mines
@@ -282,7 +282,7 @@ function NOTESKIN:PlayHasShocks()
 	return H.play_has_shocks() == true
 end
 
--- Our extension (docs/plans/noteskin-authoring.md): the color the play's
+-- Our extension (plan `noteskin-authoring`): the color the play's
 -- ruleset shows a tier's judgment in ("W0" … "W5", "Miss", "Boo"), as
 -- "#rrggbb", where the ruleset has a set of its own (DDI's); nil where it
 -- has none, and the skin keeps its own art. A skin's hit effects may take

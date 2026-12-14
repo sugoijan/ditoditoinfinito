@@ -1,4 +1,4 @@
-//! Settings' home (`docs/plans/ui-levels.md`, section 21, round ST1): the
+//! Settings' home (plan `ui-levels`, section 21, round ST1): the
 //! root of the tree, a screen of its own under the shared bars.
 //!
 //! - **The find field** at the top finds a setting by its name as it is

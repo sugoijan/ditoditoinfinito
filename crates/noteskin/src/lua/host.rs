@@ -1058,7 +1058,7 @@ pub(crate) fn table<'gc>(ctx: Context<'gc>, host: &Rc<RefCell<Host>>) -> (Table<
             Ok(CallbackReturn::Return)
         }),
     );
-    // A song's scripts' movies (`docs/plans/phase-8-gaps.md`, step 3): a
+    // A song's scripts' movies (plan `phase-8-gaps`, step 3): a
     // movie sprite's `GetTexture` is its movie's one texture, whose
     // `rate`, `loop` and `position` act for every sprite showing the file
     // (`RageTexture`'s methods; `position` seeks to 0 only, as

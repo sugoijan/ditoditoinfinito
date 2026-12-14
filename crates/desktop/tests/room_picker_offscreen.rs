@@ -1,5 +1,5 @@
 //! An online room's song select (room model revision 17, round RL1:
-//! `docs/plans/multiplayer-room-songs.md`), drawn offscreen on this
+//! plan `multiplayer-room-songs`), drawn offscreen on this
 //! machine's GPU in the game's theme, over the room model's fake room
 //! (`ddi_room::fake`: the server's room in process; no network, no
 //! sign-in). Without a GPU adapter (CI) only the pictures are skipped:

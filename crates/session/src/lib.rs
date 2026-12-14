@@ -1,4 +1,4 @@
-//! One play session for both shells (`docs/plans/desktop.md`, D1 and step
+//! One play session for both shells (plan `desktop`, D1 and step
 //! 7.1): what a play does, platform-free, over `ddi_platform`'s traits.
 //! The web (`crates/web/src/play.rs`) and the desktop run the same code; each
 //! shell brings its audio (`AudioBackend`), its inputs ([`play::Inputs`])
@@ -49,7 +49,7 @@ pub mod stutter;
 
 /// Whose decode of an MP3 `song`'s notes are timed against: StepMania's
 /// for a simfile, Chrome's for a Dancing☆Onigiri work (danoniplus plays
-/// the browser's own decode; PLAN.md decision 46).
+/// the browser's own decode; main plan decision 46).
 pub fn music_target(song: &ddi_chart::Song) -> ddi_platform::mp3::Target {
     if song.source.format == ddi_chart::SourceFormat::Danoni {
         ddi_platform::mp3::Target::Chromium

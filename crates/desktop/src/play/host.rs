@@ -101,7 +101,7 @@ struct Readied {
     scripts: SongScripts,
     /// Start was pressed (or a new device's choice made): the play
     /// begins once everything is ready, the loading screen up meanwhile
-    /// (`docs/plans/start-prompt.md`).
+    /// (plan `start-prompt`).
     started: bool,
     /// Everything the play waits for is ready (as of the last poll).
     ready: bool,
@@ -369,7 +369,7 @@ pub struct Host {
     /// The last play finished, in words, the pacing report's label
     /// (`Shell::pacing_text`, `--pacing-report`): what it is a table of.
     /// What each play did is said as records as it happens (round QL,
-    /// `docs/plans/logging.md`, "A quiet terminal"), never a list.
+    /// plan `logging`, "A quiet terminal"), never a list.
     pub last_played: Option<String>,
     /// The graphics backend's name, for the records.
     pub graphics: String,
@@ -1435,7 +1435,7 @@ impl Host {
     }
 
     /// The prompt's quiet suggestion to calibrate (`PromptInfo::timing`,
-    /// `docs/plans/quiet-calibration.md`; the web's `timing_hint`): none
+    /// plan `quiet-calibration`; the web's `timing_hint`): none
     /// where the play's purpose has none (`Purpose::shows_timing_hint`);
     /// else what the kept plays on the devices say and whether both are
     /// calibrated, in a line.
@@ -2410,7 +2410,7 @@ impl Host {
             return;
         }
         // Restarted: the same play again at once, nothing kept, the
-        // backdrop as it was (`docs/PLAN.md` decision 79).
+        // backdrop as it was (main plan decision 79).
         if matches!(ended, Ended::Restart) {
             // A scene's restart: its play again from the same place,
             // opened by its line.
@@ -3162,7 +3162,7 @@ fn results_action(
 }
 
 /// A TESTING AID: the touch controls' look (`DDI_TOUCH_LOOK=glass|mat|glyphs`,
-/// `docs/plans/touch-controls.md`); the default without it.
+/// plan `touch-controls`); the default without it.
 fn touch_look() -> ddi_shell::touch_controls::Look {
     std::env::var("DDI_TOUCH_LOOK")
         .ok()

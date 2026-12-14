@@ -1,4 +1,4 @@
-//! An import as records (round LG3, `docs/plans/logging.md`, "An import's
+//! An import as records (round LG3, plan `logging`, "An import's
 //! records"), at `ddi::import`, the same from both shells: one record a
 //! finished import with its counts and how long it took, one a kind of
 //! what it found with how many, or why it failed by its kind. Never a

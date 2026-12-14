@@ -1,4 +1,4 @@
-//! The 2D pass (`docs/plans/ui-core.md`, P11 and step 2): draws a
+//! The 2D pass (plan `ui-core`, P11 and step 2): draws a
 //! [`DrawList`] through a plain (non-sRGB) view of the target, blending in
 //! encoded values as StepMania and the browser do, with no offscreen pass.
 //!

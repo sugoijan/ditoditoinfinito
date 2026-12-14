@@ -1,5 +1,5 @@
 //! A Dancing☆Onigiri work's back and mask layers on desktop
-//! (`docs/plans/overlays.md`, `docs/plans/desktop.md` 7.5b), as the web's
+//! (plan `overlays`, plan `desktop` 7.5b), as the web's
 //! `stage.rs` shows them: the contents a song's layers show (its images,
 //! read where the library found them; its text, drawn here as the web's
 //! canvas draws it) read on a thread once per song, written to their

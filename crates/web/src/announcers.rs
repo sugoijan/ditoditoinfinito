@@ -1,4 +1,4 @@
-//! Announcers (`docs/plans/announcers.md`, steps 2 and 3): ours, which
+//! Announcers (plan `announcers`, steps 2 and 3): ours, which
 //! come with the game, listed in `announcers/index.json` (`xtask
 //! gen-announcers`) and their sounds fetched from `announcers/<name>/`
 //! ([`bundled`]); and the imported, each kept as

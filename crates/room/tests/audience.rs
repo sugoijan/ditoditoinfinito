@@ -1,5 +1,5 @@
 //! The audience through the fake room (`ddi_room::audience`,
-//! `docs/plans/multiplayer-audience.md`): the public view and what it must
+//! plan `multiplayer-audience`): the public view and what it must
 //! not say; the bound, the count, the host's closing and the room's end;
 //! two thousand seats on relays following a 73-player stage at four
 //! frames a second, every seat's fields equal to the room's; a relay's

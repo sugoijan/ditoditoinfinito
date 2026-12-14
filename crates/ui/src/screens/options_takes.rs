@@ -1,4 +1,4 @@
-//! An announcer's tag's tiles (round PN, `docs/plans/ui-levels.md`,
+//! An announcer's tag's tiles (round PN, plan `ui-levels`,
 //! section 43): what the tag leaves out, shown on the chosen pack's own
 //! takes. Of the lines a take carrying the tag is said for, the one with
 //! the most takes (`ddi_library::announcer::pool::TagLine`), headed by its

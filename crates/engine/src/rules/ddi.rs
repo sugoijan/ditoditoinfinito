@@ -1,4 +1,4 @@
-//! DDI, the game's own ruleset (`docs/plans/ddi-ruleset.md`): windows on
+//! DDI, the game's own ruleset (plan `ddi-ruleset`): windows on
 //! a grid of 1/120 s (1/144 on Hard, 1/90 on Easy), an early and a late
 //! word for every tier, combo to Great, optional Boos with their
 //! exemptions, the lane locked by a mine stepped on, holds earning a unit
@@ -76,7 +76,7 @@ pub const UNIT_POINTS: i64 = 50;
 /// The most a tap-like note gives.
 pub const MOST_TAP_POINTS: i64 = 50;
 
-/// The combo part's rule (`docs/plans/ddi-ruleset.md`, "Score" and
+/// The combo part's rule (plan `ddi-ruleset`, "Score" and
 /// "Combos count (2026-11-16)"). PROVISIONAL, named: every note judged in
 /// combo adds [`combo_points`] of the combo after it to the score, as
 /// whole numbers in the order the notes are judged; nothing is divided by
@@ -130,7 +130,7 @@ pub fn full_combo_points(notes: u32) -> i64 {
     i64::try_from(total).unwrap_or(i64::MAX)
 }
 
-/// The percent's rule (`docs/plans/ddi-ruleset.md`, "Score" and
+/// The percent's rule (plan `ddi-ruleset`, "Score" and
 /// "Grades"; round U, 2026-11-17, room model revision 13): nine tenths
 /// the accuracy, one tenth the combo part over a full combo's of the
 /// notes the play was shown ([`percent_of`]). The maintainer: "people
@@ -948,7 +948,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<DdiScoreView>(&kept).unwrap(), v);
     }
 
-    /// `ddi-combo-v0`'s numbers, as `docs/plans/ddi-ruleset.md` has them.
+    /// `ddi-combo-v0`'s numbers, as plan `ddi-ruleset` has them.
     #[test]
     fn combo_points_ramp_to_a_hundred_then_grow_slowly() {
         assert_eq!(COMBO_SCORE, "ddi-combo-v0");

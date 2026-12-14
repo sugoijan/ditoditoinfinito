@@ -415,7 +415,7 @@ impl Screen for Ticker {
 }
 
 /// The stall of a stage's prompt under reduced motion
-/// (`docs/plans/multiplayer-prototype-progress.md`, the DDI ruleset's
+/// (plan `multiplayer-prototype-progress`, the DDI ruleset's
 /// round 3): an idle shell waits for a screen's deadline on its own clock
 /// (a browser's, in whole tenths of a millisecond or whole milliseconds
 /// since the page loaded) and tells the UI how long it was idle. The two

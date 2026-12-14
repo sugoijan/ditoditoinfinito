@@ -1,4 +1,4 @@
-//! Settings' pictures drawn ahead (round PL, `docs/plans/ui-levels.md`,
+//! Settings' pictures drawn ahead (round PL, plan `ui-levels`,
 //! section 45): the list of the stills Settings would ask for, in the
 //! order they are wanted, made from the options' tree and model as
 //! Settings lays them out, without opening any screen. Each still is the

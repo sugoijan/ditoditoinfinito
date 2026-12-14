@@ -1,4 +1,4 @@
-//! Recording notes (`docs/plans/editor.md`, "Note record"): the music
+//! Recording notes (plan `editor`, "Note record"): the music
 //! plays from a measure before the start row, and each press of a lane,
 //! at the song second it was heard (its time stamp turned into it as a
 //! play judges a press), is put on the snap's nearest row; a press held

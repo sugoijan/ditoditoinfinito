@@ -1,5 +1,5 @@
 //! StepMania's named background effects and transitions drawn offscreen
-//! (`ddi_library::backgrounds::effects`, `docs/plans/overlays.md`):
+//! (`ddi_library::backgrounds::effects`, plan `overlays`):
 //! placements, tints, the additive blend and a wipe, read back as pixels
 //! on a plain and an sRGB target. Skipped without a GPU.
 

@@ -1,5 +1,5 @@
 //! Drawing Settings' pictures ahead as both shells follow it (round PL,
-//! round PA2, `docs/plans/ui-levels.md` section 45; round S6A: one owner
+//! round PA2, plan `ui-levels` section 45; round S6A: one owner
 //! of what each shell kept a copy of): whether it is open this frame,
 //! what its list is made from and the list itself. A shell says what only
 //! it knows ([`Said`]: its gates, whether memory is tight, the system's

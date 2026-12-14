@@ -1,4 +1,4 @@
-//! Phase 10's rulesets on desktop (`docs/plans/rulesets.md`), with no
+//! Phase 10's rulesets on desktop (plan `rulesets`), with no
 //! device (`Audio::headless` on a fake clock): a bundled chart autoplayed
 //! under DDR EXTREME and under DDR A's FLARE and LIFE4 gauges as the
 //! settings choose them, the results' FLARE rank, points and lamp, and

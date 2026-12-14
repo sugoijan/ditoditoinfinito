@@ -1,9 +1,9 @@
-//! Songs shared by link (`docs/plans/shared-songs.md`): what the game and
+//! Songs shared by link (plan `shared-songs`): what the game and
 //! its private server (`../ddi-server`) agree on, in one place. The ids,
 //! the limits, the expiry words, the JSON of a share being made, read and
 //! listed, the paths a share's files are at, the routes under the API's
 //! base, and the claims of an upload grant a room gives its host
-//! (`docs/plans/multiplayer-prototype-progress.md`, M5d). Serde only: the
+//! (plan `multiplayer-prototype-progress`, M5d). Serde only: the
 //! server depends on this crate by path and must not pull the game's
 //! library; `ddi_library::share` re-exports it for the game.
 //!

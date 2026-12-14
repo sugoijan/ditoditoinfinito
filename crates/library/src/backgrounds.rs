@@ -103,7 +103,7 @@ pub enum BgImage {
     Plain,
     /// A scripted background: a folder of the song, with a `default.lua`
     /// or in StepMania 3.9's or ITG's formats
-    /// (`docs/plans/scripted-backgrounds.md`), as listed in the scripts
+    /// (plan `scripted-backgrounds`), as listed in the scripts
     /// given to [`layers`]. The shell's script runtime draws it; under it
     /// the first layer shows [`BgImage::Black`], the second nothing.
     Scripted(String),
@@ -620,7 +620,7 @@ fn script_names(song: &Song) -> Vec<&str> {
 
 /// The folders of `song`'s folder `dir` (any file of the import, `paths`,
 /// relative to the import root) that its changes name
-/// (`docs/plans/scripted-backgrounds.md`): a script (a `default.lua`) or
+/// (plan `scripted-backgrounds`): a script (a `default.lua`) or
 /// an animation of StepMania 3.9's or ITG's formats (a `default.xml`, a
 /// `BGAnimation.ini`, a 3.0 folder of layers), whatever it holds; paths
 /// relative to `dir`, in the files' own case, in order of first use.
@@ -780,7 +780,7 @@ fn resolve<S: AsRef<str>, T: AsRef<str>>(
 }
 
 /// The look of a change showing its own file: its second file is an image
-/// among `images` or a movie among `movies` (`docs/plans/phase-8-gaps.md`,
+/// among `images` or a movie among `movies` (plan `phase-8-gaps`,
 /// step 2), else StepMania's blank graphic.
 fn look_of<S: AsRef<str>, T: AsRef<str>>(f: &[String], images: &[S], movies: &[T]) -> Look {
     Look::of(f, |name| match resolve(name, images, movies) {
@@ -1299,7 +1299,7 @@ pub fn movie_position(segments: &[BgSegment], index: usize, t: f64) -> f64 {
 }
 
 /// The movie a segment shows as its `part`: 0 its own file, 1 its second
-/// file (an effect's, `docs/plans/phase-8-gaps.md`, step 2); `None` when
+/// file (an effect's, plan `phase-8-gaps`, step 2); `None` when
 /// that part is no movie.
 pub fn movie_of(seg: &BgSegment, part: usize) -> Option<&str> {
     match (part, &seg.image, &seg.look.file2) {

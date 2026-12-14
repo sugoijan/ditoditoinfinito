@@ -1,4 +1,4 @@
-//! Options on desktop (`docs/plans/desktop.md`, 7.4): the theme's options
+//! Options on desktop (plan `desktop`, 7.4): the theme's options
 //! screen on the player's settings (`storage.json`), through the shared
 //! shell (`ddi_ui::screens::options_shell`), as the web's options page
 //! runs it. What only the platform does is [`Desktop`]'s: the volume
@@ -512,7 +512,7 @@ pub fn screen_in(
 
 /// The skins Settings' pictures may be drawn ahead with on desktop
 /// (round PL): the bundled ones alone (a folder's skin would run its Lua
-/// while the player idles, `docs/plans/ui-levels.md` section 45), from
+/// while the player idles, plan `ui-levels` section 45), from
 /// what the run read of them once
 /// ([`crate::library::noteskins::bundled_once`]); which of them have their
 /// Lua off asked each time.

@@ -1,4 +1,4 @@
-//! The named CPUs practice seats (`docs/plans/multiplayer-prototype-progress.md`,
+//! The named CPUs practice seats (plan `multiplayer-prototype-progress`,
 //! M7b): our own catalog (`cpu_roster.json`), each CPU an invented name (data,
 //! the same in every language), a personality (`ddi_engine::cpu::Skills`: a
 //! preset's name or seven multipliers) and a level (one of the engine's

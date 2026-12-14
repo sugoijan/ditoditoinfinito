@@ -1,4 +1,4 @@
-//! Which plugins are switched on (`docs/plans/source-plugins.md`,
+//! Which plugins are switched on (plan `source-plugins`,
 //! "Installing": a plugin found in the folder is off until switched on;
 //! one switch is the whole consent). Kept apart from the settings, as a
 //! file of its own in the configuration folder, `plugins.json`:

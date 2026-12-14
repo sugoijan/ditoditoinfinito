@@ -1,4 +1,4 @@
-// The video decoder worker (docs/plans/video-backgrounds.md, step 2). Runs
+// The video decoder worker (plan `video-backgrounds`, step 2). Runs
 // the FFmpeg module (`video/ddivideo.wasm`, built by video/build.sh), which
 // is a WASI reactor: this file implements the WASI calls it imports, over
 // the `Blob`s the page sends, read with `FileReaderSync`. Embedded in the
@@ -234,7 +234,7 @@ function guarded(raw) {
   return wrapped;
 }
 
-// The 20 calls the module imports (docs/plans/video-backgrounds.md, step 1).
+// The 20 calls the module imports (plan `video-backgrounds`, step 1).
 const wasi = {
   environ_get: () => ERRNO.SUCCESS,
   environ_sizes_get: (count, size) => {

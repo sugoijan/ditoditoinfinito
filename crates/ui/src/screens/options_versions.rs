@@ -1,4 +1,4 @@
-//! The More charts rows' pictures (round PX-G, `docs/plans/ui-levels.md`,
+//! The More charts rows' pictures (round PX-G, plan `ui-levels`,
 //! section 32): Without onigiri, Without center, Pump on 5 keys and 5 keys
 //! on Pump. Each a chart's phrase in its own layout beside the version the
 //! game makes of it (`ddi_chart::simplify`, `Song::add_chart_versions`,

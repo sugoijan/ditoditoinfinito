@@ -1,4 +1,4 @@
-//! The chart editor's audio view on the device (`docs/plans/editor.md`,
+//! The chart editor's audio view on the device (plan `editor`,
 //! "The audio view"): the picture the editor screen paints (its rows
 //! the music's waveform and spectrogram, `ddi_ui::screens::editor::audio`)
 //! written into a texture the 2D pass shows under [`SOURCE`], at the

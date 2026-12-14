@@ -1,7 +1,7 @@
 // The music's analysis for the background study, made once when a song
 // loads, from the samples Web Audio decoded: what each visualization may
 // follow, a value every HOP seconds. A design approximation of what the
-// game would compute at load (docs/plans/phase-8-gaps.md, step 5), not
+// game would compute at load (plan `phase-8-gaps`, step 5), not
 // its reference.
 "use strict";
 

@@ -1,5 +1,5 @@
 //! FFR levels among an import's files or a song folder's
-//! (`docs/plans/phase-10.md`, step 2), for both shells: which files may be
+//! (plan `phase-10`, step 2), for both shells: which files may be
 //! levels ([`find_levels`]), each read into a song ([`read_level`]) with
 //! its list entry ([`entry`]), and read again for a play ([`chart_song`],
 //! [`music`]).

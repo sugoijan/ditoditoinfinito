@@ -94,7 +94,7 @@ lettering as path data small enough for the page's first round trip,
 with the palette and the rain atlas's outlines; `site/boot-art.js`
 draws them, the rings painted by the Vivid material ported to
 JavaScript as `preview.js` ports it, on the game's clock
-(`docs/plans/start-menu.md`). Keep them in step when the title changes.
+(plan `start-menu`). Keep them in step when the title changes.
 
 ## README title
 

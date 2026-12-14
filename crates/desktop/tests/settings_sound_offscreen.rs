@@ -1,5 +1,5 @@
 //! Settings' sound previews and the home's tiles (round PX-B,
-//! `docs/plans/ui-levels.md`, section 27) as the desktop window draws
+//! plan `ui-levels`, section 27) as the desktop window draws
 //! them, offscreen on this machine's GPU, with no sound device: the
 //! volumes' dials playing the preview through the desktop's player on a
 //! clock the test moves a 60th of a second a frame (`Audio::headless`),

@@ -130,5 +130,5 @@ packets (`crates/desktop/src/video/mf.rs`). It requires unique usable packet PTS
 only to correlate transform output with input pictures, while the checked
 codec models keep DTS-based game timing. AVI has no such packet identity
 source and is refused by this initial Windows class. Auto on Windows
-remains the module; `docs/plans/native-video.md` records the deferred-host
+remains the module; plan `native-video` records the deferred-host
 verification and explicit opt-in modes.

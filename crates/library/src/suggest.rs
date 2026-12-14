@@ -1,4 +1,4 @@
-//! Suggestions while a search is typed (`docs/plans/ui-core.md`, step 4
+//! Suggestions while a search is typed (plan `ui-core`, step 4
 //! and 6.2): song titles, artists and packs that the text typed so far
 //! starts, folded and romanised as [`crate::search`] does, so `さく`
 //! suggests `桜` transliterated `Sakura` and `sak` suggests `さくら`.

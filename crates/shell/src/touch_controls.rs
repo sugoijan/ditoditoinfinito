@@ -1,4 +1,4 @@
-//! A play's touch controls drawn (`docs/plans/touch-controls.md`): the
+//! A play's touch controls drawn (plan `touch-controls`): the
 //! buttons or the pad `ddi_ui::touch_controls` places, over the field
 //! (which stays as it is), translucent, each lane's target showing its
 //! receptor's glyph turned as the receptor is, lit while it is held. Drawn

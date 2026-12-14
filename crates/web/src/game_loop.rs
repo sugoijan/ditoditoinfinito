@@ -1108,7 +1108,7 @@ impl GameLoop {
         // touchstarts.
         debug["touchSelection"] = json!(crate::web::touch::selection_counts());
         // The touch controls placed (CSS pixels), and whether they show
-        // (`docs/plans/touch-controls.md`).
+        // (plan `touch-controls`).
         // The receptors' row (round DE: lifted above the touch controls
         // under Reverse on an upright screen), CSS pixels.
         let [y, lifted] = crate::web::touch::receptors();
@@ -1188,7 +1188,7 @@ impl GameLoop {
                     // x, y, radius), else null.
                     "quitButton": crate::web::touch::quit_at(),
                     // The touch controls placed (CSS pixels), and whether
-                    // they show (`docs/plans/touch-controls.md`).
+                    // they show (plan `touch-controls`).
                     "finished": p.finished(),
                     "failed": p.failed(),
                     // The lane covers now ("sudden+ 30%"; null when off).
@@ -1277,7 +1277,7 @@ impl GameLoop {
                     })),
                     "stage_won": s.battle().is_some_and(|b| b.won()),
                     // An online stage played live
-                    // (`docs/plans/multiplayer-online-play.md`): the
+                    // (plan `multiplayer-online-play`): the
                     // room's clock as estimated (offset and uncertainty,
                     // ms), the play's stream (batches acknowledged and
                     // not), the frames read, the seats marked stale, the
@@ -1814,7 +1814,7 @@ fn watch_debug(watch: Option<&ddi_shell::play_view::WatchDrawn>) -> Value {
 /// seconds), when each one's voice and sound end (`voicedEnd`,
 /// `soundEnd`: the voice counts it said until the first), how many its
 /// gate dropped, those due but not decoded yet,
-/// and those not in the pack (`docs/plans/announcers.md`).
+/// and those not in the pack (plan `announcers`).
 fn announcer_debug(a: &ddi_session::announcer::Report) -> Value {
     json!({
         "spoken": a.spoken.iter().map(|(f, _)| f).collect::<Vec<_>>(),

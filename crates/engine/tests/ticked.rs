@@ -1,4 +1,4 @@
-//! Ticked holds (StepMania's pump game, `docs/plans/pump.md`) through a
+//! Ticked holds (StepMania's pump game, plan `pump`) through a
 //! whole play: combo, score, gauge and lamps.
 //!
 //! Chart (60 BPM, so beat `b` is at `b` seconds), pump-single:

@@ -43,7 +43,7 @@ enum Commands {
         layers: bool,
     },
     /// The UI's languages (locales/): check them, report a language's
-    /// messages, record reviews (docs/plans/localization.md).
+    /// messages, record reviews (plan `localization`).
     L10n {
         #[command(subcommand)]
         action: l10n::Action,

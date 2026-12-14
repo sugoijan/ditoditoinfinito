@@ -1,4 +1,4 @@
-//! Where the play history is kept (`docs/plans/play-history.md`): one
+//! Where the play history is kept (plan `play-history`): one
 //! [`PlayEntry`] a play, written by the shell through a [`PlayStore`]
 //! (the web: IndexedDB; desktop: files) and read back by
 //! `ddi_ui::state::history`, which knows what the entries hold. Here they

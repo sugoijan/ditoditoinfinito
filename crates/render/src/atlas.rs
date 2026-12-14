@@ -2,7 +2,7 @@
 //! left to right on shelves, a new shelf under the last when none fits.
 //! Text runs are its rectangles (`text_atlas`): one line high, of a few
 //! sizes, so shelves waste little, and a page is cleared whole rather than
-//! freed run by run (`docs/plans/ui-core.md`, P4).
+//! freed run by run (plan `ui-core`, P4).
 
 /// A rectangle of a page, in texels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

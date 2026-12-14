@@ -44,7 +44,7 @@ clip() {
     --png "$dir/$name.png" ${checks[@]+"${checks[@]}"} || failed+=("$name")
 }
 
-# What packs ship (docs/research/video-backgrounds.md, section 1): Xvid and
+# What packs ship (research note `video-backgrounds`, section 1): Xvid and
 # H.264 in AVI, raw MPEG-2 streams named .avi. B-frames on, as encoders do.
 clip xvid.avi 320x240 --colorspace 601 --range limited -- \
   -c:v mpeg4 -vtag XVID -bf 2 -q:v 4

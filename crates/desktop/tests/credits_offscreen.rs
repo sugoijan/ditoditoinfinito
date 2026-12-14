@@ -1,4 +1,4 @@
-//! The theme's credits, a roll (`docs/plans/credits.md`, round CR1),
+//! The theme's credits, a roll (plan `credits`, round CR1),
 //! drawn offscreen on this machine's GPU as the desktop window draws it
 //! (`--screen credits`): the shared header with its Back button and the
 //! wordmark, the roll over the menu's rain on its band, its scrollbar,

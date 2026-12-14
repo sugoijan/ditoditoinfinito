@@ -335,7 +335,7 @@ impl RuntimePreview {
     /// three runs in four; never at 60 or 120, nor at 8 in the shell's
     /// test), and a failed hand hides for the rest of the play. Playing
     /// the new chart as a fresh preparation from a rest is left for a
-    /// later round (`docs/plans/multiplayer-prototype-progress.md`, "Step
+    /// later round (plan `multiplayer-prototype-progress`, "Step
     /// down", "Not done"). The planning cursor and every published
     /// contact stay as they are.
     pub fn step_down(&mut self) {

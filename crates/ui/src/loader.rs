@@ -1,5 +1,5 @@
-//! The loader's rule, shared by the shells (round DS-A, `docs/plans/
-//! desktop.md`, "The app's opening"): pure, on a clock it is given
+//! The loader's rule, shared by the shells (round DS-A, plan
+//! `desktop`, "The app's opening"): pure, on a clock it is given
 //! (milliseconds), so that it is tested without a window. A shell says
 //! what its parts are and reports how far each is a frame ([`Part`]); the
 //! rule answers what the frame shows of the loader ([`Frame`]): the bar's

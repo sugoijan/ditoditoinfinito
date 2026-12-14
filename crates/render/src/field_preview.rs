@@ -1,5 +1,5 @@
 //! The field as play draws it, in a panel of the menus: Options' preview
-//! (`docs/plans/ui-core.md`, step 6.3). Each frame it plays the demo chart
+//! (plan `ui-core`, step 6.3). Each frame it plays the demo chart
 //! ([`ddi_engine::demo`], looping, autoplayed with a few misses and
 //! drops) with the options being chosen and draws the frame as play
 //! does, HUD and all, into a texture of its own that the 2D pass draws as
@@ -77,7 +77,7 @@ const PAUSE: f64 = 0.25;
 /// A seek further on than the demo's own step (`demo::MAX_STEP`) plays
 /// the last of these seconds before it again, a step a 30th of a second,
 /// so judgments' effects under way show as they would have (a snapshot of
-/// the preview, `docs/plans/noteskin-scene.md`).
+/// the preview, plan `noteskin-scene`).
 const WARM_UP: f64 = 1.0;
 const WARM_STEP: f64 = 1.0 / 30.0;
 

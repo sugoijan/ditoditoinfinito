@@ -1,5 +1,5 @@
 //! Images a skin's load drew, kept a while for the next load of the same
-//! skin (`docs/plans/shell-sharing.md`, item 1): the start prompt's
+//! skin (plan `shell-sharing`, item 1): the start prompt's
 //! diagram and the play ready one skin twice, for two layouts and two
 //! Lua environments, from the same documents drawn at the same sizes.
 //! Each shell keeps its own kind of image (desktop's RGBA, the web's

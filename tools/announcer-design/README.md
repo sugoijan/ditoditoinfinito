@@ -176,7 +176,7 @@ and Universal Audio's [reverb explanation](https://www.uaudio.com/blogs/ua/the-b
 
 Tries voices for an announcer pack of our own made with ElevenLabs
 (`announcer.py`) or here with Kokoro (`kokoro.py`, below;
-`docs/plans/announcers.md`, "Packs of our own"), and makes our packs
+plan `announcers`, "Packs of our own"), and makes our packs
 with Kokoro (`pack.toml` in English, `pack-ja.toml` in Japanese; "Our
 pack" below), which the game ships.
 `announcer.py` takes Python 3.11 or later, standard library only.
@@ -276,7 +276,7 @@ $K loudness --dest target/scratch/announcer-loudness   # a few lines at several 
   compressor, then to a voiced RMS of −12 dBFS under a limiter that
   keeps true peaks under −1 dBFS (`announcer-level-v3`; about
   −13.4 LUFS, 3 LU under a song's music, the loudest at which the
-  limiter has little to do: `docs/plans/announcers.md`, "Smoother
+  limiter has little to do: plan `announcers`, "Smoother
   leveling").
   This script only cuts a lead or a closer off before that and encodes
   the result after, at 44.1 kHz in 128 kb/s MP3. So the tool takes
@@ -427,7 +427,7 @@ A development page that runs the announcer director's core
 (`crates/voice-director/`, `voice-director-v0`, provisional, not called by
 the game) as wasm and draws what it decides: timelines, the state under a
 cursor, the rules with two sets side by side, a graph for each type of
-play, the lines and a pack (`docs/plans/announcer-revamp.md`, section
+play, the lines and a pack (plan `announcer-revamp`, section
 2.18). English only; never packaged or linked from the game. From the
 repository root:
 
@@ -458,7 +458,7 @@ with a Show me of its two answers side by side. The sheets are
 `director/study/src/sheets.rs`; `cargo run -p ddi-director-study --bin
 sheets` prints them, `-- --rules` the sentences, and `-- --write` puts the
 new lines' sheets above their `[[provisional]]` entries in `pack.toml`
-and in section 2.19 (`cargo test -p ddi-director-study --test sheets`
+and in `director/SHEETS.md` (`cargo test -p ddi-director-study --test sheets`
 fails where they differ). The provisional lines are never bundled. To
 hear them in the page, make them, then measure them for it (uv, cargo
 and ffmpeg; they land under `target/` alone):

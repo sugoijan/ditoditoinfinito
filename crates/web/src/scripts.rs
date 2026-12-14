@@ -1,5 +1,5 @@
 //! A song's scripted backgrounds and foregrounds on the web
-//! (`docs/plans/scripted-backgrounds.md`): the files its import kept
+//! (plan `scripted-backgrounds`): the files its import kept
 //! (`bga/<path>`, [`ddi_library::manifest::ManifestEntry::bg_scripts`])
 //! read from the library, their images decoded by the browser, their Lua
 //! loaded (`ddi_session::scripted`), for the game loop to run and draw
@@ -27,7 +27,7 @@ pub(crate) struct Loaded {
     /// decodes them), by file relative to the song's folder.
     pub(crate) sounds: Vec<(String, ddi_platform::decode::DecodedAudio)>,
     /// Their movies' files, by file relative to the song's folder
-    /// (`docs/plans/phase-8-gaps.md`, step 3).
+    /// (plan `phase-8-gaps`, step 3).
     pub(crate) movies: Vec<(String, web_sys::Blob)>,
 }
 

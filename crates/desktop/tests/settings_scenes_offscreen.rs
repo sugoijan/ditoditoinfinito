@@ -1,5 +1,5 @@
 //! Settings' pictures drawn by the game itself (round PX-A,
-//! `docs/plans/ui-levels.md`, section 26) as the desktop window draws
+//! plan `ui-levels`, section 26) as the desktop window draws
 //! them, offscreen on this machine's GPU, with no sound device: every row
 //! whose tiles are a scene (`ddi_ui::screens::options_scenes`) opened from
 //! its card, under DDI and, for Dancing☆Onigiri's own rows, its rules;

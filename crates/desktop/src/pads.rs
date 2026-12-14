@@ -1,4 +1,4 @@
-//! Controllers on desktop (`docs/plans/desktop.md`, section 2, D5): gilrs
+//! Controllers on desktop (plan `desktop`, section 2, D5): gilrs
 //! on a thread of its own, its events turned into the snapshots the web's
 //! Gamepad API gives, fed to the same [`PadTracker`] (axes, hats,
 //! hysteresis, plausible timestamps), and the edges sent to the main
@@ -417,7 +417,7 @@ fn mapping_said(source: gilrs::MappingSource) -> &'static str {
 /// product numbers, where its mapping comes from and whether it reads by
 /// the standard numbering. Never what is unique to its unit (a serial
 /// number, a hardware address; gilrs's uuid is left out too): the rule of
-/// 2026-12-08, `docs/plans/logging.md`, "What a record carries".
+/// 2026-12-08, plan `logging`, "What a record carries".
 pub fn tell_connected(
     slot: usize,
     name: &str,

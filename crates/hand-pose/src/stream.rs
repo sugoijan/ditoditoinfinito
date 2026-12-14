@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 すごいジャン <me@sugoijan.dev>
 // SPDX-License-Identifier: MIT
-//! Stream mode for dense passages (`docs/plans/hand-stream-mode.md`).
+//! Stream mode for dense passages (plan `hand-stream-mode`).
 //!
 //! Dense stretches of a chart leave exact rolling preparation for motion fitted
 //! once per knot: every note keeps its arrow and its time, but contact is no

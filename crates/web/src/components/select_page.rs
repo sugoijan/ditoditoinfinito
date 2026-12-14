@@ -1,4 +1,4 @@
-//! Song select at `#/` (`docs/plans/ui-core.md`, step 6.2): our theme's
+//! Song select at `#/` (plan `ui-core`, step 6.2): our theme's
 //! `SelectScreen` on the app's canvas over the whole window, on the real
 //! library (the bundled manifest and the imported songs), with the
 //! player's bests from the play history.
@@ -611,7 +611,7 @@ impl SelectPage {
                 .with_sharing_if(crate::router::sharing(&Settings::load()))
         };
         let screen = screen
-            // A chart's kept plays (`docs/plans/play-history.md`, Replays).
+            // A chart's kept plays (plan `play-history`, Replays).
             .with_plays(ddi_ui::state::history::plays_list(
                 crate::history::plays(),
                 Rc::new(crate::history::tz_minutes),
@@ -956,7 +956,7 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
         SelectCall::WatchPlay(id) => cx.request(UiRequest::Navigate(replay_hash(&id, false))),
         SelectCall::ShowPlay(id) => cx.request(UiRequest::Navigate(replay_hash(&id, true))),
         SelectCall::RemovePlay(id) => crate::history::remove_play(&id),
-        // The chart editor (`docs/plans/editor.md`).
+        // The chart editor (plan `editor`).
         SelectCall::Edit { song, chart } => {
             crate::select_preview::close();
             cx.request(UiRequest::Navigate(

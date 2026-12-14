@@ -1,5 +1,5 @@
 //! The music's analysis a generative background follows
-//! (`docs/plans/phase-8-gaps.md`, step 5): made once when a play loads,
+//! (plan `phase-8-gaps`, step 5): made once when a play loads,
 //! from the samples it plays, a frame every [`HOP`] seconds. As the
 //! design study's (`tools/background-design/analysis.js`), less what its
 //! choices left unused:

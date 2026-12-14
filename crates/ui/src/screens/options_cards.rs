@@ -1,4 +1,4 @@
-//! A section of Settings as cards (round ST2, `docs/plans/ui-levels.md`,
+//! A section of Settings as cards (round ST2, plan `ui-levels`,
 //! section 22): its groups as bands, in the tree's order, each band a grid
 //! of cards, a card a setting: its name, its current choice in words and,
 //! where it has one, a picture of that choice.

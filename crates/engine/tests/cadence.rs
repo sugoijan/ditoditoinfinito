@@ -1,5 +1,5 @@
 //! Judging does not depend on how often the play is updated
-//! (`docs/plans/play-history.md`, step 1): the same presses and releases,
+//! (plan `play-history`, step 1): the same presses and releases,
 //! fed with updates every millisecond, at 60 and 144 Hz and at uneven
 //! random intervals of 1–50 ms, give the same judge events (kind, lane,
 //! time), tally, score, grade and life, under every ruleset, both hold

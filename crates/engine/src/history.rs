@@ -1,4 +1,4 @@
-//! What a play's record keeps of it (`docs/plans/play-history.md`): the
+//! What a play's record keeps of it (plan `play-history`): the
 //! presses and releases as judged ([`PlayLog`]), judged again by
 //! [`replay`] with no clock, device or audio, and the judgements and life
 //! the play showed ([`PlayTiming`]). Both have a compact binary form with

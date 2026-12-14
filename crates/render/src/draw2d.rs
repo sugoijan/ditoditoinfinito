@@ -1,4 +1,4 @@
-//! The 2D pass's draw list (`docs/plans/ui-core.md`, "Draw list" and
+//! The 2D pass's draw list (plan `ui-core`, "Draw list" and
 //! P11): what a screen draws, in order, in its units (virtual pixels;
 //! [`crate::painter::Painter::draw`] scales them to physical pixels).
 //!

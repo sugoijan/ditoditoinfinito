@@ -1,5 +1,5 @@
 //! A Dancing☆Onigiri work's back and mask layers in play
-//! (`docs/plans/overlays.md`): the shared view (`ddi_shell::stage`) over
+//! (plan `overlays`): the shared view (`ddi_shell::stage`) over
 //! the images and text a song's layers show, decoded by the browser once
 //! per song (a retry keeps them) and copied to their textures by it.
 

@@ -1,5 +1,5 @@
 //! An import's report in the player's language
-//! (`docs/plans/localization.md`, step 4): what runs, the summary line,
+//! (plan `localization`, step 4): what runs, the summary line,
 //! the sections and each line's "what: why", worded from the values the
 //! library and the shells make where they find them
 //! ([`ddi_library::report`]). File and folder names, layouts and formats

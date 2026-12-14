@@ -1,4 +1,4 @@
-//! The start prompt (`docs/plans/ui-core.md`, step 6.4), one screen for
+//! The start prompt (plan `ui-core`, step 6.4), one screen for
 //! both shells: the song, its chart and the mods it will play with over
 //! its picture, until the player starts or goes back; or the linked folder
 //! the browser asks about again, the devices not calibrated yet, an
@@ -6,7 +6,7 @@
 //! what the play needs: the shell readies it behind the prompt, and a
 //! Start that comes first shows the loading screen ([`PromptStep::Loading`]:
 //! "Loading" over the play's own background, whose entrance runs there)
-//! until the play begins (`docs/plans/start-prompt.md`).
+//! until the play begins (plan `start-prompt`).
 //!
 //! The shell says what to show through [`PromptState`] (shared, its
 //! `version` bumped on every change: the screen builds itself again) and
@@ -30,7 +30,7 @@
 //! [`crate::widgets::volume`], the same component as song select's), with
 //! a quiet "Sound is muted" left of it while the volume is muted or at
 //! zero, so that nobody starts a song or a sound test in silence without
-//! knowing (`docs/plans/start-prompt.md`, "The music's volume").
+//! knowing (plan `start-prompt`, "The music's volume").
 //!
 //! Components: `Dialog` (the card, `Panel`'s fallback), `PlayButton`,
 //! `Button` and `Volume`; colors `Play.Field` (the play's own, under the picture),
@@ -129,7 +129,7 @@ pub fn timing_hint_for(
 
 /// The suggestion's line for `verdict`, what the kept plays say of the
 /// timing on the devices in use, and `calibrated`, whether both have a
-/// calibrated profile (`docs/plans/quiet-calibration.md`): a consistent
+/// calibrated profile (plan `quiet-calibration`): a consistent
 /// shift names its direction, calibrated or not; an uncalibrated setup
 /// with nothing to go on gets the neutral line; empty otherwise (noise
 /// around zero, or calibrated with nothing to go on), the row left
@@ -580,7 +580,7 @@ impl PromptInfo {
         self.timing = None;
     }
 
-    /// A multiplayer stage's prompt (`docs/plans/multiplayer-prototype-progress.md`,
+    /// A multiplayer stage's prompt (plan `multiplayer-prototype-progress`,
     /// M3): stage `number` of `stages` against its CPUs and other people,
     /// what running out of life does (out, or under Adaptive an easier
     /// chart), under the match's rules
@@ -827,7 +827,7 @@ pub struct PromptScreen {
     caps: RefCell<Vec<Option<crate::keycaps::Keycap>>>,
     keys_active: Option<Option<usize>>,
     /// The diagram was built for a touch screen (the touch controls under
-    /// the receptors, `docs/plans/touch-controls.md`): built again when
+    /// the receptors, plan `touch-controls`): built again when
     /// the input source changes between touch and the rest.
     touch_built: bool,
     /// The view's strings are to be made again (the state or the hints
@@ -854,7 +854,7 @@ pub struct PromptScreen {
 const VOLUME: &str = "Volume";
 const VOLUME_SIZE: f32 = 36.0;
 
-/// Where the countdown is (`docs/plans/start-prompt.md`).
+/// Where the countdown is (plan `start-prompt`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Countdown {
     /// Not begun (begins when Start is first offered, if asked for).
@@ -1032,7 +1032,7 @@ impl PromptScreen {
     }
 
     /// Its play options' rows open their choosers, as Options' rows do
-    /// (`docs/plans/ui-levels.md`, round CH5): each made by `source`, a
+    /// (plan `ui-levels`, round CH5): each made by `source`, a
     /// pick this play's option (`PromptChoice::Option`).
     pub fn with_choosers(mut self, source: ChooserSource) -> PromptScreen {
         self.choosers = Some(source);

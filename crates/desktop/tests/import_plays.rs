@@ -1,4 +1,4 @@
-//! Plays imported from an export on desktop (`docs/plans/phase-10.md`,
+//! Plays imported from an export on desktop (plan `phase-10`,
 //! step 1; `ddi_desktop::history::Rework::import`), headless: plays kept
 //! in one plays folder exported, imported into another on the import's
 //! thread (their raw data as it was, a play of a song not here kept,

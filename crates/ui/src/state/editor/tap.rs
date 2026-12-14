@@ -1,4 +1,4 @@
-//! Tap-to-tempo (`docs/plans/editor.md`, step 5): a key tapped along to
+//! Tap-to-tempo (plan `editor`, step 5): a key tapped along to
 //! the music, its BPM estimated from the last taps, and while the music
 //! plays the second a tapped beat was heard at (the offset to apply).
 //!

@@ -1,4 +1,4 @@
-//! Part 7 of the study (2026-11-17, `docs/plans/ddi-ruleset.md`, "The
+//! Part 7 of the study (2026-11-17, plan `ddi-ruleset`, "The
 //! percent over every kept play"): how the percent is spread over every
 //! kept play under each baseline ruleset ([`BASES`]), under DDI as it is,
 //! and under DDI with a heavier miss, with the combo in the percent, and
@@ -1211,7 +1211,7 @@ pub(in super::super) fn run(dir: &Path, out: &Path) {
         "about": "The percent each ruleset gives the maintainer's kept plays (desktop), aggregates only: \
                   half-point histograms, counts, means and percentiles; no play's own values. Measured, \
                   nothing a play scores changed. From the ddi-session study combo_score_study \
-                  (DDI_COMBO_ONLY=distributions), docs/plans/ddi-ruleset.md.",
+                  (DDI_COMBO_ONLY=distributions), plan `ddi-ruleset`.",
         "units": "percent, 0 to 100; hist[i] counts the values in [i/2, (i+1)/2), the last bin includes 100; \
                   values below 0 (possible under a heavy miss) are counted in below_0 and in no bin; \
                   percentiles interpolate linearly between the sorted values",

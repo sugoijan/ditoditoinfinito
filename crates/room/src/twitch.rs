@@ -1,5 +1,5 @@
 //! The host's Twitch in a room (room model revision 18,
-//! `docs/plans/multiplayer-twitch.md`, B and C1): which of a person's
+//! plan `multiplayer-twitch`, B and C1): which of a person's
 //! Twitch lists keep people out of the room (the mirror: their bans, or
 //! their bans and blocks) and how much of their chat the room may show
 //! (the ceiling: emotes, or emotes and messages), both the setting of the

@@ -1,5 +1,5 @@
 //! A CPU-practice stage's opponents in miniature
-//! (`docs/plans/multiplayer-prototype-progress.md`, M6), as the desktop
+//! (plan `multiplayer-prototype-progress`, M6), as the desktop
 //! window draws them, on this machine's GPU offscreen and a fake clock
 //! with no sound device: eight CPUs beside a play each get a miniature
 //! field in a stable slot, drawn by the play's own skin, at 1280×720 and

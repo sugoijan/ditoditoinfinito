@@ -1,4 +1,4 @@
-//! The play history screen's list (round HS, `docs/plans/play-history.md`,
+//! The play history screen's list (round HS, plan `play-history`,
 //! "The history screen"): every kept play across every song, newest
 //! first, a heading for each local day; each row's facts as values the
 //! screen words ([`Row`]), built only for the rows shown ([`PlayList::row`]).

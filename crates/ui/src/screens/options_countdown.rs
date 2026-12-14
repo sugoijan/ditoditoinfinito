@@ -1,4 +1,4 @@
-//! Start countdown's picture (round PX-G, `docs/plans/ui-levels.md`,
+//! Start countdown's picture (round PX-G, plan `ui-levels`,
 //! section 32; cropped in round PX-I, section 34): the start prompt as a
 //! play opened from song select shows it, built by the prompt's own code
 //! ([`super::prompt::screen_card`]) from a sample play (Some Things

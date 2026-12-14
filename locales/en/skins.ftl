@@ -1,5 +1,5 @@
 ## The bundled noteskins' own options, under Options → Arrows for the
-## skin chosen (docs/plans/skin-parameters.md, "The bundled skins'
+## skin chosen (plan `skin-parameters`, "The bundled skins'
 ## words"): each a row's label on the left (about 24 Latin letters
 ## wide), its choices on the right (a switch's are Off and On, the
 ## common words) and its description below when it is focused (a

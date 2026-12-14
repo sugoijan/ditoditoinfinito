@@ -1,5 +1,5 @@
 //! A song without a background gets a generated one, drawn from its
-//! music (`docs/plans/phase-8-gaps.md`, step 5): each look shows, the
+//! music (plan `phase-8-gaps`, step 5): each look shows, the
 //! field filter darkens it behind the lanes as it darkens a picture, the
 //! same song second draws the same picture, the dusk sky (round SK, the
 //! default) fills the screen with no analysis of the music and is

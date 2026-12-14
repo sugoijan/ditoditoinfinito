@@ -1,4 +1,4 @@
-//! The first start's offer (`docs/plans/desktop.md`, D7): with no song
+//! The first start's offer (plan `desktop`, D7): with no song
 //! folder yet, the song folders of StepMania 5, ITGmania and OutFox found
 //! in their usual places are offered, never read without the player's
 //! choice. Only folder names are looked at: a place counts when it has a

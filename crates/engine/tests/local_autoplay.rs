@@ -178,7 +178,7 @@ fn play(song: &Song, index: usize, preset: &str) -> Option<(Results, u32)> {
         frame += 1;
     }
     // Judged again from its log, the same results
-    // (`docs/plans/play-history.md`).
+    // (plan `play-history`).
     let results = player.results();
     let again = ddi_engine::history::replay(
         song,

@@ -2,7 +2,7 @@
 //! local_announcers -- --ignored --nocapture` finds the announcers in each
 //! folder and zip (`.zip`, `.smzip`) under local folders, as an import
 //! would, and prints what each holds and passed over (third-party packs
-//! stay local; `docs/plans/announcers.md`, step 1).
+//! stay local; plan `announcers`, step 1).
 
 use std::path::{Path, PathBuf};
 

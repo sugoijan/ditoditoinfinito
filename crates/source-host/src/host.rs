@@ -24,7 +24,7 @@ use crate::installed::Installed;
 use crate::store::{FetchedSong, ItemKey, SharedStore};
 use crate::supervisor::{Command, Supervisor};
 
-/// How long a plugin may take (`docs/plans/source-plugins.md`, "What the
+/// How long a plugin may take (plan `source-plugins`, "What the
 /// game still does, whatever the plugin").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeouts {
@@ -443,7 +443,7 @@ impl Host {
         self.builtins.contains_key(id)
     }
 
-    /// The game is quiet, or no longer (`docs/plans/source-plugins.md`,
+    /// The game is quiet, or no longer (plan `source-plugins`,
     /// section 3: nothing new starts in a source during a play). While
     /// quiet, a request is kept and started once it is not; a built-in
     /// source's operations wait at their next step; a plugin's already

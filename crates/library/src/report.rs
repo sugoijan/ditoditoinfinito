@@ -1,4 +1,4 @@
-//! What an import reports, as values (`docs/plans/localization.md`,
+//! What an import reports, as values (plan `localization`,
 //! step 4): why a song, a skin or an announcer was left out, what is
 //! wrong with what was imported, what only a pack author would want to
 //! know, and what runs meanwhile. Each is made where it is found (the

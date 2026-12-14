@@ -1,5 +1,5 @@
 //! The wire contract between the desktop app and a song source plugin
-//! (`docs/plans/source-plugins.md`, section 2): a plugin is a separate
+//! (plan `source-plugins`, section 2): a plugin is a separate
 //! native program the player installs, started by the app and spoken to
 //! over its standard input and output.
 //!

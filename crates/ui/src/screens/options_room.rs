@@ -1,4 +1,4 @@
-//! A room in Settings (round ST3, `docs/plans/ui-levels.md`, section 23):
+//! A room in Settings (round ST3, plan `ui-levels`, section 23):
 //! This room, the first section while the player is in a room, and
 //! Battle → When you host, what a new room of theirs starts with.
 //!

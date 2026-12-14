@@ -5,7 +5,7 @@
 # the game's own choice; `xtask`'s `the_loader_chooses_each_case_s_language`,
 # the loader's function run under Node).
 #
-# The rule (`ddi_l10n::choose`, `docs/plans/localization.md`, "Choosing
+# The rule (`ddi_l10n::choose`, plan `localization`, "Choosing
 # the language"): the address's `?lang=` where a language has that tag;
 # else the settings' language where a language has that tag; else the
 # first of the system's languages (the browser's `navigator.languages`,

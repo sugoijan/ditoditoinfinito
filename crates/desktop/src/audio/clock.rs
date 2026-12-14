@@ -2,7 +2,7 @@
 //! starts on and when that frame is heard; [`Reading::sample`] turns the
 //! latest into the web's `getOutputTimestamp` pairing
 //! ([`ddi_platform::ClockSample`]), so the engine's `SongClock` works
-//! unchanged (`docs/plans/desktop.md`, section 1, and step 7.0's
+//! unchanged (plan `desktop`, section 1, and step 7.0's
 //! results).
 //!
 //! When a frame is heard, by host:

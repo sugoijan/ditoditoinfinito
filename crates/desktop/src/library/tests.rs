@@ -293,7 +293,7 @@ fn a_play_reads_its_charts_music_and_the_lyrics() {
 /// (its pack's folder before the top one, StepMania's four extensions),
 /// and a change naming a file the song lacks finds it in the shared
 /// folders, as the web's import finds it in the library
-/// (`docs/plans/phase-8-gaps.md`, step 1).
+/// (plan `phase-8-gaps`, step 1).
 #[test]
 fn random_movies_and_shared_files_come_from_the_stepmania_root() {
     let root = scratch("random-movies");

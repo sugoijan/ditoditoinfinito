@@ -1,5 +1,5 @@
 //! The announcer studio's scenes on song select and the results
-//! (`docs/plans/announcer-studio.md`, step 3): what the game's own screens
+//! (plan `announcer-studio`, step 3): what the game's own screens
 //! are shown with so that a line is heard where the game speaks it, the
 //! real announcer choosing what speaks.
 //!

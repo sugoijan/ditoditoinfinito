@@ -1,4 +1,4 @@
-//! Our own UI core (`docs/plans/ui-core.md`, step 3): screens drawn with
+//! Our own UI core (plan `ui-core`, step 3): screens drawn with
 //! the game's actors, on the web and on desktop alike. Platform-free: a
 //! shell turns its events into [`UiEvent`]s, calls [`Ui::handle`] inside
 //! its own handler and carries out the [`UiRequest`]s it gets back (those

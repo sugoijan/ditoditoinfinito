@@ -96,7 +96,7 @@ impl Button {
     }
 }
 
-/// What draws a layout's lane with a skin (`docs/plans/danoni-skins.md`):
+/// What draws a layout's lane with a skin (plan `danoni-skins`):
 /// a button's elements, the receptor, notes, heads and explosion (those
 /// StepMania's `dance/default` turns with their button) turned `turn`
 /// degrees more than the skin turns them.

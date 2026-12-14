@@ -1,7 +1,7 @@
 //! The emote providers' global sets as they answered on 2026-11-20,
 //! recorded once with the maintainer's leave and kept outside the
 //! repository (third-party data: never committed), read by the real
-//! parsers (round TW5, `docs/plans/multiplayer-twitch.md`). Opt-in:
+//! parsers (round TW5, plan `multiplayer-twitch`). Opt-in:
 //!
 //! `DDI_EMOTE_LISTS=<dir> cargo test -p ddi-chat --test emote_lists -- --ignored --nocapture`
 //!

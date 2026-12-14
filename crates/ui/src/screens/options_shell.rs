@@ -29,10 +29,10 @@ pub enum Leave {
     Demo {
         gl: bool,
     },
-    /// The announcer studio (`docs/plans/announcer-studio.md`).
+    /// The announcer studio (plan `announcer-studio`).
     Studio,
     /// The experimental settings (`super::experimental`;
-    /// `docs/plans/ui-levels.md`, stage 4).
+    /// plan `ui-levels`, stage 4).
     Experimental,
 }
 
@@ -45,7 +45,7 @@ pub trait OptionsPlatform {
     fn volume(&self, _volume: f32) {}
     /// Speaks a line of announcer `key` (`select music intro`, else any)
     /// at `share` of the music volume `volume`, inside the press that
-    /// chose it or moved its volume (`docs/plans/announcers.md`, step 3).
+    /// chose it or moved its volume (plan `announcers`, step 3).
     fn announce(&self, _key: &str, _volume: f32, _share: f32, _cx: &mut Cx) {}
     /// Plays `scene` over and over at `levels` (round PX-B,
     /// [`crate::state::sound_preview`]), in place of any preview or sample
@@ -386,7 +386,7 @@ fn follow_hints(model: &Rc<RefCell<OptionsModel>>, cx: &mut Cx) {
 /// The messages follow the level as it changed (Show advanced options,
 /// its More item, a section's Show, a reset of the settings: the plain
 /// wordings at Basic, the Advanced ones at Advanced;
-/// `docs/plans/ui-levels.md`, stage 2), and every screen is built again
+/// plan `ui-levels`, stage 2), and every screen is built again
 /// in them, as for a change of language (the rows themselves are made at
 /// their level, `OptionsModel::data_at`).
 fn follow_level(model: &Rc<RefCell<OptionsModel>>, cx: &mut Cx) {
@@ -885,7 +885,7 @@ pub(super) fn tile_sound(
 
 /// A dial's host over Settings' `model` (round ST4): its value kept as
 /// its row would keep it (as a chooser's pick), and where its picture is
-/// heard the volumes' preview (round PX-B, `docs/plans/ui-levels.md`,
+/// heard the volumes' preview (round PX-B, plan `ui-levels`,
 /// section 27): the music with the announcer over it
 /// ([`crate::state::sound_preview::mix`]), started here, inside the press
 /// that opened the dial, at the levels stored; each value shown is the

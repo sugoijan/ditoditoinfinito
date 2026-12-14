@@ -1,4 +1,4 @@
-//! When stale plays are worked out again (`docs/plans/play-history.md`,
+//! When stale plays are worked out again (plan `play-history`,
 //! Versions and re-working), for both shells, sans IO: a song's whose
 //! chart is at hand first, a few at a time; then the rest in the
 //! background from their charts alone, a song at a time; never during a

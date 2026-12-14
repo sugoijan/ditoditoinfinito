@@ -1,6 +1,6 @@
 //! Song select's preview movie on desktop (feature `video`,
-//! `docs/plans/lane-covers.md`, "Preview video"; since round SLB in the
-//! cover square, `docs/plans/song-navigation.md`, "The song's side"): a
+//! plan `lane-covers`, "Preview video"; since round SLB in the
+//! cover square, plan `song-navigation`, "The song's side"): a
 //! song folder made here (a blue 3.2:1 banner and `#PREVIEWVID` naming a
 //! 16:9 H.264 clip of a color turning round the hue wheel, both generated
 //! by the `ffmpeg` command), listed by the library's scan, selected on

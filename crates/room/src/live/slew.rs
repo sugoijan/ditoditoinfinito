@@ -1,5 +1,5 @@
 //! A device's song clock kept in step with the room's during a stage
-//! (`docs/plans/multiplayer-online-play.md`, "The clocks' drift"):
+//! (plan `multiplayer-online-play`, "The clocks' drift"):
 //! sans-IO, one per live play.
 //!
 //! A play's song clock is its audio clock, mapped from the room's once,

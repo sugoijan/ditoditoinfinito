@@ -1,4 +1,4 @@
-//! Favorite songs on song select (`docs/plans/song-navigation.md`,
+//! Favorite songs on song select (plan `song-navigation`,
 //! "Favorites"): the heart by a key, a click and More; the favorites' pack
 //! at the top, its order, its place, its emptying; search; a share and a
 //! room's follower without them; what is kept.

@@ -1,4 +1,4 @@
-//! FFR's rules (`docs/plans/rulesets.md`, "FFR"): R^3's windows, its
+//! FFR's rules (plan `rulesets`, "FFR"): R^3's windows, its
 //! miss at the sixth frame, Boos from the first note on, the raw score,
 //! the life and what a play comes to, taps only, the keys; every play
 //! judged again from its key and log to the same results.

@@ -1,4 +1,4 @@
-//! Live play in an online room (`docs/plans/multiplayer-online-play.md`):
+//! Live play in an online room (plan `multiplayer-online-play`):
 //! the contract the game and the private server both compile, beside the
 //! room's reducer and never inside it.
 //!
@@ -165,7 +165,7 @@ pub const LIVE_V1: LiveRules = LiveRules {
 /// them). `presentation_delay_ms` is the views' ceiling now: a view waits
 /// as little as its measurements allow (`delay::ViewDelay`), at most this.
 /// Bought with two and a half times the messages each way
-/// (`docs/plans/multiplayer-online-play.md`, "The views' delay").
+/// (plan `multiplayer-online-play`, "The views' delay").
 pub const LIVE_V2: LiveRules = LiveRules {
     id: "live-v2",
     tick_ms: 100,

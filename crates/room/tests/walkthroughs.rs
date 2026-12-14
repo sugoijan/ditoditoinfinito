@@ -1,5 +1,5 @@
 //! The prototype handoff's acceptance walkthroughs that the room model can
-//! express (`docs/plans/multiplayer-prototype-handoff.md`), run through the
+//! express (plan `multiplayer-prototype-handoff`), run through the
 //! reducer. Every accepted revision's events are also applied to a mirror,
 //! which must stay equal to the authority's state.
 

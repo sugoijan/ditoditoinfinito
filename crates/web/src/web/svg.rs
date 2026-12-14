@@ -1,7 +1,7 @@
 //! Skins' SVG images drawn by the SVG worker (`crates/svg-worker`, built by
 //! Trunk beside the app), with the code desktop draws them with
 //! (`ddi_noteskin::raster`), so an image looks the same on both shells
-//! (`docs/plans/noteskin-svg.md`, step 1). A few workers draw at once, as
+//! (plan `noteskin-svg`, step 1). A few workers draw at once, as
 //! many as the device has cores to spare (at most [`MAX_WORKERS`]); they
 //! are ended once none has had an image for [`IDLE_MS`], so their memory
 //! goes when a skin is loaded.

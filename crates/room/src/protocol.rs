@@ -173,7 +173,7 @@ pub fn supported(version: u32) -> bool {
 ///     `StageContent::song`, `Capability::AddSongs`, the public view's
 ///     `songs`): an online room's songs added by its hosts, uploaded when
 ///     added and picked from the list.
-/// 18. round TW1 (2026-11-20, `docs/plans/multiplayer-twitch.md` B10):
+/// 18. round TW1 (2026-11-20, plan `multiplayer-twitch` B10):
 ///     the host's Twitch in a room (`crate::twitch`, `RoomState::twitch`,
 ///     `Command::SetTwitch`, `Event::TwitchChanged`: the mirror's choice
 ///     and the chat's ceiling, set by the authority) and removal

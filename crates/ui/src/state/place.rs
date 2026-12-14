@@ -1,4 +1,4 @@
-//! Where the song list was (`docs/plans/ui-core.md`, P12): the open pack,
+//! Where the song list was (plan `ui-core`, P12): the open pack,
 //! the song and chart, the scroll, the search. Browsing is kept between runs
 //! under `ddi.menu.v1` in local storage; search is kept only for the session
 //! (the web's `sessionStorage`, per tab, surviving a play and a reload);
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 pub const KEY: &str = "ddi.menu.v1";
 
 /// Where a multiplayer room's song select was (the picker's own list,
-/// `docs/plans/song-navigation.md`, "In a room"): its own place, kept for
+/// plan `song-navigation`, "In a room"): its own place, kept for
 /// the session only (the web's `sessionStorage`, surviving a stage's
 /// routes and a reload; desktop's run), never singleplayer's.
 pub const ROOM_KEY: &str = "ddi.room.menu.v1";
@@ -178,7 +178,7 @@ pub fn pack_key(pack: Option<&str>) -> String {
 }
 
 /// The favorites' pack's name among song select's packs
-/// (`docs/plans/song-navigation.md`, "Favorites"): a pack of the screen's
+/// (plan `song-navigation`, "Favorites"): a pack of the screen's
 /// own at the top of the list, never a library's (no folder's name holds
 /// U+0001), shown by its message (`select-pack-favorites`).
 pub const FAVORITES_PACK: &str = "\u{1}favorites";
@@ -193,7 +193,7 @@ pub fn is_favorites(name: Option<&str>) -> bool {
 }
 
 /// An online room's My songs on desktop: the songs a song source fetched
-/// in this run and not imported (`docs/plans/source-plugins.md`, stage
+/// in this run and not imported (plan `source-plugins`, stage
 /// 3), a pack of the screen's own as the favorites' is, shown by its
 /// message (`sources-pack-fetched`), never a song's real pack (what the
 /// room is told of a song added from it says none, [`own_pack`]).

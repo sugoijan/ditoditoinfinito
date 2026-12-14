@@ -1,7 +1,7 @@
 //! An imported noteskin during play: each lane's actors (receptor,
 //! explosion, note parts), the commands the engine's events play on them,
 //! and what they draw, as StepMania's `NoteField`, `ReceptorArrow`,
-//! `GhostArrowRow` and `NoteDisplay` do (5_1-new; `docs/research/noteskins.md`
+//! `GhostArrowRow` and `NoteDisplay` do (5_1-new; research note `noteskins`
 //! sections 4–7). Elements the skin cannot provide yet are drawn by the
 //! built-in skin ([`NoteLayer::draws`]).
 //!
@@ -154,7 +154,7 @@ enum Element {
     Actor(Box<Actor>),
     BuiltIn,
     Blank,
-    /// A component of the skin's SVG (`docs/plans/noteskin-scene.md`).
+    /// A component of the skin's SVG (plan `noteskin-scene`).
     Component(Box<ddi_noteskin::component::Component>),
     /// A hold's or roll's body drawing the whole long note (`Def.LongNote`).
     LongNote(Box<ddi_noteskin::component::LongNote>),
@@ -434,7 +434,7 @@ struct Hit {
 }
 
 /// What a lane's presses and judgments light: its explosion component's
-/// instances (`docs/plans/noteskin-scene.md`) and its receptor
+/// instances (plan `noteskin-scene`) and its receptor
 /// component's `hit` clock. The play's field's are its lanes'
 /// ([`Lane::lit`]); a miniature's are made for its draw
 /// ([`NoteLayer::miniature`]).
@@ -581,7 +581,7 @@ const LANE_ELEMENTS: [&str; 36] = [
     "Tap Mine",
 ];
 
-/// Our extension (`docs/plans/noteskin-authoring.md`, "Tap Shock"): the
+/// Our extension (plan `noteskin-authoring`, "Tap Shock"): the
 /// element a skin with `UseTapShock=1` draws a multiplayer battle's shocks
 /// with, loaded as any other of a lane's.
 pub const TAP_SHOCK: &str = "Tap Shock";

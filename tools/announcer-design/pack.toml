@@ -408,7 +408,7 @@ texts = ["The match is a tie!", "A shared victory!"]
 
 # --- Provisional: lines for moments the game does not raise yet -------------
 # PROVISIONAL placeholders for the announcer revamp's draft moments
-# (docs/plans/announcer-revamp.md, section 2.19), to be rewritten. Never
+# (plan `announcer-revamp`, section 2.19), to be rewritten. Never
 # bundled: `kokoro.py pack` and `--bundle` skip [[provisional]] (the
 # game's catalog does not know these folders, and the built-in pack's
 # script would be refused whole for one it does not know). Only

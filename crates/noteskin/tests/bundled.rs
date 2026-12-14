@@ -1,7 +1,7 @@
 //! The skins bundled with the game (`assets/noteskins/<game>/<name>/`, see
-//! `docs/plans/bundled-skins.md`) load through their Lua with every
+//! plan `bundled-skins`) load through their Lua with every
 //! element the engine asks for, for all six dance buttons and the button
-//! a Dancing☆Onigiri onigiri lane takes (`docs/plans/danoni-skins.md`),
+//! a Dancing☆Onigiri onigiri lane takes (plan `danoni-skins`),
 //! without a warning, and their taps and receptors are their own (all of
 //! Infinito's, Alpha-Arrows', Dake's and Peter Lawrence's CF skins' elements
 //! are).
@@ -382,7 +382,7 @@ fn bundled_skins_build_every_element_through_their_lua() {
             Button::Center
         };
         assert_eq!(onigiri, expected, "{}", f.name);
-        // A pump pad's center: every skin's own (docs/plans/pump.md).
+        // A pump pad's center: every skin's own (plan `pump`).
         let centre = ddi_chart::Layout::pump_single().lanes[2].clone();
         let centre = skin.lane_button(&centre).unwrap().button;
         assert_eq!(centre, Button::Center, "{}", f.name);

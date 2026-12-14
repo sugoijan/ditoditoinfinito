@@ -4,18 +4,18 @@ The supported native SWF import pipeline lives in [rust/](rust/README.md).
 It is an embeddable Rust SDK with a CLI over the same APIs: public URL discovery,
 cached acquisition, confined Ruffle extraction, audio/tempo/preview/artwork
 preparation, SSC export and transactional library installation. Start with the
-[runtime setup](../../docs/research/danoni-rust-runtime.md) or the
-[desktop integration probe](../../docs/research/danoni-desktop-integration.md).
+runtime setup (research note `danoni-rust-runtime`) or the
+desktop integration probe (research note `danoni-desktop-integration`).
 
 This directory's JavaScript tools have a separate role: capture publicly playable
 Dancing☆Onigiri CW Edition **HTML5** works using installed Chrome. Downloaded
 JavaScript runs only inside that browser; Node parses reviewed engine source as
 syntax to locate debugger capture points. HTML5 capture is not yet part of the
 native URL SDK. Its importer-facing contract is
-[danoni-corpus.md](../../docs/research/danoni-corpus.md); schemas are in
+research note `danoni-corpus`; schemas are in
 [schemas/](schemas/).
 
-The [consolidation review](../../docs/research/danoni-consolidation.md) maps removed
+The consolidation review (research note `danoni-consolidation`) maps removed
 migration scripts to their Rust replacements and lists remaining development
 helpers. Old acquisition/admission documents are historical evidence, not the
 current command reference. Third-party works and generated packs stay local.
@@ -173,11 +173,11 @@ The Rust SDK's `artwork JOB.json NEW_OUTPUT` command and `artwork` module genera
 plain title banners/covers and crop source title panels. Native preparation uses
 packaged Latin/Japanese fonts or an explicitly supplied font, with no browser or
 system-font dependency. The old Chrome typography experiment was retired; its
-[study](../../docs/research/danoni-artwork.md) remains historical evidence.
+study (research note `danoni-artwork`) remains historical evidence.
 
 ## Indexes, archives and single-song Flash works
 
-The [index discovery survey](../../docs/research/danoni-indexes.md) catalogues
+The index discovery survey (research note `danoni-indexes`) catalogues
 2004–2006 and later work-list → song-page → SWF examples, a private single-song
 source corpus and Wayback resource provenance. The browser capture CLI takes one work page. The Rust SDK implements
 static list discovery with `discover-index`, followed by bounded imports through
@@ -190,12 +190,12 @@ snapshots are not validated chart references or browser `/1` dump manifests.
 
 Use the Rust SDK's `rebuild-accepted` to reconstruct accepted generations from
 preserved source/review/media receipts, or `prepare-fresh` for new audio/tempo
-preparation. The [offline contract](../../docs/research/danoni-rust-offline.md)
+preparation. The offline contract (research note `danoni-rust-offline`)
 describes their different evidence requirements. Saved verified CW dumps still
 use `ruffle/normalize_cw.py` before entering the Rust pipeline; this research
 bridge needs Node and FFmpeg, and is not an end-user native import dependency.
 
-The [MFV2 paired-source review](../../docs/research/danoni-paired-ports.md)
+The MFV2 paired-source review (research note `danoni-paired-ports`)
 registers one exact v50.0.0 engine and a separate helper policy for early sole
 timestamp requests. This fixes reference replay before engine startup, while
 keeping semantic queries, partial-work status and robots failures intact.

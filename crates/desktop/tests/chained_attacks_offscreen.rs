@@ -1,5 +1,5 @@
 //! `attacks-v4` and `settlement-v1` as the desktop window draws them
-//! (`docs/plans/multiplayer-prototype-progress.md`, "Attacks, version
+//! (plan `multiplayer-prototype-progress`, "Attacks, version
 //! 2"), on this machine's GPU offscreen and a fake clock with no sound
 //! device: a CPU-practice stage whose strong CPUs all aim at the top score
 //! (the autoplayed player) chains their attacks against the player, one

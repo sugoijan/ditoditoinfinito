@@ -1,5 +1,5 @@
 //! A stage of a multiplayer match played on this device with CPU
-//! opponents (`docs/plans/multiplayer-prototype-progress.md`, M3): the
+//! opponents (plan `multiplayer-prototype-progress`, M3): the
 //! opponents judged beside the play each frame, what the play shows of
 //! them, and the stage's outcome as the room's ranking, so that neither
 //! shell keeps a copy.
@@ -349,7 +349,7 @@ pub enum WatchMoment {
 /// The reading horizon a CPU's lead is reckoned from (D5): the local
 /// player's own, so that the shocks on its miniature field, drawn under
 /// the local player's scroll, come in from the far end as the player's
-/// own would. PROVISIONAL (`docs/plans/multiplayer-prototype-progress.md`,
+/// own would. PROVISIONAL (plan `multiplayer-prototype-progress`,
 /// M8b).
 pub const CPU_HORIZON: &str = "local-player-horizon-v0";
 
@@ -2328,7 +2328,7 @@ impl Battle {
 
     /// The local player's power bar (its share and whether full), where
     /// the battle has attacks: none once the stage is won or they are
-    /// out (`docs/plans/multiplayer-ui.md`: a confirmed winner's power
+    /// out (plan `multiplayer-ui`: a confirmed winner's power
     /// stops).
     pub fn my_power(&self, human: &Player) -> Option<(f32, bool)> {
         let read = self.attack_read()?;

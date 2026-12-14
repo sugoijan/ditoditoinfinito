@@ -1,4 +1,4 @@
-//! The chart editor at `#/edit?song=<id>&chart=<n>` (`docs/plans/editor.md`):
+//! The chart editor at `#/edit?song=<id>&chart=<n>` (plan `editor`):
 //! the UI core's editor screen (`ddi_ui::screens::editor`) on the app's
 //! canvas over the whole window, as song select is, on the song read
 //! from the library (bundled or imported) or, back from a playtest, on

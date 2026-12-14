@@ -1,5 +1,5 @@
 //! Where a play's song came from, when a song source found it
-//! (`docs/plans/source-plugins.md`, "Plays of found songs"; desktop's
+//! (plan `source-plugins`, "Plays of found songs"; desktop's
 //! plugins and This computer): a small note on the play ([`PlayOrigin`],
 //! [`super::PlayRecord::origin`], copied into its summary) so that the
 //! game can list the songs played from a source while they are not

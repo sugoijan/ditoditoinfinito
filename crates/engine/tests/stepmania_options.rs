@@ -1,4 +1,4 @@
-//! The StepMania presets' player options (`docs/plans/rules-options.md`):
+//! The StepMania presets' player options (plan `rules-options`):
 //! the fail type, life and judge difficulty, and that a play's key builds
 //! the same rules again, so its replay judges the same.
 

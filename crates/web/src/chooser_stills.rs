@@ -1,5 +1,5 @@
-//! A chooser's stills on the web (`ddi_shell::stills`, `docs/plans/
-//! ui-levels.md`, stage 5): one field preview of their own for the app,
+//! A chooser's stills on the web (`ddi_shell::stills`, plan
+//! `ui-levels`, stage 5): one field preview of their own for the app,
 //! made with the first still on the device of the time (and again on a
 //! new one), its skins loaded in tasks as Options' preview loads them,
 //! each still given to the painter as the image of its tile's source.
@@ -204,7 +204,7 @@ pub(crate) fn small() -> bool {
     })
 }
 
-/// Drawing ahead this frame (round PL, round PA2, `docs/plans/ui-levels.md`
+/// Drawing ahead this frame (round PL, round PA2, plan `ui-levels`
 /// section 45): open where `gates` hold (the page shown, the loader gone,
 /// no room's stage due, on the play's route only in its own screens), no
 /// gameplay shows (`play`, or a screen's, [`ddi_ui::Ahead::Play`]: the

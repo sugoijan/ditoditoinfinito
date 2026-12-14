@@ -1,5 +1,5 @@
-//! A room's rules and settings in Settings (round ST3, `docs/plans/
-//! ui-levels.md`, section 23) as the desktop window draws them, offscreen
+//! A room's rules and settings in Settings (round ST3, plan
+//! `ui-levels`, section 23) as the desktop window draws them, offscreen
 //! on this machine's GPU in the game's theme, over CPU practice and the
 //! room model's fake room (`ddi_room::fake`: the server's room in process;
 //! no network, no sign-in): This room as the owner with two changes

@@ -1,4 +1,4 @@
-//! Messages (`docs/plans/ui-core.md`, P7): a named event with parameters,
+//! Messages (plan `ui-core`, P7): a named event with parameters,
 //! broadcast to every actor of the screens shown, as StepMania's
 //! `MessageManager::Broadcast` reaches every subscribed actor, which
 //! plays its `<Name>MessageCommand` (`src/MessageManager.cpp`,

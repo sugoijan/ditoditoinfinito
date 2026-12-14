@@ -1,5 +1,5 @@
 //! The start prompt's play options open their choosers (round CH5,
-//! `docs/plans/ui-levels.md`, section 20), as the window runs them
+//! plan `ui-levels`, section 20), as the window runs them
 //! (`play::host` with the UI core's prompt): a song's prompt at Advanced,
 //! on a wide screen and a phone held sideways and upright, its Arrows row
 //! opened by Enter over the prompt (its countdown stopped: nothing starts

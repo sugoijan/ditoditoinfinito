@@ -23,7 +23,7 @@ screenshot scenario="docs/screenshots/readme.json" animation="docs/screenshots/r
 
 # The UI's languages: every language has every English message, each
 # well formed, no literal handed to UiText::data; and how much is
-# reviewed (docs/plans/localization.md)
+# reviewed (plan `localization`)
 l10n-check:
     @cargo run -q -p xtask -- l10n check
 
@@ -62,7 +62,7 @@ video-check file="": video
     case $file in /*) ;; *) file="{{invocation_directory()}}/$file" ;; esac
     exec node --no-warnings video/check.mjs "$file" --png target/video/check.png
 
-# Builds with the importer and the video helper (docs/plans/packaging.md).
+# Builds with the importer and the video helper (plan `packaging`).
 # Package the desktop game for this system into target/dist/
 package:
     @cargo run -q -p xtask -- gen-songs

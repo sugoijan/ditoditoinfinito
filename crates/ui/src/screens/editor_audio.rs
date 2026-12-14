@@ -1,4 +1,4 @@
-//! The editor's audio view (`docs/plans/editor.md`, "The audio view"):
+//! The editor's audio view (plan `editor`, "The audio view"):
 //! the music's waveform and spectrogram in a column beside the lanes,
 //! time down the field as the notes are, so a beat's onset and its row
 //! read together: when the timing is right, a kick's onset is on its

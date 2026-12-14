@@ -1,5 +1,5 @@
 //! A CPU playing the chart a person is given (`cpu-play-v1`,
-//! `docs/plans/cpu-player.md`, "What a CPU plays"): its taps, its holds
+//! plan `cpu-player`, "What a CPU plays"): its taps, its holds
 //! kept down to their ends, its rolls re-tapped, its lifts released and
 //! its mines avoided, all judged by the production judge under the
 //! stage's rules, so that its life, its judgments and its score are on

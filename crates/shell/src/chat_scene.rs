@@ -1,5 +1,5 @@
 //! A room's Twitch chat behind a Settings picture's play (round PX-H,
-//! `docs/plans/ui-levels.md`, section 33): Settings → Battle's "Twitch
+//! plan `ui-levels`, section 33): Settings → Battle's "Twitch
 //! chat in rooms" shown as a play shows it, the chat's own view
 //! ([`crate::chat::ChatView`], `ddi_chat::overlay`) drawn into the layer
 //! the backdrop shows under the field, in the picture's settings' level,

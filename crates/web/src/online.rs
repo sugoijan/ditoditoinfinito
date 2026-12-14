@@ -1,4 +1,4 @@
-//! Invite-only online rooms on the web (`docs/plans/multiplayer-prototype-progress.md`,
+//! Invite-only online rooms on the web (plan `multiplayer-prototype-progress`,
 //! M5c): the UI core's online state (`ddi_ui::state::online`) kept for
 //! the session, its HTTP through `fetch` to the private server
 //! (`crate::share::base`, `api` beside the page; the session is the
@@ -142,7 +142,7 @@ pub(crate) fn seat_audience(link: &str, ticket: Option<String>) {
 }
 
 /// The room watched by `link`'s client, made (its seat asked for) at
-/// first (`docs/plans/multiplayer-audience.md`).
+/// first (plan `multiplayer-audience`).
 pub(crate) fn audience(link: &str) -> SharedAudience {
     KEPT.with(|k| {
         k.audience_or(link, || {

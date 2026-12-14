@@ -1,5 +1,5 @@
 //! From the multiplayer home into a private room, frame by frame
-//! (`docs/plans/multiplayer-prototype-progress.md`, "Feedback round D"):
+//! (plan `multiplayer-prototype-progress`, "Feedback round D"):
 //! the home's New room pressed signed in, the room made by the fake
 //! server's HTTP after a moment, the room's song select pushed (desktop)
 //! or a page of its own with the bars carried (the web), its first answer

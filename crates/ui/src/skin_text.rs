@@ -1,4 +1,4 @@
-//! The words of a bundled skin's own options (`docs/plans/skin-parameters.md`,
+//! The words of a bundled skin's own options (plan `skin-parameters`,
 //! "The bundled skins' words"): for a skin the game ships, its parameters'
 //! labels, descriptions and choices' labels are the game's messages, in
 //! the UI's language and at the level's wording; for any other skin, and

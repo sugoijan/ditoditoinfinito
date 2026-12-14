@@ -5,7 +5,7 @@
 //! A DEVELOPMENT TOOL, never shipped. Its scenarios are scripted
 //! happenings, not plays: making moments from a real play (the hidden
 //! evaluation, trouble spots, the player model) is a later step of the
-//! build order (`docs/plans/announcer-revamp.md`). [`study`] is the thin
+//! build order (plan `announcer-revamp`). [`study`] is the thin
 //! piece that turns happenings into moments; the decisions are the
 //! director's alone, and a pack is read by the library's own code
 //! ([`packs`]).

@@ -1,5 +1,5 @@
 //! A multiplayer stage's results (feedback round B,
-//! `docs/plans/multiplayer-prototype-progress.md`): where a play's four
+//! plan `multiplayer-prototype-progress`): where a play's four
 //! graphs are, two tabs.
 //!
 //! - **Standings** (shown first): every starter of the stage on a line,

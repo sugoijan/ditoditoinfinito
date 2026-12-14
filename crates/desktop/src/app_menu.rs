@@ -8,7 +8,7 @@
 //! makes them in, and `crate::quit`'s pointing Quit at the shell, do not
 //! matter. Elsewhere there is no app menu.
 //!
-//! Round ST1 (`docs/plans/ui-levels.md`, 21): it adds "Settings…" directly
+//! Round ST1 (plan `ui-levels`, 21): it adds "Settings…" directly
 //! under About and its separator, as Apple's order has it, with ⌘, as its
 //! key equivalent. The menu takes ⌘, before the window sees it, and the
 //! window's keys have no settings shortcut on macOS

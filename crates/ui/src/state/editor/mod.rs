@@ -1,4 +1,4 @@
-//! The chart editor's model (`docs/plans/editor.md`, step 2): a song being
+//! The chart editor's model (plan `editor`, step 2): a song being
 //! edited, the chart shown, the cursor, the snap, the selection, the
 //! clipboard and the edits with their undo and redo. Sans IO: the screen
 //! draws it and turns input into its calls, the shells load, save, play

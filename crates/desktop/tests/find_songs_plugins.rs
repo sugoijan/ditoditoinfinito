@@ -1,4 +1,4 @@
-//! Find songs with plugins (`docs/plans/source-plugins.md`, stage 2): the
+//! Find songs with plugins (plan `source-plugins`, stage 2): the
 //! well-behaved example plugin (`ddi_source_test_plugins::example`, every
 //! song generated, no network) installed in a scratch home's plugins
 //! folder and switched on, run as a real process, searched from the

@@ -1,4 +1,4 @@
-//! Desktop's log file (`docs/plans/logging.md`): a line a record, written
+//! Desktop's log file (plan `logging`): a line a record, written
 //! by a thread of its own fed through a bounded queue, so that a frame
 //! never waits on the disk; a full queue drops the record and counts it
 //! (the count written once there is room), and a flush gives up rather

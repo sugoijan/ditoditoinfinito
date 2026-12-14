@@ -1,5 +1,5 @@
 //! Watching a stage, as the desktop window runs it (`watch-v0`,
-//! `docs/plans/multiplayer-prototype-progress.md`, "Watching a stage"),
+//! plan `multiplayer-prototype-progress`, "Watching a stage"),
 //! on this machine's GPU offscreen and a fake clock with no sound device.
 //!
 //! - A practice stage watched by someone who chose Watch: its prompt

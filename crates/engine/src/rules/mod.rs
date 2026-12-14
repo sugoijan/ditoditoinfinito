@@ -305,7 +305,7 @@ pub enum HoldRules {
     /// released for more than `budget` seconds in all; pressing again stops
     /// the count but never resets it.
     ReleaseBudget { budget: f64 },
-    /// StepMania's pump game (`docs/plans/pump.md`): holds and rolls are
+    /// StepMania's pump game (plan `pump`): holds and rolls are
     /// judged at checkpoints (the chart's `#TICKCOUNTS`); released, a
     /// hold's life runs out over `checkpoint_window` seconds (scaled) and
     /// comes back full when pressed again; nothing is dropped before its
@@ -1166,7 +1166,7 @@ pub struct Ruleset {
 }
 
 /// What builds the same [`Ruleset`] again for a chart (a play's record,
-/// `docs/plans/play-history.md`): its id, and what varies under one id
+/// plan `play-history`): its id, and what varies under one id
 /// as the player chose it. Tunings a ruleset can be given beyond the
 /// players' choices (its windows, a judge offset) are not in it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

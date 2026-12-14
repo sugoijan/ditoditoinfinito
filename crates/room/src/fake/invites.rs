@@ -1,5 +1,5 @@
 //! The room's links as the server answers them (`../ddi-server`'s
-//! `RoomCore::preview` and its audience join, `docs/plans/multiplayer-audience.md`,
+//! `RoomCore::preview` and its audience join, plan `multiplayer-audience`,
 //! "The server, as built"), so that tests read one description of the
 //! server rather than answers of their own:
 //!

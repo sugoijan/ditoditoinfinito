@@ -1,5 +1,5 @@
 //! The dancing hand giving way when a play runs late (`hand-load-v0`,
-//! `docs/plans/dancing-hand.md`, "Under load"): the hand is an autoplay
+//! plan `dancing-hand`, "Under load"): the hand is an autoplay
 //! beside the play, never the play, so when frames miss their refresh
 //! while it is on it does less, one way and a step at a time: lighter
 //! (half its share of a frame to prepare in, its picture drawn every

@@ -1,5 +1,5 @@
 //! Scripted backgrounds and foregrounds on desktop
-//! (`docs/plans/scripted-backgrounds.md`): a song folder made here with a
+//! (plan `scripted-backgrounds`): a song folder made here with a
 //! `#BGCHANGES` and an `#FGCHANGES` naming folders with a `default.lua`
 //! (or in StepMania 3.9's formats),
 //! played autoplayed on a fake clock with no sound device, drawn
@@ -345,7 +345,7 @@ fn scripts_load_a_turn_at_a_time() {
     let _ = common::script_turns::check("", &silence());
 }
 
-/// A script showing movies (`docs/plans/phase-8-gaps.md`, step 3): a clip
+/// A script showing movies (plan `phase-8-gaps`, step 3): a clip
 /// red for its first second and blue after, over the whole screen, and
 /// another file of the same clip in a strip at the screen's left edge
 /// whose texture's rate is 0 (it holds its first frame). Each has its own

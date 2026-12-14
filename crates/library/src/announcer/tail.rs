@@ -1,5 +1,5 @@
 //! Where an announcer's sound stops speaking and only its tail is left
-//! (`docs/plans/announcers.md`, "A line ends where its voice ends"): the
+//! (plan `announcers`, "A line ends where its voice ends"): the
 //! voice counts a line as said until then, and the sound itself plays on
 //! to its end, so the next line may start over a fading reverb
 //! (the maintainer, 2026-11-17: "Tail doesn't block").

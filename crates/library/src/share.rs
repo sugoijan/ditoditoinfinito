@@ -1,4 +1,4 @@
-//! Songs shared by link (`docs/plans/shared-songs.md`): what both shells
+//! Songs shared by link (plan `shared-songs`): what both shells
 //! agree on without the web's record types. A share is named by a short
 //! id; its songs are `shared:<id>:<n>` to the library and the history.
 //! The wire contract the private Worker keeps too (ids, limits, the
@@ -30,7 +30,7 @@ use serde_json::Value;
 use crate::manifest::ManifestEntry;
 
 /// What went wrong reading, making, listing or deleting a share
-/// (`docs/plans/localization.md`, step 4), on either shell: a value the
+/// (plan `localization`, step 4), on either shell: a value the
 /// screens word (`ddi_ui::screens::failures::share_text`). `Display` is
 /// English, for the logs and the terminal.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,7 +50,7 @@ pub enum ShareError {
     ForeverAdminOnly,
     /// A song a source fetched whose source allows playing it on this
     /// computer only, asked to go to a room (desktop's backstop,
-    /// `docs/plans/source-plugins.md`, "How far a song may go").
+    /// plan `source-plugins`, "How far a song may go").
     NotForRooms,
     /// Another answer the server gave: its status, and its body when it
     /// is short.

@@ -1,4 +1,4 @@
-//! Songs fetched without importing (`docs/plans/source-plugins.md`,
+//! Songs fetched without importing (plan `source-plugins`,
 //! "Memory first"; decided 2026-11-25: "prioritize keeping them in memory
 //! only and using known cache dirs when that's not possible/feasible").
 //!

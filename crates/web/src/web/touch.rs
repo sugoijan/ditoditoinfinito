@@ -1,5 +1,5 @@
 //! Touch lanes for phones and tablets. The touch controls the player
-//! chose (`docs/plans/touch-controls.md`): buttons under the thumbs or the
+//! chose (plan `touch-controls`): buttons under the thumbs or the
 //! dance mat's pad, placed by `ddi_ui::touch_controls` as the play's view
 //! drew them this frame ([`set_controls`]), a finger pressing the lane of
 //! the target it lands on and a slide keeping its lane until it is well

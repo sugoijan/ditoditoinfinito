@@ -1,4 +1,4 @@
-//! Options at `#/options` (`docs/plans/ui-core.md`, step 6.3): our theme's
+//! Options at `#/options` (plan `ui-core`, step 6.3): our theme's
 //! `OptionsScreen` on the app's canvas over the whole window, on the
 //! player's settings (`ddi.settings.v1` in `localStorage`, the same
 //! migrations: `ddi_ui::state::settings`), each change saved as it is

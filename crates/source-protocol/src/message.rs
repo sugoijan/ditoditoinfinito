@@ -1,4 +1,4 @@
-//! Version 1's messages (`docs/plans/source-plugins.md`, "Messages").
+//! Version 1's messages (plan `source-plugins`, "Messages").
 //!
 //! Each is a JSON object with its kind in `type` (snake_case), every
 //! object refusing fields it does not know. Words never stand where a
@@ -419,7 +419,7 @@ pub struct Node {
 }
 
 /// How far a source's song may go (decided 2026-11-27,
-/// `docs/plans/source-plugins.md`, "How far a song may go"): one ordered
+/// plan `source-plugins`, "How far a song may go"): one ordered
 /// level, each step allowing everything before it. A source that says
 /// nothing allows everything ([`Reach::Keep`]); an item may lower its
 /// source's level, never raise it ([`Reach::narrowed`]).

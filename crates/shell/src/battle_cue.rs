@@ -1,6 +1,6 @@
 //! A battle's attacks as the play shows them beside the field
-//! (`docs/plans/multiplayer-prototype-progress.md`, M8b;
-//! `docs/plans/multiplayer-ui.md`, "Incoming lightning"): no attack button,
+//! (plan `multiplayer-prototype-progress`, M8b;
+//! plan `multiplayer-ui`, "Incoming lightning"): no attack button,
 //! no target to choose, nothing said by sound alone.
 //!
 //! - The incoming warning ([`Cue`]): an attack against the local player,

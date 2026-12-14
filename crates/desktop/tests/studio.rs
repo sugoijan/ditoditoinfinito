@@ -1,4 +1,4 @@
-//! The announcer studio through the shell (`docs/plans/announcer-studio.md`,
+//! The announcer studio through the shell (plan `announcer-studio`,
 //! step 5), offscreen on a fake clock with no sound device: recordings
 //! picked for a line and a pack imported, kept and opened again, an
 //! export read back, an announcer added to the game, and each kind of

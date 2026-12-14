@@ -1,4 +1,4 @@
-//! The music's overview (`docs/plans/editor.md`, step 5): its loudness
+//! The music's overview (plan `editor`, step 5): its loudness
 //! over the whole song, a few thousand bins, made once from the music
 //! the shell decoded for listening (desktop on a thread, the web as it
 //! comes) and drawn as a strip along the field.

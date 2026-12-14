@@ -1,5 +1,5 @@
 //! A fake of the server's shares for tests (TESTING ONLY): HTTP on a
-//! loopback port of this process, as much of `docs/plans/shared-songs.md`'s
+//! loopback port of this process, as much of plan `shared-songs`'s
 //! routes as an online room's song upload and a member's download use
 //! (`POST <base>/s`, each file `PUT`, `POST <base>/s/<id>/finish`,
 //! `GET <base>/s/<id>` and its files), every file's bytes kept as sent,

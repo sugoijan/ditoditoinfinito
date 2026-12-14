@@ -415,7 +415,7 @@ fn sizes_on_the_screens() {
     assert!(mm("dance-double", PHONE, Style::Pad) > 7.5);
 }
 
-/// The sizes' table for the plan (`docs/plans/touch-controls.md`):
+/// The sizes' table for the plan (plan `touch-controls`):
 /// `cargo test -p ddi-ui --lib touch_controls::tests::sizes_table --
 /// --ignored --nocapture`.
 #[test]
@@ -559,7 +559,7 @@ fn a_size_scales_the_controls_from_their_corners_within_the_safe_area() {
     assert!((h2 - (h0 * 1.25).min(tall)).abs() < 0.01 && h2 > h0, "{h0} {h2}");
 }
 
-/// The sizes for the plan (`docs/plans/touch-controls.md`, "Round DE"):
+/// The sizes for the plan (plan `touch-controls`, "Round DE"):
 /// each style's smallest target and what the controls cover, at the
 /// three sizes, Single, without insets.
 #[test]

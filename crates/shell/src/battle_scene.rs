@@ -1,4 +1,4 @@
-//! A Settings scene's Battle stage (round PX-H, `docs/plans/ui-levels.md`,
+//! A Settings scene's Battle stage (round PX-H, plan `ui-levels`,
 //! section 33): what a stage draws round the play, from the scene's own
 //! description ([`SceneBattle`]) rather than a room: the opponents'
 //! fields as the play places and chooses them (`crate::opponents`), each

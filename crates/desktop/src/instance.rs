@@ -1,4 +1,4 @@
-//! One app a data folder (`docs/plans/desktop.md`, "One app a data
+//! One app a data folder (plan `desktop`, "One app a data
 //! folder"). The app loads its settings at start and writes the whole
 //! file on every change, so two apps on one folder undo each other's
 //! changes (the online session and the announcer studio's draft too).

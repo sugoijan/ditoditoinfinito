@@ -1,5 +1,5 @@
 // What a material is given, and helpers it may call: the prelude every
-// skin's material is compiled with (`docs/plans/noteskin-scene.md`).
+// skin's material is compiled with (plan `noteskin-scene`).
 // Nothing here loops, so a material's cost per pixel stays bounded.
 
 struct Material {

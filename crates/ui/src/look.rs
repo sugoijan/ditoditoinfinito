@@ -1,4 +1,4 @@
-//! What widgets look like, behind a small seam (`docs/plans/ui-core.md`,
+//! What widgets look like, behind a small seam (plan `ui-core`,
 //! P6): a widget asks the [`Look`] for its component by name (`Button`,
 //! `List.Row`, `Toggle`, …) and gets actors back; a look that has no such
 //! component falls back to [`Plain`], the built-in dark look, as noteskins

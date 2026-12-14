@@ -707,7 +707,7 @@ fn fell_behind(failure: &str) -> bool {
 
 /// The most the hand behind the field is larger than its picture would
 /// be at the camera's own distance in a frame the band's width
-/// (PROVISIONAL, `docs/plans/multiplayer-prototype-progress.md`, the
+/// (PROVISIONAL, plan `multiplayer-prototype-progress`, the
 /// feedback round of 2026-11-12, part C): at the camera's own distance
 /// the hand and its mat are about two fifths of the frame's narrower
 /// side wide, so twice that fills the band and leaves it room to sway.

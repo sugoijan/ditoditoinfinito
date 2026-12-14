@@ -1,11 +1,11 @@
-//! The play history on the web (`docs/plans/play-history.md`, step 5):
+//! The play history on the web (plan `play-history`, step 5):
 //! the plays in IndexedDB ([`IdbPlayStore`]: the stores `plays` and
 //! `play_summaries` of `ddi-library`), the model over them
 //! (`ddi_ui::state::history::Plays`, one for the page), the summaries
 //! read at start, plays recorded as they end, stale summaries worked out
 //! again (a song's when its chart loads, the rest in the background from
 //! their charts alone, a few at a time and never during a play), the
-//! export and the import of an export (`docs/plans/phase-10.md`), and
+//! export and the import of an export (plan `phase-10`), and
 //! `window.__DDI_DEBUG.history`.
 
 use std::cell::RefCell;

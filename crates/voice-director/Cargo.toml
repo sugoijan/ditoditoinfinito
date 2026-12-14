@@ -9,7 +9,7 @@ repository.workspace = true
 description = "DitoDitoInfinito: the announcer's director (a study, not wired to the game)"
 publish = false
 
-# Pure: the director of `docs/plans/announcer-revamp.md`, part 2, as a state
+# Pure: the director of plan `announcer-revamp`, part 2, as a state
 # machine over timed moments, with no clock, no audio and no I/O
 # (`voice-director-v0`, PROVISIONAL). Nothing in the game calls it yet; the
 # study page runs it compiled to wasm (`tools/announcer-design/director/`).

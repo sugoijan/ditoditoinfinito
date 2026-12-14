@@ -1,6 +1,6 @@
 //! Video decoding for background movies: the frames a decoder hands the
 //! game loop and the traits the shells implement
-//! (`docs/plans/video-backgrounds.md`). On the web a worker runs the FFmpeg
+//! (plan `video-backgrounds`). On the web a worker runs the FFmpeg
 //! module (`video/`); a desktop shell would link FFmpeg itself. Nothing here
 //! touches judging: movies follow the audio clock like still backgrounds.
 
@@ -346,7 +346,7 @@ pub enum VideoEvent {
     Error(VideoError),
 }
 
-/// Why a movie cannot play (`docs/plans/localization.md`, step 4): a
+/// Why a movie cannot play (plan `localization`, step 4): a
 /// value the screens word (`ddi_ui::screens::failures::video_text`), the
 /// decoder's or the system's own words kept as they came. `Display` is
 /// English, for the logs.
@@ -947,7 +947,7 @@ pub enum GuardAction {
 }
 
 /// The rule of the automatic video setting
-/// (`docs/plans/video-backgrounds.md`, step 5): while a movie is drawn,
+/// (plan `video-backgrounds`, step 5): while a movie is drawn,
 /// past its first [`GUARD_WARMUP_MS`], two seconds in a row with late
 /// frames turn it off for the rest of the song (the decoder cannot keep
 /// up). Three seconds in a row below [`GUARD_SLOW_SHARE`] of the refresh

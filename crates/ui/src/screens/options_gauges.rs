@@ -1,5 +1,5 @@
 //! Life difficulty's and DDR gauge's diagrams (round LR,
-//! `docs/plans/ui-levels.md`, section 42): one short made-up run of
+//! plan `ui-levels`, section 42): one short made-up run of
 //! judgments ([`RUN`]) played through each value's own gauge, the
 //! engine's ([`ddi_engine::rules::GaugeRules`] as `Ruleset::with_stepmania`
 //! makes it), drawn as the life over the run on one scale for every tile

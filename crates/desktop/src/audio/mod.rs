@@ -1,4 +1,4 @@
-//! Sound on desktop (`docs/plans/desktop.md`, section 1 and step 7.2):
+//! Sound on desktop (plan `desktop`, section 1 and step 7.2):
 //! the default output device through cpal, our own [`mixer`] in its
 //! callback, the [`clock`] the timing model trusts, and a [`decoder`]
 //! thread.
@@ -853,7 +853,7 @@ fn nominal_latency_ms(live: &Live, hal: Option<hal::Latency>) -> Option<f64> {
 /// name as the system gives them, rate, channels, buffer, how the clock
 /// reads it and its latency where known (`nominal_ms`). A device's name
 /// and settings, never what is unique to its unit (the rule of
-/// 2026-12-08, `docs/plans/logging.md`, "What a record carries").
+/// 2026-12-08, plan `logging`, "What a record carries").
 pub fn tell_opened(info: &StreamInfo, nominal_ms: Option<f64>) {
     let buffer = info.buffer.map_or("default".into(), |b| b.to_string());
     let clock = if info.host_clock {

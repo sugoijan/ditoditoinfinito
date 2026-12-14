@@ -1,5 +1,5 @@
 //! A fetched item put together from what its plugin delivered
-//! (`docs/plans/source-plugins.md`, "What a fetched item is"), then read
+//! (plan `source-plugins`, "What a fetched item is"), then read
 //! as songs by the library's own scanner. Everything here is song data
 //! from outside: paths are checked before they name a file, sizes are
 //! counted as bytes arrive (never trusted as announced), a zip is read by

@@ -1,4 +1,4 @@
-//! The web's chart rating worker (`docs/plans/msd-ratings.md`): an
+//! The web's chart rating worker (plan `msd-ratings`): an
 //! imported song's simfile parsed as the library parses it (its generated
 //! versions added, `ddi_chart`), the four-lane charts asked for rated
 //! (`ddi_msd`) and the original Single charts asked for estimated

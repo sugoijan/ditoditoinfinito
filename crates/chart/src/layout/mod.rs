@@ -105,7 +105,7 @@ pub const PLAYED_DANONI_MODES: [&str; 4] = ["5", "7", "9A", "9B"];
 
 /// Key modes the game played once: their charts keep their places in a
 /// work's songs, unplayable, since works stored before refer to charts by
-/// position (`docs/plans/danoni-skins.md`).
+/// position (plan `danoni-skins`).
 pub const FORMER_DANONI_MODES: [&str; 1] = ["7i"];
 
 /// Ids of the built-in StepMania layouts, in the order the game lists them

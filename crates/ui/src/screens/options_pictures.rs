@@ -1,4 +1,4 @@
-//! Settings' last choosers of pictures (round ST5, `docs/plans/ui-levels.md`,
+//! Settings' last choosers of pictures (round ST5, plan `ui-levels`,
 //! section 25: the rest of section 4.5, and three rows the backlog listed
 //! among the words): by the template of the earlier rounds, each tile
 //! shows the thing the setting changes and nothing else; its framing and

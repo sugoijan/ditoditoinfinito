@@ -51,7 +51,7 @@ pub struct ManifestEntry {
     /// each under `bg/<path>`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bg_images: Vec<RelPathBuf>,
-    /// The `.ssc` `#PREVIEWVID` movie (`docs/plans/lane-covers.md`,
+    /// The `.ssc` `#PREVIEWVID` movie (plan `lane-covers`,
     /// "Preview video"), stored or linked as the background movies are,
     /// under `bg/<name>`. Missing in songs imported before 2026-10-21.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -84,7 +84,7 @@ pub struct ManifestEntry {
     pub bg_scripts: Vec<RelPathBuf>,
     /// Images a Dancing☆Onigiri work's back and mask layers show, by the
     /// names its data uses, stored as `layer/<name>`
-    /// (`docs/plans/overlays.md`).
+    /// (plan `overlays`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layer_images: Vec<RelPathBuf>,
     /// Short credit line shown in the song list (full credits live in the
@@ -268,14 +268,14 @@ pub struct ChartInfo {
     /// song's ([`ManifestEntry::music_for`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub music: Option<RelPathBuf>,
-    /// Its MSD (`ddi_msd`, `docs/plans/msd-ratings.md`): the overall
+    /// Its MSD (`ddi_msd`, plan `msd-ratings`): the overall
     /// rating and the seven skillsets at rate 1.0, to the hundredth.
     /// Written for the bundled songs by `xtask gen-songs`; imported and
     /// library charts are rated in the background and kept apart
     /// (`ddi_ui::state::ratings`). `None` for a chart without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub msd: Option<[f32; 8]>,
-    /// Its DDI estimate (`ddi_rating`, `docs/plans/msd-ratings.md`, "The
+    /// Its DDI estimate (`ddi_rating`, plan `msd-ratings`, "The
     /// DDI estimate as a source"): written for the bundled songs' original
     /// Single charts by `xtask gen-songs`, as [`ChartEstimate`] keeps it;
     /// others are estimated in the background. `None` for a chart without

@@ -1,5 +1,5 @@
 //! A music file's title and artist from its tags, for a song the chart
-//! editor makes from it (`docs/plans/editor.md`, "New songs"): ID3v2
+//! editor makes from it (plan `editor`, "New songs"): ID3v2
 //! (MP3), Vorbis comments (Ogg Vorbis and Opus, FLAC) and a WAV's
 //! `LIST`/`INFO`. Only the file's start is read ([`HEAD`] bytes); what
 //! is cut off or cannot be read is left out, never an error.

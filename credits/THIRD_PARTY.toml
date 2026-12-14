@@ -11,7 +11,7 @@
 # LICENSES/MIT.txt with the holders' copyright line), and platforms: the
 # builds it is in, "web" and "desktop" (omitted: both; the web's credits
 # leave out the desktop's alone). Then what the Credits screen's roll
-# reads (docs/plans/credits.md, 4.4): kind, what it is (code, data, art,
+# reads (plan `credits`, 4.4): kind, what it is (code, data, art,
 # font, model, mark or library); group, the roll's line it is named on
 # (code, emoji, hand, importer or mark); project, the name that line
 # shows (omitted: its holders'); and for a mark its trademark line, as

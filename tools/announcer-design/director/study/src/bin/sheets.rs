@@ -2,13 +2,14 @@
 //!
 //! ```sh
 //! cargo run -p ddi-director-study --bin sheets            # every sheet, as text
-//! cargo run -p ddi-director-study --bin sheets -- --write # pack.toml and section 2.19
+//! cargo run -p ddi-director-study --bin sheets -- --write # pack.toml and SHEETS.md
 //! cargo run -p ddi-director-study --bin sheets -- --rules # the rules in sentences
 //! ```
 //!
 //! `--write` makes the comments above `pack.toml`'s provisional lines and
-//! the revamp document's section 2.19 again from the sheets; their texts
-//! are kept. `tests/sheets.rs` checks both are as the sheets say.
+//! the sheets' file beside the study, `director/SHEETS.md`, again from the
+//! sheets; their texts are kept. `tests/sheets.rs` checks both are as the
+//! sheets say.
 
 #[cfg(target_arch = "wasm32")]
 fn main() {}
@@ -37,7 +38,7 @@ mod native {
     }
 
     fn write(p: &Path, text: &str) -> Result<(), String> {
-        if read(p)? == text {
+        if read(p).ok().as_deref() == Some(text) {
             println!("as it was: {}", p.display());
             return Ok(());
         }
@@ -51,14 +52,14 @@ mod native {
         let root = root();
         if std::env::args().any(|a| a == "--write") {
             let toml_path = root.join("tools/announcer-design/pack.toml");
-            let doc_path = root.join("docs/plans/announcer-revamp.md");
             let toml = read(&toml_path)?;
             let lines = files::provisional(&toml)?;
             let section = files::toml_section(&rules, &lines)?;
             write(&toml_path, &files::apply_toml(&toml, &section)?)?;
-            let doc = read(&doc_path)?;
-            let section = files::doc_section(&rules, &lines)?;
-            write(&doc_path, &files::apply_doc(&doc, &section)?)?;
+            write(
+                &root.join(files::DOC_PATH),
+                &files::doc_file(&rules, &lines)?,
+            )?;
             return Ok(());
         }
         if std::env::args().any(|a| a == "--rules") {

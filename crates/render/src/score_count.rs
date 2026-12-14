@@ -1,5 +1,5 @@
 //! The play HUD's score as it counts toward its value (round AN,
-//! `docs/plans/play-hud.md`, "The score counts"): drawing only. The frame's
+//! plan `play-hud`, "The score counts"): drawing only. The frame's
 //! score is the play's; what this shows runs toward it on the theme's
 //! timing ([`crate::RenderOptions::score_count`], `ddi_actor::count`),
 //! never past it, exactly it once it rests and at the play's end.

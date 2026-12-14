@@ -1,4 +1,4 @@
-//! The play history on desktop (`docs/plans/play-history.md`, step 6):
+//! The play history on desktop (plan `play-history`, step 6):
 //! two files a play in `plays/` next to `storage.json`. `<id>.json` holds
 //! the play as played, written once and never again (the export's line
 //! without the summary: the record as JSON, the log and the timing in

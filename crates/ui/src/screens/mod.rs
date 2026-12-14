@@ -1,5 +1,5 @@
-//! The theme's screens (`docs/plans/ui-core.md`, step 5;
-//! `docs/plans/theme.md`): song select, results and options, laid out as
+//! The theme's screens (plan `ui-core`, step 5;
+//! plan `theme`): song select, results and options, laid out as
 //! the maintainer's mockups lay them out but knowing nothing of how they
 //! look. Places, sizes and timings are the look's metrics
 //! ([`crate::look::metric`], with the mockups' numbers as defaults);
@@ -180,7 +180,7 @@ use crate::dev_widgets::FoldFn;
 use crate::hit;
 use crate::look::{self, Look, Spec, call, named, quad_at, text_weighted};
 
-/// The theme's design size (`docs/plans/theme.md`).
+/// The theme's design size (plan `theme`).
 pub const DESIGN: [f32; 2] = [1280.0, 720.0];
 /// The compact layout's, for small windows (a phone held sideways).
 pub const COMPACT: [f32; 2] = [844.0, 390.0];
@@ -273,10 +273,10 @@ pub struct ThemeState {
     pub value: String,
     pub option_rows: Vec<String>,
     /// Options: the level shown (`Basic`, `Advanced`) and the sections'
-    /// ids at it (`docs/plans/ui-levels.md`).
+    /// ids at it (plan `ui-levels`).
     pub options_level: String,
     pub option_sections: Vec<String>,
-    /// Settings: `home` or `section` (`docs/plans/ui-levels.md`, 21); on
+    /// Settings: `home` or `section` (plan `ui-levels`, 21); on
     /// a second showing, the focused row's home section's id (empty in
     /// its home).
     pub options_view: String,
@@ -943,7 +943,7 @@ pub fn ground(env: &Env, screen: [f32; 2]) -> Actor {
 }
 
 /// The selected song's background behind a screen, blurred and dim
-/// (`docs/plans/theme.md`): a small, cached Gaussian-filtered texture
+/// (plan `theme`): a small, cached Gaussian-filtered texture
 /// (`Backdrop.Side` physical pixels), drawn once at `Backdrop.Alpha`.
 /// A new image cross-fades in over `Backdrop.Fade` seconds. Filtering
 /// happens once on upload, never on an ordinary frame.
@@ -1131,7 +1131,7 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
 
 /// The start menu's outline rain (the look's `TitleMenu.Background`), for
 /// every screen that shows it: the start menu and the credits' roll
-/// (`docs/plans/credits.md`, 5.7). Its time is the shell's clock
+/// (plan `credits`, 5.7). Its time is the shell's clock
 /// ([`crate::Cx::clock`]), one for every screen, so the rain goes on from
 /// one screen to the next where it was; under reduced motion it stands
 /// at its start on both.
@@ -1204,7 +1204,7 @@ pub enum Edge {
     FooterBar,
 }
 
-/// The screen's transitions, part by part (`docs/plans/theme.md`,
+/// The screen's transitions, part by part (plan `theme`,
 /// "Transitions"): each of `parts` (the name of a child of `root`, or of
 /// `root` itself, and its edge) gets `On`, `Off` and `Cancel` commands that slide
 /// it in from its edge over `Motion.Screen` seconds and out to it over

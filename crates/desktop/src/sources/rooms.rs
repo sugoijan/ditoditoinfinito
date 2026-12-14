@@ -1,5 +1,5 @@
 //! Songs fetched from a source and added to an online room without
-//! importing them (`docs/plans/source-plugins.md`, stage 3): what this
+//! importing them (plan `source-plugins`, stage 3): what this
 //! device keeps of them for the room.
 //!
 //! A fetched song goes into the room's list as any song of the library

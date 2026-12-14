@@ -1,4 +1,4 @@
-//! A play on desktop (`docs/plans/desktop.md`, step 7.5): the shared
+//! A play on desktop (plan `desktop`, step 7.5): the shared
 //! session (`ddi_session::play`) on the desktop's audio and inputs, the
 //! song read from the library ([`load`]), drawn by the play field's
 //! renderer ([`view`]), its noteskin readied natively ([`skins`]), its
@@ -77,7 +77,7 @@ pub struct Request {
     /// Song second to start at (a playtest from the editor's cursor).
     pub start: Option<f64>,
     /// Chosen in song select: the prompt counts down to Start
-    /// (`Settings::start_countdown`, `docs/plans/start-prompt.md`); not
+    /// (`Settings::start_countdown`, plan `start-prompt`); not
     /// for `--play`, replays, playtests or calibration.
     pub countdown: bool,
     /// What the history says of the chart before the play, for the
@@ -91,7 +91,7 @@ pub struct Request {
     /// How the scene's play is staged (once its chart is read).
     pub staging: Option<ddi_session::play::Staging>,
     /// A multiplayer stage of the practice room (`crate::room`;
-    /// `docs/plans/multiplayer-prototype-progress.md`, M3): played against
+    /// plan `multiplayer-prototype-progress`, M3): played against
     /// its CPUs, never kept, its outcome reported to the room before its
     /// results, which go back to the room.
     pub stage: Option<Rc<ddi_ui::state::room::StageOrder>>,
@@ -109,7 +109,7 @@ pub struct Request {
 }
 
 /// A line's scene in play, from the announcer studio
-/// (`docs/plans/announcer-studio.md`, step 5): what it is said with and
+/// (plan `announcer-studio`, step 5): what it is said with and
 /// how it is shown, and who is told what it said.
 pub struct SceneOrder {
     pub line: Line,
@@ -313,7 +313,7 @@ pub struct Feed {
     pub volume_at: Option<ddi_shell::play_volume::VolumeAt>,
     pub volume_edges: Vec<ddi_shell::play_volume::Edge>,
     /// The touch controls the play was started with
-    /// (`docs/plans/touch-controls.md`), whether they show (touch is the
+    /// (plan `touch-controls`), whether they show (touch is the
     /// input source), and where the last frame placed them (logical
     /// pixels).
     pub touch_choice: ddi_ui::touch_controls::Choice,

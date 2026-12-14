@@ -1,5 +1,5 @@
 //! The rules as data, with the draft's recommended values as defaults
-//! (`docs/plans/announcer-revamp.md`, sections 2.3 and 2.9). Nothing here
+//! (plan `announcer-revamp`, sections 2.3 and 2.9). Nothing here
 //! is decided: the maintainer studies these with the study page.
 
 use serde::{Deserialize, Serialize};

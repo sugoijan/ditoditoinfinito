@@ -1,5 +1,5 @@
 //! The announcer over a play as the window runs it (`play::host`,
-//! `docs/plans/announcers.md`, step 4), offscreen on a fake clock with no
+//! plan `announcers`, step 4), offscreen on a fake clock with no
 //! sound device: an announcer of generated tones in a song folder's
 //! `Announcers/`, chosen in the settings, its sounds decoded behind the
 //! prompt; an autoplayed play, quickly restarted two seconds in, speaks
@@ -187,7 +187,7 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
 
 /// Ours, which comes with the game, in each of its languages: song
 /// select's lines read from the assets and decoded, with no song folder
-/// at all (`docs/plans/announcers.md`, "Packs of our own", "One built-in
+/// at all (plan `announcers`, "Packs of our own", "One built-in
 /// announcer").
 #[test]
 fn ours_speak_from_the_assets() {

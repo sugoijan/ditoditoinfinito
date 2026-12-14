@@ -1,4 +1,4 @@
-//! Stage 2 of the room's song list (`docs/plans/multiplayer-room-songs.md`):
+//! Stage 2 of the room's song list (plan `multiplayer-room-songs`):
 //! the listed songs downloaded ahead (`room-preload-v1`) and who has what
 //! (`room-have-v0`), from the client's side over the fake room.
 

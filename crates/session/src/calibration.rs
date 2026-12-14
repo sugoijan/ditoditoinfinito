@@ -1,5 +1,5 @@
 //! Calibration through the real gameplay path (moved from
-//! `crates/web/src/calibration.rs` in `docs/plans/desktop.md` step 7.1).
+//! `crates/web/src/calibration.rs` in plan `desktop` step 7.1).
 //!
 //! A generated 120 BPM chart with a click baked into the audio at every note
 //! is played with a wide-window ruleset so each hit's signed error is
@@ -150,7 +150,7 @@ pub fn meaningful(o: &Outcome) -> bool {
         && (o.rounds > 0 || o.residual_significant())
 }
 
-/// What a run came to, settled (`docs/plans/quiet-calibration.md`): a
+/// What a run came to, settled (plan `quiet-calibration`): a
 /// meaningful correction added to the offset in effect
 /// ([`CalMode::apply`]), nothing otherwise, and a line for calibration's
 /// menu saying so plainly (`ddi_ui::screens::calibration::note_last_run`,

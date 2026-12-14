@@ -1,4 +1,4 @@
-//! Song select on the library on disk (`docs/plans/desktop.md`, 7.3):
+//! Song select on the library on disk (plan `desktop`, 7.3):
 //! the bundled songs and the song folders' (`crate::library`), listed as
 //! the web lists its library (`ddi_ui::state::select_view`), with the
 //! player's bests from the history in the data folder
@@ -674,7 +674,7 @@ impl Songs {
     /// their own at the top ("Fetched this session",
     /// `ddi_ui::state::place::FETCHED_PACK`), so that the room's client
     /// knows them (`RoomClient::set_library`) and they can be added from
-    /// My songs (`docs/plans/source-plugins.md`, stage 3).
+    /// My songs (plan `source-plugins`, stage 3).
     pub fn room_data_at(&self, place: &MenuPlace) -> SelectData {
         if !self.finding() {
             return self.data_at(place);
@@ -1290,7 +1290,7 @@ impl Songs {
                 ddi_ui::state::place::apply(&p, &mut self.place.borrow_mut(), &mut settings);
                 self.warm_shown(&p, &settings);
             }
-            // A kept play (`docs/plans/play-history.md`, Replays): its
+            // A kept play (plan `play-history`, Replays): its
             // replay or its results through the play's host; forgotten.
             SelectCall::WatchPlay(ref id) | SelectCall::ShowPlay(ref id) => {
                 let results = matches!(call, SelectCall::ShowPlay(_));
@@ -1437,7 +1437,7 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
                 }
                 return;
             }
-            // The chart editor (`docs/plans/editor.md`).
+            // The chart editor (plan `editor`).
             if let SelectCall::Edit { song, chart } = &call {
                 match crate::editor::screen(&env, &songs, song, *chart) {
                     Ok(screen) => cx.push(screen),
@@ -1518,7 +1518,7 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
     with_plays(screen, songs)
 }
 
-/// `screen` with a chart's kept plays (`docs/plans/play-history.md`,
+/// `screen` with a chart's kept plays (plan `play-history`,
 /// Replays), where the history is there.
 fn with_plays(screen: SelectScreen, songs: &Songs) -> SelectScreen {
     match &songs.plays {

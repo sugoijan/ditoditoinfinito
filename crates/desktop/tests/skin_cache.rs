@@ -2,7 +2,7 @@
 //! read and the play's, with their own layouts and Lua environments, in
 //! turn (the second finds the first's drawings) or at once (the second
 //! waits for the first; Infinito's images take long enough for the two
-//! to overlap otherwise) (`docs/plans/shell-sharing.md`, item 1). One
+//! to overlap otherwise) (plan `shell-sharing`, item 1). One
 //! test: the count of SVGs drawn is the process's.
 
 mod common;

@@ -1,5 +1,5 @@
 //! A room's chat's emotes drawn at their own images' shape (round ES,
-//! `docs/plans/multiplayer-twitch.md`, "Round ES"), measured from the
+//! plan `multiplayer-twitch`, "Round ES"), measured from the
 //! pixels on this machine's GPU offscreen: a scripted chat (TESTING ONLY)
 //! of emotes each one opaque color edge to edge, a square, 2:1, 1:2,
 //! 3:1, 6:1 (past the widest an emote is drawn), about 1:5 (past the

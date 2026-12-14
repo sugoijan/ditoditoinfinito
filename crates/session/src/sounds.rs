@@ -1,4 +1,4 @@
-//! A play's event sounds (`docs/plans/rules-options.md`, step 5): the
+//! A play's event sounds (plan `rules-options`, step 5): the
 //! sound of a mine or shock stepped on, and the assist clap on every row
 //! of notes (StepMania's `GameplayAssist` "clap", the assist tick of 3.9),
 //! both made here in code (no audio files) and played through the

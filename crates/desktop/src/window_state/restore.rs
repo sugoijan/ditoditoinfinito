@@ -1,5 +1,5 @@
 //! Putting a window left fullscreen back into fullscreen (round WN2,
-//! `docs/plans/desktop.md`, "The window as it was left").
+//! plan `desktop`, "The window as it was left").
 //!
 //! macOS refuses a window's `toggleFullScreen:` while a Space switch is
 //! under way, with its error sound, and nothing asks again: launched

@@ -1,5 +1,5 @@
 //! What a multiplayer stage's attack ledger needs of its chart
-//! (`docs/plans/multiplayer-online-play.md`, "The battle plan"): the
+//! (plan `multiplayer-online-play`, "The battle plan"): the
 //! checkpoints every four beats, the chart's sections with room for
 //! shocks, each checkpoint's notes, and how far ahead a player reads.
 //! Practice's ledger (`ddi_session::battle::attacks`), a member's device

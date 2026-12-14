@@ -1,5 +1,5 @@
 //! The back and mask layers of Dancing☆Onigiri works (`back_data`,
-//! `mask_data`; `docs/plans/overlays.md`), as danoniplus shows them
+//! `mask_data`; plan `overlays`), as danoniplus shows them
 //! (`drawBaseSpriteData`, `js/lib/dosConverter.js`): each depth of a layer
 //! holds one image or text at a time, placed on the play's stage in
 //! danoniplus's px; a cue replaces its depth's content, a clear empties

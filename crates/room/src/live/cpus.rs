@@ -1,5 +1,5 @@
 //! CPUs in an online room that plays live (`online-cpus-v0`,
-//! `docs/plans/multiplayer-online-play.md`, "CPUs"): a match's CPUs seated
+//! plan `multiplayer-online-play`, "CPUs"): a match's CPUs seated
 //! as in practice (`crate::rules::CpuMode::Roster`), played by no
 //! connection. Every device that follows the stage computes each CPU's
 //! play the same way (the engine's CPU from the chart, the stage's rules,

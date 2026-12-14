@@ -4,7 +4,7 @@
 //! - a page (`.html`/`.htm`) whose dos sits inline and/or in an external
 //!   file the page names, with music under the site's `music` folder, as
 //!   published (a saved copy of a work's site or a downloaded package);
-//! - a dump of the `ddi-danoni-dump/1` format (`docs/research/danoni-corpus.md`),
+//! - a dump of the `ddi-danoni-dump/1` format (research note `danoni-corpus`),
 //!   whose `manifest.json` points at the effective dos fields and the
 //!   decoded music of each captured chart.
 //!

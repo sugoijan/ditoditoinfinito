@@ -1,4 +1,4 @@
-//! The live chat (round TW6, `docs/plans/multiplayer-twitch.md`) through
+//! The live chat (round TW6, plan `multiplayer-twitch`) through
 //! desktop's play host offscreen, on a fake clock with no sound device,
 //! against local fakes of Twitch's EventSub socket and of our server's
 //! subscribe route (never Twitch, never a provider): the development

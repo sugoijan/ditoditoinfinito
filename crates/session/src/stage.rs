@@ -1,5 +1,5 @@
 //! A Dancing☆Onigiri work's back and mask layers in a play
-//! (`docs/plans/overlays.md`): the play's timeline (the shell keeps the
+//! (plan `overlays`): the play's timeline (the shell keeps the
 //! decoded contents and their textures, and draws what this says shows).
 
 use std::collections::HashSet;

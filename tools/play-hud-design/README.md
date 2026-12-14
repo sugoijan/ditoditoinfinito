@@ -82,7 +82,7 @@ saved HUD-face choices and the Dosis comparison option remain available.
 
 The playground remains independent of the app. The accepted selection is
 ported through `crates/render/src/hud.rs`, `hud.wgsl` and the text pipeline,
-shared by web and desktop; see `docs/plans/play-hud.md`. The sample life,
+shared by web and desktop; see plan `play-hud`. The sample life,
 combo, word and score format in `approved.json` are illustrative only.
 
 `python3 tools/play-hud-design/generate.py` creates `assets/ui/play-hud.r8`

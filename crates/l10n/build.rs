@@ -1,4 +1,4 @@
-//! The UI's messages made Rust functions (`docs/plans/localization.md`).
+//! The UI's messages made Rust functions (plan `localization`).
 //!
 //! Reads `locales/languages.toml` and the English files, `locales/en/<area>.ftl`,
 //! and writes `messages.rs`: the languages, every language's files
@@ -14,7 +14,7 @@
 //! ```
 //!
 //! A message may carry one attribute, `.advanced`: its wording at the
-//! Advanced level (`docs/plans/ui-levels.md`, stage 2; Show advanced
+//! Advanced level (plan `ui-levels`, stage 2; Show advanced
 //! options On), the genre's terms, while the message's value is the plain
 //! wording the Basic level shows. Its function returns whichever the
 //! level asks for (`ddi_l10n::set_advanced`); no call site knows.

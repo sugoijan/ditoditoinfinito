@@ -66,7 +66,7 @@ impl Reveal {
     /// The entrance into the play from `from`, `elapsed` seconds on: what
     /// is left of the unblur takes its share of [`PLAY_SECONDS`], the
     /// framed copy reaching its place with it. A start prompt's loading
-    /// screen runs it (`docs/plans/start-prompt.md`); the play's first
+    /// screen runs it (plan `start-prompt`); the play's first
     /// frame continues from where that left it, nothing at all after a
     /// wait.
     pub fn continuing(from: Reveal, elapsed: f32, reduced: bool) -> Self {

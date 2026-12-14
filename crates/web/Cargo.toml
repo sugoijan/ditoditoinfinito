@@ -33,7 +33,7 @@ ddi-session.workspace = true
 # What both shells do between the settings and the renderer.
 ddi-shell.workspace = true
 ddi-theme.workspace = true
-# The game's logging (`src/logging.rs`, `docs/plans/logging.md`).
+# The game's logging (`src/logging.rs`, plan `logging`).
 ddi-log.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true

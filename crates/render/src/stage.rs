@@ -1,4 +1,4 @@
-//! Dancing☆Onigiri's back and mask layers (`docs/plans/overlays.md`) as
+//! Dancing☆Onigiri's back and mask layers (plan `overlays`) as
 //! textured quads: danoniplus's stage mapped onto the screen as the
 //! lyrics' field is (decision 29), its height the screen's, centred on the
 //! field; each content placed as its `<img>` or `<span>` is, then

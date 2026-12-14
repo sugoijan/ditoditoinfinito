@@ -1,7 +1,7 @@
 # Generative backgrounds study
 
 A browser playground for choosing which generative backgrounds the game
-supports (`docs/plans/phase-8-gaps.md`, step 4). They stand in for a
+supports (plan `phase-8-gaps`, step 4). They stand in for a
 missing song background, and can optionally be drawn over a song's
 picture. Serve the repository root:
 

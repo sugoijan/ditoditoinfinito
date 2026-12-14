@@ -172,7 +172,7 @@ pub struct Player {
     /// announcer's key.
     voice: Option<(Picking, f32, String)>,
     /// Song select's lines of the announcer chosen, decoded when first
-    /// asked for (`docs/plans/announcers.md`, step 5).
+    /// asked for (plan `announcers`, step 5).
     menu: Option<(MenuVoice<Sound>, crate::play::voice::VoiceLoad)>,
     /// What the menu's lines are timed on.
     epoch: Instant,

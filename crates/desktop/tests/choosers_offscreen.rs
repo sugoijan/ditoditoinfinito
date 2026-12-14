@@ -1,4 +1,4 @@
-//! Options' choosers (`docs/plans/ui-levels.md`, stage 5), the real screen
+//! Options' choosers (plan `ui-levels`, stage 5), the real screen
 //! on the player's settings drawn offscreen on this machine's GPU as the
 //! desktop window draws it: each chooser opened from its row by Enter on
 //! a wide screen and on a phone held sideways and upright, in English and

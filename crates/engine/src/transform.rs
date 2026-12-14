@@ -11,7 +11,7 @@
 //! `ChangeRollsToHolds`) and `RemoveSimultaneousNotes` (2 for `NoHands`, 1
 //! for `NoJumps`). The eighth-note
 //! cut is DDR's TIMING CUT ON2, StepMania's `Little` rule at a finer grid.
-//! See `docs/research/rules-ddr-itg-dwi.md` §4.
+//! See research note `rules-ddr-itg-dwi` §4.
 
 use ddi_chart::{Layout, Note, NoteKind, TICKS_PER_BEAT};
 use serde::{Deserialize, Serialize};

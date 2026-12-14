@@ -1,4 +1,4 @@
-//! A chart's identity by its content (`docs/plans/play-history.md`): a
+//! A chart's identity by its content (plan `play-history`): a
 //! digest of what playing it reads, so that a play's record finds its
 //! chart again after a pack is moved or renamed, and does not when its
 //! notes change.

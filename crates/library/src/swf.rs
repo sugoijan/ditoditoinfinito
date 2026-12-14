@@ -1,6 +1,6 @@
 //! An FFR level as a player has it: a Flash SWF holding the chart, as
 //! ActionScript 2 that assigns `_root.beatBox`, and the music, as MP3
-//! (`docs/research/formats-ffr-danoni.md`, A1; `docs/plans/phase-10.md`,
+//! (research note `formats-ffr-danoni`, A1; plan `phase-10`,
 //! step 2). Read from its bytes, sans IO; nothing is fetched.
 //!
 //! As R^3 reads a level (rCubed `Beatbox.parseBeatbox` and

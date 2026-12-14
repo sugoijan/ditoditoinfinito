@@ -1,4 +1,4 @@
-// The background study's candidates (docs/plans/phase-8-gaps.md, step 4):
+// The background study's candidates (plan `phase-8-gaps`, step 4):
 // spectrum bars over a base, a kaleidoscope whose picture turns with the
 // beat under still mirrors, a quiet abstract field with lines waving with the spectrum, and
 // the start menu's outline rain with some outlines zooming with the bass

@@ -6,7 +6,7 @@ Handstream, Stamina, JackSpeed, Chordjack, Technical) for keyboard play, at
 a music rate and a score goal. This crate is a translation of that
 calculator to Rust, for four keys, used by the game as an optional chart
 rating until a rating of its own replaces it
-(`docs/plans/msd-ratings.md`).
+(plan `msd-ratings`).
 
 ## What was translated, from where
 

@@ -1,5 +1,5 @@
 //! Multiplayer stages against CPU opponents (`crate::battle`;
-//! `docs/plans/multiplayer-prototype-progress.md`, M3): plays judged by
+//! plan `multiplayer-prototype-progress`, M3): plays judged by
 //! the engine on the fake clock, their outcomes reported into a practice
 //! room, a whole match from its first stage to the next match's lobby.
 

@@ -1,5 +1,5 @@
 //! What a play, a preview or the announcer said, read from the records
-//! (round QL, `docs/plans/logging.md`, "A quiet terminal for a player's
+//! (round QL, plan `logging`, "A quiet terminal for a player's
 //! run"): the logging's own capture on the test's thread, where the play
 //! host, the preview player and the session run, at `debug`. The play
 //! host keeps no list of lines any more; a test reads the records'

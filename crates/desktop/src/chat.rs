@@ -1,4 +1,4 @@
-//! A room host's chat on desktop (`docs/plans/multiplayer-twitch.md`,
+//! A room host's chat on desktop (plan `multiplayer-twitch`,
 //! part C): its emote images fetched and decoded off the frame, each on a
 //! thread of its own (four at most at once, the chat's cache says), and,
 //! TESTING ONLY, the scripted chat `--mp-dev-chat` plays

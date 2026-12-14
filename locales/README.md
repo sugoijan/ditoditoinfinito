@@ -1,7 +1,7 @@
 # The UI's languages
 
 What the menus say, in each language the game speaks
-(`docs/plans/localization.md`). Each folder is a language, named by its
+(plan `localization`). Each folder is a language, named by its
 BCP 47 tag and listed in `languages.toml`; each file an area of the UI
 (`start.ftl`, `options.ftl`), written in [Fluent](https://projectfluent.org/fluent/guide/).
 English (`en/`) is the source: every message is written there first, with
@@ -48,7 +48,7 @@ grouped (2,026) is passed as a String.
 ## Writing a screen's text
 
 Every text the screens show is a message or data (the screens moved over
-in `docs/plans/localization.md`'s step 3). A new screen, or new text on
+in plan `localization`'s step 3). A new screen, or new text on
 one, follows the same rules; `crates/ui/src/screens/l10n_tests.rs` walks
 the screens in `qps-ploc` and fails on text written in code (a new
 screen or dialog joins its walk). The areas are the files here: `common`
@@ -72,7 +72,7 @@ window's title or a file dialog's kind of file, as it does one handed to
 
 The experimental settings screen's switches (`#/experimental`,
 `crates/ui/src/state/experimental.toml`) are the exception the plan
-chose (`docs/plans/ui-levels.md`, open question 11): their names and
+chose (plan `ui-levels`, open question 11): their names and
 lines are English data from that file, shown so in every language, for
 the developers and testers they are for; the screen's own words (its
 title, warning, states and buttons) are messages here.
@@ -137,7 +137,7 @@ its kind in the player's language, its words after it.
 
 ## Two wordings: Basic and Advanced
 
-The game shows its words at two levels (`docs/plans/ui-levels.md`):
+The game shows its words at two levels (plan `ui-levels`):
 Basic, a new player's, in plain words, and Advanced (Options → Interface →
 Show advanced options On), in the terms players of the genre know. A
 message whose words differ between them has two wordings in one entry:

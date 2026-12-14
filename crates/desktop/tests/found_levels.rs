@@ -1,5 +1,5 @@
 //! How far a found song may go, kept on its play and never raised when it
-//! is fetched again (`docs/plans/source-plugins.md`, "How far a song may
+//! is fetched again (plan `source-plugins`, "How far a song may
 //! go" and "Review fixes"): over a scratch home, the example plugin
 //! installed without song details (`metadata`), so that it cannot say
 //! what an item is now, switched on as a real process, headless, on a

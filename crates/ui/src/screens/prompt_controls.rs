@@ -153,7 +153,7 @@ pub(super) fn draw(
     let caps = controls.caps(cx.hints());
     let n = caps.len();
     // On a touch screen, under each receptor the touch control it maps to
-    // (`docs/plans/touch-controls.md`), as a cut of the controls: its
+    // (plan `touch-controls`), as a cut of the controls: its
     // group or its pad, the lane's own lit.
     let touch = cx
         .hints()

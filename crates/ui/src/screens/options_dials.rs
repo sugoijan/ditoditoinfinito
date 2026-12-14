@@ -1,4 +1,4 @@
-//! Settings' dials (round ST4, `docs/plans/ui-levels.md`, section 24):
+//! Settings' dials (round ST4, plan `ui-levels`, section 24):
 //! which rows' values are numbers set by a dial ([`is_dial`]) and, for
 //! each, its picture, its stops, its steps and its sentence ([`spec`]).
 //!

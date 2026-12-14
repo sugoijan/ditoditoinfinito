@@ -1,5 +1,5 @@
 //! The announcer studio's page on any platform
-//! (`docs/plans/announcer-studio.md`): the draft and what the page shows
+//! (plan `announcer-studio`): the draft and what the page shows
 //! of it ([`StudioState`]), and what each press does to them
 //! ([`call`], [`act`]), written once for both shells. What only a
 //! platform can do (keeping the draft and the recordings, its pickers,

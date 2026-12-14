@@ -448,7 +448,7 @@ fn backdrop_textures_are_made_again_only_on_a_change() {
 
 /// A generated background stands in for the song background where there
 /// is none, and comes before it when it is drawn over it
-/// (`docs/plans/phase-8-gaps.md`, decision 4).
+/// (plan `phase-8-gaps`, decision 4).
 #[test]
 fn a_generated_background_stands_in_or_goes_over_the_song_background() {
     let first_song = |list: &[(BgImage, usize)]| {
@@ -478,7 +478,7 @@ fn a_generated_background_stands_in_or_goes_over_the_song_background() {
     assert_eq!(cache.generated(), None);
 }
 
-/// A song's scripts' movies (`docs/plans/phase-8-gaps.md`, step 3): each
+/// A song's scripts' movies (plan `phase-8-gaps`, step 3): each
 /// decoded while drawn, on its own clock; a clock put back seeks; one no
 /// longer drawn closes.
 #[test]

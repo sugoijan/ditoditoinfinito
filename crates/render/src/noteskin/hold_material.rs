@@ -1,7 +1,7 @@
 //! Alpha-mask long notes: one continuous fill over a band, protected head
 //! holes, exterior and overlapping shadows and a roll's pulse, drawn with
 //! the stencil from named layers ([`HoldLayers`]): a `Def.LongNote`'s
-//! components (parts by role, `docs/plans/noteskin-scene.md`).
+//! components (parts by role, plan `noteskin-scene`).
 use super::*;
 use crate::material::MaterialQuad;
 use ddi_noteskin::component::{Anchor, LongNote};

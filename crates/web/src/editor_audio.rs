@@ -1,4 +1,4 @@
-//! The chart editor's audio view on the web (`docs/plans/editor.md`,
+//! The chart editor's audio view on the web (plan `editor`,
 //! "The audio view"): the picture the editor screen painted, handed
 //! over by its host ([`show`]), written by the editor page's frame hook
 //! ([`hook`], beside the field's) into the texture the 2D pass shows as

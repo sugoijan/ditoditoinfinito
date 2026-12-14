@@ -1,4 +1,4 @@
-//! The play history (`docs/plans/play-history.md`, step 4): what a play
+//! The play history (plan `play-history`, step 4): what a play
 //! keeps, what is worked out from it, and the bests, platform-free.
 //!
 //! A play is stored as a [`PlayEntry`] (`ddi_platform::history`): the raw
@@ -143,7 +143,7 @@ pub struct DrawSetup {
     pub note_colors: String,
     pub chart_colors: bool,
     /// The values set for the drawn skin's parameters
-    /// (`docs/plans/skin-parameters.md`; Infinito's when none was chosen).
+    /// (plan `skin-parameters`; Infinito's when none was chosen).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub skin_params: crate::state::settings::Values,
     pub field_filter: f32,
@@ -226,7 +226,7 @@ fn first_judge() -> u32 {
 
 /// The lamp a play earns: failed, cleared, or a full combo's kind,
 /// better to the end. Under DDR A's rules, LIFE4's clear types too
-/// (`docs/plans/rulesets.md`): a clear under the LIFE4 gauge (or RISKY)
+/// (plan `rulesets`): a clear under the LIFE4 gauge (or RISKY)
 /// and single digit perfects, a perfect full combo short of a marvelous
 /// one by 1 to 9 Perfects. Under FFR's rules, its flags instead of the
 /// full combos' kinds (`ddi_engine::rules::ffr::Flag`, R^3's song icons
@@ -447,7 +447,7 @@ impl Worked {
 }
 
 /// A play judged again under rules other than those it was played by
-/// (`docs/plans/ddi-ruleset.md`, "Re-judging"): which, and what it came
+/// (plan `ddi-ruleset`, "Re-judging"): which, and what it came
 /// to. Kept beside what it came to as played ([`PlaySummary::worked`],
 /// never replaced), and counted for the bests under these rules too. The
 /// play did not react to these rules (a lane locked by a mine, Boos).
@@ -992,7 +992,7 @@ impl History {
     /// What the player has played: every play kept but the autoplayed
     /// ones (quits and plays under other rules included), by chart content
     /// and by song id. Song select's list says "NEW" on a song none of
-    /// whose charts is in it (`docs/plans/song-navigation.md`, "A song's
+    /// whose charts is in it (plan `song-navigation`, "A song's
     /// row").
     pub fn played(&self) -> Played {
         let mut played = Played::default();

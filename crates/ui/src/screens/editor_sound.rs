@@ -1,4 +1,4 @@
-//! The editor's sound tools (`docs/plans/editor.md`, step 5): the
+//! The editor's sound tools (plan `editor`, step 5): the
 //! metronome and the assist clap while listening (K, Shift K; the shell
 //! schedules them, `ddi_session::listen::Cues`), tap-to-tempo (Y tapped
 //! along, Shift Y applies the BPM at the cursor; the menu also applies

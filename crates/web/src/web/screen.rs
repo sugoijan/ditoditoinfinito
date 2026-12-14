@@ -1,4 +1,4 @@
-//! The app's one canvas and GPU device (`docs/plans/ui-core.md`, P10),
+//! The app's one canvas and GPU device (plan `ui-core`, P10),
 //! made at boot and kept across routes.
 //!
 //! The canvas is a single element moved to whoever draws: the play screen

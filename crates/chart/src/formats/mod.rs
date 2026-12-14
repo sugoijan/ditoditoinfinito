@@ -1,5 +1,5 @@
 //! Importers. Each format module exposes a `parse_*` function taking the
-//! file text and returning a [`crate::Song`]. See `docs/research/`.
+//! file text and returning a [`crate::Song`]. See the research notes.
 //! `sm_write` writes a song back as `.ssc` or `.sm` (the chart editor's).
 
 pub mod danoni;

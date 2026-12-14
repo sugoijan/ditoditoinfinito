@@ -1,5 +1,5 @@
 //! The chart editor's field in the player's skin on desktop
-//! (`ddi_render::editor_field`, `docs/plans/editor.md` step 3): the
+//! (`ddi_render::editor_field`, plan `editor` step 3): the
 //! editor screen's picture, handed over by its host
 //! ([`show`]), drawn into the texture the painter shows as
 //! `editor-field` before the UI's frame, only when the picture changed;

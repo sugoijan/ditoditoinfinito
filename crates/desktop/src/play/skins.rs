@@ -1,4 +1,4 @@
-//! A play's noteskin readied natively (`docs/plans/desktop.md`, section
+//! A play's noteskin readied natively (plan `desktop`, section
 //! 3): the skin chosen in the settings (the bundled ones, those in the
 //! song folders' `NoteSkins/`, `crate::library::noteskins`), built for the
 //! chart's layout through its Lua when it has some (`ddi-noteskin`'s
@@ -42,7 +42,7 @@ pub struct Prepared {
     pub play: NoteskinPlay,
     /// Its textures' images, by texture index (`None`: built-in art).
     pub images: Vec<Option<Rgba>>,
-    /// What its images cost (`docs/plans/noteskin-svg.md`, step 3).
+    /// What its images cost (plan `noteskin-svg`, step 3).
     pub report: ImageReport,
 }
 
@@ -1035,7 +1035,7 @@ pub fn prepare_authoring(
 /// pick passed over).
 /// `DDI_SKIN_DELAY_MS`: a play's skin takes this much longer to read, a
 /// testing aid for the start prompt's loading in the background
-/// (`docs/plans/start-prompt.md`; the web's `__DDI_SKIN_DELAY_MS`).
+/// (plan `start-prompt`; the web's `__DDI_SKIN_DELAY_MS`).
 fn test_delay() {
     if let Some(ms) = std::env::var("DDI_SKIN_DELAY_MS")
         .ok()

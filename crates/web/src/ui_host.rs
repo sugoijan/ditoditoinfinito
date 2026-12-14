@@ -1,4 +1,4 @@
-//! The web shell of the UI core (`docs/plans/ui-core.md`, step 3): the
+//! The web shell of the UI core (plan `ui-core`, step 3): the
 //! host of every page whose UI is on the app's one canvas (song select,
 //! Options, the editor, the studio, the plain pages, the play route's
 //! results, the developer page `components::ui_dev`).
@@ -965,7 +965,7 @@ thread_local! {
 }
 
 /// The input source before any input: touch where a finger is the
-/// primary pointer (`docs/plans/touch-controls.md`).
+/// primary pointer (plan `touch-controls`).
 fn first_source() -> ddi_ui::controller_hints::Source {
     let coarse = web_sys::window()
         .and_then(|w| w.match_media("(pointer: coarse)").ok().flatten())
@@ -989,7 +989,7 @@ pub(crate) fn keep_source(source: ddi_ui::controller_hints::Source) {
 }
 
 /// Whether the input the hints follow now, as last kept, is touch: touch
-/// shows a play's touch controls (`docs/plans/touch-controls.md`).
+/// shows a play's touch controls (plan `touch-controls`).
 pub(crate) fn kept_source_is_touch() -> bool {
     LAST_SOURCE.with_borrow(ddi_ui::controller_hints::Source::is_touch)
 }
@@ -2998,7 +2998,7 @@ fn publish_now(h: &Host) {
         set(&o, "scroll", st.scroll.into());
         set(&o, "notice", st.notice.as_str().into());
         set(&o, "pageItems", strings(&st.page_items));
-        // The start prompt (`docs/plans/start-prompt.md`).
+        // The start prompt (plan `start-prompt`).
         set(
             &o,
             "prompt",
@@ -3115,7 +3115,7 @@ fn publish_now(h: &Host) {
             }),
         );
         set(&o, "status", st.status.as_str().into());
-        // The chart editor's view (`docs/plans/editor.md`).
+        // The chart editor's view (plan `editor`).
         set(
             &o,
             "editor",

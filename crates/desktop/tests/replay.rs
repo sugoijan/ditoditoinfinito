@@ -1,5 +1,5 @@
 //! Replays on desktop with no device (`Audio::headless` on a fake clock;
-//! `docs/plans/play-history.md`, Replays): every chart of every bundled
+//! plan `play-history`, Replays): every chart of every bundled
 //! song autoplayed and kept, then replayed from the history at other
 //! frame rates to the same results; a play pressed on the keyboard with
 //! misses, early and late presses, holds let go and stray presses, the

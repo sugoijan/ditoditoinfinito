@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# A synthetic dance noteskin for tests (docs/plans/noteskins.md, step 4):
+# A synthetic dance noteskin for tests (plan `noteskins`, step 4):
 # images drawn here, so it may be committed and imported anywhere.
 #   python3 crates/noteskin/tests/make_test_skin.py <dir>/TestSkin
 # Taps: a vivid 4x4 sheet, one hue per frame (TapNoteAnimationLength 4).

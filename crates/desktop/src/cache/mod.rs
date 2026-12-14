@@ -1,4 +1,4 @@
-//! The app's cache folder kept to one size (`docs/plans/desktop.md`, "The
+//! The app's cache folder kept to one size (plan `desktop`, "The
 //! cache folder's size"): the experimental settings' `cache.cap`
 //! (`Settings::cache_cap_gb`, 4 GB by default, 1 GB at the least). A
 //! thread of its own ([`start`], the window's run alone) reads the folder

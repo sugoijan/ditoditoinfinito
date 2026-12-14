@@ -1,4 +1,4 @@
-//! The chart editor on the web (`docs/plans/editor.md`): the song being
+//! The chart editor on the web (plan `editor`): the song being
 //! edited kept for the session (a playtest's page and the way back find
 //! it again, its undo and cursor as they were), saved back into this
 //! browser's copy of an imported song, downloaded as a simfile, and

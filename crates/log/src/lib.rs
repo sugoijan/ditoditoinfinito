@@ -1,4 +1,4 @@
-//! The game's logging (`docs/plans/logging.md`, round LG-1): the
+//! The game's logging (plan `logging`, round LG-1): the
 //! `tracing` facade at the call sites (events and spans with fields,
 //! re-exported here: `ddi_log::warn!(target: "ddi::skin", skin, "Lua
 //! stopped")`), and a subscriber of our own behind one global dispatcher

@@ -1,4 +1,4 @@
-//! Infinito, our theme (`docs/plans/theme.md`, `docs/plans/ui-core.md`
+//! Infinito, our theme (plan `theme`, plan `ui-core`
 //! step 5): a [`Look`] whose components are the maintainer's mockups
 //! (layout A), its colors, faces, sizes and timings read from
 //! `infinito.toml`, embedded.
@@ -587,7 +587,7 @@ impl Infinito {
         // The chart a press of Play would play, at the right edge: its
         // level in its difficulty's color, and left of it the best's
         // grade with its lamp's mark under it, or "NEW" for a song never
-        // played (`docs/plans/song-navigation.md`, "A song's row").
+        // played (plan `song-navigation`, "A song's row").
         let mut right = Vec::new();
         let cy = row / 2.0;
         let ([margin, size], level_w, grade_size) = if compact {
@@ -1560,7 +1560,7 @@ impl Look for Infinito {
             "Results.Judgement" => self.judgement(spec),
             "Results.Score" => self.score(spec),
             "Options.Section" => self.section(spec),
-            // A tile on Settings' home (`docs/plans/ui-levels.md`, 21): a
+            // A tile on Settings' home (plan `ui-levels`, 21): a
             // plate and its edge; the screen writes its words over it and
             // the active outline marks the focused one.
             "Options.Tile" => {

@@ -1,5 +1,5 @@
 //! A song's scripted backgrounds and foregrounds in a play
-//! (`docs/plans/scripted-backgrounds.md`): folders of the song that its
+//! (plan `scripted-backgrounds`): folders of the song that its
 //! background changes (either layer, [`BgImage::Scripted`]) or its
 //! `#FGCHANGES` name. One with a `default.lua` runs as StepMania 5.1 runs
 //! it (`Background.cpp`, `Foreground.cpp`) on the noteskins' Lua host, in
@@ -105,7 +105,7 @@ pub enum FileKind {
     Image,
     /// A movie: its size read from its header
     /// (`ddi_library::video::dimensions`, into [`Sizes`]), its frames
-    /// decoded while a sprite of it is drawn (`docs/plans/phase-8-gaps.md`,
+    /// decoded while a sprite of it is drawn (plan `phase-8-gaps`,
     /// step 3).
     Movie,
     /// Anything else (a sound, read when the scripts name it).

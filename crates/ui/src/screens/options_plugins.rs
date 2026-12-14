@@ -1,7 +1,7 @@
-//! Options → Plugins (`docs/plans/source-plugins.md`, stage 4; desktop
+//! Options → Plugins (plan `source-plugins`, stage 4; desktop
 //! only, the module absent from the web's build): a section the desktop
 //! shell adds to Options (`World::sections`), at the Advanced level alone
-//! (`docs/plans/ui-levels.md`, section 6), made from [`PluginsView`], what
+//! (plan `ui-levels`, section 6), made from [`PluginsView`], what
 //! the shell read of the plugins folder and its song sources.
 //!
 //! - **Its lead** says once what a plugin is (a program that runs with

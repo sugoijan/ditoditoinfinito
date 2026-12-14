@@ -1,5 +1,5 @@
 //! A song's scripted backgrounds and foregrounds readied for its plays
-//! (`docs/plans/scripted-backgrounds.md`), off the event loop's way: their
+//! (plan `scripted-backgrounds`), off the event loop's way: their
 //! files read and their images decoded on a thread, their Lua run on the
 //! event loop (a song's VM stays on the thread it was made on) in slices
 //! of `ddi_noteskin::lua::LOAD_SLICE` fuel, at most [`LUA_TURN`] a poll,
@@ -35,7 +35,7 @@ pub const LUA_TURN: Duration = Duration::from_millis(6);
 /// A song's scripts loaded: their view (the runtime, the images it
 /// loads, the texts drawn so far), their sounds decoded at the music's
 /// rate, by file relative to the song's folder, and their movies' files
-/// (`docs/plans/phase-8-gaps.md`, step 3).
+/// (plan `phase-8-gaps`, step 3).
 pub struct Ready {
     pub view: ScriptView,
     pub sounds: HashMap<String, Sound>,

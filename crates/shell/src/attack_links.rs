@@ -1,6 +1,6 @@
 //! Who attacks whom, as the play shows it for the local player's own
-//! attacks (`docs/plans/multiplayer-prototype-progress.md`, M8 round 3,
-//! S5, and feedback round L; `docs/plans/multiplayer-ui.md`, "Target
+//! attacks (plan `multiplayer-prototype-progress`, M8 round 3,
+//! S5, and feedback round L; plan `multiplayer-ui`, "Target
 //! connection and electrical attack feedback"). CPU against CPU stays
 //! what it is: shocks in their fields and the small lock look.
 //!

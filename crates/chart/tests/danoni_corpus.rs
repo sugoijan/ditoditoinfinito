@@ -1,5 +1,5 @@
 //! Opt-in comparison of the Dancing☆Onigiri importer with danoniplus's own
-//! parse, over a local corpus of dumped works (`docs/research/danoni-corpus.md`,
+//! parse, over a local corpus of dumped works (research note `danoni-corpus`,
 //! dump format `ddi-danoni-dump/1`). Third-party works stay local: nothing
 //! here is committed or run in CI.
 //!

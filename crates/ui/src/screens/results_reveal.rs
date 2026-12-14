@@ -1,4 +1,4 @@
-//! The results' grade revealed (round AN, 2026-11-28; `docs/plans/theme.md`,
+//! The results' grade revealed (round AN, 2026-11-28; plan `theme`,
 //! "The grade revealed"): on the results of a play just finished, the
 //! grade climbs from the ruleset's worst toward its best, one step at a
 //! time, slowing as it goes, and stops on the grade earned; the numbers

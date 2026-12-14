@@ -1,4 +1,4 @@
-//! Desktop's logging (`ddi_log`, `docs/plans/logging.md`, round LG-1):
+//! Desktop's logging (`ddi_log`, plan `logging`, round LG-1):
 //! installed first in `main` ([`install`], before anything logs), the
 //! filter from the settings' level, or `DDI_LOG` over it for the run; the
 //! records to stderr (warn and above, everything kept where `DDI_LOG`

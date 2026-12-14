@@ -1601,7 +1601,7 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
     m.settings.sharing = true;
     m.world.share_url = "https://w/share".into();
     // At Advanced alone since the experimental settings took its switch
-    // (`docs/plans/ui-levels.md`, stage 4).
+    // (plan `ui-levels`, stage 4).
     assert!(shared(&m.data_at(Level::Basic)).is_empty());
     m.settings.level = Level::Advanced;
     let data = m.data();
@@ -1861,7 +1861,7 @@ fn error_reports_are_a_web_row_that_says_when_the_privacy_signal_turns_them_off(
     assert!(data_ids(&m).contains(&"usage_stats".to_string()));
 }
 
-/// Basic and Advanced (`docs/plans/ui-levels.md`): a new player's Options
+/// Basic and Advanced (plan `ui-levels`): a new player's Options
 /// at Basic (Show advanced options Off); the row and More's item flip the
 /// level in place, the focus kept on its row or the nearest shown above
 /// it, else below it; a changed Advanced row
@@ -1911,7 +1911,7 @@ fn show_advanced_flips_the_level_in_place() {
 }
 
 /// A place in Options saved before its sections were regrouped (the web's
-/// history entry, `docs/plans/ui-levels.md`, stage 3) lands on its row in
+/// history entry, plan `ui-levels`, stage 3) lands on its row in
 /// the section that has it now; a row the level hides, on the first row of
 /// the section that took its old section's rows; the scroll kept only in
 /// the same section.
@@ -3348,7 +3348,7 @@ fn the_generated_backgrounds_choosers_show_each_look_and_palette() {
     }
 }
 
-/// Round ST1 (`docs/plans/ui-levels.md`, 21): Settings opens on its home,
+/// Round ST1 (plan `ui-levels`, 21): Settings opens on its home,
 /// the seven sections' tiles and the level's, the first focused; the
 /// arrows move in the grid, Enter opens a section, whose Back comes back
 /// on its tile, and the home's Back leaves. The next opening focuses the
@@ -3461,7 +3461,7 @@ fn the_tiles_say_what_is_changed_and_the_level_tile_flips_it() {
     );
 }
 
-/// The find field (`docs/plans/ui-levels.md`, 21): a setting by its label
+/// The find field (plan `ui-levels`, 21): a setting by its label
 /// in either wording, or by its section's or group's name, folded as song
 /// select folds; a second showing listed once, in its home; nothing found
 /// one plain line; a result opens its home section on its row.

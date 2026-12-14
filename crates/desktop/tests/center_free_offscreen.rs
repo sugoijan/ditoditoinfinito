@@ -1,4 +1,4 @@
-//! A pump chart's version without its center (`docs/plans/chart-simplification.md`)
+//! A pump chart's version without its center (plan `chart-simplification`)
 //! played as the window runs it, offscreen on a fake clock with no sound
 //! device: Beatucada's first pump-single chart, turned onto Single, listed
 //! with the bundled songs, autoplayed all top tier with its holds ticked,

@@ -1,4 +1,4 @@
-//! Settings' tree in one table ([`TREE`]; `docs/plans/ui-levels.md`,
+//! Settings' tree in one table ([`TREE`]; plan `ui-levels`,
 //! section 3.3, built in stage 3; seven sections, their groups and second
 //! places since round ST1, section 21): the home, then a section, then a
 //! group, then a row.
@@ -80,7 +80,7 @@ use Entry::{Family, Row, Shell};
 /// The one row whose still a section's tile shows (Mock G): the arrows.
 pub const HOME_STILL: &str = "noteskin";
 
-/// Settings' sections, in their order (`docs/plans/ui-levels.md`, 21).
+/// Settings' sections, in their order (plan `ui-levels`, 21).
 pub const TREE: &[Branch] = &[
     // Round ST3: while the player is in a room (Settings opened from it),
     // the room's rules and settings and their own part, first; gone (no

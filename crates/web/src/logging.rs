@@ -1,4 +1,4 @@
-//! The web's logging (`ddi_log`, `docs/plans/logging.md`, round LG-1):
+//! The web's logging (`ddi_log`, plan `logging`, round LG-1):
 //! installed first in `start` (before anything logs), the filter from the
 //! settings' level, or the address's `log=` over it (`log=debug`,
 //! `log=info,ddi::room=debug`; kept for the tab's session, `log=` alone

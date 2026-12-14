@@ -1,5 +1,5 @@
 //! A song's heart: a favorite (filled) or not (an outline), on song
-//! select (`docs/plans/song-navigation.md`, "Favorites").
+//! select (plan `song-navigation`, "Favorites").
 //!
 //! A vector shape of our own, never a glyph, as a CPU's stars are
 //! ([`crate::stars`]). The classic heart is a square on its corner with a

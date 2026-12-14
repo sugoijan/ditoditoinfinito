@@ -1,5 +1,5 @@
 //! The start prompt of a song chosen in song select counts down to Start
-//! (`docs/plans/start-prompt.md`): at zero the play begins by itself; a key
+//! (plan `start-prompt`): at zero the play begins by itself; a key
 //! other than Enter stops it and Start waits; a request from elsewhere
 //! (`--play`, a replay, a playtest) does not count down. On this machine's
 //! GPU offscreen and a fake clock with no sound device; skipped where

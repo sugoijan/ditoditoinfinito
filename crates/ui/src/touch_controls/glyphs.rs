@@ -1,4 +1,4 @@
-//! The touch controls' glyphs (`docs/plans/touch-controls.md`, round
+//! The touch controls' glyphs (plan `touch-controls`, round
 //! TC2): the start menu's rain outlines (`assets/ui/menu-rain.svg`, its
 //! arrow and onigiri contours, `ddi_theme`'s rain), each drawn as ONE
 //! outline from an atlas this module rasterizes, so a translucent glyph

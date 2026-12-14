@@ -12,7 +12,7 @@
 //! window and a miss, holds and rolls kept and dropped, a mine; `rows` arrows tall, default 5, `speed` its x-mod,
 //! default 1.5), `layout` (a built-in layout's id, default
 //! `dance-single`; a skin draws Dancing☆Onigiri's onigiri with its own
-//! onigiri or centre elements, else its Down's: `docs/plans/danoni-skins.md`),
+//! onigiri or centre elements, else its Down's: plan `danoni-skins`),
 //! `colors` (the built-in arrows' `vivid`, `flat` or `rainbow`; quantized
 //! by default). A test may set `window.__DDI_PREVIEW_BEAT`; after drawing it the
 //! page sets `window.__DDI_PREVIEW_DRAWN` to that beat.

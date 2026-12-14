@@ -1,5 +1,5 @@
 //! A song's list entry from its folder, read in place
-//! (`docs/plans/desktop.md`, section 4): the simfile parsed, its playable
+//! (plan `desktop`, section 4): the simfile parsed, its playable
 //! layouts, its music, banner and background found as StepMania finds
 //! them ([`crate::pack::resolve_assets`], images told apart by size as a
 //! last resort), its background changes' images and movies, the notes and
@@ -27,7 +27,7 @@ use crate::report::Finding;
 pub const MAX_BG_IMAGES: usize = 32;
 
 /// Files of a song's scripted backgrounds and foregrounds kept, at most
-/// (`docs/plans/scripted-backgrounds.md`, decision 8).
+/// (plan `scripted-backgrounds`, decision 8).
 pub const MAX_SCRIPT_FILES: usize = 64;
 
 /// Reads a simfile for the library or a play, appending any generated

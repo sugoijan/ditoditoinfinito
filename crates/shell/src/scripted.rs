@@ -1,5 +1,5 @@
 //! A song's scripted backgrounds and foregrounds in play
-//! (`docs/plans/scripted-backgrounds.md`): the runtime
+//! (plan `scripted-backgrounds`): the runtime
 //! (`ddi_session::scripted`), the images its scripts load (decoded once
 //! per song by the shell, as a work's layers' are, [`StageContent`]),
 //! their textures registered as a noteskin's are (so again after a skin
@@ -36,7 +36,7 @@ pub struct ScriptView<C> {
     /// Texts asked of the shell, drawn or not yet.
     asked: HashSet<String>,
     /// Their movies' converter and textures, made once a movie is to be
-    /// decoded (`docs/plans/phase-8-gaps.md`, step 3).
+    /// decoded (plan `phase-8-gaps`, step 3).
     movies: Option<ddi_render::script_movies::ScriptMovies>,
     /// The movies the last frame's quads drew (bit `index`).
     movies_drawn: std::cell::Cell<u32>,

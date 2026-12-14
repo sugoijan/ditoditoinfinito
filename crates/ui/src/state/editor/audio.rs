@@ -1,5 +1,5 @@
 //! The music's analysis for the editor's audio view
-//! (`docs/plans/editor.md`, "The audio view"): made once from the music
+//! (plan `editor`, "The audio view"): made once from the music
 //! the shell decoded for listening, the very samples listening plays
 //! and with the same start (the web's MP3 lead), so song second `s` is
 //! the same sample in what is heard and what is drawn. Three things

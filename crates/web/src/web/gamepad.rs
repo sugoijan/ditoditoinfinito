@@ -191,7 +191,7 @@ thread_local! {
 /// Pad `id` in slot `index` said to the log where it is new (info): the
 /// browser's `id` names its model and its vendor and product numbers,
 /// never what is unique to its unit (the rule of 2026-12-08,
-/// `docs/plans/logging.md`, "What a record carries").
+/// plan `logging`, "What a record carries").
 fn tell_seen(index: u32, id: &str, standard: bool) {
     TOLD.with_borrow_mut(|t| {
         if t.get(&index).map(String::as_str) != Some(id) {

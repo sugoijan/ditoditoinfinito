@@ -1,5 +1,5 @@
 //! A stage an online room plays live, on this device
-//! (`docs/plans/multiplayer-online-play.md`, "What the client front
+//! (plan `multiplayer-online-play`, "What the client front
 //! builds"): the play started at the room's instant, its judged moments
 //! and checkpoint reports streamed to the room, and the room's frames read
 //! back: the other competitors' fields, the attacks the room's ledger

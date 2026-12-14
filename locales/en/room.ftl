@@ -1,5 +1,5 @@
 ## Multiplayer (a prototype behind a hidden switch,
-## docs/plans/multiplayer-prototype-progress.md): its home page, the room
+## plan `multiplayer-prototype-progress`): its home page, the room
 ## a match of several songs is played in (practice against CPU opponents
 ## on this device for now), the room's Rules and More pop-ups, and song
 ## select when it chooses a stage's song.
@@ -2092,7 +2092,7 @@ room-watched-winners = Stage winners
 # Under the winner: the viewer took no part.
 room-watched-note = You watched this stage.
 
-## The audience (docs/plans/multiplayer-audience.md): people who watch a
+## The audience (plan `multiplayer-audience`): people who watch a
 ## room beyond its members, counted and not listed, by a link of their
 ## own. "Audience" is everyone who watches that way; the room's own
 ## members who watch are not part of it.

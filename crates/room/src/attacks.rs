@@ -1,4 +1,4 @@
-//! Battle attacks' ledger (`docs/plans/multiplayer-prototype-progress.md`,
+//! Battle attacks' ledger (plan `multiplayer-prototype-progress`,
 //! M8; the maintainer's decisions of 2026-11-11, D0–D8): each
 //! competitor's attack power, earned by timing and credited at checkpoints
 //! every four beats. Pure and chart-free, so the local stage runner
@@ -90,7 +90,7 @@ pub struct AttackRules {
 pub const SHOCKS_BEFORE_THE_RULE: u32 = 8;
 
 /// What an attack of fewer shocks costs (PROVISIONAL, `shock-cost-v0`;
-/// measured in `docs/plans/multiplayer-prototype-progress.md`, "Feedback
+/// measured in plan `multiplayer-prototype-progress`, "Feedback
 /// round N2").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShockCost {
@@ -110,7 +110,7 @@ pub const SHOCK_COST: ShockCost = ShockCost::Flat;
 /// attack cannot be fit into the next, say, 15 seconds, then the player is
 /// not a valid target"): an attack's section starts at most 15 s of song
 /// time after the checkpoint it is launched at. Not a match rule: one
-/// balance value, chosen by measurement (`docs/plans/multiplayer-prototype-progress.md`,
+/// balance value, chosen by measurement (plan `multiplayer-prototype-progress`,
 /// "Attacks, version 3").
 pub const ATTACK_WINDOW_V0_US: i64 = 15_000_000;
 

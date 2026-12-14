@@ -2,7 +2,7 @@
 # room's chat is drawn as behind the play (round EM2, `ddi_chat::emoji`),
 # and the few Settings' pictures of a room's chat show where real emotes
 # are not to be had (round EM, `ddi_chat::picture::PICTURE_EMOJI`;
-# `docs/plans/multiplayer-twitch.md`, "Round EM" and "Round EM2"). The PNG
+# plan `multiplayer-twitch`, "Round EM" and "Round EM2"). The PNG
 # files are byte-identical copies of the upstream's 2D/png/72/ at the
 # commit below, every file of it (3,750, 11,664,483 bytes, each 72 by 72
 # pixels); LICENSE is the upstream's 2D/svg/LICENSE, the notice beside the
@@ -59,7 +59,7 @@ modifications = []
 path = "LICENSE"
 sha256 = "611ceab36dae96644ca84e8ace6873821790192bf6f73b0d0624a21b24b4b332"
 
-# ---- The flags (round EM3, docs/plans/multiplayer-twitch.md, "Round EM3")
+# ---- The flags (round EM3, plan `multiplayer-twitch`, "Round EM3")
 #
 # Every flag an emoji names: Unicode's RGI_Emoji_Flag_Sequence (259 pairs
 # of regional indicators) and RGI_Emoji_Tag_Sequence (England, Scotland,

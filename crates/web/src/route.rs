@@ -98,16 +98,16 @@ pub(crate) enum Route {
     },
     Credits,
     /// The play history (`#/history`, `ddi_ui::screens::history`;
-    /// `docs/plans/play-history.md`, "The history screen"): every kept
+    /// plan `play-history`, "The history screen"): every kept
     /// play, from song select's More (H); its Back song select.
     History,
     /// The experimental settings (`#/experimental`,
-    /// `ddi_ui::screens::experimental`; `docs/plans/ui-levels.md`, stage
+    /// `ddi_ui::screens::experimental`; plan `ui-levels`, stage
     /// 4): reached by its address, and from Options once opened.
     Experimental,
-    /// The announcer studio (`docs/plans/announcer-studio.md`).
+    /// The announcer studio (plan `announcer-studio`).
     Studio,
-    /// Multiplayer (`docs/plans/multiplayer-prototype-progress.md`),
+    /// Multiplayer (plan `multiplayer-prototype-progress`),
     /// behind no switch since 2026-11-14: its home (`#/mp`) and the
     /// practice room (`#/room`: its song select, M7b).
     Multiplayer,
@@ -123,7 +123,7 @@ pub(crate) enum Route {
         id: String,
     },
     /// A room's audience link's page (`#/mp/audience/<link>`,
-    /// `docs/plans/multiplayer-audience.md`): the invite's page offering
+    /// plan `multiplayer-audience`): the invite's page offering
     /// to watch with the audience (older links carry `mp=1`, read by
     /// nothing).
     MpAudience {
@@ -230,7 +230,7 @@ impl Route {
                 })
                 .and_then(|cpu| match params.get("level") {
                     // A level of the multiplayer CPUs' absolute scale
-                    // instead of a strength (`docs/plans/cpu-player.md`).
+                    // instead of a strength (plan `cpu-player`).
                     Some(_) if params.contains_key("strength") => {
                         Err("CPU strength and level cannot be combined".into())
                     }
@@ -848,7 +848,7 @@ mod tests {
         }
     }
 
-    /// The experimental settings' address (`docs/plans/ui-levels.md`,
+    /// The experimental settings' address (plan `ui-levels`,
     /// stage 4): its own route, with the bars; opened directly, Back goes
     /// to the start menu, as Options' does.
     #[test]

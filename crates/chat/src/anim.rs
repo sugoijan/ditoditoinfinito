@@ -1,5 +1,5 @@
 //! Emote images read before they are decoded, and animated emotes' frames
-//! over time (round TW4, `docs/plans/multiplayer-twitch.md`, "Animated
+//! over time (round TW4, plan `multiplayer-twitch`, "Animated
 //! emotes (round TW4)").
 //!
 //! [`probe`] reads an image's container without decoding a pixel (GIF's

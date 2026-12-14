@@ -16,7 +16,7 @@ asked for and what came back, for provenance) and `index.html`, the page
 to compare them on. Made clips are kept: running `speak` again makes only
 what is missing. The key is read from ELEVENLABS_API_KEY and never printed
 or written; ELEVENLABS_API_BASE points the requests elsewhere (tests).
-See README.md, and docs/plans/announcers.md for why the audition runs on
+See README.md, and plan `announcers` for why the audition runs on
 the free plan and a pack to bundle is made on a paid one.
 """
 import argparse

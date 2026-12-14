@@ -2,7 +2,7 @@
 //! extension, as StepMania decides: `ActorUtil::InitFileTypeLists`) and what
 //! they are, from their first bytes ([`sniff`]), so a song's manifest entry
 //! says without opening the file again whether its movies play and which
-//! decoder they need (`docs/plans/video-backgrounds.md`, step 3).
+//! decoder they need (plan `video-backgrounds`, step 3).
 //!
 //! The sniffer reads only what the first [`SNIFF_LEN`] bytes hold: the
 //! container always, the video codec where the header says it (an AVI's
@@ -84,7 +84,7 @@ fn container_of(head: &[u8]) -> VideoContainer {
 /// track's `PixelWidth` and `PixelHeight`, an Ogg Theora picture, an MPEG
 /// sequence header. `None` where the first bytes do not say (a song's
 /// scripts then size its sprite as StepMania's screen,
-/// `docs/plans/phase-8-gaps.md`, step 3).
+/// plan `phase-8-gaps`, step 3).
 pub fn dimensions(head: &[u8]) -> Option<(u32, u32)> {
     let size = match container_of(head) {
         VideoContainer::Avi => avi_size(head),

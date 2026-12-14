@@ -176,7 +176,7 @@ fn lang_switch(hash: &str) {
     }
 }
 
-/// The hidden switch of sharing by link (`docs/plans/shared-songs.md`):
+/// The hidden switch of sharing by link (plan `shared-songs`):
 /// `#/?share=1` on the start route turns sharing on for the page,
 /// `share=0` off; never a row of Options (the experimental settings
 /// screen's `share.uploader`, which says so of it). Never stored (round
@@ -237,7 +237,7 @@ fn restore_chat(hash: &str) {
 }
 
 /// The multiplayer prototype's testing parameters
-/// (`docs/plans/multiplayer-prototype-progress.md`), read from the address
+/// (plan `multiplayer-prototype-progress`), read from the address
 /// the page loads on, whatever its route, and from the start route's or
 /// an invite's link later; never a row of Options. Multiplayer is no
 /// longer behind a switch (2026-11-14): `mp=1` and `mp=0`, which older

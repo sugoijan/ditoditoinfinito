@@ -1,4 +1,4 @@
-//! The chart editor's audio view on desktop (`docs/plans/editor.md`,
+//! The chart editor's audio view on desktop (plan `editor`,
 //! "The audio view"), headless: a song of clicks on known beats (128
 //! BPM from an offset, 170 from beat 16, a stop at beat 24) read from a
 //! song folder, its music analyzed on the editor's thread and drawn

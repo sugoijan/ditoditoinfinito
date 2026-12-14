@@ -2,7 +2,7 @@
 //! (`crate::screens::data::SelectData`), for any shell: every song in
 //! every style, packs in list order (the bundled songs first), each chart
 //! with the player's best under the rules the settings choose for it.
-//! Both shells build their list with it (`docs/plans/desktop.md`, 7.3
+//! Both shells build their list with it (plan `desktop`, 7.3
 //! and 7.1): desktop's `songs.rs`, the web's `select_data.rs`.
 
 use std::collections::HashMap;

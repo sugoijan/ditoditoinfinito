@@ -1,5 +1,5 @@
 //! A record as one JSON object on one line (round LG3,
-//! `docs/plans/logging.md`, "The file as JSON lines"): desktop's log
+//! plan `logging`, "The file as JSON lines"): desktop's log
 //! file's second form, for a program to read. Written here by hand, as
 //! the plain line is (no serializer in the logging's path; the game's
 //! `serde_json` is in both shells' trees, never this crate's): `time`

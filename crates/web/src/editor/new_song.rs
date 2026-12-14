@@ -1,4 +1,4 @@
-//! A new song from a music file on the web (`docs/plans/editor.md`, "New
+//! A new song from a music file on the web (plan `editor`, "New
 //! songs"): stored at once as an imported song of the pack
 //! [`new_song::PACK`] (its music the file picked, its chart `chart.ssc`
 //! with one empty chart), so listening and playtests read it as any

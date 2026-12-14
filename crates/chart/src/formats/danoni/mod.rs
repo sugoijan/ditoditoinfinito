@@ -6,7 +6,7 @@
 //! (`blankFrame`, `adjustment`) and effects. Behaviour follows danoniplus
 //! v51.2.2 (`80c3c47`; `scoreConvert` in `js/lib/dataLoader.js` 712–1170,
 //! `headerConvert` in `js/lib/dosConverter.js`), as recorded in
-//! `docs/research/formats-ffr-danoni.md` B8.
+//! research note `formats-ffr-danoni` B8.
 //!
 //! Notes are integer frames at 60 fps and land on the tick grid through the
 //! synthetic tempo of decision 4: at 75 BPM one tick is one frame. A frame
@@ -960,7 +960,7 @@ fn stage_size(dos: &Dos, difs: &[String]) -> (f64, f64) {
 }
 
 /// [`EffectEvent::kind`]s of the back and mask layers' cues
-/// (`docs/plans/overlays.md`).
+/// (plan `overlays`).
 pub const SPRITE_BACK: &str = "danoni:back";
 pub const SPRITE_MASK: &str = "danoni:mask";
 

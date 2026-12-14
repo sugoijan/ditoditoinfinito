@@ -329,7 +329,7 @@ fn load_with_movie(bg: &str) -> (Scripts, [Vec<BgSegment>; LAYERS]) {
     (s, layers)
 }
 
-/// A script's movies (`docs/plans/phase-8-gaps.md`, step 3): one texture,
+/// A script's movies (plan `phase-8-gaps`, step 3): one texture,
 /// one clock a file, every sprite of it giving it its time at the rate the
 /// texture was given, `position(0)` putting it back; a retry starts it
 /// over.

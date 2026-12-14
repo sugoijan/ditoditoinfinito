@@ -1,4 +1,4 @@
-//! Options → Plugins on desktop (`docs/plans/source-plugins.md`, stage 4;
+//! Options → Plugins on desktop (plan `source-plugins`, stage 4;
 //! the section is `ddi_ui::screens::options_plugins`): the plugins folder
 //! read off the frame ([`scan`]: manifests read and programs hashed,
 //! nothing started), what the section shows from it and from the sources

@@ -1,4 +1,4 @@
-//! `plugin.toml` (`docs/plans/source-plugins.md`, "Installing" and "The
+//! `plugin.toml` (plan `source-plugins`, "Installing" and "The
 //! manifest"): the plugin's folder's description of it, read by the app
 //! before the plugin is ever started. The host parses the TOML into
 //! [`Manifest`] and checks it with [`Manifest::problem`].

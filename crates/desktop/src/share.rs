@@ -1,4 +1,4 @@
-//! Songs shared by link on desktop (`docs/plans/shared-songs.md`): a
+//! Songs shared by link on desktop (plan `shared-songs`): a
 //! share read from the server (`DDI_API_URL`, else the production one)
 //! into the cache folder (`shares/<id>/<n>/song/`, each file at the path
 //! its entry names it by, as a song folder: one its pack's folder,
@@ -716,7 +716,7 @@ pub fn upload_room(
     progress: &mut dyn FnMut(f64, f64),
 ) -> Result<String, ShareError> {
     // A song a source fetched goes to a room only where its level allows
-    // it (`docs/plans/source-plugins.md`, "How far a song may go"):
+    // it (plan `source-plugins`, "How far a song may go"):
     // checked here too, whatever added it.
     if crate::sources::fetched::reach(song).is_some_and(|r| !r.rooms()) {
         return Err(ShareError::NotForRooms);

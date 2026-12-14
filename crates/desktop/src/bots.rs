@@ -1,5 +1,5 @@
 //! DEVELOPMENT TOOL: simulated players for a private online room
-//! (`docs/plans/multiplayer-prototype-progress.md`, M7d), `ddi --mp-bots`.
+//! (plan `multiplayer-prototype-progress`, M7d), `ddi --mp-bots`.
 //! Headless: no window, no sound device.
 //!
 //! Each bot is a player of its own kind, `bot:<name>` (labeled Bot on every
@@ -17,7 +17,7 @@
 //! flags: `--level N` puts every bot at level N, `--level A-B` spreads
 //! them over that range, [`spread_levels`]) judged on a real-time song
 //! clock: never a skill-tuned player.
-//! In a room that plays live (`docs/plans/multiplayer-online-play.md`) a
+//! In a room that plays live (plan `multiplayer-online-play`) a
 //! bot plays as a person's device does: it offers or compares the battle
 //! plan, says it plays live, starts its song clock at the room's instant,
 //! streams its moments and checkpoint reports and takes the room's attacks
@@ -141,7 +141,7 @@ pub struct Options {
     /// Seed of the names' order and the bots' plays (default: the time).
     pub seed: Option<u64>,
     /// Seats in the room's audience that only watch (`--audience N`,
-    /// `docs/plans/multiplayer-audience.md`): no play, nothing sent but
+    /// plan `multiplayer-audience`): no play, nothing sent but
     /// what a seat sends; each reports what it received.
     pub audience: usize,
     /// The audience's seats with no session at all (`--anonymous`,

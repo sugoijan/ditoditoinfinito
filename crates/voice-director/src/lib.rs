@@ -1,4 +1,4 @@
-//! The announcer's director (`docs/plans/announcer-revamp.md`, part 2,
+//! The announcer's director (plan `announcer-revamp`, part 2,
 //! sections 2.2, 2.3, 2.8 and 2.9), as a pure state machine: rules, a
 //! pack's lines and timed moments in; commands (start this take at t, fade
 //! that sound from t) and a trace (every moment's fate and why, with the

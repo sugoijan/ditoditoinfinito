@@ -1,4 +1,4 @@
-//! The window's opening (round DS-A, `docs/plans/desktop.md`, "The app's
+//! The window's opening (round DS-A, plan `desktop`, "The app's
 //! opening"): the window shows the theme's ground from its first pixel,
 //! its first frame is the first screen with its entrances held
 //! (`Ui::hold_entrances`: the start menu's title standing in place over

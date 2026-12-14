@@ -1,5 +1,5 @@
 //! Every text the screens show passes through `ddi_l10n`
-//! (`docs/plans/localization.md`). In the pseudo-language `qps-ploc` a
+//! (plan `localization`). In the pseudo-language `qps-ploc` a
 //! message reads «…» and data ‹…›; any other text with a letter in it is
 //! written in code, and fails (make it a message, in every language), as
 //! does a run joining two messages into a sentence (JOINED). Each run of
@@ -2480,7 +2480,7 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     );
 }
 
-/// The audience (`docs/plans/multiplayer-audience.md`): an audience
+/// The audience (plan `multiplayer-audience`): an audience
 /// link's page and the member bound's offer, each refusal, the audience's
 /// own page through its states, and a room's count and Host options'
 /// row.
@@ -3489,7 +3489,7 @@ fn plugins_walk(env: &Env, model: &OptionsModel, found: &mut BTreeSet<String>) {
 /// Options' sections, rows, values, notes, headings and descriptions, and
 /// the preview's line and layout.
 fn options_texts(model: &OptionsModel, found: &mut BTreeSet<String>) {
-    // At both levels (`docs/plans/ui-levels.md`): Basic's counts of what is
+    // At both levels (plan `ui-levels`): Basic's counts of what is
     // changed at Advanced, and Advanced's rows.
     for level in [Level::Basic, Level::Advanced] {
         options_texts_at(model, level, found);
@@ -3762,7 +3762,7 @@ fn every_text_shown_is_a_message_or_data() {
 }
 
 /// The same walk with each message in its plain wording (the Basic
-/// level, Show advanced options Off; `docs/plans/ui-levels.md`, stage
+/// level, Show advanced options Off; plan `ui-levels`, stage
 /// 2): song select's radar, the results, calibration's page and the rest
 /// shown as a new player sees them.
 #[test]

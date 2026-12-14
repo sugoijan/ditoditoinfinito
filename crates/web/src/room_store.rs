@@ -1,5 +1,5 @@
 //! An online room's songs downloaded ahead on the web
-//! (`docs/plans/multiplayer-room-songs.md`, stage 2; the room's client's
+//! (plan `multiplayer-room-songs`, stage 2; the room's client's
 //! plan, `ddi_ui::state::room`'s `preload`): kept in the library's
 //! IndexedDB (`files`, keys `room/<store>/<share>/<path>`, a room-scoped
 //! area, never a song of the library nor of the history), since a list of

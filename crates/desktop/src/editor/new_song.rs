@@ -1,4 +1,4 @@
-//! A new song from a music file on desktop (`docs/plans/editor.md`, "New
+//! A new song from a music file on desktop (plan `editor`, "New
 //! songs"): a folder of its own in the pack folder [`PACK`] under the
 //! first song folder Options lists (its `Songs` for a StepMania root;
 //! with none listed, `Songs` in the data folder, listed from then on),

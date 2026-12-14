@@ -1,5 +1,5 @@
 //! The emotes of Settings' pictures of a room's chat (round EM,
-//! `docs/plans/multiplayer-twitch.md`, "Round EM"; the choice of which in
+//! plan `multiplayer-twitch`, "Round EM"; the choice of which in
 //! `ddi_chat::picture`), for the session, one store a thread (both shells
 //! draw their stills on their main thread).
 //!

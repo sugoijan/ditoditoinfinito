@@ -1,4 +1,4 @@
-//! Replays (`docs/plans/play-history.md`, "Replays"): a kept play read
+//! Replays (plan `play-history`, "Replays"): a kept play read
 //! back for watching again ([`Replay`]): what a play session needs to
 //! play it ([`Replaying`]), the settings it is drawn with, its results
 //! judged again from its log, the check that a replay's results are the
@@ -44,7 +44,7 @@ pub struct Replaying {
 }
 
 /// Why a kept play cannot be replayed, or its results shown
-/// (`docs/plans/localization.md`, step 4): a value the prompt words
+/// (plan `localization`, step 4): a value the prompt words
 /// ([`Refusal::text`], a sentence). `Display` is English, for the logs.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Refusal {
@@ -619,7 +619,7 @@ pub fn plays_list(
     })
 }
 
-/// The ghost of a chart's best play (`docs/plans/play-history.md`,
+/// The ghost of a chart's best play (plan `play-history`,
 /// Replays): its chart as played, its rules, options and log, played
 /// again beside a play ([`Ghost::run`]) so it can show how far ahead of
 /// it or behind it the play is at the same point. Off by default

@@ -6,7 +6,7 @@
 //! `requestAdapter()` result for a real adapter (see heddobureika).
 //!
 //! One [`Gfx`] serves the whole app (`web::screen`, P10 of
-//! `docs/plans/ui-core.md`): it is shared, so its surface configuration
+//! plan `ui-core`): it is shared, so its surface configuration
 //! changes through `&self`.
 
 use std::cell::{Cell, RefCell};

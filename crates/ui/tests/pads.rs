@@ -1,4 +1,4 @@
-//! Controllers in the UI core (`docs/plans/controller-input-core.md`): a
+//! Controllers in the UI core (plan `controller-input-core`): a
 //! pad's edges resolved by the UI's bindings, what each held control
 //! produced released by its release or its pad's going, and the hints'
 //! source following the input the player last used.

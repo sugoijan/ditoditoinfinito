@@ -1,5 +1,5 @@
 //! Records both shells write, written once (round S6C,
-//! `docs/plans/logging.md`, "Who may say what"): each shell's copy of the
+//! plan `logging`, "Who may say what"): each shell's copy of the
 //! same record, its target, level, message and fields, moved here, so the
 //! two cannot drift apart. What a shell alone knows comes in as a value
 //! already said (a [`Said`]: an error in the words its `said` function

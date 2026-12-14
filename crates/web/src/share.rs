@@ -1,4 +1,4 @@
-//! Songs shared by link (`docs/plans/shared-songs.md`): a share read from
+//! Songs shared by link (plan `shared-songs`): a share read from
 //! the private Worker at [`base`] by its id (`#/s/<id>`), held in memory
 //! for the session and never in the library or IndexedDB; its songs are
 //! the records the web stores imported songs as, their files reached by
@@ -241,7 +241,7 @@ pub(crate) type Progress = Rc<dyn Fn(&ShareView)>;
 
 /// Shares the imported songs `ids` as the pack `pack`, expiring after
 /// `expires` (`1h`, `1d`, `1w`, `1m`, `never`), with `token`
-/// (`docs/plans/shared-songs.md`): their records and files read from
+/// (plan `shared-songs`): their records and files read from
 /// the library (a linked song's from its folder), the share made, each
 /// file put, the share finished; the link to it. `progress` is told at
 /// each step; `window.__DDI_SHARE_UPLOAD` says the same for tests.

@@ -1,4 +1,4 @@
-# The people the Credits screen names (docs/plans/credits.md, 4.4 and
+# The people the Credits screen names (plan `credits`, 4.4 and
 # 4.5), read by `cargo run -p xtask -- gen-credits`. Hand-written; it holds
 # no third party's credit text.
 #

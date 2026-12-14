@@ -343,7 +343,7 @@ impl WebAudio {
     /// The output as the browser gives it (its rate and two latencies), to
     /// the log (`ddi::audio`, info) where it is not what was said last:
     /// a device's settings, never what is unique to it (the rule of
-    /// 2026-12-08, `docs/plans/logging.md`, "What a record carries").
+    /// 2026-12-08, plan `logging`, "What a record carries").
     fn tell_output(&self) {
         thread_local! {
             static SAID: std::cell::Cell<Option<(u32, u32, u32)>> = const { std::cell::Cell::new(None) };
@@ -469,7 +469,7 @@ impl AudioDecoder {
     /// alone does not catch it.
     ///
     /// MP3s come out as StepMania 5.1 decodes them (`ddi_platform::mp3`,
-    /// PLAN.md decision 46): a browser's decode is lined up with ours
+    /// main plan decision 46): a browser's decode is lined up with ours
     /// ([`Self::align_mp3`]); the built-in decoder decodes them that way.
     ///
     /// Test hook: `window.__DDI_FORCE_WASM_DECODE = true` skips the browser
@@ -702,7 +702,7 @@ impl AudioDecoder {
     }
 
     /// Decodes with the built-in decoders: Ogg Opus in the Opus worker
-    /// (`super::opus`, fetched only then: PLAN.md decision 9), resampled
+    /// (`super::opus`, fetched only then: main plan decision 9), resampled
     /// there to the context's rate as `decodeAudioData` gives it; Ogg
     /// Vorbis and MP3 here (`ddi_platform::decode`) on the main thread,
     /// yielding to the event loop every few milliseconds so the page keeps

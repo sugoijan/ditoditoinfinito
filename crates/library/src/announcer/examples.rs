@@ -1,5 +1,5 @@
 //! What an announcer might say on each line, for the studio
-//! (`docs/plans/announcer-studio.md`, decision 3): two sets, English and
+//! (plan `announcer-studio`, decision 3): two sets, English and
 //! Japanese. Most examples are our packs' own sounds, each with its text
 //! (`Mr. Clank` and `ガキンさん`, the texts their `PROVENANCE.toml` carries
 //! and the web's `announcers/index.json` lists); more, as text, are in

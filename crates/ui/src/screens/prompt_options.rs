@@ -1,9 +1,9 @@
-//! The start prompt's play options (`docs/plans/start-prompt.md`): the
+//! The start prompt's play options (plan `start-prompt`): the
 //! few options a player changes between songs, as StepMania's player
 //! options come before each song (`ScreenPlayerOptions`): Speed, Reverse,
 //! Turn, Appearance, Lane cover, Fewer notes (an assist chosen song by
-//! song, `docs/plans/ui-levels.md`, 3.2) and the noteskin, and on a touch
-//! screen the touch controls (`docs/plans/touch-controls.md`). Their rows are Options'
+//! song, plan `ui-levels`, 3.2) and the noteskin, and on a touch
+//! screen the touch controls (plan `touch-controls`). Their rows are Options'
 //! own ([`OptionsModel`], never saving), so names, choices and ranges
 //! match; a change applies to this play and its retry only
 //! ([`PlayOverrides`] over the stored settings), and "Save as default"
@@ -32,7 +32,7 @@ const ROWS: [&str; 9] = [
 /// The rows shown on a touch screen alone.
 const TOUCH_ROWS: [&str; 2] = ["touch_controls", "touch_size"];
 
-/// Options' rows the prompt takes, by id (`docs/plans/ui-levels.md`, 3.5:
+/// Options' rows the prompt takes, by id (plan `ui-levels`, 3.5:
 /// by id, wherever Options shows them): its rows and the pump skins'.
 const TAKEN: [&str; 10] = [
     "speed",
@@ -235,7 +235,7 @@ impl PlayOptions {
     }
 
     /// The rows, as Options shows them: at Basic
-    /// (`docs/plans/ui-levels.md`) the Basic ones and each Advanced one
+    /// (plan `ui-levels`) the Basic ones and each Advanced one
     /// changed from its default, in the stored settings or for this play
     /// (Turn, Appearance, Lane cover; a pump skin), so that a modifier in
     /// effect shows where it can be undone and never goes from under the
@@ -486,7 +486,7 @@ mod tests {
         assert!(o.saved() && !o.differs());
     }
 
-    /// At Basic (`docs/plans/ui-levels.md`) the prompt offers Speed,
+    /// At Basic (plan `ui-levels`) the prompt offers Speed,
     /// Reverse and the arrows; an Advanced row changed, stored or for this
     /// play, stays shown so the modifier can be undone where it acts, and
     /// does not go when put back; a pump skin chosen shows on a pump
@@ -522,7 +522,7 @@ mod tests {
         assert_eq!(ids(&o).last().map(String::as_str), Some("noteskin"));
     }
 
-    /// Fewer notes on the prompt (`docs/plans/ui-levels.md`, 3.2): a
+    /// Fewer notes on the prompt (plan `ui-levels`, 3.2): a
     /// Basic row, chosen for this play alone, kept in its record's
     /// snapshot (the play marked assisted as Options' row marks it), and
     /// saved only when asked.

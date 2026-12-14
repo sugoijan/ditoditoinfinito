@@ -1,7 +1,7 @@
 //! `ddi-video-helper`: the desktop's video decoder, FFmpeg in a process of
 //! its own, confined by the OS (`sandbox/`), fed movie bytes by the game
 //! and handing frames back through shared memory (`ddi_video_protocol`;
-//! `docs/plans/native-video.md`, section 10).
+//! plan `native-video`, section 10).
 //!
 //! `--serve --arena <descriptor or handle> --arena-len <bytes>` maps the
 //! arena, enters the sandbox, checks it holds, answers `Hello` on stdout

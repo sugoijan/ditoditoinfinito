@@ -325,7 +325,7 @@ impl App {
                     watch: None,
                 },
             )),
-            // The chart editor on a song (`docs/plans/editor.md`).
+            // The chart editor on a song (plan `editor`).
             Route::Edit { song, chart } => {
                 Box::new(mount::<crate::components::edit_page::EditPage>(
                     root,

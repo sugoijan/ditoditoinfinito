@@ -1,5 +1,5 @@
 //! The chart editor's field in the player's skin
-//! (`ddi_render::editor_field`, `docs/plans/editor.md` step 3) drawn on
+//! (`ddi_render::editor_field`, plan `editor` step 3) drawn on
 //! this machine's GPU: a note's art sits where the editor's overlay
 //! marks its row (the picture's `y`), in the edit view and the play
 //! view, with Infinito, a raster skin (Delta), skins of their own geometry

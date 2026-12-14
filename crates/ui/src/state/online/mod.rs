@@ -1,6 +1,6 @@
 //! Invite-only online rooms as the screens see them
-//! (`docs/plans/multiplayer-prototype-progress.md`, M5c;
-//! `docs/plans/multiplayer-ui.md`, "Sign-in and participant identity"):
+//! (plan `multiplayer-prototype-progress`, M5c;
+//! plan `multiplayer-ui`, "Sign-in and participant identity"):
 //! who is signed in, signing in (the web through a page of the server,
 //! desktop through an attempt it polls while the system browser signs
 //! in), making a room, an invite's preview and joining it. The room itself
@@ -97,7 +97,7 @@ pub enum Dest {
     /// Back into this room (after the session ended in it).
     Room(String),
     /// Watch with the room's audience by this link
-    /// (`docs/plans/multiplayer-audience.md`): no sign-in is asked for to
+    /// (plan `multiplayer-audience`): no sign-in is asked for to
     /// watch since 2026-11-15; kept for a return the web saved before
     /// (`ddi.mp.after`), which goes straight to the seat.
     Audience(String),
@@ -1022,7 +1022,7 @@ impl Online {
     /// Watch with the room's audience by the invite looked at (an
     /// audience link, or the room's own where it offers its audience at
     /// its member bound): at once, signed in or not
-    /// (`docs/plans/multiplayer-audience.md`, "Watching without signing
+    /// (plan `multiplayer-audience`, "Watching without signing
     /// in": a person signed in watches as themselves, anyone else
     /// anonymously).
     pub fn watch_audience(&mut self) {

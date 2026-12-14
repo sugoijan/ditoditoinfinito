@@ -337,7 +337,7 @@ fn offered_expiries() -> &'static [&'static str] {
     crate::state::share_access::expiries(&token)
 }
 
-/// Share… (`docs/plans/shared-songs.md`): how long the link lives,
+/// Share… (plan `shared-songs`): how long the link lives,
 /// then the upload as the shell reports it ([`SHARE_CHANGED`]), then
 /// the link to copy or open.
 pub struct ShareDialog {
@@ -1617,7 +1617,7 @@ impl Screen for NoticesDialog {
     }
 }
 
-/// A chart's kept plays (`docs/plans/play-history.md`, Replays): newest
+/// A chart's kept plays (plan `play-history`, Replays): newest
 /// first, a page at a time, the best marked; the chosen one watched,
 /// opened on the results screen, or removed (pressed twice). A row is
 /// chosen by a tap or Start on it (Start then on Watch watches it).

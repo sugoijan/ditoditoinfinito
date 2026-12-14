@@ -1,4 +1,4 @@
-//! Who has which of the room's listed songs (`docs/plans/multiplayer-room-songs.md`,
+//! Who has which of the room's listed songs (plan `multiplayer-room-songs`,
 //! stage 2, `room-have-v0`, PROVISIONAL): each device says which entries
 //! of the room's song list it has (`ClientLive::Have`, ranges of entry
 //! ids), the room keeps it beside its sockets and never in its stored

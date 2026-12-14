@@ -1,4 +1,4 @@
-//! Calibration as the window runs it (`docs/plans/desktop.md`, 7.6), on
+//! Calibration as the window runs it (plan `desktop`, 7.6), on
 //! this machine's GPU offscreen and on a fake clock with no sound device:
 //! calibration's menu starts the arrows-only test (autoplayed 30 ms late,
 //! as `--auto --bias 30` asks), its prompt, the play to its end, its
@@ -124,7 +124,7 @@ fn a_test_from_the_menu_to_its_result_and_the_next() {
     assert!((30.0..31.0).contains(&offset), "{:#?}", said.lines());
     let visual = Settings::load().visual_offset;
     assert!((visual - 0.030).abs() < 0.004, "{visual}");
-    // Said in a new player's plain words (Basic, `docs/plans/ui-levels.md`,
+    // Said in a new player's plain words (Basic, plan `ui-levels`,
     // stage 2; at Advanced "the visual offset").
     let lines = ddi_ui::screens::calibration::last_runs();
     assert!(

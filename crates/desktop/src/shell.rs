@@ -2259,7 +2259,7 @@ impl Shell {
     /// (`ddi_shell::play_pointers`, round PU): the music's volume, the
     /// quit button, a stage's attack policy label, a watched stage's skip
     /// plate and fields, then a finger's lane on the touch controls
-    /// (`docs/plans/touch-controls.md`); each target pressed by its first
+    /// (plan `touch-controls`); each target pressed by its first
     /// pointer and released by its last, a lane's finger sliding past the
     /// controls' dead band. A finger on the play makes touch the input
     /// source (the controls show). The edges are stamped with the clock
@@ -3175,7 +3175,7 @@ fn library_ui_with(
 }
 
 /// `--screen experimental`: the experimental settings
-/// (`ddi_ui::screens::experimental`; `docs/plans/ui-levels.md`, stage 4)
+/// (`ddi_ui::screens::experimental`; plan `ui-levels`, stage 4)
 /// on the stored settings, over the start menu, with the cache folder's
 /// (`crate::cache`); Back closes it.
 pub fn experimental_screen(

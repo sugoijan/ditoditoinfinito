@@ -6,7 +6,7 @@
 //! alone (no `#BACKGROUND`, a picture that is not there, the time before
 //! a song's first change, backgrounds' brightness at 0) it draws nothing,
 //! so the lanes and the screen around them are the same color, whatever
-//! the filter and the brightness (`docs/plans/overlays.md`, "Field
+//! the filter and the brightness (plan `overlays`, "Field
 //! filter"). A song with a background keeps its band. Song folders made
 //! here, played autoplayed on a fake clock with no sound device and
 //! drawn offscreen through the play's view. Skipped without a GPU

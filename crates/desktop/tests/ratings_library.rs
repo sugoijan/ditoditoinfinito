@@ -1,4 +1,4 @@
-//! Chart ratings of a library read in place (`docs/plans/msd-ratings.md`,
+//! Chart ratings of a library read in place (plan `msd-ratings`,
 //! round Z1): the background thread (`ddi_desktop::ratings`) rates the
 //! songs of a scratch pack of synthetic charts while song select shows
 //! them, the focused song first, and the skill radar comes for its chart

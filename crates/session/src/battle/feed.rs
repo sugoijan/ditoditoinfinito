@@ -1,6 +1,6 @@
 //! An opponent's miniature field as the play shows it
-//! (`docs/plans/multiplayer-ui.md`, "Faithful miniature fields";
-//! `docs/plans/multiplayer-prototype-progress.md`, M6): the notes they
+//! (plan `multiplayer-ui`, "Faithful miniature fields";
+//! plan `multiplayer-prototype-progress`, M6): the notes they
 //! play scrolling to their receptors on this play's song clock, and what
 //! a stream of their judged moments says of them, drawn a presentation
 //! delay after each moment.
@@ -345,7 +345,7 @@ pub struct FieldFeed {
     /// The earliest moment that put them out, kept as it comes so that
     /// what every frame asks of a field not drawn (its summary: life,
     /// combo, out, score, [`FieldFeed::shown`]) costs the same however
-    /// long the stream (a large field's, `docs/plans/multiplayer-prototype-progress.md`,
+    /// long the stream (a large field's, plan `multiplayer-prototype-progress`,
     /// "Rooms of 1+72 players").
     out_at: f64,
     /// A moment said they left the stage ([`MomentKind::Left`]).

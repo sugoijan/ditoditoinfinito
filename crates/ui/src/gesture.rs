@@ -394,7 +394,7 @@ impl Tracker {
 /// control held [`CANCEL_HOLD`] seconds, or pressed twice within
 /// [`CANCEL_DOUBLE_TAP`]; a single press only shows its hint, for
 /// [`CANCEL_HINT`]. A play's quit and restart are made so
-/// (`ddi_session::play`, `docs/PLAN.md` decision 79), and a room's stage's
+/// (`ddi_session::play`, main plan decision 79), and a room's stage's
 /// Ready taken back and its prompt left while ready (feedback round O,
 /// `screens::prompt`): one set of timings for all of them.
 pub const CANCEL_DOUBLE_TAP: f64 = 0.5;

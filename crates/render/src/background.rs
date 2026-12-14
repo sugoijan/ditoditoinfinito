@@ -145,7 +145,7 @@ impl Backdrop {
     /// under a song's scripts. The plain backdrop is the field's own
     /// color, not a background: what the field filter darkens is a
     /// background under the lanes, and over the plain ground alone it
-    /// draws nothing (`docs/plans/overlays.md`, "Field filter").
+    /// draws nothing (plan `overlays`, "Field filter").
     pub fn shows(&self, loaded: impl Fn(usize) -> bool) -> bool {
         self.first
             .iter()
@@ -395,7 +395,7 @@ pub struct BackgroundPipeline {
 /// over transparent (premultiplied), the whole target's size, drawn over
 /// the whole target at an opacity of its own, the field filter's band
 /// darkening it with the background (the room host's chat,
-/// `docs/plans/multiplayer-twitch.md`, C7).
+/// plan `multiplayer-twitch`, C7).
 struct Overlay {
     image: Image,
     /// The texture it was made for, and whether sampling it gives

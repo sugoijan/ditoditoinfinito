@@ -1,6 +1,6 @@
 //! The announcer in a practice stage with attacks as the desktop window
 //! runs it (`docs/announcer-lines.md`, "In battle";
-//! `docs/plans/multiplayer-prototype-progress.md`, M4 and M8 round 3), on
+//! plan `multiplayer-prototype-progress`, M4 and M8 round 3), on
 //! this machine's GPU offscreen and a fake clock with no sound device:
 //! an announcer chosen in the settings, its stage's sounds decoded behind
 //! the prompt, an autoplayed stage against CPUs whose full bars launch

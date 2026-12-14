@@ -6,10 +6,10 @@ name: Desktop release
 # .app in a zip and a .dmg, a tarball, a zip) and attaches the archives to
 # a draft release for the maintainer to publish. Run by hand from any
 # branch, it builds and keeps the archives as the run's artifacts only.
-# docs/plans/packaging.md has the layouts and what is left (notarization,
+# Plan `packaging` has the layouts and what is left (notarization,
 # Intel Macs, Windows' video helper). A release needs every language of
 # the UI complete (`xtask l10n check`); its notes list each one's review
-# states (docs/plans/localization.md).
+# states (plan `localization`).
 on:
   push:
     tags: ['v*']

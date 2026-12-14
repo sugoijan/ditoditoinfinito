@@ -1,5 +1,5 @@
 //! What failed, as a record says it, for both shells
-//! (`docs/plans/logging.md`, "What a record carries"; desktop's round DL
+//! (plan `logging`, "What a record carries"; desktop's round DL
 //! and the web's round LG2): never an address's path or query, a song's
 //! title or a file's path in it, nor what a browser said of a person's
 //! file. Pure: the words, not the record. The words themselves are

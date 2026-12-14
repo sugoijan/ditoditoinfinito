@@ -1,5 +1,5 @@
 //! What went wrong outside the game (the system, the browser, the
-//! network), as the screens say it (`docs/plans/localization.md`, step 4).
+//! network), as the screens say it (plan `localization`, step 4).
 //!
 //! Errors from outside reach the screens as the system wrote them ("No
 //! such file or directory (os error 2)", a `QuotaExceededError`): their

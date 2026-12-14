@@ -1,4 +1,4 @@
-//! The backstop of "What a record carries" (`docs/plans/logging.md`;
+//! The backstop of "What a record carries" (plan `logging`;
 //! code review 3): before a record is kept (the ring, the file), the
 //! places the shell names ([`set_places`]: the game's folders, the home
 //! folder) are written by their names in its message and its values, so

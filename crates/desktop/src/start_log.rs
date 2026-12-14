@@ -1,6 +1,6 @@
 //! `DDI_START_LOG=1`: the app's start as a timeline on stderr, one line
 //! a step, for runs by hand and the start's measurements
-//! (`docs/plans/desktop.md`, "The app's opening"). Each line says the
+//! (plan `desktop`, "The app's opening"). Each line says the
 //! milliseconds since the process started (as the system says it: on
 //! macOS the process's creation, so what the system does before `main`
 //! shows; on Linux to a hundredth of a second; else since `main`) and,

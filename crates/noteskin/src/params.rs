@@ -1,4 +1,4 @@
-//! Skin parameters, our extension (`docs/plans/skin-parameters.md`): the
+//! Skin parameters, our extension (plan `skin-parameters`): the
 //! controls a skin declares in its `metrics.ini` (choices, toggles,
 //! numbers in a range, colors; their names, descriptions and defaults),
 //! which Options shows under Arrows for the chosen skin and which its Lua
@@ -27,7 +27,7 @@
 //! ```
 //!
 //! `Level=Basic` shows a parameter at Options' Basic level too
-//! (`docs/plans/ui-levels.md`); without it, at Advanced only.
+//! (plan `ui-levels`); without it, at Advanced only.
 //! `Preview=Tiles` on a choice opens a chooser from its row: every
 //! choice side by side, each drawn by the field preview (stage 5).
 //!
@@ -88,12 +88,12 @@ pub struct Parameter {
     /// Always one [`Parameter::accept`] takes.
     pub default: Value,
     /// Shown at Options' Basic level too (`Level=Basic`, our extension;
-    /// `docs/plans/ui-levels.md`): a parameter without it shows at
+    /// plan `ui-levels`): a parameter without it shows at
     /// Advanced only, and keeps its effect at either level.
     pub basic: bool,
     /// Its choices shown side by side in a chooser, each drawn as the
     /// field would draw it (`Preview=Tiles`, our extension;
-    /// `docs/plans/ui-levels.md`, stage 5): a choice parameter's alone.
+    /// plan `ui-levels`, stage 5): a choice parameter's alone.
     pub tiles: bool,
 }
 

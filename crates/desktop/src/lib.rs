@@ -1,4 +1,4 @@
-//! The desktop shell (`docs/plans/ui-core.md`, step 3): a winit window
+//! The desktop shell (plan `ui-core`, step 3): a winit window
 //! running the UI core, drawn by `ddi_render`'s painter with cosmic-text
 //! and the system's fonts. It runs the developer screen
 //! (`ddi_ui::dev`), the same code as the web's `#/ui-dev`, and the
@@ -615,12 +615,12 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         "start".into()
     };
     // `--sharing on|off`: the hidden switch of sharing by link, as the
-    // web's `#/?share=1` (`docs/plans/shared-songs.md`).
+    // web's `#/?share=1` (plan `shared-songs`).
     if let Some(on) = a.on_off("--sharing") {
         args::save_switch(on, |s| &mut s.sharing);
     }
     // `--sources on|off`: "This computer", the song source built in
-    // (tentative, off by default; `docs/plans/source-plugins.md`, stage
+    // (tentative, off by default; plan `source-plugins`, stage
     // 2), and with it song select's Find songs (`sources`).
     if let Some(on) = a.on_off("--sources") {
         sources::save_switch(on);
@@ -872,7 +872,7 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         *shell.play.requested.borrow_mut() = Some(request);
     }
     // `--replay <play id> [--results]`: a kept play's replay (its
-    // prompt at once), or its results (`docs/plans/play-history.md`).
+    // prompt at once), or its results (plan `play-history`).
     if let Some(id) = a.value("--replay")
         && let Some(plays) = shell.play.plays.clone()
     {

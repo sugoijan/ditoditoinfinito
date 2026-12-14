@@ -1,4 +1,4 @@
-//! Battle shocks in a play (`docs/plans/multiplayer-prototype-progress.md`,
+//! Battle shocks in a play (plan `multiplayer-prototype-progress`,
 //! M8a; the maintainer's decisions of 2026-11-11, D1 and D3): the mines an
 //! attack puts into its recipient's play, judged apart from the chart
 //! ([`HazardJudge`], `Player::add_hazards`: never inserted into it, so the
@@ -6,7 +6,7 @@
 //! ([`schedule`], [`PLACEMENT`]: margins about each step of a shock's
 //! lane, `placement-v1`).
 //!
-//! Under DDI, the rooms' ruleset (`docs/plans/ddi-ruleset.md`, "Mines and
+//! Under DDI, the rooms' ruleset (plan `ddi-ruleset`, "Mines and
 //! shocks": one object, two looks), **a shock is a mine**: stepped on, it
 //! is judged, counted and scored exactly as a chart's mine (the tally, the
 //! points, the life by the difficulty, the combo, the grade's floors, the
@@ -105,7 +105,7 @@ pub struct Near {
 
 /// How far a shock keeps from what the player must do in its lane
 /// (`placement-v1`'s margins, which `placement-v2` keeps exactly;
-/// `docs/plans/ddi-ruleset.md`, "Decided after the re-review"): margins
+/// plan `ddi-ruleset`, "Decided after the re-review"): margins
 /// about each step of the lane, so that a shock is always avoidable. None
 /// within `after_note` seconds after a step (the key that pressed it may
 /// still be down: a held key steps on a mine) nor within the ruleset's
@@ -513,7 +513,7 @@ pub fn schedule_of(
 /// allows (`ddi_room::attacks::LEAD_V0`'s cap).
 pub const HORIZON_MAX: f64 = 12.0;
 
-/// How far ahead a player reads (`docs/plans/multiplayer-prototype-progress.md`,
+/// How far ahead a player reads (plan `multiplayer-prototype-progress`,
 /// M8b, D5): the longest, over `from..=to` (judged song seconds, sampled
 /// every half second), that a note is shown before it reaches the
 /// receptors under `options` (the scroll's speed and action, Hidden and

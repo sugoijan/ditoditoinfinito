@@ -1,5 +1,5 @@
 //! The multiplayer prototype's practice room for the session
-//! (`docs/plans/multiplayer-prototype-progress.md`, M2, M7b). Every route
+//! (plan `multiplayer-prototype-progress`, M2, M7b). Every route
 //! mounts a fresh page, so the room lives here, beside the pages, as the
 //! share does (`crate::share`): the room's song select (`#/room`, its main
 //! view) and the stage's prompt and play read the same one. A reload

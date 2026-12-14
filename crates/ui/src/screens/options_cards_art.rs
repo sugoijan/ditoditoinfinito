@@ -1,5 +1,5 @@
 //! What Settings' switches draw (rounds ST2 and ST4,
-//! `docs/plans/ui-levels.md`, sections 22 and 24): the thing the setting
+//! plan `ui-levels`, sections 22 and 24): the thing the setting
 //! adds, a drawing of the 2D pass, never a switch drawn as a switch. One
 //! drawing is a switch's On/Off chooser's two tiles and its card alike
 //! ([`switch`], [`side`]): a switch whose Off is the thing absent shows the

@@ -6,10 +6,10 @@
 //! Ogg Vorbis and MP3 are decoded here, through Symphonia, and with the
 //! feature `opus` Ogg Opus, through `rusty-opus` ([`crate::opus`]: the
 //! pre-skip dropped, the stream ended at its last granule, the header's
-//! gain applied; what WebKit builds without Opus need, PLAN.md decision
+//! gain applied; what WebKit builds without Opus need, main plan decision
 //! 9). WAV and FLAC are decoded natively by every target browser, so
 //! they are reported as unsupported ([`DecodeError::UnsupportedContainer`],
-//! [`DecodeError::UnsupportedCodec`]). See `docs/research/tech-stack.md` §6.
+//! [`DecodeError::UnsupportedCodec`]). See research note `tech-stack` §6.
 //!
 //! MP3s keep everything StepMania's libmad reader keeps: no encoder or
 //! decoder delay trimmed, a `Xing` tag frame skipped, an `Info` (or
@@ -216,7 +216,7 @@ pub(crate) fn ogg_pages(bytes: &[u8]) -> usize {
 
 /// Whether `bytes` are an Ogg Opus stream: its first page's first packet
 /// an `OpusHead` (RFC 7845, section 3). What the web's fallback sends to
-/// its Opus worker, the main module not decoding Opus (PLAN.md decision 9).
+/// its Opus worker, the main module not decoding Opus (main plan decision 9).
 pub fn is_ogg_opus(bytes: &[u8]) -> bool {
     let Some(&segments) = bytes.get(26) else {
         return false;

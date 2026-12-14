@@ -1,4 +1,4 @@
-//! Components of a skin's SVG (`docs/plans/noteskin-scene.md`): a
+//! Components of a skin's SVG (plan `noteskin-scene`): a
 //! `<symbol>` with an `id` and a `viewBox` is a component, in the note's
 //! coordinates (the origin at the note's center, up the lane, 64 units a
 //! lane; its `viewBox` the part of them it covers). Its children are its
@@ -528,7 +528,7 @@ pub struct PartDocuments {
     pub documents: Vec<(String, String)>,
 }
 
-/// A clock a binding reads (`docs/plans/noteskin-scene.md`).
+/// A clock a binding reads (plan `noteskin-scene`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clock {
     /// The song's beat, and for a note its own: in a cycle, Vivid's
@@ -843,7 +843,7 @@ pub enum Space {
 }
 
 /// A part painted by a skin's material (`Def.Material`,
-/// `docs/plans/noteskin-scene.md`): its WGSL, the space and origin of its
+/// plan `noteskin-scene`): its WGSL, the space and origin of its
 /// coordinates, its parameters and images.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PartMaterial {
@@ -1071,7 +1071,7 @@ pub enum Anchor {
 }
 
 /// A hold or roll drawn by components of the skin's SVG (`Def.LongNote`,
-/// `docs/plans/noteskin-scene.md`): its head at the note, its body a tile
+/// plan `noteskin-scene`): its head at the note, its body a tile
 /// repeated from the head's join to its cap, its cap at the tail, each a
 /// component whose parts' roles (`data-role`) say what they are to it:
 /// `band` (where the fill paints), `envelope` (around which the shadows
@@ -1098,7 +1098,7 @@ pub struct LongNote {
 }
 
 /// A lift drawn by components of the skin's SVG (`Def.Lift`,
-/// `docs/plans/noteskin-scene.md`): its head a component drawn as a tap's
+/// plan `noteskin-scene`): its head a component drawn as a tap's
 /// (its parts may have materials of their own), and a trail leading it,
 /// shown over the distance the note travels in `seconds` (at least a
 /// quarter of a beat), faded toward its far end: the trail component's

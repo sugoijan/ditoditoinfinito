@@ -1,4 +1,4 @@
-//! A scene as the announcer studio runs it (`docs/plans/announcer-studio.md`,
+//! A scene as the announcer studio runs it (plan `announcer-studio`,
 //! steps 3 and 4), the same on both shells: what comes after what, when,
 //! and what the frame around it says. A shell gives it a clock, its UI,
 //! song select's sound and the voice ([`SceneHost`]); the [`Director`]
@@ -250,7 +250,7 @@ pub struct Heard {
 }
 
 /// The frame's caption for a line other than the one asked for, said
-/// before it: why the game says it there (`docs/plans/announcer-studio.md`,
+/// before it: why the game says it there (plan `announcer-studio`,
 /// step 4).
 fn why_first(found: Line) -> UiText {
     let line = studio::name(found);

@@ -1,7 +1,7 @@
 // Instanced quads with procedural shapes. One draw call per batch; each
 // instance carries its centre, size, rotation, color and a shape id that the
 // fragment shader renders as a signed-distance field. No textures: the
-// built-in notes are Infinito's shapes made light (`docs/PLAN.md` decision
+// built-in notes are Infinito's shapes made light (main plan decision
 // 80): its silhouettes exactly, its paint as a few waves instead of noise.
 
 struct Globals {

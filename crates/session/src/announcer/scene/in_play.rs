@@ -1,4 +1,4 @@
-//! The announcer studio's scenes in play (`docs/plans/announcer-studio.md`,
+//! The announcer studio's scenes in play (plan `announcer-studio`,
 //! step 4): for each line said during a play, a bundled chart played as
 //! a staged play ([`Staging`]: from a few seconds before the moment, what
 //! came before given, chosen notes missed or pressed off), so that the

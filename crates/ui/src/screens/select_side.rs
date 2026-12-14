@@ -1,5 +1,5 @@
 //! Song select's song side (round SLB, 2026-11-20: the select-layout
-//! study's B2 as the maintainer decided it; `docs/plans/song-navigation.md`,
+//! study's B2 as the maintainer decided it; plan `song-navigation`,
 //! "The song's side"): the wide layout's title band over two equal
 //! squares, the cover (the look's `SongCover`: the song's cover, else its
 //! banner whole over its blurred copy, else a title plate; its preview

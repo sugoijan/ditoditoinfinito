@@ -1,4 +1,4 @@
-//! Touch controls for a play (`docs/plans/touch-controls.md`): where a
+//! Touch controls for a play (plan `touch-controls`): where a
 //! touch screen's buttons or pad are, from the screen's size, its safe
 //! area, the layout's lanes and the player's choices, and which lane a
 //! finger at a point presses. Pure: both shells place the controls with
@@ -76,7 +76,7 @@ pub const GAP: f32 = 8.0;
 pub const MIDDLE: f32 = 16.0;
 
 /// Millimeters a CSS pixel measures on a device class, for the sizes'
-/// arithmetic (`docs/plans/touch-controls.md`, "Sizes"): a phone's
+/// arithmetic (plan `touch-controls`, "Sizes"): a phone's
 /// (about 153 CSS pixels an inch: a 460 ppi panel at 3×), a tablet's
 /// (132: 264 ppi at 2×), a desktop touch screen's (96 a nominal inch).
 pub const MM_PER_PX_PHONE: f32 = 25.4 / 153.0;

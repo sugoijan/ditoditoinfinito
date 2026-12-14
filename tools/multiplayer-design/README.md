@@ -1,6 +1,6 @@
 # Multiplayer design snapshots
 
-Archived 2026-11-10 for the [CPU/private-room prototype handoff](../../docs/plans/multiplayer-prototype-handoff.md).
+Archived 2026-11-10 for the CPU/private-room prototype handoff (plan `multiplayer-prototype-handoff`).
 These six HTML fragments are unchanged snapshots of the conversation studies.
 They contain local scripted interactions, fictional songs/players and synthetic
 results. They perform no real sign-in, matchmaking, room management, uploads,

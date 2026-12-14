@@ -1,5 +1,5 @@
 # More examples of what an announcer might say, for the announcer studio
-# (`examples.rs`, `docs/plans/announcer-studio.md`, decision 3). Text
+# (`examples.rs`, plan `announcer-studio`, decision 3). Text
 # only: they show beside our packs' own sounds (Mr. Clank's, ガキンさん's),
 # which come with what each says, after them. Suggestions only: nothing
 # checks a recording against them.

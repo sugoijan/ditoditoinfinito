@@ -1,6 +1,6 @@
-//! The announcer in a multiplayer stage (`docs/plans/multiplayer.md`,
+//! The announcer in a multiplayer stage (plan `multiplayer`,
 //! "Announcer events implied by the mechanism" and "Conflicts and
-//! freshness"; `docs/plans/multiplayer-prototype-progress.md`, M4): what
+//! freshness"; plan `multiplayer-prototype-progress`, M4): what
 //! a stage's play decodes and speaks of the battle's lines
 //! (`ddi_library::announcer::Battle`, folders `battle …`), which moment
 //! wins when two meet, and which moments show on screen instead where the

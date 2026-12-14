@@ -1,4 +1,4 @@
-//! Text runs drawn by the browser (`docs/plans/ui-core.md`, P4): the
+//! Text runs drawn by the browser (plan `ui-core`, P4): the
 //! web's [`RunRasterizer`]. Canvas2D sets and draws each run (system
 //! fonts and their fallback, Japanese included, nothing downloaded) on a
 //! hidden staging canvas a page large, and the runs drawn in a frame go

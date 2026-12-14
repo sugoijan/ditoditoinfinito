@@ -1,4 +1,4 @@
-//! The player's favorite songs (`docs/plans/song-navigation.md`,
+//! The player's favorite songs (plan `song-navigation`,
 //! "Favorites"): a song is a favorite or not, whatever its charts.
 //!
 //! A favorite is the song's library id, which both shells give a song

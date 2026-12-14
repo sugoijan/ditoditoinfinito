@@ -1,5 +1,5 @@
 //! TESTING ONLY: a room watched with its audience without a server, for
-//! the headless browsers (`docs/plans/multiplayer-prototype-progress.md`,
+//! the headless browsers (plan `multiplayer-prototype-progress`,
 //! "The web watches an audience's stage"). Asked for in the address the
 //! page loads on (`#/?mpfakeseat=1`, any route, and
 //! `mpfakeend=S` to close the audience S seconds into the stage), never

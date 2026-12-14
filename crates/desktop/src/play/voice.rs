@@ -1,4 +1,4 @@
-//! The announcer's voice for a play on desktop (`docs/plans/announcers.md`,
+//! The announcer's voice for a play on desktop (plan `announcers`,
 //! step 4): the chosen announcer found in the song folders
 //! (`crate::library::announcers`), the sounds a play of the chart
 //! decodes (`ddi_session::announcer::wanted`, the bags kept for the run)

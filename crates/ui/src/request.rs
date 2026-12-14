@@ -2,7 +2,7 @@
 //! for the shell to carry out before its event handler returns: browsers
 //! (Safari above all) refuse to start sound, open a picker, focus a field
 //! for a phone's keyboard or open a window once the gesture's handler is
-//! over (`docs/plans/ui-core.md`, P2; `AGENTS.md`). Where gestures are
+//! over (plan `ui-core`, P2; `AGENTS.md`). Where gestures are
 //! required, a request that needs one made outside one (on a frame, from
 //! a long press, a message) is refused and its screen told
 //! ([`crate::Input::NeedsGesture`]); the others made outside an event are
@@ -125,7 +125,7 @@ pub enum UiRequest {
     /// is given up.
     Stills(crate::screens::chooser::Stills),
     /// Speak an announcer's line (song select's: `select music intro`,
-    /// a chosen song's comment; `docs/plans/announcers.md`, step 5): the
+    /// a chosen song's comment; plan `announcers`, step 5): the
     /// shell plays it on the screen's sound where the announcer chosen
     /// has it, and says nothing otherwise. Never asks for a context: it
     /// speaks where one runs.

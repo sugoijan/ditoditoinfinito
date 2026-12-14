@@ -1,4 +1,4 @@
-//! The announcer studio at `#/announcer` (`docs/plans/announcer-studio.md`,
+//! The announcer studio at `#/announcer` (plan `announcer-studio`,
 //! step 2): our theme's page (`ddi_ui::screens::studio`) on the app's
 //! canvas, for someone recording an announcer in an app of their own.
 //!
@@ -1259,7 +1259,7 @@ impl Studio {
     }
 
     /// A line said in play: its scene is the real play
-    /// (`docs/plans/announcer-studio.md`, step 4), staged on its chart
+    /// (plan `announcer-studio`, step 4), staged on its chart
     /// (`in_play::pick`) on the play route, which shows it in the frame;
     /// the play's sound made in this press and kept for it, the voice
     /// (the draft's play and results lines, or our pack's) handed over

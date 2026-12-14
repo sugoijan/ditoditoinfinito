@@ -1,5 +1,5 @@
 //! The app's start measured without a window (`DDI_START_LOG=1`,
-//! `ddi_desktop::start_log`; `docs/plans/desktop.md`, "The app's
+//! `ddi_desktop::start_log`; plan `desktop`, "The app's
 //! opening"): the window's run's own steps before its event loop
 //! (`ddi_desktop::prepare`, `start_beside`), then an offscreen device in
 //! the window's place and frames drawn as a window's are (never waiting

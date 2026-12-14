@@ -1,4 +1,4 @@
-//! A room host's chat on the web (`docs/plans/multiplayer-twitch.md`,
+//! A room host's chat on the web (plan `multiplayer-twitch`,
 //! part C): its emote images fetched and decoded off the frame by the
 //! browser (`fetch`, `createImageBitmap`), drawn to the atlas's row on a
 //! canvas and read back as RGBA (an image of 64 pixels at most).

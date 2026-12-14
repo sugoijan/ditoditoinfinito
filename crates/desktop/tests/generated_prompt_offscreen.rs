@@ -1,6 +1,6 @@
 //! The start prompt over a song without a background shows its generated
 //! background's first frame, held still, as its picture (the maintainer,
-//! 2026-11-06; `docs/plans/phase-8-gaps.md`, step 5): drawn by the shell
+//! 2026-11-06; plan `phase-8-gaps`, step 5): drawn by the shell
 //! for the 2D pass when it asks (`ddi_shell::generative::Stills`), the
 //! kaleidoscope folding the song's jacket where it has one; the dusk sky
 //! (round SK, the default) darkened by the backgrounds' brightness as a

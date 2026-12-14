@@ -1,5 +1,5 @@
 //! Settings' Explained choosers, its last picture choosers and its lists
-//! and actions (round ST5, `docs/plans/ui-levels.md`, section 25) as the
+//! and actions (round ST5, plan `ui-levels`, section 25) as the
 //! desktop window draws them, offscreen on this machine's GPU, with no
 //! sound device: every Explained chooser and every new picture chooser at
 //! 1280×720 in English (under DDI, then under StepMania's rules and

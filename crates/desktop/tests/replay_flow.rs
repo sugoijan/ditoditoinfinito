@@ -1,5 +1,5 @@
-//! Replays as the window runs them (`play::host`; `docs/plans/
-//! play-history.md`, Replays), on this machine's GPU offscreen and on a
+//! Replays as the window runs them (`play::host`; plan
+//! `play-history`, Replays), on this machine's GPU offscreen and on a
 //! fake clock with no sound device: a play to its results, V watches its
 //! replay (its prompt marked, the play drawn again from its log) to the
 //! same results, not kept again; a kept play's results opened at once and
@@ -36,7 +36,7 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
     let (mut ui, env) = common::ui::theme("select", common::ui::lowercase(), SIZE, false);
     // At the Advanced level, where the results always offer the song's
     // offset editor (at Basic only where the song has an offset or a
-    // large suggestion: `docs/plans/ui-levels.md`, stage 2).
+    // large suggestion: plan `ui-levels`, stage 2).
     ddi_l10n::set_advanced(true);
     ui.update(0.5);
     let store = Rc::new(MemoryPlayStore::default());

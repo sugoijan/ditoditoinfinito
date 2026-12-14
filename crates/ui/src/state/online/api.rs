@@ -196,7 +196,7 @@ pub struct Me {
     #[serde(default)]
     pub expires_at_ms: i64,
     /// What the person's Twitch access lets the game turn on (round TW1,
-    /// `docs/plans/multiplayer-twitch.md` A): none from a server before it.
+    /// plan `multiplayer-twitch` A): none from a server before it.
     #[serde(default)]
     pub twitch: TwitchAccess,
 }
@@ -312,7 +312,7 @@ pub enum Admission {
 /// Which of a room's links a link is: the room's own, the watch-only
 /// link (joined to watch, held to it until the owner lets them play) or
 /// the audience link (watched with the audience, counted and not listed,
-/// never a member: `docs/plans/multiplayer-audience.md`). A server that
+/// never a member: plan `multiplayer-audience`). A server that
 /// predates the others has only the first.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -1,5 +1,5 @@
 //! Opt-in: the CPU opponent's levels measured over local song folders
-//! (`docs/plans/cpu-player.md`, "Ten levels").
+//! (plan `cpu-player`, "Ten levels").
 //!
 //! `DDI_CPU_CORPUS=<dir>[:<dir>…] cargo test --release -p ddi-engine --test
 //! local_cpu -- --nocapture` reads every `.sm`, `.ssc` and `.dwi` under

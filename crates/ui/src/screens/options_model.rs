@@ -1,4 +1,4 @@
-//! The options screen on the player's settings (`docs/plans/ui-core.md`,
+//! The options screen on the player's settings (plan `ui-core`,
 //! step 6.3): every setting as a row of [`OptionsData`], each change
 //! applied to [`Settings`] and saved, and the actions (bind, reset,
 //! export, the volume sample) named for the shell. Pure: the shell says
@@ -110,7 +110,7 @@ pub struct World {
     pub announcer_offers: std::collections::BTreeMap<String, Offered>,
     /// The default skin's Lua is off for the session.
     pub default_lua_off: bool,
-    /// The parameters skins declare (`docs/plans/skin-parameters.md`),
+    /// The parameters skins declare (plan `skin-parameters`),
     /// by key; Infinito's are known without it.
     pub skin_parameters: std::collections::BTreeMap<String, Vec<Parameter>>,
     /// Layouts the library has charts for (offered for bindings).
@@ -152,11 +152,11 @@ pub struct World {
     /// the row says so.
     pub privacy_signal: bool,
     /// The person's Twitch access as the online state last read it (round
-    /// TW1b, `docs/plans/multiplayer-twitch.md` A4): Data's "Twitch access"
+    /// TW1b, plan `multiplayer-twitch` A4): Data's "Twitch access"
     /// row.
     pub twitch: TwitchRow,
     /// Sections the shell adds after the model's own, their rows' levels
-    /// as given (`docs/plans/ui-levels.md`: an Advanced section, as
+    /// as given (plan `ui-levels`: an Advanced section, as
     /// desktop's Plugins page will be, shows at Advanced alone).
     pub sections: Vec<OptionSection>,
     /// The system's reduced motion (round PX-M).
@@ -830,7 +830,7 @@ impl OptionsModel {
         self.data_at(self.settings.level)
     }
 
-    /// The rows at `level` (`docs/plans/ui-levels.md`): every one at
+    /// The rows at `level` (plan `ui-levels`): every one at
     /// Advanced; at Basic the Basic ones, each section ending with a row
     /// counting its Advanced rows changed from their defaults (Reset,
     /// Show), and a section with neither left out. Hidden rows keep their
@@ -1175,7 +1175,7 @@ impl OptionsModel {
             .map_or_else(|| id.to_string(), |s| s.name)
     }
 
-    /// Controls' rows for touch screens (`docs/plans/touch-controls.md`):
+    /// Controls' rows for touch screens (plan `touch-controls`):
     /// the style, the extra button's side, then the size (round DE).
     fn touch_rows(&self) -> [OptionDef; 3] {
         let s = &self.settings;
@@ -2167,7 +2167,7 @@ impl OptionsModel {
                 demo,
         ];
         // The experimental settings' screen, once it was opened or while
-        // anything on it is changed (`docs/plans/ui-levels.md`, stage 4).
+        // anything on it is changed (plan `ui-levels`, stage 4).
         if crate::state::experimental::in_options(s, self.world.platform) {
             let changed = crate::state::experimental::changed_count(s, self.world.platform);
             let mut row = actions(
@@ -2487,7 +2487,7 @@ impl OptionsModel {
                 m::key_description(),
             ));
         }
-        // Touch screens (`docs/plans/touch-controls.md`).
+        // Touch screens (plan `touch-controls`).
         rows.extend(self.touch_rows());
         let one_pad = self.layout_is_one_pad();
         let names = self.pad_names();
@@ -2872,7 +2872,7 @@ impl OptionsModel {
         Some(part("Songs", rows))
     }
 
-    /// Sharing songs by link (`docs/plans/shared-songs.md`), while the
+    /// Sharing songs by link (plan `shared-songs`), while the
     /// hidden switch is on: the token the uploads carry (never shown),
     /// the server they go to, and what sharing publishes.
     fn sharing(&self) -> Option<OptionSection> {
@@ -4085,7 +4085,7 @@ impl OptionsModel {
         offered
     }
 
-    /// The UI's language (`docs/plans/localization.md`): each language
+    /// The UI's language (plan `localization`): each language
     /// named in itself, the system's first.
     fn language_row(&self) -> OptionDef {
         let languages = self.languages();
@@ -4152,7 +4152,7 @@ fn skins_of(skins: &[(String, String)], pump: bool) -> Vec<(String, String)> {
 /// `None` where it has neither (an Advanced section: nothing of it shows).
 fn basic_view(s: OptionSection, revealed: &[String]) -> Option<OptionSection> {
     // A row each, in its home; the experimental settings' row its switches
-    // changed (`docs/plans/ui-levels.md`, stage 4: nothing set there acts
+    // changed (plan `ui-levels`, stage 4: nothing set there acts
     // unseen).
     let changed = s
         .options
@@ -4551,7 +4551,7 @@ const SCORE_DISPLAYS: [Labeled<ScoreDisplay>; 2] = [
     (ScoreDisplay::Score, m::ddi_score_score),
     (ScoreDisplay::Percent, m::ddi_score_percent),
 ];
-/// The judgment words' choices (`docs/plans/ddi-ruleset.md`, round 4;
+/// The judgment words' choices (plan `ddi-ruleset`, round 4;
 /// English first, the default since 2026-11-17): English, each other
 /// language's (a language added later among them by itself), then the
 /// menus' language.

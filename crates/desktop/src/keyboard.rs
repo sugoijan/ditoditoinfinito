@@ -1,4 +1,4 @@
-//! The keyboard on desktop (`docs/plans/desktop.md`, section 2, D4):
+//! The keyboard on desktop (plan `desktop`, section 2, D4):
 //! winit's key events with a time. winit gives none, so a key is stamped
 //! when its event reaches the shell, unless the OS said when it happened:
 //! on macOS an `NSEvent` local monitor ([`monitor`]) reads each key's

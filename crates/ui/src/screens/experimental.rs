@@ -1,4 +1,4 @@
-//! The experimental settings screen (`docs/plans/ui-levels.md`, section 5
+//! The experimental settings screen (plan `ui-levels`, section 5
 //! and stage 4): a page of its own, as `about:config` is a browser's, for
 //! the switches that are not for players (`crate::state::experimental`).
 //! Reached by its address on the web (`#/experimental`) and a flag on
@@ -94,7 +94,7 @@ pub struct CacheView {
 }
 
 /// The shell's logging, for the logging's entries (`ddi_log`,
-/// `docs/plans/logging.md`): what it is now, the settings followed, and
+/// plan `logging`): what it is now, the settings followed, and
 /// the entries' actions carried out.
 pub trait LogHost {
     /// As it is now.

@@ -1,5 +1,5 @@
 //! A play's results as the results screen shows them
-//! (`docs/plans/ui-core.md`, step 6.1): the engine's [`Results`] and the
+//! (plan `ui-core`, step 6.1): the engine's [`Results`] and the
 //! ruleset it was played by, made [`ResultsData`]. Counts come from the
 //! ruleset's tally (a per-row ruleset, DDR A, counts a jump once); the
 //! panels from the timeline (every note). Also the mods line the results
@@ -213,7 +213,7 @@ pub fn panel_sets() -> Vec<PanelSet> {
 }
 
 /// The panel sets as the level shows them: every panel at both levels.
-/// Stage 2 of `docs/plans/ui-levels.md` showed the timing's histogram and
+/// Stage 2 of plan `ui-levels` showed the timing's histogram and
 /// the life alone at Basic; the maintainer put the rest back on
 /// 2026-11-29 ("the results should show all the graphs even some of them
 /// aren't considered 'simple'… the result screen looks a bit more empty
@@ -223,7 +223,7 @@ pub fn panel_sets_shown() -> Vec<PanelSet> {
 }
 
 /// The song's timing editor at the results: always at Advanced; at Basic
-/// (`docs/plans/ui-levels.md`, stage 2, the plan's open question 7) only
+/// (plan `ui-levels`, stage 2, the plan's open question 7) only
 /// where the song has an offset already or this play suggests one 15 ms
 /// or more away from it.
 fn offset_shown(o: &SongOffset) -> bool {
@@ -468,7 +468,7 @@ pub fn timing_stats(ddi: bool, fast: u32, slow: u32, mean: f64, stddev: f64) -> 
                 ))
                 .into()
             } else {
-                // Basic (`docs/plans/ui-levels.md`, stage 2): early or
+                // Basic (plan `ui-levels`, stage 2): early or
                 // late in words, no spread.
                 average_timing(mean)
             },
@@ -2185,8 +2185,8 @@ mod tests {
         assert!(d.stats.contains(&("Fast / slow".into(), "4 / 5".into())));
     }
 
-    /// At the Basic level (Show advanced options Off; `docs/plans/
-    /// ui-levels.md`, stage 2) the results show the average timing in
+    /// At the Basic level (Show advanced options Off; plan
+    /// `ui-levels`, stage 2) the results show the average timing in
     /// words without its spread, and the song's timing editor only where
     /// the song has an offset or this play suggests one 15 ms or more
     /// away; at Advanced all of it, as before. Every panel shows at both

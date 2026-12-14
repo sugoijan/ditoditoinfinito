@@ -1,5 +1,5 @@
 //! The play history (`ddi_ui::screens::history`,
-//! `docs/plans/play-history.md`, "The history screen") on desktop: every
+//! plan `play-history`, "The history screen") on desktop: every
 //! kept play over the library and the bundled songs, its results and
 //! replays through the play's host (`crate::play::replays`), a play
 //! removed as song select's plays list removes one, "Go to the song"

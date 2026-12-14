@@ -27,7 +27,7 @@ pub enum Display {
 }
 
 /// What a compositor does with the frames, fitted to the maintainer's M1
-/// Max at 120 Hz on a display link (`docs/plans/desktop.md`, "Frame
+/// Max at 120 Hz on a display link (plan `desktop`, "Frame
 /// pacing", 2026-10-22), with builds of about 0.35 ms and a timer late by
 /// 0.2 ms plus an exponential 0.35 ms (the tests' `light` costs).
 #[derive(Clone, Copy, Debug)]

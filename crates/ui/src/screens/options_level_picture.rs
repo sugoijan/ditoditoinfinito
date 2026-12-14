@@ -1,4 +1,4 @@
-//! Show advanced settings' picture (round PX-J, `docs/plans/ui-levels.md`
+//! Show advanced settings' picture (round PX-J, plan `ui-levels`
 //! section 35): the same section of Settings, Gameplay, drawn small by
 //! Settings' own cards code over the default settings at each level: Off
 //! (Basic) its few cards in plain words, On (Advanced) the same cards among

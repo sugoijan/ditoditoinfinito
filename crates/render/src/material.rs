@@ -1,4 +1,4 @@
-//! Materials (`docs/plans/noteskin-scene.md`): a WGSL `paint` function the
+//! Materials (plan `noteskin-scene`): a WGSL `paint` function the
 //! fragment stage runs for a part's pixels, given what `Material`
 //! carries (`material_prelude.wgsl`), its sRGB-encoded result masked by
 //! the part's alpha and tinted by the quad's color (`material.wgsl`).

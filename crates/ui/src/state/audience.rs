@@ -1,4 +1,4 @@
-//! A room watched with its audience (`docs/plans/multiplayer-audience.md`,
+//! A room watched with its audience (plan `multiplayer-audience`,
 //! "What the game builds"): people who watch beyond the room's members,
 //! counted and not listed, read only. The device's seat is `ddi_room`'s
 //! [`Audience`] over the shell's socket (the web's `WebSocket`, desktop's

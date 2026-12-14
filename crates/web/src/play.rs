@@ -1,5 +1,5 @@
 //! One play of one chart on the web: the shared session
-//! (`ddi_session::play`, `docs/plans/desktop.md` step 7.1) on Web Audio,
+//! (`ddi_session::play`, plan `desktop` step 7.1) on Web Audio,
 //! with the page's inputs (keyboard, gamepads, touch lanes over the
 //! canvas), its interruptions (the tab hidden, the audio context
 //! suspended) and device changes, advanced once per animation frame.

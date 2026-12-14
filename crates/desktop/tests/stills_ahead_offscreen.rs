@@ -1,4 +1,4 @@
-//! Settings' pictures drawn ahead (round PL, `docs/plans/ui-levels.md`,
+//! Settings' pictures drawn ahead (round PL, plan `ui-levels`,
 //! section 45) through the real shell offscreen, on frames 16 ms apart
 //! paced by the wall clock (the skins load on threads at their own pace
 //! beside them), under the window's loader: nothing drawn before the

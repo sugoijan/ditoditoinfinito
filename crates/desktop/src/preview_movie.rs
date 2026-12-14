@@ -1,5 +1,5 @@
 //! Song select's preview movie on desktop (`.ssc` `#PREVIEWVID`;
-//! `ddi_session::movies::preview`, `docs/plans/lane-covers.md`, "Preview
+//! `ddi_session::movies::preview`, plan `lane-covers`, "Preview
 //! video"), as the web's (`crates/web/src/preview_movie.rs`): the
 //! selected song's movie, muted and looping, in the banner's place once
 //! the selection has settled. When it plays is shared ([`PreviewMovie`]);

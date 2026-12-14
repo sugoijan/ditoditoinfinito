@@ -1,5 +1,5 @@
 //! Plays judged by an older judge worked out again on desktop
-//! (`ddi_desktop::history::Rework`; `docs/plans/play-history.md`,
+//! (`ddi_desktop::history::Rework`; plan `play-history`,
 //! Versions and re-working), headless: kept plays of a bundled song in a
 //! plays folder with stale summaries, one under a song id that is gone
 //! (its chart found by content); nothing during a play; then each judged

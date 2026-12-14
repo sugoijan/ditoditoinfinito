@@ -238,7 +238,7 @@ fn add(a: [u8; 3], b: [u8; 3]) -> [u8; 3] {
     std::array::from_fn(|i| enc(lin(a[i]) + lin(b[i])))
 }
 
-/// A movie as a change's second file (`docs/plans/phase-8-gaps.md`, step
+/// A movie as a change's second file (plan `phase-8-gaps`, step
 /// 2): the first layer's red from 2 s under `Visualization2File`, the
 /// yellow clip added over it, stretched to the screen, until the song
 /// background returns at 7 s.

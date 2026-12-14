@@ -1,4 +1,4 @@
-//! Frame pacing in play (`docs/plans/desktop.md`, "Frame pacing"): when
+//! Frame pacing in play (plan `desktop`, "Frame pacing"): when
 //! each frame of a play starts, and when it is shown.
 //!
 //! Two modes: [`Mode::Block`] starts frames one after another, waiting in
@@ -28,7 +28,7 @@
 //! drawable is free waits for it there, which returns as it comes free.
 //! Misses that keep coming with the margin at its cap make late pacing
 //! block (as many frames in flight) for the surface it met them on, until
-//! the window's size or fullscreen state changes (`docs/plans/desktop.md`,
+//! the window's size or fullscreen state changes (plan `desktop`,
 //! "Frame pacing"). A miss whose frame woke later than any budget would
 //! have covered is a stall of the loop (macOS's fullscreen transition), no
 //! evidence about the margin or the surface: it moves nothing and never
@@ -173,7 +173,7 @@ impl Mode {
 
 /// How play paces its frames by default: late, two in flight, where a
 /// display link gives the refreshes (macOS; measured on ProMotion,
-/// `docs/plans/desktop.md`, "Frame pacing"); blocking, one in flight,
+/// plan `desktop`, "Frame pacing"); blocking, one in flight,
 /// elsewhere until other platforms are measured.
 pub fn default_for(display_link: bool) -> (Mode, u32) {
     if display_link {

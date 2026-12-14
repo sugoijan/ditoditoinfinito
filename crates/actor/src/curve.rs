@@ -1,4 +1,4 @@
-//! Smooth curves for the 2D pass (round PX-B, `docs/plans/ui-levels.md`,
+//! Smooth curves for the 2D pass (round PX-B, plan `ui-levels`,
 //! section 27): a curve through values at equally spaced places, as
 //! pieces whose cubics meet with their slopes ([`crate::Graph`]), so that
 //! what is drawn is one curve with no corner anywhere: a waveform, an

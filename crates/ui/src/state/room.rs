@@ -1,5 +1,5 @@
 //! Local CPU practice as the room screen sees it
-//! (`docs/plans/multiplayer-prototype-progress.md`, M2): a client of the
+//! (plan `multiplayer-prototype-progress`, M2): a client of the
 //! shared room model (`ddi_room`), holding the practice authority and a
 //! mirror kept from its envelopes, as an online client will hold a remote
 //! one. No room logic lives here: every change is a command the authority
@@ -10,7 +10,7 @@
 //! [`Picked`] entry), whether the CPUs can play a chart at all, and the
 //! clock the authority's deadlines run on.
 //!
-//! M3 (`docs/plans/multiplayer-prototype-progress.md`): a chosen stage's
+//! M3 (plan `multiplayer-prototype-progress`): a chosen stage's
 //! preparation is real. The room reports it loading and hands the shell a
 //! [`LoadJob`]; the shell reads the chart and checks the CPUs' plan
 //! ([`check_chart`]) and answers ([`RoomClient::finish_load`]), which
@@ -78,7 +78,7 @@ pub use preload::{Listing, PRELOAD_V1, PreloadJob, PreloadProblem, PreloadRules,
 /// `cpu-levels-v1` abilities the same on every chart, with a person's shape
 /// since `cpu-levels-v2`), shown as five
 /// stars (`crate::stars`): what a level keeps up with, never a skill
-/// claim (`docs/plans/cpu-player.md`).
+/// claim (plan `cpu-player`).
 pub fn cpu_levels() -> u8 {
     ddi_engine::cpu::LEVELS as u8
 }
@@ -257,7 +257,7 @@ pub enum LoadProblem {
     Download,
     /// An online room that plays live: this device worked out another
     /// battle plan from the chart than the room has
-    /// (`docs/plans/multiplayer-online-play.md`, "The battle plan"): it
+    /// (plan `multiplayer-online-play`, "The battle plan"): it
     /// sits the stage out, as a chart digest's mismatch does.
     PlanMismatch,
     /// The song is over a bound a song someone else shared is held to
@@ -371,7 +371,7 @@ impl LoadJob {
 }
 
 /// What a stage's preparation works out for an online room that plays it
-/// live (`docs/plans/multiplayer-online-play.md`, "The battle plan"): the
+/// live (plan `multiplayer-online-play`, "The battle plan"): the
 /// stage's seed (`ddi_room::live::plan::seed_for`), the match's rules,
 /// whether it has attacks, and how this player plays (their options, read
 /// from the settings as the job was made: the reading horizon).
@@ -752,7 +752,7 @@ pub struct StageSetup {
     /// clock as ever, and nothing of the session's own player is judged.
     pub watching: bool,
     /// An online room that plays the stage live
-    /// (`docs/plans/multiplayer-online-play.md`): what this device worked
+    /// (plan `multiplayer-online-play`): what this device worked
     /// out for it and who else plays it. Its song starts at the room's
     /// instant ([`RoomClient::song_zero_in`]), the other competitors'
     /// plays are streamed to this one and its attacks are the room's (a
@@ -881,7 +881,7 @@ impl StageOrder {
 }
 
 /// The rules a match's stages are judged by, everyone's, the CPUs'
-/// included (`docs/plans/ddi-ruleset.md`, "What it means for
+/// included (plan `ddi-ruleset`, "What it means for
 /// multiplayer"): the ruleset by the engine's id (DDI,
 /// `MatchRules::ruleset_id`) and its options that are match rules.
 /// Practice (DDI's option) is never one: a stage is never played with it,
@@ -1804,7 +1804,7 @@ pub type SharedRoom = Rc<RefCell<RoomClient>>;
 /// What a stage played live on this device reads from where it comes
 /// from (`ddi_session::battle::live`): a member's room client, or an
 /// audience seat's (`crate::state::audience::AudienceClient`,
-/// `docs/plans/multiplayer-audience.md`). The room's clock, the stage's
+/// plan `multiplayer-audience`). The room's clock, the stage's
 /// song zero, the frames, the stream sent (a member's alone) and the
 /// room's decision.
 pub trait LiveRoom {
@@ -2255,7 +2255,7 @@ impl LiveRoom for RoomClient {
 }
 
 /// What the shells' switches change in a practice room
-/// (`docs/plans/multiplayer-prototype-progress.md`, M8a), never reached
+/// (plan `multiplayer-prototype-progress`, M8a), never reached
 /// from a menu.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Development {
@@ -2274,7 +2274,7 @@ pub struct Development {
     /// DEVELOPMENT ONLY: the CPUs of the next practice room beyond the
     /// cap (0: an ordinary one; desktop's `--mp-dev-cpus N`, the web's
     /// `mpcpus=N`; [`practice_room`], `RoomClient::development`;
-    /// `docs/plans/multiplayer-prototype-progress.md`, M6b).
+    /// plan `multiplayer-prototype-progress`, M6b).
     pub cpus: u16,
 }
 
@@ -2345,7 +2345,7 @@ impl RoomClient {
     /// beyond the cap (`RoomPolicy::development`, its points
     /// `AwardScheme::DevelopmentV0`), for trying the miniature fields' layout
     /// and cost with far more opponents
-    /// (`docs/plans/multiplayer-prototype-progress.md`, M6b). Reached only by
+    /// (plan `multiplayer-prototype-progress`, M6b). Reached only by
     /// the shells' development switches (the web's `mpcpus=`, desktop's
     /// `--mp-dev-cpus`), never from a menu.
     pub fn development(now_ms: u64, seed: u64, cpus: u16) -> RoomClient {
@@ -2646,7 +2646,7 @@ impl RoomClient {
     }
 
     /// Whether this online room plays its stages live
-    /// (`docs/plans/multiplayer-online-play.md`): its policy says so
+    /// (plan `multiplayer-online-play`): its policy says so
     /// (`RoomPolicy::live`, a server that predates it says nothing) and
     /// the shell's socket carries binary messages. Practice: never (its
     /// stages are played on this device).
@@ -3561,7 +3561,7 @@ impl RoomClient {
             .flatten()
     }
 
-    /// The room has an audience (`docs/plans/multiplayer-audience.md`):
+    /// The room has an audience (plan `multiplayer-audience`):
     /// its policy says so in a contract this build reads, and it plays
     /// live (the count and the closing are live messages). A room on a
     /// server without one shows no count, link or control.
@@ -4222,7 +4222,7 @@ impl RoomClient {
     /// Whether a stage the local player is not in is watched on this
     /// device (`watch-v0`): CPU practice, where the CPUs' plays are judged
     /// here and feed the spectator view; an online room that plays live,
-    /// whose frames feed it (`docs/plans/multiplayer-online-play.md`,
+    /// whose frames feed it (plan `multiplayer-online-play`,
     /// "Watching"). An online room that does not play live streams
     /// nothing: a watcher there stays on the room's song select.
     pub fn watches(&self) -> bool {
@@ -5288,7 +5288,7 @@ impl RoomClient {
     /// its ledger runs on this device and the shocks go into the plays
     /// judged here; an online room that plays live, where the room runs
     /// the ledger on everyone's streamed reports
-    /// (`docs/plans/multiplayer-online-play.md`). An online room that does
+    /// (plan `multiplayer-online-play`). An online room that does
     /// not (a server from before live play) has neither, whatever its
     /// rules say.
     pub fn attacks_offered(&self) -> bool {
@@ -5603,7 +5603,7 @@ impl RoomClient {
     /// The shell prepared `job` for an online room that plays live
     /// ([`prepare_stage`]): with what live play needs of the chart, its
     /// Loaded waits until the room's battle plan is known and agrees
-    /// (`docs/plans/multiplayer-online-play.md`, "The battle plan"): the
+    /// (plan `multiplayer-online-play`, "The battle plan"): the
     /// picker's device offers its own; every device then says it is ready
     /// to play live (its reading horizon and the plan's digest) and
     /// reports Loaded, or reports the mismatch and sits the stage out.

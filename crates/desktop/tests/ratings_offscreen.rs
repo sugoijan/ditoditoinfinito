@@ -1,4 +1,4 @@
-//! Chart ratings on song select (`docs/plans/msd-ratings.md`) drawn
+//! Chart ratings on song select (plan `msd-ratings`) drawn
 //! offscreen in the game's theme on this machine's GPU, over the sample
 //! library: with Chart ratings on MSD and the skill radar On, the bundled
 //! song's four-lane charts show their MSD (its real numbers, rated here)

@@ -1,4 +1,4 @@
-//! Graph primitives for results (`docs/plans/ui-core.md`, step 4 and
+//! Graph primitives for results (plan `ui-core`, step 4 and
 //! 6.1): lines (thin quads turned along each segment), bars, points, a
 //! histogram, a line over time. Each returns a frame of actors in the
 //! space of a rectangle `[x, y, w, h]` (y down), colored from the look

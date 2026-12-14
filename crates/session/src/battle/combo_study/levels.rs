@@ -1,5 +1,5 @@
 //! Opt-in study: the CPUs' ten levels beside a person's shape (round V,
-//! 2026-11-17, `docs/plans/cpu-player.md`, "Round V").
+//! 2026-11-17, plan `cpu-player`, "Round V").
 //!
 //! `cargo test --release -p ddi-session --lib cpu_levels_study --
 //! --ignored --nocapture` prints aggregates only, never a song's name nor

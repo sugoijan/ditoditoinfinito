@@ -1,4 +1,4 @@
-//! The room's phase, as `docs/plans/multiplayer-ui.md`'s State model draws
+//! The room's phase, as plan `multiplayer-ui`'s State model draws
 //! it: Lobby → Preparing → Countdown → Stage → (SongCompletion) →
 //! Intermission or MatchResults → Lobby, with Interrupted from any phase of
 //! a running match. The phase is one fact among several: membership,

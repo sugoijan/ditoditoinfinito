@@ -1,5 +1,5 @@
 //! One play of one chart (moved from `crates/web/src/play.rs` in
-//! `docs/plans/desktop.md` step 7.1): owns the engine `Player`, the audio
+//! plan `desktop` step 7.1): owns the engine `Player`, the audio
 //! backend and the bindings, takes the shell's input edges and advances
 //! once per frame. What only a shell has (its keyboard, touch lanes and
 //! pads, whether the page or the audio was interrupted, a test pad) comes
@@ -156,7 +156,7 @@ pub struct SessionConfig {
     pub place: FieldPlace,
     /// The notes are hidden from the start (the sound-only test).
     pub hide_notes: bool,
-    /// A kept play replayed (`docs/plans/play-history.md`, Replays): its
+    /// A kept play replayed (plan `play-history`, Replays): its
     /// options and rules instead of the settings', its log instead of
     /// live presses; never autoplayed, never reported to the history.
     pub replay: Option<Replaying>,
@@ -168,7 +168,7 @@ pub struct SessionConfig {
     /// after a work's `startFrame`.
     pub start: Option<f64>,
     /// The announcer's gain (`Settings::voice_volume`;
-    /// `docs/plans/announcers.md`).
+    /// plan `announcers`).
     pub voice_volume: f32,
     /// What the history says of the chart before this play, for the
     /// results' first clear and new record (`None`: nothing to tell them
@@ -181,7 +181,7 @@ pub struct SessionConfig {
     /// autoplayed from part-way with what came before given; never kept.
     pub staging: Option<Staging>,
     /// A multiplayer stage against CPU opponents (`crate::battle`;
-    /// `docs/plans/multiplayer-prototype-progress.md`, M3): they are judged
+    /// plan `multiplayer-prototype-progress`, M3): they are judged
     /// beside the play; its gauge's fail is immediate (out of the stage),
     /// turned off once the player has won it; no turns, removals or rate;
     /// no quick restart; a quit is a forfeit. The solo CPU demonstration
@@ -213,7 +213,7 @@ pub struct SessionConfig {
     /// results it shows itself.
     pub results_line_waits: bool,
     /// The song's library id, for the play's records in the log alone
-    /// (`records`; `docs/plans/logging.md`, "A play's records"): never
+    /// (`records`; plan `logging`, "A play's records"): never
     /// a file's path or a title. Set by a shell.
     pub song_id: Option<String>,
 }
@@ -373,7 +373,7 @@ impl SessionConfig {
         }
     }
 
-    /// The solo CPU's play (`docs/plans/cpu-player.md`): its own seed,
+    /// The solo CPU's play (plan `cpu-player`): its own seed,
     /// the chart as it is (no turn or removed notes) at its own rate.
     pub fn for_cpu(&mut self, seed: u64) {
         self.seed = seed;
@@ -2488,7 +2488,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     }
 
     /// The restart's hint when `raw` is a restart key's edge: R or `\`,
-    /// held or pressed twice as the quit's (`docs/PLAN.md` decision 79),
+    /// held or pressed twice as the quit's (main plan decision 79),
     /// unless a lane is bound to it (Dancing☆Onigiri 9A's R, a player's
     /// binding), which it then plays.
     fn restart_hint(&self, raw: &RawInput) -> Option<&'static str> {

@@ -1,6 +1,6 @@
-//! Settings (`docs/plans/theme.md`, drawn in layout A; called Options
+//! Settings (plan `theme`, drawn in layout A; called Options
 //! before round ST1, whose name its code keeps): a home first
-//! (`docs/plans/ui-levels.md`, section 21; [`home`]), a tile a section and
+//! (plan `ui-levels`, section 21; [`home`]), a tile a section and
 //! a find field, then a section's settings as cards (round ST2, section
 //! 22; [`cards`]):
 //!
@@ -72,7 +72,7 @@ pub const OPTIONS_CHANGED: &str = "Options.Changed";
 pub const THINGS_PRESS: &str = "Options.ThingsPress";
 /// Timing's Calibrate row, which the footer's link presses too.
 pub const CALIBRATE: &str = "calibrate";
-/// More's item showing the other level (`docs/plans/ui-levels.md`).
+/// More's item showing the other level (plan `ui-levels`).
 pub const LEVEL_ITEM: &str = "Level.Other";
 /// The Preview link, button and More item: the field preview over the
 /// whole area (round ST2).

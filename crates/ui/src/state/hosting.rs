@@ -1,4 +1,4 @@
-//! "When you host" (round ST3, `docs/plans/ui-levels.md`, section 23):
+//! "When you host" (round ST3, plan `ui-levels`, section 23):
 //! the match rules and the room settings a new room of this player's
 //! starts with, kept in the settings (`Settings::hosting`) and changed
 //! under Settings → Battle at any time, in a room or out of one. CPU

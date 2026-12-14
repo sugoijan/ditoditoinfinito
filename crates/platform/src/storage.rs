@@ -1,4 +1,4 @@
-//! Small values the game keeps between runs (`docs/plans/ui-core.md`,
+//! Small values the game keeps between runs (plan `ui-core`,
 //! P12): settings, the song list's place. A shell installs a [`Store`] at
 //! boot (the web: `localStorage` and `sessionStorage`, under the keys
 //! the game has always used; desktop: files) and a clock; everything else

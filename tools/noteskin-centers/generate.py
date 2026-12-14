@@ -2,7 +2,7 @@
 """Draw pump's center panel for bundled dance skins that lack one.
 
 A dance skin draws a pump layout's center panel from its own `Center`
-elements, else from Down's (docs/plans/pump.md). Skins whose upstream has
+elements, else from Down's (plan `pump`). Skins whose upstream has
 center art bundle it as it is; this script derives the center for the
 others from each skin's own art, so that it keeps the skin's look:
 

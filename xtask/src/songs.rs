@@ -195,7 +195,7 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
             &song,
         );
         // Their MSD and their DDI estimate, for the option that shows them
-        // (`docs/plans/msd-ratings.md`): the estimate for original Single
+        // (plan `msd-ratings`): the estimate for original Single
         // charts, read as the game keeps it (the estimator's JSON through
         // `ChartEstimate::from_rating_json`, as the shells read it).
         for c in &mut entry.charts {

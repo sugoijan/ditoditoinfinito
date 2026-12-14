@@ -1,5 +1,5 @@
 //! Settings' home and the lanes' cards drawn by the game (round PX-E,
-//! `docs/plans/ui-levels.md`, section 30) as the desktop window draws
+//! plan `ui-levels`, section 30) as the desktop window draws
 //! them, offscreen on this machine's GPU, with no sound device: the
 //! home's stills (Look's four skins, a lane each, Gameplay's and Battle's
 //! fields) asked once it has idled and all in, the player's skin first;

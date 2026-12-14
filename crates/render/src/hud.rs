@@ -39,7 +39,7 @@ pub(crate) fn life_rect(geo: &FieldGeometry, span: f32) -> [f32; 4] {
 }
 
 /// A battle's attack power as its bar shows it
-/// (`docs/plans/multiplayer-ui.md`, "Concrete play HUD study"; the
+/// (plan `multiplayer-ui`, "Concrete play HUD study"; the
 /// maintainer, 2026-11-11: directly above life): its share of the bar
 /// and whether it is full (a restrained electric edge then; a steady glow
 /// under reduced motion). No number.

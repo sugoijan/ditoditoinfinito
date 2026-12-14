@@ -1,4 +1,4 @@
-//! A room host's Twitch chat beside a play (`docs/plans/multiplayer-twitch.md`,
+//! A room host's Twitch chat beside a play (plan `multiplayer-twitch`,
 //! C8, C16): where its events come from, advanced on the host's clock in
 //! the session's tick, never the song's, and nothing of it judged, logged
 //! or replayed. The shells' play view lays and draws what it holds

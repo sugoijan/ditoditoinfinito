@@ -329,7 +329,7 @@ impl Gpu {
     }
 
     /// Drawing Settings' pictures ahead this frame (round PL, round PA2,
-    /// `docs/plans/ui-levels.md` section 45), as
+    /// plan `ui-levels` section 45), as
     /// [`ddi_shell::stills::AheadFollow`] follows it: the shell's `gates`
     /// (the loader gone, no room's stage due, the window seen), its
     /// gameplay (`play`: the play host's prompt or play), memory never

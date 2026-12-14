@@ -3099,7 +3099,7 @@ fn a_still_mouse_is_picked_again_only_when_something_moves() {
     );
 }
 
-/// The announcer's lines song select asks for (`docs/plans/announcers.md`,
+/// The announcer's lines song select asks for (plan `announcers`,
 /// step 5): the intro as it shows, then a chosen chart's comment in 5.1's
 /// order.
 #[test]

@@ -3352,7 +3352,7 @@ impl Actor {
     /// playing sprite's frames or texture scrolling, a model that animates.
     /// A hidden actor counts only its tweens (a queued command may show
     /// it). A screen with nothing in motion need not be drawn again until
-    /// something changes it (`docs/plans/ui-core.md`, P13).
+    /// something changes it (plan `ui-core`, P13).
     pub fn in_motion(&self) -> bool {
         if !self.tweens.is_empty() {
             return true;

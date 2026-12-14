@@ -1,5 +1,5 @@
 //! A battle's shocks under the bundled skins (our `Tap Shock` element,
-//! `docs/plans/noteskin-authoring.md`): Infinito, read as a play reads
+//! plan `noteskin-authoring`): Infinito, read as a play reads
 //! it, draws a shock with its lane-shaped shock arrow and a chart's own
 //! mine with another element, the spiked band wherever the play may be
 //! given shocks, whatever its `ShockArrows` parameter says; a solo play

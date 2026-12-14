@@ -6,7 +6,7 @@
 // `KeyboardEvent.code` as `getKeyCtrlVal` does. Extracted by a one-off script
 // that read those keys from the file as text; a later danoniplus version is
 // compared the same way, not edited by hand. Background in
-// `docs/research/formats-ffr-danoni.md` B8.
+// research note `formats-ffr-danoni` B8.
 
 use super::danoni::{KeyMode, Shape};
 

@@ -1,5 +1,5 @@
 //! A stage an online room plays live, as the desktop window runs it
-//! (`docs/plans/multiplayer-online-play.md`), on this machine's GPU
+//! (plan `multiplayer-online-play`), on this machine's GPU
 //! offscreen and a fake clock with no sound device: the person's play
 //! (autoplayed) at the room's instant through the fake room with latency,
 //! against another device's scripted stream (`ddi_room::live`'s moments

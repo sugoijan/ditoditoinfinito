@@ -1,5 +1,5 @@
 //! Dancing☆Onigiri works in a folder or an import, for both shells
-//! (`docs/plans/desktop.md`, step 7.5b): what the web's import did with a
+//! (plan `desktop`, step 7.5b): what the web's import did with a
 //! page or a dump once read, moved here as [`crate::scan`] was for
 //! simfiles, so the web's import and desktop's library find the same
 //! songs under the same ids with the same entries.
@@ -23,7 +23,7 @@ use crate::pack;
 use crate::report::Finding;
 
 /// The back and mask images a song keeps, at most
-/// (`docs/plans/overlays.md`; the largest work at hand shows 99).
+/// (plan `overlays`; the largest work at hand shows 99).
 pub const MAX_LAYER_IMAGES: usize = 128;
 
 /// Where a work's song is, every path relative to the root the shell
@@ -221,7 +221,7 @@ pub fn plan<S: AsRef<str>>(
     // `a/index.html` and `b/index.html` of one pack get the same ids
     // (the second is skipped as a duplicate); changing it changes every
     // work's id, which needs a migration of the bests and offsets kept
-    // by id (`docs/plans/desktop.md`, 7.5b).
+    // by id (plan `desktop`, 7.5b).
     let ident = match ws {
         WorkSource::Page(page) => inside_pack(page),
         WorkSource::Dump(manifest) => inside_pack(pack::parent(manifest)),

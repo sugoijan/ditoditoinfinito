@@ -89,14 +89,14 @@ SPDX-License-Identifier = "LicenseRef-StepMania"
 # tools/announcer-design/kokoro.py pack --bundle with Kokoro-82M (Apache-2.0)
 # and released as CC0; each folder's PROVENANCE.toml records what made it,
 # and ガキンさん's the CC BY 3.0 readings its voice (jm_kumo) learned from,
-# credited in credits/CREDITS.md (docs/plans/announcers.md).
+# credited in credits/CREDITS.md (plan `announcers`).
 [[annotations]]
 path = ["assets/announcers/**"]
 SPDX-FileCopyrightText = "すごいジャン <me@sugoijan.dev>"
 SPDX-License-Identifier = "CC0-1.0"
 
 # Bundled noteskins live under assets/noteskins/<game>/<name>/ and are NOT
-# MIT; each has a PROVENANCE.toml (docs/plans/bundled-skins.md).
+# MIT; each has a PROVENANCE.toml (plan `bundled-skins`).
 
 # StepMania 5.1's Delta (stepmania/stepmania 825467b, NoteSkins/dance/Delta),
 # byte for byte: CC BY 3.0 by its readme.txt; its Lua and metrics were later
@@ -216,7 +216,7 @@ SPDX-License-Identifier = "MIT"
 
 # Bundled songs live under assets/songs/<slug>/ and are NOT MIT. Each song gets
 # its own annotations below naming the musician, chart authors and graphic
-# authors with the exact licence of each file. See docs/PLAN.md §8.
+# authors with the exact licence of each file. See the main plan's §8.
 
 [[annotations]]
 path = ["assets/fonts/IosevkaCustom-*.ttf", "assets/fonts/IosevkaTerm-*.ttf"]

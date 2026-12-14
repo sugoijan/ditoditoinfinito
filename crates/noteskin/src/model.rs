@@ -1,5 +1,5 @@
 //! MilkShape 3D ASCII models, as StepMania reads them for noteskins
-//! (`docs/plans/models.md`): meshes (`RageModelGeometry::LoadMilkshapeAscii`,
+//! (plan `models`): meshes (`RageModelGeometry::LoadMilkshapeAscii`,
 //! `src/RageModelGeometry.cpp:96-286`), materials
 //! (`Model::LoadMilkshapeAscii`, `src/Model.cpp:126-275`), bones and their key
 //! frames (`msAnimation::LoadMilkshapeAsciiBones`, `src/ModelTypes.cpp:236-369`),

@@ -2,7 +2,7 @@
 // `python3 -m http.server` resets connections under the page's parallel
 // requests (Chrome then shows "This browser cannot run …"); this does not.
 // With --share, it stands in for the shared-songs Worker under /share
-// (`docs/plans/shared-songs.md`): GET /share/s/<id> answers
+// (plan `shared-songs`): GET /share/s/<id> answers
 // <sharedir>/<id>/share.json (404 without it, 410 with a file `expired`
 // beside it), GET /share/s/<id>/f/<n>/<path> a file at <sharedir>/<id>/<n>/<path>
 // with range requests; the page sets `window.__DDI_API_URL` to it.

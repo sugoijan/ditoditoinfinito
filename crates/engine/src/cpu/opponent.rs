@@ -1,4 +1,4 @@
-//! A CPU opponent beside a play (`docs/plans/multiplayer-prototype-progress.md`,
+//! A CPU opponent beside a play (plan `multiplayer-prototype-progress`,
 //! M3): its own [`Player`] on the chart a person is given (`cpu-play-v1`,
 //! `super::full`: holds, rolls, lifts and the chart's mines played), or on
 //! its tap-only projection ([`project`], `cpu-play-v0`, at the
@@ -12,7 +12,7 @@
 //! every chart (`cpu-levels-v2`, `super::absolute`), or the earlier
 //! strength relative to the chart with, for the weaker five, a chance of
 //! leaving notes out where the chart is demanding (`cpu-levels-v0`;
-//! `docs/plans/cpu-player.md`); at an absolute level it plays the
+//! plan `cpu-player`); at an absolute level it plays the
 //! chart itself ([`CpuPlay::FullV1`]), at a relative one a tap-only copy
 //! (holds and rolls as taps, mines, lifts and fakes left out). A battle's
 //! shocks put into its play (M8b,
@@ -971,7 +971,7 @@ mod tests {
         assert!(worst > poor, "{worst} {poor}");
     }
 
-    /// Under DDI, the rooms' ruleset (`docs/plans/ddi-ruleset.md`, round
+    /// Under DDI, the rooms' ruleset (plan `ddi-ruleset`, round
     /// 3), a shock a CPU steps on is a mine and locks its lane for a
     /// second, through the same judge as anyone's: it is in its mines'
     /// count and its points, its presses in the lane are ignored and what

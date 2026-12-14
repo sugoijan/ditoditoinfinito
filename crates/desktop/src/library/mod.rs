@@ -1,4 +1,4 @@
-//! The library on disk (`docs/plans/desktop.md`, section 4, D7): the
+//! The library on disk (plan `desktop`, section 4, D7): the
 //! player's song folders read in place, nothing copied.
 //!
 //! - **Folders** ([`folders`], desktop's own storage key, so the web's

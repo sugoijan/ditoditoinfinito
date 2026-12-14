@@ -1,7 +1,7 @@
 //! What a DanOni import tells the screens, as values made where it is
 //! found (the importer, its client, the app) and said in the player's
 //! language only where the import view is made, on the UI's thread
-//! (`docs/plans/localization.md`, step 4). What the importer and the
+//! (plan `localization`, step 4). What the importer and the
 //! system say themselves stays theirs: data, or the kind of failure it
 //! is with their words after it (`ddi_ui::screens::errors`).
 

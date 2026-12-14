@@ -1,4 +1,4 @@
-//! Widgets (`docs/plans/ui-core.md`, step 4): plain Rust state over named
+//! Widgets (plan `ui-core`, step 4): plain Rust state over named
 //! actors that a [`crate::look::Look`] builds. A screen keeps its widgets,
 //! puts what they build into its tree, hands them the inputs, frames and
 //! the tree (`input`, `update`), and reads back what happened. Widgets

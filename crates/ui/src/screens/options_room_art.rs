@@ -1,5 +1,5 @@
 //! Settings' pictures of an online room's own rules made of the room's
-//! own screen parts (round PX-K, `docs/plans/ui-levels.md`, section 37):
+//! own screen parts (round PX-K, plan `ui-levels`, section 37):
 //! what a person in the room sees under each value, never people drawn
 //! as figures. The players panel ([`super::select::panel_rows`]: its
 //! state icons, its houses, its pop-over), the room's song list as its

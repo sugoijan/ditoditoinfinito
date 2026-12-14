@@ -1,4 +1,4 @@
-//! Announcers on disk (`docs/plans/announcers.md`, step 2), read in place
+//! Announcers on disk (plan `announcers`, step 2), read in place
 //! as skins are and found as the web's import finds them
 //! (`ddi_library::announcer::find_announcers`): under the `Announcers/`
 //! folder of each StepMania root among the song folders (zips and

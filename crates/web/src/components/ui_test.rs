@@ -1,4 +1,4 @@
-//! The 2D pass's test scene (`docs/plans/ui-core.md`, step 2), at
+//! The 2D pass's test scene (plan `ui-core`, step 2), at
 //! `#/ui-test`, not linked from the menus: quads (plain, one color a
 //! corner, turned, textured, a texture loading late, one that fails),
 //! StepMania's blend modes, text (system fonts with Japanese, the

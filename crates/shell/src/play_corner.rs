@@ -43,7 +43,7 @@ impl Corner {
     /// costs the miniatures no height there). Kept whether they show or
     /// not, so that nothing moves when they come and go; a volume below
     /// the quit button (a phone held upright) is drawn over what is there
-    /// while it shows, as before (`docs/plans/play-hud.md`, "No keep-out
+    /// while it shows, as before (plan `play-hud`, "No keep-out
     /// of its own").
     pub fn keep_out(&self) -> [f32; 4] {
         let [x, y, r] = self.quit;

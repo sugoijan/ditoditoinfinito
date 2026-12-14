@@ -1,5 +1,5 @@
 //! A skin whose taps and receptors are components of its SVG
-//! (`docs/plans/noteskin-scene.md`): read as play reads it, each part an
+//! (plan `noteskin-scene`): read as play reads it, each part an
 //! image of its own, and drawn by the play's renderer offscreen: the tap
 //! turned for its lane, its charge's frame from the note's clock, the
 //! receptor's flash from the lane's press. The rest falls back to the

@@ -33,7 +33,7 @@ pub const LINK_STROKE: f32 = 1.0 / 3.5;
 /// [`Shape::HoldBody`]'s bit: the body ends at its tail here.
 pub const HOLD_TAIL: u32 = 1 << 8;
 
-/// A built-in note or receptor (`docs/PLAN.md` decision 80): Infinito's
+/// A built-in note or receptor (main plan decision 80): Infinito's
 /// shapes, drawn by `shader.wgsl` from `GLYPH_BASE` on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]

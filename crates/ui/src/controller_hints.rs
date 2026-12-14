@@ -1,5 +1,5 @@
 //! Presentation of effective controller bindings: [`Hints`], the value the
-//! UI core keeps (`docs/plans/controller-input-core.md`), from the
+//! UI core keeps (plan `controller-input-core`), from the
 //! bindings, the pads connected and the input the player last used. No
 //! input is dispatched here.
 use crate::keycaps::Keycap;
@@ -543,7 +543,7 @@ impl Cap {
 /// The input the hints follow: the keyboard, the controller in `slot`
 /// whose identity is `id` (`Gamepad.id`), or a touch screen (a finger or
 /// a pen on the menus or the play: a play then shows its touch controls,
-/// `docs/plans/touch-controls.md`; a key or a pad hides them again).
+/// plan `touch-controls`; a key or a pad hides them again).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Source {
     #[default]

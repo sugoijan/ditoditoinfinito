@@ -40,7 +40,7 @@ env:
 # jobs use synthetic inputs; native-package downloads pinned public build inputs.
 jobs:
   # Linux confinement tests require Landlock ABI >= 6; a missing sandbox
-  # must fail closed (docs/research/danoni-rust-linux.md).
+  # must fail closed (research note `danoni-rust-linux`).
   handoff:
     strategy:
       fail-fast: false

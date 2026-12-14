@@ -1,5 +1,5 @@
 //! The frame the announcer studio shows a scene in
-//! (`docs/plans/announcer-studio.md`, step 3): the chrome
+//! (plan `announcer-studio`, step 3): the chrome
 //! ([`crate::Ui::push_chrome`]) over the game's own screens, which it
 //! shows smaller, as a picture in a frame ([`Screen::stage`]), so that
 //! a scene reads as something shown rather than the game itself. Around

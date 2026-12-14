@@ -1,4 +1,4 @@
-//! "This computer" (`docs/plans/source-plugins.md`, section 5 and stage
+//! "This computer" (plan `source-plugins`, section 5 and stage
 //! 2): the song source built into the app, searching folders the player
 //! names for songs without adding them to the library. TENTATIVE: behind
 //! its own switch, off by default (`--sources on|off`), apart from Add

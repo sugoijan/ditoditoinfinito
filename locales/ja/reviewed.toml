@@ -1,4 +1,4 @@
-# Reviews of the ja messages (docs/plans/localization.md), each
+# Reviews of the ja messages (plan `localization`), each
 # against hashes of the English and the translation reviewed. Written
 # by `cargo run -p xtask -- l10n review`; a message not here, or here
 # with other hashes, is unverified.

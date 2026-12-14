@@ -1,4 +1,4 @@
-//! DDI's rules (`docs/plans/ddi-ruleset.md`): the windows on each
+//! DDI's rules (plan `ddi-ruleset`): the windows on each
 //! difficulty's grid, the early and late words, the combo, the Boos and
 //! their exemptions, the lane lock, hold units, the life, the score's
 //! views (the score shown the proportional part plus the absolute

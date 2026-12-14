@@ -1,7 +1,7 @@
 //! DWI (Dance With Intensity) `.dwi` importer.
 //!
 //! Follows StepMania's `NotesLoaderDWI.cpp` as documented in
-//! `docs/research/formats-sm-ssc-dwi.md` §3:
+//! research note `formats-sm-ssc-dwi` §3:
 //!
 //! - The file is lexed without unescaping ([`parse_msd_raw`]).
 //! - `#GAP` is integer milliseconds before beat 0: `offset = -GAP / 1000`.

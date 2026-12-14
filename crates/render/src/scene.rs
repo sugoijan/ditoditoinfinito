@@ -1088,7 +1088,7 @@ pub fn build_into(
         ..Order::default()
     };
     // A work's back layers, over the background and under the field
-    // (`docs/plans/overlays.md`), the layer over the backdrop after the
+    // (plan `overlays`), the layer over the backdrop after the
     // first `overlay_at` of them where it is drawn there.
     match overlay_at {
         Some(at) => {
@@ -1397,7 +1397,7 @@ pub fn build_into(
 }
 
 /// An opponent's field in miniature (`ddi_shell::opponents`,
-/// `docs/plans/multiplayer-prototype-progress.md`, M6): its frame (built
+/// plan `multiplayer-prototype-progress`, M6): its frame (built
 /// from its stream of judged moments, `ddi_session::battle::feed`: its
 /// notes, its receptors' judgments, its life and combo) drawn in the side
 /// space at its own geometry, after the play's field, on a band as the

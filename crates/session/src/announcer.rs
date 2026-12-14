@@ -1,6 +1,6 @@
-//! The announcer in play and on the results (`docs/plans/announcers.md`,
+//! The announcer in play and on the results (plan `announcers`,
 //! step 4): when each line speaks, as StepMania 5.1's `ScreenGameplay`
-//! and `ScreenEvaluation` have it (`docs/research/announcers.md`,
+//! and `ScreenEvaluation` have it (research note `announcers`,
 //! sections 2.2 and 2.3), over what the play already knows each frame.
 //! The shells decode the sounds ([`wanted`]: the lines the play can
 //! speak, a few of each from the line's shuffle, [`Bags`]) into a
@@ -203,7 +203,7 @@ pub fn said_announcer(key: &str) -> &str {
 }
 
 /// The announcer's sounds not read, said as desktop says it
-/// (`docs/plans/logging.md`, "A play's records"): what failed in a word
+/// (plan `logging`, "A play's records"): what failed in a word
 /// or two (`not opened`, `not read`, `not decoded`), never what was said
 /// of it, which may name a file; the sound by its `file` (its path in the
 /// pack) only where the announcer is ours, the game's file, never an
@@ -1436,7 +1436,7 @@ pub fn cheers(r: &Ending, grades: &GradeTable) -> bool {
 /// (`lround(i × 6 / (n − 1))`; ITG's seventeen, Dancing☆Onigiri's
 /// eleven). `None` for a table with no grades to tell apart (FFR's).
 /// DDI's eight go down the seven from the top
-/// (`docs/plans/ddi-ruleset.md`, "Normal play"): Absolute Dito (and
+/// (plan `ddi-ruleset`, "Normal play"): Absolute Dito (and
 /// Absolute Bot) the best tier's lines, SSS the next, and so on down, its
 /// C and D both the last.
 pub fn old_grade(grades: &GradeTable, grade: &str, failed: bool) -> Option<Grade> {

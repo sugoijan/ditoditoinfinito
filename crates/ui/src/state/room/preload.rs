@@ -1,5 +1,5 @@
 //! Downloading a room's listed songs ahead of the picks
-//! (`docs/plans/multiplayer-room-songs.md`, stage 2, `room-preload-v1`,
+//! (plan `multiplayer-room-songs`, stage 2, `room-preload-v1`,
 //! PROVISIONAL): each member's device fetches the room's songs it does not
 //! have into a store of the room's own ([`PreloadJob`]: the shell's to do,
 //! answered by [`RoomClient::preload_listed`], [`RoomClient::preload_progress`]

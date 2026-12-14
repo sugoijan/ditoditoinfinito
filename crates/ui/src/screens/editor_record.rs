@@ -1,4 +1,4 @@
-//! Recording notes on the editor's screen (`docs/plans/editor.md`, "Note
+//! Recording notes on the editor's screen (plan `editor`, "Note
 //! record"; the take's rules are `state::editor::record`'s): R plays the
 //! music from a measure before the cursor (over the selection only when
 //! there is one) with a count-in, and the keys and controllers a play

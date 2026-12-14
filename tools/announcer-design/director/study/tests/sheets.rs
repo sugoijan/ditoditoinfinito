@@ -1,6 +1,6 @@
 //! The sheets (round AV3): every line has one, every sheet's scenario
 //! exists and raises its moment, the open choices' scenarios show a
-//! difference, and what `pack.toml` and the revamp document say of the
+//! difference, and what `pack.toml` and `director/SHEETS.md` say of the
 //! new lines is what the sheets say now.
 
 use ddi_director_study::{explain, files, packs, sheets};
@@ -152,7 +152,7 @@ fn the_rules_in_sentences_follow_the_rules() {
 }
 
 #[test]
-fn pack_toml_and_the_document_say_what_the_sheets_say() {
+fn pack_toml_and_the_sheets_file_say_what_the_sheets_say() {
     let rules = Rules::default();
     let root = root();
     let toml = read(&root.join("tools/announcer-design/pack.toml"));
@@ -164,11 +164,11 @@ fn pack_toml_and_the_document_say_what_the_sheets_say() {
         "pack.toml's provisional part is not as the sheets say \
          (cargo run -p ddi-director-study --bin sheets -- --write)"
     );
-    let doc = read(&root.join("docs/plans/announcer-revamp.md"));
-    let made = files::apply_doc(&doc, &files::doc_section(&rules, &lines).unwrap()).unwrap();
+    let doc = read(&root.join(files::DOC_PATH));
+    let made = files::doc_file(&rules, &lines).unwrap();
     assert!(
         made == doc,
-        "section 2.19 is not as the sheets say \
+        "SHEETS.md is not as the sheets say \
          (cargo run -p ddi-director-study --bin sheets -- --write)"
     );
 }

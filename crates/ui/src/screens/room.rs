@@ -1,5 +1,5 @@
 //! The multiplayer prototype's room, as the maintainer's match flow shows it
-//! (`docs/plans/multiplayer-prototype-progress.md`, M7b): no room screen of
+//! (plan `multiplayer-prototype-progress`, M7b): no room screen of
 //! its own any more. The room's main view is song select (`select_room.rs`):
 //! the picker's own list (one picker at a time, the room's owner at first:
 //! `RoomClient::chooses`), whose Start on a song picks the next stage's song
@@ -606,7 +606,7 @@ impl SatOutThen {
 /// panel's first line for the others, the prompt's under its song): what
 /// the room waits for, and the last refusal or link change; with how many
 /// watch with the room's audience after it, where the room has one and
-/// someone watches (`docs/plans/multiplayer-audience.md`: between stages
+/// someone watches (plan `multiplayer-audience`: between stages
 /// only, the maintainer, 2026-11-13: never while a stage is counted down
 /// or played, nor on a stage's prompt, [`status_line`], nor over a play,
 /// whose status line is the play's own).

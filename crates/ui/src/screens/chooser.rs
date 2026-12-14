@@ -1,4 +1,4 @@
-//! A chooser (`docs/plans/ui-levels.md`, 4.3 and stage 5): every choice
+//! A chooser (plan `ui-levels`, 4.3 and stage 5): every choice
 //! of an option side by side, each drawn as it would look in the game,
 //! opened over Options from a row that has one (Enter, Start, a tap on
 //! its label or its mark; Left and Right still step the row in place).

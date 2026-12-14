@@ -1,6 +1,6 @@
 //! The room as its audience is shown it: a public view derived from the
 //! room's state, slim and changing rarely, with nothing a member alone
-//! should know (`docs/plans/multiplayer-audience.md`, "What an audience
+//! should know (plan `multiplayer-audience`, "What an audience
 //! device needs").
 //!
 //! In it: the room's name, its host's name, the phase, the match's rules

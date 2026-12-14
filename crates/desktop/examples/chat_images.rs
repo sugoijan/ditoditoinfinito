@@ -1,5 +1,5 @@
 //! TESTING ONLY: writes the scripted chat's emote pictures as files, made
-//! by code (round TW4, `docs/plans/multiplayer-twitch.md`, "Animated
+//! by code (round TW4, plan `multiplayer-twitch`, "Animated
 //! emotes"): a still emote's `<id>.png`, an animated one's `<id>.gif` and
 //! `<id>.webp`, for a walk through each shell's decoder (the web's
 //! `mpfakechatimg=<path>`, desktop's script with `images_at`).

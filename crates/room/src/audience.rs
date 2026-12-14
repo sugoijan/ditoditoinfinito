@@ -1,5 +1,5 @@
 //! The audience: people who watch a room beyond its members, counted and
-//! not listed, read only (`docs/plans/multiplayer-audience.md`). The
+//! not listed, read only (plan `multiplayer-audience`). The
 //! contract the game and the private server both compile, `audience-v0`
 //! (PROVISIONAL), beside the room's reducer and its live side, never
 //! inside them: the reducer, the members' protocol and the live frames

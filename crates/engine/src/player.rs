@@ -63,7 +63,7 @@ const BRIGHT_COMBO: u32 = 100;
 /// Seconds the arrows still to come are hidden after a shock is stepped
 /// on. DDR hides them "for a short time" (RemyWiki's DDR glossary), "a
 /// few frames" (Rhythmic Keystrokes); no measured figure is published,
-/// so this is an estimate (`docs/research/rules-ddr-itg-dwi.md`).
+/// so this is an estimate (research note `rules-ddr-itg-dwi`).
 pub const SHOCK_BLIND_SECONDS: f64 = 0.2;
 
 /// While a lane is locked (DDI's, `rules::ddi::LANE_LOCK`) its mine's hit
@@ -174,7 +174,7 @@ pub struct Results {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<f32>,
     /// Under DDR A's rules, the gauge, FLARE rank and FLARE SKILL
-    /// (`docs/plans/rulesets.md`).
+    /// (plan `rulesets`).
     #[serde(default)]
     pub ddr: Option<DdrClear>,
     /// Under FFR's rules, its flag, total score and raw goods.
@@ -674,7 +674,7 @@ impl Player {
 
     /// [`Player::start`] at `song_offset` of a play staged as though played
     /// from the song's start (the announcer studio's scenes,
-    /// `docs/plans/announcer-studio.md`, step 4): `past`, lane edges at
+    /// plan `announcer-studio`, step 4): `past`, lane edges at
     /// judged song seconds in time order (`autoplay::edges`), is judged at
     /// once up to `song_offset`, so the tally, the combo, the life, the
     /// lives and the score are what those presses made them; the combo is

@@ -1,4 +1,4 @@
-// Generative backgrounds (`generative.rs`, `docs/plans/phase-8-gaps.md`,
+// Generative backgrounds (`generative.rs`, plan `phase-8-gaps`,
 // step 5), drawn into a plain texture of encoded values, as the design
 // study (`tools/background-design/visuals.js`) drew them on its canvas:
 // a look over the whole texture (`fs_look`: the ground, the field, the

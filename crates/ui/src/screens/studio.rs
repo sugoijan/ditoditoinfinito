@@ -1,4 +1,4 @@
-//! The announcer studio (`docs/plans/announcer-studio.md`, step 2): a
+//! The announcer studio (plan `announcer-studio`, step 2): a
 //! page ([`super::page`]) made from the draft
 //! (`ddi_library::announcer::draft`) for people who only play the game.
 //! Every line the game speaks in a zone of its own, by a plain name,
@@ -958,7 +958,7 @@ pub fn act(id: &str) -> Option<Act> {
 }
 
 /// The examples the studio shows where none were chosen: the UI's
-/// language's (`docs/plans/localization.md`), else English.
+/// language's (plan `localization`), else English.
 fn first_set() -> Set {
     let tag = ddi_l10n::current().tag;
     Set::from_key(tag.split('-').next().unwrap_or(tag)).unwrap_or_default()

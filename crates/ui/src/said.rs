@@ -1,5 +1,5 @@
 //! What failed, as a record says it, for every crate that logs
-//! (`docs/plans/logging.md`, "What a record carries"; desktop's round DL,
+//! (plan `logging`, "What a record carries"; desktop's round DL,
 //! the web's round LG2 and the rooms' round LG3, which moved these words
 //! here from `ddi_session::said` so that the room client says them too):
 //! never an address's path or query, a song's title or a file's path in

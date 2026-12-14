@@ -1,5 +1,5 @@
 //! StepMania's actor model, shared by noteskins and, later, our screens
-//! and themes (`docs/plans/ui-core.md`, P1). Actors as StepMania runs
+//! and themes (plan `ui-core`, P1). Actors as StepMania runs
 //! them: the tween queue, effects on their clocks, sprite states, commands,
 //! and what is drawn (`src/Actor.cpp`, `src/Tween.cpp`, `src/Sprite.cpp`,
 //! `src/ActorFrame.cpp`, `Themes/_fallback/Scripts/02 Actor.lua`,

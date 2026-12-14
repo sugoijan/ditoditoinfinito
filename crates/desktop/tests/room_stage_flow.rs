@@ -1,5 +1,5 @@
 //! A whole CPU-practice match as the desktop window runs it
-//! (`docs/plans/multiplayer-prototype-progress.md`, M3 and M7b's flow), on
+//! (plan `multiplayer-prototype-progress`, M3 and M7b's flow), on
 //! this machine's GPU offscreen and a fake clock with no sound device: the
 //! room's song select (its pick), the stage's song prepared (the chart
 //! read, the CPUs' plan checked), its prompt opened by the room over it

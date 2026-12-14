@@ -1,6 +1,6 @@
 //! Stand-ins for StepMania's own `dance/default`, `pump/default` and
 //! `common/common`, the fallbacks every dance and pump skin ends in. Their art is not under an explicit
-//! licence (`docs/research/noteskins.md`, section 10), so their files are
+//! licence (research note `noteskins`, section 10), so their files are
 //! listed by name only: a lookup lands on them exactly as in StepMania, and
 //! what it finds is drawn by the built-in skin. Their redirects, the
 //! behaviour of their Lua (reimplemented natively) and their metrics are
@@ -48,7 +48,7 @@ pub enum BuiltIn {
     /// `NoteSkins/common/common`.
     Common,
     /// StepMania 3.9's and OpenITG's `NoteSkins/dance/default`, for skins in
-    /// their format (`crate::legacy`; `docs/research/noteskins.md` section
+    /// their format (`crate::legacy`; research note `noteskins` section
     /// 11): OpenITG's files by name, StepMania 3.9's metrics.
     LegacyDefault,
     /// StepMania 3.9's `NoteSkins/dance/flat`: metrics only.
@@ -301,7 +301,7 @@ const LEGACY_DEFAULT_METRICS: &str = include_str!("builtin/stepmania39/dance/def
 const LEGACY_FLAT_METRICS: &str = include_str!("builtin/stepmania39/dance/flat/metrics.ini");
 
 /// Ours: what OpenITG's `common/default` sets that StepMania 3.9's
-/// `dance/default` does not (`docs/research/noteskins.md` section 11): no
+/// `dance/default` does not (research note `noteskins` section 11): no
 /// lighting, the hold explosion's command, a receptor that shrinks and
 /// grows back on a step, and a held hold's flash (OK, in Perfect's color
 /// and 3.9's manner; NG shows nothing).

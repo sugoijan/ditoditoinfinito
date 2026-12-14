@@ -1,5 +1,5 @@
 //! The start prompt's play options open their choosers (round CH5,
-//! `docs/plans/ui-levels.md`, section 20), with `prompt`'s tests' harness
+//! plan `ui-levels`, section 20), with `prompt`'s tests' harness
 //! (`view()`).
 
 use super::tests::{LAST_ENV, Seen, view};

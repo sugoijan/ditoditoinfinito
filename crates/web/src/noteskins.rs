@@ -1,5 +1,5 @@
 //! Noteskins: the imported ones (records in IndexedDB) and the bundled
-//! ones (`noteskins/`, served with the game; `docs/plans/bundled-skins.md`),
+//! ones (`noteskins/`, served with the game; plan `bundled-skins`),
 //! and readying the chosen one for a play (its Lua run, its images
 //! decoded, its actors built for the layout). The skin logic is
 //! `ddi_noteskin`'s; drawing is `ddi_render::noteskin`'s.
@@ -12,7 +12,7 @@
 //! stops (its budget, memory, a host limit), at a load or in a play, that
 //! play draws the skin without it (natively, or the built-in skin for the
 //! rest of a play); the next play tries again, and a second stop turns
-//! its Lua off until the skin is imported again (`docs/plans/lua.md`).
+//! its Lua off until the skin is imported again (plan `lua`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};

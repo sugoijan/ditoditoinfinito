@@ -1,4 +1,4 @@
-//! The developer screen (`docs/plans/ui-core.md`, step 3): every primitive
+//! The developer screen (plan `ui-core`, step 3): every primitive
 //! of the core on one screen, run by the web shell at `#/ui-dev` and by
 //! the desktop window alike, so both run the same code. Not a design:
 //! plain quads and runs.

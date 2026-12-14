@@ -1,4 +1,4 @@
-//! Generative backgrounds' pass (`docs/plans/phase-8-gaps.md`, step 5):
+//! Generative backgrounds' pass (plan `phase-8-gaps`, step 5):
 //! a look of `ddi_library::generative` drawn from its [`Signals`] into a
 //! texture, which the backdrop then shows as it shows a song's picture
 //! (in the background frame, crossfaded, under the field filter's band;

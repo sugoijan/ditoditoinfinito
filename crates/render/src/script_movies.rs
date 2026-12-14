@@ -1,5 +1,5 @@
 //! A song's scripts' movies drawn into textures their quads sample
-//! (`docs/plans/phase-8-gaps.md`, step 3). The shells' movie decks put a
+//! (plan `phase-8-gaps`, step 3). The shells' movie decks put a
 //! movie's frames on [`ScriptMovies::renderer_mut`] as they put a play's
 //! background movies on its pipeline (YUV planes, NV12 planes, the
 //! browser's own frames); [`ScriptMovies::draw`] records the latest frame

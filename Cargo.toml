@@ -50,7 +50,7 @@ ddi-voice-director = { path = "crates/voice-director" }
 ddi-share-protocol = { path = "crates/share-protocol" }
 ddi-log = { path = "crates/log" }
 
-# lunita, our hardened fork of piccolo (docs/plans/piccolo-fork.md).
+# lunita, our hardened fork of piccolo (plan `piccolo-fork`).
 lunita = "0.1"
 
 # app / web
@@ -94,7 +94,7 @@ unicode-normalization = "0.1.25"
 # The emote providers' sets read, their images' addresses and our proxy's
 # routes for them (`crates/chat`'s `emotes`): the maintainer's own library.
 barbed-emotes = "0.0.9"
-# The UI's languages (`crates/l10n`, `docs/plans/localization.md`): Fluent's
+# The UI's languages (`crates/l10n`, plan `localization`): Fluent's
 # runtime in the game, its parser at build time and in xtask's check.
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
@@ -102,7 +102,7 @@ unic-langid = "0.9.6"
 intl_pluralrules = "7.0.2"
 symphonia = { version = "0.6.1", default-features = false }
 
-# The game's logging (`crates/log`, docs/plans/logging.md): tracing's
+# The game's logging (`crates/log`, plan `logging`): tracing's
 # facade without its `#[instrument]` macros, and the `log` facade the
 # dependencies speak; both capped at `info` in release builds (`debug!` and
 # `trace!` compiled out).

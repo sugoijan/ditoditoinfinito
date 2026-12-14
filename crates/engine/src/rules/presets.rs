@@ -131,7 +131,7 @@ pub fn itg() -> Ruleset {
 /// `SL-Helpers.lua`), and the EX score as Simply Love scores it
 /// (`CalculateExScore`): blue Fantastic 3.5, white 3, Excellent 2, Great
 /// 1, held 1, a mine hit −1, out of 3.5 a step and 1 a hold or roll
-/// (`docs/research/rules-ddr-itg-dwi.md` 5.2). Kept in halves here.
+/// (research note `rules-ddr-itg-dwi` 5.2). Kept in halves here.
 pub fn itg_fa_plus() -> Ruleset {
     let itg = itg();
     Ruleset {
@@ -317,7 +317,7 @@ pub fn ddr_a() -> Ruleset {
     }
 }
 
-/// DDRMAX2 and DDR EXTREME in normal play (`docs/plans/rulesets.md`):
+/// DDRMAX2 and DDR EXTREME in normal play (plan `rulesets`):
 /// their score and dance-point grades ([`Max2`]), and their windows as
 /// measured from EXTREME's `GAME.DAT` (Sesse, then PlasmaVenom and
 /// Arcorann, Zenius-I-vanisher thread 7564; 1/150 s ticks, each bound
@@ -388,7 +388,7 @@ pub fn ddr_extreme() -> Ruleset {
 }
 
 /// DDR X in normal play, its score and grades SuperNOVA2's
-/// (`docs/plans/rulesets.md`, "DDR X"; approximate: neither its windows
+/// (plan `rulesets`, "DDR X"; approximate: neither its windows
 /// nor its gauge are public).
 ///
 /// The windows are the 60 fps frame table quoted for DDR before A
@@ -460,7 +460,7 @@ pub fn ddr_x_for(chart: &Chart) -> Ruleset {
 /// 900,000, 800,000 and 700,000 on Expert and Challenge; D below; E a
 /// failed play. No source gives an edit's: it takes Expert and
 /// Challenge's (DDR (2013) shows an edit as a Challenge chart,
-/// BEMANIWiki's "リンク・EDIT関連"; `docs/plans/rulesets.md`).
+/// BEMANIWiki's "リンク・EDIT関連"; plan `rulesets`).
 pub fn ddr_x_grades(difficulty: Difficulty) -> GradeTable {
     let [a, b, c] = match difficulty {
         Difficulty::Beginner | Difficulty::Easy => [800_000.0, 700_000.0, 500_000.0],
@@ -489,7 +489,7 @@ pub fn ddr_x_grades(difficulty: Difficulty) -> GradeTable {
 const FFR_FRAME: f64 = 1.0 / 30.0;
 
 /// FlashFlashRevolution as its R^3 client plays it
-/// (`docs/plans/rulesets.md`, "FFR"; rCubed read for its rules, its code
+/// (plan `rulesets`, "FFR"; rCubed read for its rules, its code
 /// being AGPL: [`super::ffr`]).
 ///
 /// The windows are R^3's default judge (`Constant.JUDGE_WINDOW`), around
@@ -614,7 +614,7 @@ impl RulesetMode {
     ];
 }
 
-/// How the StepMania presets keep holds (`docs/plans/pump.md`).
+/// How the StepMania presets keep holds (plan `pump`).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HoldStyle {
     /// Ticked on pump charts (StepMania's pump game) and their versions

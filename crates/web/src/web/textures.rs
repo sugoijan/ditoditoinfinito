@@ -1,4 +1,4 @@
-//! Loads the 2D pass's textures (`docs/plans/ui-core.md`, P9): a
+//! Loads the 2D pass's textures (plan `ui-core`, P9): a
 //! texture's source is a path of the site (bundled songs and art) or
 //! `files:<key>`, a file kept in the library's IndexedDB `files` store
 //! (an imported banner). The browser decodes it off the main thread and

@@ -1,6 +1,6 @@
 //! What the next letter up would have taken of a DDI play: the one quiet
 //! line under its grade on the results (`next-hint-v1`,
-//! `docs/plans/ddi-ruleset.md`, "What the next letter takes"). Many kinds
+//! plan `ddi-ruleset`, "What the next letter takes"). Many kinds
 //! of change are weighed, each at the least number of notes that would
 //! have had to go differently, and the one with the fewest is shown.
 //!

@@ -1,5 +1,5 @@
 //! Our own reports of what went wrong, as the screens say them
-//! (`docs/plans/localization.md`, step 4): why a song could not be
+//! (plan `localization`, step 4): why a song could not be
 //! played ([`LoadFailure`]), why a background video could not
 //! ([`video_text`], of `ddi_platform::video::VideoError`), what went wrong
 //! with a share ([`share_text`], of `ddi_library::share::ShareError`).

@@ -1,4 +1,4 @@
-//! Settings' Explained choosers (round ST5, `docs/plans/ui-levels.md`,
+//! Settings' Explained choosers (round ST5, plan `ui-levels`,
 //! section 25; the proposal's Mock E): a rule or a choice that needs a
 //! sentence opens tiles, one a choice, each a small diagram of what it
 //! means (a drawing of the 2D pass, `super::options_explained_art`) and

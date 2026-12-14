@@ -1,4 +1,4 @@
-//! A play's generated background (`docs/plans/phase-8-gaps.md`, step 5),
+//! A play's generated background (plan `phase-8-gaps`, step 5),
 //! for both shells: which look a song gets under the settings
 //! ([`wanted`]), and the texture it is drawn into each frame it shows,
 //! registered with the backdrop ([`Generated`]). The music's analysis
@@ -7,7 +7,7 @@
 //! the beat alone. The kaleidoscope folds the song's cover (its jacket,
 //! else its banner: [`cover`]) where it has no background; the start
 //! prompt shows the look's first frame, held still ([`Still`],
-//! [`Stills`]). The dusk sky (round SK, `docs/plans/ui-levels.md` section
+//! [`Stills`]). The dusk sky (round SK, plan `ui-levels` section
 //! 39) is one of its looks, the default: drawn at full light and darkened
 //! by the backdrop as a song's picture is
 //! ([`ddi_library::generative::Look::as_picture`]), needing no analysis

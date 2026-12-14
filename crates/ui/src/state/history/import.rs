@@ -1,4 +1,4 @@
-//! Plays imported from an export (`docs/plans/phase-10.md`, step 1): the
+//! Plays imported from an export (plan `phase-10`, step 1): the
 //! JSON lines `Plays::export` writes (`PlayEntry::to_json`, one a line),
 //! read back on either shell, sans IO. The shell hands the file over in
 //! chunks as it reads it ([`PlayImport::push`]); each line is a play,
@@ -61,7 +61,7 @@ pub enum LinePart {
     Timing,
 }
 
-/// What was wrong with a line of an export (`docs/plans/localization.md`,
+/// What was wrong with a line of an export (plan `localization`,
 /// step 4): a value Options words ([`LineProblem::text`], after "line
 /// 3:"). `Display` is English, for the logs and the debug state.
 #[derive(Clone, Debug, PartialEq)]

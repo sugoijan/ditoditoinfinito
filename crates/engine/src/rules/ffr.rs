@@ -1,5 +1,5 @@
 //! FlashFlashRevolution's rules as its R^3 client (rCubed) plays them
-//! (`docs/plans/rulesets.md`, "FFR"; `docs/research/formats-ffr-danoni.md`
+//! (plan `rulesets`, "FFR"; research note `formats-ffr-danoni`
 //! A2). rCubed is AGPL-3.0: its code was read to learn the rules
 //! (`src/Constant.as`, `src/game/GameplayDisplay.as`,
 //! `src/game/GameScoreResult.as`, `src/GlobalVariables.as`, at

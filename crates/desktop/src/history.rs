@@ -1,4 +1,4 @@
-//! The play history on desktop in the data folder (`docs/plans/desktop.md`,
+//! The play history on desktop in the data folder (plan `desktop`,
 //! D10): `plays/` (two files a play, `crate::plays`) in the platform's
 //! data directory, `~/Library/Application Support/DitoDitoInfinito` on
 //! macOS (beside the settings), `%APPDATA%\DitoDitoInfinito` on Windows,
@@ -6,7 +6,7 @@
 //! config folder before (`~/.config/ditoditoinfinito/plays`) are moved
 //! the first time. Plays judged by an older judge are worked out again
 //! ([`Rework`]) as on the web; an export is imported on a thread of its
-//! own ([`Rework::import`], `docs/plans/phase-10.md`).
+//! own ([`Rework::import`], plan `phase-10`).
 
 use std::io::Read as _;
 use std::path::{Path, PathBuf};

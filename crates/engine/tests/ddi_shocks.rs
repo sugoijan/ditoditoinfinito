@@ -1,4 +1,4 @@
-//! A battle's shock under DDI is a mine (`docs/plans/ddi-ruleset.md`,
+//! A battle's shock under DDI is a mine (plan `ddi-ruleset`,
 //! "Mines and shocks": one object, two looks; round 3): stepped on, it is
 //! judged, counted and scored exactly as a chart's own mine (the tally,
 //! the points, the life by the difficulty, the combo, the grade's floors,

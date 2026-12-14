@@ -1,11 +1,11 @@
-//! Announcers (`docs/plans/announcers.md`, step 1): the lines StepMania
+//! Announcers (plan `announcers`, step 1): the lines StepMania
 //! 5.1 and Etterna speak, 3.9's that packs still carry, our own, and the
 //! announcers found in an import's files. The layout is StepMania's,
 //! `Announcers/<Name>/<line folder>/`, the sounds directly in the line
 //! folder, names matched without regard to case
-//! (`docs/research/announcers.md`). The announcer studio's drafts are
+//! (research note `announcers`). The announcer studio's drafts are
 //! [`draft`], tidied as [`tidy`] says, with [`examples`] of each line
-//! (`docs/plans/announcer-studio.md`).
+//! (plan `announcer-studio`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -118,9 +118,9 @@ impl Comment {
 
 /// A multiplayer battle's event, as its line names it (ours: the
 /// `battle …` lines, `docs/announcer-lines.md`, "In battle"; the events of
-/// `docs/plans/multiplayer.md`, "Announcer events implied by the
+/// plan `multiplayer`, "Announcer events implied by the
 /// mechanism", that the prototype's stages produce,
-/// `docs/plans/multiplayer-prototype-progress.md`, M4). Each says one
+/// plan `multiplayer-prototype-progress`, M4). Each says one
 /// meaning to the local player; when it fires, its precedence and what
 /// shows where a pack lacks it are `ddi_session::announcer::battle`'s.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -301,7 +301,7 @@ pub enum Spoken {
 pub enum Origin {
     StepMania,
     Etterna,
-    /// Ours (`docs/plans/announcers.md`, step 6).
+    /// Ours (plan `announcers`, step 6).
     Ours,
 }
 

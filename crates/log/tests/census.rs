@@ -1,5 +1,5 @@
 //! What the shells' records say, counted (round S6C,
-//! `docs/plans/logging.md`, "Who may say what"): every `ddi_log::` call
+//! plan `logging`, "Who may say what"): every `ddi_log::` call
 //! under `crates/desktop/src` and `crates/web/src` (and the records both
 //! wrote, moved to `crates/shell/src/records.rs`) read as text, and each
 //! value it writes by `%`, `?` or `{}` (a `Display` or `Debug` of
@@ -30,7 +30,7 @@ enum Why {
     /// A device's product name, model or settings (the system and the
     /// architecture the build runs on among them), or what a graphics
     /// or video driver, wgpu or a decoder of ours said
-    /// (`docs/plans/logging.md`, "What a record carries": devices, the
+    /// (plan `logging`, "What a record carries": devices, the
     /// maintainer's decision of 2026-12-08; the graphics' failures as wgpu
     /// and the browser word them; the video decoder's lines).
     Device,

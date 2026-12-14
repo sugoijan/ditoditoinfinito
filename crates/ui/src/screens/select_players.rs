@@ -1,5 +1,5 @@
 //! A room's players panel on song select's wide layout (round SLB, the
-//! maintainer's decisions of 2026-11-19 and 20; `docs/plans/song-navigation.md`,
+//! maintainer's decisions of 2026-11-19 and 20; plan `song-navigation`,
 //! "In a room"): the room in three parts, the song's side where solo has
 //! it, the list, and the players at the screen's right as a panel of the
 //! frame.

@@ -1,4 +1,4 @@
-//! A play's story in the log (round LP, `docs/plans/logging.md`, "A
+//! A play's story in the log (round LP, plan `logging`, "A
 //! play's records"): its load part by part, the parts it gave up, and
 //! what the shell saw of it once it was over, the same records from both
 //! shells through the same calls. A handful of records a play, never one

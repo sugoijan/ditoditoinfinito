@@ -1,4 +1,4 @@
-// A material's fragment stage (`docs/plans/noteskin-scene.md`): appended
+// A material's fragment stage (plan `noteskin-scene`): appended
 // to `textured.wgsl`, then the prelude, then the skin's `paint`. What it
 // paints is sRGB-encoded with straight alpha; the part's alpha masks it,
 // the quad's color tints it, and StepMania's alpha test still applies, so

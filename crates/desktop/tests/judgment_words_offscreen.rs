@@ -1,5 +1,5 @@
 //! DDI's judgment words in the player's language (round 4,
-//! `docs/plans/ddi-ruleset.md`): the play's HUD draws a Japanese word in
+//! plan `ddi-ruleset`): the play's HUD draws a Japanese word in
 //! the language's bold face (embedded on desktop) where the HUD's Latin
 //! face has no glyph, in the tier's color, and what that costs a frame
 //! against English. Read back from the GPU; skipped without an adapter.

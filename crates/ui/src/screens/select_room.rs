@@ -1,5 +1,5 @@
 //! Song select as the multiplayer room's main view (M7b, the maintainer's
-//! match flow; `docs/plans/multiplayer-prototype-progress.md`).
+//! match flow; plan `multiplayer-prototype-progress`).
 //!
 //! - **An online room (room model revision 17, round RL1)**: two tabs over
 //!   the list, **Room songs** (the room's own song list, the same for
@@ -79,7 +79,7 @@ const MORE_REMOVE: &str = "room-remove-song";
 const MORE_RETRY_UPLOAD: &str = "room-retry-upload";
 const MORE_ADD_PACK: &str = "room-add-pack";
 const MORE_FOLD: &str = "room-fold-players";
-/// Desktop's Find songs to add (`docs/plans/source-plugins.md`, stage 3):
+/// Desktop's Find songs to add (plan `source-plugins`, stage 3):
 /// song sources' songs added to the room's list without importing them.
 #[cfg(not(target_arch = "wasm32"))]
 const MORE_FIND: &str = "room-find-songs";

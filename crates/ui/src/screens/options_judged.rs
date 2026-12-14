@@ -1,4 +1,4 @@
-//! Holds' and Fail's tiles (round PN, `docs/plans/ui-levels.md`, section
+//! Holds' and Fail's tiles (round PN, plan `ui-levels`, section
 //! 43): each a real play the game stages and judges under the StepMania
 //! ruleset the player has (ITG where they play DDI, which has neither
 //! row), with the tile's choice, two stills of it side by side

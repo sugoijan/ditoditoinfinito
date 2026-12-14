@@ -8,7 +8,7 @@
 //! devices not calibrated yet, an interruption. Start is offered at once;
 //! what the play needs loads behind it, and a Start that comes first
 //! shows the loading screen until it is all there
-//! ([`GameCanvas::try_begin`], `docs/plans/start-prompt.md`). Its
+//! ([`GameCanvas::try_begin`], plan `start-prompt`). Its
 //! choices come back inside the key, click, tap or pad press that made them
 //! ([`PromptShell::choose`]): the audio context is made and resumed there,
 //! and a linked folder asked for there, with no `await` before.
@@ -246,7 +246,7 @@ pub(crate) enum Msg {
     /// its size in the stage's px.
     StageContentLoaded(SpriteSource, Option<(web_sys::ImageBitmap, (f32, f32))>),
     /// The song's scripted backgrounds and foregrounds, loaded (`None`:
-    /// they failed; `docs/plans/scripted-backgrounds.md`).
+    /// they failed; plan `scripted-backgrounds`).
     ScriptsLoaded(Option<Box<crate::scripts::Loaded>>),
     /// A background movie's file, for the game loop to play; whether it
     /// is the song's first movie (probed for the background frame).
@@ -669,7 +669,7 @@ enum Stage {
     Idle,
     Decoding,
     /// Decoded, the devices settled, waiting for what the play still
-    /// needs (the loading screen, `docs/plans/start-prompt.md`).
+    /// needs (the loading screen, plan `start-prompt`).
     Waiting {
         audio: WebAudio,
         buffer: AudioBuffer,
@@ -861,7 +861,7 @@ impl Component for GameCanvas {
         // prompt counts down to Start, which then only starts the sound on
         // it. Not where Start must make the context (a direct address, a
         // replay, a playtest, calibration): an automatic Start is no
-        // gesture (`docs/plans/start-prompt.md`).
+        // gesture (plan `start-prompt`).
         if ctx.props().watch.is_some() {
             // A stage watched with the audience starts at once, no card:
             // on the context handed over, else on one made now where the
@@ -1678,7 +1678,7 @@ impl GameCanvas {
                 }
             }
             // The same play again at once on its sound and music, nothing
-            // kept, the backdrop as it was (`docs/PLAN.md` decision 79).
+            // kept, the backdrop as it was (main plan decision 79).
             Msg::Session(SessionEvent::Restart) => {
                 if let Some(sc) = self.scene.as_mut() {
                     sc.restarted = true;
@@ -1776,7 +1776,7 @@ impl GameCanvas {
                 // Retry from the results, in its press: the context it
                 // kept for the play again, the music decoded on it ahead
                 // and the prompt counting down to Start, as from song
-                // select (`docs/plans/start-prompt.md`).
+                // select (plan `start-prompt`).
                 if let SongSource::Song { id, chart } = &ctx.props().source
                     && !ctx.props().edit
                     && let Some(audio) = crate::web::audio::take_for_play(id, *chart)
@@ -2975,7 +2975,7 @@ impl GameCanvas {
     }
 
     /// The prompt's quiet suggestion to calibrate (`PromptInfo::timing`,
-    /// `docs/plans/quiet-calibration.md`): none where the play's purpose
+    /// plan `quiet-calibration`): none where the play's purpose
     /// has none (`Purpose::shows_timing_hint`: a test, a replay, a scene,
     /// a stage, an autoplay); else what the kept plays on the devices say
     /// (`timing_verdict`) and whether both are calibrated, in a line.
@@ -4637,7 +4637,7 @@ fn stage_shocks(props: &Props) -> Option<bool> {
 
 /// `window.__DDI_SKIN_DELAY_MS`: a play's noteskin takes this much longer
 /// to ready, a testing aid for the start prompt's loading in the
-/// background (`docs/plans/start-prompt.md`; desktop's
+/// background (plan `start-prompt`; desktop's
 /// `DDI_SKIN_DELAY_MS`).
 fn test_skin_delay() -> Option<u32> {
     crate::web::testing_number("__DDI_SKIN_DELAY_MS")

@@ -1,4 +1,4 @@
-//! Text runs cached in atlas pages (`docs/plans/ui-core.md`, P4).
+//! Text runs cached in atlas pages (plan `ui-core`, P4).
 //!
 //! A run (a string in a [`TextStyle`] at a scale) is drawn once, white,
 //! into a staging page by whatever draws text on the platform (a

@@ -1,5 +1,5 @@
 //! A room's host on its screens
-//! (`docs/plans/multiplayer-prototype-progress.md`, "A room's host"),
+//! (plan `multiplayer-prototype-progress`, "A room's host"),
 //! drawn offscreen on this machine's GPU in the game's theme, over the
 //! room model's fake room (`common::online`: no network, no sign-in).
 //! Without a GPU adapter (CI) only the pictures are skipped: the pop-ups

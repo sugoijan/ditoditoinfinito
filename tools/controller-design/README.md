@@ -1,7 +1,7 @@
 # Controller button material study
 
 Original hardware-inspired geometry, 2026-10-27. This is an exploratory visual
-study for [controller hints](../../docs/plans/controller-hints.md). The selected
+study for controller hints (plan `controller-hints`). The selected
 shared-satin bodies now supply the runtime atlas. It uses the keyboard study's monitor lighting and camera
 angle to bring controller buttons into the same visual environment.
 

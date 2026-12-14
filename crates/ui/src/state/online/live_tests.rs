@@ -1,5 +1,5 @@
 //! An online room's live play from the client's side
-//! (`docs/plans/multiplayer-online-play.md`), over the fake room
+//! (plan `multiplayer-online-play`), over the fake room
 //! (`ddi_room::fake`): the live link on only where the room's policy
 //! plays live, the room's clock, the battle plan offered by the picker and
 //! compared by everyone, readiness to play live said before Loaded.

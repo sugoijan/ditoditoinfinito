@@ -247,7 +247,7 @@ pub enum TicketProblem {
 /// How long a reconnect waits before each try.
 ///
 /// PROVISIONAL (`RECONNECT_BACKOFF_V0`): no grace interval is agreed
-/// (`docs/plans/multiplayer-ui.md`, "Connection-loss and return study");
+/// (plan `multiplayer-ui`, "Connection-loss and return study");
 /// the client keeps trying while the room shows the person Reconnecting,
 /// then Disconnected after the server's own grace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

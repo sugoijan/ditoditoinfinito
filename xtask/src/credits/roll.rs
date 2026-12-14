@@ -1,4 +1,4 @@
-//! The roll's lines (`docs/plans/credits.md`, stage 1, round CR1,
+//! The roll's lines (plan `credits`, stage 1, round CR1,
 //! 2026-12-12): who and what the Credits screen's roll names, made here
 //! from the records so that the screen invents nothing. Reads
 //! `credits/people.toml` (the people, and the spellings that are one
@@ -51,7 +51,7 @@ struct Person {
     roles: Vec<String>,
 }
 
-/// The roles a person may be given (`docs/plans/credits.md`, 4.5).
+/// The roles a person may be given (plan `credits`, 4.5).
 const ROLES: [&str; 7] = [
     "music",
     "voice",
@@ -88,7 +88,7 @@ struct Tool {
 }
 
 /// Whether an entry of `THIRD_PARTY.toml` of this kind has a tier
-/// (`docs/plans/credits.md`, 4.1): every kind it may have is a project or
+/// (plan `credits`, 4.1): every kind it may have is a project or
 /// a collection the game takes from, tier (c), "Built with"; none other is
 /// known.
 pub(super) fn has_tier(kind: &str) -> bool {

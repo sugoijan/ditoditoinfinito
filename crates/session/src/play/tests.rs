@@ -1,5 +1,5 @@
 //! The session on a fake audio backend whose clock the test drives and a
-//! fake shell whose edges it scripts (`docs/plans/desktop.md`, section 6):
+//! fake shell whose edges it scripts (plan `desktop`, section 6):
 //! autoplay of a bundled song all top tier at several frame rates and
 //! through a test pad, calibration converging on a simulated late player,
 //! the quit and restart gestures, an interruption, the facts a play keeps.

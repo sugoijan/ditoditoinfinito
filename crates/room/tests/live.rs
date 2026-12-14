@@ -1,5 +1,5 @@
 //! Live play through the fake room (`ddi_room::live`,
-//! `docs/plans/multiplayer-online-play.md`): competitors' plays streamed
+//! plan `multiplayer-online-play`): competitors' plays streamed
 //! with jitter, loss and a reconnect, every recipient's fields ending equal
 //! to what was sent; one attack trace through the ledger on one device and
 //! through the room, with reports in different orders and some late; the

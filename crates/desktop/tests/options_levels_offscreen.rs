@@ -1,4 +1,4 @@
-//! Options at Basic and at Advanced (`docs/plans/ui-levels.md`, stage 1),
+//! Options at Basic and at Advanced (plan `ui-levels`, stage 1),
 //! the real screen on the player's settings drawn offscreen on this
 //! machine's GPU as the desktop window draws it, in English and Japanese
 //! (a phone's layout is the web's): Basic (Show advanced options Off)

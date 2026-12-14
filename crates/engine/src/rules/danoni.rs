@@ -3,7 +3,7 @@
 //! score and ranks.
 //!
 //! References are to danoniplus `js/lib/*.js` (v51.2.2, `develop` @
-//! `80c3c47`); `docs/research/formats-ffr-danoni.md` B3–B5 and B8 sum
+//! `80c3c47`); research note `formats-ffr-danoni` B3–B5 and B8 sum
 //! them up.
 //!
 //! danoniplus counts in 60 fps frames: a press at continuous time `t`

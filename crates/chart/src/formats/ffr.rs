@@ -1,5 +1,5 @@
-//! FlashFlashRevolution charts (`docs/research/formats-ffr-danoni.md`,
-//! part A; `docs/plans/phase-10.md`, step 2): a level's `beatBox`, the
+//! FlashFlashRevolution charts (research note `formats-ffr-danoni`,
+//! part A; plan `phase-10`, step 2): a level's `beatBox`, the
 //! ActionScript array a level SWF assigns to `_root.beatBox`, one entry a
 //! note: `[frame, direction, color]`, or `[frame, direction, color, ms]`.
 //!

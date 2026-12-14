@@ -1,4 +1,4 @@
-//! Menu navigation (`docs/plans/ui-core.md`, P3): semantic actions, held
+//! Menu navigation (plan `ui-core`, P3): semantic actions, held
 //! directions repeated by us, focus moved by explicit neighbours or by
 //! where things are.
 //!

@@ -1,5 +1,5 @@
 //! Every size and count of version 1. The app enforces them whatever the
-//! plugin (`docs/plans/source-plugins.md`, "What the game still does,
+//! plugin (plan `source-plugins`, "What the game still does,
 //! whatever the plugin"); a plugin past one is misbehaving, and the host
 //! stops it.
 

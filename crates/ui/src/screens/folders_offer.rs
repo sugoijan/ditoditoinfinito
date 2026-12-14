@@ -1,6 +1,6 @@
 //! The first start's offer on desktop: song folders of other dance games
 //! found on this computer (StepMania 5, ITGmania, OutFox), read where they
-//! are if the player says so (`docs/plans/desktop.md`, D7). "Add them" or
+//! are if the player says so (plan `desktop`, D7). "Add them" or
 //! "No thanks"; either way the answer is kept by the shell and the dialog
 //! never comes back.
 

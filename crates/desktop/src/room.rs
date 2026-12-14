@@ -1,5 +1,5 @@
 //! The multiplayer prototype on desktop
-//! (`docs/plans/multiplayer-prototype-progress.md`, M2; behind no switch
+//! (plan `multiplayer-prototype-progress`, M2; behind no switch
 //! since 2026-11-14): the multiplayer home, the practice room over it and song select choosing a stage's
 //! song over the room, all on the UI's stack. The room lives here for the
 //! run, so leaving it and coming back finds it as it was; Leave room
@@ -609,7 +609,7 @@ fn online_shell(
     })
 }
 
-/// A room watched with its audience (`docs/plans/multiplayer-audience.md`):
+/// A room watched with its audience (plan `multiplayer-audience`):
 /// its page between stages, its stages' songs read from the room's share.
 pub fn audience_screen(
     env: &Env,
@@ -908,7 +908,7 @@ fn select(
     let place = Rc::new(RefCell::new(MenuPlace::load_room()));
     // An online room's: its My songs fed again as the library and the
     // songs fetched in this run change (`crate::sources::rooms`, stage 3
-    // of `docs/plans/source-plugins.md`), and those it lists kept for it.
+    // of plan `source-plugins`), and those it lists kept for it.
     let online = room.borrow().is_online();
     let feed = ddi_ui::screens::select::SharedFeed::default();
     let data = if online {
