@@ -1,0 +1,35 @@
+{
+  "id": "show-drawn",
+  "title": "Show me: first place shared",
+  "place": "stage",
+  "from": 0,
+  "to": 38,
+  "about": "A stage that ends with first place shared, on the match's last stage: the stage drawn and the match drawn.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "battle",
+      "at": 33.0,
+      "event": "match_drawn"
+    },
+    {
+      "what": "battle",
+      "at": 33.0,
+      "event": "stage_drawn"
+    }
+  ],
+  "assumes": []
+}

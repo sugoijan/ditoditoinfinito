@@ -7,3 +7,4 @@
 /.local/skincraft/
 # FFmpeg's configure leaves this behind when run from the root
 /ffbuild/
+__pycache__/

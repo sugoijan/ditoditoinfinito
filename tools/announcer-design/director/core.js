@@ -22,6 +22,8 @@ export async function load(bytes) {
     run: (input) => call("study_run", input).value,
     runText: (input) => call("study_run", input).text,
     scan: (input) => call("study_scan", input).value,
+    // Every line's sheet, the rules in sentences, the open choices.
+    sheets: (input) => call("study_sheets", input).value,
     pack: (input) => call("study_pack", input).value,
     // The game's own voiced length of a decoded sound (voice-tail-v0).
     voiced(channels, rate) {

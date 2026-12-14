@@ -1,0 +1,680 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 1.0,
+      "kind": "final_stage",
+      "source": 0
+    },
+    {
+      "at": 20.0,
+      "kind": "stage_won",
+      "source": 2
+    },
+    {
+      "at": 40.0,
+      "kind": "cleared",
+      "source": 3
+    },
+    {
+      "at": 43.0,
+      "kind": "match_won",
+      "source": 4
+    },
+    {
+      "at": 43.0,
+      "kind": "song_finished",
+      "source": 5
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 20.0,
+      "region": "play",
+      "phase": "decided"
+    },
+    {
+      "at": 40.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 43.0,
+      "region": "play",
+      "phase": "decided"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 1.0,
+        "line": "battle final stage",
+        "take": 0,
+        "file": "Clank/en/battle final stage/final-stage.mp3",
+        "voiced_end": 2.19,
+        "sound_end": 2.8289999999999997
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 20.0,
+        "line": "battle stage won",
+        "take": 0,
+        "file": "Clank/en/battle stage won/stage-won.mp3",
+        "voiced_end": 21.06,
+        "sound_end": 21.776
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 40.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 41.18,
+        "sound_end": 41.881
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 3,
+        "at": 43.0,
+        "line": "battle match won",
+        "take": 0,
+        "file": "Clank/en/battle match won/champion.mp3",
+        "voiced_end": 43.79,
+        "sound_end": 44.463
+      },
+      {
+        "do": "start",
+        "sound": 4,
+        "entry": 4,
+        "at": 43.79,
+        "line": "battle song finished",
+        "take": 0,
+        "file": "Clank/en/battle song finished/and-the-song-is-done.mp3",
+        "voiced_end": 45.06,
+        "sound_end": 45.801
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 1.0,
+        "kind": "final_stage",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle final stage",
+        "until": 2.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.0,
+            "take": 0,
+            "voiced_end": 2.19,
+            "sound_end": 2.8289999999999997,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.00 (take 1): its voice to 2.19, its sound to 2.83."
+        ],
+        "state": {
+          "at": 1.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 20.0,
+        "kind": "stage_won",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "battle stage won",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.06,
+            "sound_end": 21.776,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.06, its sound to 21.78."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 40.0,
+        "kind": "cleared",
+        "moment": 2,
+        "source": 3,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 40.0,
+            "take": 0,
+            "voiced_end": 41.18,
+            "sound_end": 41.881,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 40.00 (take 1): its voice to 41.18, its sound to 41.88."
+        ],
+        "state": {
+          "at": 40.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 43.0,
+        "kind": "match_won",
+        "moment": 3,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "battle match won",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 43.0,
+            "take": 0,
+            "voiced_end": 43.79,
+            "sound_end": 44.463,
+            "sound": 3
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 43.00 (take 1): its voice to 43.79, its sound to 44.46."
+        ],
+        "state": {
+          "at": 43.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 43.0,
+        "kind": "song_finished",
+        "moment": 4,
+        "source": 5,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "battle song finished",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 43.0,
+            "behind": 3,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 43.79,
+            "take": 0,
+            "voiced_end": 45.06,
+            "sound_end": 45.801,
+            "sound": 4
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "At 43.00, #3 match_won (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 43.79 (take 1): its voice to 45.06, its sound to 45.80."
+        ],
+        "state": {
+          "at": 43.0,
+          "speaking": {
+            "entry": 3,
+            "kind": "match_won",
+            "line": "battle match won",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 43.0,
+            "voiced_end": 43.79,
+            "sound_end": 44.463
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 1.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "final_stage",
+          "line": "battle final stage",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.19,
+          "sound_end": 2.8289999999999997
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.19,
+        "speaking": {
+          "entry": 0,
+          "kind": "final_stage",
+          "line": "battle final stage",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.19,
+          "sound_end": 2.8289999999999997
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.8289999999999997,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "stage_won",
+          "line": "battle stage won",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.06,
+          "sound_end": 21.776
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.06,
+        "speaking": {
+          "entry": 1,
+          "kind": "stage_won",
+          "line": "battle stage won",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.06,
+          "sound_end": 21.776
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.776,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 40.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 40.0,
+          "voiced_end": 41.18,
+          "sound_end": 41.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.18,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 40.0,
+          "voiced_end": 41.18,
+          "sound_end": 41.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.881,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 43.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "match_won",
+          "line": "battle match won",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 43.0,
+          "voiced_end": 43.79,
+          "sound_end": 44.463
+        },
+        "waiting": [
+          {
+            "entry": 4,
+            "kind": "song_finished",
+            "class": "outcome",
+            "until": null
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 43.79,
+        "speaking": {
+          "entry": 4,
+          "kind": "song_finished",
+          "line": "battle song finished",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 43.79,
+          "voiced_end": 45.06,
+          "sound_end": 45.801
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 45.06,
+        "speaking": {
+          "entry": 4,
+          "kind": "song_finished",
+          "line": "battle song finished",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 43.79,
+          "voiced_end": 45.06,
+          "sound_end": 45.801
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 45.801,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

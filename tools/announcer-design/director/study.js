@@ -6,6 +6,10 @@ import { renderGraph, renderMachine, powers, CLASSES } from "./graph.js";
 const ROOT = "../../../";
 const WASM = ROOT + "target/wasm32-unknown-unknown/release/ddi_director_study.wasm";
 const BUILTIN = ROOT + "target/announcer-director/builtin.json";
+// A provisional take's file, before its path under the provisional base.
+const PROVISIONAL = "provisional:";
+// A provisional line not made yet: lengths assumed, as the scenarios'.
+const ASSUMED = { length: 1.6, voiced: 1.0 };
 const FAMILY_ORDER = ["combo_broken", "life_lost", "remarks", "attack_incoming", "retort"];
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +36,11 @@ const S = {
   graphPlay: null,
   branch: null,
   audio: null,
+  said: {}, // a built-in sound's path to what it says
+  provisional: null, // the English voice's provisional lines (round AV3)
+  sheetId: null, // the sheet shown on the Lines tab
+  sheetCache: null,
+  everything: false, // the Rules tab's "Everything" open
 };
 window.__study = S;
 
@@ -64,12 +73,19 @@ async function loadBuiltin() {
   if (!res.ok) throw new Error(`${BUILTIN}: ${res.status}`);
   const b = await res.json();
   const scan = b.scan.packs[0];
-  const url = (f) => ROOT + "assets/announcers/" + f.split("/").map(encodeURIComponent).join("/");
+  S.said = b.said || {};
+  S.provisional = b.provisional || null;
+  const enc = (f) => f.split("/").map(encodeURIComponent).join("/");
+  const provBase = ROOT + (S.provisional?.base || "").replace(/^\//, "");
+  const url = (f) => (f.startsWith(PROVISIONAL) ? provBase + enc(f.slice(PROVISIONAL.length)) : ROOT + "assets/announcers/" + enc(f));
   for (const lang of Object.keys(scan.resolved)) {
+    // The English voice's provisional lines (never bundled) stand in for
+    // the draft's new moments, where the English voice speaks.
+    const withProvisional = lang === "en" || lang === "mixed";
     addPack({
       id: `builtin-${lang}`,
-      title: `Built-in (${scan.name}), ${lang === "mixed" ? "languages mixed" : lang}`,
-      scan, lang, lengths: b.lengths, url,
+      title: `Built-in (${scan.name}), ${lang === "mixed" ? "languages mixed" : lang}${withProvisional && S.provisional ? ", with the provisional English lines for the new moments" : ""}`,
+      scan, lang, lengths: b.lengths, url, provisional: withProvisional,
     });
   }
   addPack({
@@ -88,6 +104,20 @@ function addPack(p) {
   });
   p.director = made.pack;
   p.assumed = made.assumed;
+  if (p.provisional && S.provisional) {
+    for (const l of S.provisional.lines) {
+      if (p.director.lines.some((x) => x.id === l.line)) continue;
+      p.director.lines.push({
+        id: l.line,
+        takes: l.takes.map((t) => ({
+          ...(t.file ? { file: PROVISIONAL + t.file } : {}),
+          // Not made yet: its length assumed, and said so.
+          length: t.length ?? ASSUMED.length,
+          voiced: t.voiced ?? ASSUMED.voiced,
+        })),
+      });
+    }
+  }
   const old = S.packs.findIndex((x) => x.id === p.id);
   if (old >= 0) S.packs[old] = p;
   else S.packs.push(p);
@@ -97,6 +127,19 @@ function addPack(p) {
 
 function pack() {
   return S.packs.find((p) => p.id === S.packId) || S.packs[0];
+}
+
+// What a take of a line says, where known: a built-in sound's words
+// (its voice's PROVENANCE.toml), or a provisional line's text.
+function takeInfo(p, lineId, i) {
+  const take = p.director.lines.find((l) => l.id === lineId)?.takes[i];
+  if (!take) return null;
+  const prov = p.provisional && S.provisional?.lines.find((l) => l.line === lineId);
+  if (prov) {
+    const t = prov.takes[i];
+    return { take, text: t?.text, provisional: true, made: !!t?.file };
+  }
+  return { take, text: take.file ? S.said[take.file] : null, provisional: false, made: !!take.file };
 }
 
 function fillPackSelect() {
@@ -504,8 +547,9 @@ function entryCard() {
   const said = e.steps.find((s) => s.step === "said");
   const p = pack();
   const take = said && e.line ? p.director.lines.find((l) => l.id === e.line)?.takes[said.take] : null;
+  const info = said && e.line ? takeInfo(p, e.line, said.take) : null;
   return `<div class="card"><h3>Why: #${e.id} <span class="class-${e.class}">${esc(e.kind)}</span> <span class="fate-${e.fate}">${e.fate.replace(/_/g, " ")}</span></h3>
-  <div class="small">${e.class || ""} · ${e.sense?.replace("_", " ") || ""} · line ${esc(e.line || "none")}${e.until != null ? ` · worth saying until ${fmt(e.until)}` : ""}${take?.file ? ` · take ${said.take + 1}: <code>${esc(take.file)}</code>` : ""}</div>
+  <div class="small">${e.class || ""} · ${e.sense?.replace("_", " ") || ""} · line ${esc(e.line || "none")}${e.until != null ? ` · worth saying until ${fmt(e.until)}` : ""}${take?.file ? ` · take ${said.take + 1}: <code>${esc(take.file.replace(PROVISIONAL, ""))}</code>` : ""}${info?.text ? ` · "${esc(info.text)}"` : ""}${info?.provisional ? ` <span class="tag draft">provisional${info.made ? "" : ", not made yet"}</span>` : ""}</div>
   <ol class="words">${e.words.map((w) => `<li>${esc(w)}</li>`).join("")}</ol>
   <div class="small muted">Decided with: ${e.state.speaking ? `#${e.state.speaking.entry} ${esc(e.state.speaking.line)} speaking` : "the voice free"}; ${e.state.waiting.length} waiting; ${e.state.cooldowns.length} cooldowns.</div></div>`;
 }
@@ -611,6 +655,44 @@ function ruleRow(path, label, kind, opts = {}) {
     <span class="rec">recommended: ${esc(show(d))}</span>${changed ? ` <span class="tag changed">changed</span> <button type="button" data-reset>Reset</button>` : ""}</div>`;
 }
 
+// What differs from the draft's recommendations, each with its reset:
+// kept in view outside "Everything".
+function changedList(r, d) {
+  const paths = diffPaths(r, d);
+  if (!paths.length) return `<p class="small muted">Every rule is at the draft's recommendation.</p>`;
+  const name = (path) => (path[0] === "kinds" ? `kind ${get(r, ["kinds", path[1], "id"])}: ${path.slice(2).join(" ")}` : path.join(" ").replace(/_/g, " "));
+  const show = (v) => (v === undefined ? "none" : JSON.stringify(v));
+  return `<div class="card changedlist"><b>${paths.length} changed from the recommendations</b><ul>${paths.map((path) => `<li><span class="tag changed">changed</span> ${esc(name(path))}: ${esc(show(get(r, path)))} (recommended ${esc(show(get(d, path)))}) <button type="button" data-resetpath="${esc(JSON.stringify(path))}">Reset</button></li>`).join("")}</ul></div>`;
+}
+
+function choiceCard(c, r, d) {
+  const v = get(r, c.path);
+  const isB = JSON.stringify(v) === JSON.stringify(c.value);
+  const isA = JSON.stringify(v) === JSON.stringify(get(d, c.path));
+  const name = `choice-${c.id}-${S.editing}`;
+  return `<div class="card choice${isA ? "" : " changed"}"><h4><span class="tag">${esc(c.id)}</span> ${esc(c.question)}</h4>
+    <label><input type="radio" name="${name}" value="a" data-choice="${esc(c.id)}"${isA ? " checked" : ""}> A: ${esc(c.a)}</label>
+    <label><input type="radio" name="${name}" value="b" data-choice="${esc(c.id)}"${isB ? " checked" : ""}> B: ${esc(c.b)}</label>
+    ${!isA && !isB ? `<div class="small"><span class="tag changed">changed</span> set to neither answer under Everything: ${esc(JSON.stringify(v))}</div>` : !isA ? '<div class="small"><span class="tag changed">changed</span> from the recommendation</div>' : ""}
+    <div><button type="button" data-showchoice="${esc(c.id)}">Show me: A against B</button> <span class="small muted">${esc(c.watch)}</span></div></div>`;
+}
+
+// A choice shown: its scenario, the rules as they are with this answer
+// at A (recommended) and at B (changed), side by side.
+function showChoice(c) {
+  const a = clone(S.rules[0]);
+  set(a, c.path, clone(get(S.defaults.rules, c.path)));
+  const b = clone(a);
+  set(b, c.path, clone(c.value));
+  S.rules = [a, b];
+  S.rulesBTouched = true;
+  S.compare = true;
+  $("compare").checked = true;
+  chooseScenario(c.show);
+  $("timelines").scrollIntoView({ block: "start" });
+}
+S.showChoice = (id) => showChoice(sheetsFor(S.rules[0]).choices.find((x) => x.id === id));
+
 function renderRules() {
   const host = $("rules");
   const r = S.rules[S.editing];
@@ -624,6 +706,14 @@ function renderRules() {
   host.innerHTML = `
   <div class="rule">${S.compare ? `Editing <label><input type="radio" name="editing" value="0"${S.editing === 0 ? " checked" : ""}> rules A</label> <label><input type="radio" name="editing" value="1"${S.editing === 1 ? " checked" : ""}> rules B</label> <button type="button" id="copyab">Copy A to B</button>` : "Editing the rules (tick side by side above for a second set)."}
    <button type="button" id="resetall">Reset all to the draft's recommendations</button> <span class="muted">${changedCount(S.editing)} changed. "That seems good" (2026-12-13) decided none of these; every value here is the draft's recommendation until the maintainer chooses.</span></div>
+  ${changedList(r, d)}
+  <h3>The rules in plain words${S.compare ? ` (rules ${"AB"[S.editing]})` : ""}</h3>
+  <div class="sentences">${sheetsFor(r).sentences.map((pg) => `<div class="card"><h4>${esc(pg.title)}</h4><ul>${pg.sentences.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
+  <p class="small muted">Made by the core from the rules being edited: change one below and these change with it.</p>
+  <h3>The open choices</h3>
+  <p class="small muted">The draft's open questions that change what the director does. None is decided: each is set to the draft's recommendation (A) until the maintainer chooses. Show me opens a scenario where the two answers differ, A and B side by side.</p>
+  <div class="choices">${sheetsFor(r).choices.map((c) => choiceCard(c, r, d)).join("")}</div>
+  <details id="everything"${S.everything ? " open" : ""}><summary>Everything: the table of classes, every number, every kind and place</summary>
   <div class="rules-grid">
   <div><h3>Classes, and what a new moment does to the line speaking <span class="tag">O1</span></h3>
   <table><tr><th>New \\ Speaking</th>${CLASSES.map((c) => `<th class="class-${c}">${c}</th>`).join("")}</tr>
@@ -667,9 +757,30 @@ function renderRules() {
   ${r.kinds.map((k, i) => { const dk = d.kinds.find((x) => x.id === k.id) || {}; const ch = JSON.stringify(k) !== JSON.stringify(dk); return `<tr${ch ? ' class="changed"' : ""}><td>${esc(k.id)} ${k.origin === "draft" ? '<span class="tag draft">draft</span>' : ""}${ch ? ' <span class="tag changed">changed</span>' : ""}</td><td>${k.group}</td><td><select data-kind="${i}" data-field="class">${CLASSES.map((c) => `<option${c === k.class ? " selected" : ""}>${c}</option>`).join("")}</select></td><td><input type="number" data-kind="${i}" data-field="order" value="${k.order}" step="1" min="0" max="255"></td><td>${k.sense.replace("_", " ")}</td><td><input type="number" data-kind="${i}" data-field="worth" value="${k.worth ?? ""}" step="0.1" min="0" placeholder="no limit"></td><td>${esc(k.family || "")}</td><td>${esc(k.line || "")}</td></tr>`; }).join("")}
   </table>
   <h3>What each place tells</h3>
-  <table class="small"><tr><th>Place</th><th>Groups</th><th>Left out</th></tr>${r.places.map((p) => `<tr><td>${p.place}</td><td>${p.groups.join(", ") || "nothing"}</td><td>${(p.without || []).join(", ")}</td></tr>`).join("")}</table>`;
+  <table class="small"><tr><th>Place</th><th>Groups</th><th>Left out</th></tr>${r.places.map((p) => `<tr><td>${p.place}</td><td>${p.groups.join(", ") || "nothing"}</td><td>${(p.without || []).join(", ")}</td></tr>`).join("")}</table>
+  </details>`;
 
   const apply = () => { if (S.editing === 1) S.rulesBTouched = true; rerun(); };
+  $("everything").ontoggle = (ev) => { S.everything = ev.target.open; };
+  for (const b of host.querySelectorAll("[data-resetpath]")) {
+    b.onclick = () => {
+      const path = JSON.parse(b.dataset.resetpath);
+      const v = get(d, path);
+      if (v === undefined) delete get(r, path.slice(0, -1))[path[path.length - 1]];
+      else set(r, path, clone(v));
+      apply();
+    };
+  }
+  for (const el of host.querySelectorAll("[data-choice]")) {
+    el.onchange = () => {
+      const c = sheetsFor(r).choices.find((x) => x.id === el.dataset.choice);
+      set(r, c.path, el.value === "b" ? clone(c.value) : clone(get(d, c.path)));
+      apply();
+    };
+  }
+  for (const b of host.querySelectorAll("[data-showchoice]")) {
+    b.onclick = () => showChoice(sheetsFor(r).choices.find((x) => x.id === b.dataset.showchoice));
+  }
   for (const radio of host.querySelectorAll('input[name="editing"]')) radio.onchange = () => { S.editing = +radio.value; renderRules(); };
   if ($("copyab")) $("copyab").onclick = () => { S.rules[1] = clone(S.rules[0]); S.rulesBTouched = true; rerun(); };
   $("resetall").onclick = () => { S.rules[S.editing] = clone(S.defaults.rules); rerun(); };
@@ -719,30 +830,88 @@ function lineOfPack(id) {
   return fb ? { line: fb, fell: true } : null;
 }
 
+// The sheets, the rules in sentences and the open choices, from the core
+// under the rules given (cached by the rules' text).
+function sheetsFor(rules) {
+  const key = JSON.stringify(rules);
+  if (S.sheetCache?.key !== key) S.sheetCache = { key, data: S.core.sheets({ rules }) };
+  return S.sheetCache.data;
+}
+
+const SHEET_GROUPS = [
+  ["play", "In a play (and a battle stage)"],
+  ["battle", "In a battle stage"],
+  ["results", "On the results"],
+  ["select", "On song select"],
+];
+
+// How the kinds of moment went in the scenario shown, by kind.
+function kindStats(set) {
+  const m = {};
+  for (const e of S.out[set].run.trace) {
+    const k = (m[e.kind] ||= { raised: 0, said: 0, cut: 0, late: 0, dropped: 0, reasons: {} });
+    k.raised++;
+    if (e.fate === "said" || e.fate === "waited_then_said" || e.fate === "said_then_cut") k.said++;
+    if (e.fate === "said_then_cut") k.cut++;
+    if (e.fate === "waited_then_said") k.late++;
+    if (e.fate === "dropped" || e.fate === "told") {
+      k.dropped++;
+      const d = e.steps.find((st) => st.step === "dropped");
+      const why = d ? d.reason.why : "";
+      k.reasons[why] = (k.reasons[why] || 0) + 1;
+    }
+  }
+  return m;
+}
+
+const statText = (st) => st
+  ? `raised ${st.raised}, said ${st.said}, cut ${st.cut}, late ${st.late}, dropped ${st.dropped}${Object.keys(st.reasons).length ? ` (${Object.entries(st.reasons).map(([w, n]) => `${w.replace(/_/g, " ")} ${n}`).join(", ")})` : ""}`
+  : '<span class="muted">not raised</span>';
+
+function isProvisional(line) {
+  return !!S.provisional?.lines.some((l) => l.line === line);
+}
+
 function renderLines() {
   const host = $("lines");
   const sets = S.compare ? [0, 1] : [0];
-  const stats = sets.map((s) => {
-    const m = {};
-    for (const e of S.out[s].run.trace) {
-      const k = (m[e.kind] ||= { raised: 0, said: 0, cut: 0, late: 0, dropped: 0, reasons: {} });
-      k.raised++;
-      if (e.fate === "said" || e.fate === "waited_then_said" || e.fate === "said_then_cut") k.said++;
-      if (e.fate === "said_then_cut") k.cut++;
-      if (e.fate === "waited_then_said") k.late++;
-      if (e.fate === "dropped" || e.fate === "told") {
-        k.dropped++;
-        const d = e.steps.find((st) => st.step === "dropped");
-        const why = d ? d.reason.why : "";
-        k.reasons[why] = (k.reasons[why] || 0) + 1;
-      }
-    }
-    return m;
-  });
+  const stats = sets.map(kindStats);
+  const data = sheetsFor(S.rules[0]);
+  const sheet = data.sheets.find((x) => x.id === S.sheetId) || data.sheets[0];
+  S.sheetId = sheet.id;
+  const p = pack();
+  const list = SHEET_GROUPS.map(([g, title]) => {
+    const items = data.sheets.filter((x) => x.group === g);
+    if (!items.length) return "";
+    return `<h4>${esc(title)}</h4><ul>${items.map((x) => `<li><a href="#" data-sheet="${x.id}"${x.id === sheet.id ? ' aria-current="true"' : ""}>${esc(x.title)}</a>${x.origin === "draft" && !/proposed/i.test(x.title) ? ' <span class="tag draft">proposed</span>' : ""}${x.lines.some(isProvisional) ? ' <span class="tag">provisional texts</span>' : ""}</li>`).join("")}</ul>`;
+  }).join("");
+  // Each of the sheet's lines in the chosen pack: its own takes, its
+  // fallback's, or silence; each take with what it says and a play button.
+  const takes = sheet.lines.map((id) => {
+    const res = lineOfPack(id);
+    if (!res) return `<div><code>${esc(id)}</code>: <span class="missing">silent in this pack</span> (neither the line nor a fallback)</div>`;
+    const l = p.director.lines.find((x) => x.id === res.line);
+    return `<div><code>${esc(id)}</code>${res.fell ? `: the pack lacks it; its fallback <code>${esc(res.line)}</code> is said` : ""}
+      <ul class="takes">${l.takes.map((t, i) => {
+        const info = takeInfo(p, res.line, i) || {};
+        return `<li><button type="button" class="playtake" data-line="${esc(res.line)}" data-take="${i}" title="Play this take">Play</button> ${info.text ? `"${esc(info.text)}"` : `<span class="muted">${esc((t.file || "no sound").split("/").pop())}</span>`} <span class="muted small">${t.voiced.toFixed(2)} s voiced of ${t.length.toFixed(2)}${info.provisional ? info.made ? "" : ", assumed: not made yet" : ""}</span>${info.provisional ? ' <span class="tag draft">provisional</span>' : ""}</li>`;
+      }).join("")}</ul></div>`;
+  }).join("");
   const raisers = {};
   for (const play of S.defaults.plays) for (const b of play.branches) (raisers[b.kind] ||= []).push(`${play.title}: ${b.when}`);
   const r = S.rules[0];
-  host.innerHTML = `<p class="small muted">Can this ever be said, and when: for each kind of moment, what raises it, its class and sense, what it can cut and what can cut it (from the rules${S.compare ? " A" : ""}), its line in the chosen pack and its fallback, and in the scenario shown how often it was raised, said, cut, late (waited) or dropped, and why.</p>
+  host.innerHTML = `<div class="sheets">
+  <nav class="sheetlist" aria-label="Every line">${list}</nav>
+  <article class="sheet">
+    <h3>${esc(sheet.title)} ${sheet.origin === "draft" ? '<span class="tag draft">proposed: not in the game yet</span>' : '<span class="tag today">in the game today</span>'}</h3>
+    <p class="small">${sheet.lines.map((l) => `<code>${esc(l)}</code>`).join(", ")}</p>
+    <dl>${sheet.rows.map((row) => `<dt>${esc(row.label)}</dt><dd>${row.items.length === 1 ? esc(row.items[0]) : `<ul>${row.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`}</dd>`).join("")}
+    <dt>In this pack (${esc(p.title)})</dt><dd>${takes}</dd>
+    <dt>In the scenario shown${S.compare ? " (A, B)" : ""}</dt><dd>${stats.map((m, i) => `${S.compare ? `${"AB"[i]}: ` : ""}${statText(m[sheet.kind])}`).join("<br>")}</dd></dl>
+    <p><button type="button" id="showsheet">Show me</button> <span class="small muted">opens the scenario <i>${esc(S.index.find((x) => x.id === sheet.show)?.title || sheet.show)}</i> with this line's moment selected.</span></p>
+    <p class="small muted">Made by the core from the rules${S.compare ? " A" : ""} and the lines' catalog; what is said of the game today was read from its code (<code>study/src/sheets.rs</code>). Change a rule and the sheet changes.</p>
+  </article></div>
+  <details${S.linesAll ? " open" : ""} id="linesall"><summary>Every kind of moment in this scenario</summary>
   <table class="small"><tr><th>Kind</th><th>Raised by</th><th>Class · sense</th><th>Cuts / waits behind / dropped behind</th><th>Cut by</th><th>Line in this pack</th>${sets.map((s) => `<th>In this scenario${S.compare ? ` (${"AB"[s]})` : ""}</th>`).join("")}</tr>
   ${r.kinds.map((k) => {
     const pw = powers(r, k);
@@ -753,8 +922,72 @@ function renderLines() {
     <td>cuts: ${pw.cuts.join(", ") || "none"}<br>waits behind: ${pw.waits.join(", ") || "none"}<br>dropped behind: ${pw.drops.join(", ") || "none"}${pw.extra.length ? "<br>" + pw.extra.map(esc).join("<br>") : ""}</td>
     <td>${pw.cutBy.join(", ") || "nothing"}</td>
     <td>${!k.line ? '<span class="muted">never said itself</span>' : !res ? `<span class="missing">silent: the pack has neither ${esc(k.line)} nor a fallback</span>` : res.fell ? `falls back to <code>${esc(res.line)}</code>` : `<code>${esc(k.line)}</code>`}</td>
-    ${stats.map((m) => { const s = m[k.id]; return `<td>${s ? `raised ${s.raised}, said ${s.said}, cut ${s.cut}, late ${s.late}, dropped ${s.dropped}${Object.keys(s.reasons).length ? ` (${Object.entries(s.reasons).map(([w, n]) => `${w.replace(/_/g, " ")} ${n}`).join(", ")})` : ""}` : '<span class="muted">not raised</span>'}</td>`; }).join("")}</tr>`;
-  }).join("")}</table>`;
+    ${stats.map((m) => `<td>${statText(m[k.id])}</td>`).join("")}</tr>`;
+  }).join("")}</table></details>`;
+  for (const a of host.querySelectorAll("[data-sheet]")) {
+    a.onclick = (ev) => { ev.preventDefault(); S.sheetId = a.dataset.sheet; renderLines(); };
+  }
+  $("linesall").ontoggle = (ev) => { S.linesAll = ev.target.open; };
+  $("showsheet").onclick = () => showSheet(sheet);
+  for (const b of host.querySelectorAll(".playtake")) b.onclick = () => playTake(b.dataset.line, +b.dataset.take);
+}
+
+// Opens a sheet's scenario with its line's moment selected, and the
+// timeline in view.
+function showSheet(sheet) {
+  chooseScenario(sheet.show);
+  const set = 0;
+  const e = S.out[set].run.trace.find((x) => x.kind === sheet.kind && x.fate !== "noted");
+  if (e) S.select(set, e.id);
+  $("timelines").scrollIntoView({ block: "start" });
+}
+S.showSheet = (id) => showSheet(sheetsFor(S.rules[0]).sheets.find((x) => x.id === id));
+
+// Plays one take of a line in the chosen pack, its context made in the
+// press; a take with no sound is a short tone, its text in the status.
+function playTake(lineId, i) {
+  if (S.audio) stopAudio();
+  const p = pack();
+  const info = takeInfo(p, lineId, i);
+  const ctx = new AudioContext();
+  ctx.resume();
+  const master = ctx.createGain();
+  master.gain.value = +$("volume").value;
+  master.connect(ctx.destination);
+  S.audio = { ctx, master, sources: [] };
+  $("play").textContent = "Stop";
+  const said = `${lineId}${info?.text ? ` "${info.text}"` : ""}`;
+  const file = info?.take.file;
+  const tone = () => {
+    const o = ctx.createOscillator();
+    o.frequency.value = 523.25;
+    const env = ctx.createGain();
+    const t = ctx.currentTime + 0.05;
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.3, t + 0.01);
+    env.gain.linearRampToValueAtTime(0, t + 0.15);
+    o.connect(env).connect(master);
+    o.start(t);
+    o.stop(t + 0.2);
+    $("status").textContent = `${said}: no sound yet (a tone)`;
+    setTimeout(() => { if (S.audio?.ctx === ctx) stopAudio(); }, 400);
+  };
+  if (!file || !p.url) return tone();
+  $("status").textContent = `Decoding ${said}…`;
+  fetch(p.url(file))
+    .then((res) => { if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); })
+    .then((b) => ctx.decodeAudioData(b))
+    .then((buf) => {
+      if (S.audio?.ctx !== ctx) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(master);
+      src.start();
+      src.onended = () => { if (S.audio?.ctx === ctx) stopAudio(); };
+      S.audio.sources.push(src);
+      $("status").textContent = `Playing ${said}`;
+    })
+    .catch(() => { if (S.audio?.ctx === ctx) tone(); });
 }
 
 // ---------------------------------------------------------------- the pack
@@ -1014,7 +1247,9 @@ function play() {
       const { sp, mode } = voiceAt(0, S.cursor);
       const line = sp && mode !== "quiet" ? sp.line : null;
       const c = line ? decoded.find(([x]) => x.entry === sp.entry) : null;
-      $("status").textContent = line ? `Speaking: ${line}${c && !c[1] ? " (no sound: a tone)" : ""}` : "Playing…";
+      const said = line ? out.run.trace[sp.entry]?.steps.find((st) => st.step === "said") : null;
+      const text = said ? takeInfo(p, line, said.take)?.text : null;
+      $("status").textContent = line ? `Speaking: ${line}${text ? ` "${text}"` : ""}${c && !c[1] ? " (no sound: a tone)" : ""}` : "Playing…";
       renderTimelines();
       renderCursor();
       if (S.cursor > S.scenario.to) stopAudio();

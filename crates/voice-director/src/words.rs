@@ -19,16 +19,7 @@ fn class(trace: &[Entry], id: usize) -> &'static str {
 }
 
 fn place(p: Place) -> &'static str {
-    match p {
-        Place::Play => "a play",
-        Place::Stage => "a battle stage",
-        Place::Results => "the results",
-        Place::Select => "song select",
-        Place::Replay => "a replay",
-        Place::Watched => "a watched stage",
-        Place::Calibration => "calibration",
-        Place::Playtest => "a playtest",
-    }
+    p.name()
 }
 
 pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {

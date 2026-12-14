@@ -1,0 +1,63 @@
+{
+  "id": "show-o15",
+  "title": "Show me O15: the evaluation in a stage (proposed)",
+  "place": "stage",
+  "from": 0,
+  "to": 46,
+  "about": "O15 (open, scripted): the hidden evaluation's states change during a battle stage. Recommended: no remark in a stage; else they are said as in a play.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "evaluation",
+      "at": 14.0,
+      "state": "even"
+    },
+    {
+      "what": "evaluation",
+      "at": 26.0,
+      "state": "strong"
+    },
+    {
+      "what": "evaluation",
+      "at": 38.0,
+      "state": "on_fire"
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay remark even",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "gameplay remark strong",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "gameplay remark on fire",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

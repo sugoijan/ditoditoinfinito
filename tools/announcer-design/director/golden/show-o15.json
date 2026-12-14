@@ -1,0 +1,376 @@
+{
+  "assumed": [
+    "gameplay remark even",
+    "gameplay remark strong",
+    "gameplay remark on fire"
+  ],
+  "moments": [
+    {
+      "at": 1.0,
+      "kind": "stage_begin",
+      "source": 0
+    },
+    {
+      "at": 14.0,
+      "kind": "remark_even",
+      "source": 2
+    },
+    {
+      "at": 26.0,
+      "kind": "remark_strong",
+      "source": 3
+    },
+    {
+      "at": 38.0,
+      "kind": "remark_on_fire",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 14.0,
+      "region": "evaluation",
+      "phase": "eval_even"
+    },
+    {
+      "at": 26.0,
+      "region": "evaluation",
+      "phase": "eval_strong"
+    },
+    {
+      "at": 38.0,
+      "region": "evaluation",
+      "phase": "eval_on_fire"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 1.0,
+        "line": "battle stage begin",
+        "take": 0,
+        "file": "Clank/en/battle stage begin/here-comes-the-next-stage.mp3",
+        "voiced_end": 2.65,
+        "sound_end": 3.299
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 1.0,
+        "kind": "stage_begin",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle stage begin",
+        "until": 2.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.0,
+            "take": 0,
+            "voiced_end": 2.65,
+            "sound_end": 3.299,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.00 (take 1): its voice to 2.65, its sound to 3.30."
+        ],
+        "state": {
+          "at": 1.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 14.0,
+        "kind": "remark_even",
+        "moment": 1,
+        "source": 2,
+        "class": "remark",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 14.0,
+            "reason": {
+              "why": "not_here"
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 14.00: not told in a battle stage (O15: the evaluation is off in a stage)."
+        ],
+        "state": {
+          "at": 14.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 26.0,
+        "kind": "remark_strong",
+        "moment": 2,
+        "source": 3,
+        "class": "remark",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 26.0,
+            "reason": {
+              "why": "not_here"
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 26.00: not told in a battle stage (O15: the evaluation is off in a stage)."
+        ],
+        "state": {
+          "at": 26.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 38.0,
+        "kind": "remark_on_fire",
+        "moment": 3,
+        "source": 4,
+        "class": "remark",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 38.0,
+            "reason": {
+              "why": "not_here"
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 38.00: not told in a battle stage (O15: the evaluation is off in a stage)."
+        ],
+        "state": {
+          "at": 38.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 1.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.65,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.299,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 14.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 26.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 38.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

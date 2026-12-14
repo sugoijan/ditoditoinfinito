@@ -1,0 +1,381 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 1.0,
+      "kind": "stage_begin",
+      "source": 0
+    },
+    {
+      "at": 12.0,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 2
+    },
+    {
+      "at": 12.1,
+      "kind": "attack_launched",
+      "source": 3
+    }
+  ],
+  "phases": [
+    {
+      "at": 8.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 1.0,
+        "line": "battle stage begin",
+        "take": 0,
+        "file": "Clank/en/battle stage begin/here-comes-the-next-stage.mp3",
+        "voiced_end": 2.65,
+        "sound_end": 3.299
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 12.0,
+        "line": "gameplay 100 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+        "voiced_end": 13.379999999999999,
+        "sound_end": 14.064
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 1.0,
+        "kind": "stage_begin",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle stage begin",
+        "until": 2.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.0,
+            "take": 0,
+            "voiced_end": 2.65,
+            "sound_end": 3.299,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.00 (take 1): its voice to 2.65, its sound to 3.30."
+        ],
+        "state": {
+          "at": 1.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 12.0,
+        "kind": "milestone",
+        "moment": 1,
+        "source": 2,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 13.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 12.0,
+            "take": 0,
+            "voiced_end": 13.379999999999999,
+            "sound_end": 14.064,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 12.00 (take 1): its voice to 13.38, its sound to 14.06."
+        ],
+        "state": {
+          "at": 12.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 12.1,
+        "kind": "attack_launched",
+        "moment": 2,
+        "source": 3,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle attack launched",
+        "until": 13.1,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 12.1,
+            "reason": {
+              "why": "window_passed",
+              "until": 13.1,
+              "free_at": 13.379999999999999,
+              "behind": 1
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 12.10: the voice was held by #1 milestone until 13.38, past its window, which closed at 13.10."
+        ],
+        "state": {
+          "at": 12.1,
+          "speaking": {
+            "entry": 1,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 12.0,
+            "voiced_end": 13.379999999999999,
+            "sound_end": 14.064
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 1.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.65,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.299,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 12.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 12.0,
+          "voiced_end": 13.379999999999999,
+          "sound_end": 14.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 12.1,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 12.0,
+          "voiced_end": 13.379999999999999,
+          "sound_end": 14.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 13.379999999999999,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 12.0,
+          "voiced_end": 13.379999999999999,
+          "sound_end": 14.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 14.064,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

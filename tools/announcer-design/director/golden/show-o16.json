@@ -1,0 +1,328 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "comment_good",
+      "source": 1
+    },
+    {
+      "at": 20.05,
+      "kind": "combo_broken",
+      "subject": 2,
+      "source": 2
+    },
+    {
+      "at": 20.05,
+      "kind": "mistake",
+      "subject": 2,
+      "source": 2
+    }
+  ],
+  "phases": [
+    {
+      "at": 15.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay comment good",
+        "take": 0,
+        "file": "Clank/en/gameplay comment good/good-keep-going.mp3",
+        "voiced_end": 21.26,
+        "sound_end": 21.933
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "comment_good",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "gameplay comment good",
+        "until": 22.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.26,
+            "sound_end": 21.933,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.26, its sound to 21.93."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 20.05,
+        "kind": "combo_broken",
+        "moment": 1,
+        "source": 2,
+        "class": "event",
+        "sense": "bad_news",
+        "line": "gameplay combo stopped",
+        "until": 20.650000000000002,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "lowered",
+            "from": "urgent",
+            "to": "event"
+          },
+          {
+            "step": "dropped",
+            "at": 20.05,
+            "reason": {
+              "why": "window_passed",
+              "until": 20.650000000000002,
+              "free_at": 21.26,
+              "behind": 0
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "The pack makes this line Event instead of Urgent (O16).",
+          "Dropped at 20.05: the voice was held by #0 comment_good until 21.26, past its window, which closed at 20.65."
+        ],
+        "state": {
+          "at": 20.05,
+          "speaking": {
+            "entry": 0,
+            "kind": "comment_good",
+            "line": "gameplay comment good",
+            "class": "remark",
+            "sense": "neutral",
+            "start": 20.0,
+            "voiced_end": 21.26,
+            "sound_end": 21.933
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "remarks",
+              "until": 30.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 20.05,
+        "kind": "mistake",
+        "moment": 2,
+        "source": 2,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 20.05
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "Noted at 20.05, never said itself: a mistake's marker, which may draw the retort."
+        ],
+        "state": {
+          "at": 20.05,
+          "speaking": {
+            "entry": 0,
+            "kind": "comment_good",
+            "line": "gameplay comment good",
+            "class": "remark",
+            "sense": "neutral",
+            "start": 20.0,
+            "voiced_end": 21.26,
+            "sound_end": 21.933
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "remarks",
+              "until": 30.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "comment_good",
+          "line": "gameplay comment good",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 20.0,
+          "voiced_end": 21.26,
+          "sound_end": 21.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 30.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.05,
+        "speaking": {
+          "entry": 0,
+          "kind": "comment_good",
+          "line": "gameplay comment good",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 20.0,
+          "voiced_end": 21.26,
+          "sound_end": 21.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 30.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.26,
+        "speaking": {
+          "entry": 0,
+          "kind": "comment_good",
+          "line": "gameplay comment good",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 20.0,
+          "voiced_end": 21.26,
+          "sound_end": 21.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 30.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.933,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 30.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

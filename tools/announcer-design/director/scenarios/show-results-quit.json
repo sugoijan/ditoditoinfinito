@@ -1,0 +1,20 @@
+{
+  "id": "show-results-quit",
+  "title": "Show me: the results after a quit",
+  "place": "results",
+  "from": 0,
+  "to": 5,
+  "about": "The results of a quit play: once the grade (QUIT) lands, evaluation quit alone.",
+  "happenings": [
+    {
+      "what": "landed",
+      "at": 0.8
+    },
+    {
+      "what": "results",
+      "at": 0.8,
+      "kind": "quit"
+    }
+  ],
+  "assumes": []
+}

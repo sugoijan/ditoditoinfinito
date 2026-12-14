@@ -1,0 +1,40 @@
+{
+  "id": "show-final-stage",
+  "title": "Show me: the final stage won early, the match won",
+  "place": "stage",
+  "from": 0,
+  "to": 48,
+  "about": "The match's last stage: its opening line, everyone else out (the stage won early), the song played to its end, then at the results song finished and the match won.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "final_stage"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 20.0,
+      "event": "stage_won"
+    },
+    {
+      "what": "play_end",
+      "at": 40.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "battle",
+      "at": 43.0,
+      "event": "match_won"
+    },
+    {
+      "what": "battle",
+      "at": 43.0,
+      "event": "song_finished"
+    }
+  ],
+  "assumes": []
+}

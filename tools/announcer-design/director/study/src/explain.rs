@@ -1,0 +1,455 @@
+//! The rules said in plain sentences, made from the rules themselves, so
+//! a changed rule changes the sentence (round AV3): what the study's
+//! Rules tab opens on. And the draft's open choices that are the
+//! director's, each a question with two answers and a scenario where
+//! they differ.
+
+use crate::sheets::cut_words;
+use ddi_voice_director::{Action, Class, Rules, Tag};
+use serde::Serialize;
+
+/// A short paragraph: a heading and its sentences.
+#[derive(Clone, Debug, Serialize)]
+pub struct Paragraph {
+    pub title: String,
+    pub sentences: Vec<String>,
+}
+
+/// A kind's name in a sentence.
+pub fn kind_name(id: &str) -> String {
+    match id {
+        "milestone" => "a combo milestone".into(),
+        "combo_broken" => "combo stopped".into(),
+        "life_lost" => "life lost".into(),
+        "last_life" => "last life".into(),
+        "danger" => "the danger comment".into(),
+        "oni" => "the lives comment".into(),
+        "comment_hot" => "the full-life comment".into(),
+        "comment_good" => "the plain comment".into(),
+        "remark_rough" | "remark_even" | "remark_strong" | "remark_on_fire" => {
+            "the evaluation's remarks".into()
+        }
+        "spot_clean" | "spot_clean_first" => "spot clean".into(),
+        "full_combo" => "the full combo line".into(),
+        "attack_incoming" => "attack incoming".into(),
+        "life_critical" => "life critical".into(),
+        "step_up" | "step_down" => "a step up or down".into(),
+        "survivors" => "players left".into(),
+        "attack_launched" => "attack launched".into(),
+        "match_begin" | "stage_begin" | "final_stage" => "a stage's opening line".into(),
+        "song_finished" => "song finished".into(),
+        "stage_won" | "stage_not_won" | "stage_drawn" => "a stage's outcome".into(),
+        "match_won" | "match_not_won" | "match_drawn" => "a match's outcome".into(),
+        "first_clear" | "new_record" | "full_combo_result" | "grade" | "cheer" | "quit" => {
+            "the results' lines".into()
+        }
+        "intro" => "song select's intro".into(),
+        k if k.starts_with("comment_") => "song select's comment".into(),
+        "here_we_go" => "here we go".into(),
+        k => k.replace('_', " "),
+    }
+}
+
+fn class_one(c: Class) -> &'static str {
+    match c {
+        Class::Opening => "an opening line",
+        Class::Urgent => "an urgent line",
+        Class::Outcome => "an outcome line",
+        Class::Event => "an event line",
+        Class::Remark => "a remark",
+    }
+}
+
+fn class_many(c: Class) -> &'static str {
+    match c {
+        Class::Opening => "opening lines",
+        Class::Urgent => "urgent lines",
+        Class::Outcome => "outcome lines",
+        Class::Event => "event lines",
+        Class::Remark => "remarks",
+    }
+}
+
+fn list(items: &[String], and: &str) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [a, b] => format!("{a} {and} {b}"),
+        [rest @ .., last] => format!("{}, {and} {last}", rest.join(", ")),
+    }
+}
+
+fn seconds(s: f64) -> String {
+    let t = format!("{s:.2}");
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    format!("{t} s")
+}
+
+fn upper(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
+}
+
+/// The kinds of a class said by a line, by name, in order, once each.
+fn names(rules: &Rules, class: Class) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for k in &rules.kinds {
+        if k.class == class && k.line.is_some() {
+            let n = kind_name(&k.id);
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+    }
+    out
+}
+
+/// How long a class's lines wait, in words: one clause, or one a group
+/// of kinds with the same window.
+fn worth(rules: &Rules, class: Class) -> String {
+    let mut by: Vec<(Option<f64>, Vec<String>)> = Vec::new();
+    for k in rules
+        .kinds
+        .iter()
+        .filter(|k| k.class == class && k.line.is_some())
+    {
+        let n = kind_name(&k.id);
+        match by.iter_mut().find(|(w, _)| *w == k.worth) {
+            Some((_, ns)) => {
+                if !ns.contains(&n) {
+                    ns.push(n)
+                }
+            }
+            None => by.push((k.worth, vec![n])),
+        }
+    }
+    let part = |w: Option<f64>| match w {
+        Some(w) => format!("up to {} after it is raised", seconds(w)),
+        None => "as long as it takes".into(),
+    };
+    let any_limit = by.iter().any(|(w, _)| w.is_some());
+    let body = match by.as_slice() {
+        [(w, _)] => part(*w),
+        _ => by
+            .iter()
+            .map(|(w, ns)| format!("{} {}", list(ns, "and"), part(*w)))
+            .collect::<Vec<_>>()
+            .join("; "),
+    };
+    if any_limit {
+        format!("{body}. Past that, it is dropped")
+    } else {
+        body
+    }
+}
+
+/// The rules as a handful of sentences a class, then the rules that
+/// stand outside the table.
+pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
+    let cut = cut_words(rules);
+    let mut out = vec![example(rules, &cut)];
+    for class in Class::ALL {
+        let ns = names(rules, class);
+        let mut s = Vec::new();
+        let row = rules.table.get(class);
+        let with = |a: Action| -> Vec<Class> {
+            Class::ALL
+                .into_iter()
+                .filter(|c| row.get(*c) == a)
+                .collect()
+        };
+        let many = |cs: &[Class]| -> String {
+            if cs.len() == Class::ALL.len() {
+                return "any line".into();
+            }
+            list(
+                &cs.iter()
+                    .map(|c| class_one(*c).to_string())
+                    .collect::<Vec<_>>(),
+                "or",
+            )
+        };
+        let cuts = with(Action::Cut);
+        let waits = with(Action::Wait);
+        let drops = with(Action::Drop);
+        let one = class_one(class);
+        if !cuts.is_empty() {
+            s.push(format!(
+                "{} cuts {} being said: {cut}.",
+                upper(one),
+                many(&cuts)
+            ));
+        }
+        if !waits.is_empty() {
+            s.push(format!(
+                "Behind {} it waits for that line's voice to end: {}.",
+                many(&waits),
+                worth(rules, class)
+            ));
+        }
+        if !drops.is_empty() {
+            s.push(format!("Behind {} it is not said at all.", many(&drops)));
+        }
+        if rules.higher_order_cuts.contains(&class) {
+            let mut ordered: Vec<_> = rules
+                .kinds
+                .iter()
+                .filter(|k| k.class == class && k.order > 0 && k.line.is_some())
+                .collect();
+            ordered.sort_by_key(|k| std::cmp::Reverse(k.order));
+            let example = match ordered.as_slice() {
+                [a, .., b] => format!(" ({} cuts {})", kind_name(&a.id), kind_name(&b.id)),
+                _ => String::new(),
+            };
+            s.push(format!(
+                "Between two {}, the one of higher order cuts the other{example}.",
+                class_many(class)
+            ));
+        }
+        // Cooldowns of the class's families.
+        let mut fams: Vec<String> = Vec::new();
+        for k in rules.kinds.iter().filter(|k| k.class == class) {
+            if let Some(f) = &k.family
+                && let Some(c) = rules.cooldowns.get(f)
+            {
+                let n = kind_name(&k.id);
+                let sentence = if f == "remarks" {
+                    format!(
+                        "After one of the comments or remarks starts, no other for {}.",
+                        seconds(*c)
+                    )
+                } else {
+                    format!("After {n} starts, not again for {}.", seconds(*c))
+                };
+                if !fams.contains(&sentence) {
+                    fams.push(sentence);
+                }
+            }
+        }
+        s.extend(fams);
+        if s.is_empty() {
+            continue;
+        }
+        out.push(Paragraph {
+            title: format!("{} ({})", upper(class_many(class)), list(&ns, "and")),
+            sentences: s,
+        });
+    }
+    // Outside the table.
+    let mut s = Vec::new();
+    let r = &rules.retort;
+    if r.enabled {
+        s.push(format!(
+            "A mistake while praise is being said, or up to {} after its voice ends, draws the retort, which {} (O4, O5).",
+            seconds(r.window),
+            if r.cuts {
+                format!("cuts the praise: {cut}")
+            } else {
+                "follows the praise's voiced end".into()
+            }
+        ));
+        s.push(format!(
+            "The retort comes at most {} times a play, {} apart, never in a play's first {}{}; where it is said, combo stopped is not.",
+            r.per_play,
+            seconds(r.cooldown),
+            seconds(r.not_before),
+            if r.in_stage { "" } else { ", and never in a battle stage" }
+        ));
+    } else {
+        s.push("There is no retort.".into());
+    }
+    s.push(format!(
+        "A quit or a restart ends whatever is speaking ({} ms fade) and everything waiting.",
+        (rules.stop.fade.max(ddi_voice_director::MIN_FADE) * 1000.0).round()
+    ));
+    s.push(if rules.speak_over_tail {
+        "The next line may start as soon as the last one's voice ends, over its tail (its echo)."
+            .into()
+    } else {
+        "The next line starts only once the last one's sound has ended, tail and all.".into()
+    });
+    s.push(if rules.choices.battle_cuts_milestones {
+        "In a stage, a battle line cuts a combo milestone (O13).".into()
+    } else {
+        "In a stage, a battle line waits behind a combo milestone, as any event line behind a remark (O13).".into()
+    });
+    s.push(if rules.choices.evaluation_in_stage {
+        "The evaluation's remarks are said in a battle stage too (O15).".into()
+    } else {
+        "The evaluation's remarks are not said in a battle stage (O15).".into()
+    });
+    s.push(if rules.choices.comment_cuts_intro {
+        "On song select, starting a chart cuts the intro with its comment.".into()
+    } else {
+        "On song select, the comment waits behind the intro.".into()
+    });
+    s.push(format!(
+        "A pack {} make a line less urgent (O16), and {} mark a praise take as not praise, so it draws no retort (O3).",
+        if rules.choices.pack_may_lower_class { "may" } else { "may not" },
+        if rules.choices.pack_may_mark_neutral { "may" } else { "may not" }
+    ));
+    let prior: Vec<String> = rules
+        .places
+        .iter()
+        .filter(|p| p.without.contains(&Tag::Prior))
+        .map(|p| p.place.name().to_string())
+        .collect();
+    if !prior.is_empty() {
+        s.push(format!(
+            "First clear and new record are never said in {}: nothing there reads earlier plays.",
+            list(&prior, "or")
+        ));
+    }
+    out.push(Paragraph {
+        title: "Beyond the classes".into(),
+        sentences: s,
+    });
+    out
+}
+
+/// The question a reader should be able to answer, answered from the
+/// rules: the combo breaks while a milestone (praise) is being said.
+fn example(rules: &Rules, cut: &str) -> Paragraph {
+    let mut s = Vec::new();
+    let broken = rules.kind("combo_broken");
+    let milestone = rules.kind("milestone");
+    if let (Some(b), Some(m)) = (broken, milestone) {
+        let action = rules.table.get(b.class).get(m.class);
+        let plain = match action {
+            Action::Cut => format!("combo stopped cuts the milestone ({cut})"),
+            Action::Wait => format!(
+                "combo stopped waits for the milestone's voice to end, {}, then is dropped",
+                b.worth
+                    .map_or("as long as it takes".to_string(), |w| format!(
+                        "up to {} after the break",
+                        seconds(w)
+                    ))
+            ),
+            Action::Drop => "combo stopped is not said".into(),
+        };
+        let r = &rules.retort;
+        if r.enabled && m.sense == ddi_voice_director::Sense::Praise {
+            s.push(format!(
+                "Where the pack has the retort (and none was said in the last {}, and fewer than {} this play, and the play is past its first {}), the retort is said instead of combo stopped, and it {}.",
+                seconds(r.cooldown),
+                r.per_play,
+                seconds(r.not_before),
+                if r.cuts {
+                    format!("cuts the milestone ({cut})")
+                } else {
+                    "follows the milestone's voiced end".into()
+                }
+            ));
+            s.push(format!("Otherwise {plain}."));
+        } else {
+            s.push(format!("{}.", upper(&plain)));
+        }
+        if let Some(w) = rules.cooldowns.get("combo_broken") {
+            s.push(format!(
+                "A second break within {} of combo stopped's start says nothing more.",
+                seconds(*w)
+            ));
+        }
+    }
+    Paragraph {
+        title: "For example: the combo breaks while a combo milestone is being said".into(),
+        sentences: s,
+    }
+}
+
+/// One of the draft's open choices that is the director's.
+#[derive(Clone, Debug, Serialize)]
+pub struct Choice {
+    /// O4, or 2.8 for section 2.8's.
+    pub id: &'static str,
+    pub question: &'static str,
+    /// The draft's recommendation, the default.
+    pub a: &'static str,
+    /// The other answer.
+    pub b: &'static str,
+    /// What to change in the rules for B: a path of fields and a value.
+    pub path: &'static [&'static str],
+    pub value: serde_json::Value,
+    /// A scenario where A and B differ, and what to watch.
+    pub show: &'static str,
+    pub watch: &'static str,
+}
+
+/// The open choices, the most consequential first.
+pub fn choices() -> Vec<Choice> {
+    use serde_json::json;
+    vec![
+        Choice {
+            id: "O4",
+            question: "When the player makes a mistake while the announcer is praising them, does the retort cut the praise, or wait for it to end?",
+            a: "It cuts the praise at once, with the cut's short fade (recommended: its timing is the joke).",
+            b: "It waits for the praise to finish, then follows.",
+            path: &["retort", "cuts"],
+            value: json!(false),
+            show: "draft-retort",
+            watch: "The 100 combo line: cut short under A, heard whole under B, the retort after it.",
+        },
+        Choice {
+            id: "O5",
+            question: "How long after a praise line has ended does a mistake still draw the retort?",
+            a: "Up to 0.4 s after its voice ends (recommended).",
+            b: "Only while its voice lasts (0 s after).",
+            path: &["retort", "window"],
+            value: json!(0.0),
+            show: "show-o5",
+            watch: "A miss just after the milestone's voice ends: the retort under A, combo stopped under B.",
+        },
+        Choice {
+            id: "O13",
+            question: "In a battle stage, may a battle line cut a combo milestone being said?",
+            a: "No: it waits for the milestone to end, up to its window (recommended; as today).",
+            b: "Yes: the battle line cuts the milestone.",
+            path: &["choices", "battle_cuts_milestones"],
+            value: json!(true),
+            show: "show-o13",
+            watch: "Attack launched during the 100 combo line: dropped after waiting under A, said at once under B.",
+        },
+        Choice {
+            id: "O15",
+            question: "Are the hidden evaluation's remarks said in a battle stage?",
+            a: "No: a stage's own lines tell what matters there (recommended).",
+            b: "Yes, as in a play of one's own.",
+            path: &["choices", "evaluation_in_stage"],
+            value: json!(true),
+            show: "show-o15",
+            watch: "The remarks: never raised under A, said under B.",
+        },
+        Choice {
+            id: "2.8",
+            question: "On song select, when a chart is started while the intro is speaking, does its comment cut the intro?",
+            a: "Yes, with the cut's fade (recommended).",
+            b: "No: the comment waits for the intro to end.",
+            path: &["choices", "comment_cuts_intro"],
+            value: json!(false),
+            show: "draft-select",
+            watch: "The intro: cut under A, heard whole under B, the comment later.",
+        },
+        Choice {
+            id: "O3",
+            question: "May a pack mark one of its praise takes as not praise, so that a mistake during it draws no retort (a sarcastic take)?",
+            a: "Yes, only that (recommended).",
+            b: "No: every take of a praise line is praise.",
+            path: &["choices", "pack_may_mark_neutral"],
+            value: json!(false),
+            show: "show-o3",
+            watch: "The 100 combo line is marked not praise in this scenario's pack: combo stopped under A, the retort under B.",
+        },
+        Choice {
+            id: "O16",
+            question: "May a pack make one of its lines less urgent than its moment (a quiet combo stopped)?",
+            a: "Yes, only lower (recommended).",
+            b: "No: every line keeps its moment's class.",
+            path: &["choices", "pack_may_lower_class"],
+            value: json!(false),
+            show: "show-o16",
+            watch: "Combo stopped is made an event line by this scenario's pack: it waits behind the comment and is dropped under A, cuts it under B.",
+        },
+    ]
+}

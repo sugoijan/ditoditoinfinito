@@ -58,6 +58,33 @@ pub enum Place {
     Playtest,
 }
 
+impl Place {
+    pub const ALL: [Place; 8] = [
+        Place::Play,
+        Place::Stage,
+        Place::Results,
+        Place::Select,
+        Place::Replay,
+        Place::Watched,
+        Place::Calibration,
+        Place::Playtest,
+    ];
+
+    /// Its name in a sentence.
+    pub fn name(self) -> &'static str {
+        match self {
+            Place::Play => "a play",
+            Place::Stage => "a battle stage",
+            Place::Results => "the results",
+            Place::Select => "song select",
+            Place::Replay => "a replay",
+            Place::Watched => "a watched stage",
+            Place::Calibration => "calibration",
+            Place::Playtest => "a playtest",
+        }
+    }
+}
+
 /// A pack as the director needs it: which lines it has, their takes'
 /// lengths, and the fallbacks of every line, present or not.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

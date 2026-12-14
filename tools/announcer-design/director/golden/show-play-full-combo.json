@@ -1,0 +1,547 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "milestone",
+      "line": "gameplay 1000 combo",
+      "source": 1
+    },
+    {
+      "at": 30.0,
+      "kind": "milestone",
+      "line": "gameplay 1100 combo",
+      "source": 2
+    },
+    {
+      "at": 40.0,
+      "kind": "full_combo",
+      "line": "gameplay full combo w1",
+      "source": 3
+    },
+    {
+      "at": 40.0,
+      "kind": "cleared",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 15.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 40.0,
+      "region": "play",
+      "phase": "cleared"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay 1000 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 1000 combo/a-thousand-in-a-row-incredible.mp3",
+        "voiced_end": 22.38,
+        "sound_end": 23.056
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 30.0,
+        "line": "gameplay combo overflow",
+        "take": 0,
+        "file": "Clank/en/gameplay combo overflow/amazing.mp3",
+        "voiced_end": 30.82,
+        "sound_end": 31.567
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 40.0,
+        "line": "gameplay full combo w1",
+        "take": 0,
+        "file": "Clank/en/gameplay full combo w1/absolutely-flawless.mp3",
+        "voiced_end": 41.38,
+        "sound_end": 42.038
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 3,
+        "at": 41.38,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 42.56,
+        "sound_end": 43.261
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "milestone",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 1000 combo",
+        "until": 21.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 22.38,
+            "sound_end": 23.056,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 22.38, its sound to 23.06."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 30.0,
+        "kind": "milestone",
+        "moment": 1,
+        "source": 2,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay combo overflow",
+        "until": 31.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "gameplay 1100 combo",
+            "said": "gameplay combo overflow"
+          },
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 30.82,
+            "sound_end": 31.567,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "The pack has no \"gameplay 1100 combo\"; its fallback \"gameplay combo overflow\" is said instead.",
+          "Said at 30.00 (take 1): its voice to 30.82, its sound to 31.57."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 40.0,
+        "kind": "full_combo",
+        "moment": 2,
+        "source": 3,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay full combo w1",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 40.0,
+            "take": 0,
+            "voiced_end": 41.38,
+            "sound_end": 42.038,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 40.00 (take 1): its voice to 41.38, its sound to 42.04."
+        ],
+        "state": {
+          "at": 40.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 40.0,
+        "kind": "cleared",
+        "moment": 3,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 40.0,
+            "behind": 2,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 41.38,
+            "take": 0,
+            "voiced_end": 42.56,
+            "sound_end": 43.261,
+            "sound": 3
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "At 40.00, #2 full_combo (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 41.38 (take 1): its voice to 42.56, its sound to 43.26."
+        ],
+        "state": {
+          "at": 40.0,
+          "speaking": {
+            "entry": 2,
+            "kind": "full_combo",
+            "line": "gameplay full combo w1",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 40.0,
+            "voiced_end": 41.38,
+            "sound_end": 42.038
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 1000 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 22.38,
+          "sound_end": 23.056
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 22.38,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 1000 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 22.38,
+          "sound_end": 23.056
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 23.056,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay combo overflow",
+          "class": "remark",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 30.82,
+          "sound_end": 31.567
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.82,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay combo overflow",
+          "class": "remark",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 30.82,
+          "sound_end": 31.567
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.567,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 40.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "full_combo",
+          "line": "gameplay full combo w1",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 40.0,
+          "voiced_end": 41.38,
+          "sound_end": 42.038
+        },
+        "waiting": [
+          {
+            "entry": 3,
+            "kind": "cleared",
+            "class": "outcome",
+            "until": null
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.38,
+        "speaking": {
+          "entry": 3,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 41.38,
+          "voiced_end": 42.56,
+          "sound_end": 43.261
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 42.56,
+        "speaking": {
+          "entry": 3,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 41.38,
+          "voiced_end": 42.56,
+          "sound_end": 43.261
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 43.261,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

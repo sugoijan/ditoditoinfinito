@@ -4,7 +4,7 @@
 //! evaluation, trouble spots and the player model come from real plays in
 //! later steps of the build order).
 
-use ddi_voice_director::{Moment, Pack, PackLine, Place};
+use ddi_voice_director::{Class, Moment, Pack, PackLine, Place};
 use serde::{Deserialize, Serialize};
 
 /// A scenario: what happens, when, and where.
@@ -25,6 +25,23 @@ pub struct Scenario {
     /// to the pack for this scenario alone, and said so on the page.
     #[serde(default)]
     pub assumes: Vec<PackLine>,
+    /// What the scenario's pack says of lines it has (a class, its takes
+    /// not praise), to show O16 and O3: applied to the pack for this
+    /// scenario alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Mark>,
+}
+
+/// A pack's own word on one of its lines, for a scenario.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Mark {
+    pub line: String,
+    /// The class the pack gives it (O16).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<Class>,
+    /// Its takes marked as not praise (O3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub neutral: bool,
 }
 
 /// One happening, at the level a person thinks in.
@@ -34,7 +51,7 @@ pub enum Happening {
     /// A note hit, leaving the combo at `combo`: each hundred a milestone.
     Hit { at: f64, combo: u32 },
     /// A note missed (or a hold let go) breaking a combo of `combo`: a
-    /// mistake; combo broken where the combo was at least 50.
+    /// mistake; combo broken where the combo was more than 50.
     Miss { at: f64, combo: u32 },
     /// A life of a gauge of lives lost, `left` remaining: the last life
     /// at one.
@@ -122,8 +139,9 @@ impl Happening {
     }
 }
 
-/// The least combo whose break is told (`COMBO_STOPPED_AT`, today's).
-pub const COMBO_BROKEN_FROM: u32 = 50;
+/// A combo whose break is told is longer than this (`COMBO_STOPPED_AT`,
+/// today's: from more than 50 to less than 50).
+pub const COMBO_BROKEN_ABOVE: u32 = 50;
 
 fn moment(at: f64, kind: &str, source: usize) -> Moment {
     Moment {
@@ -151,7 +169,7 @@ pub fn moments(s: &Scenario) -> Vec<Moment> {
             }
             Happening::Miss { at, combo } => {
                 let subject = Some(i as u32);
-                if *combo >= COMBO_BROKEN_FROM {
+                if *combo > COMBO_BROKEN_ABOVE {
                     out.push(Moment {
                         subject,
                         ..moment(*at, "combo_broken", i)
@@ -228,6 +246,16 @@ pub fn with_assumed(s: &Scenario, pack: &Pack) -> (Pack, Vec<String>) {
         if !pack.lines.iter().any(|p| p.id == l.id) {
             pack.lines.push(l.clone());
             added.push(l.id.clone());
+        }
+    }
+    for m in &s.marks {
+        if let Some(l) = pack.lines.iter_mut().find(|l| l.id == m.line) {
+            if m.class.is_some() {
+                l.class = m.class;
+            }
+            if m.neutral {
+                l.takes.iter_mut().for_each(|t| t.neutral = true);
+            }
         }
     }
     (pack, added)

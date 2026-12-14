@@ -10,7 +10,11 @@
 //! director's alone, and a pack is read by the library's own code
 //! ([`packs`]).
 
+pub mod explain;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod files;
 pub mod packs;
+pub mod sheets;
 pub mod study;
 
 use ddi_voice_director::{Moment, Pack, Rules, Run};
@@ -83,6 +87,39 @@ pub fn defaults_json() -> String {
     })
 }
 
+/// What the page sends for the sheets: the rules (the draft's where
+/// missing).
+#[derive(Deserialize, Default)]
+pub struct SheetsInput {
+    #[serde(default)]
+    pub rules: Option<Rules>,
+}
+
+/// Every line's sheet, the rules in sentences and the open choices,
+/// under the rules given.
+pub fn sheets_json(input: &str) -> String {
+    #[derive(Serialize)]
+    struct Out {
+        sheets: Vec<sheets::Sheet>,
+        sentences: Vec<explain::Paragraph>,
+        choices: Vec<explain::Choice>,
+    }
+    let i = if input.trim().is_empty() {
+        SheetsInput::default()
+    } else {
+        match serde_json::from_str::<SheetsInput>(input) {
+            Ok(i) => i,
+            Err(e) => return error(&e.to_string()),
+        }
+    };
+    let rules = i.rules.unwrap_or_default();
+    json(&Out {
+        sheets: sheets::sheets(&rules, &packs::lines()),
+        sentences: explain::sentences(&rules),
+        choices: explain::choices(),
+    })
+}
+
 /// Reads the announcers among a folder's or a zip's files.
 pub fn scan_json(input: &str) -> String {
     match serde_json::from_str::<packs::ScanInput>(input) {
@@ -151,6 +188,11 @@ mod exports {
     #[unsafe(no_mangle)]
     pub extern "C" fn study_defaults() -> usize {
         call(|_| super::defaults_json())
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn study_sheets() -> usize {
+        call(crate::sheets_json)
     }
 
     #[unsafe(no_mangle)]

@@ -72,8 +72,29 @@ th { font-weight: 600; }
 .graph-edge { fill: none; stroke: var(--muted); stroke-opacity: 0.5; }
 .graph-edge.lit { stroke: var(--sel); stroke-opacity: 1; stroke-width: 2; }
 .missing { color: var(--dropped); }
+h4 { font-size: 13px; margin: 0 0 4px; }
+.sheets { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 12px; align-items: start; }
+.sheetlist h4 { margin: 8px 0 2px; color: var(--muted); }
+.sheetlist ul { list-style: none; margin: 0; padding: 0; }
+.sheetlist li { margin: 2px 0; }
+.sheetlist a { color: var(--text); }
+.sheetlist a[aria-current] { color: var(--sel); font-weight: 600; }
+.sheet { max-width: 60em; }
+.sheet dl { margin: 6px 0; }
+.sheet dt { font-weight: 600; margin-top: 8px; }
+.sheet dd { margin: 2px 0 0 0; }
+.sheet dd ul { margin: 2px 0; padding-left: 18px; }
+.takes { list-style: none; padding-left: 0; margin: 2px 0 6px; }
+.takes li { margin: 2px 0; }
+.sentences, .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px; }
+.sentences ul { margin: 0; padding-left: 18px; }
+.choice label { display: block; margin: 3px 0; }
+.choice.changed { border-color: var(--sel); }
+.changedlist ul { margin: 4px 0; padding-left: 0; list-style: none; }
+#everything > summary { cursor: pointer; font-weight: 600; margin: 12px 0 6px; }
 .small { font-size: 12px; }
 @media (max-width: 700px) {
   header, main { padding: 6px 8px; }
   #cursor { grid-template-columns: 1fr; }
+  .sheets { grid-template-columns: 1fr; }
 }

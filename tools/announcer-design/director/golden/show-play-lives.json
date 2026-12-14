@@ -1,0 +1,737 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 14.0,
+      "kind": "oni",
+      "source": 1
+    },
+    {
+      "at": 18.0,
+      "kind": "life_lost",
+      "source": 2
+    },
+    {
+      "at": 24.0,
+      "kind": "life_lost",
+      "source": 3
+    },
+    {
+      "at": 30.0,
+      "kind": "last_life",
+      "source": 4
+    },
+    {
+      "at": 36.0,
+      "kind": "failed",
+      "source": 5
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "last_life"
+    },
+    {
+      "at": 36.0,
+      "region": "play",
+      "phase": "failed"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 14.0,
+        "line": "gameplay comment oni",
+        "take": 0,
+        "file": "Clank/en/gameplay comment oni/careful-every-life-counts.mp3",
+        "voiced_end": 15.9,
+        "sound_end": 16.534
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 18.0,
+        "line": "gameplay life lost",
+        "take": 0,
+        "file": "Clank/en/gameplay life lost/careful-that-cost-you-a-life.mp3",
+        "voiced_end": 19.91,
+        "sound_end": 20.664
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 24.0,
+        "line": "gameplay life lost",
+        "take": 1,
+        "file": "Clank/en/gameplay life lost/life-lost.mp3",
+        "voiced_end": 24.94,
+        "sound_end": 25.698
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 3,
+        "at": 30.0,
+        "line": "gameplay last life",
+        "take": 0,
+        "file": "Clank/en/gameplay last life/last-life-make-it-count.mp3",
+        "voiced_end": 31.7,
+        "sound_end": 32.377
+      },
+      {
+        "do": "start",
+        "sound": 4,
+        "entry": 4,
+        "at": 36.0,
+        "line": "gameplay failed",
+        "take": 0,
+        "file": "Clank/en/gameplay failed/not-this-time.mp3",
+        "voiced_end": 37.08,
+        "sound_end": 37.75
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 14.0,
+        "kind": "oni",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "gameplay comment oni",
+        "until": 16.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 14.0,
+            "take": 0,
+            "voiced_end": 15.9,
+            "sound_end": 16.534,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 14.00 (take 1): its voice to 15.90, its sound to 16.53."
+        ],
+        "state": {
+          "at": 14.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 18.0,
+        "kind": "life_lost",
+        "moment": 1,
+        "source": 2,
+        "class": "event",
+        "sense": "bad_news",
+        "line": "gameplay life lost",
+        "until": 19.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 18.0,
+            "take": 0,
+            "voiced_end": 19.91,
+            "sound_end": 20.664,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 18.00 (take 1): its voice to 19.91, its sound to 20.66."
+        ],
+        "state": {
+          "at": 18.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "remarks",
+              "until": 24.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 24.0,
+        "kind": "life_lost",
+        "moment": 2,
+        "source": 3,
+        "class": "event",
+        "sense": "bad_news",
+        "line": "gameplay life lost",
+        "until": 25.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 24.0,
+            "take": 1,
+            "voiced_end": 24.94,
+            "sound_end": 25.698,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 24.00 (take 2): its voice to 24.94, its sound to 25.70."
+        ],
+        "state": {
+          "at": 24.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 30.0,
+        "kind": "last_life",
+        "moment": 3,
+        "source": 4,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "gameplay last life",
+        "until": 31.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.7,
+            "sound_end": 32.377,
+            "sound": 3
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.70, its sound to 32.38."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 36.0,
+        "kind": "failed",
+        "moment": 4,
+        "source": 5,
+        "class": "outcome",
+        "sense": "bad_news",
+        "line": "gameplay failed",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 36.0,
+            "take": 0,
+            "voiced_end": 37.08,
+            "sound_end": 37.75,
+            "sound": 4
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 36.00 (take 1): its voice to 37.08, its sound to 37.75."
+        ],
+        "state": {
+          "at": 36.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 14.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "oni",
+          "line": "gameplay comment oni",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 14.0,
+          "voiced_end": 15.9,
+          "sound_end": 16.534
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 15.9,
+        "speaking": {
+          "entry": 0,
+          "kind": "oni",
+          "line": "gameplay comment oni",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 14.0,
+          "voiced_end": 15.9,
+          "sound_end": 16.534
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 16.534,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 18.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "life_lost",
+          "line": "gameplay life lost",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 18.0,
+          "voiced_end": 19.91,
+          "sound_end": 20.664
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "life_lost",
+            "until": 20.0
+          },
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 19.91,
+        "speaking": {
+          "entry": 1,
+          "kind": "life_lost",
+          "line": "gameplay life lost",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 18.0,
+          "voiced_end": 19.91,
+          "sound_end": 20.664
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "life_lost",
+            "until": 20.0
+          },
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.664,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 24.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 24.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "life_lost",
+          "line": "gameplay life lost",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 24.0,
+          "voiced_end": 24.94,
+          "sound_end": 25.698
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "life_lost",
+            "until": 26.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 24.94,
+        "speaking": {
+          "entry": 2,
+          "kind": "life_lost",
+          "line": "gameplay life lost",
+          "class": "event",
+          "sense": "bad_news",
+          "start": 24.0,
+          "voiced_end": 24.94,
+          "sound_end": 25.698
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "life_lost",
+            "until": 26.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 25.698,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "life_lost",
+            "until": 26.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "last_life",
+          "line": "gameplay last life",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 30.0,
+          "voiced_end": 31.7,
+          "sound_end": 32.377
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.7,
+        "speaking": {
+          "entry": 3,
+          "kind": "last_life",
+          "line": "gameplay last life",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 30.0,
+          "voiced_end": 31.7,
+          "sound_end": 32.377
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 32.377,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 36.0,
+        "speaking": {
+          "entry": 4,
+          "kind": "failed",
+          "line": "gameplay failed",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 36.0,
+          "voiced_end": 37.08,
+          "sound_end": 37.75
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 37.08,
+        "speaking": {
+          "entry": 4,
+          "kind": "failed",
+          "line": "gameplay failed",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 36.0,
+          "voiced_end": 37.08,
+          "sound_end": 37.75
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 37.75,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

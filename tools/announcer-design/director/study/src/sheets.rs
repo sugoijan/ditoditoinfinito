@@ -1,0 +1,1527 @@
+//! Each line's situation: one sheet a person can write its text from
+//! (round AV3). What is about the game today was read from its code
+//! (`crates/session/src/announcer.rs`, `crates/session/src/battle.rs`,
+//! `crates/ui/src/screens/select.rs`, the library's `announcer.rs`) on
+//! 2026-12-14; what the draft proposes is marked proposed. The rest of
+//! each sheet (its class, what it cuts and what cuts it, how late the
+//! director may say it, where, its fallback) is made here from the rules
+//! and the lines' catalog, so a changed rule changes the sheet.
+//!
+//! The page's Lines tab, the revamp document's section on the new lines
+//! and the comments above the new lines in `pack.toml` are all made from
+//! this ([`sheets`], [`markdown`], [`pack_comment`]).
+
+use crate::packs::LineInfo;
+use ddi_voice_director::{Action, Class, Kind, Origin, Place, Rules, Sense, Shape, Tag};
+use serde::Serialize;
+
+/// What is written by hand for a sheet.
+pub struct Situation {
+    pub id: &'static str,
+    pub title: &'static str,
+    /// The director's kind of moment that says it.
+    pub kind: &'static str,
+    /// The lines it covers.
+    pub lines: &'static [&'static str],
+    /// Today's condition, exactly; none for a line the game does not say.
+    pub when_today: Option<&'static str>,
+    /// The draft's proposal; none where it keeps today's.
+    pub when_proposed: Option<&'static str>,
+    /// What the player just did or saw.
+    pub saw: &'static str,
+    /// What its text may not assume.
+    pub not_assume: &'static [&'static str],
+    /// How late today, after what it is about.
+    pub late_today: Option<&'static str>,
+    /// How often today.
+    pub often_today: Option<&'static str>,
+    /// What may be heard just before it, beyond what the rules give.
+    pub before: Option<&'static str>,
+    /// A scenario that shows it.
+    pub show: &'static str,
+}
+
+const BLANK: Situation = Situation {
+    id: "",
+    title: "",
+    kind: "",
+    lines: &[],
+    when_today: None,
+    when_proposed: None,
+    saw: "",
+    not_assume: &[],
+    late_today: None,
+    often_today: None,
+    before: None,
+    show: "",
+};
+
+const BATTLE_LATE: &str = "At once where nothing speaks; after a combo or end line's voice (no window); over a battle line of lower priority (both play); dropped behind one of equal or higher priority.";
+
+const HUNDREDS: &[&str] = &[
+    "gameplay 100 combo",
+    "gameplay 200 combo",
+    "gameplay 300 combo",
+    "gameplay 400 combo",
+    "gameplay 500 combo",
+    "gameplay 600 combo",
+    "gameplay 700 combo",
+    "gameplay 800 combo",
+    "gameplay 900 combo",
+    "gameplay 1000 combo",
+];
+const PAST_1000: &[&str] = &[
+    "gameplay 1100 combo",
+    "gameplay 1200 combo",
+    "gameplay 1300 combo",
+    "gameplay 1400 combo",
+    "gameplay 1500 combo",
+    "gameplay 1600 combo",
+    "gameplay 1700 combo",
+    "gameplay 1800 combo",
+    "gameplay 1900 combo",
+    "gameplay 2000 combo",
+    "gameplay 2100 combo",
+    "gameplay 2200 combo",
+    "gameplay 2300 combo",
+    "gameplay 2400 combo",
+    "gameplay 2500 combo",
+    "gameplay 2600 combo",
+    "gameplay 2700 combo",
+    "gameplay 2800 combo",
+    "gameplay 2900 combo",
+    "gameplay 3000 combo",
+];
+
+/// Every sheet's hand-written part, in the order the page lists them.
+pub fn situations() -> Vec<Situation> {
+    vec![
+        // ---------------------------------------------------------- play
+        Situation {
+            id: "ready",
+            title: "Ready",
+            kind: "ready",
+            lines: &["gameplay ready"],
+            when_today: Some(
+                "On the play's first frame, 0.03 s after it, only where there is room before the first note: with here we go, only if ready ends by the time here we go must start (here we go ends 0.5 s before the first note); where the pack has no here we go, only if ready ends 0.5 s before the first note. No room: not said at all.",
+            ),
+            saw: "The play screen has just appeared. No note has been judged yet.",
+            not_assume: &[
+                "That here we go follows it (it is skipped where it does not fit).",
+                "That this is a first attempt (a quick restart says restart instead).",
+                "That it is a solo play: in a battle stage the stage's opening line takes its place.",
+            ],
+            late_today: Some("Never late: placed, never queued."),
+            often_today: Some("Once a play."),
+            show: "show-play-life",
+            ..BLANK
+        },
+        Situation {
+            id: "restart",
+            title: "Restart",
+            kind: "restart",
+            lines: &["gameplay restart"],
+            when_today: Some(
+                "In ready's place, on the first frame after a quick restart (R or the backslash held, or pressed twice), with ready's room rules.",
+            ),
+            saw: "They threw the attempt away and started the same chart again at once, without the start prompt.",
+            not_assume: &[
+                "Why they restarted: a bad start, a wrong setting, or practice.",
+                "That the attempt before was bad, or how far it got.",
+            ],
+            late_today: Some("Never late: placed, never queued."),
+            often_today: Some("Once a restart."),
+            before: Some(
+                "A quit's or a restart's stop has just ended whatever was speaking (today with no fade on the web, 5 ms on desktop).",
+            ),
+            show: "quit-and-restart",
+            ..BLANK
+        },
+        Situation {
+            id: "here_we_go",
+            title: "Here we go",
+            kind: "here_we_go",
+            lines: &["gameplay here we go normal"],
+            when_today: Some(
+                "Placed to end 0.5 s before the first note: it starts at the first note's time less 0.5 s less its own length, and only if that is not before the play's start. Where its sound was not decoded in time, it is placed after ready if it still fits.",
+            ),
+            saw: "The notes are about to arrive at the receptors.",
+            not_assume: &[
+                "That ready was said before it.",
+                "A long lead-in: a long take starts earlier, and a take longer than the lead-in is not said at all. Keep it short.",
+            ],
+            late_today: Some("Never late: placed, never queued."),
+            often_today: Some("Once a play, a stage's too."),
+            show: "show-play-life",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_hot",
+            title: "Comment: full life",
+            kind: "comment_hot",
+            lines: &["gameplay comment hot"],
+            when_today: Some(
+                "Every 10 s of the gated clock while dancing, when the life gauge is full (100%). A gated clock counts the seconds of the play (from its start, before the first note, at most 0.25 s a frame) and is reset by every gated line said; so with 10 s or more before the first note, the first comment comes at the first note.",
+            ),
+            when_proposed: Some(
+                "Under DDI the hidden evaluation's remarks take over this line (O14, recommended at once): it becomes what Strong and On fire say where a pack lacks their own lines. Other rulesets keep today's rule in v0.",
+            ),
+            saw: "Nothing in particular just happened; their life gauge is full right now.",
+            not_assume: &[
+                "Accuracy: a full gauge comes with many middling judgments too. Under DDI it means full life, not precise play.",
+                "A combo, or that anything just went well.",
+                "That a comment was heard 10 s ago (the clock is shared with combo lines).",
+            ],
+            late_today: Some("Said 0.03 s after the frame; never late, never queued."),
+            often_today: Some(
+                "At most one comment in 10 s, and none within 10 s after any gated line. Left out of a battle stage today (its routine lines are).",
+            ),
+            show: "show-play-life",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_good",
+            title: "Comment: life neither full nor in danger",
+            kind: "comment_good",
+            lines: &["gameplay comment good"],
+            when_today: Some(
+                "Every 10 s of the gated clock while dancing, when the life gauge is below full and not in danger (DDI's danger is life under 20%).",
+            ),
+            when_proposed: Some(
+                "Under DDI it becomes what the evaluation's Even says where a pack lacks its own line (O14).",
+            ),
+            saw: "Nothing in particular; their gauge is somewhere between danger and full.",
+            not_assume: &[
+                "That they are doing well, or badly: anything from a near miss of full life to just above danger.",
+                "That anything just happened.",
+            ],
+            late_today: Some("Said 0.03 s after the frame; never late, never queued."),
+            often_today: Some(
+                "At most one comment in 10 s, and none within 10 s after any gated line. Left out of a battle stage today (its routine lines are).",
+            ),
+            show: "show-play-life",
+            ..BLANK
+        },
+        Situation {
+            id: "danger",
+            title: "Comment: life in danger",
+            kind: "danger",
+            lines: &["gameplay comment danger"],
+            when_today: Some(
+                "Every 10 s of the gated clock while dancing, when the gauge is in danger (DDI: life above 0 and under 20%; another ruleset: its own gauge's danger) and failing is not Off.",
+            ),
+            saw: "Their life gauge is low and shows danger.",
+            not_assume: &[
+                "That they will fail, or that they are about to.",
+                "What made the life drop.",
+                "That it is heard at all with failing Off (it is not).",
+            ],
+            late_today: Some("Said 0.03 s after the frame; never late, never queued."),
+            often_today: Some(
+                "At most one comment in 10 s, and none within 10 s after any gated line. Left out of a battle stage today (life critical speaks there).",
+            ),
+            show: "show-play-life",
+            ..BLANK
+        },
+        Situation {
+            id: "oni",
+            title: "Comment on a gauge of lives",
+            kind: "oni",
+            lines: &["gameplay comment oni"],
+            when_today: Some(
+                "Every 10 s of the gated clock while dancing, on a gauge of lives (a battery): this line first, else the life's comment (hot, danger or good) where the pack lacks it.",
+            ),
+            saw: "They are playing on a gauge of a few lives, where each mistake costs one.",
+            not_assume: &[
+                "How many lives are left (last life and life lost say that).",
+                "That anything just happened.",
+            ],
+            late_today: Some("Said 0.03 s after the frame; never late, never queued."),
+            often_today: Some(
+                "At most one comment in 10 s, and none within 10 s after any gated line.",
+            ),
+            show: "show-play-lives",
+            ..BLANK
+        },
+        Situation {
+            id: "milestone",
+            title: "Combo milestones, 100 to 1000",
+            kind: "milestone",
+            lines: HUNDREDS,
+            when_today: Some(
+                "In the frame the combo reaches a count the pack has a line for (any count; the highest one reached that frame), else the frame it crosses a hundred (100, 200 and so on). One combo line a frame; a frame that loses a life says no combo line.",
+            ),
+            saw: "The combo counter on the screen has just shown this number.",
+            not_assume: &[
+                "That it lands on the note that made it: under the draft it may wait up to its window behind another line.",
+                "That the combo is still unbroken when it is heard: a miss right after it draws combo stopped or the retort, which may cut it.",
+                "A full combo, or that the play is going well otherwise.",
+            ],
+            late_today: Some(
+                "Never late today: said at once or dropped. Dropped if any gated line started less than 2 s before.",
+            ),
+            often_today: Some(
+                "Once a hundred; dropped within 2 s of any gated line. In a battle stage it waits up to 1 s behind a battle line, else is dropped.",
+            ),
+            show: "draft-combo-end",
+            ..BLANK
+        },
+        Situation {
+            id: "milestone_past_1000",
+            title: "Combo milestones past 1000",
+            kind: "milestone",
+            lines: PAST_1000,
+            when_today: Some(
+                "As the hundreds to 1000: the combo reaching a count the pack has a line for. A hundred past 1000 with no line of its own says combo overflow instead.",
+            ),
+            saw: "The combo counter has just shown this number, past a thousand.",
+            not_assume: &[
+                "That the pack's other counts exist: most packs have none past 1000 but combo overflow.",
+                "That the combo is still unbroken when it is heard.",
+            ],
+            late_today: Some("As the hundreds: said at once or dropped."),
+            often_today: Some("Once a count; gated as the hundreds."),
+            show: "show-play-full-combo",
+            ..BLANK
+        },
+        Situation {
+            id: "combo_overflow",
+            title: "Combo overflow",
+            kind: "milestone",
+            lines: &["gameplay combo overflow"],
+            when_today: Some(
+                "Each hundred past 1000 that the pack has no line of its own for (1100, 1200…, where the pack lacks gameplay 1100 combo).",
+            ),
+            saw: "The combo has passed another hundred, beyond a thousand.",
+            not_assume: &[
+                "Which hundred it is: it stands for every one of them.",
+                "That the combo is still unbroken when it is heard.",
+            ],
+            late_today: Some("As a combo line: said at once or dropped."),
+            often_today: Some("At most once a hundred; gated as any combo line."),
+            show: "show-play-full-combo",
+            ..BLANK
+        },
+        Situation {
+            id: "combo_broken",
+            title: "Combo stopped",
+            kind: "combo_broken",
+            lines: &["gameplay combo stopped"],
+            when_today: Some(
+                "In the frame the combo goes from more than 50 to less than 50 (a miss, a hold let go, or a mine where the rules break the combo). A combo of exactly 50 broken says nothing; nor does a frame that loses a life.",
+            ),
+            when_proposed: Some(
+                "An Urgent moment, worth saying for a short window; it cuts a remark being said (a milestone). One mistake, one line: where the retort is due and the pack has it, the retort is said instead and this is told by it.",
+            ),
+            saw: "Their combo counter has just gone back to zero.",
+            not_assume: &[
+                "That it was a miss: a hold let go or a mine break it too.",
+                "That the combo was long: 51 is enough.",
+                "That they are in trouble, or failing.",
+                "That it is heard at the very note: up to its window late.",
+            ],
+            late_today: Some("Said at once or dropped (gated, 2 s)."),
+            often_today: Some("Dropped within 2 s of any gated line."),
+            show: "draft-combo-end",
+            ..BLANK
+        },
+        Situation {
+            id: "life_lost",
+            title: "Life lost",
+            kind: "life_lost",
+            lines: &["gameplay life lost"],
+            when_today: Some(
+                "On a gauge of lives, in the frame it loses one and more than one is left (the one that fails the play says failed instead). It takes the frame from the combo lines.",
+            ),
+            saw: "A life just went from their gauge of lives.",
+            not_assume: &["How many are left.", "Which judgment cost it."],
+            late_today: Some("Said at once or dropped (gated, 2 s)."),
+            often_today: Some(
+                "Dropped within 2 s of any gated line. Left out of a battle stage today.",
+            ),
+            show: "show-play-lives",
+            ..BLANK
+        },
+        Situation {
+            id: "last_life",
+            title: "Last life",
+            kind: "last_life",
+            lines: &["gameplay last life"],
+            when_today: Some(
+                "On a gauge of lives, in the frame it drops to one. Said at once, whatever the gated clock says, and resets it.",
+            ),
+            saw: "Their gauge of lives is down to its last one.",
+            not_assume: &["That they will fail."],
+            late_today: Some("Never late: said at once, over whatever is speaking."),
+            often_today: Some("Once a play. Left out of a battle stage today."),
+            show: "show-play-lives",
+            ..BLANK
+        },
+        Situation {
+            id: "full_combo",
+            title: "Full combo, as the last note is judged",
+            kind: "full_combo",
+            lines: &[
+                "gameplay full combo w1",
+                "gameplay full combo w2",
+                "gameplay full combo w3",
+                "gameplay full combo",
+            ],
+            when_today: Some(
+                "As the play ends with a full combo, 0.03 s after the frame: w1 when every judgment was the best, w2 when nothing was worse than the second, w3 the third, the plain one otherwise (each falls back to the plain one). Cleared follows at its voiced end.",
+            ),
+            saw: "The last note has just been judged and the combo was never broken.",
+            not_assume: &[
+                "The grade or the score.",
+                "That the chart was hard.",
+                "That cleared has been said (it comes after).",
+            ],
+            late_today: Some(
+                "Not late in a solo play. In a battle stage it waits up to 1 s behind a battle line, else is dropped.",
+            ),
+            often_today: Some("Once a play."),
+            show: "show-play-full-combo",
+            ..BLANK
+        },
+        Situation {
+            id: "cleared",
+            title: "Cleared",
+            kind: "cleared",
+            lines: &["gameplay cleared"],
+            when_today: Some(
+                "As the play ends not failed: 0.03 s after the frame, or after the full combo line's voice where one was said.",
+            ),
+            saw: "The song has just ended and they got through it.",
+            not_assume: &[
+                "A good grade: a clear can be by a hair.",
+                "A full combo.",
+                "In a battle stage, that they won: the stage's outcome may be said instead.",
+            ],
+            late_today: Some(
+                "Not late in a solo play. In a stage it waits up to 1 s, else is dropped, and is skipped where the stage's outcome was said or the pack has the outcome lines the results will say.",
+            ),
+            often_today: Some("Once a play."),
+            show: "show-play-full-combo",
+            ..BLANK
+        },
+        Situation {
+            id: "failed",
+            title: "Failed",
+            kind: "failed",
+            lines: &["gameplay failed"],
+            when_today: Some(
+                "In the frame the play fails (life runs out with failing on), 0.03 s after it. Its sound carries on into the results.",
+            ),
+            saw: "Their life ran out; the play is over.",
+            not_assume: &[
+                "That they quit (a quit has its own line on the results).",
+                "How far into the song they got.",
+            ],
+            late_today: Some("Never late in a solo play; in a stage as cleared."),
+            often_today: Some("Once a play."),
+            show: "show-play-life",
+            ..BLANK
+        },
+        // ------------------------------------------------- the draft, play
+        Situation {
+            id: "remark_rough",
+            title: "The evaluation: rough (proposed)",
+            kind: "remark_rough",
+            lines: &["gameplay remark rough"],
+            when_proposed: Some(
+                "When the hidden evaluation enters Rough: the play's accuracy trend over the last bars has been below what is expected for two bars by at least 3 points (no expectation known: under 60%). States change only after two bars the other way. Open: O14 (whether DDI's hot and good move to the evaluation at once), O15 (none in a stage), and every number here.",
+            ),
+            saw: "For a little while they have been playing below their usual for this chart, or plainly inaccurately. Nothing on the screen says so.",
+            not_assume: &[
+                "That their life is low or that they may fail (that is danger's).",
+                "A single mistake: it is a trend over bars.",
+                "That they know they are playing badly.",
+                "What they usually score (there may be no expectation at all).",
+            ],
+            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            show: "draft-remarks",
+            ..BLANK
+        },
+        Situation {
+            id: "remark_even",
+            title: "The evaluation: even (proposed)",
+            kind: "remark_even",
+            lines: &["gameplay remark even"],
+            when_proposed: Some(
+                "When the hidden evaluation returns to Even (about as expected), or every 20 s of no change (today's heartbeat made slower). Open: O14, and every number.",
+            ),
+            saw: "They are playing about as they usually do on this chart.",
+            not_assume: &[
+                "That they are doing well or badly.",
+                "That anything just happened.",
+            ],
+            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            show: "draft-remarks",
+            ..BLANK
+        },
+        Situation {
+            id: "remark_strong",
+            title: "The evaluation: strong (proposed)",
+            kind: "remark_strong",
+            lines: &["gameplay remark strong"],
+            when_proposed: Some(
+                "When the hidden evaluation enters Strong: the trend above what is expected for two bars by at least 2 points. Open: O14, O15, and every number.",
+            ),
+            saw: "For a little while they have been playing better than usual on this chart.",
+            not_assume: &[
+                "A full combo, or that the combo is long.",
+                "A best on this chart (there may be none).",
+                "That it lasts: a mistake may follow at once, and draw the retort.",
+            ],
+            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            show: "draft-remarks",
+            ..BLANK
+        },
+        Situation {
+            id: "remark_on_fire",
+            title: "The evaluation: on fire (proposed)",
+            kind: "remark_on_fire",
+            lines: &["gameplay remark on fire"],
+            when_proposed: Some(
+                "When the hidden evaluation enters On fire: the trend above what is expected by at least 5 points for two bars, or 98% and up whatever is expected. Open: O14, O15, and every number.",
+            ),
+            saw: "They are playing far above their usual, or almost perfectly.",
+            not_assume: &[
+                "No mistakes at all: 98% is not 100%.",
+                "A best on this chart.",
+                "That it lasts: a mistake may follow at once, and draw the retort.",
+            ],
+            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            show: "draft-remarks",
+            ..BLANK
+        },
+        Situation {
+            id: "spot_clean",
+            title: "Trouble spot ended clean (proposed)",
+            kind: "spot_clean",
+            lines: &["gameplay spot clean"],
+            when_proposed: Some(
+                "At the end of a trouble spot of this chart with no error inside it (a miss, a W5, a hold let go, a mine). A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart. Nothing is said before a spot (O7) nor for a spot failed. Open: O7, O8 (a quit's plays counted), O9 (W4s not errors), and every number here.",
+            ),
+            saw: "They have just played cleanly through a part of this chart where they usually make mistakes. The screen does not mark the part.",
+            not_assume: &[
+                "Which part it was, or that the player knows it was a known trouble spot: never name it.",
+                "That it was the hardest part of the chart.",
+                "A full combo, or that the rest of the play went well.",
+                "That it is the first time (that is spot clean first's).",
+            ],
+            show: "show-spots",
+            ..BLANK
+        },
+        Situation {
+            id: "spot_clean_first",
+            title: "Trouble spot clean for the first time (proposed)",
+            kind: "spot_clean_first",
+            lines: &["gameplay spot clean first"],
+            when_proposed: Some(
+                "As spot clean, when no kept play ever went through this spot clean. Open: as spot clean's.",
+            ),
+            saw: "For the first time in their kept plays, they got through a part of this chart that always tripped them.",
+            not_assume: &[
+                "Which part it was: never name it.",
+                "That they cleared the chart, or will.",
+                "How many tries it took.",
+            ],
+            show: "show-spots",
+            ..BLANK
+        },
+        Situation {
+            id: "retort",
+            title: "The retort (proposed)",
+            kind: "retort",
+            lines: &["gameplay retort"],
+            when_proposed: Some(
+                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5). Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4: recommended), with the cut's fade.",
+            ),
+            saw: "They made a mistake just as the announcer was praising them; that praise line has just been cut short, maybe mid-word.",
+            not_assume: &[
+                "Which praise it answers: a milestone, a strong remark, a spot clean, a full combo line.",
+                "What the mistake was (a miss, a hold let go, a mine).",
+                "That the combo was long, or broken at all (a life lost under DDI draws it too).",
+                "That the praise line was heard to its end: it was cut, or had just ended.",
+            ],
+            before: Some("Always a praise line, cut short or just ended."),
+            show: "draft-retort",
+            ..BLANK
+        },
+        // ------------------------------------------------------- results
+        Situation {
+            id: "quit",
+            title: "Results after a quit",
+            kind: "quit",
+            lines: &["evaluation quit"],
+            when_today: Some(
+                "On the results of a play that was quit (Escape held or pressed twice, the quit button), once the grade has landed where the results wait for it; alone, nothing after it. In a battle stage too.",
+            ),
+            saw: "They left the play before its end; the results show QUIT, not a grade.",
+            not_assume: &[
+                "Why they quit, or that it went badly.",
+                "That they will try again.",
+            ],
+            late_today: Some("Said 0.03 s after the results' line is due."),
+            often_today: Some("Once."),
+            show: "show-results-quit",
+            ..BLANK
+        },
+        Situation {
+            id: "first_clear",
+            title: "First clear",
+            kind: "first_clear",
+            lines: &["evaluation first clear"],
+            when_today: Some(
+                "On the results, first of the list: the play was not failed and no earlier kept play of this chart, under the same rules, was a clear. Needs the earlier plays: never for a replay, autoplay, calibration, a playtest, the CPU or a battle stage.",
+            ),
+            saw: "They have just cleared this chart for the first time; the grade has landed.",
+            not_assume: &[
+                "A good grade.",
+                "That it is their first play of the chart: they may have failed it many times.",
+            ],
+            late_today: Some("Said once the grade lands (where the results wait for it)."),
+            often_today: Some(
+                "Once, and only one of the results' lines is said (the first the pack has).",
+            ),
+            show: "stress-results",
+            ..BLANK
+        },
+        Situation {
+            id: "new_record",
+            title: "New record",
+            kind: "new_record",
+            lines: &["evaluation new record"],
+            when_today: Some(
+                "On the results, second in the list: earlier plays of this chart under the same rules exist and the score beats their best. Also last in the list on a first play, where nothing before it speaks. Never for a replay, autoplay, calibration, a playtest, the CPU or a battle stage.",
+            ),
+            saw: "Their score is their best on this chart; the grade has landed.",
+            not_assume: &[
+                "That earlier plays exist (a first play's record says it too, where the pack has no grade line).",
+                "By how much it beat the best.",
+                "A higher grade than before.",
+            ],
+            late_today: Some("Said once the grade lands."),
+            often_today: Some("Once, as the first the pack has of the results' list."),
+            show: "draft-results",
+            ..BLANK
+        },
+        Situation {
+            id: "full_combo_result",
+            title: "Results: full combo",
+            kind: "full_combo_result",
+            lines: &[
+                "evaluation full combo w1",
+                "evaluation full combo w2",
+                "evaluation full combo w3",
+                "evaluation full combo w4",
+            ],
+            when_today: Some(
+                "On the results, third in the list, a play not failed with a full combo of that kind: w1 every judgment the best, w2 nothing worse than the second, w3 the third, w4 a plain full combo where the rules keep the combo on the fourth judgment.",
+            ),
+            saw: "The results show a full combo; the grade has landed.",
+            not_assume: &[
+                "A new record or a first clear (those come first where they apply).",
+                "The grade.",
+            ],
+            late_today: Some("Said once the grade lands."),
+            often_today: Some("Once, as the first the pack has of the results' list."),
+            show: "stress-results",
+            ..BLANK
+        },
+        Situation {
+            id: "grade",
+            title: "Results: the grade",
+            kind: "grade",
+            lines: &[
+                "evaluation aaaaa",
+                "evaluation aaaa",
+                "evaluation aaa",
+                "evaluation aa",
+                "evaluation a",
+                "evaluation b",
+                "evaluation c",
+                "evaluation d",
+                "evaluation e",
+                "evaluation f",
+            ],
+            when_today: Some(
+                "On the results, fourth in the list: the grade as one of StepMania's seven, aaaa (best) to d, and e for a failed play. Under DDI: Absolute Dito and Absolute Bot aaaa, SSS aaa, SS aa, S a, A b, B c, C and D d. Other rules by letter, or by place. aaaaa is never raised (only its own chain's head); f only as e's fallback.",
+            ),
+            saw: "The grade has just landed on the results.",
+            not_assume: &[
+                "The letter's name: the same line stands for different letters under different rules. Say how it went, not what it is called.",
+                "That nothing better was said: only one results line is said, the first the pack has.",
+            ],
+            late_today: Some("Said once the grade lands."),
+            often_today: Some("Once, as the first the pack has of the results' list."),
+            show: "draft-results",
+            ..BLANK
+        },
+        Situation {
+            id: "cheer",
+            title: "Cheer",
+            kind: "cheer",
+            lines: &["evaluation cheer"],
+            when_today: Some(
+                "2.5 s after the results' line starts, where a line was said and the grade is aa or better (under DDI, SS or better); never after a quit.",
+            ),
+            when_proposed: Some(
+                "Queued after the results' line's voiced end rather than at a fixed 2.5 s, never over it.",
+            ),
+            saw: "A high grade, and the announcer has just said so.",
+            not_assume: &["Which line came before it."],
+            late_today: Some(
+                "At 2.5 s after the line's start, whatever its length: today it may overlap a long line.",
+            ),
+            often_today: Some("Once."),
+            before: Some("Always the results' line (a record, a full combo or the grade)."),
+            show: "draft-results",
+        },
+        // -------------------------------------------------- song select
+        Situation {
+            id: "intro",
+            title: "Song select's intro",
+            kind: "intro",
+            lines: &["select music intro"],
+            when_today: Some(
+                "Every time song select shows, after a play too. Its sound is waited for up to 1.5 s if it is not decoded yet, then dropped.",
+            ),
+            when_proposed: Some("A chart started while it speaks cuts it (section 2.8)."),
+            saw: "The song list has just appeared, the preview of the song under the cursor starting.",
+            not_assume: &[
+                "That it is the first visit, or that they just finished a play.",
+                "That it is heard to its end: starting a chart cuts it under the draft (today the comment plays over it, and the web stops it as the play takes the sound).",
+            ],
+            late_today: Some("Up to 1.5 s if its sound is not ready, else dropped."),
+            often_today: Some("Every showing."),
+            show: "draft-select",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_new",
+            title: "Song select: a chart never played",
+            kind: "comment_new",
+            lines: &["select music comment new"],
+            when_today: Some(
+                "When a chart is started (Enter or Start, not in a room) and it has no best under the rules in effect.",
+            ),
+            saw: "They chose a chart with no kept play under these rules and pressed Start.",
+            not_assume: &[
+                "That the song is new to them: another chart, or another ruleset, may have plays.",
+                "That it is hard or easy.",
+            ],
+            late_today: Some("Up to 1.5 s if its sound is not ready."),
+            often_today: Some("Once a chart started."),
+            show: "draft-select",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_repeat",
+            title: "Song select: played this session",
+            kind: "comment_repeat",
+            lines: &["select music comment repeat"],
+            when_today: Some(
+                "When a chart is started and its best was last played since the app started (first in the order).",
+            ),
+            saw: "They chose a chart they already played since the game started.",
+            not_assume: &[
+                "That the last play went badly, or well.",
+                "That it was the play just before.",
+            ],
+            late_today: Some("Up to 1.5 s if its sound is not ready."),
+            often_today: Some("Once a chart started."),
+            show: "stress-select",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_hard",
+            title: "Song select: a hard chart",
+            kind: "comment_hard",
+            lines: &["select music comment hard"],
+            when_today: Some(
+                "When a chart is started that has a best not played this session, and the song's own meter is 10 or more.",
+            ),
+            when_proposed: Some(
+                "Only where the player's stretch is unknown; a known stretch says stretch or comfortable instead.",
+            ),
+            saw: "They chose a chart with a high meter.",
+            not_assume: &[
+                "That it is hard for them: the meter is the song's, not theirs.",
+                "That they never played it (they have).",
+            ],
+            late_today: Some("Up to 1.5 s if its sound is not ready."),
+            often_today: Some("Once a chart started."),
+            show: "stress-select",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_general",
+            title: "Song select: any other chart",
+            kind: "comment_general",
+            lines: &["select music comment general"],
+            when_today: Some("When a chart is started and none of the others apply."),
+            saw: "They chose a chart and pressed Start.",
+            not_assume: &["Anything of the chart: it is what every other comment falls back to."],
+            late_today: Some("Up to 1.5 s if its sound is not ready."),
+            often_today: Some("Once a chart started."),
+            show: "show-select-comments",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_chasing",
+            title: "Song select: chasing a better result (proposed)",
+            kind: "comment_chasing",
+            lines: &["select music comment chasing"],
+            when_proposed: Some(
+                "When a chart is started (first in the proposed order): at least three comparable plays in the last 30 days, the best not improved in the last three, and the next letter close (within 3 points of percent) or the chart a fair stretch or a stretch. Open: O6 (start only), O10, and every number.",
+            ),
+            saw: "They chose a chart they have been trying to do better on lately.",
+            not_assume: &[
+                "That the next letter is close (a fair stretch is enough).",
+                "That they will improve this time.",
+                "That it is a favorite.",
+            ],
+            show: "show-select-comments",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_favorite",
+            title: "Song select: a favorite (proposed)",
+            kind: "comment_favorite",
+            lines: &["select music comment favorite"],
+            when_proposed: Some(
+                "When a chart is started of a song marked as a favorite (any of its charts), where chasing does not apply.",
+            ),
+            saw: "They chose a song they have marked with a heart.",
+            not_assume: &[
+                "That this chart is the one they like: favorites are by song.",
+                "That they played it often.",
+            ],
+            show: "show-select-comments",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_stretch",
+            title: "Song select: a stretch (proposed)",
+            kind: "comment_stretch",
+            lines: &["select music comment stretch"],
+            when_proposed: Some(
+                "When a chart is started that the player model (C2) rates A stretch for them, where chasing and favorite do not apply. The model fits, on each scale the chart has (the song's meter, MSD, the estimate), the level where the player's best accuracy falls below a comfortable line (90% under DDI) and a hard line (75%); a chart's own recent plays decide where it has them. Unknown with fewer than five charts played on that scale: then today's comments. Where exactly A stretch begins, and what Out of reach says, is open (section 2.5), as is every number.",
+            ),
+            saw: "They chose a chart above what they usually play comfortably.",
+            not_assume: &[
+                "That they will fail it.",
+                "That they never played it.",
+                "That the chart is hard in itself: it is hard for them.",
+            ],
+            show: "show-select-comments",
+            ..BLANK
+        },
+        Situation {
+            id: "comment_comfortable",
+            title: "Song select: comfortable (proposed)",
+            kind: "comment_comfortable",
+            lines: &["select music comment comfortable"],
+            when_proposed: Some(
+                "When a chart is started that the player model (C2) rates Comfortable for them (as stretch's sheet says how), where chasing and favorite do not apply. Open: as stretch's.",
+            ),
+            saw: "They chose a chart well within what they play comfortably.",
+            not_assume: &[
+                "That they played this chart before (the rating may come from the chart's level alone).",
+                "That it is boring or too easy for them.",
+            ],
+            show: "show-select-comments",
+            ..BLANK
+        },
+        // ------------------------------------------------------- battle
+        Situation {
+            id: "match_begin",
+            title: "Battle: the match begins",
+            kind: "match_begin",
+            lines: &["battle match begin"],
+            when_today: Some(
+                "In ready's place as the match's first stage starts, with ready's room rules.",
+            ),
+            saw: "The first stage of a match has just started; the other players' fields are beside theirs.",
+            not_assume: &["How many players there are, or who they are."],
+            late_today: Some("Never late: placed as ready is."),
+            often_today: Some("Once a match."),
+            show: "show-match-not-won",
+            ..BLANK
+        },
+        Situation {
+            id: "stage_begin",
+            title: "Battle: a stage begins",
+            kind: "stage_begin",
+            lines: &["battle stage begin"],
+            when_today: Some(
+                "In ready's place as a stage after the first starts (and the match's first and final stages' fallback).",
+            ),
+            saw: "A new stage of the match has just started.",
+            not_assume: &["Which stage it is, or how the match stands."],
+            late_today: Some("Never late: placed as ready is."),
+            often_today: Some("Once a stage."),
+            show: "stress-battle-stretch",
+            ..BLANK
+        },
+        Situation {
+            id: "final_stage",
+            title: "Battle: the final stage",
+            kind: "final_stage",
+            lines: &["battle final stage"],
+            when_today: Some("In ready's place as the match's last stage starts."),
+            saw: "The last stage of the match has just started.",
+            not_assume: &["Who leads the match."],
+            late_today: Some("Never late: placed as ready is."),
+            often_today: Some("Once a match."),
+            show: "show-final-stage",
+            ..BLANK
+        },
+        Situation {
+            id: "life_critical",
+            title: "Battle: life critical",
+            kind: "life_critical",
+            lines: &["battle life critical"],
+            when_today: Some(
+                "In a stage, once, when the player's gauge enters danger from not in danger (failing on, the stage not decided). A gauge in danger from the start never says it.",
+            ),
+            saw: "Their life gauge has just dropped into danger during a stage.",
+            not_assume: &[
+                "That they will go out.",
+                "What hit them (a shock or their own misses).",
+            ],
+            late_today: Some(BATTLE_LATE),
+            often_today: Some("Once a stage."),
+            show: "stress-urgent-on-urgent",
+            ..BLANK
+        },
+        Situation {
+            id: "attack_incoming",
+            title: "Battle: an attack is coming",
+            kind: "attack_incoming",
+            lines: &["battle attack incoming"],
+            when_today: Some(
+                "When an attack against the player is committed; dropped if it could not start before its first shock comes into view (the shock's time less the reading horizon). Not said again within 6 s of the last.",
+            ),
+            saw: "Shocks are on their way into their field; the warning shows by the receptors.",
+            not_assume: &[
+                "Who sent it.",
+                "How many shocks, or when exactly they come.",
+                "That they can avoid them.",
+            ],
+            late_today: Some(
+                "As every battle line (at once where nothing speaks; after a combo or end line's voice; over a battle line of lower priority, both playing; dropped behind one of equal or higher priority), and dropped once it could no longer start before its first shock comes into view.",
+            ),
+            often_today: Some("At most once in 6 s."),
+            show: "stress-battle-stretch",
+            ..BLANK
+        },
+        Situation {
+            id: "attack_launched",
+            title: "Battle: the player's attack is sent",
+            kind: "attack_launched",
+            lines: &["battle attack launched"],
+            when_today: Some(
+                "When an attack of the player's own is committed (their power bar full).",
+            ),
+            saw: "Their power bar just emptied: an attack went to another player.",
+            not_assume: &["Whom it went to.", "That it will hurt them."],
+            late_today: Some(BATTLE_LATE),
+            often_today: Some("Each attack sent."),
+            show: "draft-stage-queue",
+            ..BLANK
+        },
+        Situation {
+            id: "steps",
+            title: "Battle: a step up or down (Charts: Adaptive)",
+            kind: "step_up",
+            lines: &["battle step up", "battle step down"],
+            when_today: Some(
+                "At the boundary where the player's chart changes under Adaptive charts: up after bars of full life without a miss, down when life ran out. Waits up to 1 s behind a line being said, else dropped; no fallback.",
+            ),
+            saw: "Their chart has just changed to a harder (up) or easier (down) one; the new chart's notes begin.",
+            not_assume: &[
+                "That stepping down is a failure to scold: it is how the match keeps them in.",
+                "The chart's name or level.",
+            ],
+            late_today: Some("Up to 1 s, then dropped."),
+            often_today: Some("Each step."),
+            show: "stress-battle-stretch",
+            ..BLANK
+        },
+        Situation {
+            id: "survivors",
+            title: "Battle: players left",
+            kind: "survivors",
+            lines: &["battle survivors 4", "battle survivors 2"],
+            when_today: Some(
+                "When the number of players still in the stage reaches 4 or 2 (only the count reached, never one passed over; never at one, which decides the stage). Told to someone watching too.",
+            ),
+            saw: "Other players have gone out; this many are still in.",
+            not_assume: &["That the player is among them: a spectator hears it too."],
+            late_today: Some(BATTLE_LATE),
+            often_today: Some("Once a count a stage."),
+            show: "stress-ten-in-a-second",
+            ..BLANK
+        },
+        Situation {
+            id: "eliminated",
+            title: "Battle: out of the stage",
+            kind: "eliminated",
+            lines: &["battle eliminated"],
+            when_today: Some(
+                "When the player's life runs out in a stage (once); it silences the same frame's life critical and players left.",
+            ),
+            saw: "Their life ran out; they are out of this stage and watch the rest.",
+            not_assume: &["That the match is lost.", "Who won."],
+            late_today: Some(BATTLE_LATE),
+            often_today: Some("Once a stage."),
+            show: "stress-urgent-on-urgent",
+            ..BLANK
+        },
+        Situation {
+            id: "stage_won",
+            title: "Battle: the stage won",
+            kind: "stage_won",
+            lines: &["battle stage won"],
+            when_today: Some(
+                "When the stage is decided with the player alone first (everyone else out), during the play; or at the stage's results when its song ended with them alone first.",
+            ),
+            saw: "They won the stage, alone in first place.",
+            not_assume: &[
+                "That the song is over: an early win plays on (song finished comes at its end).",
+                "That the match is won.",
+            ],
+            late_today: Some(BATTLE_LATE),
+            often_today: Some("Once a stage."),
+            show: "stress-battle-stretch",
+            ..BLANK
+        },
+        Situation {
+            id: "stage_not_won",
+            title: "Battle: the stage not won",
+            kind: "stage_not_won",
+            lines: &["battle stage not won"],
+            when_today: Some(
+                "At the stage's results, once the room confirms it, when the player was still in at the song's end but not first.",
+            ),
+            saw: "They finished the stage but someone else won it.",
+            not_assume: &["Their place.", "That they played badly."],
+            late_today: Some(
+                "Once the room confirms the stage, after a play's end line still speaking.",
+            ),
+            often_today: Some("Once a stage."),
+            show: "show-match-not-won",
+            ..BLANK
+        },
+        Situation {
+            id: "stage_drawn",
+            title: "Battle: first place shared",
+            kind: "stage_drawn",
+            lines: &["battle stage drawn"],
+            when_today: Some(
+                "When the stage is decided with the player among several first, during the play or at its results.",
+            ),
+            saw: "They share first place of the stage with others.",
+            not_assume: &["With how many."],
+            late_today: Some(BATTLE_LATE),
+            often_today: Some("Once a stage."),
+            show: "show-drawn",
+            ..BLANK
+        },
+        Situation {
+            id: "song_finished",
+            title: "Battle: the winner's song ends",
+            kind: "song_finished",
+            lines: &["battle song finished"],
+            when_today: Some(
+                "At the stage's results, after the player won the stage early and played on to the song's end (not after a quit).",
+            ),
+            saw: "They had already won the stage and have now played to the end of the song.",
+            not_assume: &["That they kept playing well after winning."],
+            late_today: Some("Once the room confirms the stage."),
+            often_today: Some("Once a stage."),
+            show: "show-final-stage",
+            ..BLANK
+        },
+        Situation {
+            id: "match_won",
+            title: "Battle: the match won",
+            kind: "match_won",
+            lines: &["battle match won"],
+            when_today: Some(
+                "At the last stage's results, once the room confirms it, said in place of the stage's own end line where the pack has it.",
+            ),
+            saw: "The match is over and they won it.",
+            not_assume: &["That they won the last stage."],
+            late_today: Some("Once the room confirms the stage."),
+            often_today: Some("Once a match."),
+            show: "show-final-stage",
+            ..BLANK
+        },
+        Situation {
+            id: "match_not_won",
+            title: "Battle: the match not won",
+            kind: "match_not_won",
+            lines: &["battle match not won"],
+            when_today: Some("As match won, when someone else won the match."),
+            saw: "The match is over and someone else won it.",
+            not_assume: &["Their place in the match.", "That they lost every stage."],
+            late_today: Some("Once the room confirms the stage."),
+            often_today: Some("Once a match."),
+            show: "show-match-not-won",
+            ..BLANK
+        },
+        Situation {
+            id: "match_drawn",
+            title: "Battle: the match drawn",
+            kind: "match_drawn",
+            lines: &["battle match drawn"],
+            when_today: Some("As match won, when the player shares the match's first place."),
+            saw: "The match is over and they share first place.",
+            not_assume: &["With how many."],
+            late_today: Some("Once the room confirms the stage."),
+            often_today: Some("Once a match."),
+            show: "show-drawn",
+            ..BLANK
+        },
+    ]
+}
+
+/// A row of a sheet: its label and what it says.
+#[derive(Clone, Debug, Serialize)]
+pub struct Row {
+    pub label: &'static str,
+    pub items: Vec<String>,
+}
+
+/// A sheet as the page and the documents show it.
+#[derive(Clone, Debug, Serialize)]
+pub struct Sheet {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub kind: &'static str,
+    /// play, battle, results or select.
+    pub group: &'static str,
+    /// today or draft.
+    pub origin: &'static str,
+    pub lines: Vec<&'static str>,
+    pub rows: Vec<Row>,
+    /// The scenario that shows it, and the kind to select there.
+    pub show: &'static str,
+}
+
+fn seconds(s: f64) -> String {
+    let t = format!("{s:.2}");
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    format!("{t} s")
+}
+
+fn ms(s: f64) -> String {
+    format!("{} ms", (s * 1000.0).round())
+}
+
+fn shape(s: Shape) -> &'static str {
+    match s {
+        Shape::Linear => "straight",
+        Shape::EqualPower => "equal-power",
+        Shape::Exponential => "exponential",
+    }
+}
+
+fn sense(s: Sense) -> &'static str {
+    match s {
+        Sense::Praise => "praise",
+        Sense::BadNews => "bad news",
+        Sense::Neutral => "neutral",
+    }
+}
+
+/// A class's plural, in plain words.
+fn class_words(c: Class) -> &'static str {
+    match c {
+        Class::Opening => "opening lines",
+        Class::Urgent => "urgent lines",
+        Class::Outcome => "outcome lines",
+        Class::Event => "event lines",
+        Class::Remark => "remarks",
+    }
+}
+
+fn list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [a, b] => format!("{a} and {b}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+    }
+}
+
+/// How a cut sounds under these rules, in words.
+pub fn cut_words(rules: &Rules) -> String {
+    let c = &rules.cut;
+    let next = if c.next_after <= 0.0 {
+        "the new line starting as the fade starts".to_string()
+    } else if (c.next_after - c.fade).abs() < 1e-9 {
+        "the new line starting as the fade ends".to_string()
+    } else if c.next_after < c.fade {
+        format!("the new line starting {} into the fade", ms(c.next_after))
+    } else {
+        format!(
+            "the new line starting {} after the fade ends",
+            ms(c.next_after - c.fade)
+        )
+    };
+    format!(
+        "a {} {} fade, {next}",
+        ms(c.fade.max(ddi_voice_director::MIN_FADE)),
+        shape(c.shape)
+    )
+}
+
+/// Classes in words: "any line" for all of them.
+fn classes_words(cs: &[Class]) -> String {
+    if cs.len() == Class::ALL.len() {
+        return "any line".into();
+    }
+    list(
+        &cs.iter()
+            .map(|c| class_words(*c).to_string())
+            .collect::<Vec<_>>(),
+    )
+}
+
+fn classes(rules: &Rules, of: Class, action: Action) -> Vec<Class> {
+    Class::ALL
+        .into_iter()
+        .filter(|c| rules.table.get(of).get(*c) == action)
+        .collect()
+}
+
+fn cut_by(rules: &Rules, kind: &Kind) -> Vec<String> {
+    let mut by: Vec<String> = Class::ALL
+        .into_iter()
+        .filter(|c| rules.table.get(*c).get(kind.class) == Action::Cut && *c != kind.class)
+        .map(|c| class_words(c).to_string())
+        .collect();
+    if rules.table.get(kind.class).get(kind.class) == Action::Cut {
+        by.push(format!("another of the {}", class_words(kind.class)));
+    } else if rules.higher_order_cuts.contains(&kind.class) {
+        by.push(format!("{} of a higher order", class_words(kind.class)));
+    }
+    if kind.sense == Sense::Praise && rules.retort.enabled && rules.retort.cuts {
+        by.push("the retort, where a mistake lands while it is said".into());
+    }
+    if kind.has(Tag::Milestone) && rules.choices.battle_cuts_milestones {
+        by.push("a battle line, in a stage (O13)".into());
+    }
+    if kind.has(Tag::Intro) && rules.choices.comment_cuts_intro {
+        by.push("song select's comment, as a chart is started".into());
+    }
+    by
+}
+
+/// The sheets, their computed rows made from `rules` and the lines'
+/// catalog.
+pub fn sheets(rules: &Rules, lines: &[LineInfo]) -> Vec<Sheet> {
+    situations()
+        .into_iter()
+        .filter_map(|s| sheet(&s, rules, lines))
+        .collect()
+}
+
+fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
+    let kind = rules.kind(s.kind)?;
+    let group = match kind.group {
+        ddi_voice_director::Group::Play => "play",
+        ddi_voice_director::Group::Battle => "battle",
+        ddi_voice_director::Group::Results => "results",
+        ddi_voice_director::Group::Select => "select",
+    };
+    let draft = kind.origin == Origin::Draft;
+    let mut rows = Vec::new();
+    let mut push = |label: &'static str, items: Vec<String>| {
+        if !items.is_empty() {
+            rows.push(Row { label, items });
+        }
+    };
+    push(
+        "Said when",
+        [
+            s.when_today.map(|w| format!("Today: {w}")),
+            s.when_proposed.map(|w| {
+                if draft {
+                    format!("Proposed, not in the game yet: {w}")
+                } else {
+                    format!("Proposed: {w}")
+                }
+            }),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+    );
+    push("What the player just did or saw", vec![s.saw.to_string()]);
+    push(
+        "It may not assume",
+        s.not_assume.iter().map(|n| n.to_string()).collect(),
+    );
+    // How late.
+    let mut late = Vec::new();
+    if let Some(t) = s.late_today {
+        late.push(format!("Today: {t}"));
+    }
+    let waits = classes(rules, kind.class, Action::Wait);
+    let drops = classes(rules, kind.class, Action::Drop);
+    late.push(format!(
+        "Under the draft's director: at once where the voice is free{}{}.",
+        if waits.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; behind {} it waits for that line's voice to end, {}",
+                classes_words(&waits),
+                match kind.worth {
+                    Some(w) => format!(
+                        "up to {} after it is raised, then it is dropped",
+                        seconds(w)
+                    ),
+                    None => "as long as it takes".into(),
+                }
+            )
+        },
+        if drops.is_empty() {
+            String::new()
+        } else {
+            format!("; behind {} it is dropped", classes_words(&drops))
+        }
+    ));
+    push("How late it can be heard", late);
+    // Before.
+    let mut before: Vec<String> = s.before.map(str::to_string).into_iter().collect();
+    let cuts = classes(rules, kind.class, Action::Cut);
+    if !waits.is_empty() && !kind.has(Tag::Retort) {
+        before.push(if waits.len() == Class::ALL.len() {
+            "The end of any line it waited behind.".to_string()
+        } else {
+            format!(
+                "The end of one of the {} it waited behind.",
+                classes_words(&waits)
+            )
+        });
+    }
+    if !cuts.is_empty() {
+        before.push(format!(
+            "One of the {} cut short by it.",
+            classes_words(&cuts)
+        ));
+    }
+    push("What may be heard just before it", before);
+    // Cuts.
+    let cut = cut_words(rules);
+    let mut cuts_row = Vec::new();
+    if s.when_today.is_some() {
+        cuts_row.push(
+            "Today nothing is cut: a line due while another speaks plays over it, or is dropped; a quit or a restart stops every sound (5 ms fade on desktop, none on the web).".into(),
+        );
+    }
+    if !cuts.is_empty() {
+        cuts_row.push(format!(
+            "It cuts {} being said ({cut}).",
+            classes_words(&cuts)
+        ));
+    }
+    if kind.has(Tag::Retort) {
+        cuts_row.push(if rules.retort.cuts {
+            format!("It cuts the praise line it answers ({cut}; O4).")
+        } else {
+            "It follows the praise line it answers, at its voiced end (O4).".into()
+        });
+    }
+    if kind.has(Tag::Comment) && rules.choices.comment_cuts_intro {
+        cuts_row.push(format!("It cuts song select's intro ({cut})."));
+    }
+    let by = cut_by(rules, kind);
+    let stop = format!(
+        "a {} {} fade",
+        ms(rules.stop.fade.max(ddi_voice_director::MIN_FADE)),
+        shape(rules.stop.shape)
+    );
+    cuts_row.push(if by.is_empty() {
+        format!("Under the draft's director it is cut only by a quit or a restart ({stop}).")
+    } else {
+        format!(
+            "Under the draft's director it may be cut by {} ({cut}), and by a quit or a restart ({stop}). Its text should make sense cut short.",
+            list(&by)
+        )
+    });
+    push("What it cuts, and what cuts it", cuts_row);
+    // How often.
+    let mut often = Vec::new();
+    if let Some(t) = s.often_today {
+        often.push(format!("Today: {t}"));
+    }
+    if let Some(f) = &kind.family
+        && let Some(c) = rules.cooldowns.get(f)
+    {
+        often.push(format!(
+            "Under the draft's director: once said, no other line of its family ({f}) for {}.",
+            seconds(*c)
+        ));
+    }
+    if kind.has(Tag::Retort) {
+        let r = &rules.retort;
+        often.push(format!(
+            "At most {} a play, at least {} apart, never in a play's first {}.",
+            r.per_play,
+            seconds(r.cooldown),
+            seconds(r.not_before)
+        ));
+    }
+    push("How often", often);
+    // Where.
+    let told: Vec<String> = Place::ALL
+        .into_iter()
+        .filter(|p| rules.told_in(kind, *p))
+        .map(|p| p.name().to_string())
+        .collect();
+    push(
+        "Where",
+        vec![if told.is_empty() {
+            "Nowhere under these rules.".into()
+        } else {
+            format!("Told in {}.", list(&told))
+        }],
+    );
+    push(
+        "Class and sense",
+        vec![format!(
+            "{}{}, {}.",
+            kind.class.name(),
+            if kind.order > 0 && kind.order < 255 {
+                format!(" (order {})", kind.order)
+            } else {
+                String::new()
+            },
+            sense(kind.sense)
+        )],
+    );
+    // Fallback.
+    let mut fb = Vec::new();
+    for id in s.lines {
+        let f = lines
+            .iter()
+            .find(|l| l.id == *id)
+            .map(|l| l.fallbacks.clone())
+            .unwrap_or_default();
+        fb.push(if f.is_empty() {
+            format!("{id}: nothing in its place; silence.")
+        } else {
+            format!("{id}: {}, then silence.", f.join(", then "))
+        });
+    }
+    // A long list of one fallback each reads as one sentence.
+    if fb.len() > 4 {
+        let first = fb[0].split_once(": ").map(|(_, f)| f.to_string());
+        if fb
+            .iter()
+            .all(|l| l.split_once(": ").map(|(_, f)| f.to_string()) == first)
+        {
+            fb = vec![format!("Each: {}", first.unwrap_or_default())];
+        }
+    }
+    push("If a pack lacks it", fb);
+    Some(Sheet {
+        id: s.id,
+        title: s.title,
+        kind: s.kind,
+        group,
+        origin: if draft { "draft" } else { "today" },
+        lines: s.lines.to_vec(),
+        rows,
+        show: s.show,
+    })
+}
+
+fn wrap(text: &str, width: usize, first: &str, rest: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut line = first.to_string();
+    let mut empty = true;
+    for word in text.split_whitespace() {
+        if !empty && line.chars().count() + 1 + word.chars().count() > width {
+            out.push(line);
+            line = rest.to_string();
+            empty = true;
+        }
+        if !empty {
+            line.push(' ');
+        }
+        line.push_str(word);
+        empty = false;
+    }
+    out.push(line);
+    out
+}
+
+/// A sheet as Markdown, for the revamp document.
+pub fn markdown(s: &Sheet, texts: &[String]) -> String {
+    let mut out = format!("#### {}\n\n", s.title);
+    let lines: Vec<String> = s.lines.iter().map(|l| format!("`{l}`")).collect();
+    out.push_str(&wrap(&format!("Line: {}.", list(&lines)), 72, "", "").join("\n"));
+    out.push_str("\n\n");
+    for row in &s.rows {
+        if row.items.len() == 1 {
+            out.push_str(
+                &wrap(&format!("**{}**: {}", row.label, row.items[0]), 72, "", "").join("\n"),
+            );
+            out.push('\n');
+        } else {
+            out.push_str(&format!("**{}**:\n\n", row.label));
+            for item in &row.items {
+                out.push_str(&wrap(item, 72, "- ", "  ").join("\n"));
+                out.push('\n');
+            }
+        }
+        out.push('\n');
+    }
+    if !texts.is_empty() {
+        out.push_str("**Provisional texts** (Mr. Clank, English, to be rewritten):\n\n");
+        for t in texts {
+            out.push_str(&format!("- \"{t}\"\n"));
+        }
+        out.push('\n');
+    }
+    out.push_str(
+        &wrap(
+            &format!("**Show me**: the study's scenario `{}`.", s.show),
+            72,
+            "",
+            "",
+        )
+        .join("\n"),
+    );
+    out.push('\n');
+    out
+}
+
+/// A sheet as the comment above its line in `pack.toml`.
+pub fn pack_comment(s: &Sheet) -> String {
+    let mut out = vec![format!(
+        "# {}: PROVISIONAL texts, to be rewritten.",
+        s.title
+    )];
+    for row in &s.rows {
+        if let [one] = row.items.as_slice() {
+            out.extend(wrap(&format!("{}: {one}", row.label), 76, "# ", "#   "));
+        } else {
+            out.push(format!("# {}:", row.label));
+            for item in &row.items {
+                out.extend(wrap(item, 76, "# - ", "#   "));
+            }
+        }
+    }
+    out.push(format!("# Show me: the study's scenario {}.", s.show));
+    out.join("\n")
+}

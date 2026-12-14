@@ -26,6 +26,7 @@ and make our announcer with the one chosen.
     uv run tools/announcer-design/kokoro.py speak [--voices ...] [--styles plain lead] [--lines ...]
     uv run tools/announcer-design/kokoro.py context
     uv run tools/announcer-design/kokoro.py pack [PACK.toml ...] [--bundle]
+    uv run tools/announcer-design/kokoro.py --out target/announcer-director/kokoro pack --provisional
     uv run tools/announcer-design/kokoro.py loudness [PACK.toml ...] --dest DIR
 
 `sample` has every voice of `[kokoro] sample` (Kokoro's own) and every
@@ -49,6 +50,12 @@ another. `loudness` has a few lines of each pack made at several levels
 (`--levels`, voiced RMS in dBFS) under `--dest`, with what each measures
 (LUFS, true peak, what the compressor and the limiter took): how loud our
 packs are to be is heard there.
+`pack --provisional` makes a pack file's `[[provisional]]` lines instead
+(lines for moments the game does not raise yet, which the announcer
+director's study plays; docs/plans/announcer-revamp.md, section 2.19),
+as a pack of their own named `<name> provisional`, never bundled: the
+game's catalog does not know their folders, and a bundled pack's script
+would refuse a folder it does not know.
 
 Every sound is tidied by the game's own code, the announcer studio's
 (`ddi_library::announcer::tidy` through `cargo run -p xtask -- announcer
@@ -926,6 +933,8 @@ def main():
                     default=[A.HERE / "pack.toml", A.HERE / "pack-ja.toml"])
     pk.add_argument("--bundle", action="store_true",
                     help="put each pack in the game, assets/announcers/<bundle or name>/, with its PROVENANCE.toml")
+    pk.add_argument("--provisional", action="store_true",
+                    help="make each pack file's [[provisional]] lines alone, as '<name> provisional', never bundled")
     ld = sub.add_parser("loudness")
     ld.add_argument("packs", nargs="*", type=Path,
                     default=[A.HERE / "pack.toml", A.HERE / "pack-ja.toml"])
@@ -946,16 +955,26 @@ def main():
             sys.exit(f"{v['name']!r}: names are lower case letters, digits and single hyphens")
     state = A.State(args.out.resolve())
     if args.cmd == "pack":
+        if args.provisional and args.bundle:
+            sys.exit("--provisional lines are never bundled")
         for path in args.packs:
             with open(path, "rb") as f:
                 pack = tomllib.load(f)
+            source = path.name
+            if args.provisional:
+                if not pack.get("provisional"):
+                    continue
+                # Its own pack, made from its own source: nothing of the
+                # pack's own lines is made, kept or removed by it.
+                pack = {**pack, "name": f"{pack['name']} provisional", "line": pack["provisional"]}
+                source = f"{path.name} provisional"
             effect = None
             if pack.get("effect"):
                 from stadium import Stadium
                 effect = Stadium(state.out, Tidy.command)
                 if pack["effect"] != effect.recipe["preset"]:
                     sys.exit(f"Unsupported pack effect {pack['effect']!r}")
-            cmd_pack(cfg, path.name, pack, Kokoro(pack["kokoro"]), state, effect)
+            cmd_pack(cfg, source, pack, Kokoro(pack["kokoro"]), state, effect)
             if args.bundle:
                 bundle(path, pack, state)
         A.write_page(cfg, state)

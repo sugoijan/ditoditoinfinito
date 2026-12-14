@@ -1,0 +1,78 @@
+{
+  "id": "show-select-comments",
+  "title": "Show me: song select's comments, today's and proposed",
+  "place": "select",
+  "from": 0,
+  "to": 30,
+  "about": "Song select (proposed comments scripted): the intro, then charts started one after another, each with a different comment: today's general, then the proposed chasing, favorite, stretch and comfortable.",
+  "happenings": [
+    {
+      "what": "select",
+      "at": 0.3,
+      "which": "intro"
+    },
+    {
+      "what": "select",
+      "at": 5.0,
+      "which": "comment_general"
+    },
+    {
+      "what": "select",
+      "at": 10.0,
+      "which": "comment_chasing"
+    },
+    {
+      "what": "select",
+      "at": 15.0,
+      "which": "comment_favorite"
+    },
+    {
+      "what": "select",
+      "at": 20.0,
+      "which": "comment_stretch"
+    },
+    {
+      "what": "select",
+      "at": 25.0,
+      "which": "comment_comfortable"
+    }
+  ],
+  "assumes": [
+    {
+      "id": "select music comment chasing",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "select music comment favorite",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "select music comment stretch",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "select music comment comfortable",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

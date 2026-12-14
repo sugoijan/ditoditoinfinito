@@ -1,0 +1,161 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 0.8,
+      "kind": "quit",
+      "source": 1
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "results",
+      "phase": "reveal"
+    },
+    {
+      "at": 0.8,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "results",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 0.8,
+        "line": "evaluation quit",
+        "take": 0,
+        "file": "Clank/en/evaluation quit/calling-it-there-no-problem.mp3",
+        "voiced_end": 2.71,
+        "sound_end": 3.386
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 0.8,
+        "kind": "quit",
+        "moment": 0,
+        "source": 1,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "evaluation quit",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 0.8,
+            "take": 0,
+            "voiced_end": 2.71,
+            "sound_end": 3.386,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 0.80 (take 1): its voice to 2.71, its sound to 3.39."
+        ],
+        "state": {
+          "at": 0.8,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 0.8,
+        "speaking": {
+          "entry": 0,
+          "kind": "quit",
+          "line": "evaluation quit",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 0.8,
+          "voiced_end": 2.71,
+          "sound_end": 3.386
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.71,
+        "speaking": {
+          "entry": 0,
+          "kind": "quit",
+          "line": "evaluation quit",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 0.8,
+          "voiced_end": 2.71,
+          "sound_end": 3.386
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.386,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

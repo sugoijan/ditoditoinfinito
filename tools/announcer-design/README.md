@@ -449,3 +449,24 @@ checks them (`DDI_WRITE_GOLDEN=1` rewrites them, and `--bin pack --
 use), and `node tools/announcer-design/director/compare.mjs` checks the
 wasm gives the same text. A folder picked in the page is read there only;
 nothing is uploaded. Play starts its sound from the press, at a low volume.
+
+Round AV3 (section 2.19): the Lines tab is a sheet for every line (when
+it is said, what the player just did or saw, what its text may not
+assume, how late, what cuts it, how often, where, its fallback, Show me),
+the Rules tab opens on the rules in sentences and the open choices, each
+with a Show me of its two answers side by side. The sheets are
+`director/study/src/sheets.rs`; `cargo run -p ddi-director-study --bin
+sheets` prints them, `-- --rules` the sentences, and `-- --write` puts the
+new lines' sheets above their `[[provisional]]` entries in `pack.toml`
+and in section 2.19 (`cargo test -p ddi-director-study --test sheets`
+fails where they differ). The provisional lines are never bundled. To
+hear them in the page, make them, then measure them for it (uv, cargo
+and ffmpeg; they land under `target/` alone):
+
+```sh
+uv run tools/announcer-design/kokoro.py --out target/announcer-director/kokoro pack --provisional
+cargo run -p ddi-director-study --bin pack
+```
+
+Until then the page says their texts and plays a tone, their lengths
+assumed.

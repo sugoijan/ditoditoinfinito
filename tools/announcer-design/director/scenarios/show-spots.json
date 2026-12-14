@@ -1,0 +1,43 @@
+{
+  "id": "show-spots",
+  "title": "Show me: trouble spots played clean (proposed)",
+  "place": "play",
+  "from": 0,
+  "to": 50,
+  "about": "Section 2.5's C3 (proposed, scripted): a known trouble spot played clean, then another played clean for the first time.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "spot_clean",
+      "at": 20.0
+    },
+    {
+      "what": "spot_clean",
+      "at": 40.0,
+      "first": true
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay spot clean",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "gameplay spot clean first",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

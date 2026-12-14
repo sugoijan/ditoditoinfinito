@@ -1,0 +1,31 @@
+{
+  "id": "show-o16",
+  "title": "Show me O16: a pack makes combo stopped quiet",
+  "place": "play",
+  "from": 15,
+  "to": 26,
+  "about": "O16 (open): this scenario's pack makes combo stopped an event line. A combo breaks just as a comment starts: allowed (recommended), it waits behind the comment and is dropped; not allowed, it cuts the comment.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "comment",
+      "at": 20.0,
+      "which": "good"
+    },
+    {
+      "what": "miss",
+      "at": 20.05,
+      "combo": 80
+    }
+  ],
+  "assumes": [],
+  "marks": [
+    {
+      "line": "gameplay combo stopped",
+      "class": "event"
+    }
+  ]
+}

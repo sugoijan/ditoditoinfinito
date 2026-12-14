@@ -1,0 +1,30 @@
+{
+  "id": "show-o13",
+  "title": "Show me O13: a battle line during a milestone",
+  "place": "stage",
+  "from": 8,
+  "to": 18,
+  "about": "O13 (open): in a stage, the player's attack is launched just as the 100 combo line starts. Waiting (recommended) it outlives its 1 s and is dropped; cutting, it is said at once.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 12.0,
+      "combo": 100
+    },
+    {
+      "what": "battle",
+      "at": 12.1,
+      "event": "attack_launched"
+    }
+  ],
+  "assumes": []
+}

@@ -1,0 +1,36 @@
+{
+  "id": "show-play-full-combo",
+  "title": "Show me: a long combo and a full combo",
+  "place": "play",
+  "from": 15,
+  "to": 46,
+  "about": "A combo of 1000, then 1100 (a count the built-in pack has no line of its own for: combo overflow), then the play ends with a full combo of the best judgment, and cleared follows.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 1000
+    },
+    {
+      "what": "hit",
+      "at": 30.0,
+      "combo": 1100
+    },
+    {
+      "what": "play_end",
+      "at": 40.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 40.0,
+      "outcome": "cleared"
+    }
+  ],
+  "assumes": []
+}

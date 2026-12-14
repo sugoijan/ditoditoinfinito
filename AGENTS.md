@@ -3741,7 +3741,14 @@ Rust and the browser are implementation details, not advertised features.
   golden traces in `director/golden/` (`cargo test -p
   ddi-director-study --test golden`, `DDI_WRITE_GOLDEN=1` rewrites them;
   `node tools/announcer-design/director/compare.mjs` the wasm's against
-  them).
+  them); since round AV3 every line's sheet (`study/src/sheets.rs`, the
+  Lines tab; `--bin sheets -- --write` puts the new lines' sheets in
+  `pack.toml` and section 2.19, `--test sheets` checks them) and the
+  provisional English lines for the draft's moments, `pack.toml`'s
+  `[[provisional]]`, never bundled (a folder the catalog does not know
+  gets the built-in pack's script refused whole), made under `target/`
+  by `kokoro.py --out target/announcer-director/kokoro pack
+  --provisional`.
 
 Prefer the latest released versions of dependencies; check crates.io before
 adding one and refresh the lockfile with `cargo update`.

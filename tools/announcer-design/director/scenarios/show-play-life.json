@@ -1,0 +1,49 @@
+{
+  "id": "show-play-life",
+  "title": "Show me: a play's opening, its comments and a fail",
+  "place": "play",
+  "from": 0,
+  "to": 48,
+  "about": "A play of one's own: ready and here we go before the first note, then a comment every 10 s as today raises them (the plain one, the full-life one, the danger one), then a fail.",
+  "happenings": [
+    {
+      "what": "opening",
+      "at": 0.0,
+      "which": "ready"
+    },
+    {
+      "what": "opening",
+      "at": 2.4,
+      "which": "here_we_go"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "comment",
+      "at": 14.0,
+      "which": "good"
+    },
+    {
+      "what": "comment",
+      "at": 26.0,
+      "which": "hot"
+    },
+    {
+      "what": "danger",
+      "at": 33.0
+    },
+    {
+      "what": "comment",
+      "at": 36.0,
+      "which": "danger"
+    },
+    {
+      "what": "play_end",
+      "at": 44.0,
+      "outcome": "failed"
+    }
+  ],
+  "assumes": []
+}

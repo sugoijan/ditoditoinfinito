@@ -1,0 +1,40 @@
+{
+  "id": "show-play-lives",
+  "title": "Show me: a gauge of lives",
+  "place": "play",
+  "from": 0,
+  "to": 40,
+  "about": "A play on a gauge of lives: its comment, two lives lost, the last life, then a fail.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "comment",
+      "at": 14.0,
+      "which": "oni"
+    },
+    {
+      "what": "life_lost",
+      "at": 18.0,
+      "left": 3
+    },
+    {
+      "what": "life_lost",
+      "at": 24.0,
+      "left": 2
+    },
+    {
+      "what": "life_lost",
+      "at": 30.0,
+      "left": 1
+    },
+    {
+      "what": "play_end",
+      "at": 36.0,
+      "outcome": "failed"
+    }
+  ],
+  "assumes": []
+}

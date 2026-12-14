@@ -1,0 +1,41 @@
+{
+  "id": "show-o3",
+  "title": "Show me O3: a praise take marked not praise",
+  "place": "play",
+  "from": 15,
+  "to": 26,
+  "about": "O3 (open): this scenario's pack marks the 100 combo line's takes as not praise (a sarcastic take). A miss during it: allowed (recommended), no retort, and combo stopped cuts it; not allowed, the retort.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 100
+    },
+    {
+      "what": "miss",
+      "at": 20.5,
+      "combo": 104
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay retort",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "line": "gameplay 100 combo",
+      "neutral": true
+    }
+  ]
+}

@@ -58,5 +58,75 @@
     "id": "quit-and-restart",
     "title": "A quit, then a restart",
     "draft": false
+  },
+  {
+    "id": "show-play-life",
+    "title": "Show me: a play's opening, its comments and a fail",
+    "draft": false
+  },
+  {
+    "id": "show-play-lives",
+    "title": "Show me: a gauge of lives",
+    "draft": false
+  },
+  {
+    "id": "show-play-full-combo",
+    "title": "Show me: a long combo and a full combo",
+    "draft": false
+  },
+  {
+    "id": "show-spots",
+    "title": "Show me: trouble spots played clean (proposed)",
+    "draft": true
+  },
+  {
+    "id": "show-results-quit",
+    "title": "Show me: the results after a quit",
+    "draft": false
+  },
+  {
+    "id": "show-select-comments",
+    "title": "Show me: song select's comments, today's and proposed",
+    "draft": true
+  },
+  {
+    "id": "show-match-not-won",
+    "title": "Show me: a match begins, a stage and the match not won",
+    "draft": false
+  },
+  {
+    "id": "show-final-stage",
+    "title": "Show me: the final stage won early, the match won",
+    "draft": false
+  },
+  {
+    "id": "show-drawn",
+    "title": "Show me: first place shared",
+    "draft": false
+  },
+  {
+    "id": "show-o5",
+    "title": "Show me O5: a mistake just after the praise ends",
+    "draft": true
+  },
+  {
+    "id": "show-o13",
+    "title": "Show me O13: a battle line during a milestone",
+    "draft": false
+  },
+  {
+    "id": "show-o15",
+    "title": "Show me O15: the evaluation in a stage (proposed)",
+    "draft": true
+  },
+  {
+    "id": "show-o3",
+    "title": "Show me O3: a praise take marked not praise",
+    "draft": true
+  },
+  {
+    "id": "show-o16",
+    "title": "Show me O16: a pack makes combo stopped quiet",
+    "draft": false
   }
 ]

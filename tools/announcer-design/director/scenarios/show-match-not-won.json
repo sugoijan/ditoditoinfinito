@@ -1,0 +1,40 @@
+{
+  "id": "show-match-not-won",
+  "title": "Show me: a match begins, a stage and the match not won",
+  "place": "stage",
+  "from": 0,
+  "to": 38,
+  "about": "A match's first stage: its opening line, a milestone, the play cleared, then at the stage's results the stage and the match not won.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "match_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 12.0,
+      "combo": 100
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "battle",
+      "at": 33.0,
+      "event": "match_not_won"
+    },
+    {
+      "what": "battle",
+      "at": 33.0,
+      "event": "stage_not_won"
+    }
+  ],
+  "assumes": []
+}

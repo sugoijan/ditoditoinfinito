@@ -1644,3 +1644,615 @@ O3 and O16), and O1 to O16 themselves.
 - The retort's draft says one mistake draws one retort, not how many in
   one frame: the core takes at most one a frame.
 
+
+### 2.19 The new lines' sheets, and provisional texts (round AV3)
+
+The maintainer, 2026-12-14: "I think it's taking a good shape. The graph
+seems pretty good. I don't understand the rules tab very well yet, it's
+a lot of info to take in and reason about. Now, I think we could add
+provisional lines to the built-in Mr. Clank pack and generate the new
+lines, just to have some examples, I'll eventually re-write all the
+lines myself but it's going to be really important that I understand
+exactly the situation that triggers each line so the text can be
+right."
+
+**A sheet for every line.** The study's Lines tab lists every line,
+today's and the draft's, grouped by where it is said, and shows its
+sheet: when it is said (today's condition read again from the code,
+with its numbers; the draft's marked proposed, its open parameters
+named), what the player just did or saw and what its text may not
+assume, how late it can be heard, what may be heard just before it,
+what it cuts and what cuts it, how often, where, its fallback, and a
+scenario that shows it (Show me). The hand-written part of each is
+`tools/announcer-design/director/study/src/sheets.rs`; the rest is made
+from the rules and the lines' catalog, so a changed rule changes the
+sheet. The new lines' sheets follow, made by `cargo run -p
+ddi-director-study --bin sheets -- --write`, which also writes them as
+the comments above the lines in `tools/announcer-design/pack.toml`; the
+study's tests fail where either is not what the sheets say now.
+
+**Provisional texts.** For the draft's eleven new lines, two or three
+English texts each for the built-in voice (Mr. Clank), in
+`pack.toml`'s `[[provisional]]` entries: placeholders, to be rewritten.
+The Japanese voice has none. They are not bundled: the game's scan
+reads a folder it does not know as no line, and the built-in pack's
+script then fails and is refused whole, so a bundled sound of a new
+line would change what every player hears (the script's tags and
+weights lost). `kokoro.py pack` skips them; `uv run
+tools/announcer-design/kokoro.py --out target/announcer-director/kokoro
+pack --provisional` makes them under `target/`, as a pack of their own
+named "Mr. Clank provisional", and `cargo run -p ddi-director-study
+--bin pack` then hands them to the study, which plays them as the
+built-in pack's lines for the new moments (their texts alone, with
+assumed lengths, where they are not made yet).
+
+<!-- sheets:begin (made by the study's `sheets --write`; edit the sheets, not this) -->
+
+#### The retort (proposed)
+
+Line: `gameplay retort`.
+
+**Said when**: Proposed, not in the game yet: Raised by the director
+when a mistake (what breaks the combo; under DDI also a life loss of 10
+or more) lands while a praise line is being said, or up to 0.4 s after
+its voice ends (O5). Where it is due and the pack has it, it is said
+instead of combo stopped (one mistake, one line). It cuts the praise
+line (O4: recommended), with the cut's fade.
+
+**What the player just did or saw**: They made a mistake just as the
+announcer was praising them; that praise line has just been cut short,
+maybe mid-word.
+
+**It may not assume**:
+
+- Which praise it answers: a milestone, a strong remark, a spot clean, a
+  full combo line.
+- What the mistake was (a miss, a hold let go, a mine).
+- That the combo was long, or broken at all (a life lost under DDI draws
+  it too).
+- That the praise line was heard to its end: it was cut, or had just
+  ended.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, as long as it takes.
+
+**What may be heard just before it**: Always a praise line, cut short or
+just ended.
+
+**What it cuts, and what cuts it**:
+
+- It cuts the praise line it answers (a 60 ms straight fade, the new
+  line starting as the fade starts; O4).
+- Under the draft's director it may be cut by urgent lines (a 60 ms
+  straight fade, the new line starting as the fade starts), and by a
+  quit or a restart (a 60 ms straight fade). Its text should make sense
+  cut short.
+
+**How often**: At most 2 a play, at least 60 s apart, never in a play's
+first 10 s.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Event, neutral.
+
+**If a pack lacks it**: gameplay retort: nothing in its place; silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Spoke too soon!"
+- "Oops, I jinxed it!"
+- "Well, it was nice while it lasted."
+
+**Show me**: the study's scenario `draft-retort`.
+
+#### Trouble spot ended clean (proposed)
+
+Line: `gameplay spot clean`.
+
+**Said when**: Proposed, not in the game yet: At the end of a trouble
+spot of this chart with no error inside it (a miss, a W5, a hold let go,
+a mine). A four-beat part is a trouble part where at least three kept
+plays reached it, two of the last three that did had an error in it, and
+its error rate is at least twice the player's mean part rate on this
+chart. A spot is two or more trouble parts in a row (joined across one
+clean part), at most 16 beats; at most three spots a chart. Nothing is
+said before a spot (O7) nor for a spot failed. Open: O7, O8 (a quit's
+plays counted), O9 (W4s not errors), and every number here.
+
+**What the player just did or saw**: They have just played cleanly
+through a part of this chart where they usually make mistakes. The
+screen does not mark the part.
+
+**It may not assume**:
+
+- Which part it was, or that the player knows it was a known trouble
+  spot: never name it.
+- That it was the hardest part of the chart.
+- A full combo, or that the rest of the play went well.
+- That it is the first time (that is spot clean first's).
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 1.5 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines and the retort, where a mistake lands while it is
+said (a 60 ms straight fade, the new line starting as the fade starts),
+and by a quit or a restart (a 60 ms straight fade). Its text should make
+sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Event, praise.
+
+**If a pack lacks it**: gameplay spot clean: nothing in its place;
+silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Through that tricky part, clean!"
+- "Smooth through the hard bit!"
+- "That part went right!"
+
+**Show me**: the study's scenario `show-spots`.
+
+#### Trouble spot clean for the first time (proposed)
+
+Line: `gameplay spot clean first`.
+
+**Said when**: Proposed, not in the game yet: As spot clean, when no
+kept play ever went through this spot clean. Open: as spot clean's.
+
+**What the player just did or saw**: For the first time in their kept
+plays, they got through a part of this chart that always tripped them.
+
+**It may not assume**:
+
+- Which part it was: never name it.
+- That they cleared the chart, or will.
+- How many tries it took.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 1.5 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines and the retort, where a mistake lands while it is
+said (a 60 ms straight fade, the new line starting as the fade starts),
+and by a quit or a restart (a 60 ms straight fade). Its text should make
+sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Event, praise.
+
+**If a pack lacks it**: gameplay spot clean first: gameplay spot clean,
+then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "First time clean through there!"
+- "You finally got that part!"
+- "That part's never gone that well!"
+
+**Show me**: the study's scenario `show-spots`.
+
+#### The evaluation: rough (proposed)
+
+Line: `gameplay remark rough`.
+
+**Said when**: Proposed, not in the game yet: When the hidden evaluation
+enters Rough: the play's accuracy trend over the last bars has been
+below what is expected for two bars by at least 3 points (no expectation
+known: under 60%). States change only after two bars the other way.
+Open: O14 (whether DDI's hot and good move to the evaluation at once),
+O15 (none in a stage), and every number here.
+
+**What the player just did or saw**: For a little while they have been
+playing below their usual for this chart, or plainly inaccurately.
+Nothing on the screen says so.
+
+**It may not assume**:
+
+- That their life is low or that they may fail (that is danger's).
+- A single mistake: it is a trend over bars.
+- That they know they are playing badly.
+- What they usually score (there may be no expectation at all).
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another remark: the remarks share a 10 s cooldown.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines and outcome lines (a 60 ms straight fade, the new
+line starting as the fade starts), and by a quit or a restart (a 60 ms
+straight fade). Its text should make sense cut short.
+
+**How often**: Under the draft's director: once said, no other line of
+its family (remarks) for 10 s.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, bad news.
+
+**If a pack lacks it**: gameplay remark rough: nothing in its place;
+silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Find your rhythm."
+- "Settle in. Take a breath."
+- "Listen to the beat."
+
+**Show me**: the study's scenario `draft-remarks`.
+
+#### The evaluation: even (proposed)
+
+Line: `gameplay remark even`.
+
+**Said when**: Proposed, not in the game yet: When the hidden evaluation
+returns to Even (about as expected), or every 20 s of no change (today's
+heartbeat made slower). Open: O14, and every number.
+
+**What the player just did or saw**: They are playing about as they
+usually do on this chart.
+
+**It may not assume**:
+
+- That they are doing well or badly.
+- That anything just happened.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another remark: the remarks share a 10 s cooldown.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines and outcome lines (a 60 ms straight fade, the new
+line starting as the fade starts), and by a quit or a restart (a 60 ms
+straight fade). Its text should make sense cut short.
+
+**How often**: Under the draft's director: once said, no other line of
+its family (remarks) for 10 s.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, neutral.
+
+**If a pack lacks it**: gameplay remark even: gameplay comment good,
+then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Right on track."
+- "Steady as you go."
+- "Nice and even."
+
+**Show me**: the study's scenario `draft-remarks`.
+
+#### The evaluation: strong (proposed)
+
+Line: `gameplay remark strong`.
+
+**Said when**: Proposed, not in the game yet: When the hidden evaluation
+enters Strong: the trend above what is expected for two bars by at least
+2 points. Open: O14, O15, and every number.
+
+**What the player just did or saw**: For a little while they have been
+playing better than usual on this chart.
+
+**It may not assume**:
+
+- A full combo, or that the combo is long.
+- A best on this chart (there may be none).
+- That it lasts: a mistake may follow at once, and draw the retort.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another remark: the remarks share a 10 s cooldown.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines, outcome lines, and the retort, where a mistake
+lands while it is said (a 60 ms straight fade, the new line starting as
+the fade starts), and by a quit or a restart (a 60 ms straight fade).
+Its text should make sense cut short.
+
+**How often**: Under the draft's director: once said, no other line of
+its family (remarks) for 10 s.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, praise.
+
+**If a pack lacks it**: gameplay remark strong: gameplay comment hot,
+then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Looking sharp!"
+- "You're really in the groove!"
+- "Strong stuff!"
+
+**Show me**: the study's scenario `draft-remarks`.
+
+#### The evaluation: on fire (proposed)
+
+Line: `gameplay remark on fire`.
+
+**Said when**: Proposed, not in the game yet: When the hidden evaluation
+enters On fire: the trend above what is expected by at least 5 points
+for two bars, or 98% and up whatever is expected. Open: O14, O15, and
+every number.
+
+**What the player just did or saw**: They are playing far above their
+usual, or almost perfectly.
+
+**It may not assume**:
+
+- No mistakes at all: 98% is not 100%.
+- A best on this chart.
+- That it lasts: a mistake may follow at once, and draw the retort.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another remark: the remarks share a 10 s cooldown.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines, outcome lines, and the retort, where a mistake
+lands while it is said (a 60 ms straight fade, the new line starting as
+the fade starts), and by a quit or a restart (a 60 ms straight fade).
+Its text should make sense cut short.
+
+**How often**: Under the draft's director: once said, no other line of
+its family (remarks) for 10 s.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, praise.
+
+**If a pack lacks it**: gameplay remark on fire: gameplay comment hot,
+then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Spot on, step after step!"
+- "Incredible accuracy!"
+- "You can't miss right now!"
+
+**Show me**: the study's scenario `draft-remarks`.
+
+#### Song select: chasing a better result (proposed)
+
+Line: `select music comment chasing`.
+
+**Said when**: Proposed, not in the game yet: When a chart is started
+(first in the proposed order): at least three comparable plays in the
+last 30 days, the best not improved in the last three, and the next
+letter close (within 3 points of percent) or the chart a fair stretch or
+a stretch. Open: O6 (start only), O10, and every number.
+
+**What the player just did or saw**: They chose a chart they have been
+trying to do better on lately.
+
+**It may not assume**:
+
+- That the next letter is close (a fair stretch is enough).
+- That they will improve this time.
+- That it is a favorite.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 1.5 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**:
+
+- It cuts song select's intro (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by urgent lines and the
+  retort, where a mistake lands while it is said (a 60 ms straight fade,
+  the new line starting as the fade starts), and by a quit or a restart
+  (a 60 ms straight fade). Its text should make sense cut short.
+
+**Where**: Told in song select.
+
+**Class and sense**: Event, praise.
+
+**If a pack lacks it**: select music comment chasing: select music
+comment general, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "This could be the one!"
+- "Back to chase it again!"
+- "Keep at it. It'll come!"
+
+**Show me**: the study's scenario `show-select-comments`.
+
+#### Song select: a favorite (proposed)
+
+Line: `select music comment favorite`.
+
+**Said when**: Proposed, not in the game yet: When a chart is started of
+a song marked as a favorite (any of its charts), where chasing does not
+apply.
+
+**What the player just did or saw**: They chose a song they have marked
+with a heart.
+
+**It may not assume**:
+
+- That this chart is the one they like: favorites are by song.
+- That they played it often.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 1.5 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**:
+
+- It cuts song select's intro (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by urgent lines (a 60 ms
+  straight fade, the new line starting as the fade starts), and by a
+  quit or a restart (a 60 ms straight fade). Its text should make sense
+  cut short.
+
+**Where**: Told in song select.
+
+**Class and sense**: Event, neutral.
+
+**If a pack lacks it**: select music comment favorite: select music
+comment general, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "One of your favorites!"
+- "Ah, a favorite!"
+- "I know you love this one!"
+
+**Show me**: the study's scenario `show-select-comments`.
+
+#### Song select: a stretch (proposed)
+
+Line: `select music comment stretch`.
+
+**Said when**: Proposed, not in the game yet: When a chart is started
+that the player model (C2) rates A stretch for them, where chasing and
+favorite do not apply. The model fits, on each scale the chart has (the
+song's meter, MSD, the estimate), the level where the player's best
+accuracy falls below a comfortable line (90% under DDI) and a hard line
+(75%); a chart's own recent plays decide where it has them. Unknown with
+fewer than five charts played on that scale: then today's comments.
+Where exactly A stretch begins, and what Out of reach says, is open
+(section 2.5), as is every number.
+
+**What the player just did or saw**: They chose a chart above what they
+usually play comfortably.
+
+**It may not assume**:
+
+- That they will fail it.
+- That they never played it.
+- That the chart is hard in itself: it is hard for them.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 1.5 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**:
+
+- It cuts song select's intro (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by urgent lines (a 60 ms
+  straight fade, the new line starting as the fade starts), and by a
+  quit or a restart (a 60 ms straight fade). Its text should make sense
+  cut short.
+
+**Where**: Told in song select.
+
+**Class and sense**: Event, neutral.
+
+**If a pack lacks it**: select music comment stretch: select music
+comment general, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "This one's a stretch. Go for it!"
+- "Reaching higher today?"
+- "A real challenge for you!"
+
+**Show me**: the study's scenario `show-select-comments`.
+
+#### Song select: comfortable (proposed)
+
+Line: `select music comment comfortable`.
+
+**Said when**: Proposed, not in the game yet: When a chart is started
+that the player model (C2) rates Comfortable for them (as stretch's
+sheet says how), where chasing and favorite do not apply. Open: as
+stretch's.
+
+**What the player just did or saw**: They chose a chart well within what
+they play comfortably.
+
+**It may not assume**:
+
+- That they played this chart before (the rating may come from the
+  chart's level alone).
+- That it is boring or too easy for them.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 1.5 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**:
+
+- It cuts song select's intro (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by urgent lines (a 60 ms
+  straight fade, the new line starting as the fade starts), and by a
+  quit or a restart (a 60 ms straight fade). Its text should make sense
+  cut short.
+
+**Where**: Told in song select.
+
+**Class and sense**: Event, neutral.
+
+**If a pack lacks it**: select music comment comfortable: select music
+comment general, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "This one should feel good."
+- "Right in your comfort zone."
+- "A nice one to settle into."
+
+**Show me**: the study's scenario `show-select-comments`.
+
+<!-- sheets:end -->

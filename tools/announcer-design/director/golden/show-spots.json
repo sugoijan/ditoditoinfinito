@@ -1,0 +1,292 @@
+{
+  "assumed": [
+    "gameplay spot clean",
+    "gameplay spot clean first"
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "spot_clean",
+      "source": 1
+    },
+    {
+      "at": 40.0,
+      "kind": "spot_clean_first",
+      "source": 2
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay spot clean",
+        "take": 0,
+        "voiced_end": 21.0,
+        "sound_end": 21.6
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 40.0,
+        "line": "gameplay spot clean first",
+        "take": 0,
+        "voiced_end": 41.0,
+        "sound_end": 41.6
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "spot_clean",
+        "moment": 0,
+        "source": 1,
+        "class": "event",
+        "sense": "praise",
+        "line": "gameplay spot clean",
+        "until": 21.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.0,
+            "sound_end": 21.6,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.00, its sound to 21.60."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 40.0,
+        "kind": "spot_clean_first",
+        "moment": 1,
+        "source": 2,
+        "class": "event",
+        "sense": "praise",
+        "line": "gameplay spot clean first",
+        "until": 41.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 40.0,
+            "take": 0,
+            "voiced_end": 41.0,
+            "sound_end": 41.6,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 40.00 (take 1): its voice to 41.00, its sound to 41.60."
+        ],
+        "state": {
+          "at": 40.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "spot_clean",
+          "line": "gameplay spot clean",
+          "class": "event",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.0,
+          "sound_end": 21.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "spot_clean",
+          "line": "gameplay spot clean",
+          "class": "event",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.0,
+          "sound_end": 21.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.6,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 40.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "spot_clean_first",
+          "line": "gameplay spot clean first",
+          "class": "event",
+          "sense": "praise",
+          "start": 40.0,
+          "voiced_end": 41.0,
+          "sound_end": 41.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "spot_clean_first",
+          "line": "gameplay spot clean first",
+          "class": "event",
+          "sense": "praise",
+          "start": 40.0,
+          "voiced_end": 41.0,
+          "sound_end": 41.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.6,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}
