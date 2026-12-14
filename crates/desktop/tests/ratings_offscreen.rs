@@ -280,7 +280,9 @@ fn the_ddi_estimate_s_radar_draws_in_the_theme() {
         add("z-slow", "Quarter notes", pattern(70, &["1000", "0000", "0000", "0000", "0100", "0000", "0000", "0000"], 600));
         // Stream passes the display-sensitivity check. Handstream is numeric and Evasion is inactive.
         add("z-partial", "Partial radar", pattern(150, &["1110", "0001", "1100", "0100"], 1500));
-        add("z-outside", "Outside duration", pattern(60, &RND, 1000));
+        // Past the 3,200 notes song select completes a profile through, and
+        // longer than the 600 s the estimate's number qualifies to.
+        add("z-outside", "Outside duration", pattern(60, &RND, 3300));
         let look = Rc::new(ddi_theme::Infinito::new());
         let env = Env::new(look.clone(), Rc::new(|s: &str| s.to_string()));
         env.reduced_motion.set(true);
