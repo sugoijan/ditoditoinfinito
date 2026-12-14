@@ -1741,7 +1741,7 @@ first 10 s.
 **Provisional texts** (Mr. Clank, English, to be rewritten):
 
 - "Spoke too soon!"
-- "Oops, I jinxed it!"
+- "Ah, I jinxed it!"
 - "Well, it was nice while it lasted."
 
 **Show me**: the study's scenario `draft-retort`.

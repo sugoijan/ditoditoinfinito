@@ -455,7 +455,7 @@ texts = ["The match is a tie!", "A shared victory!"]
 folder = "gameplay retort"  # provisional
 texts = [
   "Spoke too soon!",
-  "Oops, I jinxed it!",
+  "Ah, I jinxed it!",
   "Well, it was nice while it lasted.",
 ]
 
