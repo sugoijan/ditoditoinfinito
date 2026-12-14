@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the software video decoder (docs/plans/video-backgrounds.md, step 1):
+# Builds the software video decoder (plan `video-backgrounds`, step 1):
 # downloads the wasi-sdk and FFmpeg release pinned in video/FFMPEG.toml into
 # target/video/, checks their SHA-256, configures and builds FFmpeg's
 # libraries and links the decode/packet shims into target/video/ddivideo.wasm, with

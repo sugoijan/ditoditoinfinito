@@ -18,7 +18,7 @@ Infinito is the default under Options → Arrows. Saved SVG Dito / Spiral Base s
 The original procedural Dito and its
 color-variant skins have been retired; procedural arrows remain an internal
 fallback, without a picker entry or a Lighter control. They draw this skin's
-shapes and palette in a light form (`docs/PLAN.md` decision 80).
+shapes and palette in a light form (main plan decision 80).
 
 Mines use a slowly spinning hollow spiked band with a reddish contour charge
 that alternates between full and almost-full. Electricity and links stay fixed
@@ -27,7 +27,7 @@ in the field while the body turns. Enable
 by default and changes artwork only; both styles have linked electricity.
 
 A multiplayer battle's shocks are drawn by the skin's `Tap Shock` element
-(`UseTapShock=1` in its metrics, `docs/plans/noteskin-authoring.md`): the
+(`UseTapShock=1` in its metrics, plan `noteskin-authoring`): the
 lane-shaped design, always. In a stage that may be given shocks
 (`NOTESKIN:PlayHasShocks()`), a chart's own mines are the spiked band
 whatever `Shock arrows` says, so an attack's shocks and the chart's mines

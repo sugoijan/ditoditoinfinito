@@ -1,4 +1,4 @@
--- The built-in announcer's script (docs/plans/announcers.md, "A pack's
+-- The built-in announcer's script (plan `announcers`, "A pack's
 -- script"): run once as its sounds are chosen, it builds its pool of
 -- takes. Every sound of its voices is a take of its folder's line in its
 -- folder's language (what the folders say by themselves); its languages

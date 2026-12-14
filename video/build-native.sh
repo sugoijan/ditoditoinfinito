@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the desktop decoder helper's FFmpeg natively (docs/plans/native-video.md,
+# Builds the desktop decoder helper's FFmpeg natively (plan `native-video`,
 # section 10): the release pinned in video/FFMPEG.toml, configured with its
 # `native_configure` flags and the module's decoder list, as static libraries
 # in target/video/native/<rust target>/ (lib/, include/), with zlib built the

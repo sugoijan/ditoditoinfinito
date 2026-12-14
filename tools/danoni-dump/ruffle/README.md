@@ -3,20 +3,20 @@
 This directory contains the pinned Ruffle worker's Rust sources, hooks, manifest
 template and lockfile. The [Rust SDK](../rust/README.md) owns source preparation,
 confinement, capture, normalization and export. The earlier Python SWF pipeline
-has been retired; see the [consolidation review](../../../docs/research/danoni-consolidation.md).
+has been retired; see the consolidation review (research note `danoni-consolidation`).
 
 ## Build and run
 
 Use [build-native-runtime.sh](../build-native-runtime.sh) to build and install a
-runtime, following the [runtime guide](../../../docs/research/danoni-rust-runtime.md).
+runtime, following the runtime guide (research note `danoni-rust-runtime`).
 It calls the Rust `prepare-worker` / `package-worker` APIs. The pinned upstream
 release is Ruffle v0.7.1, commit `89a7049965f3090e706265670df309a5128233ac`.
 
 For individual research stages, the SDK CLI provides `capture-native`,
 `project-native`, `demux-native` and `normalize-native`, with job contracts in the
-[supervisor](../../../docs/research/danoni-rust-supervisor.md),
-[extraction](../../../docs/research/danoni-rust-extraction.md) and
-[normalization](../../../docs/research/danoni-rust-normalization.md) documents.
+supervisor (research note `danoni-rust-supervisor`),
+extraction (research note `danoni-rust-extraction`) and
+normalization (research note `danoni-rust-normalization`) documents.
 Run movies only through the supervisor. It enforces the reviewed platform sandbox
 and resource limits; unavailable confinement is an error, with no unrestricted
 fallback. Inputs and outputs remain outside Git checkouts.
@@ -48,6 +48,6 @@ python3 -B -m unittest test_cw_normalization test_compare_ports
 ```
 
 The browser tools use the parent directory's `npm ci` dependencies. Their original
-research contracts and historical results remain in `docs/research/danoni-*.md`.
+research contracts and historical results remain in the `danoni-*` research notes.
 New native tests live in `../rust/tests/` and `../desktop-probe/tests/`; local corpus
 gates read preserved references without invoking the retired Python pipeline.

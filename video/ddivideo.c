@@ -127,7 +127,7 @@ static int open_streams(Video *v) {
     v->dec->max_pixels = MAX_PIXELS;
 #ifdef DDI_NATIVE
     // Frame and slice threads: the frames and their times are the same,
-    // only decoded sooner (docs/plans/native-video.md, section 10).
+    // only decoded sooner (plan `native-video`, section 10).
     v->dec->thread_count = ddi_threads();
     v->dec->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
 #endif

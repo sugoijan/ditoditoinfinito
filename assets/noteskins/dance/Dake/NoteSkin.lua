@@ -2,7 +2,7 @@
 
 -- Changed by Dito Dito Infinito (2026): dance's button table also lists
 -- Center, so that a pump pad's center panel, which the game draws with a
--- dance skin, takes the center's art (docs/plans/pump.md).
+-- dance skin, takes the center's art (plan `pump`).
 
 local ret = ... or {}
 

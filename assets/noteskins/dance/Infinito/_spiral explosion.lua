@@ -19,7 +19,7 @@ local function layer(name, when, tint, opacity, zoom, angle, image, salt)
 end
 local white, yellow, green, mint = "#ffffff", "#fff064", "#3fff3f", "#3effbf"
 -- Under a ruleset with tier colors of its own (DDI's), each echo takes its
--- word's hue and W4's is dimmer (docs/plans/ddi-ruleset.md, "Hit effects");
+-- word's hue and W4's is dimmer (plan `ddi-ruleset`, "Hit effects");
 -- otherwise the skin's own yellow, green and mint.
 local tiers = NOTESKIN:GetJudgmentColor("W4") ~= nil
 local function tint(tier, own) return NOTESKIN:GetJudgmentColor(tier) or own end

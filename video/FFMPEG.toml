@@ -1,5 +1,5 @@
 # The software video decoder: a cut-down FFmpeg compiled to wasm with
-# wasi-sdk (docs/research/video-backgrounds.md, section 6). Read by
+# wasi-sdk (research note `video-backgrounds`, section 6). Read by
 # `video/build.sh` (one `key = "value"` per line, the configure flags one per
 # line; keep that shape) and by `xtask gen-credits`.
 #
