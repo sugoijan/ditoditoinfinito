@@ -1457,6 +1457,31 @@
     "evaluation f": [
       "evaluation e"
     ],
+    "evaluation grade a": [
+      "evaluation b"
+    ],
+    "evaluation grade absolute": [
+      "evaluation aaaaa",
+      "evaluation aaaa"
+    ],
+    "evaluation grade b": [
+      "evaluation c"
+    ],
+    "evaluation grade c": [
+      "evaluation d"
+    ],
+    "evaluation grade d": [
+      "evaluation d"
+    ],
+    "evaluation grade s": [
+      "evaluation a"
+    ],
+    "evaluation grade ss": [
+      "evaluation aa"
+    ],
+    "evaluation grade sss": [
+      "evaluation aaa"
+    ],
     "gameplay 1100 combo": [
       "gameplay combo overflow"
     ],

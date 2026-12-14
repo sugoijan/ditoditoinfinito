@@ -1,0 +1,318 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 30.0,
+      "kind": "cleared",
+      "source": 1
+    },
+    {
+      "at": 31.0,
+      "kind": "grade",
+      "line": "evaluation aa",
+      "source": 2,
+      "place": "results"
+    }
+  ],
+  "phases": [
+    {
+      "at": 28.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 31.0,
+      "region": "wheel",
+      "phase": "nothing revealed"
+    },
+    {
+      "at": 31.0,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "reveals": [
+    [
+      2,
+      {
+        "opened": 31.0,
+        "landed": 31.0,
+        "natural": null,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": "results that reveal nothing",
+        "reduced": false,
+        "covered": null,
+        "wheel": [
+          [
+            31.0,
+            "nothing revealed"
+          ]
+        ]
+      }
+    ]
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "replay",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 30.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "voiced_end": 34.4,
+        "sound_end": 35.0
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 31.0,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 31.0,
+        "line": "evaluation aa",
+        "take": 0,
+        "file": "Clank/en/evaluation aa/excellent.mp3",
+        "voiced_end": 31.75,
+        "sound_end": 32.463
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 30.0,
+        "kind": "cleared",
+        "moment": 0,
+        "source": 1,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 34.4,
+            "sound_end": 35.0,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 31.0,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "end_line",
+            "next": 31.0
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 34.40, its sound to 35.00.",
+          "Cut at 31.00 by #1 grade: a results line came while the play's end line had more than O17's bound left to say (O17: cut); faded over 60 ms (linear); the next line starts at 31.000, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 31.0,
+        "kind": "grade",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "evaluation aa",
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "said",
+            "at": 31.0,
+            "take": 0,
+            "voiced_end": 31.75,
+            "sound_end": 32.463,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 31.00 (take 1): its voice to 31.75, its sound to 32.46."
+        ],
+        "state": {
+          "at": 31.0,
+          "speaking": {
+            "entry": 0,
+            "kind": "cleared",
+            "line": "gameplay cleared",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 30.0,
+            "voiced_end": 34.4,
+            "sound_end": 35.0
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 34.4,
+          "sound_end": 35.0
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "grade",
+          "line": "evaluation aa",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 31.0,
+          "voiced_end": 31.75,
+          "sound_end": 32.463
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "gameplay cleared",
+            "from": 31.0,
+            "until": 31.06
+          }
+        ]
+      },
+      {
+        "at": 31.75,
+        "speaking": {
+          "entry": 1,
+          "kind": "grade",
+          "line": "evaluation aa",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 31.0,
+          "voiced_end": 31.75,
+          "sound_end": 32.463
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 32.463,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

@@ -39,6 +39,9 @@ pub struct Situation {
     pub before: Option<&'static str>,
     /// A scenario that shows it.
     pub show: &'static str,
+    /// A line proposed for a moment today's game has (round AV5's grade
+    /// by our own letters): the draft's, whatever its kind.
+    pub proposed: bool,
 }
 
 const BLANK: Situation = Situation {
@@ -54,7 +57,12 @@ const BLANK: Situation = Situation {
     often_today: None,
     before: None,
     show: "",
+    proposed: false,
 };
+
+/// The proposal of round AV5 (section 2.21): when the grade's own line
+/// is said.
+const GRADE_PROPOSED: &str = "Under DDI, on the results as the grade lands, first of the results' lines; then at most one of first clear, new record or near the next letter (O19), then the cheer from SS up, as today. Not on a fail's or a quit's results. A StepMania-family pack without it says the folder today's game says for that grade.";
 
 const BATTLE_LATE: &str = "At once where nothing speaks; after a combo or end line's voice (no window); over a battle line of lower priority (both play); dropped behind one of equal or higher priority.";
 
@@ -678,6 +686,129 @@ pub fn situations() -> Vec<Situation> {
             often_today: Some("Once."),
             before: Some("Always the results' line (a record, a full combo or the grade)."),
             show: "reveal-top",
+            proposed: false,
+        },
+        // ------------------------------------- results, proposed (AV5)
+        Situation {
+            id: "grade_d",
+            title: "Results: a D (proposed)",
+            kind: "grade",
+            lines: &["evaluation grade d"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "A D has just landed: they cleared, under 42 %. The wheel came to rest on the lowest letter.",
+            not_assume: &[
+                "That it was close to failing: a D covers every clear under 42 %.",
+                "That it was their first try, or a hard chart.",
+            ],
+            show: "reveal-low",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_c",
+            title: "Results: a C (proposed)",
+            kind: "grade",
+            lines: &["evaluation grade c"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "A C has just landed: 42 % to under 60 %.",
+            not_assume: &["That it is better or worse than their last play: new record says that."],
+            show: "proposal-near",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_b",
+            title: "Results: a B (proposed)",
+            kind: "grade",
+            lines: &["evaluation grade b"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "A B has just landed: 60 % to under 75 %.",
+            not_assume: &["That it is better or worse than their last play: new record says that."],
+            show: "proposal-near",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_a",
+            title: "Results: an A (proposed)",
+            kind: "grade",
+            lines: &["evaluation grade a"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "An A has just landed: 75 % to under 89 %.",
+            not_assume: &[
+                "A full combo: the end line said that, where there was one.",
+                "That the next letter was near: near the next letter says that.",
+            ],
+            show: "proposal-near",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_s",
+            title: "Results: an S (proposed)",
+            kind: "grade",
+            lines: &["evaluation grade s"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "An S has just landed: 89 % to under 95 %.",
+            not_assume: &["A full combo: the end line said that, where there was one."],
+            show: "proposal-near",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_ss",
+            title: "Results: an SS (proposed)",
+            kind: "grade",
+            lines: &["evaluation grade ss"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "An SS has just landed: 95 % to under 99 %. The cheer follows it.",
+            not_assume: &["A full combo: the end line said that, where there was one."],
+            show: "proposal-top",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_sss",
+            title: "Results: SSS (proposed, a top grade)",
+            kind: "grade",
+            lines: &["evaluation grade sss"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "SSS has just landed: 99 % or more, after the longest wait the wheel has (5 s). The cheer follows it.",
+            not_assume: &["That it was perfect: Absolute Dito has its own line."],
+            show: "proposal-top",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "grade_absolute",
+            title: "Results: Absolute Dito (proposed, the top grade)",
+            kind: "grade",
+            lines: &["evaluation grade absolute"],
+            when_proposed: Some(GRADE_PROPOSED),
+            saw: "Absolute Dito has just landed: every tap and lift at the best judgment, no mine stepped on, every hold and roll held. The end line said the full combo a few seconds ago. Also an autoplay's or a CPU's (Absolute Bot), in a replay.",
+            not_assume: &[
+                "That a person played it: an autoplay's replay gets it too.",
+                "That it is their first: first clear and new record say what is new.",
+            ],
+            show: "proposal-top",
+            proposed: true,
+            ..BLANK
+        },
+        Situation {
+            id: "near_next",
+            title: "Results: near the next letter (proposed)",
+            kind: "near_next",
+            lines: &["evaluation near next"],
+            when_proposed: Some(
+                "Under DDI, after the grade's line, where the results' own next-grade hint (`next-hint-v1`) says the next letter was one change away (one more note at a tier or better, one Miss fewer, and so on: the hint's smallest step changes one note). Never with first clear or new record (O19 lets one), never after SSS or Absolute Dito, never on a fail's or a quit's results.",
+            ),
+            saw: "The grade has just been said, and under it the results show one quiet line: the smallest change that would have given the next letter. Here it was one note.",
+            not_assume: &[
+                "Which letter is next, or what the change was: the screen says it.",
+                "That they will play again.",
+            ],
+            show: "proposal-near",
+            ..BLANK
         },
         // -------------------------------------------------- song select
         Situation {
@@ -1237,7 +1368,7 @@ const AT_RESULTS: &[&str] = &[
 
 /// When the results' grade lands, in words (round AV4, [`crate::reveal`]).
 pub fn landing_words() -> String {
-    use crate::reveal::{FAIL_HOLD, END_MARGIN, SETTLE, ddi_landings};
+    use crate::reveal::{END_MARGIN, FAIL_HOLD, SETTLE, ddi_landings};
     let all = ddi_landings();
     let by = all
         .iter()
@@ -1245,7 +1376,7 @@ pub fn landing_words() -> String {
         .collect::<Vec<_>>();
     let (lo, hi) = (all[0].1, all[all.len() - 1].1);
     format!(
-        "the grade lands {} to {} after the results open, by the grade earned (under DDI: {}), the results opening {} after the last note's end ({} after a fail). Any press lands it at once (a key, a pad's button or a tap only from {} on; a mouse's or a finger's press at any time). Nothing is revealed, and it is told as the results open, under reduced motion, after a fail or a quit, and on a replay's results",
+        "the grade lands {} to {} after the results open, by the grade earned (under DDI: {}), the results opening {} after the last note's end ({} after a fail). Any press lands it at once (a key, a pad's button or a tap only from {} on; a mouse's or a finger's press at any time). Nothing is revealed, and it is told as the results open, after a fail or a quit and on a replay's results; under reduced motion today too, but the maintainer decided on 2026-12-14 (D1, being built) that reduced motion keeps the same waits, its wheel drawn still",
         seconds(lo),
         seconds(hi),
         list(&by),
@@ -1258,7 +1389,10 @@ pub fn landing_words() -> String {
 /// A results line's lateness under the reveal.
 fn reveal_late(kind: &str) -> String {
     match kind {
-        "quit" => "Today: as the results open: a quit's results reveal nothing (no grade to climb).".into(),
+        "quit" => {
+            "Today: as the results open: a quit's results reveal nothing (no grade to climb)."
+                .into()
+        }
         "cheer" => format!(
             "Today: 2.5 s after the results' line starts, whatever its length (it may overlap a long line); that line is told as {}.",
             landing_words()
@@ -1281,8 +1415,21 @@ fn end_line_before(rules: &Rules, kind: &Kind, results: bool) -> String {
         Action::Drop => "is dropped",
     };
     if results {
+        let c = &rules.choices;
+        let bound = seconds(c.end_line_bound);
+        let rule = match c.end_line {
+            ddi_voice_director::EndLine::Queue => {
+                "it waits for the end line's voice to end, however long (O17: queue)".to_string()
+            }
+            ddi_voice_director::EndLine::Cut => format!(
+                "it waits for the end line's voice to end where at most {bound} is left, else cuts it (O17: cut)"
+            ),
+            ddi_voice_director::EndLine::Drop => format!(
+                "it waits for the end line's voice to end where at most {bound} is left, else is dropped (O17: drop)"
+            ),
+        };
         format!(
-            "The play's end line (cleared, the full combo's line then cleared, or failed), begun at the last note: it may still be being said where the reveal is skipped or nothing is revealed (a replay, reduced motion, a fail). Today this line then plays over it; under the draft's director it {draft}."
+            "The play's end line (cleared, the full combo's line then cleared, or failed), begun at the last note: it may still be being said where nothing is revealed (a replay, a fail's results). A press that skips the reveal fades it (D3). Today this line then plays over it; under the draft's director the two never speak at once (D2): {rule}."
         )
     } else {
         format!(
@@ -1308,7 +1455,7 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         ddi_voice_director::Group::Results => "results",
         ddi_voice_director::Group::Select => "select",
     };
-    let draft = kind.origin == Origin::Draft;
+    let draft = kind.origin == Origin::Draft || s.proposed;
     let mut rows = Vec::new();
     let mut push = |label: &'static str, items: Vec<String>| {
         if !items.is_empty() {
@@ -1342,7 +1489,9 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
     // The results' own lines: when the reveal lets them be said, as the
     // game times it (round AV4); the battle's said at a stage's results
     // too: their own words, then that.
-    if group == "results" {
+    if group == "results" && s.proposed {
+        late.push(format!("Proposed: told as {}.", landing_words()));
+    } else if group == "results" {
         late.push(reveal_late(s.kind));
     } else if let Some(t) = s.late_today {
         late.push(format!("Today: {t}"));
@@ -1375,6 +1524,16 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             format!("; behind {} it is dropped", classes_words(&drops))
         }
     ));
+    if group == "results" {
+        late.push(format!(
+            "A press that lands the grade early (D3): {}; with Settings opened over the results it is not said (D4).",
+            match rules.choices.after_skip {
+                ddi_voice_director::AfterSkip::All => "it is said as at a landing by itself (O18: all)",
+                ddi_voice_director::AfterSkip::First => "it is said only if it is the landing's first line (O18: first)",
+                ddi_voice_director::AfterSkip::Nothing => "it is not said (O18: nothing)",
+            }
+        ));
+    }
     push("How late it can be heard", late);
     // Before.
     let mut before: Vec<String> = s.before.map(str::to_string).into_iter().collect();

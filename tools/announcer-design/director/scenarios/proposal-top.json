@@ -1,0 +1,56 @@
+{
+  "id": "proposal-top",
+  "title": "Proposal 2.21: the results of a top play",
+  "place": "play",
+  "from": 28,
+  "to": 42,
+  "about": "The proposal of 2.21 (nothing adopted): under DDI the results say the grade by our own letters as it lands, first, then at most one line of today (first clear, new record or how near the next letter was), then the cheer. The full combo was said by the end line, so the results leave it. Here SSS: evaluation grade sss (falling back to the pack's evaluation aaa), the new record, the cheer. This scenario sets O19 to two for itself.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SSS",
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation grade sss"
+        },
+        {
+          "kind": "new_record"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "path": [
+        "choices",
+        "results_at_most"
+      ],
+      "value": 2
+    }
+  ]
+}

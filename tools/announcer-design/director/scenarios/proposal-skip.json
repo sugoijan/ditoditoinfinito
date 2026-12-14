@@ -1,0 +1,59 @@
+{
+  "id": "proposal-skip",
+  "title": "Proposal 2.21: a skip, then one line",
+  "place": "play",
+  "from": 28,
+  "to": 42,
+  "about": "The proposal with O18's recommendation: a key 0.7 s into the results of a top play lands SSS while cleared is still being said; cleared fades, and of the landing's lines only the first, the grade's, is said.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SSS",
+      "skip": {
+        "at": 0.7
+      },
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation grade sss"
+        },
+        {
+          "kind": "new_record"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "path": [
+        "choices",
+        "results_at_most"
+      ],
+      "value": 2
+    }
+  ]
+}

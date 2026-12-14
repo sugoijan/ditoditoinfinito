@@ -158,5 +158,55 @@
     "id": "reveal-stage",
     "title": "A stage's results: the grade, then the battle line",
     "draft": false
+  },
+  {
+    "id": "reveal-reduced",
+    "title": "D1: the reveal under reduced motion",
+    "draft": false
+  },
+  {
+    "id": "end-replay-long",
+    "title": "Show me O17: a replay's results behind a long end line",
+    "draft": false
+  },
+  {
+    "id": "end-replay-long-drop",
+    "title": "Show me O17's third answer: the results' line dropped",
+    "draft": false
+  },
+  {
+    "id": "end-failed-long",
+    "title": "D2: a fail's results behind a long failed line",
+    "draft": false
+  },
+  {
+    "id": "end-quit",
+    "title": "D2: a quit's results",
+    "draft": false
+  },
+  {
+    "id": "covered-before-landing",
+    "title": "D4: Settings opened over the results during the reveal",
+    "draft": false
+  },
+  {
+    "id": "covered-after-landing",
+    "title": "D4: Settings opened over the results after the grade landed",
+    "draft": false
+  },
+  {
+    "id": "proposal-top",
+    "title": "Proposal 2.21: the results of a top play",
+    "draft": false
+  },
+  {
+    "id": "proposal-near",
+    "title": "Proposal 2.21: an A, the S near",
+    "draft": false
+  },
+  {
+    "id": "proposal-skip",
+    "title": "Proposal 2.21: a skip, then one line",
+    "draft": false
   }
 ]

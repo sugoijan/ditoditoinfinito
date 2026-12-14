@@ -11,7 +11,8 @@ use std::path::Path;
 
 /// The theme's `Reveal.*` metrics, by name.
 fn theme_metrics() -> toml::Table {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../crates/theme/src/infinito.toml");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../crates/theme/src/infinito.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let doc: toml::Table = text.parse().unwrap();
     doc["metrics"].as_table().unwrap().clone()
@@ -73,7 +74,9 @@ fn the_study_times_the_reveal_as_the_game_does() {
     assert_eq!(lap, reveal::lap_grades(&DDI, t.lap_grades));
     // Every grade: the same schedule, and its line told when the game's
     // frames say the reveal is done (within a millisecond of a frame).
-    let shares: Vec<f64> = (0..ladder.len()).map(|i| i as f64 / ladder.len() as f64).collect();
+    let shares: Vec<f64> = (0..ladder.len())
+        .map(|i| i as f64 / ladder.len() as f64)
+        .collect();
     for (earned, name) in DDI.iter().enumerate() {
         let game = Schedule::new(ladder.len(), earned, lap, g);
         let ours = reveal::schedule(&DDI, name).unwrap();

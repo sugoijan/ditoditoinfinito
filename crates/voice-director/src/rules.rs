@@ -136,6 +136,50 @@ pub enum Tag {
     /// Needs the player's earlier plays (first clear, new record): left
     /// out where there are none to read (a replay, a playtest).
     Prior,
+    /// A play's end line (cleared, failed, the full combo's): the
+    /// results' lines never speak over it (D2, decided 2026-12-14; how,
+    /// [`Choices::end_line`]).
+    End,
+    /// A press that lands the results' grade at once (D3, decided
+    /// 2026-12-14): the line being said fades, everything waiting is
+    /// dropped, and what the landing raises then is as
+    /// [`Choices::after_skip`] says.
+    Skip,
+    /// Settings opened over the results (D4, decided 2026-12-14): the
+    /// line being said fades, everything waiting is dropped, and nothing
+    /// more is said there.
+    Silence,
+    /// The results' cheer: not counted by [`Choices::results_at_most`].
+    Cheer,
+}
+
+/// D2's open part: how a results line raised while the play's end line
+/// is still being said keeps from speaking over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndLine {
+    /// It waits for the end line's voice to end, however long.
+    Queue,
+    /// It waits where the end line has at most the bound left to say;
+    /// past it, it cuts the end line (and drops the end line waiting
+    /// behind it).
+    Cut,
+    /// It waits where the end line has at most the bound left; past it,
+    /// it is dropped.
+    Drop,
+}
+
+/// D3's open part: what the landing raises after a press that skipped
+/// the reveal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AfterSkip {
+    /// Every line, as at a landing by itself.
+    All,
+    /// The first the pack has, in the results' order; the rest dropped.
+    First,
+    /// Nothing.
+    Nothing,
 }
 
 /// A kind of moment.
@@ -228,6 +272,19 @@ pub struct Choices {
     /// Section 2.8 (not an O-number): song select's comment on a chart
     /// started cuts the intro.
     pub comment_cuts_intro: bool,
+    /// O17 (round AV5): how D2 is met.
+    pub end_line: EndLine,
+    /// O17: the most a results line waits for the end line's voice
+    /// (with what is queued behind it) before [`EndLine::Cut`] or
+    /// [`EndLine::Drop`] acts, seconds.
+    pub end_line_bound: f64,
+    /// O18 (round AV5): what is said after a press skipped the reveal.
+    pub after_skip: AfterSkip,
+    /// O19 (round AV5, part of the results' lines proposed, nothing
+    /// adopted): at most this many results lines of one landing are
+    /// said, in the order they are raised, the cheer apart; none (today's,
+    /// the default until the proposal is taken): every one, as a queue.
+    pub results_at_most: Option<u32>,
 }
 
 /// Everything the director decides by.
@@ -300,6 +357,20 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
         (
             "select music comment comfortable",
             &["select music comment general"],
+        ),
+        // Proposed (round AV5): the results' grade by DDI's own letters,
+        // each falling back to the folder today's game says for it
+        // (`session:old_grade`); the best to Etterna's `aaaaa` first.
+        ("evaluation grade d", &["evaluation d"]),
+        ("evaluation grade c", &["evaluation d"]),
+        ("evaluation grade b", &["evaluation c"]),
+        ("evaluation grade a", &["evaluation b"]),
+        ("evaluation grade s", &["evaluation a"]),
+        ("evaluation grade ss", &["evaluation aa"]),
+        ("evaluation grade sss", &["evaluation aaa"]),
+        (
+            "evaluation grade absolute",
+            &["evaluation aaaaa", "evaluation aaaa"],
         ),
     ]
     .into_iter()
@@ -558,7 +629,7 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some("gameplay failed"),
-            &[],
+            &[Tag::End],
         ),
         kind(
             "cleared",
@@ -570,7 +641,7 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some("gameplay cleared"),
-            &[],
+            &[Tag::End],
         ),
         kind(
             "full_combo",
@@ -582,7 +653,7 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some("gameplay full combo"),
-            &[],
+            &[Tag::End],
         ),
     ];
     k.extend([
@@ -731,8 +802,57 @@ fn kinds() -> Vec<Kind> {
         ),
         result("full_combo_result", Praise, "evaluation full combo w1"),
         result("grade", Neutral, "evaluation aaa"),
-        result("cheer", Praise, "evaluation cheer"),
+        kind(
+            "cheer",
+            Results,
+            Today,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            Some("evaluation cheer"),
+            &[Tag::Cheer],
+        ),
+        // Proposed (round AV5): how near the next letter was, from the
+        // results' own `next-hint-v1`.
+        kind(
+            "near_next",
+            Results,
+            Draft,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            Some("evaluation near next"),
+            &[],
+        ),
         result("quit", Neutral, "evaluation quit"),
+        kind(
+            "skip",
+            Results,
+            Draft,
+            Opening,
+            Neutral,
+            255,
+            None,
+            None,
+            None,
+            &[Tag::Skip],
+        ),
+        kind(
+            "covered",
+            Results,
+            Draft,
+            Opening,
+            Neutral,
+            255,
+            None,
+            None,
+            None,
+            &[Tag::Silence],
+        ),
         kind(
             "intro",
             Select,
@@ -842,6 +962,10 @@ impl Default for Rules {
                 pack_may_lower_class: true,
                 pack_may_mark_neutral: true,
                 comment_cuts_intro: true,
+                end_line: EndLine::Cut,
+                end_line_bound: 3.0,
+                after_skip: AfterSkip::First,
+                results_at_most: None,
             },
             places: places(),
             kinds: kinds(),

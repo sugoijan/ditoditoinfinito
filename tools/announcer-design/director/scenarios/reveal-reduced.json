@@ -1,0 +1,36 @@
+{
+  "id": "reveal-reduced",
+  "title": "D1: the reveal under reduced motion",
+  "place": "play",
+  "from": 28,
+  "to": 40,
+  "about": "D1 (decided 2026-12-14, being built in round RM): under reduced motion the reveal keeps the same waits, its wheel drawn still or nearly. The same play as the low grade's scenario: its line is said as it lands, 2.16 s in, exactly as with the wheel. (Today's game shows the grade at once and says the line as the results open.)",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 20.0,
+      "combo": 180
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "D",
+      "reveal": "reduced_motion",
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation d"
+        }
+      ]
+    }
+  ]
+}

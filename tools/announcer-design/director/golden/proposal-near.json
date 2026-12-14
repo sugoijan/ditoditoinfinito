@@ -1,0 +1,714 @@
+{
+  "assumed": [
+    "evaluation near next"
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "combo_broken",
+      "subject": 1,
+      "source": 1
+    },
+    {
+      "at": 20.0,
+      "kind": "mistake",
+      "subject": 1,
+      "source": 1
+    },
+    {
+      "at": 30.0,
+      "kind": "cleared",
+      "source": 2
+    },
+    {
+      "at": 34.10940705599453,
+      "kind": "grade",
+      "line": "evaluation grade a",
+      "source": 3,
+      "place": "results"
+    },
+    {
+      "at": 34.10940705599453,
+      "kind": "near_next",
+      "source": 3
+    }
+  ],
+  "phases": [
+    {
+      "at": 28.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 31.0,
+      "region": "results",
+      "phase": "reveal"
+    },
+    {
+      "at": 31.0,
+      "region": "wheel",
+      "phase": "wait"
+    },
+    {
+      "at": 31.3,
+      "region": "wheel",
+      "phase": "laps"
+    },
+    {
+      "at": 32.5,
+      "region": "wheel",
+      "phase": "D"
+    },
+    {
+      "at": 32.661152545309264,
+      "region": "wheel",
+      "phase": "C"
+    },
+    {
+      "at": 32.889915805371146,
+      "region": "wheel",
+      "phase": "B"
+    },
+    {
+      "at": 33.20195346957863,
+      "region": "wheel",
+      "phase": "A"
+    },
+    {
+      "at": 33.60940705599453,
+      "region": "wheel",
+      "phase": "lands on A"
+    },
+    {
+      "at": 34.10940705599453,
+      "region": "wheel",
+      "phase": "at rest"
+    },
+    {
+      "at": 34.10940705599453,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "reveals": [
+    [
+      3,
+      {
+        "opened": 31.0,
+        "landed": 34.10940705599453,
+        "natural": 34.10940705599453,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": null,
+        "reduced": false,
+        "covered": null,
+        "wheel": [
+          [
+            31.0,
+            "wait"
+          ],
+          [
+            31.3,
+            "laps"
+          ],
+          [
+            32.5,
+            "D"
+          ],
+          [
+            32.661152545309264,
+            "C"
+          ],
+          [
+            32.889915805371146,
+            "B"
+          ],
+          [
+            33.20195346957863,
+            "A"
+          ],
+          [
+            33.60940705599453,
+            "lands on A"
+          ],
+          [
+            34.10940705599453,
+            "at rest"
+          ]
+        ]
+      }
+    ]
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay combo stopped",
+        "take": 0,
+        "file": "Clank/en/gameplay combo stopped/combo-broken.mp3",
+        "voiced_end": 21.13,
+        "sound_end": 21.802
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 2,
+        "at": 30.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 31.18,
+        "sound_end": 31.881
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 3,
+        "at": 34.10940705599453,
+        "line": "evaluation b",
+        "take": 0,
+        "file": "Clank/en/evaluation b/good-effort.mp3",
+        "voiced_end": 34.90940705599453,
+        "sound_end": 35.57240705599453
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 4,
+        "at": 34.90940705599453,
+        "line": "evaluation near next",
+        "take": 0,
+        "voiced_end": 36.209407055994525,
+        "sound_end": 36.80940705599453
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "combo_broken",
+        "moment": 0,
+        "source": 1,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "gameplay combo stopped",
+        "until": 20.6,
+        "subject": 1,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.13,
+            "sound_end": 21.802,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.13, its sound to 21.80."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 20.0,
+        "kind": "mistake",
+        "moment": 1,
+        "source": 1,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 1,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 20.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "Noted at 20.00, never said itself: a mistake's marker, which may draw the retort."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": {
+            "entry": 0,
+            "kind": "combo_broken",
+            "line": "gameplay combo stopped",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 20.0,
+            "voiced_end": 21.13,
+            "sound_end": 21.802
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 22.0
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 30.0,
+        "kind": "cleared",
+        "moment": 2,
+        "source": 2,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.18,
+            "sound_end": 31.881,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 34.10940705599453,
+        "kind": "grade",
+        "moment": 3,
+        "source": 3,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "evaluation b",
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "evaluation grade a",
+            "said": "evaluation b"
+          },
+          {
+            "step": "said",
+            "at": 34.10940705599453,
+            "take": 0,
+            "voiced_end": 34.90940705599453,
+            "sound_end": 35.57240705599453,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "The pack has no \"evaluation grade a\"; its fallback \"evaluation b\" is said instead.",
+          "Said at 34.11 (take 1): its voice to 34.91, its sound to 35.57."
+        ],
+        "state": {
+          "at": 34.10940705599453,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 34.10940705599453,
+        "kind": "near_next",
+        "moment": 4,
+        "source": 3,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "evaluation near next",
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "waited",
+            "at": 34.10940705599453,
+            "behind": 3,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 34.90940705599453,
+            "take": 0,
+            "voiced_end": 36.209407055994525,
+            "sound_end": 36.80940705599453,
+            "sound": 3
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "At 34.11, #3 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 34.91 (take 1): its voice to 36.21, its sound to 36.81."
+        ],
+        "state": {
+          "at": 34.10940705599453,
+          "speaking": {
+            "entry": 3,
+            "kind": "grade",
+            "line": "evaluation b",
+            "class": "outcome",
+            "sense": "neutral",
+            "start": 34.10940705599453,
+            "voiced_end": 34.90940705599453,
+            "sound_end": 35.57240705599453
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 20.0,
+          "voiced_end": 21.13,
+          "sound_end": 21.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 22.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.13,
+        "speaking": {
+          "entry": 0,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 20.0,
+          "voiced_end": 21.13,
+          "sound_end": 21.802
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 22.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.802,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 22.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.18,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.881,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.10940705599453,
+        "speaking": {
+          "entry": 3,
+          "kind": "grade",
+          "line": "evaluation b",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 34.10940705599453,
+          "voiced_end": 34.90940705599453,
+          "sound_end": 35.57240705599453
+        },
+        "waiting": [
+          {
+            "entry": 4,
+            "kind": "near_next",
+            "class": "outcome",
+            "until": null
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.90940705599453,
+        "speaking": {
+          "entry": 4,
+          "kind": "near_next",
+          "line": "evaluation near next",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 34.90940705599453,
+          "voiced_end": 36.209407055994525,
+          "sound_end": 36.80940705599453
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 36.209407055994525,
+        "speaking": {
+          "entry": 4,
+          "kind": "near_next",
+          "line": "evaluation near next",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 34.90940705599453,
+          "voiced_end": 36.209407055994525,
+          "sound_end": 36.80940705599453
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 36.80940705599453,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

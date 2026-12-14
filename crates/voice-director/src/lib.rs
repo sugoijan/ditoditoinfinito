@@ -21,8 +21,8 @@ mod words;
 
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    Action, ByClass, Choices, Class, Cut, Group, Kind, Origin, PlaceRule, Retort, Rules, Sense,
-    Shape, Tag, draft_fallbacks,
+    Action, AfterSkip, ByClass, Choices, Class, Cut, EndLine, Group, Kind, Origin, PlaceRule,
+    Retort, Rules, Sense, Shape, Tag, draft_fallbacks,
 };
 pub use run::run;
 
@@ -286,6 +286,12 @@ pub enum CutRule {
     Retort,
     /// A play's quit or restart: everything ends.
     Stop,
+    /// A press skipped the results' reveal (D3).
+    Skip,
+    /// Settings opened over the results (D4).
+    Covered,
+    /// A results line over the play's end line, past O17's bound.
+    EndLine,
 }
 
 /// Why a moment was not said.
@@ -312,6 +318,19 @@ pub enum Reason {
     ToldBy { by: usize },
     /// The play was quit or restarted (entry `by`) while it waited.
     Stopped { by: usize },
+    /// A press skipped the reveal (entry `by`) while it waited, or it was
+    /// raised by the landing after it and O18 leaves it out.
+    Skipped { by: usize },
+    /// Settings opened over the results (entry `by`): nothing more there.
+    Silenced { by: usize },
+    /// O17: the play's end line (entry `by`) had more than the bound left
+    /// to say (`left`, seconds), so this results line was dropped.
+    BehindEndLine { by: usize, left: f64 },
+    /// O17: a results line (entry `by`) cut the play's end line, and this
+    /// end line, waiting behind it, went with it.
+    EndLineCut { by: usize },
+    /// O19: the landing's results lines were already as many as the most.
+    ResultsFull { most: u32 },
 }
 
 /// A moment's end, in one word.

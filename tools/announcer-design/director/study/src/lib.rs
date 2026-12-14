@@ -58,7 +58,10 @@ fn error(e: &str) -> String {
 pub fn run_json(input: &str) -> String {
     match serde_json::from_str::<Input>(input) {
         Ok(i) => {
-            let rules = i.rules.unwrap_or_default();
+            let rules = match study::with_sets(&i.scenario, &i.rules.unwrap_or_default()) {
+                Ok(r) => r,
+                Err(e) => return error(&e),
+            };
             let moments = study::moments(&i.scenario);
             let (pack, assumed) = study::with_assumed(&i.scenario, &i.pack);
             let run = ddi_voice_director::run(&rules, &pack, i.scenario.place, &moments);

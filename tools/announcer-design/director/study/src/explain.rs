@@ -5,7 +5,7 @@
 //! they differ.
 
 use crate::sheets::cut_words;
-use ddi_voice_director::{Action, Class, Rules, Tag};
+use ddi_voice_director::{Action, AfterSkip, Class, EndLine, Rules, Tag};
 use serde::Serialize;
 
 /// A short paragraph: a heading and its sentences.
@@ -306,7 +306,41 @@ pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
         title: "Beyond the classes".into(),
         sentences: s,
     });
+    out.push(end_and_results(rules));
     out
+}
+
+/// The play's end into its results (round AV5: D1 to D4, decided
+/// 2026-12-14; O17 to O19 open).
+fn end_and_results(rules: &Rules) -> Paragraph {
+    let c = &rules.choices;
+    let bound = seconds(c.end_line_bound);
+    let mut s = vec![
+        "The play's end line (cleared, failed, the full combo's) and the results' lines never speak over each other, in any kind of results: revealed, a replay's, after a fail or after a quit (D2).".to_string(),
+        match c.end_line {
+            EndLine::Queue => "A results line raised while the end line is still being said waits for it, however long it has left (O17: queue).".to_string(),
+            EndLine::Cut => format!("A results line raised while the end line is still being said waits for it where it has at most {bound} left to say (with any end line queued behind it); past that, it cuts the end line and is said at once (O17: cut)."),
+            EndLine::Drop => format!("A results line raised while the end line is still being said waits for it where it has at most {bound} left to say; past that, the results line is dropped (O17: drop)."),
+        },
+        format!(
+            "A press that lands the grade early fades whatever is being said and drops everything waiting (D3); of the lines the landing then raises, {} (O18).",
+            match c.after_skip {
+                AfterSkip::All => "every one is said",
+                AfterSkip::First => "only the first is said",
+                AfterSkip::Nothing => "none is said",
+            }
+        ),
+        "Settings opened over the results fades whatever is being said, drops everything waiting, and nothing more is said there, coming back included (D4).".to_string(),
+        "Under reduced motion the grade lands after the same waits as with the wheel, so the lines come at the same moments (D1, being built).".to_string(),
+    ];
+    s.push(match c.results_at_most {
+        None => "Every results line of a landing is said, in a queue (O19, proposed: at most two).".to_string(),
+        Some(n) => format!("At most {n} results lines of a landing are said, the cheer apart; the rest are dropped (O19, proposed)."),
+    });
+    Paragraph {
+        title: "From the play's end to its results".into(),
+        sentences: s,
+    }
 }
 
 /// The question a reader should be able to answer, answered from the
@@ -440,6 +474,36 @@ pub fn choices() -> Vec<Choice> {
             value: json!(false),
             show: "show-o3",
             watch: "The 100 combo line is marked not praise in this scenario's pack: combo stopped under A, the retort under B.",
+        },
+        Choice {
+            id: "O17",
+            question: "A results line comes while the play's end line still has more than 3 s to say (a pack's long end line, a replay's or a fail's results, which open at once): what gives? (Never both at once: D2, decided.) A third answer, drop the results line, is shown in its own scenario.",
+            a: "The results line cuts the end line (recommended): never more than 3 s late; the bundled voice is never cut (its longest end leaves 2.51 s).",
+            b: "It waits for the end line, however long.",
+            path: &["choices", "end_line"],
+            value: json!("queue"),
+            show: "end-replay-long",
+            watch: "The pack's own 4.4 s cleared: faded at the results under A, the grade's line at once; heard whole under B, the grade's line 3.4 s late.",
+        },
+        Choice {
+            id: "O18",
+            question: "After a press skips the reveal (D3, decided: what was being said fades, what waited is dropped), what do the lines the landing raises do?",
+            a: "Only the first is said (recommended): one line, as StepMania's evaluation says one; under the proposal of 2.21 the grade's.",
+            b: "Every one is said, in a queue, as at a landing by itself. (A third answer: none.)",
+            path: &["choices", "after_skip"],
+            value: json!("all"),
+            show: "reveal-skip-over-end",
+            watch: "After the skip at 31.7: the new record alone under A; the new record, the grade and the cheer under B.",
+        },
+        Choice {
+            id: "O19",
+            question: "Part of the proposal for the results' lines (2.21, nothing adopted): how many results lines does a landing say, the cheer apart?",
+            a: "Every one, in a queue, as today (the default while nothing is adopted).",
+            b: "At most two, in the order they are raised (the proposal, recommended with it: the grade first, then one line of today).",
+            path: &["choices", "results_at_most"],
+            value: json!(2),
+            show: "stress-results",
+            watch: "Today's order (first clear, new record, full combo, the grade): under B the full combo and the grade are dropped, which is why the proposal raises the grade first.",
         },
         Choice {
             id: "O16",

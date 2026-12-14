@@ -150,6 +150,24 @@ pub fn lines() -> Vec<LineInfo> {
             id,
         });
     }
+    // Lines of the draft that no kind names as its own: said for a kind
+    // by the moment (round AV5's grade by our own letters), told where
+    // their fallback is.
+    for (id, fallbacks) in &draft {
+        if out.iter().any(|l| &l.id == id) {
+            continue;
+        }
+        let spoken = fallbacks
+            .iter()
+            .find_map(|f| out.iter().find(|l| &l.id == f).map(|l| l.spoken))
+            .unwrap_or("results");
+        out.push(LineInfo {
+            id: id.clone(),
+            spoken,
+            origin: "draft",
+            fallbacks: fallbacks.clone(),
+        });
+    }
     out
 }
 

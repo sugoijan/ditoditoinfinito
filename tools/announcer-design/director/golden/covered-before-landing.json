@@ -1,0 +1,680 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "milestone",
+      "line": "gameplay 300 combo",
+      "source": 1
+    },
+    {
+      "at": 30.0,
+      "kind": "full_combo",
+      "line": "gameplay full combo w1",
+      "source": 2
+    },
+    {
+      "at": 30.0,
+      "kind": "cleared",
+      "source": 3
+    },
+    {
+      "at": 32.0,
+      "kind": "covered",
+      "source": 4,
+      "place": "results"
+    },
+    {
+      "at": 32.0,
+      "kind": "new_record",
+      "source": 4
+    },
+    {
+      "at": 32.0,
+      "kind": "grade",
+      "line": "evaluation aaa",
+      "source": 4
+    },
+    {
+      "at": 32.0,
+      "kind": "cheer",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 28.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 31.0,
+      "region": "results",
+      "phase": "reveal"
+    },
+    {
+      "at": 31.0,
+      "region": "wheel",
+      "phase": "wait"
+    },
+    {
+      "at": 31.3,
+      "region": "wheel",
+      "phase": "laps"
+    },
+    {
+      "at": 32.0,
+      "region": "wheel",
+      "phase": "covered: at rest"
+    },
+    {
+      "at": 32.0,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "reveals": [
+    [
+      4,
+      {
+        "opened": 31.0,
+        "landed": 32.0,
+        "natural": 36.0,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": null,
+        "reduced": false,
+        "covered": 32.0,
+        "wheel": [
+          [
+            31.0,
+            "wait"
+          ],
+          [
+            31.3,
+            "laps"
+          ],
+          [
+            32.0,
+            "covered: at rest"
+          ]
+        ]
+      }
+    ]
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay 300 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 300 combo/three-hundred-combo.mp3",
+        "voiced_end": 21.47,
+        "sound_end": 22.142
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 30.0,
+        "line": "gameplay full combo w1",
+        "take": 0,
+        "file": "Clank/en/gameplay full combo w1/absolutely-flawless.mp3",
+        "voiced_end": 31.38,
+        "sound_end": 32.038
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 31.38,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 32.56,
+        "sound_end": 33.260999999999996
+      },
+      {
+        "do": "fade",
+        "sound": 2,
+        "entry": 2,
+        "at": 32.0,
+        "seconds": 0.06,
+        "shape": "linear"
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "milestone",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 300 combo",
+        "until": 21.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.47,
+            "sound_end": 22.142,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.47, its sound to 22.14."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 30.0,
+        "kind": "full_combo",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay full combo w1",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.38,
+            "sound_end": 32.038,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.38, its sound to 32.04."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 30.0,
+        "kind": "cleared",
+        "moment": 2,
+        "source": 3,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 30.0,
+            "behind": 1,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 31.38,
+            "take": 0,
+            "voiced_end": 32.56,
+            "sound_end": 33.260999999999996,
+            "sound": 2
+          },
+          {
+            "step": "cut",
+            "at": 32.0,
+            "by": 3,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "covered",
+            "next": 32.0
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "At 30.00, #1 full_combo (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 31.38 (take 1): its voice to 32.56, its sound to 33.26.",
+          "Cut at 32.00 by #3 covered: Settings opened over the results (D4); faded over 60 ms (linear)."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": {
+            "entry": 1,
+            "kind": "full_combo",
+            "line": "gameplay full combo w1",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 30.0,
+            "voiced_end": 31.38,
+            "sound_end": 32.038
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 32.0,
+        "kind": "covered",
+        "moment": 3,
+        "source": 4,
+        "class": "opening",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "noted",
+            "at": 32.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 32.00 Settings opened over the results (D4): the line speaking fades, everything waiting is dropped, nothing more is said there."
+        ],
+        "state": {
+          "at": 32.0,
+          "speaking": {
+            "entry": 2,
+            "kind": "cleared",
+            "line": "gameplay cleared",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 31.38,
+            "voiced_end": 32.56,
+            "sound_end": 33.260999999999996
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 32.0,
+        "kind": "new_record",
+        "moment": 4,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 32.0,
+            "reason": {
+              "why": "silenced",
+              "by": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 32.00: Settings opened over the results (#3 covered): nothing more is said there (D4)."
+        ],
+        "state": {
+          "at": 32.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 2,
+              "line": "gameplay cleared",
+              "from": 32.0,
+              "until": 32.06
+            }
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "at": 32.0,
+        "kind": "grade",
+        "moment": 5,
+        "source": 4,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 32.0,
+            "reason": {
+              "why": "silenced",
+              "by": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 32.00: Settings opened over the results (#3 covered): nothing more is said there (D4)."
+        ],
+        "state": {
+          "at": 32.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 2,
+              "line": "gameplay cleared",
+              "from": 32.0,
+              "until": 32.06
+            }
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "at": 32.0,
+        "kind": "cheer",
+        "moment": 6,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 32.0,
+            "reason": {
+              "why": "silenced",
+              "by": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 32.00: Settings opened over the results (#3 covered): nothing more is said there (D4)."
+        ],
+        "state": {
+          "at": 32.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 2,
+              "line": "gameplay cleared",
+              "from": 32.0,
+              "until": 32.06
+            }
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 300 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.47,
+          "sound_end": 22.142
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.47,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 300 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.47,
+          "sound_end": 22.142
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 22.142,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "full_combo",
+          "line": "gameplay full combo w1",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.38,
+          "sound_end": 32.038
+        },
+        "waiting": [
+          {
+            "entry": 2,
+            "kind": "cleared",
+            "class": "outcome",
+            "until": null
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.38,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 31.38,
+          "voiced_end": 32.56,
+          "sound_end": 33.260999999999996
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 32.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 2,
+            "line": "gameplay cleared",
+            "from": 32.0,
+            "until": 32.06
+          }
+        ]
+      }
+    ]
+  }
+}

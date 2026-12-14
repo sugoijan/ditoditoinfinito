@@ -1418,6 +1418,9 @@ Each with a recommendation and what it costs. None is decided.
 | O14 | Under DDI, `comment hot` and `good` move to the evaluation at once, or as an option | at once, in its step | a pack's hot line now means "playing above yourself" |
 | O15 | The evaluation in a battle stage | off | a stage has no remarks of the play's accuracy |
 | O16 | A pack lowering a line's class | yes | a pack can make combo broken quiet |
+| O17 | D2's way (round AV5): a results line past the bound (3 s) over the play's end line cuts it, waits, or is dropped | cut | a long end line faded mid-word |
+| O18 | After a skip (D3): the landing's lines all, the first, or none | the first | a record or a full combo unsaid after an impatient press |
+| O19 | Results lines a landing says, the cheer apart (part of 2.21's proposal) | every one until the proposal is taken; two with it | today's order would lose the grade under a cap |
 
 ### 2.14 Questions for the maintainer
 
@@ -2255,6 +2258,645 @@ comment general, then silence.
 
 **Show me**: the study's scenario `show-select-comments`.
 
+#### Results: a D (proposed)
+
+Line: `evaluation grade d`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: A D has just landed: they cleared,
+under 42 %. The wheel came to rest on the lowest letter.
+
+**It may not assume**:
+
+- That it was close to failing: a D covers every clear under 42 %.
+- That it was their first try, or a hard chart.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade d: evaluation d, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "A D. You made it to the end, and that counts."
+- "D. A rough one, but you finished it."
+
+**Show me**: the study's scenario `reveal-low`.
+
+#### Results: a C (proposed)
+
+Line: `evaluation grade c`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: A C has just landed: 42 % to under
+60 %.
+
+**It may not assume**: That it is better or worse than their last play:
+new record says that.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade c: evaluation d, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "A C. You're getting there."
+- "C. A steady run."
+
+**Show me**: the study's scenario `proposal-near`.
+
+#### Results: a B (proposed)
+
+Line: `evaluation grade b`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: A B has just landed: 60 % to under
+75 %.
+
+**It may not assume**: That it is better or worse than their last play:
+new record says that.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade b: evaluation c, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "A B. Solid work."
+- "B. Good, honest dancing."
+
+**Show me**: the study's scenario `proposal-near`.
+
+#### Results: an A (proposed)
+
+Line: `evaluation grade a`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: An A has just landed: 75 % to under
+89 %.
+
+**It may not assume**:
+
+- A full combo: the end line said that, where there was one.
+- That the next letter was near: near the next letter says that.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade a: evaluation b, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "An A! Very nice."
+- "A! Sharp timing out there."
+
+**Show me**: the study's scenario `proposal-near`.
+
+#### Results: an S (proposed)
+
+Line: `evaluation grade s`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: An S has just landed: 89 % to under
+95 %.
+
+**It may not assume**: A full combo: the end line said that, where there
+was one.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade s: evaluation a, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "An S! Excellent!"
+- "S! Now we're talking."
+
+**Show me**: the study's scenario `proposal-near`.
+
+#### Results: an SS (proposed)
+
+Line: `evaluation grade ss`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: An SS has just landed: 95 % to
+under 99 %. The cheer follows it.
+
+**It may not assume**: A full combo: the end line said that, where there
+was one.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade ss: evaluation aa, then
+silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Double S! Superb!"
+- "Double S! Almost flawless."
+
+**Show me**: the study's scenario `proposal-top`.
+
+#### Results: SSS (proposed, a top grade)
+
+Line: `evaluation grade sss`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: SSS has just landed: 99 % or more,
+after the longest wait the wheel has (5 s). The cheer follows it.
+
+**It may not assume**: That it was perfect: Absolute Dito has its own
+line.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade sss: evaluation aaa, then
+silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Triple S! Incredible!"
+- "Triple S! That was nearly perfect."
+
+**Show me**: the study's scenario `proposal-top`.
+
+#### Results: Absolute Dito (proposed, the top grade)
+
+Line: `evaluation grade absolute`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, on the results
+as the grade lands, first of the results' lines; then at most one of
+first clear, new record or near the next letter (O19), then the cheer
+from SS up, as today. Not on a fail's or a quit's results. A
+StepMania-family pack without it says the folder today's game says for
+that grade.
+
+**What the player just did or saw**: Absolute Dito has just landed:
+every tap and lift at the best judgment, no mine stepped on, every hold
+and roll held. The end line said the full combo a few seconds ago. Also
+an autoplay's or a CPU's (Absolute Bot), in a replay.
+
+**It may not assume**:
+
+- That a person played it: an autoplay's replay gets it too.
+- That it is their first: first clear and new record say what is new.
+
+**How late it can be heard**:
+
+- Proposed: told as the grade lands 2.16 s to 5 s after the results
+  open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A
+  3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the
+  results opening 1 s after the last note's end (1.8 s after a fail).
+  Any press lands it at once (a key, a pad's button or a tap only from
+  0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results; under reduced motion today too, but the
+  maintainer decided on 2026-12-14 (D1, being built) that reduced motion
+  keeps the same waits, its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade absolute: evaluation aaaaa,
+then evaluation aaaa, then silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "Flawless! Every single step, perfect!"
+- "Not one step out of place. I have no words. Only beeps."
+
+**Show me**: the study's scenario `proposal-top`.
+
+#### Results: near the next letter (proposed)
+
+Line: `evaluation near next`.
+
+**Said when**: Proposed, not in the game yet: Under DDI, after the
+grade's line, where the results' own next-grade hint (`next-hint-v1`)
+says the next letter was one change away (one more note at a tier or
+better, one Miss fewer, and so on: the hint's smallest step changes one
+note). Never with first clear or new record (O19 lets one), never after
+SSS or Absolute Dito, never on a fail's or a quit's results.
+
+**What the player just did or saw**: The grade has just been said, and
+under it the results show one quiet line: the smallest change that would
+have given the next letter. Here it was one note.
+
+**It may not assume**:
+
+- Which letter is next, or what the change was: the screen says it.
+- That they will play again.
+
+**How late it can be heard**:
+
+- Today: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results; under reduced motion today too, but the maintainer decided on
+  2026-12-14 (D1, being built) that reduced motion keeps the same waits,
+  its wheel drawn still.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (cleared, the full combo's line then cleared, or
+  failed), begun at the last note: it may still be being said where
+  nothing is revealed (a replay, a fail's results). A press that skips
+  the reveal fades it (D3). Today this line then plays over it; under
+  the draft's director the two never speak at once (D2): it waits for
+  the end line's voice to end where at most 3 s is left, else cuts it
+  (O17: cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation near next: nothing in its place;
+silence.
+
+**Provisional texts** (Mr. Clank, English, to be rewritten):
+
+- "So close to the next letter!"
+- "Just a hair short of the next one."
+- "One more try, and the next letter is yours."
+
+**Show me**: the study's scenario `proposal-near`.
+
 <!-- sheets:end -->
 
 ### 2.20 The results' reveal and the announcer (round AV4)
@@ -2299,8 +2941,9 @@ game unchanged):
   swallowed and skips nothing; a mouse's or a finger's press skips at any
   time. Settings opened over the results lands it too.
 - Nothing is revealed, and the line is said as the results open, under
-  reduced motion, for a failed or quit play (no grade to climb), and on
-  a replay's, a calibration test's and a studio scene's results.
+  reduced motion (today; D1 of 2026-12-14 keeps the waits, 2.21), for a
+  failed or quit play (no grade to climb), and on a replay's, a
+  calibration test's and a studio scene's results.
 - A room's stage reveals its grade as a play does; its battle line
   (`stage_results`) comes once the grade has landed and the room has
   confirmed the stage, whichever is later, and waits for a combo or end
@@ -2336,3 +2979,204 @@ Open questions for the maintainer (none of them adopted):
 - Should a long reveal shorten what follows it (the results' queue)?
 - Should the play's end line and the grade's line know of each other
   (the end line has already said "cleared")?
+
+### 2.21 The play's end and the results' lines (round AV5)
+
+The maintainer read 2.20 on 2026-12-14: "I think reduced motion should
+have the same waits, just with a non-animated or less animated wheel. We
+should resolve the overlap between the play's end line and the results
+line, what do Stepmania/DDR/etc do in those cases? Maybe we should rework
+the results line to bring them up to shape with our grading system (which
+diverges from Stepmania's which is what the original announcer format is
+based off of). We could make it so a skip also skips any lines that are
+playing or would be playing while the wheel spins. Opening the Settings
+over the results should be a pretty rare case, we can skip any annoucer
+lines in that case."
+
+Decided 2026-12-14:
+
+- **D1.** Under reduced motion the reveal keeps the same waits, its wheel
+  not animated or less animated. Round RM is building it in the game; the
+  study shows it so (a results opening's `reveal: reduced_motion` lands
+  when the wheel would, its phases drawn "still").
+- **D2.** The play's end line and the results' line never speak over each
+  other.
+- **D3.** A press that skips the reveal also skips any line being said or
+  that would be said while the wheel spins.
+- **D4.** With Settings opened over the results, announcer lines there are
+  skipped.
+
+Asked, not decided: what other games do. A maybe: the results' lines
+reworked for our grading system (the proposal below; nothing adopted).
+
+#### What StepMania does
+
+Researched in `docs/research/announcers.md`, section 2.5, from StepMania
+5.1's code and default theme (commit `825467bc`). In short: the end line
+starts with the play's out transition; the evaluation screen is asked for
+only when that transition ends and is loaded then; its one line is said
+from its `Init`, the cheer 2.5 s later. Nothing checks whether a line is
+still playing and a screen change stops none: the two lines are kept apart
+only by the transition's length, about 4.3 s after a clear and 3 s after a
+fail in the default theme, none in `_fallback`. An end line longer than
+that plays under the evaluation's line. ITGmania behaves as 5.1 in its
+announcer system (research note, 3.2); its theme's transitions were not
+read. What DDR and other arcade games do is not established: no public
+source was read.
+
+Our game has no such transition to hide behind: a replay's, a fail's and a
+quit's results say their line as they open, 1 s (1.8 s after a fail) after
+the play's end line began, and a pack made for StepMania may have end
+lines sized to its theme's 4.3 s.
+
+#### The rules, in the core and in the study
+
+New in `crates/voice-director/`: the end lines (`cleared`, `failed`,
+`full_combo`) carry `Tag::End`; two moments of the results, `skip` (a
+press that landed the grade) and `covered` (Settings opened over the
+results); three open choices in `Choices`; and their reasons and cuts in
+the trace's words.
+
+- **D2, how (O17, open).** A results line raised while the end line (with
+  any end line queued behind it) still has more than the bound to say
+  (`end_line_bound`, 3 s recommended):
+  - **cut** (recommended): it cuts the end line (the cut's 60 ms fade) and
+    any end line waiting behind it goes too; it is said at once. Cost: a
+    long end line is faded mid-word. Never more than 3 s late. The bundled
+    voice is never cut: its longest end, the full combo's w2 line then
+    cleared, leaves at most 2.51 s at a replay's results.
+  - **queue**: it waits, however long. Cost: the results' line may be
+    4 s late or more with a StepMania pack.
+  - **drop**: it is dropped and the end line heard whole. Cost: the
+    results say nothing.
+
+  Within the bound every answer waits (the outcome row's Wait, as
+  before). Switch: `choices.end_line`, `choices.end_line_bound`.
+- **D3.** A skip fades whatever is being said (in practice the end line:
+  no results line is said before the grade lands, D1 included, and
+  results that reveal nothing have nothing to skip) and drops every line
+  waiting. **What is said after the skip (O18, open)**: of the lines the
+  landing raises then,
+  - **first** (recommended): only the first is said, the rest dropped
+    (`Reason::Skipped`): one line, as StepMania's evaluation says one;
+    today's order gives the first clear or the record, the proposal below
+    the grade.
+  - **all**: every one, in a queue, as a landing by itself: the literal
+    reading of D3 (only what the wheel would have said is skipped).
+  - **nothing**: silence after a skip.
+
+  Switch: `choices.after_skip`. A press after the grade landed is no skip
+  (the results' own buttons).
+- **D4.** `covered`: whatever is being said fades, everything waiting is
+  dropped, and every later moment in the results is dropped
+  (`Reason::Silenced`), nothing said on coming back. In the game, opening
+  Settings over the results lands the grade (`shown(false)`), so its lines
+  are raised then, and dropped.
+- **D1.** In the study, reduced motion follows the wheel's schedule.
+
+Scenarios (each with its golden trace):
+
+| Scenario | Shows | Under the recommendations |
+| --- | --- | --- |
+| `end-replay-long` (O17's card) | a replay's results, a pack's own 4.4 s cleared | cleared cut at 31.0, the grade's line at once; queue: 3.4 s late |
+| `end-replay-long-drop` | the same, O17 set to drop | cleared whole, nothing on the results |
+| `reveal-replay` | a replay, the bundled cleared | the grade's line waits 0.18 s |
+| `end-failed-long` | a fail, a pack's own 3 s failed | `evaluation e` waits 1.2 s (within the bound) |
+| `end-quit` | a quit during a milestone | the stop fades it; `evaluation quit` alone |
+| `reveal-skip-over-end` (O18's card) | a skip at 0.7 s over cleared | cleared fades; the new record alone |
+| `reveal-skip` | a skip mid-climb | the grade's line; the cheer dropped |
+| `covered-before-landing` | Settings 1 s into the reveal | cleared fades; every landing line dropped |
+| `covered-after-landing` | Settings after an SS landed | its line fades; the cheer dropped |
+| `reveal-reduced` | reduced motion, a D | the grade's line at 2.16 s, as with the wheel |
+
+A scenario may now set rules for itself (`sets`: a path and a value),
+which the page says above its timeline: a choice's third answer, or the
+proposal's O19.
+
+#### The results' lines for our grades (a proposal, nothing adopted)
+
+Today (read from `crates/library/src/announcer.rs`'s `Grade` and
+`crates/session/src/announcer.rs`'s `old_grade`, `cheers`; run on every
+preset this round):
+
+- `Grade` has ten values, StepMania's seven (`aaaa` to `d`), `e` for a
+  fail, and two of Etterna's: `aaaaa` is never raised (only its own
+  chain's head), `f` only as `e`'s fallback.
+- How each ruleset's ladder reaches them:
+
+  | Ruleset | Grades, best first, to the folder said |
+  | --- | --- |
+  | DDI | Absolute Dito, Absolute Bot `aaaa`; SSS `aaa`; SS `aa`; S `a`; A `b`; B `c`; C, D `d` |
+  | ITG, ITG FA+ | ★★★★, ★★★ `aaaa`; ★★, ★ `aaa`; S+, S, S- `aa`; A+, A, A- `a`; B+, B `b`; B-, C+, C `c`; C-, D `d` |
+  | SM5 | AAAA to D, each its own folder |
+  | DDR A | AAA `aaa`; AA+, AA, AA- `aa`; A+, A, A- `a`; B+, B, B- `b`; C+, C, C- `c`; D+, D `d` |
+  | DDR X, DDR EXTREME | AAA to D, each its own folder |
+  | FFR | none: no grade line |
+
+  A failed play is `e` under every ruleset; a quit has `evaluation quit`.
+- One line is said, the first the pack has of: first clear, new record,
+  the full combo's, the grade; then the cheer 2.5 s after it starts, for
+  `aa` or better (under DDI SS or better).
+- The grade's line waits for the reveal: 2.16 s (D) to 5 s (SSS) under
+  DDI (2.20).
+
+Proposed under DDI:
+
+| Moment | Line | Said | Fallback for a StepMania-family pack |
+| --- | --- | --- | --- |
+| The grade by our own letters | `evaluation grade d`, `c`, `b`, `a`, `s`, `ss` | first, as it lands | today's folder: `d`, `d`, `c`, `b`, `a`, `aa` |
+| The top grades, their own | `evaluation grade sss`, `evaluation grade absolute` | first, as it lands | `aaa`; `aaaaa`, then `aaaa` |
+| Near the next letter | `evaluation near next` | after the grade, where `next-hint-v1`'s smallest step changes one note; never after SSS or Absolute Dito | none: silence |
+| First clear | `evaluation first clear` (ours) | after the grade, first of the three | none |
+| New record | `evaluation new record` | after the grade, where no first clear | none |
+| Full combo | none on the results | the end line said it (`gameplay full combo w1` …), never late in a play of one's own; a stage's results say no such line today either | as today |
+| A fail's results | `evaluation e`, as today | as they open, after `gameplay failed` (D2) | `evaluation f` |
+| A quit's results | `evaluation quit`, as today | as they open | none |
+| A stage's, the match's | the battle's lines, as today (no grade line) | once the grade landed and the room confirmed | as today |
+| The cheer | `evaluation cheer`, as today | last, for SS or better | none |
+
+At most three lines after a wheel of up to 5 s: the grade, one of first
+clear, new record or near the next letter (in that order of worth; O19,
+`results_at_most: 2`, counts the grade and that one and leaves the cheer
+apart), then the cheer. With the bundled voice about 1 to 1.4 s for the
+grade, 1 to 3 s for the second line and 0.7 s for the cheer: about 5 s at
+most after the landing. The end line has said "cleared" or "failed" and
+any full combo, so the results' lines say neither again: the grade's text
+says how it went, not that it was cleared.
+
+Under the StepMania presets (ITG, FA+, SM5, DDR A, X, EXTREME) nothing
+changes but D1 to D4: StepMania's one line by its precedence (first clear
+before it, ours), the grade's folder as the table above, the cheer for
+`aa` or better. Fidelity to the format the packs are made for.
+
+A StepMania-family pack under DDI therefore keeps speaking: each grade's
+new line falls back to the folder today's game says (draft fallbacks in
+`rules.rs`). An opt-in pack (ours, or one made in the studio) may add the
+`evaluation grade …` folders and `evaluation near next`. Their sheets and
+provisional texts are in 2.19, made by the voice tool offline and
+pronounced without a dictionary entry; the top grade's texts avoid the
+game's name, which Kokoro's dictionary lacks: saying "Absolute Dito"
+needs the maintainer's pronunciation in `pack.toml`'s `[kokoro.words]`.
+
+Scenarios: `proposal-top` (SSS: the grade, the record, the cheer; the
+full combo left to the end line), `proposal-near` (an A, then near the
+next letter, no cheer), `proposal-skip` (a skip over cleared: the grade's
+line alone). Each sets O19 to two for itself; O19's default stays today's
+(every line), since with today's order a cap would drop the grade.
+
+#### 2.20's open questions, again
+
+- *Should anything be said during the wheel?* Still open. D3 now drops
+  whatever a skip meets, so a line at the reveal's start would often be
+  cut by the press that follows it; under D1 the wait is the same for
+  everyone, which makes a line there more useful to those who wait.
+- *Should a long reveal shorten what follows?* Answered in part by the
+  proposal: at most the grade and one more line, then the cheer (O19).
+  Open: whether a long wait (SS, SSS) should leave only the grade.
+- *Should the end line and the grade's line know of each other?* D2
+  settles the overlap; the proposal keeps them from saying the same thing
+  (the full combo left to the end line, no "cleared" in the grade's
+  lines). Open: whether a pack's grade line should be chosen by what the
+  end line said.
+
+New open choices: O17, O18 and O19 (2.13).

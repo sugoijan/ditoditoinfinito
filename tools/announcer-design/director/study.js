@@ -247,7 +247,7 @@ function happeningLabel(h) {
     case "play_end": return `end: ${h.outcome}`;
     case "battle": return h.event + (h.until != null ? ` (until ${h.until})` : "");
     case "results": return h.kind;
-    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
+    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.covered != null ? `, Settings opened over them ${h.covered} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
     case "select": return h.which;
     default: return h.what.replace(/_/g, " ");
   }
@@ -319,8 +319,9 @@ function timelineSvg(set) {
   // that landed it early (or was swallowed).
   for (const [, rv] of out.reveals || []) {
     const lx = x(rv.landed);
-    parts.push(`<line class="reveal-land" x1="${lx}" x2="${lx}" y1="${hy}" y2="${y + CLASSES.length * 14 + 60}"><title>The grade lands at ${rv.landed.toFixed(2)}: the results' line is told${rv.none_because ? ` (nothing revealed: ${esc(rv.none_because)})` : ""}${rv.skipped ? `; a press landed it, ${(rv.natural - rv.landed).toFixed(2)} s before it would have` : ""}</title></line><text class="small reveal-label" x="${lx + 3}" y="${py - 2}">grade lands${rv.skipped ? " (skipped)" : ""}</text>`);
-    if (rv.skipped && rv.natural != null) parts.push(`<line class="reveal-natural" x1="${x(rv.natural)}" x2="${x(rv.natural)}" y1="${py}" y2="${py + regions.length * 13}"><title>Without the press it would have landed at ${rv.natural.toFixed(2)}</title></line>`);
+    parts.push(`<line class="reveal-land" x1="${lx}" x2="${lx}" y1="${hy}" y2="${y + CLASSES.length * 14 + 60}"><title>The grade lands at ${rv.landed.toFixed(2)}: the results' line is told${rv.none_because ? ` (nothing revealed: ${esc(rv.none_because)})` : ""}${rv.skipped ? `; a press landed it, ${(rv.natural - rv.landed).toFixed(2)} s before it would have (D3)` : ""}${rv.covered != null ? `; Settings opened over the results at ${rv.covered.toFixed(2)}: nothing more is said there (D4)` : ""}${rv.reduced ? "; under reduced motion: the same waits, the wheel drawn still (D1)" : ""}</title></line><text class="small reveal-label" x="${lx + 3}" y="${py - 2}">grade lands${rv.skipped ? " (skipped)" : rv.natural != null && rv.landed < rv.natural ? " (covered)" : ""}${rv.reduced ? " (still)" : ""}</text>`);
+    if (rv.covered != null && rv.covered > rv.landed) parts.push(`<line class="reveal-natural" x1="${x(rv.covered)}" x2="${x(rv.covered)}" y1="${py}" y2="${py + regions.length * 13}"><title>Settings opened over the results at ${rv.covered.toFixed(2)} (D4)</title></line><text class="small reveal-label" x="${x(rv.covered) + 3}" y="${py - 2}">Settings</text>`);
+    if ((rv.skipped || rv.landed < (rv.natural ?? rv.landed)) && rv.natural != null) parts.push(`<line class="reveal-natural" x1="${x(rv.natural)}" x2="${x(rv.natural)}" y1="${py}" y2="${py + regions.length * 13}"><title>Without the press it would have landed at ${rv.natural.toFixed(2)}</title></line>`);
   }
 
   // Moments by class.
@@ -653,8 +654,9 @@ function ruleRow(path, label, kind, opts = {}) {
   const changed = JSON.stringify(v) !== JSON.stringify(d);
   const id = "r-" + path.join("-");
   let input = "";
-  const show = (x) => (opts.ms ? `${Math.round(x * 1000)} ms` : typeof x === "boolean" ? (x ? "on" : "off") : String(x));
+  const show = (x) => (x == null ? "none" : opts.ms ? `${Math.round(x * 1000)} ms` : typeof x === "boolean" ? (x ? "on" : "off") : String(x));
   if (kind === "bool") input = `<input type="checkbox" id="${id}"${v ? " checked" : ""}>`;
+  else if (kind === "optnum") input = `<input type="number" id="${id}" value="${v ?? ""}" step="${opts.step ?? 1}" min="0" placeholder="no limit">`;
   else if (kind === "num") {
     const shown = opts.ms ? Math.round(v * 1000) : v;
     input = `<input type="number" id="${id}" value="${shown}" step="${opts.step ?? 0.1}" min="${opts.min ?? 0}" max="${opts.max ?? 9999}">${opts.range ? `<input type="range" id="${id}-r" value="${shown}" step="${opts.step ?? 1}" min="${opts.range[0]}" max="${opts.range[1]}">` : ""}${opts.ms ? " ms" : opts.unit ? " " + opts.unit : ""}`;
@@ -758,6 +760,10 @@ function renderRules() {
   ${ruleRow(["choices", "pack_may_lower_class"], "A pack may lower a line's class", "bool", { o: "O16" })}
   ${ruleRow(["choices", "pack_may_mark_neutral"], "A pack may mark a praise take neutral", "bool", { o: "O3" })}
   ${ruleRow(["choices", "comment_cuts_intro"], "Song select's comment cuts the intro (section 2.8)", "bool")}
+  ${ruleRow(["choices", "end_line"], "A results line over the play's end line (D2): queue, cut or drop past the bound", "select", { o: "O17", options: ["queue", "cut", "drop"] })}
+  ${ruleRow(["choices", "end_line_bound"], "The bound: the most it waits", "num", { o: "O17", step: 0.25, unit: "s" })}
+  ${ruleRow(["choices", "after_skip"], "After a press skips the reveal (D3), the landing's lines", "select", { o: "O18", options: ["all", "first", "nothing"] })}
+  ${ruleRow(["choices", "results_at_most"], "Results lines a landing says, the cheer apart (proposed)", "optnum", { o: "O19", step: 1 })}
   <p class="small muted">Not switches here: O1 is the table itself (edit it above); O2 (chains or a shipped script) and O14 (when hot and good move to the evaluation) are the lines' layer; O6 to O12 are about how moments are made (song select's, trouble spots', the next letter's, a replay's, the comeback): the scenarios script those moments, so the director has nothing to switch.</p>
   </div>
   </div>
@@ -808,6 +814,7 @@ function renderRules() {
     const read = (el) => {
       if (row.dataset.kind === "bool") return el.checked;
       if (row.dataset.kind === "select") return el.value;
+      if (row.dataset.kind === "optnum") return el.value === "" ? null : Math.max(0, +el.value | 0);
       const n = +el.value;
       return ms ? n / 1000 : n;
     };
@@ -1125,13 +1132,15 @@ const TEMPLATES = {
   opening: { which: "ready" }, play_end: { outcome: "cleared" }, battle: { event: "attack_incoming", until: null },
   results: { kind: "grade", line: "evaluation aaa" }, select: { which: "comment_new" }, quit: {}, restart: {},
   results_open: { grade: "S", says: [{ kind: "grade", line: "evaluation a" }] },
+  // Optional on a results opening: "skip": { "at": 2, "by": "key" }, "covered": 3,
+  // "reveal": "wheel" | "reduced_motion" | "none".
 };
 
 function renderHappenings() {
   const host = $("happenings");
   if (!S.scenario) return;
   const order = S.scenario.happenings.map((h, i) => [h, i]).sort((a, b) => a[0].at - b[0].at);
-  host.innerHTML = `<p><b>${esc(S.scenario.title)}</b>${S.edited ? ' <span class="tag changed">edited</span>' : ""} <span class="muted">${esc(S.scenario.place)}</span></p><p class="small">${esc(S.scenario.about)}</p>
+  host.innerHTML = `<p><b>${esc(S.scenario.title)}</b>${S.edited ? ' <span class="tag changed">edited</span>' : ""} <span class="muted">${esc(S.scenario.place)}</span></p><p class="small">${esc(S.scenario.about)}</p>${S.scenario.sets?.length ? `<p class="small"><span class="tag changed">sets for itself</span> ${S.scenario.sets.map((x) => `${esc(x.path.join(" ").replace(/_/g, " "))}: ${esc(JSON.stringify(x.value))}`).join("; ")} (over the rules shown)</p>` : ""}
   <p class="small muted">Scripted: each happening is written here and made into moments by a thin piece of the study (<code>study.rs</code>), never by the game. Today's moments and the draft's (marked on the Rules tab) are both made from them.</p>
   <table class="small"><tr><th>At (s)</th><th>What</th><th>Its details (JSON)</th><th></th></tr>
   ${order.map(([h, i]) => { const { what, at, ...rest } = h; return `<tr${S.selected?.happening === i ? ' class="changed"' : ""}><td><input type="number" step="0.01" data-h="${i}" data-f="at" value="${at}"></td><td>${what.replace(/_/g, " ")}</td><td><input size="40" data-h="${i}" data-f="rest" value="${esc(JSON.stringify(rest))}"></td><td><button type="button" data-del="${i}">Remove</button></td></tr>`; }).join("")}

@@ -1,0 +1,45 @@
+{
+  "id": "end-failed-long",
+  "title": "D2: a fail's results behind a long failed line",
+  "place": "play",
+  "from": 26,
+  "to": 38,
+  "about": "A fail: failed is said at once; the results open 1.8 s later (the fail's fade) and reveal nothing (no grade to climb), so today's evaluation e is said as they open. This scenario's pack has its own 3.0 s failed (StepMania's default theme plays its failed transition for about 3 s): 1.2 s is left, within O17's bound, so under every answer the results' line waits for it. With the bundled voice (failed at most 1.74 s) nothing is left.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 28.0,
+      "combo": 250
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "failed"
+    },
+    {
+      "what": "results_open",
+      "at": 31.8,
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation e"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "line": "gameplay failed",
+      "takes": [
+        {
+          "length": 3.4,
+          "voiced": 3.0
+        }
+      ]
+    }
+  ]
+}

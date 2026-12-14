@@ -1,0 +1,51 @@
+{
+  "id": "end-replay-long-drop",
+  "title": "Show me O17's third answer: the results' line dropped",
+  "place": "replay",
+  "from": 28,
+  "to": 38,
+  "about": "As O17's scenario, with O17 set to drop for this scenario alone: past the bound the results' line is dropped and the end line is heard whole; the replay's results say nothing.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SS",
+      "reveal": "none",
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation aa"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "line": "gameplay cleared",
+      "takes": [
+        {
+          "length": 5.0,
+          "voiced": 4.4
+        }
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "path": [
+        "choices",
+        "end_line"
+      ],
+      "value": "drop"
+    }
+  ]
+}

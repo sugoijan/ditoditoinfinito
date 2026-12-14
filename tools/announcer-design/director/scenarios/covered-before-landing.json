@@ -1,0 +1,48 @@
+{
+  "id": "covered-before-landing",
+  "title": "D4: Settings opened over the results during the reveal",
+  "place": "play",
+  "from": 28,
+  "to": 40,
+  "about": "D4 (decided 2026-12-14): the full combo's line and cleared run on into the results; Settings is opened over them 1.0 s in, while cleared is still being said. It fades, the grade lands at once (Settings finishes the reveal), and every line the landing raises is dropped; nothing is said there on coming back.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SSS",
+      "covered": 1.0,
+      "says": [
+        {
+          "kind": "new_record"
+        },
+        {
+          "kind": "grade",
+          "line": "evaluation aaa"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
+    }
+  ]
+}

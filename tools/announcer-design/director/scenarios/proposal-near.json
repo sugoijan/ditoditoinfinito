@@ -1,0 +1,58 @@
+{
+  "id": "proposal-near",
+  "title": "Proposal 2.21: an A, the S near",
+  "place": "play",
+  "from": 28,
+  "to": 42,
+  "about": "The proposal: an A lands 3.11 s in and evaluation grade a is said (falling back to the pack's evaluation b, the folder today's game says for DDI's A); the next letter was one small step away (next-hint-v1), so the near line follows, assumed here with made-up lengths; no cheer: it follows SS and better, as StepMania's follows its three top old grades.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 20.0,
+      "combo": 180
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation grade a"
+        },
+        {
+          "kind": "near_next"
+        }
+      ]
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation near next",
+      "takes": [
+        {
+          "length": 1.9,
+          "voiced": 1.3
+        }
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "path": [
+        "choices",
+        "results_at_most"
+      ],
+      "value": 2
+    }
+  ]
+}

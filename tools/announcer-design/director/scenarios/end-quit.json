@@ -1,0 +1,32 @@
+{
+  "id": "end-quit",
+  "title": "D2: a quit's results",
+  "place": "play",
+  "from": 14,
+  "to": 26,
+  "about": "A quit has no end line: the quit's stop fades the 200 combo line and drops what waits, then the results open (an illustrative 0.5 s later; the study does not time a quit's way to its results) and say evaluation quit, alone. Nothing to keep apart.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 19.0,
+      "combo": 200
+    },
+    {
+      "what": "quit",
+      "at": 19.6
+    },
+    {
+      "what": "results_open",
+      "at": 20.1,
+      "says": [
+        {
+          "kind": "quit"
+        }
+      ]
+    }
+  ]
+}

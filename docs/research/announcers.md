@@ -276,6 +276,65 @@ The FC lines were added in sm-ssc/SM5 (`Changelog_sm5.txt:2285-2286` W1/W2; `:11
 are reachable only if a theme names a `ScreenSelectMaster` screen that way. A 5.x theme can still play any
 of them with `SOUND:PlayAnnouncer`. The stock themes do not.
 
+### 2.5 From the last note to the evaluation's line (round AV5, 2026-12-14)
+
+Asked by the maintainer: what keeps the play's end line (`gameplay cleared`, `gameplay failed`) and the
+evaluation's line apart. Read on 2026-12-14 from the same commit (`825467bc`), as plain files from the
+public repository; the theme files are `Themes/_fallback/metrics.ini`, `Themes/default/metrics.ini` and the
+default theme's `BGAnimations`. Timings are as read, not run.
+
+**When the play ends.** `ScreenGameplay::GetMusicEndTiming` (`ScreenGameplay.cpp:1613-1640`) puts the
+start of the out transition at the song's last second plus `Player::GetMaxStepDistanceSeconds()` (the
+widest of the W1 to W5, mine, hold and roll windows, `Player.cpp:3238`), pushed later where needed so that
+the music's fade (`MusicFadeOutSeconds=0.5`) ends before the transition does (`OutTransitionLength=5`,
+used only for that alignment; `_fallback/metrics.ini:3513-3516`). Where every player failed it is later by
+`BeginFailedDelay=1.0` (`ScreenGameplay.cpp:1852-1857`). At that second `SM_NotesEnded` is posted. With
+`FailType_Immediate`, every player failing stops the music and posts it at once (`:1782-1808`).
+
+**The end line.** `SM_NotesEnded` leads to `SM_LeaveGameplay` (`:2724-2837`). Not all failed: the screen
+tweens off, `m_Out.StartTransitioning(SM_DoNextScreen)`, and in the same call
+`PlayOnceFromAnnouncer("gameplay extra")` where an extra stage was earned, else `"gameplay cleared"`
+(`:2828-2836`). All failed: `SM_BeginFailed` (`:3012-3039`) starts the failed transition
+`m_Failed.StartTransitioning(SM_DoNextScreen)` and plays `gameplay failed` (or a course's oni lines) in
+the same call. Either way the end line starts with the transition.
+
+**How long the transition lasts.** A transition ends when its actor's tween time left reaches 0
+(`Transition.cpp:21-35`), and an `ActorFrame`'s tween time left is its longest child's
+(`ActorFrame.cpp:529-541`); `StartTransitioning` reaches every child, hidden or not (`Transition.cpp`
+`StartTransitioning`, `Actor.h:604`, `ActorFrame::HandleMessage`).
+
+- The default theme's out transition (`BGAnimations/ScreenGameplay out.lua`): a full-screen quad going
+  black over `sleep,0.8;linear,3` (black by 3.8 s), and the rave result pictures, shown only in rave mode
+  but always tweened: `sleep,1.8;linear,0.5;sleep,1.75;linear,0.25`, 4.3 s. So about **4.3 s** from
+  `gameplay cleared`'s start to the next screen being asked for.
+- The default theme's failed transition (`BGAnimations/ScreenGameplay failed/default.lua`): its tweens are
+  `OnCommand`s (`smooth,1 … decelerate,2`; a second quad `decelerate,1.25`) that a transition updates only
+  while it runs, so about **3 s**; its own "failed" sound plays on `StartTransitioningCommand`.
+- `_fallback`'s are blank: **0 s**.
+
+**The evaluation's line.** Then `SM_DoNextScreen` and `SM_GoToNextScreen` (`ScreenGameplay.cpp:2989-3000`)
+ask for the next screen (`Screen.cpp:241-256`); gameplay prepares none ahead (`PrepareScreens=` is empty,
+`_fallback/metrics.ini:1530`), so the evaluation is loaded then. `ScreenEvaluation::Init` plays its one line
+(2.3 above, `ScreenEvaluation.cpp:641-724`) and posts the cheer for 2.5 s later; then
+`ScreenWithMenuElements::BeginScreen` (`ScreenWithMenuElements.cpp:120-132`) starts the in transition
+(the default theme's, about 0.7 s) and plays `<screen name> intro`.
+
+**Nothing else keeps them apart.** `PlayOnceFromAnnouncer` queues a path (`GameSoundManager.cpp:809-816`);
+`StartQueuedSounds` (`:345-372`) makes a new sound for each, plays it and lets it delete itself when it ends
+(`:282-290`). Nothing checks whether a line is still playing, and a screen change stops none. So the end
+line and the evaluation's line are kept apart only by the transition's length and the evaluation's loading
+time: about 4.3 s after a clear and 3 s after a fail in the default theme, nothing in `_fallback`. An end
+line longer than that plays under the evaluation's line, and the cheer plays 2.5 s after the evaluation's
+line starts whatever that line's length. A pack whose `<screen name> intro` folder has sounds hears it with
+the evaluation's line, at once.
+
+**ITGmania.** 3.2 below: unchanged in behavior from 5.1 in the announcer system. Its theme Simply Love's
+transition lengths were not read this round.
+
+**DDR and other arcade games: not established.** No public, citable source (a manual, an official page)
+was read this round (its network rule allowed StepMania's repository alone), and nothing here comes from
+recollection.
+
 ---
 
 ## 3. Forks

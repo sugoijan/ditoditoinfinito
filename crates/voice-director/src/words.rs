@@ -87,6 +87,9 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                         "the retort cuts the praise it answers (O4: cuts)".to_string()
                     }
                     CutRule::Stop => "the play was quit or restarted".to_string(),
+                    CutRule::Skip => "a press skipped the results' reveal (D3)".to_string(),
+                    CutRule::Covered => "Settings opened over the results (D4)".to_string(),
+                    CutRule::EndLine => "a results line came while the play's end line had more than O17's bound left to say (O17: cut)".to_string(),
                 };
                 let shape = match shape {
                     Shape::Linear => "linear",
@@ -94,7 +97,7 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     Shape::Exponential => "exponential",
                 };
                 let gap = next - at - fade;
-                let then = if *rule == CutRule::Stop {
+                let then = if matches!(rule, CutRule::Stop | CutRule::Skip | CutRule::Covered) {
                     String::new()
                 } else if gap.abs() < 0.0005 {
                     "; the next line starts as the fade ends".to_string()
@@ -158,11 +161,38 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     "Dropped at {t:.2}: {} ended the play while it waited.",
                     name(trace, *by)
                 ),
+                Reason::Skipped { by } => format!(
+                    "Dropped at {t:.2}: {} skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip.",
+                    name(trace, *by)
+                ),
+                Reason::Silenced { by } => format!(
+                    "Dropped at {t:.2}: Settings opened over the results ({}): nothing more is said there (D4).",
+                    name(trace, *by)
+                ),
+                Reason::BehindEndLine { by, left } => format!(
+                    "Dropped at {t:.2}: the play's end line ({}) had {left:.2} s left to say, past O17's bound (O17: drop).",
+                    name(trace, *by)
+                ),
+                Reason::ResultsFull { most } => format!(
+                    "Dropped at {t:.2}: {most} results lines of this landing were already said or waiting (O19, proposed)."
+                ),
+                Reason::EndLineCut { by } => format!(
+                    "Dropped at {t:.2}: {} cut the play's end line, and this end line waiting behind it went with it (O17: cut).",
+                    name(trace, *by)
+                ),
             },
             Step::Noted { at: t } => {
                 if e.kind == "stop" {
                     format!(
                         "At {t:.2} the play was quit or restarted: the line speaking fades, everything waiting is dropped."
+                    )
+                } else if e.kind == "skip" {
+                    format!(
+                        "At {t:.2} a press skipped the results' reveal (D3): the line speaking fades, everything waiting is dropped; the grade lands now."
+                    )
+                } else if e.kind == "covered" {
+                    format!(
+                        "At {t:.2} Settings opened over the results (D4): the line speaking fades, everything waiting is dropped, nothing more is said there."
                     )
                 } else {
                     format!(

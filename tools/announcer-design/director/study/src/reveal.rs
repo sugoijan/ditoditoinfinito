@@ -9,9 +9,12 @@
 //! `PlaySession::say_results_line`), which is when the wheel comes to rest
 //! and every number tied to it has counted (`Schedule::end`), plus
 //! `Reveal.SayAfter` (0). Nothing is revealed, and the line is said as
-//! the results open, under reduced motion, for a failed or quit play (no
-//! grade to climb), and for a replay, a calibration test or a studio scene
-//! (`Purpose::reveals_grade`). Any press lands it at once, but a key, a
+//! the results open, for a failed or quit play (no grade to climb), and
+//! for a replay, a calibration test or a studio scene
+//! (`Purpose::reveals_grade`). Under reduced motion the game today reveals
+//! nothing either; the maintainer decided on 2026-12-14 (D1) that it keeps
+//! the same waits, its wheel drawn still or nearly, which round RM is
+//! building: the study shows it so. Any press lands it at once, but a key, a
 //! pad's button or a tap's activation in the results' first
 //! [`SETTLE`] seconds is swallowed and skips nothing; a pointer's press
 //! skips at any time.
@@ -193,7 +196,9 @@ pub enum How {
     /// The wheel (a play finished, a room's stage).
     #[default]
     Wheel,
-    /// Under reduced motion: everything at once.
+    /// Under reduced motion: the same waits as the wheel's, its wheel
+    /// drawn still or nearly (D1, decided 2026-12-14, being built in
+    /// round RM; until then the game shows everything at once).
     ReducedMotion,
     /// Results that reveal nothing: a replay, a calibration test, a scene.
     None,
@@ -235,19 +240,27 @@ pub struct Shown {
     pub swallowed: bool,
     /// Why nothing is revealed, where it is not.
     pub none_because: Option<&'static str>,
+    /// Under reduced motion (D1): the same waits, drawn still.
+    pub reduced: bool,
+    /// Settings opened over the results, then (D4): it lands the grade
+    /// where it had not landed, and nothing more is said there.
+    pub covered: Option<f64>,
     /// The wheel's phases: (from, name).
     pub wheel: Vec<(f64, String)>,
 }
 
 /// The reveal of results opened at `opened` with `grade` earned on
-/// `ladder` (none: failed or quit), shown `how`, pressed by `skip`.
+/// `ladder` (none: failed or quit), shown `how`, pressed by `skip`, and
+/// covered by Settings `covered` seconds after it opened.
 pub fn shown(
     opened: f64,
     ladder: &[&str],
     grade: Option<&str>,
     how: How,
     skip: Option<Skip>,
+    covered: Option<f64>,
 ) -> Shown {
+    let covered = covered.map(|c| opened + c.max(0.0));
     let none = |why: &'static str| Shown {
         opened,
         landed: opened,
@@ -255,12 +268,12 @@ pub fn shown(
         skipped: false,
         swallowed: false,
         none_because: Some(why),
+        reduced: how == How::ReducedMotion,
+        covered,
         wheel: vec![(opened, "nothing revealed".into())],
     };
-    match how {
-        How::ReducedMotion => return none("reduced motion"),
-        How::None => return none("results that reveal nothing"),
-        How::Wheel => {}
+    if how == How::None {
+        return none("results that reveal nothing");
     }
     let Some(grade) = grade else {
         return none("no grade to climb (failed or quit)");
@@ -284,6 +297,11 @@ pub fn shown(
         format!("lands on {}", ladder[s.earned - s.laps]),
     ));
     wheel.push((natural, "at rest".into()));
+    if how == How::ReducedMotion {
+        for (_, name) in &mut wheel {
+            *name = format!("{name} (still)");
+        }
+    }
     let mut out = Shown {
         opened,
         landed: natural,
@@ -291,6 +309,8 @@ pub fn shown(
         skipped: false,
         swallowed: false,
         none_because: None,
+        reduced: how == How::ReducedMotion,
+        covered,
         wheel,
     };
     if let Some(k) = skip {
@@ -303,6 +323,16 @@ pub fn shown(
             out.landed = at;
             out.skipped = true;
         }
+    }
+    // Settings over the results land the grade at once (`shown(false)`
+    // finishes the reveal).
+    if let Some(c) = covered
+        && c < out.landed
+    {
+        out.wheel.retain(|(t, _)| *t < c);
+        out.wheel.push((c, "covered: at rest".into()));
+        out.landed = c;
+        out.skipped = false;
     }
     out
 }

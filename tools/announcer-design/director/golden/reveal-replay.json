@@ -53,6 +53,8 @@
         "skipped": false,
         "swallowed": false,
         "none_because": "results that reveal nothing",
+        "reduced": false,
+        "covered": null,
         "wheel": [
           [
             31.0,

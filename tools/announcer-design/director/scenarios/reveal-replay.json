@@ -4,7 +4,7 @@
   "place": "replay",
   "from": 28,
   "to": 36,
-  "about": "A replay ends with cleared at 30.0; its results open 1 s later and reveal nothing (a replay, a calibration test and a studio scene never do; nor does reduced motion, nor a failed or quit play): the grade's line as they open, while cleared is still being said (its voice until 31.18). No first clear or record: a replay reads no earlier plays.",
+  "about": "A replay ends with cleared at 30.0; its results open 1 s later and reveal nothing (a replay, a calibration test and a studio scene never do, nor a failed or quit play; reduced motion, which today reveals nothing either, keeps the wheel's waits under D1): the grade's line as they open, while cleared is still being said (its voice until 31.18). Under D2 it waits for cleared (0.18 s left, within O17's bound). No first clear or record: a replay reads no earlier plays.",
   "happenings": [
     {
       "what": "first_note",

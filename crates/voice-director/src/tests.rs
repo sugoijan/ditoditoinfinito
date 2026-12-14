@@ -444,7 +444,10 @@ fn a_moment_moves_the_voice_on_to_the_results() {
     assert_eq!(r.trace[0].fate, Fate::Said);
     assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
     assert_eq!(said_at(&r, 1), Some(11.4));
-    assert_eq!((r.trace[0].place, r.trace[1].place), (None, Some(Place::Results)));
+    assert_eq!(
+        (r.trace[0].place, r.trace[1].place),
+        (None, Some(Place::Results))
+    );
     let stayed = run(
         &Rules::default(),
         &pack(false),
@@ -452,7 +455,161 @@ fn a_moment_moves_the_voice_on_to_the_results() {
         &[m(10.0, "cleared"), m(11.0, "grade")],
     );
     assert_eq!(stayed.trace[1].fate, Fate::Dropped);
-    assert!(stayed.trace[1].words[0].contains("not told in a play"), "{:?}", stayed.trace[1].words);
+    assert!(
+        stayed.trace[1].words[0].contains("not told in a play"),
+        "{:?}",
+        stayed.trace[1].words
+    );
+}
+
+/// The results opening at 31.0 while the play's end line is said:
+/// cleared at 30.0 (voiced 1.4 s), or a long one (4.4 s, a StepMania
+/// pack's sized to its theme's transition) where `long`.
+fn end_into_results(rules: &Rules, long: bool, results: &[Moment]) -> Run {
+    let mut p = pack(false);
+    p.lines.push(line("evaluation first clear", 1.5, 1.0));
+    if long {
+        let l = p
+            .lines
+            .iter_mut()
+            .find(|l| l.id == "gameplay cleared")
+            .unwrap();
+        l.takes[0].length = 5.0;
+        l.takes[0].voiced = 4.4;
+    }
+    let mut moments = vec![m(30.0, "cleared")];
+    moments.extend(results.iter().cloned());
+    moments[1].place = Some(Place::Results);
+    run(rules, &p, Place::Play, &moments)
+}
+
+/// D2 and O17: never over the end line; past the bound (3 s) the
+/// recommendation cuts it, the alternatives wait or drop.
+#[test]
+fn the_results_line_never_speaks_over_the_end_line() {
+    let grade = Moment {
+        line: Some("evaluation aaa".into()),
+        ..m(31.0, "grade")
+    };
+    // Within the bound (0.4 s left): it waits, under every answer.
+    for e in [EndLine::Queue, EndLine::Cut, EndLine::Drop] {
+        let mut rules = Rules::default();
+        rules.choices.end_line = e;
+        let r = end_into_results(&rules, false, std::slice::from_ref(&grade));
+        assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid, "{e:?}");
+        assert_eq!(said_at(&r, 1), Some(31.4));
+    }
+    // Past it (3.4 s left).
+    let mut rules = Rules::default();
+    let r = end_into_results(&rules, true, std::slice::from_ref(&grade));
+    assert_eq!(
+        (r.trace[0].fate, r.trace[1].fate),
+        (Fate::SaidThenCut, Fate::Said)
+    );
+    assert_eq!(said_at(&r, 1), Some(31.0));
+    rules.choices.end_line = EndLine::Queue;
+    let r = end_into_results(&rules, true, std::slice::from_ref(&grade));
+    assert_eq!(said_at(&r, 1), Some(34.4));
+    rules.choices.end_line = EndLine::Drop;
+    let r = end_into_results(&rules, true, std::slice::from_ref(&grade));
+    assert_eq!(
+        (r.trace[0].fate, r.trace[1].fate),
+        (Fate::Said, Fate::Dropped)
+    );
+    // Never between two of the play's own end lines.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(30.0, "life_lost"), m(30.1, "cleared")],
+    );
+    assert_ne!(r.trace[0].fate, Fate::SaidThenCut);
+}
+
+/// D3: a skip fades the end line and drops what waits; O18 says what the
+/// landing raises then.
+#[test]
+fn a_skip_ends_the_lines_and_the_landing_says_as_o18_says() {
+    let at = |kind: &str, line: Option<&str>| Moment {
+        line: line.map(String::from),
+        ..m(31.5, kind)
+    };
+    let landing = [
+        at("skip", None),
+        at("first_clear", None),
+        at("grade", Some("evaluation aaa")),
+        at("cheer", None),
+    ];
+    let fates = |a: AfterSkip| {
+        let mut rules = Rules::default();
+        rules.choices.after_skip = a;
+        let r = end_into_results(&rules, true, &landing);
+        assert_eq!(r.trace[0].fate, Fate::SaidThenCut, "{a:?}");
+        r.trace[2..].iter().map(|e| e.fate).collect::<Vec<_>>()
+    };
+    use Fate::*;
+    assert_eq!(fates(AfterSkip::First), [Said, Dropped, Dropped]);
+    assert_eq!(
+        fates(AfterSkip::All),
+        [Said, WaitedThenSaid, WaitedThenSaid]
+    );
+    assert_eq!(fates(AfterSkip::Nothing), [Dropped, Dropped, Dropped]);
+}
+
+/// D4: Settings over the results: the line fades, what waits goes, and
+/// nothing later is said there.
+#[test]
+fn settings_over_the_results_silence_them() {
+    let mut p = pack(false);
+    p.lines.push(line("evaluation first clear", 1.5, 1.0));
+    let mv = |mut x: Moment| {
+        x.place = Some(Place::Results);
+        x
+    };
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Results,
+        &[
+            m(5.0, "first_clear"),
+            Moment {
+                line: Some("evaluation aaa".into()),
+                ..m(5.0, "grade")
+            },
+            mv(m(5.5, "covered")),
+            m(7.5, "cheer"),
+        ],
+    );
+    let f: Vec<_> = r.trace.iter().map(|e| e.fate).collect();
+    assert_eq!(
+        f,
+        [Fate::SaidThenCut, Fate::Dropped, Fate::Noted, Fate::Dropped]
+    );
+}
+
+/// O19 (proposed): at most two results lines of one landing, the cheer
+/// apart; none (the default, today's): the whole queue.
+#[test]
+fn a_landing_says_at_most_two_lines_and_the_cheer() {
+    let mut p = pack(false);
+    p.lines.push(line("evaluation first clear", 1.5, 1.0));
+    let landing = [
+        m(5.0, "first_clear"),
+        m(5.0, "new_record"),
+        Moment {
+            line: Some("evaluation aaa".into()),
+            ..m(5.0, "grade")
+        },
+        m(5.0, "cheer"),
+    ];
+    let mut rules = Rules::default();
+    rules.choices.results_at_most = Some(2);
+    let r = run(&rules, &p, Place::Results, &landing);
+    let f: Vec<_> = r.trace.iter().map(|e| e.fate).collect();
+    use Fate::*;
+    assert_eq!(f, [Said, WaitedThenSaid, Dropped, WaitedThenSaid]);
+    let r = run(&Rules::default(), &p, Place::Results, &landing);
+    assert!(r.trace.iter().all(|e| e.fate != Dropped));
 }
 
 #[test]

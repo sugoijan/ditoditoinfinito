@@ -37,6 +37,8 @@
         "skipped": false,
         "swallowed": false,
         "none_because": "no grade to climb (failed or quit)",
+        "reduced": false,
+        "covered": null,
         "wheel": [
           [
             0.0,

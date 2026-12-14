@@ -31,6 +31,39 @@ pub struct Scenario {
     /// scenario alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Mark>,
+    /// Rules this scenario sets for itself, over the page's (round AV5:
+    /// a choice's third answer, the proposal's O19): a path of fields and
+    /// a value each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sets: Vec<Set>,
+}
+
+/// A rule a scenario sets for itself.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Set {
+    pub path: Vec<String>,
+    pub value: serde_json::Value,
+}
+
+/// `rules` with the scenario's own [`Set`]s over them.
+pub fn with_sets(
+    s: &Scenario,
+    rules: &ddi_voice_director::Rules,
+) -> Result<ddi_voice_director::Rules, String> {
+    if s.sets.is_empty() {
+        return Ok(rules.clone());
+    }
+    let mut v = serde_json::to_value(rules).map_err(|e| e.to_string())?;
+    for set in &s.sets {
+        let mut at = &mut v;
+        for key in &set.path {
+            at = at
+                .get_mut(key)
+                .ok_or_else(|| format!("{}: no rule {key}", s.id))?;
+        }
+        *at = set.value.clone();
+    }
+    serde_json::from_value(v).map_err(|e| format!("{}: {e}", s.id))
 }
 
 /// A pack's own word on one of its lines, for a scenario.
@@ -43,6 +76,10 @@ pub struct Mark {
     /// Its takes marked as not praise (O3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub neutral: bool,
+    /// Its own takes, in the pack's place (a StepMania pack's long
+    /// `gameplay cleared`, to show O17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takes: Option<Vec<ddi_voice_director::Take>>,
 }
 
 /// One happening, at the level a person thinks in.
@@ -89,6 +126,10 @@ pub enum Happening {
         /// A press during the reveal, seconds after the results opened.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         skip: Option<Skip>,
+        /// Settings opened over the results, seconds after they opened
+        /// (D4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        covered: Option<f64>,
         /// The results' lines raised as the grade lands, in order.
         #[serde(default)]
         says: Vec<Say>,
@@ -216,6 +257,7 @@ pub fn revealed(h: &Happening) -> Option<Shown> {
         ruleset,
         reveal,
         skip,
+        covered,
         ..
     } = h
     else {
@@ -228,6 +270,7 @@ pub fn revealed(h: &Happening) -> Option<Shown> {
         grade.as_deref(),
         *reveal,
         *skip,
+        *covered,
     ))
 }
 
@@ -317,7 +360,22 @@ pub fn moments(s: &Scenario) -> Vec<Moment> {
                 // The voice goes on to the results as the grade lands,
                 // with the first of the lines raised then.
                 let mut first = true;
-                let mut place_once = || std::mem::replace(&mut first, false).then_some(to).flatten();
+                let mut place_once =
+                    || std::mem::replace(&mut first, false).then_some(to).flatten();
+                // D3: the press that landed it; D4: Settings over it.
+                if shown.skipped {
+                    out.push(Moment {
+                        place: place_once(),
+                        ..moment(shown.landed, "skip", i)
+                    });
+                }
+                let covered = shown.covered.filter(|&c| c <= shown.landed);
+                if let Some(c) = covered {
+                    out.push(Moment {
+                        place: place_once(),
+                        ..moment(c, "covered", i)
+                    });
+                }
                 for say in says {
                     out.push(Moment {
                         line: say.line.clone(),
@@ -331,6 +389,12 @@ pub fn moments(s: &Scenario) -> Vec<Moment> {
                         line: st.line.clone(),
                         place: place_once(),
                         ..moment(at, &st.event, i)
+                    });
+                }
+                if let Some(c) = shown.covered.filter(|&c| c > shown.landed) {
+                    out.push(Moment {
+                        place: place_once(),
+                        ..moment(c, "covered", i)
                     });
                 }
             }
@@ -354,6 +418,9 @@ pub fn with_assumed(s: &Scenario, pack: &Pack) -> (Pack, Vec<String>) {
         if let Some(l) = pack.lines.iter_mut().find(|l| l.id == m.line) {
             if m.class.is_some() {
                 l.class = m.class;
+            }
+            if let Some(takes) = &m.takes {
+                l.takes = takes.clone();
             }
             if m.neutral {
                 l.takes.iter_mut().for_each(|t| t.neutral = true);

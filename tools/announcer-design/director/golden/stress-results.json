@@ -108,6 +108,8 @@
         "skipped": false,
         "swallowed": false,
         "none_because": null,
+        "reduced": false,
+        "covered": null,
         "wheel": [
           [
             0.0,

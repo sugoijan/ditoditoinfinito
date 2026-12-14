@@ -1,0 +1,39 @@
+{
+  "id": "covered-after-landing",
+  "title": "D4: Settings opened over the results after the grade landed",
+  "place": "play",
+  "from": 28,
+  "to": 40,
+  "about": "An SS lands 4.25 s in and its line is said; Settings is opened over the results 4.6 s in: the grade's line fades, the cheer waiting behind it (today's game cheers for AA or better) is dropped, and nothing more is said there.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 20.0,
+      "combo": 250
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SS",
+      "covered": 4.6,
+      "says": [
+        {
+          "kind": "grade",
+          "line": "evaluation aa"
+        },
+        {
+          "kind": "cheer"
+        }
+      ]
+    }
+  ]
+}

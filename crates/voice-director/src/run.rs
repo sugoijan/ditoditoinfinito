@@ -1,6 +1,6 @@
 //! The director's run over a list of moments.
 
-use crate::rules::{Action, Class, Cut, Group, Kind, Rules, Sense, Tag};
+use crate::rules::{Action, AfterSkip, Class, Cut, EndLine, Group, Kind, Rules, Sense, Tag};
 use crate::{
     Command, Cooldown, CutRule, Entry, Fading, Fate, MIN_FADE, Moment, Pack, PackLine, Place,
     Reason, RetortState, Run, Speaking, State, Step, Waiting,
@@ -50,6 +50,8 @@ struct Now {
     milestone: bool,
     intro: bool,
     battle: bool,
+    /// A play's end line (D2).
+    end: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -80,6 +82,13 @@ struct Director<'a> {
     /// What each entry was decided as, for the words.
     pending: BTreeMap<usize, Pending>,
     fades: Vec<Fading>,
+    /// A press that skipped the reveal (D3): its entry, its instant, and
+    /// whether a line has passed since (O18's First).
+    skipped: Option<(usize, f64, bool)>,
+    /// Settings opened over the results (D4): its entry and its place.
+    silenced: Option<(usize, Place)>,
+    /// O19: the results lines that passed at one instant.
+    landing: (f64, u32),
 }
 
 /// What a queued or speaking entry needs to start.
@@ -115,6 +124,9 @@ impl<'a> Director<'a> {
             states: Vec::new(),
             pending: BTreeMap::new(),
             fades: Vec::new(),
+            skipped: None,
+            silenced: None,
+            landing: (f64::NAN, 0),
         }
     }
 
@@ -388,6 +400,44 @@ impl<'a> Director<'a> {
             self.drop_entry(id, t, Reason::UnknownKind);
             return;
         };
+        // D4: nothing more where Settings covered the results.
+        if let Some((by, at)) = self.silenced
+            && at == self.place
+        {
+            self.drop_entry(id, t, Reason::Silenced { by });
+            return;
+        }
+        // D3 and D4 end what is being said wherever the results are shown
+        // (a stage's results are in the stage's place).
+        if kind.has(Tag::Skip) || kind.has(Tag::Silence) {
+            let (rule, skip) = if kind.has(Tag::Skip) {
+                (CutRule::Skip, true)
+            } else {
+                (CutRule::Covered, false)
+            };
+            self.stop_with(id, t, rule);
+            if skip {
+                self.skipped = Some((id, t, false));
+            } else {
+                self.silenced = Some((id, self.place));
+            }
+            return;
+        }
+        // O18: what the landing raises after a skip, at its instant.
+        if kind.group == Group::Results
+            && let Some((by, at, passed)) = self.skipped
+            && at == t
+        {
+            let leave_out = match self.rules.choices.after_skip {
+                AfterSkip::All => false,
+                AfterSkip::First => passed,
+                AfterSkip::Nothing => true,
+            };
+            if leave_out {
+                self.drop_entry(id, t, Reason::Skipped { by });
+                return;
+            }
+        }
         if !self.rules.told_in(&kind, self.place) {
             self.drop_entry(id, t, Reason::NotHere);
             return;
@@ -427,6 +477,25 @@ impl<'a> Director<'a> {
         }
         self.trace[id].class = Some(class);
         self.trace[id].line = Some(line.clone());
+        if kind.group == Group::Results
+            && let Some((_, at, passed)) = &mut self.skipped
+            && *at == t
+        {
+            *passed = true;
+        }
+        // O19: at most so many results lines of one landing.
+        if kind.group == Group::Results && !kind.has(Tag::Cheer) {
+            if self.landing.0 != t {
+                self.landing = (t, 0);
+            }
+            if let Some(most) = self.rules.choices.results_at_most
+                && self.landing.1 >= most
+            {
+                self.drop_entry(id, t, Reason::ResultsFull { most });
+                return;
+            }
+            self.landing.1 += 1;
+        }
         let until = m.until.or(kind.worth.map(|w| t + w));
         self.trace[id].until = until;
         if let Some(until) = self.cooling(&kind, t) {
@@ -473,6 +542,43 @@ impl<'a> Director<'a> {
         }
         if kind.has(Tag::Comment) && n.intro && choices.comment_cuts_intro {
             (action, rule) = (Action::Cut, CutRule::CommentOverIntro);
+        }
+        // D2 and O17: a results line against the play's end line, never
+        // over it.
+        if n.end && kind.group == Group::Results && !kind.has(Tag::End) {
+            let left = self.end_left(&n, t);
+            let past = left > choices.end_line_bound;
+            match choices.end_line {
+                EndLine::Queue => action = Action::Wait,
+                EndLine::Cut if past => {
+                    let next = self.cut(t, id, CutRule::EndLine);
+                    for w in self.waiting.clone() {
+                        let ends = self
+                            .rules
+                            .kind(&self.trace[w.entry].kind)
+                            .is_some_and(|k| k.has(Tag::End));
+                        if ends {
+                            self.waiting.retain(|x| x.entry != w.entry);
+                            self.drop_entry(w.entry, t, Reason::EndLineCut { by: id });
+                        }
+                    }
+                    if self.waiting.is_empty() {
+                        self.start(id, next, false);
+                    } else {
+                        self.queue(id, class, order, until, t);
+                        self.start_waiting(next);
+                    }
+                    return;
+                }
+                EndLine::Drop if past => {
+                    if !kind.has(Tag::Cheer) && self.landing.0 == t {
+                        self.landing.1 = self.landing.1.saturating_sub(1);
+                    }
+                    self.drop_entry(id, t, Reason::BehindEndLine { by: n.entry, left });
+                    return;
+                }
+                EndLine::Cut | EndLine::Drop => action = Action::Wait,
+            }
         }
         match action {
             Action::Cut => {
@@ -523,7 +629,7 @@ impl<'a> Director<'a> {
     /// Cuts the line speaking at `t` for entry `by`; when the next line
     /// starts.
     fn cut(&mut self, t: f64, by: usize, rule: CutRule) -> f64 {
-        let how = if rule == CutRule::Stop {
+        let how = if matches!(rule, CutRule::Stop | CutRule::Skip | CutRule::Covered) {
             &self.rules.stop
         } else {
             &self.rules.cut
@@ -578,12 +684,43 @@ impl<'a> Director<'a> {
     /// A quit or a restart (entry `id`) at `t`: the line speaking faded,
     /// everything waiting dropped.
     fn stop(&mut self, id: usize, t: f64) {
-        self.cut(t, id, CutRule::Stop);
+        self.stop_with(id, t, CutRule::Stop);
+    }
+
+    /// A stop of any kind: a quit, a skip (D3), Settings over the results
+    /// (D4).
+    fn stop_with(&mut self, id: usize, t: f64, rule: CutRule) {
+        self.cut(t, id, rule);
         for w in std::mem::take(&mut self.waiting) {
-            self.drop_entry(w.entry, t, Reason::Stopped { by: id });
+            let reason = match rule {
+                CutRule::Skip => Reason::Skipped { by: id },
+                CutRule::Covered => Reason::Silenced { by: id },
+                _ => Reason::Stopped { by: id },
+            };
+            self.drop_entry(w.entry, t, reason);
         }
         self.trace[id].steps.push(Step::Noted { at: t });
         self.trace[id].fate = Fate::Noted;
+    }
+
+    /// How long the play's end lines have left to say at `t`: the one
+    /// speaking's voice, and the voice of each waiting behind it.
+    fn end_left(&self, n: &Now, t: f64) -> f64 {
+        let mut left = (self.free_at(n) - t).max(0.0);
+        for w in &self.waiting {
+            let Some(p) = self.pending.get(&w.entry) else {
+                continue;
+            };
+            if !p.kind.has(Tag::End) {
+                continue;
+            }
+            if let Some(l) = self.lines.get(p.line.as_str()) {
+                let n_said = self.said.get(&p.line).copied().unwrap_or(0);
+                let tk = &l.takes[n_said % l.takes.len()];
+                left += tk.voiced.min(tk.length).max(0.0);
+            }
+        }
+        left
     }
 
     fn start(&mut self, id: usize, t: f64, waited: bool) {
@@ -645,6 +782,7 @@ impl<'a> Director<'a> {
             milestone: p.kind.has(Tag::Milestone),
             intro: p.kind.has(Tag::Intro),
             battle: p.kind.group == Group::Battle,
+            end: p.kind.has(Tag::End),
         });
     }
 
