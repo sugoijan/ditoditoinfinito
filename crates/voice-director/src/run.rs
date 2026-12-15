@@ -1,6 +1,8 @@
 //! The director's run over a list of moments.
 
-use crate::rules::{Action, AfterSkip, Class, Cut, EndLine, Group, Kind, Rules, Sense, Tag};
+use crate::rules::{
+    Action, AfterSkip, Class, Cut, EndLine, Group, Kind, PackClass, PackSense, Rules, Sense, Tag,
+};
 use crate::{
     Command, Cooldown, CutRule, Entry, Fading, Fate, MIN_FADE, Moment, Pack, PackLine, Place,
     Reason, RetortState, Run, Speaking, State, Step, Waiting,
@@ -464,16 +466,32 @@ impl<'a> Director<'a> {
                 said: line.clone(),
             });
         }
+        // O16: the pack's class for its line, as the rules allow it (never
+        // the opening class, which is no pack's).
         let mut class = kind.class;
-        if self.rules.choices.pack_may_lower_class
-            && let Some(lower) = self.lines[line.as_str()].class
-            && lower < class
+        if let Some(own) = self.lines[line.as_str()].class
+            && own != class
+            && own != Class::Opening
         {
-            self.trace[id].steps.push(Step::Lowered {
-                from: class,
-                to: lower,
-            });
-            class = lower;
+            let taken = match self.rules.choices.pack_class {
+                PackClass::LowerOrRaise => true,
+                PackClass::Lower => own < class,
+                PackClass::None => false,
+            };
+            if taken {
+                self.trace[id].steps.push(if own < class {
+                    Step::Lowered {
+                        from: class,
+                        to: own,
+                    }
+                } else {
+                    Step::ClassRaised {
+                        from: class,
+                        to: own,
+                    }
+                });
+                class = own;
+            }
         }
         self.trace[id].class = Some(class);
         self.trace[id].line = Some(line.clone());
@@ -496,7 +514,20 @@ impl<'a> Director<'a> {
             }
             self.landing.1 += 1;
         }
-        let until = m.until.or(kind.worth.map(|w| t + w));
+        let mut until = m.until.or(kind.worth.map(|w| t + w));
+        // O7: a warning ahead of a time is said only where its voice ends
+        // by then: its latest start is that time less the voice of the
+        // take it would be said with.
+        if kind.has(Tag::Ahead)
+            && let Some(by) = m.until
+        {
+            let voiced = self.next_voiced(&line);
+            if by - voiced < t {
+                self.drop_entry(id, t, Reason::NoTime { by, voiced });
+                return;
+            }
+            until = Some(by - voiced);
+        }
         self.trace[id].until = until;
         if let Some(until) = self.cooling(&kind, t) {
             let family = kind.family.clone().unwrap_or_default();
@@ -723,6 +754,33 @@ impl<'a> Director<'a> {
         left
     }
 
+    /// The voiced length of the take `line` would be said with next.
+    fn next_voiced(&self, line: &str) -> f64 {
+        let Some(l) = self.lines.get(line) else {
+            return 0.0;
+        };
+        let n = self.said.get(line).copied().unwrap_or(0);
+        let tk = &l.takes[n % l.takes.len()];
+        tk.voiced.min(tk.length).max(0.0)
+    }
+
+    /// The sense a take is said with: its moment's, or the pack's for the
+    /// take or its line as O3 allows (decided 2026-12-15: any).
+    fn sense_of(&self, own: Sense, line: &crate::PackLine, take: usize) -> (Sense, bool) {
+        let tk = &line.takes[take];
+        let (pack, of_take) = match (tk.sense, line.sense) {
+            (Some(s), _) => (s, true),
+            (None, Some(s)) => (s, false),
+            (None, None) => return (own, false),
+        };
+        let taken = match self.rules.choices.pack_sense {
+            PackSense::Any => true,
+            PackSense::NeutralOnPraise => pack == Sense::Neutral && own == Sense::Praise,
+            PackSense::None => false,
+        };
+        if taken { (pack, of_take) } else { (own, false) }
+    }
+
     fn start(&mut self, id: usize, t: f64, waited: bool) {
         let p = self.pending[&id].clone();
         let pack_line = self.lines[p.line.as_str()];
@@ -748,11 +806,16 @@ impl<'a> Director<'a> {
         {
             self.cooldowns.insert(f.clone(), t + secs);
         }
-        let mut sense = p.kind.sense;
-        if tk.neutral && self.rules.choices.pack_may_mark_neutral {
-            sense = Sense::Neutral;
-        }
+        let own = p.kind.sense;
+        let (sense, of_take) = self.sense_of(own, pack_line, take);
         let e = &mut self.trace[id];
+        if sense != own {
+            e.steps.push(Step::SenseSet {
+                from: own,
+                to: sense,
+                take: of_take,
+            });
+        }
         let waited = waited || e.steps.iter().any(|s| matches!(s, Step::Waited { .. }));
         e.steps.push(Step::Said {
             at: t,

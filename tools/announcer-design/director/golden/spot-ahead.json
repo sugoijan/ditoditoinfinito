@@ -1,0 +1,498 @@
+{
+  "assumed": [
+    "gameplay spot ahead",
+    "gameplay spot clean"
+  ],
+  "moments": [
+    {
+      "at": 15.5,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 1
+    },
+    {
+      "at": 16.0,
+      "kind": "spot_ahead",
+      "until": 20.0,
+      "source": 2
+    },
+    {
+      "at": 26.0,
+      "kind": "spot_clean",
+      "source": 3
+    },
+    {
+      "at": 37.5,
+      "kind": "spot_ahead",
+      "until": 38.0,
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 10.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 15.5,
+        "line": "gameplay 100 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+        "voiced_end": 16.88,
+        "sound_end": 17.564
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 16.88,
+        "line": "gameplay spot ahead",
+        "take": 0,
+        "voiced_end": 17.88,
+        "sound_end": 18.48
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 26.0,
+        "line": "gameplay spot clean",
+        "take": 0,
+        "voiced_end": 27.0,
+        "sound_end": 27.6
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 15.5,
+        "kind": "milestone",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 16.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 15.5,
+            "take": 0,
+            "voiced_end": 16.88,
+            "sound_end": 17.564,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 15.50 (take 1): its voice to 16.88, its sound to 17.56."
+        ],
+        "state": {
+          "at": 15.5,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 16.0,
+        "kind": "spot_ahead",
+        "moment": 1,
+        "source": 2,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay spot ahead",
+        "until": 19.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "waited",
+            "at": 16.0,
+            "behind": 0,
+            "until": 19.0
+          },
+          {
+            "step": "said",
+            "at": 16.88,
+            "take": 0,
+            "voiced_end": 17.88,
+            "sound_end": 18.48,
+            "sound": 1
+          }
+        ],
+        "fate": "waited_then_said",
+        "words": [
+          "At 16.00, #0 milestone (Remark) was speaking: a new Event waits for its voiced end, still worth saying until 19.00.",
+          "Said at 16.88 (take 1): its voice to 17.88, its sound to 18.48."
+        ],
+        "state": {
+          "at": 16.0,
+          "speaking": {
+            "entry": 0,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "praise",
+            "start": 15.5,
+            "voiced_end": 16.88,
+            "sound_end": 17.564
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 26.0,
+        "kind": "spot_clean",
+        "moment": 2,
+        "source": 3,
+        "class": "event",
+        "sense": "praise",
+        "line": "gameplay spot clean",
+        "until": 27.5,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 26.0,
+            "take": 0,
+            "voiced_end": 27.0,
+            "sound_end": 27.6,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 26.00 (take 1): its voice to 27.00, its sound to 27.60."
+        ],
+        "state": {
+          "at": 26.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 37.5,
+        "kind": "spot_ahead",
+        "moment": 3,
+        "source": 4,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay spot ahead",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 37.5,
+            "reason": {
+              "why": "no_time",
+              "by": 38.0,
+              "voiced": 1.0
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 37.50: its voice (1.00 s) could no longer end by 38.00, where it must have ended (O7: the warning before a trouble spot ends before the spot)."
+        ],
+        "state": {
+          "at": 37.5,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 15.5,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 15.5,
+          "voiced_end": 16.88,
+          "sound_end": 17.564
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 16.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 15.5,
+          "voiced_end": 16.88,
+          "sound_end": 17.564
+        },
+        "waiting": [
+          {
+            "entry": 1,
+            "kind": "spot_ahead",
+            "class": "event",
+            "until": 19.0
+          }
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 16.88,
+        "speaking": {
+          "entry": 1,
+          "kind": "spot_ahead",
+          "line": "gameplay spot ahead",
+          "class": "event",
+          "sense": "neutral",
+          "start": 16.88,
+          "voiced_end": 17.88,
+          "sound_end": 18.48
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 17.88,
+        "speaking": {
+          "entry": 1,
+          "kind": "spot_ahead",
+          "line": "gameplay spot ahead",
+          "class": "event",
+          "sense": "neutral",
+          "start": 16.88,
+          "voiced_end": 17.88,
+          "sound_end": 18.48
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 18.48,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 26.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "spot_clean",
+          "line": "gameplay spot clean",
+          "class": "event",
+          "sense": "praise",
+          "start": 26.0,
+          "voiced_end": 27.0,
+          "sound_end": 27.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 27.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "spot_clean",
+          "line": "gameplay spot clean",
+          "class": "event",
+          "sense": "praise",
+          "start": 26.0,
+          "voiced_end": 27.0,
+          "sound_end": 27.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 27.6,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 37.5,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

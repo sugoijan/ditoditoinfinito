@@ -14,18 +14,25 @@
 //! director does is data in [`Rules`], each defaulting to the draft's
 //! recommendation ([`Rules::default`]), or to the maintainer's decision
 //! where he made one: the play's end and its results (D1 to D4,
-//! 2026-12-14; O17, O18, O19 and O21, 2026-12-15). The rest is not
-//! decided.
+//! 2026-12-14; O17, O18, O19 and O21, 2026-12-15) and the draft's open
+//! choices O1 to O16 (2026-12-15). Its numbers are still the draft's,
+//! to be tuned by ear.
+//!
+//! The comeback's rule over the life gauge ([`comebacks`], O12) is here
+//! too, as a pure function for whoever raises the moment.
 
+mod comeback;
 mod plays;
 mod rules;
 mod run;
 mod words;
 
+pub use comeback::{Comebacks, Gauge, comebacks};
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Cut, EndFullCombo, EndLine, Group,
-    Kind, Origin, PlaceRule, ResultsShape, Retort, Rules, Sense, Shape, Tag, draft_fallbacks,
+    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, EndFullCombo, EndLine,
+    Group, Kind, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort, Rules, Sense,
+    Shape, Tag, draft_fallbacks,
 };
 pub use run::run;
 
@@ -106,10 +113,14 @@ pub struct PackLine {
     /// The line's id: its folder's name (`gameplay combo stopped`).
     pub id: String,
     pub takes: Vec<Take>,
-    /// A class the pack gives the line, taken only where it is lower than
-    /// its moment's and the rules allow it (O16).
+    /// A class the pack gives the line, taken as the rules allow it
+    /// (O16, decided 2026-12-15: lower or raise; never the opening class).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<Class>,
+    /// A sense the pack gives every take of the line, where a take does
+    /// not give its own (O3, decided 2026-12-15: any sense).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sense: Option<Sense>,
 }
 
 /// One sound of a line.
@@ -122,9 +133,10 @@ pub struct Take {
     pub length: f64,
     /// Its voiced length (the length less its tail), seconds.
     pub voiced: f64,
-    /// Marked by the pack as not praise, whatever its line's sense (O3).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub neutral: bool,
+    /// A sense the pack gives this take, whatever its line's (O3, decided
+    /// 2026-12-15: any; the draft had only neutral, on a praise line).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sense: Option<Sense>,
 }
 
 /// A moment worth telling, at a time on the voice's clock.
@@ -141,7 +153,9 @@ pub struct Moment {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<u32>,
     /// The latest time it may start, where the moment knows one (an
-    /// attack's first shock coming into view); else its kind's worth.
+    /// attack's first shock coming into view); else its kind's worth. For
+    /// a kind tagged [`Tag::Ahead`], the time its voice must have ended
+    /// by (a trouble spot's first note).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<f64>,
     /// What raised it, for the study (a happening's index).
@@ -234,6 +248,20 @@ pub enum Step {
     Lowered {
         from: Class,
         to: Class,
+    },
+    /// The pack's class, higher than the moment's, taken in its place
+    /// (O16, decided 2026-12-15: a pack may raise it too).
+    ClassRaised {
+        from: Class,
+        to: Class,
+    },
+    /// The take said has a sense of the pack's in place of the moment's
+    /// (O3, decided 2026-12-15: any sense): `take` its own, else its
+    /// line's.
+    SenseSet {
+        from: Sense,
+        to: Sense,
+        take: bool,
     },
     /// Its line was not in the pack; said with a fallback.
     FellBack {
@@ -334,6 +362,10 @@ pub enum Reason {
     EndLineCut { by: usize },
     /// O19: the landing's results lines were already as many as the most.
     ResultsFull { most: u32 },
+    /// Its voice (`voiced`, seconds) could not end by `by`, where a kind
+    /// tagged [`Tag::Ahead`] must have ended (O7: the warning before a
+    /// trouble spot ends before the spot).
+    NoTime { by: f64, voiced: f64 },
 }
 
 /// A moment's end, in one word.

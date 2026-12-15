@@ -4,7 +4,7 @@
   "place": "stage",
   "from": 8,
   "to": 18,
-  "about": "O13 (open): in a stage, the player's attack is launched just as the 100 combo line starts. Waiting (recommended) it outlives its 1 s and is dropped; cutting, it is said at once.",
+  "about": "O13 (decided 2026-12-15: an event waits for a milestone): in a stage, the player's attack is launched just as the 100 combo line starts. Waiting, it outlives its 1 s and is dropped; cutting, it is said at once.",
   "happenings": [
     {
       "what": "battle",

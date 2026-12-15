@@ -243,6 +243,9 @@ function happeningLabel(h) {
     case "comment": return `comment ${h.which}`;
     case "evaluation": return `evaluation: ${h.state}`;
     case "spot_clean": return h.first ? "spot clean (first)" : "spot clean";
+    case "spot_ahead": return `spot ahead, the spot at ${h.spot}`;
+    case "life": return `life ${Math.round(h.life * 100)}%`;
+    case "notes": return `notes to ${h.to}, every ${h.every} s`;
     case "opening": return h.which;
     case "play_end": return `end: ${h.outcome}`;
     case "battle": return h.event + (h.until != null ? ` (until ${h.until})` : "");
@@ -298,6 +301,7 @@ function timelineSvg(set) {
   S.scenario.happenings.forEach((h, i) => {
     const sel = S.selected?.happening === i ? " selected" : "";
     const row = i % 2;
+    if (h.what === "spot_ahead") parts.push(`<line class="reveal-natural" x1="${x(h.spot)}" x2="${x(h.spot)}" y1="${hy}" y2="${hy + 30}"><title>The trouble spot's first note at ${h.spot}: the warning raised at ${h.at} must have ended by then (O7)</title></line><text class="small reveal-label" x="${x(h.spot) + 3}" y="${hy + 28}">spot</text>`);
     parts.push(`<g class="happening" data-h="${i}"><line x1="${x(h.at)}" x2="${x(h.at)}" y1="${hy}" y2="${hy + 30}" stroke="var(--accent)" class="${sel}"/><rect x="${x(h.at) - 5}" y="${hy + row * 14}" width="10" height="12" rx="2" fill="var(--accent)" class="${sel}"/><title>${esc(happeningLabel(h))} at ${h.at}</title></g>`);
   });
 
@@ -314,6 +318,27 @@ function timelineSvg(set) {
       parts.push(`<rect x="${x(p.at)}" y="${yy}" width="${Math.max(0, x(end) - x(p.at))}" height="12" fill="hsl(${hue} 45% 45% / 0.45)"><title>${esc(r)}: ${esc(p.phase)} from ${p.at}</title></rect>${x(end) - lx > p.phase.length * 6.6 + 4 ? `<text x="${lx}" y="${yy + 10}" class="small">${esc(p.phase)}</text>` : ""}`);
     });
   });
+
+  // The life gauge (O12): its life, the danger line and the recovery's
+  // line, what the comeback's rule found, and where notes are coming.
+  if (out.gauge) {
+    const g = out.gauge;
+    const gh = 44;
+    const gy = lane("life", gh);
+    const ly = (l) => gy + gh - l * gh;
+    const end = Math.max(to, S.scenario.to);
+    for (const [a, b] of g.running) parts.push(`<rect x="${x(a)}" y="${gy}" width="${Math.max(0, x(b) - x(a))}" height="${gh}" fill="var(--accent)" opacity="0.07"><title>Notes coming ${a} to ${b}: the comeback's counts run</title></rect>`);
+    if (g.gauge.danger != null) parts.push(`<line x1="${GUTTER}" x2="${width}" y1="${ly(g.gauge.danger)}" y2="${ly(g.gauge.danger)}" stroke="var(--urgent)" stroke-dasharray="3 3"><title>The danger line, ${Math.round(g.gauge.danger * 100)}%</title></line>`);
+    parts.push(`<line x1="${GUTTER}" x2="${width}" y1="${ly(g.above)}" y2="${ly(g.above)}" stroke="var(--event)" stroke-dasharray="3 3"><title>The recovery's line, ${Math.round(g.above * 100)}%</title></line>`);
+    const pts = [];
+    g.life.forEach(([t, l], i) => {
+      const next = g.life[i + 1] ? g.life[i + 1][0] : end;
+      pts.push(`${x(t)},${ly(l)} ${x(next)},${ly(l)}`);
+    });
+    parts.push(`<polyline points="${pts.join(" ")}" fill="none" stroke="var(--text)" stroke-width="1.5"><title>Life</title></polyline>`);
+    for (const t of g.near_fails) parts.push(`<line x1="${x(t)}" x2="${x(t)}" y1="${gy}" y2="${gy + gh}" stroke="var(--urgent)" stroke-width="2"><title>A near fail at ${t.toFixed(2)}</title></line><text class="small" x="${x(t) + 3}" y="${gy + 10}">near fail</text>`);
+    for (const t of g.comebacks) parts.push(`<line x1="${x(t)}" x2="${x(t)}" y1="${gy}" y2="${gy + gh}" stroke="var(--event)" stroke-width="2"><title>The comeback at ${t.toFixed(2)}</title></line><text class="small" x="${x(t) + 3}" y="${gy + 10}">comeback</text>`);
+  }
 
   // The results' reveal (round AV4): where the grade lands, and a press
   // that landed it early (or was swallowed).
@@ -717,7 +742,7 @@ function renderRules() {
   const fams = Object.keys(d.cooldowns);
   host.innerHTML = `
   <div class="rule">${S.compare ? `Editing <label><input type="radio" name="editing" value="0"${S.editing === 0 ? " checked" : ""}> rules A</label> <label><input type="radio" name="editing" value="1"${S.editing === 1 ? " checked" : ""}> rules B</label> <button type="button" id="copyab">Copy A to B</button>` : "Editing the rules (tick side by side above for a second set)."}
-   <button type="button" id="resetall">Reset all to the draft's recommendations</button> <span class="muted">${changedCount(S.editing)} changed. Every value here is the draft's recommendation, or the maintainer's decision where he made one: the play's end and its results (D1 to D4 on 2026-12-14; O17, O18, O19 and O21 on 2026-12-15, O20 fallen away with them).</span></div>
+   <button type="button" id="resetall">Reset all to the draft's recommendations</button> <span class="muted">${changedCount(S.editing)} changed. Every value here is the maintainer's decision where he made one (D1 to D4 on 2026-12-14; O1 to O19 and O21 on 2026-12-15, O20 fallen away), else the draft's recommendation; the comeback's numbers are his, to be tuned.</span></div>
   ${changedList(r, d)}
   <h3>The rules in plain words${S.compare ? ` (rules ${"AB"[S.editing]})` : ""}</h3>
   <div class="sentences">${sheetsFor(r).sentences.map((pg) => `<div class="card"><h4>${esc(pg.title)}</h4><ul>${pg.sentences.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
@@ -755,11 +780,20 @@ function renderRules() {
   ${ruleRow(["retort", "not_before"], "Never in a play's first", "num", { step: 1, unit: "s" })}
   ${ruleRow(["retort", "in_stage"], "In a stage, against the player's own praise", "bool")}
   </div>
+  <div><h3>The comeback (O12, decided)</h3>
+  ${ruleRow(["comeback", "enabled"], "The comeback", "bool", { o: "O12" })}
+  ${ruleRow(["comeback", "near_fail"], "A near fail: seconds below the danger line in all", "num", { step: 0.5, unit: "s" })}
+  ${ruleRow(["comeback", "within"], "within the last", "num", { step: 0.5, unit: "s" })}
+  ${ruleRow(["comeback", "above"], "The recovery: life above (0 to 1)", "num", { step: 0.05 })}
+  ${ruleRow(["comeback", "hold"], "held for", "num", { step: 0.5, unit: "s" })}
+  ${ruleRow(["comeback", "break_after"], "A gap between notes longer than this stops the counts", "num", { step: 0.25, unit: "s" })}
+  ${ruleRow(["comeback", "per_play"], "At most a play", "num", { step: 1 })}
+  </div>
   <div><h3>Choices, open and decided</h3>
   ${ruleRow(["choices", "battle_cuts_milestones"], "Battle lines cut milestones in a stage", "bool", { o: "O13" })}
   ${ruleRow(["choices", "evaluation_in_stage"], "The evaluation's remarks in a stage", "bool", { o: "O15" })}
-  ${ruleRow(["choices", "pack_may_lower_class"], "A pack may lower a line's class", "bool", { o: "O16" })}
-  ${ruleRow(["choices", "pack_may_mark_neutral"], "A pack may mark a praise take neutral", "bool", { o: "O3" })}
+  ${ruleRow(["choices", "pack_class"], "A pack may give a line another class: lower or raise (decided), lower only (the draft's), or none", "select", { o: "O16", options: ["lower_or_raise", "lower", "none"] })}
+  ${ruleRow(["choices", "pack_sense"], "A pack may set a take's or a line's sense: any (decided), neutral on a praise line only (the draft's), or none", "select", { o: "O3", options: ["any", "neutral_on_praise", "none"] })}
   ${ruleRow(["choices", "comment_cuts_intro"], "Song select's comment cuts the intro (section 2.8)", "bool")}
   ${ruleRow(["choices", "end_line"], "A results line over the play's end line (D2): queue, cut or drop past the bound (decided: cut)", "select", { o: "O17", options: ["queue", "cut", "drop"] })}
   ${ruleRow(["choices", "end_line_bound"], "The bound: the most it waits (decided: 3 s)", "num", { o: "O17", step: 0.25, unit: "s" })}
@@ -1034,7 +1068,7 @@ function renderPackView() {
   ${p.editable ? editablePack(p) : ""}
   ${groups.map((g) => `<h3>Lines spoken ${g === "menu" ? "on song select" : g === "battle" ? "in a battle" : g === "results" ? "on the results" : "in play"}</h3>
   <table class="small"><tr><th>Line</th><th>Who named it</th><th>In this pack</th><th>Takes (file, language, tags, weight, length / voiced)</th></tr>
-  ${lines.filter((l) => l.spoken === g).map((l) => { const pl = have.get(l.id); const tk = takesOf(l.id); return `<tr><td><code>${esc(l.id)}</code></td><td>${l.origin === "draft" ? '<span class="tag draft">draft</span>' : l.origin}</td><td>${pl ? `${pl.takes.length} take${pl.takes.length === 1 ? "" : "s"}` : resolve(l.id)}</td><td>${pl ? `<details><summary>${pl.takes.length}</summary>${pl.takes.map((t) => { const s = tk.find((x) => x.file === t.file); return `<div><code>${esc(t.file || "(no file)")}</code>${s ? ` · ${esc(s.lang || "any")} · ${s.tags.map(esc).join(" ") || "no tags"} · weight ${s.weight}` : ""} · ${t.length.toFixed(2)} / ${t.voiced.toFixed(2)} s${t.neutral ? " · neutral" : ""}</div>`; }).join("")}</details>` : ""}</td></tr>`; }).join("")}</table>`).join("")}`;
+  ${lines.filter((l) => l.spoken === g).map((l) => { const pl = have.get(l.id); const tk = takesOf(l.id); return `<tr><td><code>${esc(l.id)}</code></td><td>${l.origin === "draft" ? '<span class="tag draft">draft</span>' : l.origin}</td><td>${pl ? `${pl.takes.length} take${pl.takes.length === 1 ? "" : "s"}` : resolve(l.id)}</td><td>${pl ? `<details><summary>${pl.takes.length}</summary>${pl.takes.map((t) => { const s = tk.find((x) => x.file === t.file); return `<div><code>${esc(t.file || "(no file)")}</code>${s ? ` · ${esc(s.lang || "any")} · ${s.tags.map(esc).join(" ") || "no tags"} · weight ${s.weight}` : ""} · ${t.length.toFixed(2)} / ${t.voiced.toFixed(2)} s${t.sense ? ` · ${t.sense.replace(/_/g, " ")}` : ""}</div>`; }).join("")}</details>` : ""}</td></tr>`; }).join("")}</table>`).join("")}`;
   $("editpack").onclick = () => {
     const copy = {
       ...p, id: "edited", title: `Edited: ${p.title.replace(/^Edited: /, "")}`, editable: true,
@@ -1051,11 +1085,11 @@ function renderPackView() {
 
 function editablePack(p) {
   const ids = [...new Set([...S.defaults.lines.map((l) => l.id), ...p.director.lines.map((l) => l.id)])];
-  return `<h3>Editing this copy</h3><p class="small muted">Remove or add a line, change a take's lengths, lower a line's class (O16) or mark a take neutral (O3). The director runs on this copy at once.</p>
+  return `<h3>Editing this copy</h3><p class="small muted">Remove or add a line, change a take's lengths, give a line another class (O16: lower or raise) or set a take's sense (O3: any). The studio is to warn where either differs from the event's own. The director runs on this copy at once.</p>
   <div class="rule"><select id="addline">${ids.filter((id) => !p.director.lines.some((l) => l.id === id)).map((id) => `<option>${esc(id)}</option>`).join("")}</select><button type="button" id="addlinebtn">Add the line (one take, 1.6 / 1.1 s)</button></div>
-  <table class="small"><tr><th>Line</th><th>Class (O16)</th><th>Takes: length / voiced (s), neutral (O3)</th><th></th></tr>
+  <table class="small"><tr><th>Line</th><th>Class (O16)</th><th>Takes: length / voiced (s), sense (O3)</th><th></th></tr>
   ${p.director.lines.map((l, i) => `<tr><td><code>${esc(l.id)}</code></td><td><select data-l="${i}" data-f="class"><option value="">its moment's</option>${CLASSES.map((c) => `<option${l.class === c ? " selected" : ""}>${c}</option>`).join("")}</select></td>
-  <td>${l.takes.map((t, j) => `<span><input type="number" step="0.05" data-l="${i}" data-t="${j}" data-f="length" value="${t.length}"> / <input type="number" step="0.05" data-l="${i}" data-t="${j}" data-f="voiced" value="${t.voiced}"> <input type="checkbox" data-l="${i}" data-t="${j}" data-f="neutral"${t.neutral ? " checked" : ""}></span>`).join(" ")}</td>
+  <td>${l.takes.map((t, j) => `<span><input type="number" step="0.05" data-l="${i}" data-t="${j}" data-f="length" value="${t.length}"> / <input type="number" step="0.05" data-l="${i}" data-t="${j}" data-f="voiced" value="${t.voiced}"> <select data-l="${i}" data-t="${j}" data-f="sense"><option value="">its event's</option>${["praise", "bad_news", "neutral"].map((x) => `<option${t.sense === x ? " selected" : ""}>${x}</option>`).join("")}</select></span>`).join(" ")}</td>
   <td><button type="button" data-remove="${i}">Remove</button></td></tr>`).join("")}</table>`;
 }
 
@@ -1073,7 +1107,7 @@ function wireEditable(p) {
       if (f === "class") { if (el.value) l.class = el.value; else delete l.class; }
       else {
         const t = l.takes[+el.dataset.t];
-        if (f === "neutral") t.neutral = el.checked; else t[f] = +el.value;
+        if (f === "sense") { if (el.value) t.sense = el.value; else delete t.sense; } else t[f] = +el.value;
       }
       rerun();
     };
@@ -1133,6 +1167,7 @@ async function readFolder(files) {
 const TEMPLATES = {
   first_note: {}, hit: { combo: 100 }, miss: { combo: 60 }, life_lost: { left: 2 }, danger: {}, safe: {},
   comment: { which: "good" }, evaluation: { state: "strong" }, spot_clean: { first: false },
+  spot_ahead: { spot: 4 }, life: { life: 0.15 }, notes: { to: 30, every: 0.25 },
   opening: { which: "ready" }, play_end: { outcome: "cleared" }, battle: { event: "attack_incoming", until: null },
   results: { kind: "grade", line: "evaluation aaa" }, select: { which: "comment_new" }, quit: {}, restart: {},
   results_open: { grade: "S", says: [{ kind: "grade", line: "evaluation a" }] },
@@ -1178,6 +1213,7 @@ function renderHappenings() {
     const what = $("addwhat").value;
     const h = { what, at: +$("addat").value, ...clone(TEMPLATES[what]) };
     if (h.until === null) delete h.until;
+    if (what === "spot_ahead") h.spot = +(h.at + 4).toFixed(2);
     S.scenario.happenings.push(h);
     S.edited = true;
     rerun();

@@ -1,0 +1,249 @@
+{
+  "assumed": [
+    "gameplay comeback"
+  ],
+  "moments": [
+    {
+      "at": 15.0,
+      "kind": "danger",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 14.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 17.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 33.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 35.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 50.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 52.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "gauge": {
+    "gauge": {
+      "can_fail": true,
+      "danger": 0.2
+    },
+    "life": [
+      [
+        4.0,
+        0.7
+      ],
+      [
+        14.0,
+        0.12
+      ],
+      [
+        17.0,
+        0.55
+      ],
+      [
+        33.0,
+        0.15
+      ],
+      [
+        35.0,
+        0.6
+      ],
+      [
+        50.0,
+        0.15
+      ],
+      [
+        52.0,
+        0.6
+      ]
+    ],
+    "near_fails": [
+      
+    ],
+    "comebacks": [
+      
+    ],
+    "running": [
+      [
+        4.0,
+        58.0
+      ]
+    ],
+    "above": 0.5
+  },
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 15.0,
+        "line": "gameplay comment danger",
+        "take": 0,
+        "file": "Clank/en/gameplay comment danger/careful-now.mp3",
+        "voiced_end": 15.96,
+        "sound_end": 16.646
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 15.0,
+        "kind": "danger",
+        "moment": 0,
+        "source": 4,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay comment danger",
+        "until": 17.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 15.0,
+            "take": 0,
+            "voiced_end": 15.96,
+            "sound_end": 16.646,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 15.00 (take 1): its voice to 15.96, its sound to 16.65."
+        ],
+        "state": {
+          "at": 15.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 15.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "danger",
+          "line": "gameplay comment danger",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 15.0,
+          "voiced_end": 15.96,
+          "sound_end": 16.646
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 25.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 15.96,
+        "speaking": {
+          "entry": 0,
+          "kind": "danger",
+          "line": "gameplay comment danger",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 15.0,
+          "voiced_end": 15.96,
+          "sound_end": 16.646
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 25.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 16.646,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 25.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

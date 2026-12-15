@@ -1,0 +1,86 @@
+{
+  "id": "comeback",
+  "title": "O12 decided: a comeback, the gauge bouncing around the danger line, then held",
+  "place": "play",
+  "from": 0,
+  "to": 48,
+  "about": "O12 (decided 2026-12-15, the maintainer's rule; scripted): life falls below the danger line (20%) three times, 4 s in all within 15 s by 21.0: a near fail. It climbs above 50% at 24.0, falls to 48% at 29.0 (the count starts again), and holds above 50% from 31.0: the comeback 8 s later, at 39.0. The danger comment at 16.0 is today's; the comeback needs none. The comeback's line is assumed (none of the bundled packs has one).",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "notes",
+      "at": 4.0,
+      "to": 46.0,
+      "every": 0.25
+    },
+    {
+      "what": "life",
+      "at": 4.0,
+      "life": 0.7
+    },
+    {
+      "what": "life",
+      "at": 14.0,
+      "life": 0.15
+    },
+    {
+      "what": "life",
+      "at": 15.5,
+      "life": 0.3
+    },
+    {
+      "what": "comment",
+      "at": 16.0,
+      "which": "danger"
+    },
+    {
+      "what": "life",
+      "at": 17.0,
+      "life": 0.12
+    },
+    {
+      "what": "life",
+      "at": 18.5,
+      "life": 0.25
+    },
+    {
+      "what": "life",
+      "at": 20.0,
+      "life": 0.18
+    },
+    {
+      "what": "life",
+      "at": 22.0,
+      "life": 0.4
+    },
+    {
+      "what": "life",
+      "at": 24.0,
+      "life": 0.56
+    },
+    {
+      "what": "life",
+      "at": 29.0,
+      "life": 0.48
+    },
+    {
+      "what": "life",
+      "at": 31.0,
+      "life": 0.62
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay comeback",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

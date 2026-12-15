@@ -10,9 +10,10 @@ fn line(id: &str, length: f64, voiced: f64) -> PackLine {
             file: None,
             length,
             voiced,
-            neutral: false,
+            sense: None,
         }],
         class: None,
+        sense: None,
     }
 }
 
@@ -264,9 +265,66 @@ fn o16_a_pack_lowers_combo_broken_so_it_never_cuts() {
     assert_eq!(r.trace[0].fate, Fate::Said);
     assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
     let mut rules = Rules::default();
-    rules.choices.pack_may_lower_class = false;
+    rules.choices.pack_class = PackClass::None;
     let r = run(&rules, &p, Place::Play, &moments);
     assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    // The draft's answer, lower only, lowers it as well.
+    rules.choices.pack_class = PackClass::Lower;
+    let r = run(&rules, &p, Place::Play, &moments);
+    assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid);
+}
+
+/// O16, decided 2026-12-15: a pack may raise a line's class too. Life
+/// lost made urgent cuts the comment it would have waited behind; only
+/// lower, it waits, and its window closes first.
+#[test]
+fn o16_a_pack_may_raise_a_line_and_it_then_cuts() {
+    let mut p = pack(false);
+    for l in &mut p.lines {
+        if l.id == "gameplay life lost" {
+            l.class = Some(Class::Urgent);
+        }
+    }
+    let moments = [m(40.0, "comment_good"), m(40.2, "life_lost")];
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+    assert_eq!(r.trace[1].fate, Fate::Said);
+    assert_eq!(r.trace[1].class, Some(Class::Urgent));
+    assert!(r.trace[1].steps.iter().any(|s| matches!(
+        s,
+        Step::ClassRaised {
+            from: Class::Event,
+            to: Class::Urgent
+        }
+    )));
+    // Its window and cooldown stay its own: a second loss within 2 s is
+    // in life lost's cooldown.
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[m(40.0, "life_lost"), m(41.0, "life_lost")],
+    );
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Cooldown { .. },
+            ..
+        })
+    ));
+    let mut rules = Rules::default();
+    rules.choices.pack_class = PackClass::Lower;
+    let r = run(&rules, &p, Place::Play, &moments);
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    assert_eq!(r.trace[1].fate, Fate::Dropped);
+    // Never the opening class, which is no pack's.
+    for l in &mut p.lines {
+        if l.id == "gameplay life lost" {
+            l.class = Some(Class::Opening);
+        }
+    }
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(r.trace[1].class, Some(Class::Event));
 }
 
 #[test]
@@ -274,16 +332,306 @@ fn o3_a_neutral_take_draws_no_retort() {
     let mut p = pack(true);
     for l in &mut p.lines {
         if l.id == "gameplay comment hot" {
-            l.takes[0].neutral = true;
+            l.takes[0].sense = Some(Sense::Neutral);
         }
     }
+    let moments = [m(40.0, "comment_hot"), about(40.8, "mistake", 1)];
+    for pack_sense in [PackSense::Any, PackSense::NeutralOnPraise] {
+        let mut rules = Rules::default();
+        rules.choices.pack_sense = pack_sense;
+        let r = run(&rules, &p, Place::Play, &moments);
+        assert!(r.trace.iter().all(|e| e.kind != "retort"), "{pack_sense:?}");
+        assert_eq!(r.trace[0].sense, Some(Sense::Neutral));
+    }
+    let mut rules = Rules::default();
+    rules.choices.pack_sense = PackSense::None;
+    let r = run(&rules, &p, Place::Play, &moments);
+    assert!(r.trace.iter().any(|e| e.kind == "retort"));
+}
+
+/// O3, decided 2026-12-15: a pack may give a take or a line any sense. A
+/// plain comment's line made praise draws the retort; a milestone's take
+/// made bad news draws none, and the draft's answer (only neutral, on
+/// praise) takes neither.
+#[test]
+fn o3_a_pack_may_set_any_sense() {
+    let mut p = pack(true);
+    for l in &mut p.lines {
+        if l.id == "gameplay comment good" {
+            l.sense = Some(Sense::Praise);
+        }
+        if l.id == "gameplay 100 combo" {
+            l.takes[0].sense = Some(Sense::BadNews);
+        }
+    }
+    let good = [m(40.0, "comment_good"), about(40.8, "mistake", 1)];
+    let milestone = [m(40.0, "milestone"), about(40.8, "mistake", 1)];
+    let r = run(&Rules::default(), &p, Place::Play, &good);
+    assert!(r.trace.iter().any(|e| e.kind == "retort"));
+    assert!(r.trace[0].steps.iter().any(|s| matches!(
+        s,
+        Step::SenseSet {
+            from: Sense::Neutral,
+            to: Sense::Praise,
+            take: false
+        }
+    )));
+    let r = run(&Rules::default(), &p, Place::Play, &milestone);
+    assert!(r.trace.iter().all(|e| e.kind != "retort"));
+    assert_eq!(r.trace[0].sense, Some(Sense::BadNews));
+    let mut rules = Rules::default();
+    rules.choices.pack_sense = PackSense::NeutralOnPraise;
+    let r = run(&rules, &p, Place::Play, &good);
+    assert!(r.trace.iter().all(|e| e.kind != "retort"));
+    let r = run(&rules, &p, Place::Play, &milestone);
+    assert!(r.trace.iter().any(|e| e.kind == "retort"));
+    assert!(
+        r.trace[0]
+            .steps
+            .iter()
+            .all(|s| !matches!(s, Step::SenseSet { .. }))
+    );
+}
+
+/// O7, decided 2026-12-15: the warning before a trouble spot is said only
+/// where its voice ends before the spot; it waits no later than that.
+#[test]
+fn o7_a_spot_ahead_ends_before_the_spot_or_is_not_said() {
+    let mut p = pack(false);
+    p.lines.push(line("gameplay spot ahead", 1.8, 1.2));
+    let ahead = |at: f64, spot: f64| Moment {
+        until: Some(spot),
+        ..m(at, "spot_ahead")
+    };
+    // Raised 4 s ahead: said at once, its voice ending 2.8 s before.
+    let r = run(&Rules::default(), &p, Place::Play, &[ahead(20.0, 24.0)]);
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    assert_eq!(r.trace[0].until, Some(24.0 - 1.2));
+    // Raised 1 s ahead: its 1.2 s of voice cannot end before the spot.
+    let r = run(&Rules::default(), &p, Place::Play, &[ahead(23.0, 24.0)]);
+    assert!(matches!(
+        r.trace[0].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::NoTime { .. },
+            ..
+        })
+    ));
+    // Behind a milestone (voiced 1.5 s) said at 20.5: it waits until 22.0
+    // and is said, ending at 23.2; behind one said at 21.5, the voice is
+    // free at 23.0, past its latest start (22.8): not said.
+    for (at, said) in [(20.5, true), (21.5, false)] {
+        let r = run(
+            &Rules::default(),
+            &p,
+            Place::Play,
+            &[m(at, "milestone"), ahead(at + 0.5, 24.0)],
+        );
+        assert_eq!(r.trace[1].fate == Fate::WaitedThenSaid, said, "{at}");
+    }
+    // No line in the pack: silent, no fallback.
     let r = run(
         &Rules::default(),
-        &p,
+        &pack(false),
         Place::Play,
-        &[m(40.0, "comment_hot"), about(40.8, "mistake", 1)],
+        &[ahead(20.0, 24.0)],
     );
-    assert!(r.trace.iter().all(|e| e.kind != "retort"));
+    assert!(matches!(
+        r.trace[0].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::NoLine { .. },
+            ..
+        })
+    ));
+}
+
+/// O12: the comeback is an event of praise, not told in a battle stage.
+#[test]
+fn o12_the_comeback_is_praise_and_not_told_in_a_stage() {
+    let mut p = pack(false);
+    p.lines.push(line("gameplay comeback", 1.8, 1.2));
+    let r = run(&Rules::default(), &p, Place::Play, &[m(60.0, "comeback")]);
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    assert_eq!(r.trace[0].class, Some(Class::Event));
+    assert_eq!(r.trace[0].sense, Some(Sense::Praise));
+    let r = run(&Rules::default(), &p, Place::Stage, &[m(60.0, "comeback")]);
+    assert!(matches!(
+        r.trace[0].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::NotHere,
+            ..
+        })
+    ));
+    // Without its line: silent.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[m(60.0, "comeback")],
+    );
+    assert_eq!(r.trace[0].fate, Fate::Dropped);
+}
+
+/// O15, decided 2026-12-15: the hot and good comments stay out of a
+/// battle stage with the evaluation that takes them over.
+#[test]
+fn o15_hot_and_good_are_not_told_in_a_stage() {
+    for kind in ["comment_hot", "comment_good"] {
+        let r = run(
+            &Rules::default(),
+            &pack(false),
+            Place::Stage,
+            &[m(40.0, kind)],
+        );
+        assert_eq!(r.trace[0].fate, Fate::Dropped, "{kind}");
+        let r = run(
+            &Rules::default(),
+            &pack(false),
+            Place::Play,
+            &[m(40.0, kind)],
+        );
+        assert_eq!(r.trace[0].fate, Fate::Said, "{kind}");
+    }
+}
+
+/// Notes every quarter second from `from` to `to`.
+fn notes(from: f64, to: f64) -> Vec<f64> {
+    let n = ((to - from) / 0.25).round() as usize;
+    (0..=n).map(|i| from + i as f64 * 0.25).collect()
+}
+
+fn near(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6)
+}
+
+/// O12's rule over the life gauge: a gauge bouncing around the danger
+/// line comes to a near fail once 4 s below it add up within 15 s; the
+/// recovery restarts at every fall to 50%, and the comeback comes once
+/// it holds 8 s.
+#[test]
+fn a_comeback_needs_a_near_fail_then_eight_seconds_held() {
+    let rule = Comeback::default();
+    let gauge = Gauge::life_bar();
+    let n = notes(0.0, 120.0);
+    let life = [
+        (0.0, 0.6),
+        (10.0, 0.15), // below for 1.5 s
+        (11.5, 0.3),
+        (13.0, 0.1), // 1.5 s more: 3 s in all
+        (14.5, 0.25),
+        (16.0, 0.18), // the fourth second reached at 17.0
+        (18.0, 0.4),
+        (20.0, 0.55), // above 50% for 5 s ...
+        (25.0, 0.45), // ... then under it: the count starts again
+        (27.0, 0.6),  // held from 27.0: the comeback at 35.0
+    ];
+    let c = comebacks(&rule, &gauge, &life, &n);
+    assert!(near(&c.near_fails, &[17.0]), "{c:?}");
+    assert!(near(&c.comebacks, &[35.0]), "{c:?}");
+    // At exactly 50% it is not above: the count starts again there too.
+    let mut flat = life.to_vec();
+    flat[8] = (25.0, 0.5);
+    let c = comebacks(&rule, &gauge, &flat, &n);
+    assert!(near(&c.comebacks, &[35.0]), "{c:?}");
+}
+
+/// One dip that is none: 3 s below the line, then a long climb back, is
+/// no near fail; nor is 4 s below spread over more than 15 s.
+#[test]
+fn a_short_dip_is_no_near_fail() {
+    let rule = Comeback::default();
+    let gauge = Gauge::life_bar();
+    let n = notes(0.0, 120.0);
+    let c = comebacks(&rule, &gauge, &[(0.0, 0.6), (10.0, 0.1), (13.0, 0.7)], &n);
+    assert!(c.near_fails.is_empty() && c.comebacks.is_empty(), "{c:?}");
+    let spread = [
+        (0.0, 0.6),
+        (10.0, 0.1),
+        (12.0, 0.4),
+        (27.5, 0.1), // 2 s more, 17.5 s after the first began
+        (29.5, 0.7),
+    ];
+    let c = comebacks(&rule, &gauge, &spread, &n);
+    assert!(c.near_fails.is_empty(), "{c:?}");
+}
+
+/// A break in the notes stops both counts for its whole length: time
+/// below the line in a break counts nothing, and the recovery's count
+/// pauses through one and goes on after it.
+#[test]
+fn a_break_in_the_notes_stops_the_counts() {
+    let rule = Comeback::default();
+    let gauge = Gauge::life_bar();
+    // Notes to 22.0, a break to 30.0, notes again.
+    let mut n = notes(0.0, 22.0);
+    n.extend(notes(30.0, 120.0));
+    // Below from 20.0 to 33.0: 2 s before the break, none in it, 2 s
+    // after: the near fail at 32.0, not at 24.0.
+    let life = [(0.0, 0.6), (20.0, 0.1), (33.0, 0.7)];
+    let c = comebacks(&rule, &gauge, &life, &n);
+    assert!(near(&c.near_fails, &[32.0]), "{c:?}");
+    assert!(near(&c.comebacks, &[41.0]), "{c:?}");
+    // The recovery held 5 s before a break and 3 s after it: the count
+    // goes on, the comeback 3 s after the notes come back.
+    let life = [(0.0, 0.1), (4.0, 0.6)];
+    let mut n = notes(0.0, 9.0);
+    n.extend(notes(20.0, 60.0));
+    let c = comebacks(&rule, &gauge, &life, &n);
+    assert!(near(&c.near_fails, &[4.0]), "{c:?}");
+    assert!(near(&c.comebacks, &[23.0]), "{c:?}");
+    assert_eq!(c.running, vec![(0.0, 9.0), (20.0, 60.0)]);
+    // A gap of 2 s is no break; of more, it is.
+    assert_eq!(
+        comebacks(&rule, &gauge, &[], &[0.0, 2.0, 4.5]).running,
+        vec![(0.0, 2.0)]
+    );
+}
+
+/// At most twice a play, a near fail each; never on a gauge that cannot
+/// fail, has no danger line or counts lives.
+#[test]
+fn at_most_two_comebacks_and_only_where_the_gauge_can_fail() {
+    let rule = Comeback::default();
+    let n = notes(0.0, 200.0);
+    let mut life = vec![(0.0, 0.6)];
+    for k in 0..3 {
+        let t = 10.0 + 30.0 * k as f64;
+        life.extend([(t, 0.1), (t + 5.0, 0.7)]);
+    }
+    let c = comebacks(&rule, &Gauge::life_bar(), &life, &n);
+    assert!(near(&c.near_fails, &[14.0, 44.0]), "{c:?}");
+    assert!(near(&c.comebacks, &[23.0, 53.0]), "{c:?}");
+    // A comeback answers one near fail: what was below before it counts
+    // for no later one.
+    let life = [
+        (0.0, 0.1),
+        (4.0, 0.6),
+        (12.0, 0.1),
+        (12.5, 0.6),
+        (30.0, 0.1),
+        (30.5, 0.6),
+    ];
+    let c = comebacks(&rule, &Gauge::life_bar(), &life, &n);
+    assert!(near(&c.comebacks, &[12.0]), "{c:?}");
+    for gauge in [
+        Gauge {
+            can_fail: false,
+            ..Gauge::life_bar()
+        },
+        Gauge {
+            danger: None,
+            ..Gauge::life_bar()
+        },
+        Gauge {
+            lives: true,
+            ..Gauge::life_bar()
+        },
+    ] {
+        let c = comebacks(&rule, &gauge, &life, &n);
+        assert!(
+            c.comebacks.is_empty() && c.near_fails.is_empty(),
+            "{gauge:?}"
+        );
+    }
 }
 
 #[test]

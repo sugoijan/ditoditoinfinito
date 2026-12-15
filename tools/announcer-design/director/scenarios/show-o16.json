@@ -4,7 +4,7 @@
   "place": "play",
   "from": 15,
   "to": 26,
-  "about": "O16 (open): this scenario's pack makes combo stopped an event line. A combo breaks just as a comment starts: allowed (recommended), it waits behind the comment and is dropped; not allowed, it cuts the comment.",
+  "about": "O16 (decided 2026-12-15: lower or raise): this scenario's pack makes combo stopped an event line. A combo breaks just as a comment starts: lowered, it waits behind the comment and is dropped; with no class of the pack's taken, it cuts the comment.",
   "happenings": [
     {
       "what": "first_note",

@@ -1,0 +1,58 @@
+{
+  "id": "comeback-break",
+  "title": "O12 decided: a break in the notes stops the comeback's counts",
+  "place": "play",
+  "from": 0,
+  "to": 64,
+  "about": "O12 (decided, scripted): life below the danger line from 27.0, 3 s before a break in the notes (30.0 to 40.0): the count stops through it, so the near fail comes at 41.0, not at 31.0. Life above 50% from 42.0 for 5 s, then a second break (47.0 to 55.0) pauses the recovery's count, which goes on after it: the comeback at 58.0. A gap of more than 2 s between two notes is a break (this round's definition, to tune).",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "notes",
+      "at": 4.0,
+      "to": 30.0,
+      "every": 0.25
+    },
+    {
+      "what": "notes",
+      "at": 40.0,
+      "to": 47.0,
+      "every": 0.25
+    },
+    {
+      "what": "notes",
+      "at": 55.0,
+      "to": 62.0,
+      "every": 0.25
+    },
+    {
+      "what": "life",
+      "at": 4.0,
+      "life": 0.6
+    },
+    {
+      "what": "life",
+      "at": 27.0,
+      "life": 0.12
+    },
+    {
+      "what": "life",
+      "at": 42.0,
+      "life": 0.58
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay comeback",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

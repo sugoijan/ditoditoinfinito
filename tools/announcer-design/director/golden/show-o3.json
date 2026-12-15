@@ -83,6 +83,12 @@
         "subject": null,
         "steps": [
           {
+            "step": "sense_set",
+            "from": "praise",
+            "to": "neutral",
+            "take": true
+          },
+          {
             "step": "said",
             "at": 20.0,
             "take": 0,
@@ -102,6 +108,7 @@
         ],
         "fate": "said_then_cut",
         "words": [
+          "The pack gives this take the sense neutral instead of praise (O3, decided 2026-12-15: any sense).",
           "Said at 20.00 (take 1): its voice to 21.38, its sound to 22.06.",
           "Cut at 20.50 by #1 combo_broken: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 20.500, over the fade's last 60 ms."
         ],

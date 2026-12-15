@@ -1,0 +1,296 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "last_life",
+      "source": 1
+    },
+    {
+      "at": 20.4,
+      "kind": "failed",
+      "source": 2
+    }
+  ],
+  "phases": [
+    {
+      "at": 15.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 20.0,
+      "region": "play",
+      "phase": "last_life"
+    },
+    {
+      "at": 20.4,
+      "region": "play",
+      "phase": "failed"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay last life",
+        "take": 0,
+        "file": "Clank/en/gameplay last life/last-life-make-it-count.mp3",
+        "voiced_end": 21.7,
+        "sound_end": 22.377
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.4,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 20.4,
+        "line": "gameplay failed",
+        "take": 0,
+        "file": "Clank/en/gameplay failed/not-this-time.mp3",
+        "voiced_end": 21.479999999999997,
+        "sound_end": 22.15
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "last_life",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay last life",
+        "until": 21.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "lowered",
+            "from": "urgent",
+            "to": "remark"
+          },
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.7,
+            "sound_end": 22.377,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 20.4,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 20.4
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "The pack makes this line Remark instead of Urgent (O16).",
+          "Said at 20.00 (take 1): its voice to 21.70, its sound to 22.38.",
+          "Cut at 20.40 by #1 failed: the table cuts a Remark line for a new Outcome; faded over 60 ms (linear); the next line starts at 20.400, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 20.4,
+        "kind": "failed",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "bad_news",
+        "line": "gameplay failed",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.4,
+            "take": 0,
+            "voiced_end": 21.479999999999997,
+            "sound_end": 22.15,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.40 (take 1): its voice to 21.48, its sound to 22.15."
+        ],
+        "state": {
+          "at": 20.4,
+          "speaking": {
+            "entry": 0,
+            "kind": "last_life",
+            "line": "gameplay last life",
+            "class": "remark",
+            "sense": "bad_news",
+            "start": 20.0,
+            "voiced_end": 21.7,
+            "sound_end": 22.377
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "last_life",
+          "line": "gameplay last life",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 20.0,
+          "voiced_end": 21.7,
+          "sound_end": 22.377
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.4,
+        "speaking": {
+          "entry": 1,
+          "kind": "failed",
+          "line": "gameplay failed",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 20.4,
+          "voiced_end": 21.479999999999997,
+          "sound_end": 22.15
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "gameplay last life",
+            "from": 20.4,
+            "until": 20.459999999999997
+          }
+        ]
+      },
+      {
+        "at": 21.479999999999997,
+        "speaking": {
+          "entry": 1,
+          "kind": "failed",
+          "line": "gameplay failed",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 20.4,
+          "voiced_end": 21.479999999999997,
+          "sound_end": 22.15
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 22.15,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

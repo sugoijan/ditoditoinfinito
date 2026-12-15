@@ -422,9 +422,9 @@ texts = ["The match is a tie!", "A shared victory!"]
 # Said when: Proposed, not in the game yet: Raised by the director when a
 #   mistake (what breaks the combo; under DDI also a life loss of 10 or
 #   more) lands while a praise line is being said, or up to 0.4 s after its
-#   voice ends (O5). Where it is due and the pack has it, it is said instead
-#   of combo stopped (one mistake, one line). It cuts the praise line (O4:
-#   recommended), with the cut's fade.
+#   voice ends (O5, decided 2026-12-15). Where it is due and the pack has
+#   it, it is said instead of combo stopped (one mistake, one line). It cuts
+#   the praise line (O4, decided 2026-12-15), with the cut's fade.
 # What the player just did or saw: They made a mistake just as the announcer
 #   was praising them; that praise line has just been cut short, maybe
 #   mid-word.
@@ -464,14 +464,20 @@ texts = [
 
 # Trouble spot ended clean (proposed): PROVISIONAL texts, to be rewritten.
 # Said when: Proposed, not in the game yet: At the end of a trouble spot of
-#   this chart with no error inside it (a miss, a W5, a hold let go, a
-#   mine). A four-beat part is a trouble part where at least three kept
-#   plays reached it, two of the last three that did had an error in it, and
-#   its error rate is at least twice the player's mean part rate on this
-#   chart. A spot is two or more trouble parts in a row (joined across one
-#   clean part), at most 16 beats; at most three spots a chart. Nothing is
-#   said before a spot (O7) nor for a spot failed. Open: O7, O8 (a quit's
-#   plays counted), O9 (W4s not errors), and every number here.
+#   this chart with no error inside it. An error is relative to the player
+#   (O9, decided 2026-12-15): any judgment worse than their usual floor on
+#   this chart (the worst judgment still within about 90% of its notes over
+#   recent comparable plays), and a hold let go or a mine stepped on always;
+#   clean is relative the same way. A four-beat part is a trouble part where
+#   at least three kept plays reached it, two of the last three that did had
+#   an error in it, and its error rate is at least twice the player's mean
+#   part rate on this chart. Every kept play counts up to where it ended, a
+#   clear, a fail or a quit, its last passage included; a play is left out
+#   only as a poor outlier (O8, decided). A spot is two or more trouble
+#   parts in a row (joined across one clean part), at most 16 beats; at most
+#   three spots a chart. Before a spot, the warning (O7, decided: supported,
+#   silent where a pack has no line); for a spot failed, nothing. Every
+#   number here is open.
 # What the player just did or saw: They have just played cleanly through a
 #   part of this chart where they usually make mistakes. The screen does not
 #   mark the part.
@@ -533,13 +539,92 @@ texts = [
   "That part's never gone that well!",
 ]
 
+# A trouble spot ahead (decided: supported, silent, later): PROVISIONAL texts, to be rewritten.
+# Said when: Decided, not in the game yet: Before a trouble spot of this
+#   chart (as spot clean's sheet says how a spot is found), raised a little
+#   ahead of it, and said only where its voice ends before the spot's first
+#   note: it waits behind another line no later than the spot less its own
+#   voice, else it is not said. Its own line, no fallback: silent where a
+#   pack has none, and none of the bundled packs has one. Built with or
+#   after the trouble spots; never raised where a play has none (a battle
+#   stage, a playtest). How far ahead it is raised, and its class (event)
+#   and sense (neutral), are the draft's proposal (plan section 2.14).
+# What the player just did or saw: Nothing yet: they are a few seconds from
+#   a part of this chart where they usually make mistakes. The screen does
+#   not mark it.
+# It may not assume:
+# - Which part it is, or how long: never name it.
+# - That they will fail it, or that they know it is coming.
+# - That they have time to react: it may end just before the spot's first
+#   note.
+# How late it can be heard: Under the draft's director: at once where the
+#   voice is free; behind any line it waits for that line's voice to end, so
+#   long as its own voice can still end before the spot's first note, then
+#   it is dropped.
+# What may be heard just before it:
+# - Often nothing: it is raised in the play's flow, not after a line.
+# - The end of any line it waited behind.
+# What it cuts, and what cuts it: Under the draft's director it may be cut
+#   by urgent lines (a 60 ms straight fade, the new line starting as the
+#   fade starts), and by a quit or a restart (a 60 ms straight fade). Its
+#   text should make sense cut short.
+# Where: Told in a play, a battle stage, a replay, and a playtest.
+# Class and sense: Event, neutral.
+# If a pack lacks it: gameplay spot ahead: nothing in its place; silence.
+# Show me: the study's scenario spot-ahead.
+[[provisional]]
+folder = "gameplay spot ahead"  # provisional
+texts = [
+  "Tricky part coming up!",
+]
+
+# The comeback (decided): PROVISIONAL texts, to be rewritten.
+# Said when: Decided, not in the game yet: The maintainer's rule (O12,
+#   decided 2026-12-15), read from the life gauge: after a near fail, life
+#   below the gauge's danger line (20%) for 4 s in all within the last 15 s,
+#   life held above 50% for 8 s; a fall to 50% or under starts that count
+#   again, and the climb may take as long as it takes. Both counts run only
+#   while notes are coming: a gap of more than 2 s between two notes stops
+#   them. One a near fail, at most two a play. Not where the play cannot
+#   fail, on a gauge with no danger line or a gauge of lives, nor in a
+#   battle stage for now. No danger line need have been said before it. 4,
+#   15 and 8 s are to be tuned by ear, the 2 s gap too.
+# What the player just did or saw: They nearly failed: their gauge sat near
+#   empty for a while. Then they found their pace again, and the gauge has
+#   stayed above half for the last several seconds.
+# It may not assume:
+# - That they will clear the chart: the gauge may fall again.
+# - That a danger line was said before it (it may have been dropped, or the
+#   pack has none).
+# - That the recovery just happened: it held for 8 s, so the climb was a
+#   while ago.
+# - Accuracy: the gauge can climb with middling judgments.
+# How late it can be heard: Under the draft's director: at once where the
+#   voice is free; behind any line it waits for that line's voice to end, up
+#   to 2 s after it is raised, then it is dropped.
+# What may be heard just before it: The end of any line it waited behind.
+# What it cuts, and what cuts it: Under the draft's director it may be cut
+#   by urgent lines and the retort, where a mistake lands while it is said
+#   (a 60 ms straight fade, the new line starting as the fade starts), and
+#   by a quit or a restart (a 60 ms straight fade). Its text should make
+#   sense cut short.
+# Where: Told in a play, a replay, and a playtest.
+# Class and sense: Event, praise.
+# If a pack lacks it: gameplay comeback: nothing in its place; silence.
+# Show me: the study's scenario comeback.
+[[provisional]]
+folder = "gameplay comeback"  # provisional
+texts = [
+  "What a comeback!",
+]
+
 # The evaluation: rough (proposed): PROVISIONAL texts, to be rewritten.
 # Said when: Proposed, not in the game yet: When the hidden evaluation
 #   enters Rough: the play's accuracy trend over the last bars has been
 #   below what is expected for two bars by at least 3 points (no expectation
 #   known: under 60%). States change only after two bars the other way.
-#   Open: O14 (whether DDI's hot and good move to the evaluation at once),
-#   O15 (none in a stage), and every number here.
+#   Decided 2026-12-15: DDI's hot and good move to the evaluation at once
+#   (O14), none in a stage (O15). Every number here is open.
 # What the player just did or saw: For a little while they have been playing
 #   below their usual for this chart, or plainly inaccurately. Nothing on
 #   the screen says so.
@@ -577,7 +662,8 @@ texts = [
 # The evaluation: even (proposed): PROVISIONAL texts, to be rewritten.
 # Said when: Proposed, not in the game yet: When the hidden evaluation
 #   returns to Even (about as expected), or every 20 s of no change (today's
-#   heartbeat made slower). Open: O14, and every number.
+#   heartbeat made slower). O14 decided 2026-12-15 (at once, under DDI);
+#   every number open.
 # What the player just did or saw: They are playing about as they usually do
 #   on this chart.
 # It may not assume:
@@ -613,7 +699,8 @@ texts = [
 # The evaluation: strong (proposed): PROVISIONAL texts, to be rewritten.
 # Said when: Proposed, not in the game yet: When the hidden evaluation
 #   enters Strong: the trend above what is expected for two bars by at least
-#   2 points. Open: O14, O15, and every number.
+#   2 points. O14 and O15 decided 2026-12-15 (at once under DDI; none in a
+#   stage); every number open.
 # What the player just did or saw: For a little while they have been playing
 #   better than usual on this chart.
 # It may not assume:
@@ -651,8 +738,8 @@ texts = [
 # The evaluation: on fire (proposed): PROVISIONAL texts, to be rewritten.
 # Said when: Proposed, not in the game yet: When the hidden evaluation
 #   enters On fire: the trend above what is expected by at least 5 points
-#   for two bars, or 98% and up whatever is expected. Open: O14, O15, and
-#   every number.
+#   for two bars, or 98% and up whatever is expected. O14 and O15 decided
+#   2026-12-15 (at once under DDI; none in a stage); every number open.
 # What the player just did or saw: They are playing far above their usual,
 #   or almost perfectly.
 # It may not assume:
@@ -692,7 +779,9 @@ texts = [
 #   in the proposed order): at least three comparable plays in the last 30
 #   days, the best not improved in the last three, and the next letter close
 #   (within 3 points of percent) or the chart a fair stretch or a stretch.
-#   Open: O6 (start only), O10, and every number.
+#   Decided 2026-12-15: on a start only (O6); the plain gap to the next
+#   letter's floor now, the best play's next_hint later (O10). Every number
+#   is open.
 # What the player just did or saw: They chose a chart they have been trying
 #   to do better on lately.
 # It may not assume:

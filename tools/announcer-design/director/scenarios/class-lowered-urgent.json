@@ -1,0 +1,31 @@
+{
+  "id": "class-lowered-urgent",
+  "title": "O16 decided: a pack lowers last life to a remark",
+  "place": "play",
+  "from": 15,
+  "to": 26,
+  "about": "O16 (decided): this scenario's pack makes last life a remark. The last life is lost, then the play fails 0.4 s later: as a remark, last life is cut by the fail's outcome line; with its own class (urgent) it is heard whole and failed waits for it.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "life_lost",
+      "at": 20.0,
+      "left": 1
+    },
+    {
+      "what": "play_end",
+      "at": 20.4,
+      "outcome": "failed"
+    }
+  ],
+  "assumes": [],
+  "marks": [
+    {
+      "line": "gameplay last life",
+      "class": "remark"
+    }
+  ]
+}

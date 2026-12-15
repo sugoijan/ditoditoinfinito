@@ -43,6 +43,10 @@ pub struct Output {
     /// Each results opening's reveal (round AV4), by its happening.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reveals: Vec<(usize, reveal::Shown)>,
+    /// The life gauge as the comeback's rule read it (O12), where the
+    /// scenario has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gauge: Option<study::GaugeView>,
     pub run: Run,
 }
 
@@ -74,6 +78,7 @@ pub fn run_json(input: &str) -> String {
                 .collect();
             json(&Output {
                 assumed,
+                gauge: study::gauge(&i.scenario, &rules),
                 phases: study::phases(&i.scenario),
                 reveals,
                 moments,

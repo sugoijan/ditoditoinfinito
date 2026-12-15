@@ -1,0 +1,53 @@
+{
+  "id": "spot-ahead",
+  "title": "O7 decided: a trouble spot ahead, then played clean; another raised too late",
+  "place": "play",
+  "from": 10,
+  "to": 42,
+  "about": "O7 (decided 2026-12-15: supported, silent, later; scripted): the warning raised at 16.0 for a spot starting at 20.0 waits behind the 100 combo line and is said as it ends, its voice ending before the spot; the spot is played clean (spot clean at 26.0). A second warning, raised at 37.5 for a spot at 38.0, could not end in time: not said. Its line and spot clean's are assumed (none of the bundled packs has them).",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 15.5,
+      "combo": 100
+    },
+    {
+      "what": "spot_ahead",
+      "at": 16.0,
+      "spot": 20.0
+    },
+    {
+      "what": "spot_clean",
+      "at": 26.0
+    },
+    {
+      "what": "spot_ahead",
+      "at": 37.5,
+      "spot": 38.0
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay spot ahead",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "gameplay spot clean",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

@@ -237,3 +237,114 @@ fn the_results_decisions_come_out_as_decided() {
         ]
     );
 }
+
+/// The maintainer's decisions of 2026-12-15 on O3, O7, O12 and O16 (round
+/// AV9), as the new scenarios show them under the defaults, and each
+/// decided switch's other answer.
+#[test]
+fn the_decisions_of_round_av9_come_out_as_decided() {
+    let dir = dir();
+    let pack: serde_json::Value =
+        serde_json::from_str(&read(&dir.join("golden/pack.json"))).unwrap();
+    let run = |id: &str, set: Option<(&str, serde_json::Value)>| -> serde_json::Value {
+        let scenario: serde_json::Value =
+            serde_json::from_str(&read(&dir.join(format!("scenarios/{id}.json")))).unwrap();
+        let mut rules = serde_json::to_value(ddi_voice_director::Rules::default()).unwrap();
+        if let Some((name, value)) = set {
+            rules["choices"][name] = value;
+        }
+        let input = serde_json::json!({ "rules": rules, "pack": pack, "scenario": scenario });
+        serde_json::from_str(&ddi_director_study::run_json(&input.to_string())).unwrap()
+    };
+    let fates = |v: &serde_json::Value| -> Vec<(String, String)> {
+        v["run"]["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["kind"].as_str().unwrap().into(),
+                    e["fate"].as_str().unwrap().into(),
+                )
+            })
+            .collect()
+    };
+    let p = |k: &str, f: &str| (k.to_string(), f.to_string());
+    let times = |v: &serde_json::Value, key: &str| -> Vec<f64> {
+        v["gauge"][key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_f64().unwrap())
+            .collect()
+    };
+    // O12: the comeback after a near fail, once life held 8 s; none for
+    // dips that are no near fail; a break stops the counts.
+    let v = run("comeback", None);
+    assert_eq!(
+        (times(&v, "near_fails"), times(&v, "comebacks")),
+        (vec![21.0], vec![39.0])
+    );
+    assert!(fates(&v).contains(&p("comeback", "said")));
+    let v = run("comeback-dip", None);
+    assert!(times(&v, "near_fails").is_empty() && times(&v, "comebacks").is_empty());
+    assert!(fates(&v).iter().all(|(k, _)| k != "comeback"));
+    let v = run("comeback-break", None);
+    assert_eq!(
+        (times(&v, "near_fails"), times(&v, "comebacks")),
+        (vec![41.0], vec![58.0])
+    );
+    // O7: the warning waits behind the milestone and ends before the spot;
+    // the one raised too late is not said.
+    let v = run("spot-ahead", None);
+    assert_eq!(
+        fates(&v),
+        vec![
+            p("milestone", "said"),
+            p("spot_ahead", "waited_then_said"),
+            p("spot_clean", "said"),
+            p("spot_ahead", "dropped"),
+        ]
+    );
+    assert!(v["run"]["trace"][1]["until"].as_f64().unwrap() <= 20.0);
+    // O16: raised, life lost cuts the comment; lower only, it waits for
+    // the comment's voice. Lowered, last life is cut by failed; with no class of
+    // the pack's, failed waits for it.
+    let f = fates(&run("class-raised", None));
+    assert_eq!(
+        f,
+        vec![p("comment_good", "said_then_cut"), p("life_lost", "said")]
+    );
+    let f = fates(&run("class-raised", Some(("pack_class", "lower".into()))));
+    assert_eq!(
+        f,
+        vec![
+            p("comment_good", "said"),
+            p("life_lost", "waited_then_said")
+        ]
+    );
+    let f = fates(&run("class-lowered-urgent", None));
+    assert_eq!(
+        f,
+        vec![p("last_life", "said_then_cut"), p("failed", "said")]
+    );
+    let f = fates(&run(
+        "class-lowered-urgent",
+        Some(("pack_class", "none".into())),
+    ));
+    assert_eq!(
+        f,
+        vec![p("last_life", "said"), p("failed", "waited_then_said")]
+    );
+    // O3: a praise take made bad news draws no retort; under the draft's
+    // answer, the retort.
+    let f = fates(&run("sense-against-event", None));
+    assert!(f.contains(&p("combo_broken", "said")), "{f:?}");
+    assert!(f.iter().all(|(k, _)| k != "retort"), "{f:?}");
+    let f = fates(&run(
+        "sense-against-event",
+        Some(("pack_sense", "neutral_on_praise".into())),
+    ));
+    assert!(f.contains(&p("retort", "said")), "{f:?}");
+    assert!(f.contains(&p("milestone", "said_then_cut")), "{f:?}");
+}

@@ -1,0 +1,41 @@
+{
+  "id": "sense-against-event",
+  "title": "O3 decided: a pack makes a praise take bad news",
+  "place": "play",
+  "from": 15,
+  "to": 26,
+  "about": "O3 (decided 2026-12-15: any sense, with the studio's warning): this scenario's pack gives its 100 combo takes the sense bad news (\"100? Is that all?\"). A miss during it draws no retort, which answers only praise: combo stopped cuts it. Under the draft's answer (only neutral, on praise) the mark is not taken and the retort cuts the praise.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 100
+    },
+    {
+      "what": "miss",
+      "at": 20.5,
+      "combo": 104
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay retort",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "line": "gameplay 100 combo",
+      "sense": "bad_news"
+    }
+  ]
+}

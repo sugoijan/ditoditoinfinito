@@ -1,9 +1,10 @@
 //! The rules as data, with the draft's recommended values as defaults
 //! (plan `announcer-revamp`, sections 2.3 and 2.9). The maintainer
 //! studies these with the study page. Decided so far: how the play's end
-//! and its results keep apart (D1 to D4, 2026-12-14) and the results'
-//! lines under DDI (O17, O18, O19 and O21, 2026-12-15; O20 fell away
-//! with them); the rest is the draft's recommendation, not decided.
+//! and its results keep apart (D1 to D4, 2026-12-14), the results' lines
+//! under DDI (O17, O18, O19 and O21, 2026-12-15; O20 fell away with
+//! them) and the draft's open choices O1 to O16 (2026-12-15). Every
+//! number is still provisional: the draft's, to be tuned by ear.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -154,6 +155,14 @@ pub enum Tag {
     Silence,
     /// The results' cheer: not counted by [`Choices::results_at_most`].
     Cheer,
+    /// The comeback (O12, decided 2026-12-15): left out of a battle stage
+    /// for now.
+    Comeback,
+    /// Said only where its voice ends before a time the moment gives
+    /// ([`crate::Moment::until`]: a trouble spot's first note, for the
+    /// warning before it, O7): the latest start is that time less the
+    /// voiced length of the take it would be said with.
+    Ahead,
     /// A lamp's line: what the play's judgments came to (DDI's
     /// `ddi::Lamp`: Break Flag, Full Combo...). Decided on 2026-12-15:
     /// said at the play's end in place of today's full combo line
@@ -255,6 +264,81 @@ pub enum AbsoluteEnd {
     Cleared,
 }
 
+/// O3 (decided 2026-12-15: B, [`PackSense::Any`]): what a pack may say
+/// of the sense of its own takes and lines. Wherever a pack's sense is
+/// not its moment's own, and is not a praise line's take made neutral,
+/// the studio is to warn its author (section 2.12): it may be meant (a
+/// pack's irony), or a slip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PackSense {
+    /// Any sense, on a take or a whole line (decided).
+    Any,
+    /// The draft's recommendation (A): only neutral, on a take of a praise
+    /// line; any other mark is not taken.
+    NeutralOnPraise,
+    /// None: every take has its moment's sense.
+    None,
+}
+
+/// O16 (decided 2026-12-15: C, [`PackClass::LowerOrRaise`]): what a
+/// pack may say of the class of its own lines. Never the opening class,
+/// which is no pack's. Wherever it differs from the moment's own, the
+/// studio is to warn its author (section 2.12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PackClass {
+    /// Lower or raise (decided): the line is decided as its new class
+    /// (what it cuts, what cuts it, what it waits behind); its window,
+    /// its cooldown, its sense and its order stay its moment's.
+    LowerOrRaise,
+    /// The draft's recommendation (A): only lower.
+    Lower,
+    /// No: every line keeps its moment's class.
+    None,
+}
+
+/// The comeback (O12, decided 2026-12-15, the maintainer's own rule):
+/// read from the life gauge by [`crate::comebacks`], never by the
+/// director, which is told the moment. "After nearly failing and getting
+/// back to a stable pace it does feel like a comeback." Every number is
+/// a named value to tune by ear.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Comeback {
+    pub enabled: bool,
+    /// A near fail: life below the gauge's danger line for this long in
+    /// all, seconds of notes coming ...
+    pub near_fail: f64,
+    /// ... within the last this many seconds of notes coming (and never
+    /// counting from before the last comeback).
+    pub within: f64,
+    /// The recovery: life above this share of the gauge ...
+    pub above: f64,
+    /// ... held this long, seconds of notes coming; at or under it, the
+    /// count starts again. No limit on how long the climb takes.
+    pub hold: f64,
+    /// Notes are coming between two notes at most this far apart,
+    /// seconds: a longer gap (a break) stops both counts for its whole
+    /// length, as before the first note and after the last.
+    pub break_after: f64,
+    /// Comebacks a play at most (one a near fail).
+    pub per_play: u32,
+}
+
+impl Default for Comeback {
+    fn default() -> Comeback {
+        Comeback {
+            enabled: true,
+            near_fail: 4.0,
+            within: 15.0,
+            above: 0.5,
+            hold: 8.0,
+            break_after: 2.0,
+            per_play: 2,
+        }
+    }
+}
+
 fn default_results_shape() -> ResultsShape {
     ResultsShape::LampAtEnd
 }
@@ -341,20 +425,24 @@ pub struct Retort {
     pub in_stage: bool,
 }
 
-/// The draft's choices that change what the director does, each with its
-/// recommendation as the default, or the maintainer's decision where he
-/// made one (O17, O18, O19 and O21 on 2026-12-15).
+/// The draft's choices that change what the director does, each the
+/// maintainer's decision where he made one (O3, O4, O5, O13, O15 and O16
+/// among these, and O17, O18, O19 and O21, all on 2026-12-15), else the
+/// draft's recommendation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
-    /// O13: in a stage, a battle line cuts a combo milestone (the table
-    /// says an Event waits behind a Remark).
+    /// O13 (decided 2026-12-15: no): in a stage, a battle line cuts a
+    /// combo milestone (the table says an Event waits behind a Remark).
     pub battle_cuts_milestones: bool,
-    /// O15: the evaluation's remarks are told in a battle stage.
+    /// O15 (decided 2026-12-15: off): the evaluation's remarks, and the
+    /// hot and good comments they take over under DDI (O14), are told in
+    /// a battle stage. "Let's keep the hot/good comments out for now and
+    /// later replace them with battle-ranking related comments."
     pub evaluation_in_stage: bool,
-    /// O16: a pack may lower a line's class.
-    pub pack_may_lower_class: bool,
-    /// O3: a pack may mark a praise take as neutral (it draws no retort).
-    pub pack_may_mark_neutral: bool,
+    /// O16 (decided 2026-12-15: lower or raise).
+    pub pack_class: PackClass,
+    /// O3 (decided 2026-12-15: any sense).
+    pub pack_sense: PackSense,
     /// Section 2.8 (not an O-number): song select's comment on a chart
     /// started cuts the intro.
     pub comment_cuts_intro: bool,
@@ -409,6 +497,9 @@ pub struct Rules {
     pub cooldowns: BTreeMap<String, f64>,
     pub retort: Retort,
     pub choices: Choices,
+    /// The comeback's rule (O12), for whoever raises the moment.
+    #[serde(default)]
+    pub comeback: Comeback,
     /// What each place tells.
     pub places: Vec<PlaceRule>,
     pub kinds: Vec<Kind>,
@@ -687,8 +778,16 @@ fn kinds() -> Vec<Kind> {
         ),
         remark("danger", Today, BadNews, "gameplay comment danger", &[]),
         remark("oni", Today, Neutral, "gameplay comment oni", &[]),
-        remark("comment_hot", Today, Praise, "gameplay comment hot", &[]),
-        remark("comment_good", Today, Neutral, "gameplay comment good", &[]),
+        // Under DDI the evaluation takes these over (O14); in a battle
+        // stage they are left out with it (O15, decided 2026-12-15).
+        remark("comment_hot", Today, Praise, "gameplay comment hot", &[ev]),
+        remark(
+            "comment_good",
+            Today,
+            Neutral,
+            "gameplay comment good",
+            &[ev],
+        ),
         remark(
             "remark_rough",
             Draft,
@@ -734,6 +833,36 @@ fn kinds() -> Vec<Kind> {
             Some(1.5),
             Some("gameplay spot clean first"),
             &[],
+        ),
+        // O7 (decided 2026-12-15: supported, silent, later): a warning
+        // before a trouble spot, said only where its voice ends before the
+        // spot's first note (the moment's `until`). Its class and sense
+        // are the draft's proposal (plan section 2.14).
+        kind(
+            "spot_ahead",
+            Play,
+            Draft,
+            Event,
+            Neutral,
+            0,
+            None,
+            None,
+            Some("gameplay spot ahead"),
+            &[Tag::Ahead],
+        ),
+        // O12 (decided 2026-12-15): back from a near fail, by the life
+        // gauge (`Rules::comeback`). Its window is the draft's proposal.
+        kind(
+            "comeback",
+            Play,
+            Draft,
+            Event,
+            Praise,
+            0,
+            None,
+            Some(2.0),
+            Some("gameplay comeback"),
+            &[Tag::Comeback],
         ),
         kind(
             "retort",
@@ -1158,8 +1287,8 @@ impl Default for Rules {
             choices: Choices {
                 battle_cuts_milestones: false,
                 evaluation_in_stage: false,
-                pack_may_lower_class: true,
-                pack_may_mark_neutral: true,
+                pack_class: PackClass::LowerOrRaise,
+                pack_sense: PackSense::Any,
                 comment_cuts_intro: true,
                 end_line: EndLine::Cut,
                 end_line_bound: 3.0,
@@ -1169,6 +1298,7 @@ impl Default for Rules {
                 end_full_combo: default_end_full_combo(),
                 absolute_end: default_absolute_end(),
             },
+            comeback: Comeback::default(),
             places: places(),
             kinds: kinds(),
         }
@@ -1184,7 +1314,12 @@ fn places() -> Vec<PlaceRule> {
     };
     vec![
         rule(Place::Play, &[Group::Play], &[]),
-        rule(Place::Stage, &[Group::Play, Group::Battle], &[]),
+        // The comeback is not told in a battle stage for now (O12).
+        rule(
+            Place::Stage,
+            &[Group::Play, Group::Battle],
+            &[Tag::Comeback],
+        ),
         rule(Place::Results, &[Group::Results], &[]),
         rule(Place::Select, &[Group::Select], &[]),
         // As today: a replay and a playtest speak in play; they read no

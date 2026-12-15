@@ -1,7 +1,7 @@
 //! The trace's own words for each entry: what was decided and why. The
 //! study page shows these as they are; it writes no reason of its own.
 
-use crate::rules::{Class, Shape};
+use crate::rules::{Class, Sense, Shape};
 use crate::{CutRule, Entry, Place, Reason, Step};
 
 fn name(trace: &[Entry], id: usize) -> String {
@@ -22,6 +22,14 @@ fn place(p: Place) -> &'static str {
     p.name()
 }
 
+fn sense(s: Sense) -> &'static str {
+    match s {
+        Sense::Praise => "praise",
+        Sense::BadNews => "bad news",
+        Sense::Neutral => "neutral",
+    }
+}
+
 pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
     let mine = e.class.map_or("unknown", Class::name);
     let mut out = Vec::new();
@@ -38,6 +46,22 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 "The pack makes this line {} instead of {} (O16).",
                 to.name(),
                 from.name()
+            ),
+            Step::ClassRaised { from, to } => format!(
+                "The pack makes this line {} instead of {} (O16, decided 2026-12-15: a pack may raise a line's class too; the studio is to warn of it).",
+                to.name(),
+                from.name()
+            ),
+            Step::SenseSet { from, to, take } => format!(
+                "The pack gives {} the sense {} instead of {} (O3, decided 2026-12-15: any sense{}).",
+                if *take { "this take" } else { "this line's takes" },
+                sense(*to),
+                sense(*from),
+                if *to == Sense::Neutral && *from == Sense::Praise {
+                    ""
+                } else {
+                    "; the studio is to warn of a sense other than a praise line's take made neutral"
+                }
             ),
             Step::Waited { at, behind, until } => {
                 let window = match until {
@@ -125,6 +149,12 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     place(at),
                     if at == Place::Stage && e.kind.starts_with("remark_") {
                         " (O15: the evaluation is off in a stage)"
+                    } else if at == Place::Stage
+                        && (e.kind == "comment_hot" || e.kind == "comment_good")
+                    {
+                        " (O15: the hot and good comments are left out of a stage with the evaluation that takes them over)"
+                    } else if at == Place::Stage && e.kind == "comeback" {
+                        " (O12: not in a battle stage for now)"
                     } else {
                         ""
                     }
@@ -175,6 +205,9 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 ),
                 Reason::ResultsFull { most } => format!(
                     "Dropped at {t:.2}: {most} results lines of this landing were already said or waiting (O19 set to a cap; decided on 2026-12-15: none)."
+                ),
+                Reason::NoTime { by, voiced } => format!(
+                    "Dropped at {t:.2}: its voice ({voiced:.2} s) could no longer end by {by:.2}, where it must have ended (O7: the warning before a trouble spot ends before the spot)."
                 ),
                 Reason::EndLineCut { by } => format!(
                     "Dropped at {t:.2}: {} cut the play's end line, and this end line waiting behind it went with it (O17: cut).",

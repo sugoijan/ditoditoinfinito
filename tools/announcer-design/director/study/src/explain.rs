@@ -6,7 +6,8 @@
 
 use crate::sheets::cut_words;
 use ddi_voice_director::{
-    AbsoluteEnd, Action, AfterSkip, Class, EndFullCombo, EndLine, ResultsShape, Rules, Tag,
+    AbsoluteEnd, Action, AfterSkip, Class, EndFullCombo, EndLine, PackClass, PackSense,
+    ResultsShape, Rules, Tag,
 };
 use serde::Serialize;
 
@@ -32,6 +33,8 @@ pub fn kind_name(id: &str) -> String {
             "the evaluation's remarks".into()
         }
         "spot_clean" | "spot_clean_first" => "spot clean".into(),
+        "spot_ahead" => "the warning before a trouble spot".into(),
+        "comeback" => "the comeback".into(),
         "full_combo" => "the full combo line".into(),
         "end_lamp" => "the lamp's line at the play's end".into(),
         "end_silent" => "Absolute Dito's silent end".into(),
@@ -280,9 +283,9 @@ pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
         "In a stage, a battle line waits behind a combo milestone, as any event line behind a remark (O13).".into()
     });
     s.push(if rules.choices.evaluation_in_stage {
-        "The evaluation's remarks are said in a battle stage too (O15).".into()
+        "The evaluation's remarks, and the hot and good comments they take over, are said in a battle stage too (O15).".into()
     } else {
-        "The evaluation's remarks are not said in a battle stage (O15).".into()
+        "The evaluation's remarks are not said in a battle stage, nor the hot and good comments they take over under DDI (O15).".into()
     });
     s.push(if rules.choices.comment_cuts_intro {
         "On song select, starting a chart cuts the intro with its comment.".into()
@@ -290,9 +293,17 @@ pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
         "On song select, the comment waits behind the intro.".into()
     });
     s.push(format!(
-        "A pack {} make a line less urgent (O16), and {} mark a praise take as not praise, so it draws no retort (O3).",
-        if rules.choices.pack_may_lower_class { "may" } else { "may not" },
-        if rules.choices.pack_may_mark_neutral { "may" } else { "may not" }
+        "A pack {} (O16), and {} (O3).",
+        match rules.choices.pack_class {
+            PackClass::LowerOrRaise => "may make one of its lines less urgent or more urgent than its moment, which then cuts and waits as its new class, its window and cooldown its moment's",
+            PackClass::Lower => "may make one of its lines less urgent than its moment, never more",
+            PackClass::None => "may not change a line's class",
+        },
+        match rules.choices.pack_sense {
+            PackSense::Any => "may give a take or a whole line any sense, praise, bad news or neutral: a mistake under a take of praise draws the retort, under any other none",
+            PackSense::NeutralOnPraise => "may only mark a praise line's take as not praise, so it draws no retort",
+            PackSense::None => "may not change a take's sense",
+        }
     ));
     let prior: Vec<String> = rules
         .places
@@ -310,8 +321,84 @@ pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
         title: "Beyond the classes".into(),
         sentences: s,
     });
+    out.push(new_moments(rules));
+    out.push(decisions(rules));
     out.push(end_and_results(rules));
     out
+}
+
+/// The two moments the decisions of 2026-12-15 added: the warning before
+/// a trouble spot (O7) and the comeback (O12), from the rules.
+fn new_moments(rules: &Rules) -> Paragraph {
+    let c = &rules.comeback;
+    let mut s = Vec::new();
+    s.push("The warning before a trouble spot (O7, decided by the maintainer on 2026-12-15: supported, silent, later) is said only where its voice ends before the spot's first note: it may wait behind another line no later than the spot less its own voice, and is dropped past that. It has its own line and no fallback, so a pack without it is silent; none of the bundled packs has one. It needs the player's trouble spots, so it is built with them, or after.".to_string());
+    if c.enabled {
+        s.push(format!(
+            "The comeback (O12, decided by the maintainer on 2026-12-15, his own rule): once life has been below the gauge's danger line (20% on a life bar) for {} in all within the last {}, a near fail, it is raised when life is then held above {:.0}% for {}; falling to {:.0}% or under starts that count again, and the climb may take as long as it takes. An event line of praise; no danger line need have been said before it. One a near fail, at most {} a play.",
+            seconds(c.near_fail),
+            seconds(c.within),
+            c.above * 100.0,
+            seconds(c.hold),
+            c.above * 100.0,
+            c.per_play
+        ));
+        s.push(format!(
+            "Both counts run only while notes are coming: a gap of more than {} between two notes stops them for the whole gap, as before the first note and after the last (this round's definition, to tune). Never where the play cannot fail, on a gauge with no danger line or a gauge of lives, nor in a battle stage for now; no fallback, silent in a pack without its line. Its numbers are to be tuned by ear.",
+            seconds(c.break_after)
+        ));
+    } else {
+        s.push("There is no comeback.".to_string());
+    }
+    s.push("Spot clean, the evaluation's remarks and spot ahead stand beside it: the comeback reads the life gauge, they read accuracy and the player's trouble spots, and one chart may give both on the same stretch.".to_string());
+    Paragraph {
+        title: "The warning before a trouble spot, and the comeback".into(),
+        sentences: s,
+    }
+}
+
+/// The maintainer's decisions of 2026-12-15 on the draft's open choices
+/// O1 to O16, in sentences; those that are switches here said from the
+/// rules, a changed one marked.
+fn decisions(rules: &Rules) -> Paragraph {
+    let c = &rules.choices;
+    let d = Rules::default();
+    let mark = |same: bool| {
+        if same {
+            ""
+        } else {
+            " (changed here from his decision)"
+        }
+    };
+    let s = vec![
+        "O1: four classes, urgent, outcome, event and remark, the battle's numbers an order inside a class (\"A seems pretty good\"). O2: a pack of the StepMania family keeps working through the fallback chains in the game's code, no script shipped.".to_string(),
+        format!(
+            "O3: a pack may set any take's sense, the event's own the default; the studio is to warn wherever it is anything but a praise line's take made neutral, so that an author does not do it by accident{}.",
+            mark(c.pack_sense == d.choices.pack_sense)
+        ),
+        format!(
+            "O4: the retort cuts the praise{}. O5: a mistake up to 0.4 s after the praise's voiced end still draws it{}.",
+            mark(rules.retort.cuts == d.retort.cuts),
+            mark(rules.retort.window == d.retort.window)
+        ),
+        "O6: song select comments on a chart started only, never on resting on a song.".to_string(),
+        "O7: the warning before a trouble spot is supported, silent where a pack has no line, in no bundled pack, built with or after the trouble spots (above).".to_string(),
+        "O8: every kept play counts toward the trouble spots up to where it ended, a clear, a fail or a quit, its last passage included; a play is left out only as a poor outlier (its timing shifted, its errors far above the player's own on the chart, or far below the skill estimate), each by a named threshold, and the trace says which and why. O9: an error is any judgment worse than the player's own usual floor on that chart; a hold let go or a mine always counts.".to_string(),
+        "O10: the plain gap to the next letter now, the best play's next_hint later. O11: each play keeps an announcer log of its own, so a replay says what the play said (plan `announcer-revamp`, section 2.22). O12: the comeback (above).".to_string(),
+        format!(
+            "O13: in a stage an event line waits for a milestone; only an urgent line cuts{}. O14: under DDI the hot and good comments move to the evaluation at once, in its step, with no player setting. O15: the evaluation and those comments stay out of a battle stage, to be replaced later by comments on the fight{}.",
+            mark(c.battle_cuts_milestones == d.choices.battle_cuts_milestones),
+            mark(c.evaluation_in_stage == d.choices.evaluation_in_stage)
+        ),
+        format!(
+            "O16: a pack may lower or raise a line's class in its script, the studio warning wherever it differs from the event's own{}.",
+            mark(c.pack_class == d.choices.pack_class)
+        ),
+    ];
+    Paragraph {
+        title: "The open choices O1 to O16, decided by the maintainer on 2026-12-15".into(),
+        sentences: s,
+    }
 }
 
 /// The play's end into its results (round AV5: D1 to D4, decided
@@ -463,10 +550,10 @@ pub fn choices() -> Vec<Choice> {
     use serde_json::json;
     vec![
         Choice {
-            decided: None,
+            decided: Some("Decided by the maintainer on 2026-12-15: A."),
             id: "O4",
             question: "When the player makes a mistake while the announcer is praising them, does the retort cut the praise, or wait for it to end?",
-            a: "It cuts the praise at once, with the cut's short fade (recommended: its timing is the joke).",
+            a: "It cuts the praise at once, with the cut's short fade (its timing is the joke).",
             b: "It waits for the praise to finish, then follows.",
             path: &["retort", "cuts"],
             value: json!(false),
@@ -474,10 +561,10 @@ pub fn choices() -> Vec<Choice> {
             watch: "The 100 combo line: cut short under A, heard whole under B, the retort after it.",
         },
         Choice {
-            decided: None,
+            decided: Some("Decided by the maintainer on 2026-12-15: A."),
             id: "O5",
             question: "How long after a praise line has ended does a mistake still draw the retort?",
-            a: "Up to 0.4 s after its voice ends (recommended).",
+            a: "Up to 0.4 s after its voice ends.",
             b: "Only while its voice lasts (0 s after).",
             path: &["retort", "window"],
             value: json!(0.0),
@@ -485,10 +572,10 @@ pub fn choices() -> Vec<Choice> {
             watch: "A miss just after the milestone's voice ends: the retort under A, combo stopped under B.",
         },
         Choice {
-            decided: None,
+            decided: Some("Decided by the maintainer on 2026-12-15: A."),
             id: "O13",
             question: "In a battle stage, may a battle line cut a combo milestone being said?",
-            a: "No: it waits for the milestone to end, up to its window (recommended; as today).",
+            a: "No: it waits for the milestone to end, up to its window (as today): an event waits for a milestone, only an urgent line cuts.",
             b: "Yes: the battle line cuts the milestone.",
             path: &["choices", "battle_cuts_milestones"],
             value: json!(true),
@@ -496,10 +583,12 @@ pub fn choices() -> Vec<Choice> {
             watch: "Attack launched during the 100 combo line: dropped after waiting under A, said at once under B.",
         },
         Choice {
-            decided: None,
+            decided: Some(
+                "Decided by the maintainer on 2026-12-15: A, and later something better: comments on the fight.",
+            ),
             id: "O15",
-            question: "Are the hidden evaluation's remarks said in a battle stage?",
-            a: "No: a stage's own lines tell what matters there (recommended).",
+            question: "Are the hidden evaluation's remarks (and the hot and good comments they take over under DDI) said in a battle stage?",
+            a: "No: \"let's keep the hot/good comments out for now and later replace them with battle-ranking related comments\" (taking the lead, a close fight: to be designed).",
             b: "Yes, as in a play of one's own.",
             path: &["choices", "evaluation_in_stage"],
             value: json!(true),
@@ -518,15 +607,17 @@ pub fn choices() -> Vec<Choice> {
             watch: "The intro: cut under A, heard whole under B, the comment later.",
         },
         Choice {
-            decided: None,
+            decided: Some(
+                "Decided by the maintainer on 2026-12-15: the plan's B, any sense, shown here first.",
+            ),
             id: "O3",
-            question: "May a pack mark one of its praise takes as not praise, so that a mistake during it draws no retort (a sarcastic take)?",
-            a: "Yes, only that (recommended).",
-            b: "No: every take of a praise line is praise.",
-            path: &["choices", "pack_may_mark_neutral"],
-            value: json!(false),
-            show: "show-o3",
-            watch: "The 100 combo line is marked not praise in this scenario's pack: combo stopped under A, the retort under B.",
+            question: "May a pack set the sense of its takes and lines (praise, bad news, neutral), which decides whether a mistake under one draws the retort?",
+            a: "Any sense, the event's own the default; the studio is to warn wherever it is not a praise line's take made neutral, \"so that authors are less likely to do it accidentally\".",
+            b: "The draft's: only neutral, on a take of a praise line. (A third answer: no sense of the pack's at all.)",
+            path: &["choices", "pack_sense"],
+            value: json!("neutral_on_praise"),
+            show: "sense-against-event",
+            watch: "This scenario's pack makes its 100 combo take bad news: a miss during it draws no retort under the decision (combo stopped cuts it); under the draft's answer the mark is not taken and the retort cuts the praise. The neutral mark of show-o3 is taken under both.",
         },
         Choice {
             decided: Some("Decided by the maintainer on 2026-12-15: A."),
@@ -584,15 +675,17 @@ pub fn choices() -> Vec<Choice> {
             watch: "At 30: nothing said under A (a marker); cleared under B. Absolute Dito's line as it lands, either way.",
         },
         Choice {
-            decided: None,
+            decided: Some(
+                "Decided by the maintainer on 2026-12-15: the plan's C, lower or raise, shown here first.",
+            ),
             id: "O16",
-            question: "May a pack make one of its lines less urgent than its moment (a quiet combo stopped)?",
-            a: "Yes, only lower (recommended).",
-            b: "No: every line keeps its moment's class.",
-            path: &["choices", "pack_may_lower_class"],
-            value: json!(false),
-            show: "show-o16",
-            watch: "Combo stopped is made an event line by this scenario's pack: it waits behind the comment and is dropped under A, cuts it under B.",
+            question: "May a pack give one of its lines another class than its moment's, less urgent (a quiet combo stopped) or more?",
+            a: "Lower or raise, \"with the studio's warning\" wherever it differs from the event's own. A raised line cuts and waits as its new class; its window, cooldown, sense and order stay its moment's; never the opening class.",
+            b: "The draft's: only lower. (A third answer: no class of the pack's at all; show-o16 shows lowering, which both allow.)",
+            path: &["choices", "pack_class"],
+            value: json!("lower"),
+            show: "class-raised",
+            watch: "This scenario's pack makes life lost urgent: it cuts the plain comment under the decision; under the draft's answer it waits behind the comment, as an event line, and is said when the comment's voice ends.",
         },
     ]
 }

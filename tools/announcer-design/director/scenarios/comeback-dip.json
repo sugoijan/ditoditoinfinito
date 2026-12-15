@@ -1,0 +1,71 @@
+{
+  "id": "comeback-dip",
+  "title": "O12 decided: dips that are no near fail",
+  "place": "play",
+  "from": 0,
+  "to": 60,
+  "about": "O12 (decided, scripted): life falls below the danger line for 3 s, then climbs and holds above 50%: no near fail, no comeback. Later two dips of 2 s each, 17 s apart: 4 s below in all, but never within 15 s. Nothing is raised for the comeback.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "notes",
+      "at": 4.0,
+      "to": 58.0,
+      "every": 0.25
+    },
+    {
+      "what": "life",
+      "at": 4.0,
+      "life": 0.7
+    },
+    {
+      "what": "life",
+      "at": 14.0,
+      "life": 0.12
+    },
+    {
+      "what": "comment",
+      "at": 15.0,
+      "which": "danger"
+    },
+    {
+      "what": "life",
+      "at": 17.0,
+      "life": 0.55
+    },
+    {
+      "what": "life",
+      "at": 33.0,
+      "life": 0.15
+    },
+    {
+      "what": "life",
+      "at": 35.0,
+      "life": 0.6
+    },
+    {
+      "what": "life",
+      "at": 50.0,
+      "life": 0.15
+    },
+    {
+      "what": "life",
+      "at": 52.0,
+      "life": 0.6
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay comeback",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

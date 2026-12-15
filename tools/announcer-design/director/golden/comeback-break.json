@@ -1,0 +1,211 @@
+{
+  "assumed": [
+    "gameplay comeback"
+  ],
+  "moments": [
+    {
+      "at": 58.0,
+      "kind": "comeback",
+      "source": 6
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 27.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 42.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "gauge": {
+    "gauge": {
+      "can_fail": true,
+      "danger": 0.2
+    },
+    "life": [
+      [
+        4.0,
+        0.6
+      ],
+      [
+        27.0,
+        0.12
+      ],
+      [
+        42.0,
+        0.58
+      ]
+    ],
+    "near_fails": [
+      41.0
+    ],
+    "comebacks": [
+      58.0
+    ],
+    "running": [
+      [
+        4.0,
+        30.0
+      ],
+      [
+        40.0,
+        47.0
+      ],
+      [
+        55.0,
+        62.0
+      ]
+    ],
+    "above": 0.5
+  },
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 58.0,
+        "line": "gameplay comeback",
+        "take": 0,
+        "voiced_end": 59.0,
+        "sound_end": 59.6
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 58.0,
+        "kind": "comeback",
+        "moment": 0,
+        "source": 6,
+        "class": "event",
+        "sense": "praise",
+        "line": "gameplay comeback",
+        "until": 60.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 58.0,
+            "take": 0,
+            "voiced_end": 59.0,
+            "sound_end": 59.6,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 58.00 (take 1): its voice to 59.00, its sound to 59.60."
+        ],
+        "state": {
+          "at": 58.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 58.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "comeback",
+          "line": "gameplay comeback",
+          "class": "event",
+          "sense": "praise",
+          "start": 58.0,
+          "voiced_end": 59.0,
+          "sound_end": 59.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 59.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "comeback",
+          "line": "gameplay comeback",
+          "class": "event",
+          "sense": "praise",
+          "start": 58.0,
+          "voiced_end": 59.0,
+          "sound_end": 59.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 59.6,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

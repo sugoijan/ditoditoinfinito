@@ -182,7 +182,7 @@ pub fn situations() -> Vec<Situation> {
                 "Every 10 s of the gated clock while dancing, when the life gauge is full (100%). A gated clock counts the seconds of the play (from its start, before the first note, at most 0.25 s a frame) and is reset by every gated line said; so with 10 s or more before the first note, the first comment comes at the first note.",
             ),
             when_proposed: Some(
-                "Under DDI the hidden evaluation's remarks take over this line (O14, recommended at once): it becomes what Strong and On fire say where a pack lacks their own lines. Other rulesets keep today's rule in v0.",
+                "Under DDI the hidden evaluation's remarks take over this line at once, with no player setting, when the evaluation is built (O14, decided 2026-12-15): it becomes what Strong and On fire say where a pack lacks their own lines. Other rulesets keep today's rule in v0. Never in a battle stage (O15, decided: left out with the evaluation).",
             ),
             saw: "Nothing in particular just happened; their life gauge is full right now.",
             not_assume: &[
@@ -206,7 +206,7 @@ pub fn situations() -> Vec<Situation> {
                 "Every 10 s of the gated clock while dancing, when the life gauge is below full and not in danger (DDI's danger is life under 20%).",
             ),
             when_proposed: Some(
-                "Under DDI it becomes what the evaluation's Even says where a pack lacks its own line (O14).",
+                "Under DDI it becomes what the evaluation's Even says where a pack lacks its own line, at once when the evaluation is built (O14, decided 2026-12-15). Never in a battle stage (O15, decided).",
             ),
             saw: "Nothing in particular; their gauge is somewhere between danger and full.",
             not_assume: &[
@@ -455,7 +455,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_rough",
             lines: &["gameplay remark rough"],
             when_proposed: Some(
-                "When the hidden evaluation enters Rough: the play's accuracy trend over the last bars has been below what is expected for two bars by at least 3 points (no expectation known: under 60%). States change only after two bars the other way. Open: O14 (whether DDI's hot and good move to the evaluation at once), O15 (none in a stage), and every number here.",
+                "When the hidden evaluation enters Rough: the play's accuracy trend over the last bars has been below what is expected for two bars by at least 3 points (no expectation known: under 60%). States change only after two bars the other way. Decided 2026-12-15: DDI's hot and good move to the evaluation at once (O14), none in a stage (O15). Every number here is open.",
             ),
             saw: "For a little while they have been playing below their usual for this chart, or plainly inaccurately. Nothing on the screen says so.",
             not_assume: &[
@@ -474,7 +474,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_even",
             lines: &["gameplay remark even"],
             when_proposed: Some(
-                "When the hidden evaluation returns to Even (about as expected), or every 20 s of no change (today's heartbeat made slower). Open: O14, and every number.",
+                "When the hidden evaluation returns to Even (about as expected), or every 20 s of no change (today's heartbeat made slower). O14 decided 2026-12-15 (at once, under DDI); every number open.",
             ),
             saw: "They are playing about as they usually do on this chart.",
             not_assume: &[
@@ -491,7 +491,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_strong",
             lines: &["gameplay remark strong"],
             when_proposed: Some(
-                "When the hidden evaluation enters Strong: the trend above what is expected for two bars by at least 2 points. Open: O14, O15, and every number.",
+                "When the hidden evaluation enters Strong: the trend above what is expected for two bars by at least 2 points. O14 and O15 decided 2026-12-15 (at once under DDI; none in a stage); every number open.",
             ),
             saw: "For a little while they have been playing better than usual on this chart.",
             not_assume: &[
@@ -509,7 +509,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_on_fire",
             lines: &["gameplay remark on fire"],
             when_proposed: Some(
-                "When the hidden evaluation enters On fire: the trend above what is expected by at least 5 points for two bars, or 98% and up whatever is expected. Open: O14, O15, and every number.",
+                "When the hidden evaluation enters On fire: the trend above what is expected by at least 5 points for two bars, or 98% and up whatever is expected. O14 and O15 decided 2026-12-15 (at once under DDI; none in a stage); every number open.",
             ),
             saw: "They are playing far above their usual, or almost perfectly.",
             not_assume: &[
@@ -527,7 +527,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_clean",
             lines: &["gameplay spot clean"],
             when_proposed: Some(
-                "At the end of a trouble spot of this chart with no error inside it (a miss, a W5, a hold let go, a mine). A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart. Nothing is said before a spot (O7) nor for a spot failed. Open: O7, O8 (a quit's plays counted), O9 (W4s not errors), and every number here.",
+                "At the end of a trouble spot of this chart with no error inside it. An error is relative to the player (O9, decided 2026-12-15): any judgment worse than their usual floor on this chart (the worst judgment still within about 90% of its notes over recent comparable plays), and a hold let go or a mine stepped on always; clean is relative the same way. A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. Every kept play counts up to where it ended, a clear, a fail or a quit, its last passage included; a play is left out only as a poor outlier (O8, decided). A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart. Before a spot, the warning (O7, decided: supported, silent where a pack has no line); for a spot failed, nothing. Every number here is open.",
             ),
             saw: "They have just played cleanly through a part of this chart where they usually make mistakes. The screen does not mark the part.",
             not_assume: &[
@@ -557,12 +557,50 @@ pub fn situations() -> Vec<Situation> {
             ..BLANK
         },
         Situation {
+            id: "spot_ahead",
+            title: "A trouble spot ahead (decided: supported, silent, later)",
+            kind: "spot_ahead",
+            lines: &["gameplay spot ahead"],
+            when_proposed: Some(
+                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), raised a little ahead of it, and said only where its voice ends before the spot's first note: it waits behind another line no later than the spot less its own voice, else it is not said. Its own line, no fallback: silent where a pack has none, and none of the bundled packs has one. Built with or after the trouble spots; never raised where a play has none (a battle stage, a playtest). How far ahead it is raised, and its class (event) and sense (neutral), are the draft's proposal (plan section 2.14).",
+            ),
+            saw: "Nothing yet: they are a few seconds from a part of this chart where they usually make mistakes. The screen does not mark it.",
+            not_assume: &[
+                "Which part it is, or how long: never name it.",
+                "That they will fail it, or that they know it is coming.",
+                "That they have time to react: it may end just before the spot's first note.",
+            ],
+            before: Some("Often nothing: it is raised in the play's flow, not after a line."),
+            show: "spot-ahead",
+            decided: true,
+            ..BLANK
+        },
+        Situation {
+            id: "comeback",
+            title: "The comeback (decided)",
+            kind: "comeback",
+            lines: &["gameplay comeback"],
+            when_proposed: Some(
+                "The maintainer's rule (O12, decided 2026-12-15), read from the life gauge: after a near fail, life below the gauge's danger line (20%) for 4 s in all within the last 15 s, life held above 50% for 8 s; a fall to 50% or under starts that count again, and the climb may take as long as it takes. Both counts run only while notes are coming: a gap of more than 2 s between two notes stops them. One a near fail, at most two a play. Not where the play cannot fail, on a gauge with no danger line or a gauge of lives, nor in a battle stage for now. No danger line need have been said before it. 4, 15 and 8 s are to be tuned by ear, the 2 s gap too.",
+            ),
+            saw: "They nearly failed: their gauge sat near empty for a while. Then they found their pace again, and the gauge has stayed above half for the last several seconds.",
+            not_assume: &[
+                "That they will clear the chart: the gauge may fall again.",
+                "That a danger line was said before it (it may have been dropped, or the pack has none).",
+                "That the recovery just happened: it held for 8 s, so the climb was a while ago.",
+                "Accuracy: the gauge can climb with middling judgments.",
+            ],
+            show: "comeback",
+            decided: true,
+            ..BLANK
+        },
+        Situation {
             id: "retort",
             title: "The retort (proposed)",
             kind: "retort",
             lines: &["gameplay retort"],
             when_proposed: Some(
-                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5). Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4: recommended), with the cut's fade.",
+                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5, decided 2026-12-15). Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4, decided 2026-12-15), with the cut's fade.",
             ),
             saw: "They made a mistake just as the announcer was praising them; that praise line has just been cut short, maybe mid-word.",
             not_assume: &[
@@ -1051,7 +1089,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_chasing",
             lines: &["select music comment chasing"],
             when_proposed: Some(
-                "When a chart is started (first in the proposed order): at least three comparable plays in the last 30 days, the best not improved in the last three, and the next letter close (within 3 points of percent) or the chart a fair stretch or a stretch. Open: O6 (start only), O10, and every number.",
+                "When a chart is started (first in the proposed order): at least three comparable plays in the last 30 days, the best not improved in the last three, and the next letter close (within 3 points of percent) or the chart a fair stretch or a stretch. Decided 2026-12-15: on a start only (O6); the plain gap to the next letter's floor now, the best play's next_hint later (O10). Every number is open.",
             ),
             saw: "They chose a chart they have been trying to do better on lately.",
             not_assume: &[
@@ -1675,6 +1713,7 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
                 "; behind {} it waits for that line's voice to end, {}",
                 classes_words(&waits),
                 match kind.worth {
+                    _ if kind.has(Tag::Ahead) => "so long as its own voice can still end before the spot's first note, then it is dropped".to_string(),
                     Some(w) => format!(
                         "up to {} after it is raised, then it is dropped",
                         seconds(w)

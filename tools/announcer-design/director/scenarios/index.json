@@ -273,5 +273,40 @@
     "id": "end-long-cut",
     "title": "O17 decided: a long end line, more than 3 s left as the grade lands",
     "draft": false
+  },
+  {
+    "id": "comeback",
+    "title": "O12 decided: a comeback, the gauge bouncing around the danger line, then held",
+    "draft": true
+  },
+  {
+    "id": "comeback-dip",
+    "title": "O12 decided: dips that are no near fail",
+    "draft": true
+  },
+  {
+    "id": "comeback-break",
+    "title": "O12 decided: a break in the notes stops the comeback's counts",
+    "draft": true
+  },
+  {
+    "id": "spot-ahead",
+    "title": "O7 decided: a trouble spot ahead, then played clean; another raised too late",
+    "draft": true
+  },
+  {
+    "id": "class-raised",
+    "title": "O16 decided: a pack raises life lost to urgent",
+    "draft": true
+  },
+  {
+    "id": "class-lowered-urgent",
+    "title": "O16 decided: a pack lowers last life to a remark",
+    "draft": true
+  },
+  {
+    "id": "sense-against-event",
+    "title": "O3 decided: a pack makes a praise take bad news",
+    "draft": true
   }
 ]

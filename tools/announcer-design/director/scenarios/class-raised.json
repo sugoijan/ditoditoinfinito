@@ -1,0 +1,31 @@
+{
+  "id": "class-raised",
+  "title": "O16 decided: a pack raises life lost to urgent",
+  "place": "play",
+  "from": 15,
+  "to": 26,
+  "about": "O16 (decided 2026-12-15: lower or raise, with the studio's warning): this scenario's pack makes life lost an urgent line. A life is lost just after the plain comment starts: as urgent it cuts the comment at once; under the draft's answer (only lower) it waits for the comment's voice, as an event line.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "comment",
+      "at": 20.0,
+      "which": "good"
+    },
+    {
+      "what": "life_lost",
+      "at": 20.3,
+      "left": 3
+    }
+  ],
+  "assumes": [],
+  "marks": [
+    {
+      "line": "gameplay life lost",
+      "class": "urgent"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "place": "play",
   "from": 15,
   "to": 26,
-  "about": "O5 (open): a miss about 0.2 s after the 100 combo line's voice ends. Within the retort's window (0.4 s, recommended) it draws the retort; with no window, combo stopped.",
+  "about": "O5 (decided 2026-12-15: 0.4 s): a miss about 0.2 s after the 100 combo line's voice ends. Within the retort's window (0.4 s) it draws the retort; with no window, combo stopped.",
   "happenings": [
     {
       "what": "first_note",

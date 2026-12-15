@@ -1,0 +1,361 @@
+{
+  "assumed": [
+    "gameplay retort"
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "milestone",
+      "line": "gameplay 100 combo",
+      "source": 1
+    },
+    {
+      "at": 20.5,
+      "kind": "combo_broken",
+      "subject": 2,
+      "source": 2
+    },
+    {
+      "at": 20.5,
+      "kind": "mistake",
+      "subject": 2,
+      "source": 2
+    }
+  ],
+  "phases": [
+    {
+      "at": 15.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay 100 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 100 combo/a-hundred-in-a-row.mp3",
+        "voiced_end": 21.38,
+        "sound_end": 22.064
+      },
+      {
+        "do": "fade",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.5,
+        "seconds": 0.06,
+        "shape": "linear"
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 1,
+        "at": 20.5,
+        "line": "gameplay combo stopped",
+        "take": 0,
+        "file": "Clank/en/gameplay combo stopped/combo-broken.mp3",
+        "voiced_end": 21.63,
+        "sound_end": 22.302
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "milestone",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay 100 combo",
+        "until": 21.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "sense_set",
+            "from": "praise",
+            "to": "bad_news",
+            "take": true
+          },
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.38,
+            "sound_end": 22.064,
+            "sound": 0
+          },
+          {
+            "step": "cut",
+            "at": 20.5,
+            "by": 1,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 20.5
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "The pack gives this take the sense bad news instead of praise (O3, decided 2026-12-15: any sense; the studio is to warn of a sense other than a praise line's take made neutral).",
+          "Said at 20.00 (take 1): its voice to 21.38, its sound to 22.06.",
+          "Cut at 20.50 by #1 combo_broken: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 20.500, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 20.5,
+        "kind": "combo_broken",
+        "moment": 1,
+        "source": 2,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": "gameplay combo stopped",
+        "until": 21.1,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.5,
+            "take": 0,
+            "voiced_end": 21.63,
+            "sound_end": 22.302,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.50 (take 1): its voice to 21.63, its sound to 22.30."
+        ],
+        "state": {
+          "at": 20.5,
+          "speaking": {
+            "entry": 0,
+            "kind": "milestone",
+            "line": "gameplay 100 combo",
+            "class": "remark",
+            "sense": "bad_news",
+            "start": 20.0,
+            "voiced_end": 21.38,
+            "sound_end": 22.064
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 20.5,
+        "kind": "mistake",
+        "moment": 2,
+        "source": 2,
+        "class": "event",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 20.5
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "Noted at 20.50, never said itself: a mistake's marker, which may draw the retort."
+        ],
+        "state": {
+          "at": 20.5,
+          "speaking": {
+            "entry": 1,
+            "kind": "combo_broken",
+            "line": "gameplay combo stopped",
+            "class": "urgent",
+            "sense": "bad_news",
+            "start": 20.5,
+            "voiced_end": 21.63,
+            "sound_end": 22.302
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            {
+              "family": "combo_broken",
+              "until": 22.5
+            }
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 0,
+              "line": "gameplay 100 combo",
+              "from": 20.5,
+              "until": 20.56
+            }
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 100 combo",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 20.0,
+          "voiced_end": 21.38,
+          "sound_end": 22.064
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.5,
+        "speaking": {
+          "entry": 1,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 20.5,
+          "voiced_end": 21.63,
+          "sound_end": 22.302
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 22.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          {
+            "entry": 0,
+            "line": "gameplay 100 combo",
+            "from": 20.5,
+            "until": 20.56
+          }
+        ]
+      },
+      {
+        "at": 21.63,
+        "speaking": {
+          "entry": 1,
+          "kind": "combo_broken",
+          "line": "gameplay combo stopped",
+          "class": "urgent",
+          "sense": "bad_news",
+          "start": 20.5,
+          "voiced_end": 21.63,
+          "sound_end": 22.302
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 22.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 22.302,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "combo_broken",
+            "until": 22.5
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

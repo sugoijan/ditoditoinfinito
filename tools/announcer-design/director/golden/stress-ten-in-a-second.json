@@ -664,23 +664,21 @@
         "source": 8,
         "class": "remark",
         "sense": "neutral",
-        "line": "gameplay comment good",
-        "until": 62.5,
+        "line": null,
+        "until": null,
         "subject": null,
         "steps": [
           {
             "step": "dropped",
             "at": 60.5,
             "reason": {
-              "why": "outranked",
-              "by": 3,
-              "class": "urgent"
+              "why": "not_here"
             }
           }
         ],
         "fate": "dropped",
         "words": [
-          "Dropped at 60.50: the table drops a new Remark while a Urgent line speaks (#3 attack_incoming)."
+          "Dropped at 60.50: not told in a battle stage (O15: the hot and good comments are left out of a stage with the evaluation that takes them over)."
         ],
         "state": {
           "at": 60.5,

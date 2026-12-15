@@ -317,7 +317,7 @@ pub fn make(input: &PackInput) -> Made {
                     file: Some(f.clone()),
                     length,
                     voiced,
-                    neutral: false,
+                    sense: None,
                 }
             })
             .collect();
@@ -325,6 +325,7 @@ pub fn make(input: &PackInput) -> Made {
             id: id.clone(),
             takes,
             class: None,
+            sense: None,
         });
     }
     Made {

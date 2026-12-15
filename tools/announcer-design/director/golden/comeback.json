@@ -1,0 +1,392 @@
+{
+  "assumed": [
+    "gameplay comeback"
+  ],
+  "moments": [
+    {
+      "at": 16.0,
+      "kind": "danger",
+      "source": 5
+    },
+    {
+      "at": 39.0,
+      "kind": "comeback",
+      "source": 12
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 14.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 15.5,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 17.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 18.5,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 20.0,
+      "region": "play",
+      "phase": "danger"
+    },
+    {
+      "at": 22.0,
+      "region": "play",
+      "phase": "playing"
+    }
+  ],
+  "gauge": {
+    "gauge": {
+      "can_fail": true,
+      "danger": 0.2
+    },
+    "life": [
+      [
+        4.0,
+        0.7
+      ],
+      [
+        14.0,
+        0.15
+      ],
+      [
+        15.5,
+        0.3
+      ],
+      [
+        17.0,
+        0.12
+      ],
+      [
+        18.5,
+        0.25
+      ],
+      [
+        20.0,
+        0.18
+      ],
+      [
+        22.0,
+        0.4
+      ],
+      [
+        24.0,
+        0.56
+      ],
+      [
+        29.0,
+        0.48
+      ],
+      [
+        31.0,
+        0.62
+      ]
+    ],
+    "near_fails": [
+      21.0
+    ],
+    "comebacks": [
+      39.0
+    ],
+    "running": [
+      [
+        4.0,
+        46.0
+      ]
+    ],
+    "above": 0.5
+  },
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 16.0,
+        "line": "gameplay comment danger",
+        "take": 0,
+        "file": "Clank/en/gameplay comment danger/careful-now.mp3",
+        "voiced_end": 16.96,
+        "sound_end": 17.646
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 39.0,
+        "line": "gameplay comeback",
+        "take": 0,
+        "voiced_end": 40.0,
+        "sound_end": 40.6
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 16.0,
+        "kind": "danger",
+        "moment": 0,
+        "source": 5,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay comment danger",
+        "until": 18.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 16.0,
+            "take": 0,
+            "voiced_end": 16.96,
+            "sound_end": 17.646,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 16.00 (take 1): its voice to 16.96, its sound to 17.65."
+        ],
+        "state": {
+          "at": 16.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 39.0,
+        "kind": "comeback",
+        "moment": 1,
+        "source": 12,
+        "class": "event",
+        "sense": "praise",
+        "line": "gameplay comeback",
+        "until": 41.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 39.0,
+            "take": 0,
+            "voiced_end": 40.0,
+            "sound_end": 40.6,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 39.00 (take 1): its voice to 40.00, its sound to 40.60."
+        ],
+        "state": {
+          "at": 39.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 16.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "danger",
+          "line": "gameplay comment danger",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 16.0,
+          "voiced_end": 16.96,
+          "sound_end": 17.646
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 26.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 16.96,
+        "speaking": {
+          "entry": 0,
+          "kind": "danger",
+          "line": "gameplay comment danger",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 16.0,
+          "voiced_end": 16.96,
+          "sound_end": 17.646
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 26.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 17.646,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          {
+            "family": "remarks",
+            "until": 26.0
+          }
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 39.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "comeback",
+          "line": "gameplay comeback",
+          "class": "event",
+          "sense": "praise",
+          "start": 39.0,
+          "voiced_end": 40.0,
+          "sound_end": 40.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 40.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "comeback",
+          "line": "gameplay comeback",
+          "class": "event",
+          "sense": "praise",
+          "start": 39.0,
+          "voiced_end": 40.0,
+          "sound_end": 40.6
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 40.6,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

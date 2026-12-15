@@ -260,6 +260,18 @@ fn play_branches(evaluated: bool) -> Vec<Branch> {
         ),
         branch(
             DANCING,
+            "spot_ahead",
+            "a trouble spot of this chart comes up: said only where its voice ends before the spot (O7, decided: supported, silent where a pack has no line)",
+            true,
+        ),
+        branch(
+            &["playing"],
+            "comeback",
+            "after a near fail (4 s below the danger line within 15 s), life held above 50% for 8 s, notes coming (O12, decided)",
+            true,
+        ),
+        branch(
+            DANCING,
             "retort",
             "raised by the director: a mistake inside praise being said",
             true,

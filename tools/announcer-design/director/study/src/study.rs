@@ -6,7 +6,8 @@
 
 use crate::reveal::{How, Shown, Skip};
 use ddi_voice_director::{
-    AbsoluteEnd, Class, EndFullCombo, Moment, Pack, PackLine, Place, ResultsShape, Rules,
+    AbsoluteEnd, Class, EndFullCombo, Gauge, Moment, Pack, PackLine, Place, ResultsShape, Rules,
+    Sense,
 };
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +39,10 @@ pub struct Scenario {
     /// a value each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sets: Vec<Set>,
+    /// The play's gauge, for the comeback (O12): a life bar that can fail,
+    /// its danger line at 20%, where missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gauge: Option<Gauge>,
 }
 
 /// A rule a scenario sets for itself.
@@ -75,9 +80,13 @@ pub struct Mark {
     /// The class the pack gives it (O16).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<Class>,
-    /// Its takes marked as not praise (O3).
+    /// Its takes marked as not praise (O3): the sense neutral on each.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub neutral: bool,
+    /// The sense the pack gives each of its takes (O3, decided
+    /// 2026-12-15: any sense).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sense: Option<Sense>,
     /// Its own takes, in the pack's place (a StepMania pack's long
     /// `gameplay cleared`, to show O17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -164,6 +173,17 @@ pub enum Happening {
         #[serde(default)]
         first: bool,
     },
+    /// The warning before a trouble spot (O7), raised at `at`, the spot's
+    /// first note at `spot`: said only where its voice ends by then.
+    SpotAhead { at: f64, spot: f64 },
+    /// The life gauge from `at` on (0 to 1), for the comeback (O12); its
+    /// falls below the gauge's danger line and climbs back are the play's
+    /// danger phase too.
+    Life { at: f64, life: f64 },
+    /// Notes from `at` to `to`, one every `every` seconds: the comeback's
+    /// counts run only while notes are coming (a gap longer than the
+    /// rules' `break_after` between them stops them).
+    Notes { at: f64, to: f64, every: f64 },
     /// The play's opening (ready, here_we_go, restart).
     Opening { at: f64, which: String },
     /// The play ended (failed, cleared, full_combo), with the line where
@@ -389,6 +409,9 @@ impl Happening {
             | Happening::Comment { at, .. }
             | Happening::Evaluation { at, .. }
             | Happening::SpotClean { at, .. }
+            | Happening::SpotAhead { at, .. }
+            | Happening::Life { at, .. }
+            | Happening::Notes { at, .. }
             | Happening::Opening { at, .. }
             | Happening::PlayEnd { at, .. }
             | Happening::Battle { at, .. }
@@ -481,7 +504,13 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
             Happening::FirstNote { .. }
             | Happening::Danger { .. }
             | Happening::Safe { .. }
+            | Happening::Life { .. }
+            | Happening::Notes { .. }
             | Happening::Landed { .. } => {}
+            Happening::SpotAhead { at, spot } => out.push(Moment {
+                until: Some(*spot),
+                ..moment(*at, "spot_ahead", i)
+            }),
             Happening::Quit { at } => out.push(moment(*at, "stop", i)),
             Happening::Restart { at } => {
                 out.push(moment(*at, "stop", i));
@@ -605,7 +634,65 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
             }
         }
     }
+    // O12: the comebacks the scenario's life gauge comes to, each from
+    // the life happening that began its recovery's last count.
+    if let Some(g) = gauge(s, rules) {
+        for &at in &g.found.comebacks {
+            let source = s
+                .happenings
+                .iter()
+                .enumerate()
+                .filter(|(_, h)| matches!(h, Happening::Life { .. }) && h.at() <= at)
+                .map(|(i, _)| i)
+                .next_back()
+                .unwrap_or(0);
+            out.push(moment(at, "comeback", source));
+        }
+    }
     out
+}
+
+/// What a scenario's life gauge comes to (O12), for the page to draw:
+/// none where it has no life happening.
+#[derive(Clone, Debug, Serialize)]
+pub struct GaugeView {
+    pub gauge: Gauge,
+    /// The life from each time on.
+    pub life: Vec<(f64, f64)>,
+    /// What the rule found: the near fails, the comebacks, and the spans
+    /// in which notes are coming.
+    #[serde(flatten)]
+    pub found: ddi_voice_director::Comebacks,
+    /// The recovery's line (the rules' `comeback.above`).
+    pub above: f64,
+}
+
+/// The scenario's gauge read by the comeback's rule, where it has life.
+pub fn gauge(s: &Scenario, rules: &Rules) -> Option<GaugeView> {
+    let mut life: Vec<(f64, f64)> = Vec::new();
+    let mut notes = Vec::new();
+    for h in &s.happenings {
+        match h {
+            Happening::Life { at, life: l } => life.push((*at, *l)),
+            Happening::Notes { at, to, every } if *every > 0.0 => {
+                let n = ((to - at) / every + 1e-9).floor().max(0.0) as usize;
+                notes.extend((0..=n.min(100_000)).map(|k| at + k as f64 * every));
+            }
+            _ => {}
+        }
+    }
+    if life.is_empty() {
+        return None;
+    }
+    life.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let gauge = s.gauge.clone().unwrap_or_default();
+    let found = ddi_voice_director::comebacks(&rules.comeback, &gauge, &life, &notes);
+    Some(GaugeView {
+        gauge,
+        life,
+        found,
+        above: rules.comeback.above,
+    })
 }
 
 /// `pack` with the lines `s` assumes added where it lacks them, and their
@@ -628,7 +715,12 @@ pub fn with_assumed(s: &Scenario, pack: &Pack) -> (Pack, Vec<String>) {
                 l.takes = takes.clone();
             }
             if m.neutral {
-                l.takes.iter_mut().for_each(|t| t.neutral = true);
+                l.takes
+                    .iter_mut()
+                    .for_each(|t| t.sense = Some(Sense::Neutral));
+            }
+            if m.sense.is_some() {
+                l.takes.iter_mut().for_each(|t| t.sense = m.sense);
             }
         }
     }
@@ -675,6 +767,12 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
         _ => play(s.from, "before"),
     };
     let mut out = vec![first];
+    // Life falling below the gauge's danger line is the danger phase.
+    let danger = s
+        .gauge
+        .as_ref()
+        .map_or(Some(0.2), |g| g.danger)
+        .unwrap_or(f64::NEG_INFINITY);
     let mut order: Vec<&Happening> = s.happenings.iter().collect();
     order.sort_by(|a, b| a.at().total_cmp(&b.at()));
     for h in order {
@@ -683,6 +781,9 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
             Happening::FirstNote { .. } => Some(play(at, "playing")),
             Happening::Danger { .. } => Some(play(at, "danger")),
             Happening::Safe { .. } => Some(play(at, "playing")),
+            Happening::Life { life, .. } => {
+                Some(play(at, if *life < danger { "danger" } else { "playing" }))
+            }
             Happening::LifeLost { left: 1, .. } => Some(play(at, "last_life")),
             Happening::Quit { .. } => Some(play(at, "quit")),
             Happening::Restart { .. } => Some(play(at, "before")),
