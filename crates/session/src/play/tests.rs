@@ -33,6 +33,10 @@ struct FakeAudio {
     music_stopped: u32,
     /// `set_volume` calls: the sound, its gain, over how long.
     volumes: Vec<(SoundId, f32, f64)>,
+    /// Every call that plays, stops or moves a sound, in order, each with
+    /// the host second it came at and all it was given (the proof that
+    /// what is heard stays the same, `stage::heard`).
+    calls: Vec<String>,
 }
 
 const EPOCH: f64 = 7.5;
@@ -50,7 +54,14 @@ impl FakeAudio {
             voiced: Vec::new(),
             music_stopped: 0,
             volumes: Vec::new(),
+            calls: Vec::new(),
         }
+    }
+
+    /// A call kept in [`FakeAudio::calls`], at the host second now.
+    fn call(&mut self, what: String) {
+        let host = *self.clock.borrow();
+        self.calls.push(format!("{host:?} {what}"));
     }
 }
 
@@ -70,29 +81,44 @@ impl AudioBackend for FakeAudio {
     fn play(&mut self, b: &f64, at: f64, offset: f64, volume: f32) -> Result<SoundId, String> {
         self.played.push((at, offset, volume));
         self.sounds.push((*b, self.now().context_time));
-        Ok(self.played.len() as SoundId)
+        let id = self.played.len() as SoundId;
+        self.call(format!(
+            "play {b:?} at {at:?} offset {offset:?} volume {volume:?} -> {id}"
+        ));
+        Ok(id)
     }
     fn duration(&self, b: &f64) -> f64 {
         *b
     }
     fn play_voice(&mut self, b: &f64, at: f64, volume: f32) -> Result<SoundId, String> {
         self.voiced.push((*b, at, volume));
-        Ok(1)
+        // The voice's sounds numbered apart from the music's.
+        let id = 1000 + self.voiced.len() as SoundId;
+        self.call(format!(
+            "play_voice {b:?} at {at:?} volume {volume:?} -> {id}"
+        ));
+        Ok(id)
     }
     fn sample_rate(&self) -> f64 {
         48_000.0
     }
     fn master_ramp(&mut self, from: Option<f32>, to: f32, at: Option<f64>, seconds: f64) {
         self.ramps.push((from, to, at, seconds));
+        self.call(format!(
+            "master_ramp {from:?} to {to:?} at {at:?} over {seconds:?}"
+        ));
     }
     fn set_volume(&mut self, id: SoundId, volume: f32, seconds: f64) {
         self.volumes.push((id, volume, seconds));
+        self.call(format!("set_volume {id} to {volume:?} over {seconds:?}"));
     }
     fn stop_all(&mut self) {
         self.stopped += 1;
+        self.call("stop_all".into());
     }
     fn stop_music(&mut self) {
         self.music_stopped += 1;
+        self.call("stop_music".into());
     }
     fn running(&self) -> bool {
         self.running
