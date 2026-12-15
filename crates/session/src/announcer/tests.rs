@@ -40,7 +40,8 @@ impl AudioBackend for Fake {
     }
     fn play_voice(&mut self, b: &f64, at: f64, volume: f32) -> Result<SoundId, String> {
         self.voiced.push((*b, at, volume));
-        Ok(1)
+        // Each sound its own handle, from 1.
+        Ok(self.voiced.len() as SoundId)
     }
 }
 
@@ -70,7 +71,7 @@ fn announcer(lines: &[(Line, f64)], first_note: f64, prior: Option<Prior>) -> An
 
 /// The folders spoken, in order.
 fn spoken(a: &Announcer<f64>) -> Vec<String> {
-    a.report.spoken.iter().map(|(f, _)| f.clone()).collect()
+    a.trace.spoken().iter().map(|(f, _)| f.clone()).collect()
 }
 
 /// The play at song second `t` (the audio clock with it), `dt` after the
@@ -275,7 +276,7 @@ fn ready_and_here_we_go_fit_the_lead_in_or_give_way() {
     let mut a = announcer(&lines, 5.0, None);
     a.tick(&mut audio, &at(-0.8, 0.0));
     assert_eq!(spoken(&a), ["gameplay ready", "gameplay here we go normal"]);
-    let go = a.report.spoken[1].1;
+    let go = a.trace.spoken()[1].1;
     assert!((go + 1.5 - (105.0 - GO_BEFORE)).abs() < 1e-9, "{go}");
     assert_eq!(audio.voiced[0].2, 0.5);
     // Room for here we go alone.
@@ -314,7 +315,7 @@ fn comments_come_every_ten_seconds_by_the_life() {
     // before the first note; then one each ten seconds.
     run(&mut a, &mut audio, 0.0, 12.5, |_| {});
     assert_eq!(spoken(&a), ["gameplay comment good"]);
-    let first = a.report.spoken[0].1;
+    let first = a.trace.spoken()[0].1;
     assert!((first - TIMING.at(10.0)).abs() < 0.05, "{first}");
     run(&mut a, &mut audio, 12.5, 22.5, |m| m.life = 1.0);
     run(&mut a, &mut audio, 22.5, 32.5, |m| {
@@ -358,12 +359,12 @@ fn a_comment_not_decoded_when_due_is_said_once_it_is() {
     // Due from ten seconds, its sound not there yet: missing.
     run(&mut a, &mut audio, 0.0, 11.0, |m| m.life = 0.5);
     assert!(spoken(&a).is_empty());
-    assert_eq!(a.report.missing, ["gameplay comment good"]);
+    assert_eq!(a.trace.missing(), ["gameplay comment good"]);
     // Decoded: said at the next frame.
     v.borrow_mut().add(Line::CommentGood, 1.0);
     run(&mut a, &mut audio, 11.0, 11.05, |m| m.life = 0.5);
     assert_eq!(spoken(&a), ["gameplay comment good"]);
-    let said = a.report.spoken[0].1;
+    let said = a.trace.spoken()[0].1;
     assert!((said - TIMING.at(11.0)).abs() < 0.05, "{said}");
 }
 
@@ -385,7 +386,7 @@ fn combos_speak_behind_the_shared_gate() {
     // Broken from above 50: combo stopped, the gate open again.
     run(&mut a, &mut audio, 6.0, 6.1, |m| m.combo = 0);
     assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
-    assert_eq!(a.report.dropped, 1);
+    assert_eq!(a.trace.dropped(), 1);
     // A comment ten seconds after the last gated line, not before.
     run(&mut a, &mut audio, 6.1, 15.5, |m| m.combo = 0);
     assert_eq!(spoken(&a).len(), 2);
@@ -433,10 +434,10 @@ fn a_pack_counting_its_own_way_speaks_its_counts() {
             "gameplay combo overflow"
         ]
     );
-    let said = a.report.spoken[0].1;
+    let said = a.trace.spoken()[0].1;
     assert!((said - TIMING.at(12.6)).abs() < 0.05, "{said}");
     // Hundreds it has no line for are only reported.
-    assert!(a.report.absent.contains(&"gameplay 100 combo".to_string()));
+    assert!(a.trace.absent().contains(&"gameplay 100 combo".to_string()));
     // Two counts in one frame: the higher.
     let mut a = announcer(&lines, 0.0, None);
     run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = 60);
@@ -489,7 +490,7 @@ fn a_full_combo_is_said_as_the_last_note_is_judged_then_cleared() {
     let mut a = announcer(&lines, 0.0, None);
     end(&mut a, &mut audio, FullCombo::MarvelousFC);
     assert_eq!(spoken(&a), ["gameplay full combo w1", "gameplay cleared"]);
-    let (fc, cleared) = (a.report.spoken[0].1, a.report.spoken[1].1);
+    let (fc, cleared) = (a.trace.spoken()[0].1, a.trace.spoken()[1].1);
     assert!((cleared - fc - 0.7).abs() < 1e-9);
     // A kind the pack lacks: the plain line; a plain full combo too.
     for kind in [FullCombo::PerfectFC, FullCombo::FC] {
@@ -540,7 +541,7 @@ fn a_battery_gauges_lives_lost_are_said_the_last_whatever_the_gate() {
             "gameplay failed"
         ]
     );
-    assert_eq!(a.report.dropped, 1);
+    assert_eq!(a.trace.dropped(), 1);
 }
 
 fn ending(grade: &str, full_combo: FullCombo, score: f64) -> Ending<'_> {
@@ -659,7 +660,7 @@ fn the_results_say_one_line_by_precedence_and_cheer() {
         &sm5,
         false,
     );
-    assert!((a.report.spoken[1].1 - a.report.spoken[0].1 - CHEER_DELAY).abs() < 1e-9);
+    assert!((a.trace.spoken()[1].1 - a.trace.spoken()[0].1 - CHEER_DELAY).abs() < 1e-9);
 }
 
 #[test]
@@ -767,15 +768,15 @@ fn what_is_not_there_is_reported_and_an_announcer_off_says_nothing() {
         &presets::sm5().grades,
         false,
     );
-    assert_eq!(a.report.missing, ["gameplay cleared"]);
-    assert_eq!(a.report.absent, ["gameplay ready", "evaluation b"]);
+    assert_eq!(a.trace.missing(), ["gameplay cleared"]);
+    assert_eq!(a.trace.absent(), ["gameplay ready", "evaluation b"]);
     // Off (calibration), or without a voice: nothing at all.
     let mut a = Announcer::new(false, 1.0, None, TIMING, Some(0.0));
     a.set_voice(voice(&[(Line::Cleared, 1.0)]));
     run(&mut a, &mut audio, 0.0, 0.1, |m| m.ended = true);
     let mut b: Announcer<f64> = Announcer::new(true, 1.0, None, TIMING, Some(0.0));
     run(&mut b, &mut audio, 0.0, 0.1, |m| m.ended = true);
-    assert!(a.report == Report::default() && b.report == Report::default());
+    assert!(a.trace.is_empty() && b.trace.is_empty());
     assert!(audio.voiced.is_empty());
 }
 
@@ -821,8 +822,8 @@ fn a_scenes_example_stands_out() {
     let volumes = |example: Option<Line>| {
         let mut a = announcer(&lines, 10.0, None).for_example(example);
         let mut audio = Fake::default();
-        a.say(&mut audio, &[Line::Ready], 1.0);
-        a.say(&mut audio, &[Line::HereWeGo], 2.0);
+        a.say(&mut audio, &[Line::Ready], 1.0, 1.0);
+        a.say(&mut audio, &[Line::HereWeGo], 2.0, 2.0);
         audio.voiced.iter().map(|v| v.2).collect::<Vec<_>>()
     };
     let around = 0.5 * scene::AROUND_EXAMPLE;
@@ -837,7 +838,7 @@ fn a_scenes_example_stands_out() {
 fn what_stands_in_is_the_example() {
     let mut a = announcer(&[(Line::Ready, 0.5)], 10.0, None).for_example(Some(Line::Restart));
     let mut audio = Fake::default();
-    a.say(&mut audio, &Line::Restart.chain(), 1.0);
+    a.say(&mut audio, &Line::Restart.chain(), 1.0, 1.0);
     assert_eq!(audio.voiced[0].2, 0.5);
 }
 
@@ -936,7 +937,7 @@ fn cleared_follows_the_full_combo_s_voice_not_its_tail() {
         m.full_combo = FullCombo::MarvelousFC;
         a.tick(&mut audio, &m);
         assert_eq!(spoken(&a), ["gameplay full combo w1", "gameplay cleared"]);
-        let starts: Vec<f64> = a.report.spoken.iter().map(|(_, t)| *t).collect();
+        let starts: Vec<f64> = a.trace.spoken().iter().map(|(_, t)| *t).collect();
         assert!((starts[1] - starts[0] - after).abs() < 1e-9, "{starts:?}");
     }
 }
@@ -995,3 +996,5 @@ fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
         assert!(!all.contains("Secret") && !all.contains("my own"), "{all}");
     }
 }
+
+mod golden;

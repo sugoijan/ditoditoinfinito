@@ -1691,10 +1691,10 @@ fn the_results_line_waits_for_the_grade() {
         let Some(SessionEvent::Finished { .. }) = run(&mut s, &clock, 60.0, 200.0) else {
             panic!("no end");
         };
-        let said = |r: &crate::announcer::Report| -> Vec<String> {
-            r.spoken.iter().map(|(f, _)| f.clone()).collect()
+        let said = |r: &crate::announcer::Trace| -> Vec<String> {
+            r.spoken().iter().map(|(f, _)| f.clone()).collect()
         };
-        let before = said(s.announcer_report());
+        let before = said(s.announcer_trace());
         assert!(
             !before.iter().any(|l| l.starts_with("evaluation")),
             "{before:?}"
@@ -1709,7 +1709,7 @@ fn the_results_line_waits_for_the_grade() {
             audio.voiced.clone()
         } else {
             s.say_results_line();
-            let r = said(s.announcer_report());
+            let r = said(s.announcer_trace());
             assert_eq!(
                 r[r.len() - 2..],
                 ["evaluation full combo w1", "evaluation cheer"],
@@ -1717,7 +1717,7 @@ fn the_results_line_waits_for_the_grade() {
             );
             // Once.
             s.say_results_line();
-            assert_eq!(said(s.announcer_report()).len(), r.len());
+            assert_eq!(said(s.announcer_trace()).len(), r.len());
             s.audio().voiced.clone()
         };
         // Said then, not at the play's end: its start is after the moment.
@@ -1759,8 +1759,9 @@ fn the_announcer_speaks_over_a_play_and_on_its_results() {
     let Some(SessionEvent::Finished { .. }) = run(&mut s, &clock, 60.0, 200.0) else {
         panic!("no end");
     };
-    let r = s.announcer_report().clone();
-    let spoken: Vec<&str> = r.spoken.iter().map(|(f, _)| f.as_str()).collect();
+    let r = s.announcer_trace().clone();
+    let said = r.spoken();
+    let spoken: Vec<&str> = said.iter().map(|(f, _)| f.as_str()).collect();
     assert_eq!(
         spoken[..2],
         ["gameplay ready", "gameplay here we go normal"]
@@ -1779,14 +1780,14 @@ fn the_announcer_speaks_over_a_play_and_on_its_results() {
         spoken[spoken.len() - 2..],
         ["evaluation full combo w1", "evaluation cheer"]
     );
-    assert!(r.missing.is_empty() && r.absent.is_empty(), "{r:?}");
+    assert!(r.missing().is_empty() && r.absent().is_empty(), "{r:?}");
     // Every line on the voice's bus, at its share of the music's volume.
     let audio = s.audio();
     assert_eq!(audio.voiced.len(), spoken.len());
     assert!(audio.voiced.iter().all(|v| v.2 == 0.25));
     // Ready and here we go before the first note (their starts on the
     // audio clock in order, here we go ending half a second before).
-    assert!(r.spoken[0].1 < r.spoken[1].1);
+    assert!(r.spoken()[0].1 < r.spoken()[1].1);
 
     // The life run out: failed, then the grade.
     let settings = Settings {
@@ -1815,8 +1816,8 @@ fn the_announcer_speaks_over_a_play_and_on_its_results() {
     };
     assert!(results.failed);
     let spoken: Vec<String> = s
-        .announcer_report()
-        .spoken
+        .announcer_trace()
+        .spoken()
         .iter()
         .map(|(f, _)| f.clone())
         .collect();
@@ -1885,12 +1886,8 @@ fn the_announcer_counts_a_batterys_lives_down() {
         panic!("no end");
     };
     assert!(results.failed);
-    let spoken: Vec<&str> = s
-        .announcer_report()
-        .spoken
-        .iter()
-        .map(|(f, _)| f.as_str())
-        .collect();
+    let said = s.announcer_trace().spoken();
+    let spoken: Vec<&str> = said.iter().map(|(f, _)| f.as_str()).collect();
     let at = |line: &str| spoken.iter().position(|l| *l == line);
     let (lost, last, failed) = (
         at("gameplay life lost"),
@@ -2417,8 +2414,8 @@ fn each_play_lines_scene_says_it() {
                 s.set_voice(voice(line));
                 let event = run(&mut s, &clock, 60.0, 200.0);
                 let spoken: Vec<String> = s
-                    .announcer_report()
-                    .spoken
+                    .announcer_trace()
+                    .spoken()
                     .iter()
                     .map(|(f, _)| f.clone())
                     .collect();

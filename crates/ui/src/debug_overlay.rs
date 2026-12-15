@@ -66,6 +66,17 @@ pub fn devices_line(audio: &str, display: &str) -> String {
     format!("audio: {audio} · display: {display}")
 }
 
+/// The announcer's line (plan `announcer-revamp`, section 2.11): the
+/// line speaking now by its folder (`None`: none), then its last
+/// decision and why (its trace's entry in words; `None`: none yet).
+pub fn announcer_line(speaking: Option<&str>, last: Option<&str>) -> String {
+    format!(
+        "announcer: speaking {} · last {}",
+        speaking.unwrap_or("nothing"),
+        last.unwrap_or("—")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,6 +113,17 @@ mod tests {
         assert_eq!(
             devices_line("48 kHz", "1280×720 (2×)"),
             "audio: 48 kHz · display: 1280×720 (2×)"
+        );
+        assert_eq!(
+            announcer_line(
+                Some("gameplay 100 combo"),
+                Some("#3 at 10.000 gameplay ready")
+            ),
+            "announcer: speaking gameplay 100 combo · last #3 at 10.000 gameplay ready"
+        );
+        assert_eq!(
+            announcer_line(None, None),
+            "announcer: speaking nothing · last —"
         );
     }
 }

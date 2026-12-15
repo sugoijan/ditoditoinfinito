@@ -175,7 +175,7 @@ impl Framed {
         self.ui.broadcast(m);
     }
 
-    /// The lines said so far (`report.spoken`: folder, context time):
+    /// The lines said so far (the trace's `spoken()`: folder, context time):
     /// the words of each one begun by `now` (the play's context time) shown.
     pub(crate) fn said(&mut self, spoken: &[(String, f64)], now: f64) {
         for m in self.words.next(spoken, now) {

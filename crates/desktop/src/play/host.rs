@@ -166,9 +166,9 @@ impl SceneRun {
 
     /// What it said in the play just ended.
     fn keep_said(&mut self, play: &Play) {
-        let report = play.session.announcer_report();
+        let trace = play.session.announcer_trace();
         self.spoken
-            .extend(report.spoken.iter().map(|(f, _)| f.clone()));
+            .extend(trace.spoken().into_iter().map(|(f, _)| f));
     }
 }
 
@@ -2301,7 +2301,7 @@ impl Host {
         // into the frame as each line starts.
         if let Some(run) = r.scene.as_mut() {
             let at = play.session.audio().context_time();
-            for m in run.words.next(&play.session.announcer_report().spoken, at) {
+            for m in run.words.next(&play.session.announcer_trace().spoken(), at) {
                 ui.broadcast(m);
             }
         }
@@ -2630,14 +2630,16 @@ impl Host {
                 );
             }
         }
-        let a = play.session.announcer_report();
-        if a == &Default::default() {
+        let a = play.session.announcer_trace();
+        if a.is_empty() {
             return;
         }
         // The play's announcer as records (round QL): what it said, line
         // by line with when its voice and its sound end (context
-        // seconds), then what it could not say.
-        for ((f, at), (voiced, end)) in a.spoken.iter().zip(&a.ends) {
+        // seconds), then what it could not say. Each of its moments was
+        // a record too as it was decided ("an announcer's moment": the
+        // trace's entries, plan `announcer-revamp`, section 2.11).
+        for ((f, at), (voiced, end)) in a.spoken().iter().zip(&a.ends()) {
             ddi_log::debug!(
                 target: "ddi::announcer",
                 line = %ddi_session::said::line(f),
@@ -2647,12 +2649,13 @@ impl Host {
                 "a play's line said"
             );
         }
+        let (missing, absent) = (a.missing(), a.absent());
         ddi_log::debug!(
             target: "ddi::announcer",
-            said = a.spoken.len(),
-            dropped = a.dropped,
-            not_decoded = %ddi_session::said::lines(a.missing.iter().map(String::as_str)),
-            not_in_the_pack = %ddi_session::said::lines(a.absent.iter().map(String::as_str)),
+            said = a.spoken().len(),
+            dropped = a.dropped(),
+            not_decoded = %ddi_session::said::lines(missing.iter().map(String::as_str)),
+            not_in_the_pack = %ddi_session::said::lines(absent.iter().map(String::as_str)),
             "the play's announcer"
         );
     }

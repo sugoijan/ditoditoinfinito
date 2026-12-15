@@ -76,8 +76,8 @@ fn said(scene: &ResultsScene, lines: &[Line]) -> Vec<(String, f64)> {
         &scene.grades,
         scene.combo_w4,
     );
-    a.report
-        .spoken
+    a.trace
+        .spoken()
         .iter()
         .map(|(f, at)| (f.clone(), at - 10.0))
         .collect()

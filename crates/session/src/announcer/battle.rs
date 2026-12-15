@@ -351,9 +351,13 @@ impl StageVoice {
         }
     }
 
-    /// Whether a battle line is due within `from..to` (audio clock).
-    pub fn due_within(&self, from: f64, to: f64) -> bool {
-        self.due.iter().any(|&d| d >= from - 1e-9 && d < to)
+    /// The first battle line due within `from..to` (audio clock), if any.
+    pub fn first_due(&self, from: f64, to: f64) -> Option<f64> {
+        self.due
+            .iter()
+            .copied()
+            .filter(|&d| d >= from - 1e-9 && d < to)
+            .reduce(f64::min)
     }
 }
 
@@ -563,7 +567,7 @@ mod tests {
         );
         // Two left, while life critical speaks: passed over.
         assert_eq!(a.battle(&mut audio, Event::Survivors(2), 121.0), None);
-        assert_eq!(a.report.dropped, 1);
+        assert_eq!(a.trace.dropped(), 1);
         // Out, while it speaks: an outcome over the player's life.
         let out = Line::Battle(Event::Eliminated);
         assert_eq!(a.battle(&mut audio, Event::Eliminated, 121.5), Some(out));
@@ -636,7 +640,10 @@ mod tests {
     }
 
     fn spoken(a: &super::super::Announcer<f64>) -> Vec<(&str, f64)> {
-        a.report.spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect()
+        a.trace
+            .entries()
+            .filter_map(|e| Some((e.line.as_deref()?, e.speaking()?.start)))
+            .collect()
     }
 
     /// `battle-voice-v2` (decisions round D2): the lines of the player's
@@ -682,7 +689,7 @@ mod tests {
                 assert!((t - at).abs() < 1e-9, "{full:?}: {said:?}");
             }
             one_at_a_time(&audio, 0.5);
-            assert_eq!(a.report.dropped, 0);
+            assert_eq!(a.trace.dropped(), 0);
         }
         // Cleared follows a full combo's line however long that is (it
         // is not late for it).
@@ -788,7 +795,7 @@ mod tests {
         let mut a = stage(&stage_lines, 0.8).results_say(true, false);
         play_out(&mut a, &mut audio, 20, (false, FullCombo::None), none);
         assert!(spoken(&a).is_empty(), "{:?}", spoken(&a));
-        assert_eq!(a.report.dropped, 1, "cleared passed over, once");
+        assert_eq!(a.trace.dropped(), 1, "cleared passed over, once");
         a.stage_end(Some(Event::StageNotWon));
         assert_eq!(
             a.stage_results(&mut audio, 121.0, None),
@@ -893,13 +900,13 @@ mod tests {
             }
         });
         assert_eq!(spoken(&a), [("battle survivors 2", 119.53)], "never said late");
-        assert_eq!(a.report.dropped, 2);
+        assert_eq!(a.trace.dropped(), 2);
         // Dropped: a step's line due while it would speak.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["battle step up", "gameplay cleared"], 0.8);
         a.battle_due(120.0);
         play_out(&mut a, &mut audio, 20, (false, FullCombo::None), |_, _, _| {});
-        assert!(a.report.spoken.is_empty(), "{:?}", a.report.spoken);
+        assert!(a.trace.spoken().is_empty(), "{:?}", a.trace.spoken());
         // A milestone told while cleared speaks: at its end.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["battle survivors 2", "gameplay cleared"], 0.8);
@@ -958,7 +965,8 @@ mod tests {
         // two seconds between combo lines counts a frame a quarter second
         // at most).
         run(&mut a, &mut audio, 60, |i| if i < 50 { i * 5 } else { 0 }, |_, _, _| {});
-        let said: Vec<&str> = a.report.spoken.iter().map(|(f, _)| f.as_str()).collect();
+        let spoken = a.trace.spoken();
+        let said: Vec<&str> = spoken.iter().map(|(f, _)| f.as_str()).collect();
         assert_eq!(
             said,
             [
@@ -969,7 +977,7 @@ mod tests {
             ]
         );
         // Said at once: the combo reached 100 at frame 20 (audio 120).
-        assert!((a.report.spoken[0].1 - 120.03).abs() < 1e-9);
+        assert!((a.trace.spoken()[0].1 - 120.03).abs() < 1e-9);
         one_at_a_time(&audio, 0.5);
     }
 
@@ -989,7 +997,8 @@ mod tests {
                 a.battle_by(audio, Event::AttackIncoming, 119.5, Some(130.0));
             }
         });
-        let said: Vec<(&str, f64)> = a.report.spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect();
+        let spoken = a.trace.spoken();
+        let said: Vec<(&str, f64)> = spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect();
         assert_eq!(said[0].0, "battle attack incoming");
         assert_eq!(said[1].0, "gameplay 100 combo");
         assert!((said[1].1 - (119.53 + 0.8)).abs() < 1e-9, "at its end: {said:?}");
@@ -1002,15 +1011,16 @@ mod tests {
                 a.battle_by(audio, Event::AttackIncoming, 119.5, Some(130.0));
             }
         });
-        let said: Vec<&str> = a.report.spoken.iter().map(|(f, _)| f.as_str()).collect();
+        let spoken = a.trace.spoken();
+        let said: Vec<&str> = spoken.iter().map(|(f, _)| f.as_str()).collect();
         assert_eq!(said, ["battle attack incoming"], "its moment passed");
-        assert!(a.report.dropped >= 1);
+        assert!(a.trace.dropped() >= 1);
         // Dropped: a step's line due while it would speak.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["gameplay 100 combo", "battle step up"], 0.8);
         a.battle_due(120.4);
         run(&mut a, &mut audio, 30, |i| i * 5, |_, _, _| {});
-        assert!(a.report.spoken.is_empty(), "{:?}", a.report.spoken);
+        assert!(a.trace.spoken().is_empty(), "{:?}", a.trace.spoken());
         // A battle line due while a combo line speaks: at its end.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["gameplay 100 combo", "battle survivors 2"], 0.8);
@@ -1019,7 +1029,8 @@ mod tests {
                 a.battle(audio, Event::Survivors(2), 120.5);
             }
         });
-        let said: Vec<(&str, f64)> = a.report.spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect();
+        let spoken = a.trace.spoken();
+        let said: Vec<(&str, f64)> = spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect();
         assert_eq!(said[0].0, "gameplay 100 combo");
         assert_eq!(said[1].0, "battle survivors 2");
         assert!((said[1].1 - (120.03 + 0.8)).abs() < 1e-9, "{said:?}");
@@ -1044,19 +1055,20 @@ mod tests {
             a.battle_patient(&mut audio, Event::StepDown, 120.5),
             Some(Line::Battle(Event::StepDown))
         );
-        let last = a.report.spoken.last().unwrap();
+        let spoken = a.trace.spoken();
+        let last = spoken.last().unwrap();
         assert!((last.1 - 121.03).abs() < 1e-9, "{last:?}");
         // A line of two seconds: a step more than a second behind it is
         // passed over.
         let mut long = stage(&["battle step up", "battle life critical"], 2.0);
         long.battle(&mut audio, Event::LifeCritical, 130.0);
         assert_eq!(long.battle_patient(&mut audio, Event::StepUp, 130.2), None);
-        assert_eq!(long.report.dropped, 1);
+        assert_eq!(long.trace.dropped(), 1);
         assert!(130.03 + 2.0 > 130.23 + p.step_window);
         // A pack without the step lines: nothing in their place.
         let mut plain = stage(&["gameplay ready", "battle attack launched"], 1.0);
         assert_eq!(plain.battle_patient(&mut audio, Event::StepUp, 150.0), None);
-        assert_eq!(plain.report.absent, ["battle step up"]);
+        assert_eq!(plain.trace.absent(), ["battle step up"]);
     }
 
     /// An attack against the player speaks over their life running low
@@ -1087,7 +1099,7 @@ mod tests {
         );
         // Their own attack while that speaks: passed over.
         assert_eq!(a.battle(&mut audio, Event::AttackLaunched, 121.0), None);
-        assert_eq!(a.report.dropped, 1);
+        assert_eq!(a.trace.dropped(), 1);
         // Once it is over, their own speaks; two left speaks over it.
         assert_eq!(
             a.battle(&mut audio, Event::AttackLaunched, 122.0),
@@ -1105,18 +1117,19 @@ mod tests {
             a.battle_by(&mut audio, Event::AttackIncoming, 130.5, Some(134.0)),
             None
         );
-        assert_eq!(a.report.dropped, 3);
+        assert_eq!(a.trace.dropped(), 3);
         // Past its deadline (its shocks in view already): never late.
         assert_eq!(
             a.battle_by(&mut audio, Event::AttackIncoming, 140.0, Some(140.0)),
             None
         );
-        assert_eq!(a.report.dropped, 4);
+        assert_eq!(a.trace.dropped(), 4);
         assert_eq!(
             a.battle_by(&mut audio, Event::AttackIncoming, 140.0, Some(140.5)),
             Some(incoming)
         );
-        let said: Vec<&str> = a.report.spoken.iter().map(|(f, _)| f.as_str()).collect();
+        let spoken = a.trace.spoken();
+        let said: Vec<&str> = spoken.iter().map(|(f, _)| f.as_str()).collect();
         assert_eq!(
             said,
             [
@@ -1137,7 +1150,7 @@ mod tests {
         );
         assert_eq!(plain.battle(&mut audio, Event::AttackLaunched, 151.0), None);
         assert_eq!(
-            plain.report.absent,
+            plain.trace.absent(),
             ["battle attack incoming", "battle attack launched"]
         );
     }
@@ -1207,7 +1220,7 @@ mod tests {
         let voiced = 119.03 + sound.0 - sound.1;
         // During its voice: passed over.
         assert_eq!(a.battle(&mut audio, Event::AttackLaunched, voiced - 0.1), None);
-        assert_eq!(a.report.dropped, 1);
+        assert_eq!(a.trace.dropped(), 1);
         // During its tail: said at once.
         assert_eq!(
             a.battle(&mut audio, Event::AttackLaunched, voiced + 0.05),
@@ -1221,7 +1234,7 @@ mod tests {
         assert_eq!(audio.voiced.len(), 2);
         let (first_len, first_at, _) = audio.voiced[0];
         assert!(first_at + first_len > audio.voiced[1].1, "{:?}", audio.voiced);
-        let ends = &a.report.ends;
+        let ends = &a.trace.ends();
         assert!((ends[0].0 - voiced).abs() < 1e-9 && (ends[0].1 - (119.03 + sound.0)).abs() < 1e-9);
         // Untailed, the same moment is passed over: the whole sound is
         // said (as every StepMania pack's is).
@@ -1230,7 +1243,7 @@ mod tests {
         let mut a = stage_tailed(&lines, (sound.0, 0.0));
         a.battle_by(&mut audio, Event::AttackIncoming, 119.0, Some(130.0));
         assert_eq!(a.battle(&mut audio, Event::AttackLaunched, voiced + 0.05), None);
-        assert_eq!(a.report.ends[0].0, a.report.ends[0].1);
+        assert_eq!(a.trace.ends()[0].0, a.trace.ends()[0].1);
     }
 
     /// The lines that wait for quiet wait for a voice's end, not its

@@ -1491,6 +1491,7 @@ dependencies = [
  "ddi-platform",
  "ddi-room",
  "ddi-ui",
+ "ddi-voice-director",
  "serde",
  "serde_json",
 ]

@@ -34,6 +34,15 @@ pub fn refusal(r: &ddi_ui::state::history::Refusal) -> Said<'static> {
     })
 }
 
+/// An entry of the announcer's trace as a record carries it
+/// (`ddi::announcer` at debug, plan `announcer-revamp`, section 2.11):
+/// its words ([`crate::announcer::trace::Entry::words`]), which hold the
+/// lines by the folder names the game knows (`line`'s), numbers and the
+/// trace's fixed words, never a pack's or a song's names.
+pub fn trace_entry(e: &crate::announcer::trace::Entry) -> Said<'static> {
+    Said::decided(e.words())
+}
+
 /// A line the video decoder wrote (desktop's helper's FFmpeg, round VF)
 /// as a record carries it: FFmpeg's own words (`[h264 @ 0x6000…] error
 /// while decoding MB 12 4, bytestream -5`) kept; whatever may be a path or

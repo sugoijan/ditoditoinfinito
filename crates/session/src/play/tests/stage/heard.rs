@@ -65,6 +65,7 @@ fn written(out: &mut String, name: &str, calls: &[String]) {
 /// A play of one's own of beatucada's chart `chart`, the voice `voice`,
 /// set up by `setup`, run to its end at 60 frames a second; then
 /// `results` (the clock, the session) on its results.
+#[allow(clippy::too_many_arguments)]
 fn own_play(
     out: &mut String,
     name: &str,
@@ -104,6 +105,7 @@ fn own_play(
 /// A stage of `order` with `voice`, autoplayed or not, its outcome
 /// reported to `room` and the session told how it went; the results'
 /// line waiting for the grade (said `reveal` seconds later) or not.
+#[allow(clippy::too_many_arguments)]
 fn stage_play(
     out: &mut String,
     name: &str,

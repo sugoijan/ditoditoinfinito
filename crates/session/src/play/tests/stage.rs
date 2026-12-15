@@ -461,8 +461,8 @@ fn play_voiced_waiting(
         .unwrap();
     s.stage_reported(room.match_end());
     let said = s
-        .announcer_report()
-        .spoken
+        .announcer_trace()
+        .spoken()
         .iter()
         .map(|(f, _)| f.clone())
         .collect();
@@ -471,8 +471,8 @@ fn play_voiced_waiting(
 
 /// The folders said so far.
 fn said_by(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<String> {
-    s.announcer_report()
-        .spoken
+    s.announcer_trace()
+        .spoken()
         .iter()
         .map(|(f, _)| f.clone())
         .collect()
@@ -2136,7 +2136,7 @@ fn the_player_s_attack_moments_are_told_in_the_status_line() {
     );
     assert_eq!((cues.0, cues.1), (incoming.len(), launched));
     // Nothing was said: the announcer is off.
-    assert!(s.announcer_report().spoken.is_empty());
+    assert!(s.announcer_trace().spoken().is_empty());
     assert!(s.attacks_told().iter().all(|t| !t.spoken()));
     // The survival battle tells none.
     let mut plain = room(1, 2, 2);
@@ -2322,7 +2322,7 @@ fn the_attack_lines_are_said_in_a_stage_and_shown_only_where_they_were_not() {
         }
     }
     // Said on the audio clock when told, each line by its own folder.
-    let spoken = &s.announcer_report().spoken;
+    let spoken = &s.announcer_trace().spoken();
     let said: Vec<&str> = spoken.iter().map(|(f, _)| f.as_str()).collect();
     assert_eq!(
         said.iter().filter(|f| **f == "battle attack incoming").count(),
@@ -2379,7 +2379,7 @@ fn the_attack_lines_are_said_in_a_stage_and_shown_only_where_they_were_not() {
         told.iter().filter(|t| t.spoken()).count()
     );
     assert_eq!(
-        s.announcer_report().dropped as usize,
+        s.announcer_trace().dropped() as usize,
         count(AttackMoment::Launched, false)
     );
 
@@ -2404,14 +2404,14 @@ fn the_attack_lines_are_said_in_a_stage_and_shown_only_where_they_were_not() {
         }
     }
     assert!(
-        !s.announcer_report()
-            .spoken
+        !s.announcer_trace()
+            .spoken()
             .iter()
             .any(|(f, _)| f.contains("attack")),
     );
     assert!(
-        s.announcer_report()
-            .absent
+        s.announcer_trace()
+            .absent()
             .contains(&"battle attack incoming".to_string())
     );
 }

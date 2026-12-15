@@ -542,12 +542,13 @@ impl<B> ResultsLine<B> {
     /// folders).
     pub fn say<A: AudioBackend<Buffer = B>>(mut self, audio: &mut A) -> Vec<String> {
         let now = audio.now().context_time;
-        let before = self.announcer.report.spoken.len();
+        let before = self.announcer.trace.next_id();
         self.held.say(&mut self.announcer, audio, now, &self.grades);
         self.held.say_stage(&mut self.announcer, audio, now);
-        self.announcer.report.spoken[before..]
-            .iter()
-            .map(|(line, _)| line.clone())
+        self.announcer
+            .trace
+            .since(before)
+            .filter_map(|e| e.speaking().map(|s| s.line))
             .collect()
     }
 }
@@ -888,9 +889,10 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         self.announcer.set_voice(voice);
     }
 
-    /// What the announcer did.
-    pub fn announcer_report(&self) -> &crate::announcer::Report {
-        &self.announcer.report
+    /// What the announcer did: its trace, and what it says now
+    /// ([`crate::announcer::trace`]).
+    pub fn announcer_trace(&self) -> &crate::announcer::Trace {
+        &self.announcer.trace
     }
 
     /// The sound, still playing what it plays (the results' line), for

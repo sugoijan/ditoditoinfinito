@@ -509,10 +509,10 @@ impl GameLoop {
     /// The lines the play's announcer said so far, by folder.
     pub(crate) fn spoken(&self) -> Vec<String> {
         self.session.as_ref().map_or(Vec::new(), |s| {
-            s.announcer_report()
-                .spoken
-                .iter()
-                .map(|(f, _)| f.clone())
+            s.announcer_trace()
+                .spoken()
+                .into_iter()
+                .map(|(f, _)| f)
                 .collect()
         })
     }
@@ -793,7 +793,7 @@ impl GameLoop {
                 if let Some(session) = self.session.as_ref() {
                     use ddi_platform::AudioBackend;
                     let now = session.audio().now().context_time;
-                    f.said(&session.announcer_report().spoken, now);
+                    f.said(&session.announcer_trace().spoken(), now);
                 }
                 let target = self.gfx.menu_format().map(|format| {
                     surface.texture.create_view(&wgpu::TextureViewDescriptor {
@@ -833,7 +833,7 @@ impl GameLoop {
             // The announcer's last word (the results' line) for the tests,
             // the frames stopping now.
             if let (Some(s), Some(d)) = (self.session.as_ref(), crate::web::debug_object()) {
-                let report = crate::web::json(&announcer_debug(s.announcer_report()));
+                let report = crate::web::json(&announcer_debug(s.announcer_trace()));
                 let _ = js_sys::Reflect::set(&d, &"announcer".into(), &report);
             }
             self.on_event.emit(event);
@@ -1346,7 +1346,7 @@ impl GameLoop {
                             ])).collect::<Vec<_>>(),
                         })
                     }),
-                    "announcer": announcer_debug(s.announcer_report()),
+                    "announcer": announcer_debug(s.announcer_trace()),
                     "drift": clock.drift().unwrap_or(0.0),
                     "output_latency": clock.output_latency(),
                     "mean_delta": r.mean_delta,
@@ -1430,6 +1430,15 @@ impl GameLoop {
         if let Some(s) = &self.session {
             text.push('\n');
             text.push_str(&s.audio_status());
+            // The announcer: what it says now, its last decision and why.
+            use ddi_platform::AudioBackend;
+            let trace = s.announcer_trace();
+            let now = s.audio().now().context_time;
+            text.push('\n');
+            text.push_str(&ddi_ui::debug_overlay::announcer_line(
+                trace.speaking_at(now).map(|w| w.line).as_deref(),
+                trace.last_decision().map(|e| e.words()).as_deref(),
+            ));
         }
         if let Some(g) = self.session.as_ref().and_then(|s| s.gamepads()) {
             let pads = g.pads();
@@ -1814,16 +1823,22 @@ fn watch_debug(watch: Option<&ddi_shell::play_view::WatchDrawn>) -> Value {
 /// seconds), when each one's voice and sound end (`voicedEnd`,
 /// `soundEnd`: the voice counts it said until the first), how many its
 /// gate dropped, those due but not decoded yet,
-/// and those not in the pack (plan `announcers`).
-fn announcer_debug(a: &ddi_session::announcer::Report) -> Value {
+/// and those not in the pack (plan `announcers`); its trace, an entry a
+/// moment, newest last (`trace`), and the line last started or scheduled
+/// (`speaking`), plan `announcer-revamp`, section 2.11.
+fn announcer_debug(a: &ddi_session::announcer::Trace) -> Value {
+    let spoken = a.spoken();
+    let ends = a.ends();
     json!({
-        "spoken": a.spoken.iter().map(|(f, _)| f).collect::<Vec<_>>(),
-        "at": a.spoken.iter().map(|(_, t)| t).collect::<Vec<_>>(),
-        "voicedEnd": a.ends.iter().map(|(v, _)| v).collect::<Vec<_>>(),
-        "soundEnd": a.ends.iter().map(|(_, e)| e).collect::<Vec<_>>(),
-        "missing": a.missing,
-        "absent": a.absent,
-        "dropped": a.dropped,
+        "spoken": spoken.iter().map(|(f, _)| f).collect::<Vec<_>>(),
+        "at": spoken.iter().map(|(_, t)| t).collect::<Vec<_>>(),
+        "voicedEnd": ends.iter().map(|(v, _)| v).collect::<Vec<_>>(),
+        "soundEnd": ends.iter().map(|(_, e)| e).collect::<Vec<_>>(),
+        "missing": a.missing(),
+        "absent": a.absent(),
+        "dropped": a.dropped(),
+        "trace": a.entries().collect::<Vec<_>>(),
+        "speaking": a.now_speaking(),
     })
 }
 

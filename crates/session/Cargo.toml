@@ -21,6 +21,10 @@ ddi-platform.workspace = true
 ddi-l10n.workspace = true
 ddi-room.workspace = true
 ddi-ui.workspace = true
+# The announcer's trace takes the director core's plain types (its class,
+# sense and fate; plan `announcer-revamp`, section 2.11); nothing
+# here runs the core yet.
+ddi-voice-director.workspace = true
 # The play's record (`record.rs`): the settings' names as stored.
 serde.workspace = true
 serde_json.workspace = true

@@ -495,7 +495,7 @@ pub fn say_results<A: AudioBackend>(
     .for_example(Some(scene.line));
     announcer.set_voice(Rc::new(RefCell::new(voice)));
     announcer.results(audio, now, &scene.ending(), &scene.grades, scene.combo_w4);
-    announcer.report.spoken
+    announcer.trace.spoken()
 }
 
 /// What a shell does for a scene.
