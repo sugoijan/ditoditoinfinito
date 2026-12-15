@@ -11,13 +11,8 @@
     },
     {
       "at": 30.0,
-      "kind": "full_combo_waits",
+      "kind": "end_silent",
       "source": 2
-    },
-    {
-      "at": 30.0,
-      "kind": "cleared",
-      "source": 3
     },
     {
       "at": 36.0,
@@ -199,17 +194,6 @@
         "do": "start",
         "sound": 1,
         "entry": 2,
-        "at": 30.0,
-        "line": "gameplay cleared",
-        "take": 0,
-        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
-        "voiced_end": 31.18,
-        "sound_end": 31.881
-      },
-      {
-        "do": "start",
-        "sound": 2,
-        "entry": 3,
         "at": 36.0,
         "line": "evaluation aaaa",
         "take": 0,
@@ -219,8 +203,8 @@
       },
       {
         "do": "start",
-        "sound": 3,
-        "entry": 4,
+        "sound": 2,
+        "entry": 3,
         "at": 36.95,
         "line": "evaluation new record",
         "take": 0,
@@ -230,8 +214,8 @@
       },
       {
         "do": "start",
-        "sound": 4,
-        "entry": 5,
+        "sound": 3,
+        "entry": 4,
         "at": 37.940000000000005,
         "line": "evaluation cheer",
         "take": 0,
@@ -288,7 +272,7 @@
       {
         "id": 1,
         "at": 30.0,
-        "kind": "full_combo_waits",
+        "kind": "end_silent",
         "moment": 1,
         "source": 2,
         "class": "outcome",
@@ -304,7 +288,7 @@
         ],
         "fate": "noted",
         "words": [
-          "At 30.00 the play kept a full combo; its line waits for the results' lamp line, as the grade lands (O20: the lamp waits)."
+          "At 30.00 the play came to Absolute Dito: nothing is said at its end, not even cleared; the grade's line as it lands is the first word of it (assumed: the end's silence, `absolute_end`)."
         ],
         "state": {
           "at": 30.0,
@@ -327,53 +311,9 @@
       },
       {
         "id": 2,
-        "at": 30.0,
-        "kind": "cleared",
-        "moment": 2,
-        "source": 3,
-        "class": "outcome",
-        "sense": "praise",
-        "line": "gameplay cleared",
-        "until": null,
-        "subject": null,
-        "steps": [
-          {
-            "step": "said",
-            "at": 30.0,
-            "take": 0,
-            "voiced_end": 31.18,
-            "sound_end": 31.881,
-            "sound": 1
-          }
-        ],
-        "fate": "said",
-        "words": [
-          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
-        ],
-        "state": {
-          "at": 30.0,
-          "speaking": null,
-          "waiting": [
-            
-          ],
-          "cooldowns": [
-            
-          ],
-          "retort": {
-            "used": 0,
-            "limit": 2,
-            "last": null
-          },
-          "fading": [
-            
-          ]
-        }
-      },
-      {
-        "id": 3,
         "at": 36.0,
         "kind": "grade",
-        "moment": 3,
+        "moment": 2,
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
@@ -393,7 +333,7 @@
             "take": 0,
             "voiced_end": 36.95,
             "sound_end": 37.646,
-            "sound": 2
+            "sound": 1
           }
         ],
         "fate": "said",
@@ -421,10 +361,10 @@
         }
       },
       {
-        "id": 4,
+        "id": 3,
         "at": 36.0,
         "kind": "new_record",
-        "moment": 4,
+        "moment": 3,
         "source": 4,
         "class": "outcome",
         "sense": "praise",
@@ -436,7 +376,7 @@
           {
             "step": "waited",
             "at": 36.0,
-            "behind": 3,
+            "behind": 2,
             "until": null
           },
           {
@@ -445,18 +385,18 @@
             "take": 0,
             "voiced_end": 37.940000000000005,
             "sound_end": 38.7,
-            "sound": 3
+            "sound": 2
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 36.00, #3 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "At 36.00, #2 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
           "Said at 36.95 (take 1): its voice to 37.94, its sound to 38.70."
         ],
         "state": {
           "at": 36.0,
           "speaking": {
-            "entry": 3,
+            "entry": 2,
             "kind": "grade",
             "line": "evaluation aaaa",
             "class": "outcome",
@@ -482,10 +422,10 @@
         }
       },
       {
-        "id": 5,
+        "id": 4,
         "at": 36.0,
         "kind": "cheer",
-        "moment": 5,
+        "moment": 4,
         "source": 4,
         "class": "outcome",
         "sense": "praise",
@@ -497,7 +437,7 @@
           {
             "step": "waited",
             "at": 36.0,
-            "behind": 3,
+            "behind": 2,
             "until": null
           },
           {
@@ -506,18 +446,18 @@
             "take": 0,
             "voiced_end": 38.67,
             "sound_end": 39.324000000000005,
-            "sound": 4
+            "sound": 3
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 36.00, #3 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "At 36.00, #2 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
           "Said at 37.94 (take 1): its voice to 38.67, its sound to 39.32."
         ],
         "state": {
           "at": 36.0,
           "speaking": {
-            "entry": 3,
+            "entry": 2,
             "kind": "grade",
             "line": "evaluation aaaa",
             "class": "outcome",
@@ -528,7 +468,7 @@
           },
           "waiting": [
             {
-              "entry": 4,
+              "entry": 3,
               "kind": "new_record",
               "class": "outcome",
               "until": null
@@ -623,60 +563,6 @@
       },
       {
         "at": 30.0,
-        "speaking": {
-          "entry": 2,
-          "kind": "cleared",
-          "line": "gameplay cleared",
-          "class": "outcome",
-          "sense": "praise",
-          "start": 30.0,
-          "voiced_end": 31.18,
-          "sound_end": 31.881
-        },
-        "waiting": [
-          
-        ],
-        "cooldowns": [
-          
-        ],
-        "retort": {
-          "used": 0,
-          "limit": 2,
-          "last": null
-        },
-        "fading": [
-          
-        ]
-      },
-      {
-        "at": 31.18,
-        "speaking": {
-          "entry": 2,
-          "kind": "cleared",
-          "line": "gameplay cleared",
-          "class": "outcome",
-          "sense": "praise",
-          "start": 30.0,
-          "voiced_end": 31.18,
-          "sound_end": 31.881
-        },
-        "waiting": [
-          
-        ],
-        "cooldowns": [
-          
-        ],
-        "retort": {
-          "used": 0,
-          "limit": 2,
-          "last": null
-        },
-        "fading": [
-          
-        ]
-      },
-      {
-        "at": 31.881,
         "speaking": null,
         "waiting": [
           
@@ -696,7 +582,7 @@
       {
         "at": 36.0,
         "speaking": {
-          "entry": 3,
+          "entry": 2,
           "kind": "grade",
           "line": "evaluation aaaa",
           "class": "outcome",
@@ -707,13 +593,13 @@
         },
         "waiting": [
           {
-            "entry": 4,
+            "entry": 3,
             "kind": "new_record",
             "class": "outcome",
             "until": null
           },
           {
-            "entry": 5,
+            "entry": 4,
             "kind": "cheer",
             "class": "outcome",
             "until": null
@@ -734,7 +620,7 @@
       {
         "at": 36.95,
         "speaking": {
-          "entry": 4,
+          "entry": 3,
           "kind": "new_record",
           "line": "evaluation new record",
           "class": "outcome",
@@ -745,7 +631,7 @@
         },
         "waiting": [
           {
-            "entry": 5,
+            "entry": 4,
             "kind": "cheer",
             "class": "outcome",
             "until": null
@@ -766,7 +652,7 @@
       {
         "at": 37.940000000000005,
         "speaking": {
-          "entry": 5,
+          "entry": 4,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
@@ -793,7 +679,7 @@
       {
         "at": 38.67,
         "speaking": {
-          "entry": 5,
+          "entry": 4,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",

@@ -344,3 +344,15 @@ pub fn ddi_landings() -> Vec<(&'static str, f64)> {
         .filter_map(|g| schedule(&DDI, g).map(|s| (*g, s.landed())))
         .collect()
 }
+
+/// How long after the last note's end DDI's grade lands at the earliest,
+/// with no press: the results open [`END_MARGIN`] after it and the lowest
+/// grade (a D) lands first. The play's end lines begin as the last note
+/// is judged, so an end line (with cleared after the lamp's) whose voice
+/// lasts this long still speaks as the grade lands, and the grade's line
+/// waits for it or cuts it (O17): the studio's warning's bound (plan
+/// `announcer-revamp`, section 2.12).
+pub fn earliest_landing_after_last_note() -> f64 {
+    let first = ddi_landings().first().map_or(f64::INFINITY, |&(_, at)| at);
+    END_MARGIN + first
+}

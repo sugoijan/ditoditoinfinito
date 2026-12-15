@@ -50,8 +50,11 @@ fn every_line_the_pack_or_the_draft_has_a_sheet() {
         );
         if s.origin == "draft" {
             assert!(
-                s.rows[0].items.iter().all(|i| i.starts_with("Proposed")),
-                "{}: a draft line's condition must say it is proposed",
+                s.rows[0]
+                    .items
+                    .iter()
+                    .all(|i| i.starts_with("Proposed") || i.starts_with("Decided")),
+                "{}: a draft line's condition must say it is proposed or decided",
                 s.id
             );
         }

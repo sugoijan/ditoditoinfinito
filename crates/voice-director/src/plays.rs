@@ -273,8 +273,20 @@ fn play_branches(evaluated: bool) -> Vec<Branch> {
         branch(
             &["cleared"],
             "full_combo",
-            "the play ends without a combo break",
+            "the play ends without a combo break (under DDI, decided 2026-12-15: the lamp's line in its place)",
             false,
+        ),
+        branch(
+            &["cleared"],
+            "end_lamp",
+            "under DDI, the play's lamp above Clear, Absolute Dito apart: its line, then cleared (decided 2026-12-15)",
+            true,
+        ),
+        branch(
+            &["cleared"],
+            "end_silent",
+            "under DDI, Absolute Dito: nothing said at the end, cleared neither (assumed)",
+            true,
         ),
         branch(&["failed"], "failed", "life runs out", false),
         branch(

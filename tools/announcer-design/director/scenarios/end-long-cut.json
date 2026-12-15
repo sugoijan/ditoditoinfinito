@@ -1,0 +1,60 @@
+{
+  "id": "end-long-cut",
+  "title": "O17 decided: a long end line, more than 3 s left as the grade lands",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's decision of 2026-12-15 (O21): under DDI the play's end says the lamp's line in place of today's full combo line, cleared after it, read from what the play came to; as the grade lands, the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up; no lamp line on the results, so a full combo is said once. Switch O21 in the Rules tab to compare the earlier proposals (round AV6's lamp then grade, round AV5's grade first); the scenario's play_end happenings are today's end, which those keep. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. This pack's own Full Combo line is longer still: 6.5 s of voice, so with cleared after it the end has 3.98 s left as the B lands at 33.70, past the bound of 3 s: the B's line cuts the Full Combo's line with the cut's short fade and is said at once, and cleared, waiting behind it, is dropped (O17: cut, decided 2026-12-15).",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w3"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "B",
+      "facts": {
+        "lamp": "full_combo"
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation lamp full combo",
+      "takes": [
+        {
+          "length": 7.1,
+          "voiced": 6.5
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "line": "evaluation lamp full combo",
+      "takes": [
+        {
+          "length": 7.1,
+          "voiced": 6.5
+        }
+      ]
+    }
+  ]
+}

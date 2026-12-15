@@ -4,7 +4,7 @@
   "place": "replay",
   "from": 28,
   "to": 38,
-  "about": "D2 (decided 2026-12-14): the play's end line and the results' line never speak over each other. This scenario's pack has its own 4.4 s cleared (a StepMania pack's end line may run as long as its theme's out transition, 3.8 s in the default theme, which hides it there). A replay's results reveal nothing and open 1 s after the end, with 3.4 s of cleared still to say. O17 (open): cut (recommended): past the bound of 3 s the results' line cuts the end line; queue: it waits for the end line, here 3.4 s.",
+  "about": "D2 (decided 2026-12-14): the play's end line and the results' line never speak over each other. This scenario's pack has its own 4.4 s cleared (a StepMania pack's end line may run as long as its theme's out transition, 3.8 s in the default theme, which hides it there). A replay's results reveal nothing and open 1 s after the end, with 3.4 s of cleared still to say. O17 (decided 2026-12-15: cut): past the bound of 3 s the results' line cuts the end line; queue: it waits for the end line, here 3.4 s.",
   "happenings": [
     {
       "what": "first_note",

@@ -684,3 +684,108 @@ fn o20s_markers_are_noted_and_never_said() {
     assert_eq!(f[2], ("lamp_told".into(), Fate::Noted));
     assert!(r.commands.len() == 1, "only cleared is said");
 }
+
+/// The maintainer's decisions of 2026-12-15 are the defaults: O17 cut
+/// past 3 s, O18 the first line, O19 no cap, O21 the lamp at the play's
+/// end; Absolute Dito's silent end is assumed.
+#[test]
+fn the_results_decisions_are_the_defaults() {
+    let c = Rules::default().choices;
+    assert_eq!(c.end_line, EndLine::Cut);
+    assert_eq!(c.end_line_bound, 3.0);
+    assert_eq!(c.after_skip, AfterSkip::First);
+    assert_eq!(c.results_at_most, None);
+    assert_eq!(c.results_shape, ResultsShape::LampAtEnd);
+    assert_eq!(c.absolute_end, AbsoluteEnd::Silent);
+}
+
+/// The lamp's line at the play's end is an end line: cleared follows it,
+/// and a results line waits behind both within O17's bound and cuts them
+/// past it.
+#[test]
+fn the_lamps_line_at_the_end_is_an_end_line() {
+    let mut p = pack(false);
+    p.lines.push(line("evaluation lamp great flag", 2.0, 1.5));
+    let end = |at: f64| {
+        [
+            Moment {
+                line: Some("evaluation lamp great flag".into()),
+                ..m(at, "end_lamp")
+            },
+            m(at, "cleared"),
+        ]
+    };
+    let grade = |at: f64| Moment {
+        line: Some("evaluation aaa".into()),
+        place: Some(Place::Results),
+        ..m(at, "grade")
+    };
+    // The grade lands at 32.0 with 0.9 s of the end left (cleared's
+    // voice until 32.9): it waits.
+    let mut moments = end(30.0).to_vec();
+    moments.push(grade(32.0));
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    use Fate::*;
+    assert_eq!(
+        fates(&r),
+        [
+            ("end_lamp".into(), Said),
+            ("cleared".into(), WaitedThenSaid),
+            ("grade".into(), WaitedThenSaid),
+        ]
+    );
+    assert_eq!(said_at(&r, 1), Some(31.5));
+    assert_eq!(said_at(&r, 2), Some(32.9));
+    // At 30.1, 2.8 s of the lamp's and cleared's voices left: within the
+    // bound, it waits.
+    let mut moments = end(30.0).to_vec();
+    moments.push(grade(30.1));
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(r.trace[2].fate, WaitedThenSaid);
+    // With a longer lamp line (3.0 s voiced: 4.3 s of the end left, past
+    // the bound of 3 s): the grade's line cuts the lamp's, and cleared,
+    // waiting behind it, goes too.
+    let l = p
+        .lines
+        .iter_mut()
+        .find(|l| l.id == "evaluation lamp great flag")
+        .unwrap();
+    l.takes[0].length = 3.5;
+    l.takes[0].voiced = 3.0;
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(
+        fates(&r),
+        [
+            ("end_lamp".into(), SaidThenCut),
+            ("cleared".into(), Dropped),
+            ("grade".into(), Said),
+        ]
+    );
+    assert_eq!(said_at(&r, 2), Some(30.1));
+}
+
+#[test]
+fn absolute_ditos_silent_end_is_noted_and_never_said() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            m(30.0, "end_silent"),
+            Moment {
+                line: Some("evaluation aaa".into()),
+                place: Some(Place::Results),
+                ..m(36.0, "grade")
+            },
+        ],
+    );
+    assert_eq!(
+        fates(&r),
+        [
+            ("end_silent".into(), Fate::Noted),
+            ("grade".into(), Fate::Said)
+        ]
+    );
+    assert_eq!(r.commands.len(), 1, "only the grade's line is said");
+    assert!(r.trace[0].words.iter().any(|w| w.contains("assumed")));
+}

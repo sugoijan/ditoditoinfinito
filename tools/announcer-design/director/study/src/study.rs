@@ -5,7 +5,9 @@
 //! later steps of the build order).
 
 use crate::reveal::{How, Shown, Skip};
-use ddi_voice_director::{Class, EndFullCombo, Moment, Pack, PackLine, Place, ResultsShape, Rules};
+use ddi_voice_director::{
+    AbsoluteEnd, Class, EndFullCombo, Moment, Pack, PackLine, Place, ResultsShape, Rules,
+};
 use serde::{Deserialize, Serialize};
 
 /// A scenario: what happens, when, and where.
@@ -134,9 +136,11 @@ pub enum Happening {
         #[serde(default)]
         says: Vec<Say>,
         /// What the play came to under DDI (round AV6): where given, the
-        /// lines are raised from it by the rules' O21 (the results' order)
-        /// and O20 (the end's full combo against the lamp), and `says` is
-        /// left empty.
+        /// lines are raised from it by the rules' O21 (where the lamp is
+        /// said and the results' order; under the decision of 2026-12-15
+        /// the play's end lines too, read from the lamp, in place of the
+        /// scenario's `play_end`s) and, under round AV6's lamp then grade,
+        /// O20; `says` is left empty.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         facts: Option<Facts>,
         /// A room's stage's battle line: raised as the grade lands, or
@@ -214,7 +218,7 @@ pub struct Facts {
 }
 
 /// The lamp's own line, where the lamp has one: Failed and Clear none
-/// (the end line said them), Absolute Dito none (the grade's line says
+/// (the end line says them), Absolute Dito none (the grade's line says
 /// it, one line for the top lamp and the top grade).
 pub fn lamp_line(lamp: &str) -> Option<String> {
     let words = match lamp {
@@ -259,7 +263,9 @@ pub fn grade_line(grade: Option<&str>, lamp: &str) -> Option<String> {
 
 /// The results' lines a landing raises from a play's facts, in order,
 /// under O21 and O20; `end_full_combo`: whether the play's end raised a
-/// full combo's line.
+/// full combo's line. Under the lamp at the play's end (decided
+/// 2026-12-15) no lamp line: the grade's, then at most one of first
+/// clear, new record or near the next letter, then the cheer.
 pub fn says_of(
     facts: &Facts,
     grade: Option<&str>,
@@ -300,6 +306,38 @@ pub fn says_of(
         out.push(say("cheer", None));
     }
     out
+}
+
+/// The play's end lines read from its lamp, under the lamp at the play's
+/// end (O21, decided 2026-12-15), as kinds and their lines: failed; the
+/// lamp's line, then cleared; cleared alone for a plain Clear; for
+/// Absolute Dito a marker (silent, assumed) or cleared, as
+/// [`ddi_voice_director::Choices::absolute_end`] says.
+pub fn end_of(facts: &Facts, rules: &Rules) -> Vec<(&'static str, Option<String>)> {
+    match facts.lamp.as_str() {
+        "failed" => vec![("failed", None)],
+        "absolute_dito" => match rules.choices.absolute_end {
+            AbsoluteEnd::Silent => vec![("end_silent", None)],
+            AbsoluteEnd::Cleared => vec![("cleared", None)],
+        },
+        lamp => {
+            let mut out = Vec::new();
+            if let Some(l) = lamp_line(lamp) {
+                out.push(("end_lamp", Some(l)));
+            }
+            out.push(("cleared", None));
+            out
+        }
+    }
+}
+
+/// The facts of a scenario's results, where it tells them from a play's
+/// facts.
+fn facts_of(s: &Scenario) -> Option<&Facts> {
+    s.happenings.iter().find_map(|h| match h {
+        Happening::ResultsOpen { facts, .. } => facts.as_ref(),
+        _ => None,
+    })
 }
 
 /// Whether the scenario's end full combo waits for the lamp (O20's
@@ -402,11 +440,17 @@ pub fn revealed(h: &Happening) -> Option<Shown> {
 }
 
 /// The moments a scenario's happenings raise, in order, under `rules`
-/// (which read only O20 and O21 here, for results told from facts).
+/// (which read only O20, O21 and Absolute Dito's end here, for plays told
+/// from facts).
 pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
     let mut out = Vec::new();
     let waits = end_waits(s, rules);
     let mut end_full_combo = false;
+    // Under the lamp at the play's end, the end's lines are read from the
+    // lamp, at the first `play_end`; the scenario's own (today's, by
+    // StepMania's full combo rule) are left for the earlier proposals.
+    let lamp_end = facts_of(s).filter(|_| rules.choices.results_shape == ResultsShape::LampAtEnd);
+    let mut ended = false;
     for (i, h) in s.happenings.iter().enumerate() {
         match h {
             Happening::Hit { at, combo } => {
@@ -464,6 +508,17 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
             }
             Happening::Opening { at, which } => out.push(moment(*at, which, i)),
             Happening::PlayEnd { at, outcome, line } => {
+                if let Some(f) = lamp_end {
+                    if !std::mem::replace(&mut ended, true) {
+                        for (kind, line) in end_of(f, rules) {
+                            out.push(Moment {
+                                line,
+                                ..moment(*at, kind, i)
+                            });
+                        }
+                    }
+                    continue;
+                }
                 if outcome == "full_combo" && waits {
                     out.push(moment(*at, "full_combo_waits", i));
                     continue;

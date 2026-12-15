@@ -11,26 +11,21 @@
     },
     {
       "at": 30.0,
-      "kind": "full_combo_waits",
+      "kind": "end_lamp",
+      "line": "evaluation lamp glorious flag",
       "source": 2
     },
     {
       "at": 30.0,
       "kind": "cleared",
-      "source": 3
-    },
-    {
-      "at": 35.25,
-      "kind": "lamp",
-      "line": "evaluation lamp glorious flag",
-      "source": 4,
-      "place": "results"
+      "source": 2
     },
     {
       "at": 35.25,
       "kind": "grade",
       "line": "evaluation grade ss",
-      "source": 4
+      "source": 4,
+      "place": "results"
     },
     {
       "at": 35.25,
@@ -195,56 +190,56 @@
       {
         "do": "start",
         "sound": 1,
-        "entry": 2,
+        "entry": 1,
         "at": 30.0,
-        "line": "gameplay cleared",
+        "line": "evaluation lamp glorious flag",
         "take": 0,
-        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
-        "voiced_end": 31.18,
-        "sound_end": 31.881
+        "voiced_end": 32.17,
+        "sound_end": 32.9
       },
       {
         "do": "start",
         "sound": 2,
-        "entry": 3,
-        "at": 35.25,
-        "line": "evaluation lamp glorious flag",
+        "entry": 2,
+        "at": 32.17,
+        "line": "gameplay cleared",
         "take": 0,
-        "voiced_end": 37.42,
-        "sound_end": 38.15
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 33.35,
+        "sound_end": 34.051
       },
       {
         "do": "start",
         "sound": 3,
-        "entry": 4,
-        "at": 37.42,
+        "entry": 3,
+        "at": 35.25,
         "line": "evaluation aa",
         "take": 0,
         "file": "Clank/en/evaluation aa/excellent.mp3",
-        "voiced_end": 38.17,
-        "sound_end": 38.883
+        "voiced_end": 36.0,
+        "sound_end": 36.713
       },
       {
         "do": "start",
         "sound": 4,
-        "entry": 5,
-        "at": 38.17,
+        "entry": 4,
+        "at": 36.0,
         "line": "evaluation new record",
         "take": 0,
         "file": "Clank/en/evaluation new record/a-new-record.mp3",
-        "voiced_end": 39.160000000000004,
-        "sound_end": 39.92
+        "voiced_end": 36.99,
+        "sound_end": 37.75
       },
       {
         "do": "start",
         "sound": 5,
-        "entry": 6,
-        "at": 39.160000000000004,
+        "entry": 5,
+        "at": 36.99,
         "line": "evaluation cheer",
         "take": 0,
         "file": "Clank/en/evaluation cheer/bravo.mp3",
-        "voiced_end": 39.89,
-        "sound_end": 40.544000000000004
+        "voiced_end": 37.72,
+        "sound_end": 38.374
       }
     ],
     "trace": [
@@ -295,23 +290,27 @@
       {
         "id": 1,
         "at": 30.0,
-        "kind": "full_combo_waits",
+        "kind": "end_lamp",
         "moment": 1,
         "source": 2,
         "class": "outcome",
-        "sense": "neutral",
-        "line": null,
+        "sense": "praise",
+        "line": "evaluation lamp glorious flag",
         "until": null,
         "subject": null,
         "steps": [
           {
-            "step": "noted",
-            "at": 30.0
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 32.17,
+            "sound_end": 32.9,
+            "sound": 1
           }
         ],
-        "fate": "noted",
+        "fate": "said",
         "words": [
-          "At 30.00 the play kept a full combo; its line waits for the results' lamp line, as the grade lands (O20: the lamp waits)."
+          "Said at 30.00 (take 1): its voice to 32.17, its sound to 32.90."
         ],
         "state": {
           "at": 30.0,
@@ -337,7 +336,7 @@
         "at": 30.0,
         "kind": "cleared",
         "moment": 2,
-        "source": 3,
+        "source": 2,
         "class": "outcome",
         "sense": "praise",
         "line": "gameplay cleared",
@@ -345,21 +344,37 @@
         "subject": null,
         "steps": [
           {
-            "step": "said",
+            "step": "waited",
             "at": 30.0,
+            "behind": 1,
+            "until": null
+          },
+          {
+            "step": "said",
+            "at": 32.17,
             "take": 0,
-            "voiced_end": 31.18,
-            "sound_end": 31.881,
-            "sound": 1
+            "voiced_end": 33.35,
+            "sound_end": 34.051,
+            "sound": 2
           }
         ],
-        "fate": "said",
+        "fate": "waited_then_said",
         "words": [
-          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
+          "At 30.00, #1 end_lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 32.17 (take 1): its voice to 33.35, its sound to 34.05."
         ],
         "state": {
           "at": 30.0,
-          "speaking": null,
+          "speaking": {
+            "entry": 1,
+            "kind": "end_lamp",
+            "line": "evaluation lamp glorious flag",
+            "class": "outcome",
+            "sense": "praise",
+            "start": 30.0,
+            "voiced_end": 32.17,
+            "sound_end": 32.9
+          },
           "waiting": [
             
           ],
@@ -379,28 +394,34 @@
       {
         "id": 3,
         "at": 35.25,
-        "kind": "lamp",
+        "kind": "grade",
         "moment": 3,
         "source": 4,
         "class": "outcome",
-        "sense": "praise",
-        "line": "evaluation lamp glorious flag",
+        "sense": "neutral",
+        "line": "evaluation aa",
         "until": null,
         "subject": null,
         "place": "results",
         "steps": [
           {
+            "step": "fell_back",
+            "wanted": "evaluation grade ss",
+            "said": "evaluation aa"
+          },
+          {
             "step": "said",
             "at": 35.25,
             "take": 0,
-            "voiced_end": 37.42,
-            "sound_end": 38.15,
-            "sound": 2
+            "voiced_end": 36.0,
+            "sound_end": 36.713,
+            "sound": 3
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 35.25 (take 1): its voice to 37.42, its sound to 38.15."
+          "The pack has no \"evaluation grade ss\"; its fallback \"evaluation aa\" is said instead.",
+          "Said at 35.25 (take 1): its voice to 36.00, its sound to 36.71."
         ],
         "state": {
           "at": 35.25,
@@ -424,21 +445,16 @@
       {
         "id": 4,
         "at": 35.25,
-        "kind": "grade",
+        "kind": "new_record",
         "moment": 4,
         "source": 4,
         "class": "outcome",
-        "sense": "neutral",
-        "line": "evaluation aa",
+        "sense": "praise",
+        "line": "evaluation new record",
         "until": null,
         "subject": null,
         "place": "results",
         "steps": [
-          {
-            "step": "fell_back",
-            "wanted": "evaluation grade ss",
-            "said": "evaluation aa"
-          },
           {
             "step": "waited",
             "at": 35.25,
@@ -447,30 +463,29 @@
           },
           {
             "step": "said",
-            "at": 37.42,
+            "at": 36.0,
             "take": 0,
-            "voiced_end": 38.17,
-            "sound_end": 38.883,
-            "sound": 3
+            "voiced_end": 36.99,
+            "sound_end": 37.75,
+            "sound": 4
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "The pack has no \"evaluation grade ss\"; its fallback \"evaluation aa\" is said instead.",
-          "At 35.25, #3 lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 37.42 (take 1): its voice to 38.17, its sound to 38.88."
+          "At 35.25, #3 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 36.00 (take 1): its voice to 36.99, its sound to 37.75."
         ],
         "state": {
           "at": 35.25,
           "speaking": {
             "entry": 3,
-            "kind": "lamp",
-            "line": "evaluation lamp glorious flag",
+            "kind": "grade",
+            "line": "evaluation aa",
             "class": "outcome",
-            "sense": "praise",
+            "sense": "neutral",
             "start": 35.25,
-            "voiced_end": 37.42,
-            "sound_end": 38.15
+            "voiced_end": 36.0,
+            "sound_end": 36.713
           },
           "waiting": [
             
@@ -491,74 +506,8 @@
       {
         "id": 5,
         "at": 35.25,
-        "kind": "new_record",
-        "moment": 5,
-        "source": 4,
-        "class": "outcome",
-        "sense": "praise",
-        "line": "evaluation new record",
-        "until": null,
-        "subject": null,
-        "place": "results",
-        "steps": [
-          {
-            "step": "waited",
-            "at": 35.25,
-            "behind": 3,
-            "until": null
-          },
-          {
-            "step": "said",
-            "at": 38.17,
-            "take": 0,
-            "voiced_end": 39.160000000000004,
-            "sound_end": 39.92,
-            "sound": 4
-          }
-        ],
-        "fate": "waited_then_said",
-        "words": [
-          "At 35.25, #3 lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 38.17 (take 1): its voice to 39.16, its sound to 39.92."
-        ],
-        "state": {
-          "at": 35.25,
-          "speaking": {
-            "entry": 3,
-            "kind": "lamp",
-            "line": "evaluation lamp glorious flag",
-            "class": "outcome",
-            "sense": "praise",
-            "start": 35.25,
-            "voiced_end": 37.42,
-            "sound_end": 38.15
-          },
-          "waiting": [
-            {
-              "entry": 4,
-              "kind": "grade",
-              "class": "outcome",
-              "until": null
-            }
-          ],
-          "cooldowns": [
-            
-          ],
-          "retort": {
-            "used": 0,
-            "limit": 2,
-            "last": null
-          },
-          "fading": [
-            
-          ]
-        }
-      },
-      {
-        "id": 6,
-        "at": 35.25,
         "kind": "cheer",
-        "moment": 6,
+        "moment": 5,
         "source": 4,
         "class": "outcome",
         "sense": "praise",
@@ -575,39 +524,33 @@
           },
           {
             "step": "said",
-            "at": 39.160000000000004,
+            "at": 36.99,
             "take": 0,
-            "voiced_end": 39.89,
-            "sound_end": 40.544000000000004,
+            "voiced_end": 37.72,
+            "sound_end": 38.374,
             "sound": 5
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 35.25, #3 lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 39.16 (take 1): its voice to 39.89, its sound to 40.54."
+          "At 35.25, #3 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 36.99 (take 1): its voice to 37.72, its sound to 38.37."
         ],
         "state": {
           "at": 35.25,
           "speaking": {
             "entry": 3,
-            "kind": "lamp",
-            "line": "evaluation lamp glorious flag",
+            "kind": "grade",
+            "line": "evaluation aa",
             "class": "outcome",
-            "sense": "praise",
+            "sense": "neutral",
             "start": 35.25,
-            "voiced_end": 37.42,
-            "sound_end": 38.15
+            "voiced_end": 36.0,
+            "sound_end": 36.713
           },
           "waiting": [
             {
               "entry": 4,
-              "kind": "grade",
-              "class": "outcome",
-              "until": null
-            },
-            {
-              "entry": 5,
               "kind": "new_record",
               "class": "outcome",
               "until": null
@@ -703,17 +646,22 @@
       {
         "at": 30.0,
         "speaking": {
-          "entry": 2,
-          "kind": "cleared",
-          "line": "gameplay cleared",
+          "entry": 1,
+          "kind": "end_lamp",
+          "line": "evaluation lamp glorious flag",
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 31.18,
-          "sound_end": 31.881
+          "voiced_end": 32.17,
+          "sound_end": 32.9
         },
         "waiting": [
-          
+          {
+            "entry": 2,
+            "kind": "cleared",
+            "class": "outcome",
+            "until": null
+          }
         ],
         "cooldowns": [
           
@@ -728,16 +676,16 @@
         ]
       },
       {
-        "at": 31.18,
+        "at": 32.17,
         "speaking": {
           "entry": 2,
           "kind": "cleared",
           "line": "gameplay cleared",
           "class": "outcome",
           "sense": "praise",
-          "start": 30.0,
-          "voiced_end": 31.18,
-          "sound_end": 31.881
+          "start": 32.17,
+          "voiced_end": 33.35,
+          "sound_end": 34.051
         },
         "waiting": [
           
@@ -755,7 +703,34 @@
         ]
       },
       {
-        "at": 31.881,
+        "at": 33.35,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 32.17,
+          "voiced_end": 33.35,
+          "sound_end": 34.051
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.051,
         "speaking": null,
         "waiting": [
           
@@ -776,67 +751,23 @@
         "at": 35.25,
         "speaking": {
           "entry": 3,
-          "kind": "lamp",
-          "line": "evaluation lamp glorious flag",
-          "class": "outcome",
-          "sense": "praise",
-          "start": 35.25,
-          "voiced_end": 37.42,
-          "sound_end": 38.15
-        },
-        "waiting": [
-          {
-            "entry": 4,
-            "kind": "grade",
-            "class": "outcome",
-            "until": null
-          },
-          {
-            "entry": 5,
-            "kind": "new_record",
-            "class": "outcome",
-            "until": null
-          },
-          {
-            "entry": 6,
-            "kind": "cheer",
-            "class": "outcome",
-            "until": null
-          }
-        ],
-        "cooldowns": [
-          
-        ],
-        "retort": {
-          "used": 0,
-          "limit": 2,
-          "last": null
-        },
-        "fading": [
-          
-        ]
-      },
-      {
-        "at": 37.42,
-        "speaking": {
-          "entry": 4,
           "kind": "grade",
           "line": "evaluation aa",
           "class": "outcome",
           "sense": "neutral",
-          "start": 37.42,
-          "voiced_end": 38.17,
-          "sound_end": 38.883
+          "start": 35.25,
+          "voiced_end": 36.0,
+          "sound_end": 36.713
         },
         "waiting": [
           {
-            "entry": 5,
+            "entry": 4,
             "kind": "new_record",
             "class": "outcome",
             "until": null
           },
           {
-            "entry": 6,
+            "entry": 5,
             "kind": "cheer",
             "class": "outcome",
             "until": null
@@ -855,20 +786,20 @@
         ]
       },
       {
-        "at": 38.17,
+        "at": 36.0,
         "speaking": {
-          "entry": 5,
+          "entry": 4,
           "kind": "new_record",
           "line": "evaluation new record",
           "class": "outcome",
           "sense": "praise",
-          "start": 38.17,
-          "voiced_end": 39.160000000000004,
-          "sound_end": 39.92
+          "start": 36.0,
+          "voiced_end": 36.99,
+          "sound_end": 37.75
         },
         "waiting": [
           {
-            "entry": 6,
+            "entry": 5,
             "kind": "cheer",
             "class": "outcome",
             "until": null
@@ -887,16 +818,16 @@
         ]
       },
       {
-        "at": 39.160000000000004,
+        "at": 36.99,
         "speaking": {
-          "entry": 6,
+          "entry": 5,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 39.160000000000004,
-          "voiced_end": 39.89,
-          "sound_end": 40.544000000000004
+          "start": 36.99,
+          "voiced_end": 37.72,
+          "sound_end": 38.374
         },
         "waiting": [
           
@@ -914,16 +845,16 @@
         ]
       },
       {
-        "at": 39.89,
+        "at": 37.72,
         "speaking": {
-          "entry": 6,
+          "entry": 5,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 39.160000000000004,
-          "voiced_end": 39.89,
-          "sound_end": 40.544000000000004
+          "start": 36.99,
+          "voiced_end": 37.72,
+          "sound_end": 38.374
         },
         "waiting": [
           
@@ -941,7 +872,7 @@
         ]
       },
       {
-        "at": 40.544000000000004,
+        "at": 38.374,
         "speaking": null,
         "waiting": [
           

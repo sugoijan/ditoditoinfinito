@@ -1,10 +1,10 @@
 {
   "id": "lamp-skip",
-  "title": "Lamp then grade: a skip, then the lamp's line",
+  "title": "The lamp at the play's end: a skip while the end still talks",
   "place": "play",
   "from": 28,
   "to": 44,
-  "about": "The maintainer's proposal of 2026-12-14 (nothing adopted): under DDI the results say the lamp's line as the grade lands, then the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up (O21: lamp then grade). The lines are raised from what the play came to; switch O21 and O20 in the Rules tab to compare. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. An Amazing Full Combo with SSS; the player presses 0.7 s into the results, mid-climb (D3). Under O18's recommendation only the landing's first line is said: here the lamp's, so the SSS, the new record and the cheer are dropped.",
+  "about": "The maintainer's decision of 2026-12-15 (O21): under DDI the play's end says the lamp's line in place of today's full combo line, cleared after it, read from what the play came to; as the grade lands, the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up; no lamp line on the results, so a full combo is said once. Switch O21 in the Rules tab to compare the earlier proposals (round AV6's lamp then grade, round AV5's grade first); the scenario's play_end happenings are today's end, which those keep. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. An Amazing Full Combo with SSS; the player presses 0.7 s into the results, mid-climb, while the Amazing Full Combo's line or cleared after it is still being said. The press fades it and drops what waits (D3); of the landing's lines only the first is said (O18, decided 2026-12-15): the SSS's line, so the new record and the cheer are dropped.",
   "happenings": [
     {
       "what": "first_note",

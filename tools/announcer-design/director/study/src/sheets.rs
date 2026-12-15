@@ -42,6 +42,9 @@ pub struct Situation {
     /// A line proposed for a moment today's game has (round AV5's grade
     /// by our own letters): the draft's, whatever its kind.
     pub proposed: bool,
+    /// Its `when_proposed` is the maintainer's decision (2026-12-15, the
+    /// results' lines under DDI), not built yet.
+    pub decided: bool,
 }
 
 const BLANK: Situation = Situation {
@@ -58,15 +61,18 @@ const BLANK: Situation = Situation {
     before: None,
     show: "",
     proposed: false,
+    decided: false,
 };
 
-/// The proposal of round AV5 (section 2.21): when the grade's own line
-/// is said.
-const GRADE_PROPOSED: &str = "Under DDI, on the results as the grade lands: after the lamp's line where the play earned a lamp above Clear (the maintainer's proposal of 2026-12-14, O21: lamp then grade), else first (round AV5's order, O21's other answer); then at most one of first clear, new record or near the next letter, then the cheer from SS up, as today. Not on a fail's or a quit's results. A StepMania-family pack without it says the folder today's game says for that grade.";
+/// When the grade's own line is said: round AV5's proposal of our own
+/// letters, in the results' order the maintainer decided on 2026-12-15
+/// (section 2.21).
+const GRADE_DECIDED: &str = "Under DDI, on the results as the grade lands, the first of the results' lines: the lamp's line, where the play earned one above Clear, was said at the play's end, and none is said on the results. Then at most one of first clear, new record or near the next letter, then the cheer from SS up, as today; every line that applies is said (O19: no cap). After a press that skipped the reveal, it alone is said (O18: the first). Not on a fail's or a quit's results. A StepMania-family pack without it says the folder today's game says for that grade.";
 
-/// The proposal of round AV6 (the maintainer's, 2026-12-14; section
-/// 2.21): when the lamp's own line is said.
-const LAMP_PROPOSED: &str = "Proposed by the maintainer on 2026-12-14 (nothing adopted): under DDI, on the results as the grade lands, the first of the results' lines, the grade's line right after it (O21: lamp then grade). Only for a lamp above Clear; Absolute Dito, the top lamp and the top grade at once, is said by the grade's line alone. Not on a fail's or a quit's results, nor in a battle stage. Under O20's recommendation the play's end said only cleared, so this is the first time the full combo is said; where the end said it (O20: both) it is said a second time, and O20's other answer leaves this line out then.";
+/// When the lamp's own line is said: at the play's end, as the
+/// maintainer decided on 2026-12-15 (section 2.21; round AV6 had proposed
+/// it on the results).
+const LAMP_DECIDED: &str = "Under DDI, at the play's end, as the last note is judged, in place of today's full combo line; cleared follows at its voiced end. Only for a lamp above Clear: a plain Clear says cleared and a fail failed, as today, and Absolute Dito has no lamp line there (the end silent, assumed; its own line says it as the grade lands). It reads the play's own lamp, so a stray press counted as a Boo makes it the Break Flag's line where today's full combo rule, which counts no Boo, would say a full combo. Never on the results: a full combo is said once.";
 
 const BATTLE_LATE: &str = "At once where nothing speaks; after a combo or end line's voice (no window); over a battle line of lower priority (both play); dropped behind one of equal or higher priority.";
 
@@ -382,6 +388,9 @@ pub fn situations() -> Vec<Situation> {
             when_today: Some(
                 "As the play ends with a full combo, 0.03 s after the frame: w1 when every judgment was the best, w2 when nothing was worse than the second, w3 the third, the plain one otherwise (each falls back to the plain one). Cleared follows at its voiced end.",
             ),
+            when_proposed: Some(
+                "Under DDI, not said: the lamp's line is said in its place (the maintainer's decision of 2026-12-15); its folders stay the lamp lines' last fallbacks there. Under the other rulesets, as today.",
+            ),
             saw: "The last note has just been judged and the combo was never broken.",
             not_assume: &[
                 "The grade or the score.",
@@ -393,6 +402,7 @@ pub fn situations() -> Vec<Situation> {
             ),
             often_today: Some("Once a play."),
             show: "show-play-full-combo",
+            decided: true,
             ..BLANK
         },
         Situation {
@@ -402,6 +412,9 @@ pub fn situations() -> Vec<Situation> {
             lines: &["gameplay cleared"],
             when_today: Some(
                 "As the play ends not failed: 0.03 s after the frame, or after the full combo line's voice where one was said.",
+            ),
+            when_proposed: Some(
+                "Under DDI, after the lamp's line's voice where the play earned a lamp above Clear, at once for a plain Clear (the maintainer's decision of 2026-12-15). Not for Absolute Dito: its end is silent (assumed, not confirmed in words).",
             ),
             saw: "The song has just ended and they got through it.",
             not_assume: &[
@@ -414,6 +427,7 @@ pub fn situations() -> Vec<Situation> {
             ),
             often_today: Some("Once a play."),
             show: "show-play-full-combo",
+            decided: true,
             ..BLANK
         },
         Situation {
@@ -632,6 +646,9 @@ pub fn situations() -> Vec<Situation> {
             when_today: Some(
                 "On the results, third in the list, a play not failed with a full combo of that kind: w1 every judgment the best, w2 nothing worse than the second, w3 the third, w4 a plain full combo where the rules keep the combo on the fourth judgment.",
             ),
+            when_proposed: Some(
+                "Under DDI, not said on the results: no lamp line is said there (the maintainer's decision of 2026-12-15); these folders are the lamp lines' last fallbacks at the play's end. Under the other rulesets, as today.",
+            ),
             saw: "The results show a full combo; the grade has landed.",
             not_assume: &[
                 "A new record or a first clear (those come first where they apply).",
@@ -640,6 +657,7 @@ pub fn situations() -> Vec<Situation> {
             late_today: Some("Said once the grade lands."),
             often_today: Some("Once, as the first the pack has of the results' list."),
             show: "stress-results",
+            decided: true,
             ..BLANK
         },
         Situation {
@@ -691,100 +709,120 @@ pub fn situations() -> Vec<Situation> {
             before: Some("Always the results' line (a record, a full combo or the grade)."),
             show: "reveal-top",
             proposed: false,
+            decided: false,
         },
-        // ------------------------------------- results, proposed (AV6)
+        // -------------------- the play's end, the lamp (decided 2026-12-15)
         Situation {
             id: "lamp_break_flag",
-            title: "Results: Break Flag (proposed, the lamp)",
-            kind: "lamp",
+            title: "The play's end: Break Flag (the lamp)",
+            kind: "end_lamp",
             lines: &["evaluation lamp break flag"],
-            when_proposed: Some(LAMP_PROPOSED),
-            saw: "BREAK FLAG has just appeared in gold beside the grade as it landed: exactly one break in the whole play (a Good, a Too late or a Miss, a mine stepped on, a hold or roll let go, or a stray press counted as a Boo); everything else kept the combo. Nothing on the field said so at the play's end.",
+            when_proposed: Some(LAMP_DECIDED),
+            saw: "The last note has just been judged, and the play came to exactly one break (a Good, a Too late or a Miss, a mine stepped on, a hold or roll let go, or a stray press counted as a Boo); everything else kept the combo. Nothing on the field shows it (no full-combo effect is drawn): the results show BREAK FLAG in gold beside the grade as it lands.",
             not_assume: &[
-                "That the combo broke: a hold let go or a Boo counts as the break but leaves the combo running, and the play's end may even have said a full combo for a Boo.",
+                "That the combo broke: a hold let go or a Boo counts as the break but leaves the combo running, and the combo counter may show no break at all.",
                 "Which judgment it was, or where.",
-                "The grade: it is said next.",
+                "The grade or the score: the grade lands on the results 3 to 6 s later.",
+                "That cleared has been said (it comes after).",
             ],
             show: "lamp-break-flag-b",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "lamp_full_combo",
-            title: "Results: Full Combo (proposed, the lamp)",
-            kind: "lamp",
+            title: "The play's end: Full Combo (the lamp)",
+            kind: "end_lamp",
             lines: &["evaluation lamp full combo"],
-            when_proposed: Some(LAMP_PROPOSED),
-            saw: "FULL COMBO has just appeared beside the grade: no break, the worst judgment a Great, more than one of them.",
+            when_proposed: Some(LAMP_DECIDED),
+            saw: "The last note has just been judged: no break, the worst judgment a Great, more than one of them. Nothing on the field shows it (no full-combo effect is drawn): the results show FULL COMBO beside the grade as it lands.",
             not_assume: &[
                 "A high grade: a full combo of Greats may be an A or lower.",
-                "That it was said before: under O20's recommendation the play's end said only cleared.",
+                "The grade or the score: the grade lands on the results 3 to 6 s later.",
+                "That cleared has been said (it comes after).",
             ],
             show: "lamp-full-combo-a",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "lamp_great_flag",
-            title: "Results: Great Flag (proposed, the lamp)",
-            kind: "lamp",
+            title: "The play's end: Great Flag (the lamp)",
+            kind: "end_lamp",
             lines: &["evaluation lamp great flag"],
-            when_proposed: Some(LAMP_PROPOSED),
-            saw: "GREAT FLAG has just appeared beside the grade: no break, exactly one Great, every other tap Glorious or better: one judgment short of a Glorious Full Combo.",
+            when_proposed: Some(LAMP_DECIDED),
+            saw: "The last note has just been judged: no break, exactly one Great, every other tap Glorious or better: one judgment short of a Glorious Full Combo. Nothing on the field shows it (no full-combo effect is drawn): the results show GREAT FLAG beside the grade as it lands.",
             not_assume: &[
                 "Where the one Great was.",
                 "That they know the flag's name: say what it means (one away from the next full combo).",
+                "The grade or the score: the grade lands on the results 3 to 6 s later.",
+                "That cleared has been said (it comes after).",
             ],
-            show: "lamp-full-combo-a",
+            show: "lamp-great-flag-s",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "lamp_glorious_full_combo",
-            title: "Results: Glorious Full Combo (proposed, the lamp)",
-            kind: "lamp",
+            title: "The play's end: Glorious Full Combo (the lamp)",
+            kind: "end_lamp",
             lines: &["evaluation lamp glorious full combo"],
-            when_proposed: Some(LAMP_PROPOSED),
-            saw: "GLORIOUS FULL COMBO has just appeared beside the grade: no break, the worst judgment a Glorious, more than one of them.",
-            not_assume: &["The grade: SS and SSS both come with it, and it is said next."],
-            show: "lamp-glorious-flag-ss",
+            when_proposed: Some(LAMP_DECIDED),
+            saw: "The last note has just been judged: no break, the worst judgment a Glorious, more than one of them. Nothing on the field shows it (no full-combo effect is drawn): the results show GLORIOUS FULL COMBO beside the grade as it lands.",
+            not_assume: &[
+                "The grade: SS and SSS both come with it.",
+                "The grade or the score: the grade lands on the results 3 to 6 s later.",
+                "That cleared has been said (it comes after).",
+            ],
+            show: "lamp-glorious-full-combo-sss",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "lamp_glorious_flag",
-            title: "Results: Glorious Flag (proposed, the lamp)",
-            kind: "lamp",
+            title: "The play's end: Glorious Flag (the lamp)",
+            kind: "end_lamp",
             lines: &["evaluation lamp glorious flag"],
-            when_proposed: Some(LAMP_PROPOSED),
-            saw: "GLORIOUS FLAG has just appeared beside the grade: no break, exactly one Glorious, every other tap Amazing or better: one judgment short of an Amazing Full Combo.",
-            not_assume: &["Where the one Glorious was.", "The grade: it is said next."],
+            when_proposed: Some(LAMP_DECIDED),
+            saw: "The last note has just been judged: no break, exactly one Glorious, every other tap Amazing or better: one judgment short of an Amazing Full Combo. Nothing on the field shows it (no full-combo effect is drawn): the results show GLORIOUS FLAG beside the grade as it lands.",
+            not_assume: &[
+                "Where the one Glorious was.",
+                "The grade or the score: the grade lands on the results 3 to 6 s later.",
+                "That cleared has been said (it comes after).",
+            ],
             show: "lamp-glorious-flag-ss",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "lamp_amazing_full_combo",
-            title: "Results: Amazing Full Combo (proposed, the lamp)",
-            kind: "lamp",
+            title: "The play's end: Amazing Full Combo (the lamp)",
+            kind: "end_lamp",
             lines: &["evaluation lamp amazing full combo"],
-            when_proposed: Some(LAMP_PROPOSED),
-            saw: "AMAZING FULL COMBO has just appeared beside the grade: no break, every tap Amazing or better, but not every one Absolute (that would be Absolute Dito, said by the grade's line alone).",
+            when_proposed: Some(LAMP_DECIDED),
+            saw: "The last note has just been judged: no break, every tap Amazing or better, but not every one Absolute (that would be Absolute Dito, which has no line at the play's end). Nothing on the field shows it (no full-combo effect is drawn): the results show AMAZING FULL COMBO beside the grade as it lands.",
             not_assume: &[
                 "That it was perfect: Absolute Dito is the perfect play.",
-                "The grade: it is said next.",
+                "The grade or the score: the grade lands on the results 3 to 6 s later.",
+                "That cleared has been said (it comes after).",
             ],
-            show: "lamp-skip",
+            show: "lamp-amazing-full-combo-sss",
             proposed: true,
+            decided: true,
             ..BLANK
         },
-        // ------------------------------------- results, proposed (AV5)
+        // ------------------- results, the grade's own (decided 2026-12-15)
         Situation {
             id: "grade_d",
-            title: "Results: a D (proposed)",
+            title: "Results: a D",
             kind: "grade",
             lines: &["evaluation grade d"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "A D has just landed: they cleared, under 42 %. The wheel came to rest on the lowest letter.",
             not_assume: &[
                 "That it was close to failing: a D covers every clear under 42 %.",
@@ -792,116 +830,129 @@ pub fn situations() -> Vec<Situation> {
             ],
             show: "reveal-low",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_c",
-            title: "Results: a C (proposed)",
+            title: "Results: a C",
             kind: "grade",
             lines: &["evaluation grade c"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "A C has just landed: 42 % to under 60 %.",
             not_assume: &["That it is better or worse than their last play: new record says that."],
-            show: "proposal-near",
+            show: "lamp-clear-c",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_b",
-            title: "Results: a B (proposed)",
+            title: "Results: a B",
             kind: "grade",
             lines: &["evaluation grade b"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "A B has just landed: 60 % to under 75 %.",
             not_assume: &["That it is better or worse than their last play: new record says that."],
-            show: "proposal-near",
+            show: "lamp-break-flag-b",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_a",
-            title: "Results: an A (proposed)",
+            title: "Results: an A",
             kind: "grade",
             lines: &["evaluation grade a"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "An A has just landed: 75 % to under 89 %.",
             not_assume: &[
-                "A full combo: where there was one, the lamp's line said it just before (the end line under round AV5's order).",
+                "A full combo: where there was one, the lamp's line at the play's end said it.",
                 "That the next letter was near: near the next letter says that.",
             ],
-            show: "proposal-near",
+            show: "lamp-full-combo-a",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_s",
-            title: "Results: an S (proposed)",
+            title: "Results: an S",
             kind: "grade",
             lines: &["evaluation grade s"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "An S has just landed: 89 % to under 95 %.",
             not_assume: &[
-                "A full combo: where there was one, the lamp's line said it just before (the end line under round AV5's order).",
+                "A full combo: where there was one, the lamp's line at the play's end said it.",
             ],
-            show: "proposal-near",
+            show: "lamp-great-flag-s",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_ss",
-            title: "Results: an SS (proposed)",
+            title: "Results: an SS",
             kind: "grade",
             lines: &["evaluation grade ss"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "An SS has just landed: 95 % to under 99 %. The cheer follows it.",
             not_assume: &[
-                "A full combo: where there was one, the lamp's line said it just before (the end line under round AV5's order).",
+                "A full combo: where there was one, the lamp's line at the play's end said it.",
             ],
-            show: "proposal-top",
+            show: "lamp-glorious-flag-ss",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_sss",
-            title: "Results: SSS (proposed, a top grade)",
+            title: "Results: SSS (a top grade)",
             kind: "grade",
             lines: &["evaluation grade sss"],
-            when_proposed: Some(GRADE_PROPOSED),
+            when_proposed: Some(GRADE_DECIDED),
             saw: "SSS has just landed: 99 % or more, after the longest wait the wheel has (5 s). The cheer follows it.",
-            not_assume: &["That it was perfect: Absolute Dito has its own line."],
-            show: "proposal-top",
+            not_assume: &[
+                "That it was perfect: Absolute Dito has its own line.",
+                "A full combo: where there was one, the lamp's line at the play's end said it.",
+            ],
+            show: "lamp-amazing-full-combo-sss",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "grade_absolute",
-            title: "Results: Absolute Dito (proposed, the top grade)",
+            title: "Results: Absolute Dito (the top grade)",
             kind: "grade",
             lines: &["evaluation grade absolute"],
-            when_proposed: Some(GRADE_PROPOSED),
-            saw: "Absolute Dito has just landed: every tap and lift at the best judgment, no mine stepped on, every hold and roll held. It is the top lamp and the top grade at once (ABSOLUTE DITO beside it), and this one line says both: under the maintainer's proposal of 2026-12-14 no lamp line comes before it, and the play's end said only cleared (O20's recommendation). Also an autoplay's or a CPU's (Absolute Bot), in a replay.",
+            when_proposed: Some(GRADE_DECIDED),
+            saw: "Absolute Dito has just landed: every tap and lift at the best judgment, no mine stepped on, every hold and roll held. It is the top lamp and the top grade at once (ABSOLUTE DITO beside it), and this one line says both. The play's end said nothing of it (no lamp line there for Absolute Dito, and its end silent, assumed: not even cleared), so this is the first word of it, after the longest wait the wheel has (5 s). Also an autoplay's or a CPU's (Absolute Bot), in a replay.",
             not_assume: &[
                 "That a person played it: an autoplay's replay gets it too.",
                 "That it is their first: first clear and new record say what is new.",
+                "That cleared was said: under the assumed silent end it was not.",
             ],
             show: "lamp-absolute",
             proposed: true,
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "near_next",
-            title: "Results: near the next letter (proposed)",
+            title: "Results: near the next letter",
             kind: "near_next",
             lines: &["evaluation near next"],
             when_proposed: Some(
-                "Under DDI, after the grade's line, where the results' own next-grade hint (`next-hint-v1`) says the next letter was one change away (one more note at a tier or better, one Miss fewer, and so on: the hint's smallest step changes one note). Never with first clear or new record (the results say at most one of the three), never after SSS or Absolute Dito, never on a fail's or a quit's results.",
+                "Under DDI, after the grade's line, where the results' own next-grade hint (`next-hint-v1`) says the next letter was one change away (one more note at a tier or better, one Miss fewer, and so on: the hint's smallest step changes one note). In the results' order the maintainer decided on 2026-12-15: the grade's line, then the record line, then near next. Never with first clear or new record (the results say at most one of the three, as round AV5 proposed), never after SSS or Absolute Dito, never on a fail's or a quit's results.",
             ),
             saw: "The grade has just been said, and under it the results show one quiet line: the smallest change that would have given the next letter. Here it was one note.",
             not_assume: &[
                 "Which letter is next, or what the change was: the screen says it.",
                 "That they will play again.",
             ],
-            show: "proposal-near",
+            show: "lamp-full-combo-a",
+            decided: true,
             ..BLANK
         },
         // -------------------------------------------------- song select
@@ -1332,6 +1383,8 @@ pub struct Sheet {
     pub group: &'static str,
     /// today or draft.
     pub origin: &'static str,
+    /// What it proposes is the maintainer's decision, not built yet.
+    pub decided: bool,
     pub lines: Vec<&'static str>,
     pub rows: Vec<Row>,
     /// The scenario that shows it, and the kind to select there.
@@ -1527,12 +1580,15 @@ fn end_line_before(rules: &Rules, kind: &Kind, results: bool) -> String {
                 "it waits for the end line's voice to end where at most {bound} is left, else is dropped (O17: drop)"
             ),
         };
-        let ends = if c.results_shape == ddi_voice_director::ResultsShape::LampThenGrade
-            && c.end_full_combo == ddi_voice_director::EndFullCombo::LampWaits
-        {
-            "cleared or failed; under DDI's lamp then grade, the full combo's line waits for the lamp's (O20: the lamp waits), and today's game says it before cleared"
-        } else {
-            "cleared, the full combo's line then cleared, or failed"
+        use ddi_voice_director::{EndFullCombo, ResultsShape};
+        let ends = match c.results_shape {
+            ResultsShape::LampAtEnd => {
+                "under DDI the lamp's line then cleared, cleared alone for a plain Clear, nothing for Absolute Dito (assumed), or failed; today's game says the full combo's line then cleared, cleared, or failed"
+            }
+            ResultsShape::LampThenGrade if c.end_full_combo == EndFullCombo::LampWaits => {
+                "cleared or failed; under DDI's lamp then grade, the full combo's line waits for the lamp's (O20: the lamp waits), and today's game says it before cleared"
+            }
+            _ => "cleared, the full combo's line then cleared, or failed",
         };
         format!(
             "The play's end line ({ends}), begun at the last note: it may still be being said where nothing is revealed (a replay, a fail's results). A press that skips the reveal fades it (D3). Today this line then plays over it; under the draft's director the two never speak at once (D2): {rule}."
@@ -1573,7 +1629,9 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         [
             s.when_today.map(|w| format!("Today: {w}")),
             s.when_proposed.map(|w| {
-                if draft {
+                if s.decided {
+                    format!("Decided, not in the game yet: {w}")
+                } else if draft {
                     format!("Proposed, not in the game yet: {w}")
                 } else {
                     format!("Proposed: {w}")
@@ -1596,7 +1654,8 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
     // game times it (round AV4); the battle's said at a stage's results
     // too: their own words, then that.
     if group == "results" && s.proposed {
-        late.push(format!("Proposed: told as {}.", landing_words()));
+        let how = if s.decided { "Decided" } else { "Proposed" };
+        late.push(format!("{how}: told as {}.", landing_words()));
     } else if group == "results" {
         late.push(reveal_late(s.kind));
     } else if let Some(t) = s.late_today {
@@ -1755,6 +1814,13 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
     );
     // Fallback.
     let mut fb = Vec::new();
+    // The lamp's line at the play's end: where its chain finds nothing,
+    // the end says cleared alone (its own moment, which follows anyway).
+    let last = if kind.has(Tag::End) && kind.has(Tag::Lamp) {
+        "cleared alone, which follows it anyway"
+    } else {
+        "silence"
+    };
     for id in s.lines {
         let f = lines
             .iter()
@@ -1762,9 +1828,9 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             .map(|l| l.fallbacks.clone())
             .unwrap_or_default();
         fb.push(if f.is_empty() {
-            format!("{id}: nothing in its place; silence.")
+            format!("{id}: nothing in its place; {last}.")
         } else {
-            format!("{id}: {}, then silence.", f.join(", then "))
+            format!("{id}: {}, then {last}.", f.join(", then "))
         });
     }
     // A long list of one fallback each reads as one sentence.
@@ -1784,6 +1850,7 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         kind: s.kind,
         group,
         origin: if draft { "draft" } else { "today" },
+        decided: s.decided,
         lines: s.lines.to_vec(),
         rows,
         show: s.show,

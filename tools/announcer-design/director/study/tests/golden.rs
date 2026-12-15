@@ -137,3 +137,103 @@ fn the_draft_cases_come_out_as_the_draft_says() {
     let f = fates(&golden("draft-select"));
     assert_eq!(f[0], ("intro".into(), "said_then_cut".into()));
 }
+
+/// The maintainer's decisions of 2026-12-15 on the results' lines, as the
+/// golden traces show them under the defaults (plan `announcer-revamp`,
+/// sections 2.13 and 2.21).
+#[test]
+fn the_results_decisions_come_out_as_decided() {
+    let dir = dir();
+    let trace = |id: &str| -> Vec<(String, String, Option<String>)> {
+        let v: serde_json::Value =
+            serde_json::from_str(&read(&dir.join(format!("golden/{id}.json")))).unwrap();
+        v["run"]["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"] != "milestone")
+            .map(|e| {
+                (
+                    e["kind"].as_str().unwrap().into(),
+                    e["fate"].as_str().unwrap().into(),
+                    e["line"].as_str().map(String::from),
+                )
+            })
+            .collect()
+    };
+    let kinds = |id: &str| -> Vec<(String, String)> {
+        trace(id).into_iter().map(|(k, f, _)| (k, f)).collect()
+    };
+    let p = |k: &str, f: &str| (k.to_string(), f.to_string());
+    // O21: the lamp's line at the play's end, cleared after it; as the
+    // grade lands, the grade's line, then the one line of today's; no
+    // lamp line on the results.
+    for (id, lamp) in [
+        ("lamp-break-flag-b", "evaluation lamp break flag"),
+        ("lamp-full-combo-a", "evaluation lamp full combo"),
+        ("lamp-great-flag-s", "evaluation lamp great flag"),
+        (
+            "lamp-glorious-full-combo-sss",
+            "evaluation lamp glorious full combo",
+        ),
+        ("lamp-glorious-flag-ss", "evaluation lamp glorious flag"),
+        (
+            "lamp-amazing-full-combo-sss",
+            "evaluation lamp amazing full combo",
+        ),
+        // A stray press made the lamp a Break Flag: the end reads it.
+        ("lamp-stray-press", "evaluation lamp break flag"),
+    ] {
+        let t = trace(id);
+        assert_eq!(
+            (t[0].0.as_str(), t[0].2.as_deref()),
+            ("end_lamp", Some(lamp)),
+            "{id}: {t:?}"
+        );
+        assert_eq!(t[1].0, "cleared", "{id}: {t:?}");
+        assert_eq!(t[2].0, "grade", "{id}: {t:?}");
+        assert!(
+            t.iter()
+                .all(|(k, _, _)| k != "lamp" && k != "full_combo" && k != "full_combo_waits"),
+            "{id}: {t:?}"
+        );
+    }
+    // A plain Clear says cleared; a fail failed, then the fail's line.
+    assert_eq!(kinds("lamp-clear-c")[0], p("cleared", "said"));
+    assert_eq!(
+        kinds("lamp-failed"),
+        [p("failed", "said"), p("grade", "said")]
+    );
+    // Absolute Dito: a silent end (assumed), its own line as it lands.
+    assert_eq!(
+        kinds("lamp-absolute"),
+        [
+            p("end_silent", "noted"),
+            p("grade", "said"),
+            p("new_record", "waited_then_said"),
+            p("cheer", "waited_then_said"),
+        ]
+    );
+    // O17: 3 s left, the grade's line waits; more, it cuts the end.
+    assert_eq!(kinds("end-long-waits")[2], p("grade", "waited_then_said"));
+    assert_eq!(
+        kinds("end-long-cut"),
+        [
+            p("end_lamp", "said_then_cut"),
+            p("cleared", "dropped"),
+            p("grade", "said"),
+        ]
+    );
+    // O18: a skip while the end still talks: the grade's line alone.
+    assert_eq!(
+        kinds("lamp-skip"),
+        [
+            p("end_lamp", "said"),
+            p("cleared", "said_then_cut"),
+            p("skip", "noted"),
+            p("grade", "said"),
+            p("new_record", "dropped"),
+            p("cheer", "dropped"),
+        ]
+    );
+}

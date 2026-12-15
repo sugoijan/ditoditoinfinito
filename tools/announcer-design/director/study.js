@@ -247,7 +247,7 @@ function happeningLabel(h) {
     case "play_end": return `end: ${h.outcome}`;
     case "battle": return h.event + (h.until != null ? ` (until ${h.until})` : "");
     case "results": return h.kind;
-    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.covered != null ? `, Settings opened over them ${h.covered} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.facts ? `; the play came to ${h.facts.lamp.replace(/_/g, " ")}${h.facts.first_clear ? ", a first clear" : ""}${h.facts.new_record ? ", a new record" : ""}${h.facts.near_next ? ", the next letter near" : ""} (its lines raised by O21 and O20)` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
+    case "results_open": return `results open: ${h.grade ?? "no grade"}${h.reveal && h.reveal !== "wheel" ? ` (${h.reveal.replace(/_/g, " ")})` : ""}${h.skip ? `, a ${h.skip.by || "key"} press ${h.skip.at} s in` : ""}${h.covered != null ? `, Settings opened over them ${h.covered} s in` : ""}${h.says?.length ? `; then ${h.says.map((x) => x.kind).join(", ")}` : ""}${h.facts ? `; the play came to ${h.facts.lamp.replace(/_/g, " ")}${h.facts.first_clear ? ", a first clear" : ""}${h.facts.new_record ? ", a new record" : ""}${h.facts.near_next ? ", the next letter near" : ""} (its end's and results' lines raised by O21, decided)` : ""}${h.stage ? `; ${h.stage.event} once confirmed (${h.stage.confirmed} s in)` : ""}`;
     case "select": return h.which;
     default: return h.what.replace(/_/g, " ");
   }
@@ -681,7 +681,8 @@ function choiceCard(c, r, d) {
   const isB = JSON.stringify(v) === JSON.stringify(c.value);
   const isA = JSON.stringify(v) === JSON.stringify(get(d, c.path));
   const name = `choice-${c.id}-${S.editing}`;
-  return `<div class="card choice${isA ? "" : " changed"}"><h4><span class="tag">${esc(c.id)}</span> ${esc(c.question)}</h4>
+  return `<div class="card choice${isA ? "" : " changed"}"><h4><span class="tag">${esc(c.id)}</span>${c.decided ? ` <span class="tag decided">${c.decided.startsWith("Assumed") ? "assumed" : "decided"}</span>` : ""} ${esc(c.question)}</h4>
+    ${c.decided ? `<div class="small muted">${esc(c.decided)}</div>` : ""}
     <label><input type="radio" name="${name}" value="a" data-choice="${esc(c.id)}"${isA ? " checked" : ""}> A: ${esc(c.a)}</label>
     <label><input type="radio" name="${name}" value="b" data-choice="${esc(c.id)}"${isB ? " checked" : ""}> B: ${esc(c.b)}</label>
     ${!isA && !isB ? `<div class="small"><span class="tag changed">changed</span> set to neither answer under Everything: ${esc(JSON.stringify(v))}</div>` : !isA ? '<div class="small"><span class="tag changed">changed</span> from the recommendation</div>' : ""}
@@ -716,13 +717,13 @@ function renderRules() {
   const fams = Object.keys(d.cooldowns);
   host.innerHTML = `
   <div class="rule">${S.compare ? `Editing <label><input type="radio" name="editing" value="0"${S.editing === 0 ? " checked" : ""}> rules A</label> <label><input type="radio" name="editing" value="1"${S.editing === 1 ? " checked" : ""}> rules B</label> <button type="button" id="copyab">Copy A to B</button>` : "Editing the rules (tick side by side above for a second set)."}
-   <button type="button" id="resetall">Reset all to the draft's recommendations</button> <span class="muted">${changedCount(S.editing)} changed. "That seems good" (2026-12-13) decided none of these; every value here is the draft's recommendation until the maintainer chooses.</span></div>
+   <button type="button" id="resetall">Reset all to the draft's recommendations</button> <span class="muted">${changedCount(S.editing)} changed. Every value here is the draft's recommendation, or the maintainer's decision where he made one: the play's end and its results (D1 to D4 on 2026-12-14; O17, O18, O19 and O21 on 2026-12-15, O20 fallen away with them).</span></div>
   ${changedList(r, d)}
   <h3>The rules in plain words${S.compare ? ` (rules ${"AB"[S.editing]})` : ""}</h3>
   <div class="sentences">${sheetsFor(r).sentences.map((pg) => `<div class="card"><h4>${esc(pg.title)}</h4><ul>${pg.sentences.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
   <p class="small muted">Made by the core from the rules being edited: change one below and these change with it.</p>
-  <h3>The open choices</h3>
-  <p class="small muted">The draft's open questions that change what the director does. None is decided: each is set to the draft's recommendation (A) until the maintainer chooses. Show me opens a scenario where the two answers differ, A and B side by side.</p>
+  <h3>The choices</h3>
+  <p class="small muted">The draft's questions that change what the director does. Each is set to A: the draft's recommendation while it is open, the maintainer's answer where he decided it (marked decided), or what is assumed until he says (marked assumed). Show me opens a scenario where the two answers differ, A and B side by side.</p>
   <div class="choices">${sheetsFor(r).choices.map((c) => choiceCard(c, r, d)).join("")}</div>
   <details id="everything"${S.everything ? " open" : ""}><summary>Everything: the table of classes, every number, every kind and place</summary>
   <div class="rules-grid">
@@ -754,18 +755,19 @@ function renderRules() {
   ${ruleRow(["retort", "not_before"], "Never in a play's first", "num", { step: 1, unit: "s" })}
   ${ruleRow(["retort", "in_stage"], "In a stage, against the player's own praise", "bool")}
   </div>
-  <div><h3>Open choices</h3>
+  <div><h3>Choices, open and decided</h3>
   ${ruleRow(["choices", "battle_cuts_milestones"], "Battle lines cut milestones in a stage", "bool", { o: "O13" })}
   ${ruleRow(["choices", "evaluation_in_stage"], "The evaluation's remarks in a stage", "bool", { o: "O15" })}
   ${ruleRow(["choices", "pack_may_lower_class"], "A pack may lower a line's class", "bool", { o: "O16" })}
   ${ruleRow(["choices", "pack_may_mark_neutral"], "A pack may mark a praise take neutral", "bool", { o: "O3" })}
   ${ruleRow(["choices", "comment_cuts_intro"], "Song select's comment cuts the intro (section 2.8)", "bool")}
-  ${ruleRow(["choices", "end_line"], "A results line over the play's end line (D2): queue, cut or drop past the bound", "select", { o: "O17", options: ["queue", "cut", "drop"] })}
-  ${ruleRow(["choices", "end_line_bound"], "The bound: the most it waits", "num", { o: "O17", step: 0.25, unit: "s" })}
-  ${ruleRow(["choices", "after_skip"], "After a press skips the reveal (D3), the landing's lines", "select", { o: "O18", options: ["all", "first", "nothing"] })}
-  ${ruleRow(["choices", "results_at_most"], "Results lines a landing says, the cheer apart (proposed)", "optnum", { o: "O19", step: 1 })}
-  ${ruleRow(["choices", "results_shape"], "Under DDI, the results' order (from a play's facts): lamp then grade (his proposal) or grade first (round AV5)", "select", { o: "O21", options: ["lamp_then_grade", "grade_first"] })}
-  ${ruleRow(["choices", "end_full_combo"], "Under lamp then grade, the end's full combo: the lamp waits, both, or the results leave it", "select", { o: "O20", options: ["lamp_waits", "both", "results_leave"] })}
+  ${ruleRow(["choices", "end_line"], "A results line over the play's end line (D2): queue, cut or drop past the bound (decided: cut)", "select", { o: "O17", options: ["queue", "cut", "drop"] })}
+  ${ruleRow(["choices", "end_line_bound"], "The bound: the most it waits (decided: 3 s)", "num", { o: "O17", step: 0.25, unit: "s" })}
+  ${ruleRow(["choices", "after_skip"], "After a press skips the reveal (D3), the landing's lines (decided: the first)", "select", { o: "O18", options: ["all", "first", "nothing"] })}
+  ${ruleRow(["choices", "results_at_most"], "Results lines a landing says, the cheer apart (decided: no cap)", "optnum", { o: "O19", step: 1 })}
+  ${ruleRow(["choices", "results_shape"], "Under DDI, where the lamp is said and the results' order, from a play's facts: the lamp at the play's end (decided), or the earlier proposals, lamp then grade (round AV6) and grade first (round AV5)", "select", { o: "O21", options: ["lamp_at_end", "lamp_then_grade", "grade_first"] })}
+  ${ruleRow(["choices", "absolute_end"], "Under the lamp at the play's end, Absolute Dito's end: silent (assumed) or cleared", "select", { o: "2.14", options: ["silent", "cleared"] })}
+  ${ruleRow(["choices", "end_full_combo"], "Under lamp then grade alone (an earlier proposal; fallen away): the end's full combo: the lamp waits, both, or the results leave it", "select", { o: "O20", options: ["lamp_waits", "both", "results_leave"] })}
   <p class="small muted">Not switches here: O1 is the table itself (edit it above); O2 (chains or a shipped script) and O14 (when hot and good move to the evaluation) are the lines' layer; O6 to O12 are about how moments are made (song select's, trouble spots', the next letter's, a replay's, the comeback): the scenarios script those moments, so the director has nothing to switch.</p>
   </div>
   </div>
@@ -901,7 +903,7 @@ function renderLines() {
   const list = SHEET_GROUPS.map(([g, title]) => {
     const items = data.sheets.filter((x) => x.group === g);
     if (!items.length) return "";
-    return `<h4>${esc(title)}</h4><ul>${items.map((x) => `<li><a href="#" data-sheet="${x.id}"${x.id === sheet.id ? ' aria-current="true"' : ""}>${esc(x.title)}</a>${x.origin === "draft" && !/proposed/i.test(x.title) ? ' <span class="tag draft">proposed</span>' : ""}${x.lines.some(isProvisional) ? ' <span class="tag">provisional texts</span>' : ""}</li>`).join("")}</ul>`;
+    return `<h4>${esc(title)}</h4><ul>${items.map((x) => `<li><a href="#" data-sheet="${x.id}"${x.id === sheet.id ? ' aria-current="true"' : ""}>${esc(x.title)}</a>${x.decided ? ' <span class="tag decided">decided</span>' : x.origin === "draft" && !/proposed/i.test(x.title) ? ' <span class="tag draft">proposed</span>' : ""}${x.lines.some(isProvisional) ? ' <span class="tag">provisional texts</span>' : ""}</li>`).join("")}</ul>`;
   }).join("");
   // Each of the sheet's lines in the chosen pack: its own takes, its
   // fallback's, or silence; each take with what it says and a play button.
@@ -921,7 +923,7 @@ function renderLines() {
   host.innerHTML = `<div class="sheets">
   <nav class="sheetlist" aria-label="Every line">${list}</nav>
   <article class="sheet">
-    <h3>${esc(sheet.title)} ${sheet.origin === "draft" ? '<span class="tag draft">proposed: not in the game yet</span>' : '<span class="tag today">in the game today</span>'}</h3>
+    <h3>${esc(sheet.title)} ${sheet.decided && sheet.origin === "draft" ? '<span class="tag decided">decided: not in the game yet</span>' : sheet.origin === "draft" ? '<span class="tag draft">proposed: not in the game yet</span>' : sheet.decided ? '<span class="tag today">in the game today</span> <span class="tag decided">a change decided, not built</span>' : '<span class="tag today">in the game today</span>'}</h3>
     <p class="small">${sheet.lines.map((l) => `<code>${esc(l)}</code>`).join(", ")}</p>
     <dl>${sheet.rows.map((row) => `<dt>${esc(row.label)}</dt><dd>${row.items.length === 1 ? esc(row.items[0]) : `<ul>${row.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`}</dd>`).join("")}
     <dt>In this pack (${esc(p.title)})</dt><dd>${takes}</dd>
@@ -1136,9 +1138,12 @@ const TEMPLATES = {
   results_open: { grade: "S", says: [{ kind: "grade", line: "evaluation a" }] },
   // Optional on a results opening: "skip": { "at": 2, "by": "key" }, "covered": 3,
   // "reveal": "wheel" | "reduced_motion" | "none".
-  // Or, under DDI, what the play came to, its lines raised by O21 and O20
-  // (round AV6) in place of "says": "facts": { "lamp": "break_flag",
-  // "first_clear": false, "new_record": true, "near_next": false }.
+  // Or, under DDI, what the play came to, in place of "says": "facts":
+  // { "lamp": "break_flag", "first_clear": false, "new_record": true,
+  // "near_next": false }. Its results' lines are raised by O21 (and, under
+  // round AV6's lamp then grade, O20); under the decided lamp at the
+  // play's end, the end's lines too, read from the lamp, in place of the
+  // play_end happenings.
 };
 
 function renderHappenings() {

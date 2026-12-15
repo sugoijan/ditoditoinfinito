@@ -211,32 +211,67 @@
   },
   {
     "id": "lamp-break-flag-b",
-    "title": "Lamp then grade: a Break Flag with a B",
+    "title": "The lamp at the play's end: a Break Flag with a B",
     "draft": false
   },
   {
     "id": "lamp-full-combo-a",
-    "title": "Lamp then grade: a Full Combo with an A",
+    "title": "The lamp at the play's end: a Full Combo with an A",
+    "draft": false
+  },
+  {
+    "id": "lamp-great-flag-s",
+    "title": "The lamp at the play's end: a Great Flag with an S",
+    "draft": false
+  },
+  {
+    "id": "lamp-glorious-full-combo-sss",
+    "title": "The lamp at the play's end: a Glorious Full Combo with SSS",
     "draft": false
   },
   {
     "id": "lamp-glorious-flag-ss",
-    "title": "Lamp then grade: a Glorious Flag with an SS",
+    "title": "The lamp at the play's end: a Glorious Flag with an SS",
+    "draft": false
+  },
+  {
+    "id": "lamp-amazing-full-combo-sss",
+    "title": "The lamp at the play's end: an Amazing Full Combo with SSS",
     "draft": false
   },
   {
     "id": "lamp-absolute",
-    "title": "Lamp then grade: Absolute Dito, one line",
+    "title": "The lamp at the play's end: Absolute Dito, a silent end",
     "draft": false
   },
   {
     "id": "lamp-clear-c",
-    "title": "Lamp then grade: a plain Clear with a C",
+    "title": "The lamp at the play's end: a plain Clear with a C",
+    "draft": false
+  },
+  {
+    "id": "lamp-failed",
+    "title": "The lamp at the play's end: a fail",
     "draft": false
   },
   {
     "id": "lamp-skip",
-    "title": "Lamp then grade: a skip, then the lamp's line",
+    "title": "The lamp at the play's end: a skip while the end still talks",
+    "draft": false
+  },
+  {
+    "id": "lamp-stray-press",
+    "title": "The lamp at the play's end: a stray press makes a Break Flag",
+    "draft": false
+  },
+  {
+    "id": "end-long-waits",
+    "title": "O17 decided: a long end line, 3 s left as the grade lands",
+    "draft": false
+  },
+  {
+    "id": "end-long-cut",
+    "title": "O17 decided: a long end line, more than 3 s left as the grade lands",
     "draft": false
   }
 ]

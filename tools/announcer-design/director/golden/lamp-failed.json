@@ -1,0 +1,465 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "milestone",
+      "line": "gameplay 300 combo",
+      "source": 1
+    },
+    {
+      "at": 30.0,
+      "kind": "failed",
+      "source": 2
+    },
+    {
+      "at": 31.8,
+      "kind": "grade",
+      "line": "evaluation e",
+      "source": 3,
+      "place": "results"
+    }
+  ],
+  "phases": [
+    {
+      "at": 28.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "failed"
+    },
+    {
+      "at": 31.8,
+      "region": "wheel",
+      "phase": "nothing revealed"
+    },
+    {
+      "at": 31.8,
+      "region": "results",
+      "phase": "landed"
+    }
+  ],
+  "reveals": [
+    [
+      3,
+      {
+        "opened": 31.8,
+        "landed": 31.8,
+        "natural": null,
+        "skipped": false,
+        "swallowed": false,
+        "none_because": "no grade to climb (failed or quit)",
+        "reduced": false,
+        "covered": null,
+        "wheel": [
+          [
+            31.8,
+            "nothing revealed"
+          ]
+        ]
+      }
+    ]
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay 300 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 300 combo/three-hundred-combo.mp3",
+        "voiced_end": 21.47,
+        "sound_end": 22.142
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 30.0,
+        "line": "gameplay failed",
+        "take": 0,
+        "file": "Clank/en/gameplay failed/not-this-time.mp3",
+        "voiced_end": 31.08,
+        "sound_end": 31.75
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 31.8,
+        "line": "evaluation e",
+        "take": 0,
+        "file": "Clank/en/evaluation e/better-luck-next-time.mp3",
+        "voiced_end": 33.230000000000004,
+        "sound_end": 33.916000000000004
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "milestone",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 300 combo",
+        "until": 21.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.47,
+            "sound_end": 22.142,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.47, its sound to 22.14."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 30.0,
+        "kind": "failed",
+        "moment": 1,
+        "source": 2,
+        "class": "outcome",
+        "sense": "bad_news",
+        "line": "gameplay failed",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.08,
+            "sound_end": 31.75,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.08, its sound to 31.75."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 31.8,
+        "kind": "grade",
+        "moment": 2,
+        "source": 3,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "evaluation e",
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "said",
+            "at": 31.8,
+            "take": 0,
+            "voiced_end": 33.230000000000004,
+            "sound_end": 33.916000000000004,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 31.80 (take 1): its voice to 33.23, its sound to 33.92."
+        ],
+        "state": {
+          "at": 31.8,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 300 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.47,
+          "sound_end": 22.142
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.47,
+        "speaking": {
+          "entry": 0,
+          "kind": "milestone",
+          "line": "gameplay 300 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.47,
+          "sound_end": 22.142
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 22.142,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "failed",
+          "line": "gameplay failed",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 30.0,
+          "voiced_end": 31.08,
+          "sound_end": 31.75
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.08,
+        "speaking": {
+          "entry": 1,
+          "kind": "failed",
+          "line": "gameplay failed",
+          "class": "outcome",
+          "sense": "bad_news",
+          "start": 30.0,
+          "voiced_end": 31.08,
+          "sound_end": 31.75
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.75,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.8,
+        "speaking": {
+          "entry": 2,
+          "kind": "grade",
+          "line": "evaluation e",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 31.8,
+          "voiced_end": 33.230000000000004,
+          "sound_end": 33.916000000000004
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 33.230000000000004,
+        "speaking": {
+          "entry": 2,
+          "kind": "grade",
+          "line": "evaluation e",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 31.8,
+          "voiced_end": 33.230000000000004,
+          "sound_end": 33.916000000000004
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 33.916000000000004,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

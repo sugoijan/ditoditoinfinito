@@ -174,7 +174,7 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     name(trace, *by)
                 ),
                 Reason::ResultsFull { most } => format!(
-                    "Dropped at {t:.2}: {most} results lines of this landing were already said or waiting (O19, proposed)."
+                    "Dropped at {t:.2}: {most} results lines of this landing were already said or waiting (O19 set to a cap; decided on 2026-12-15: none)."
                 ),
                 Reason::EndLineCut { by } => format!(
                     "Dropped at {t:.2}: {} cut the play's end line, and this end line waiting behind it went with it (O17: cut).",
@@ -193,6 +193,10 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 } else if e.kind == "full_combo_waits" {
                     format!(
                         "At {t:.2} the play kept a full combo; its line waits for the results' lamp line, as the grade lands (O20: the lamp waits)."
+                    )
+                } else if e.kind == "end_silent" {
+                    format!(
+                        "At {t:.2} the play came to Absolute Dito: nothing is said at its end, not even cleared; the grade's line as it lands is the first word of it (assumed: the end's silence, `absolute_end`)."
                     )
                 } else if e.kind == "lamp_told" {
                     format!(

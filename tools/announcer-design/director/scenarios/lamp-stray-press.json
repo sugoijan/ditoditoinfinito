@@ -1,0 +1,54 @@
+{
+  "id": "lamp-stray-press",
+  "title": "The lamp at the play's end: a stray press makes a Break Flag",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's decision of 2026-12-15 (O21): under DDI the play's end says the lamp's line in place of today's full combo line, cleared after it, read from what the play came to; as the grade lands, the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up; no lamp line on the results, so a full combo is said once. Switch O21 in the Rules tab to compare the earlier proposals (round AV6's lamp then grade, round AV5's grade first); the scenario's play_end happenings are today's end, which those keep. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. Every tap Glorious or better, but one stray press near the last notes counted as a Boo: one break, so the lamp is a Break Flag. Today's end decides its line by StepMania's full combo rule, which counts no Boo, and would say the w2 full combo line (the scenario's play_end happenings, kept for the earlier proposals). Under the decision the end reads the lamp itself: the Break Flag's line, then cleared. As the S lands, the S's line, then the new record.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w2"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "S",
+      "facts": {
+        "lamp": "break_flag",
+        "new_record": true
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation lamp break flag",
+      "takes": [
+        {
+          "length": 2.664,
+          "voiced": 1.9
+        },
+        {
+          "length": 2.508,
+          "voiced": 1.86
+        }
+      ]
+    }
+  ]
+}

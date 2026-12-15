@@ -12,7 +12,10 @@
 //!
 //! Every number and every open choice of the draft that changes what the
 //! director does is data in [`Rules`], each defaulting to the draft's
-//! recommendation ([`Rules::default`]). None of those choices is decided.
+//! recommendation ([`Rules::default`]), or to the maintainer's decision
+//! where he made one: the play's end and its results (D1 to D4,
+//! 2026-12-14; O17, O18, O19 and O21, 2026-12-15). The rest is not
+//! decided.
 
 mod plays;
 mod rules;
@@ -21,8 +24,8 @@ mod words;
 
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    Action, AfterSkip, ByClass, Choices, Class, Cut, EndFullCombo, EndLine, Group, Kind, Origin,
-    PlaceRule, ResultsShape, Retort, Rules, Sense, Shape, Tag, draft_fallbacks,
+    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Cut, EndFullCombo, EndLine, Group,
+    Kind, Origin, PlaceRule, ResultsShape, Retort, Rules, Sense, Shape, Tag, draft_fallbacks,
 };
 pub use run::run;
 

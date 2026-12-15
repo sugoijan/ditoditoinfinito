@@ -1,0 +1,54 @@
+{
+  "id": "lamp-amazing-full-combo-sss",
+  "title": "The lamp at the play's end: an Amazing Full Combo with SSS",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's decision of 2026-12-15 (O21): under DDI the play's end says the lamp's line in place of today's full combo line, cleared after it, read from what the play came to; as the grade lands, the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up; no lamp line on the results, so a full combo is said once. Switch O21 in the Rules tab to compare the earlier proposals (round AV6's lamp then grade, round AV5's grade first); the scenario's play_end happenings are today's end, which those keep. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. No break, every tap Amazing or better but not all Absolute, SSS, a new record. At 30 the Amazing Full Combo's line in place of today's w1 line, then cleared. As SSS lands, the SSS's line, the new record, then the cheer.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w1"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "SSS",
+      "facts": {
+        "lamp": "amazing_full_combo",
+        "new_record": true
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation lamp amazing full combo",
+      "takes": [
+        {
+          "length": 2.325,
+          "voiced": 1.65
+        },
+        {
+          "length": 3.056,
+          "voiced": 2.28
+        }
+      ]
+    }
+  ]
+}
