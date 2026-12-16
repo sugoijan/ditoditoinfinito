@@ -27,6 +27,20 @@
 //! | `slow-exit` | says Bye and does not exit |
 //! | `orphan` | leaves a child holding its pipes, then exits (Unix) |
 //! | `exit-quietly` | exits after its Hello with nothing running |
+//!
+//! And those that keep songs of their own (`managed`): each answers its
+//! first snapshot well (one song, `s-1`, in its store's `good/`), then
+//! misbehaves as named.
+//!
+//! | name | what it does |
+//! |---|---|
+//! | `snapshot-outside` | names a folder reached through a link out of its store (Unix; elsewhere one that leaves it) |
+//! | `snapshot-missing` | names a folder that is not there |
+//! | `snapshot-twice` | names one song twice |
+//! | `snapshot-count` | ends a snapshot of one song saying five |
+//! | `snapshot-crash` | sends half a snapshot, then exits |
+//! | `snapshot-hang` | sends half a snapshot, then nothing |
+//! | `kept-unlisted` | answers a fetch kept with a song its snapshot does not have |
 
 use std::io::{BufReader, Write};
 use std::sync::mpsc;
@@ -58,9 +72,10 @@ fn main() {
     if mode == "hang-hello" {
         forever();
     }
-    let Ok(Some(AppMessage::Hello { .. })) = frame::read_app(&mut input) else {
+    let Ok(Some(AppMessage::Hello { dirs, .. })) = frame::read_app(&mut input) else {
         std::process::exit(2);
     };
+    let keeps = mode.starts_with("snapshot-") || mode == "kept-unlisted";
     match mode {
         "garbage" => {
             let _ = out.write_all(b"starting up, version 1.0\n");
@@ -87,9 +102,17 @@ fn main() {
         }
         _ => {}
     }
+    let mut capabilities = vec![Capability::Search, Capability::Metadata, Capability::Fetch];
+    if keeps {
+        capabilities.push(Capability::Managed);
+    }
     let hello = PluginMessage::Hello {
         protocol: if mode == "newer" { 99 } else { 1 },
-        features: vec![],
+        features: if keeps {
+            vec![FEATURE_MANAGED.into()]
+        } else {
+            vec![]
+        },
         plugin: PluginInfo {
             id: if mode == "wrong-id" {
                 "someone-else".into()
@@ -98,7 +121,7 @@ fn main() {
             },
             version: "1.0.0".into(),
         },
-        capabilities: vec![Capability::Search, Capability::Metadata, Capability::Fetch],
+        capabilities,
         inputs: vec![],
         filters: vec![],
     };
@@ -125,8 +148,49 @@ fn main() {
         title: format!("Song {n}"),
         ..ItemMeta::default()
     };
+    let store = dirs.store.unwrap_or_default();
+    let mut snapshots = 0;
     while let Ok(message) = rx.recv() {
         match message {
+            AppMessage::Snapshot { op } => {
+                snapshots += 1;
+                if snapshots == 1 {
+                    good_snapshot(&mut out, op, &store);
+                    continue;
+                }
+                let song = |id: &str, folder: &str| PluginMessage::SnapshotSong {
+                    op,
+                    song: ManagedSong {
+                        id: id.into(),
+                        folder: folder.into(),
+                        pack: None,
+                    },
+                };
+                let begin = PluginMessage::SnapshotBegin { op, revision: None };
+                write(&mut out, &begin, &[]);
+                write(&mut out, &song("s-1", "good/s-1"), &[]);
+                match mode {
+                    "snapshot-outside" => {
+                        let elsewhere = dirs.data.join("elsewhere");
+                        let _ = std::fs::create_dir_all(elsewhere.join("s-2"));
+                        #[cfg(unix)]
+                        let folder = {
+                            let _ = std::os::unix::fs::symlink(&elsewhere, store.join("out"));
+                            "out/s-2"
+                        };
+                        #[cfg(not(unix))]
+                        let folder = "good/../../elsewhere/s-2";
+                        write(&mut out, &song("s-2", folder), &[]);
+                    }
+                    "snapshot-missing" => write(&mut out, &song("s-2", "nowhere/s-2"), &[]),
+                    "snapshot-twice" => write(&mut out, &song("s-1", "good/s-1"), &[]),
+                    "snapshot-crash" => std::process::exit(5),
+                    "snapshot-hang" => forever(),
+                    _ => {}
+                }
+                let count = if mode == "snapshot-count" { 5 } else { 2 };
+                write(&mut out, &PluginMessage::SnapshotEnd { op, count }, &[]);
+            }
             AppMessage::Shutdown {} => {
                 write(&mut out, &PluginMessage::Bye {}, &[]);
                 if mode == "slow-exit" {
@@ -201,6 +265,16 @@ fn main() {
                     last,
                 };
                 match mode {
+                    "kept-unlisted" => {
+                        good_snapshot(&mut out, op, &store);
+                        let fetched = PluginMessage::Fetched {
+                            op,
+                            delivery: Delivery::Managed {
+                                songs: vec!["s-1".into(), "ghost".into()],
+                            },
+                        };
+                        write(&mut out, &fetched, &[]);
+                    }
                     "crash" => crash(),
                     "crash-mid-fetch" => {
                         write(&mut out, &file("a/song.ssc", 100, 0, false), &[b'#'; 10]);
@@ -265,6 +339,31 @@ fn main() {
             AppMessage::Open { .. } | AppMessage::Browse { .. } | AppMessage::Hello { .. } => {}
         }
     }
+}
+
+/// A whole snapshot of one song, `s-1`, written into `store`'s `good/`.
+fn good_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path) {
+    let dir = store.join("good/s-1");
+    let _ = std::fs::create_dir_all(&dir);
+    for (path, bytes) in ddi_source_test_plugins::song_files(".", 1) {
+        let name = path.rsplit('/').next().unwrap_or(&path);
+        let _ = std::fs::write(dir.join(name), bytes);
+    }
+    write(
+        out,
+        &PluginMessage::SnapshotBegin { op, revision: None },
+        &[],
+    );
+    let song = PluginMessage::SnapshotSong {
+        op,
+        song: ManagedSong {
+            id: "s-1".into(),
+            folder: "good/s-1".into(),
+            pack: None,
+        },
+    };
+    write(out, &song, &[]);
+    write(out, &PluginMessage::SnapshotEnd { op, count: 1 }, &[]);
 }
 
 fn crash() -> ! {

@@ -30,11 +30,42 @@ pub fn path_problem(path: &str) -> Option<&'static str> {
     })
 }
 
+/// Why `id` is not a song's id in a plugin's own store (`managed`), or
+/// `None`: ASCII letters, digits, `.`, `_` and `-`, a letter or digit
+/// first, at most [`MAX_SONG_ID_BYTES`]. The game keeps the player's
+/// bests, offsets and hidden songs by it, and names files by it (a
+/// preview's), so nothing else is taken.
+pub fn song_id_problem(id: &str) -> Option<&'static str> {
+    let ok = !id.is_empty()
+        && id.len() <= MAX_SONG_ID_BYTES
+        && id.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    (!ok).then_some("a song id: ASCII letters, digits, `.`, `_` and `-`, a letter or digit first, at most 128 bytes")
+}
+
+/// Why `song` is not a song of a snapshot of version 1, or `None`: its
+/// id ([`song_id_problem`]), its folder a plain relative path
+/// ([`existing_path_problem`]: the store's folders are where they are),
+/// its pack an item's text.
+pub fn managed_song_problem(song: &ManagedSong) -> Option<String> {
+    if let Some(p) = song_id_problem(&song.id) {
+        return Some(format!("{:?}: {p}", song.id));
+    }
+    if let Some(p) = existing_path_problem(&song.folder) {
+        return Some(format!("{:?}'s folder: {p}", song.id));
+    }
+    opt_text("pack", &song.pack, MAX_ITEM_TEXT_CHARS)
+}
+
 /// Why `delivery` does not answer a fetch asked as `deliver`, or `None`:
 /// a fetch given a cache folder is answered `Cached` alone (its files
-/// written there), any other never `Cached`.
+/// written there), or `Managed` (kept in the plugin's own store, which
+/// leaves the folder unused); any other never `Cached`.
 pub fn delivery_problem(deliver: &Deliver, delivery: &Delivery) -> Option<&'static str> {
     match (deliver, delivery) {
+        (_, Delivery::Managed { .. }) => None,
         (Deliver::CacheDir { .. }, Delivery::Cached { .. }) => None,
         (Deliver::CacheDir { .. }, _) => Some(
             "this fetch was given a cache folder: write its files there and answer them cached",
@@ -328,8 +359,29 @@ pub fn plugin_message_problem(message: &PluginMessage) -> Option<String> {
             Delivery::Archive { path, .. } => path_problem(path).map(|p| format!("archive path: {p}")),
             Delivery::InPlace { path } => (!path.is_absolute())
                 .then(|| "in_place: not an absolute path".into()),
+            Delivery::Managed { songs } => {
+                if songs.len() > MAX_SONGS {
+                    return Some(format!("managed: more than {MAX_SONGS} songs"));
+                }
+                let mut seen = BTreeSet::new();
+                for id in songs {
+                    if let Some(p) = song_id_problem(id) {
+                        return Some(format!("managed: {p}"));
+                    }
+                    if !seen.insert(id) {
+                        return Some("managed: a song twice".into());
+                    }
+                }
+                None
+            }
             Delivery::Files { .. } | Delivery::Cached { .. } => None,
         },
+        PluginMessage::SnapshotBegin { revision, .. } => revision
+            .as_deref()
+            .and_then(|r| id_problem("snapshot revision", r)),
+        PluginMessage::SnapshotSong { song, .. } => managed_song_problem(song),
+        PluginMessage::SnapshotEnd { count, .. } => (*count as usize > MAX_MANAGED_SONGS)
+            .then(|| format!("snapshot: more than {MAX_MANAGED_SONGS} songs")),
         PluginMessage::Failed { detail, .. } => detail
             .as_deref()
             .is_some_and(|d| d.len() > MAX_DETAIL_BYTES)
@@ -367,11 +419,11 @@ pub fn accept_hello(
 ) -> Result<Accepted, HelloProblem> {
     let PluginMessage::Hello {
         protocol,
+        features,
         plugin,
         capabilities,
         inputs,
         filters,
-        ..
     } = message
     else {
         return Err(HelloProblem::Invalid("not a Hello".into()));
@@ -411,6 +463,12 @@ pub fn accept_hello(
     }
     if !filters.is_empty() && !capabilities.contains(&Capability::Filters) {
         return Err(invalid("filters without the filters capability".into()));
+    }
+    // A minor addition: declared with the feature that adds it.
+    if capabilities.contains(&Capability::Managed)
+        && !features.iter().any(|f| f == crate::FEATURE_MANAGED)
+    {
+        return Err(invalid("managed without the managed feature".into()));
     }
     Ok(Accepted {
         protocol: *protocol,
@@ -541,6 +599,111 @@ mod tests {
         ] {
             assert!(filter_values_problem(&filters, &bad).is_some());
         }
+    }
+
+    /// A snapshot's song: an id the game may keep bests and offsets by
+    /// and name a file with, a folder inside its store, a pack of an
+    /// item's length; a managed delivery's ids the same, each once.
+    #[test]
+    fn a_kept_songs_id_and_folder_stay_plain() {
+        let song = |id: &str, folder: &str| ManagedSong {
+            id: id.into(),
+            folder: folder.into(),
+            pack: None,
+        };
+        for ok in [
+            song("u-0123456789abcdef", "songs/a"),
+            song("Kept.Song_2", "transactions/t1/songs/u-1"),
+            song(&"a".repeat(MAX_SONG_ID_BYTES), "x"),
+        ] {
+            assert_eq!(managed_song_problem(&ok), None, "{ok:?}");
+        }
+        for bad in [
+            song("", "a"),
+            song(".hidden", "a"),
+            song("-x", "a"),
+            song("../x", "a"),
+            song("a/b", "a"),
+            song("a b", "a"),
+            song("src:0123:1", "a"),
+            song("é", "a"),
+            song(&"a".repeat(MAX_SONG_ID_BYTES + 1), "a"),
+            song("a", ""),
+            song("a", "/abs"),
+            song("a", "../out"),
+            song("a", "songs/../../out"),
+            song("a", "songs\\x"),
+        ] {
+            assert!(managed_song_problem(&bad).is_some(), "{bad:?}");
+        }
+        let long_pack = ManagedSong {
+            pack: Some("p".repeat(MAX_ITEM_TEXT_CHARS + 1)),
+            ..song("a", "a")
+        };
+        assert!(managed_song_problem(&long_pack).is_some());
+        let fetched = |songs: Vec<&str>| PluginMessage::Fetched {
+            op: 1,
+            delivery: Delivery::Managed {
+                songs: songs.into_iter().map(String::from).collect(),
+            },
+        };
+        assert_eq!(plugin_message_problem(&fetched(vec!["a", "b"])), None);
+        assert!(plugin_message_problem(&fetched(vec!["a", "a"])).is_some());
+        assert!(plugin_message_problem(&fetched(vec!["../a"])).is_some());
+        let end = PluginMessage::SnapshotEnd {
+            op: 1,
+            count: MAX_MANAGED_SONGS as u32 + 1,
+        };
+        assert!(plugin_message_problem(&end).is_some());
+        // Kept in the store answers either delivery the game asked for.
+        let kept = Delivery::Managed { songs: vec![] };
+        assert_eq!(
+            delivery_problem(&Deliver::Memory { budget: 1 }, &kept),
+            None
+        );
+        assert_eq!(
+            delivery_problem(&Deliver::CacheDir { path: "/c".into() }, &kept),
+            None
+        );
+    }
+
+    /// `managed` is a minor addition: declared with its feature in the
+    /// Hello, in a manifest whose songs may be kept.
+    #[test]
+    fn managed_comes_with_its_feature_and_keeps_its_songs() {
+        let manifest = |reach: &str| -> Manifest {
+            serde_json::from_value(serde_json::json!({
+                "id": "p", "name": {"en": "P"}, "publisher": "Q", "version": "1",
+                "protocol": [1], "executable": "p", "capabilities": ["fetch", "managed"],
+                "reach": reach,
+            }))
+            .unwrap()
+        };
+        assert_eq!(manifest("keep").problem(), None);
+        assert!(manifest("rooms").problem().is_some());
+        assert!(manifest("play").problem().is_some());
+        let hello = |features: Vec<String>| PluginMessage::Hello {
+            protocol: 1,
+            features,
+            plugin: PluginInfo {
+                id: "p".into(),
+                version: "1".into(),
+            },
+            capabilities: vec![Capability::Fetch, Capability::Managed],
+            inputs: vec![],
+            filters: vec![],
+        };
+        let ok = accept_hello(
+            &hello(vec![crate::FEATURE_MANAGED.into()]),
+            &manifest("keep"),
+            &[1],
+        )
+        .unwrap();
+        assert!(ok.capabilities.contains(&Capability::Managed));
+        assert!(matches!(
+            accept_hello(&hello(vec![]), &manifest("keep"), &[1]),
+            Err(HelloProblem::Invalid(_))
+        ));
     }
 
     #[test]

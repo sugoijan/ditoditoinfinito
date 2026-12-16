@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Synthetic song source plugins for the host's tests: one well-behaved, written on the SDK, and ones that hang, crash, flood or lie. Never packaged."
+description = "Synthetic song source plugins for the host's tests: well-behaved ones written on the SDK (one keeps songs of its own), and ones that hang, crash, flood or lie. Never packaged."
 publish = false
 
 [[bin]]
@@ -17,6 +17,11 @@ test = false
 [[bin]]
 name = "ddi-bad-source"
 path = "src/bin/bad.rs"
+test = false
+
+[[bin]]
+name = "ddi-keeping-source"
+path = "src/bin/keeper.rs"
 test = false
 
 [dependencies]

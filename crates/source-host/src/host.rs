@@ -21,6 +21,7 @@ use ddi_source_protocol::{
 
 use crate::builtin::{self, Builtin, Running};
 use crate::installed::Installed;
+use crate::managed::{self, SharedManaged};
 use crate::store::{FetchedSong, ItemKey, SharedStore};
 use crate::supervisor::{Command, Supervisor};
 
@@ -65,6 +66,10 @@ pub struct HostConfig {
     /// `plugins/` and the data folder's `plugin-data/` (`<id>/` in each).
     pub plugin_cache: PathBuf,
     pub plugin_data: PathBuf,
+    /// Where each plugin that keeps songs of its own (`managed`) keeps
+    /// them: `<id>/` in it, made by the host before the plugin starts.
+    /// [`HostConfig::new`]: `plugin-songs/` beside `plugin_data`.
+    pub plugin_store: PathBuf,
     pub timeouts: Timeouts,
     /// Abnormal ends in a run after which a plugin is off until the next.
     pub strikes: u32,
@@ -81,6 +86,7 @@ impl HostConfig {
             app_version: String::new(),
             language: "en".into(),
             plugin_cache,
+            plugin_store: plugin_data.with_file_name("plugin-songs"),
             plugin_data,
             timeouts: Timeouts::default(),
             strikes: 3,
@@ -120,6 +126,9 @@ pub enum Request {
         size: Option<u64>,
         reach: Option<Reach>,
     },
+    /// The songs the plugin keeps in its own store, admitted whole into
+    /// [`Host::managed`] (`managed`).
+    Snapshot,
 }
 
 impl Request {
@@ -131,6 +140,7 @@ impl Request {
             Request::Browse { .. } => Capability::Browse,
             Request::Describe { .. } => Capability::Metadata,
             Request::Fetch { .. } => Capability::Fetch,
+            Request::Snapshot => Capability::Managed,
         }
     }
 }
@@ -191,6 +201,21 @@ pub enum Event {
         failure: Failure,
         diagnostics: Option<String>,
     },
+    /// A snapshot of `plugin`'s store admitted whole: [`Host::managed`]
+    /// lists its `songs` now.
+    Managed {
+        op: OpId,
+        plugin: String,
+        songs: usize,
+    },
+    /// A fetch kept in `plugin`'s own store (`managed`): its store's
+    /// snapshot admitted, `songs` the item's songs' ids in it (the game's
+    /// ids for them).
+    Kept {
+        op: OpId,
+        plugin: String,
+        songs: Vec<String>,
+    },
 }
 
 impl Event {
@@ -201,6 +226,8 @@ impl Event {
             | Event::Done { op, .. }
             | Event::Item { op, .. }
             | Event::Fetched { op, .. }
+            | Event::Managed { op, .. }
+            | Event::Kept { op, .. }
             | Event::Failed { op, .. } => Some(*op),
             _ => None,
         }
@@ -363,6 +390,8 @@ struct Plugin {
 pub struct Host {
     config: Arc<HostConfig>,
     store: SharedStore,
+    /// The songs plugins keep in stores of their own, as admitted.
+    managed: SharedManaged,
     plugins: BTreeMap<String, Plugin>,
     events: Sender<Event>,
     received: Receiver<Event>,
@@ -406,6 +435,7 @@ impl Host {
         Host {
             config: Arc::new(config),
             store,
+            managed: SharedManaged::default(),
             plugins,
             events,
             received,
@@ -471,6 +501,32 @@ impl Host {
         &self.store
     }
 
+    /// The songs plugins keep in stores of their own (`managed`), as
+    /// their snapshots were last admitted: a plugin's let go of when it
+    /// is switched off or gone.
+    pub fn managed(&self) -> &SharedManaged {
+        &self.managed
+    }
+
+    /// Asks `plugin` for a snapshot of the songs it keeps, where it is
+    /// switched on and its manifest says it keeps some: the operation, or
+    /// `None`. Its end is an [`Event::Managed`] once it is admitted; a
+    /// plugin that hangs, dies or sends nonsense loses only its own songs'
+    /// update (what was admitted before stays).
+    pub fn snapshot(&mut self, plugin: &str) -> Option<OpId> {
+        let keeps = self
+            .plugins
+            .get(plugin)
+            .is_some_and(|p| p.on && p.installed.manifest.has(Capability::Managed));
+        keeps.then(|| self.request(plugin, Request::Snapshot))
+    }
+
+    /// [`Host::snapshot`] of every plugin switched on that keeps songs.
+    pub fn snapshot_all(&mut self) -> Vec<OpId> {
+        let ids: Vec<String> = self.plugins.keys().cloned().collect();
+        ids.iter().filter_map(|id| self.snapshot(id)).collect()
+    }
+
     /// The installed plugins.
     pub fn plugins(&self) -> impl Iterator<Item = &Installed> {
         self.plugins.values().map(|p| &*p.installed)
@@ -509,6 +565,8 @@ impl Host {
             if let Some((tx, _)) = p.runner.take() {
                 let _ = tx.send(Command::Stop);
             }
+            // Its songs leave the list; nothing on disk is touched.
+            managed::let_go(&self.managed, plugin);
             let (kept, dropped): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queued)
                 .into_iter()
                 .partition(|(_, id, _)| id != plugin);
@@ -540,6 +598,10 @@ impl Host {
             let id = p.id().to_string();
             if self.builtins.contains_key(&id) {
                 continue;
+            }
+            // A manifest that no longer keeps songs: those it kept leave.
+            if !p.manifest.has(Capability::Managed) {
+                managed::let_go(&self.managed, &id);
             }
             let plugin = match before.remove(&id) {
                 // Off because its program was not the one hashed: read
@@ -590,6 +652,7 @@ impl Host {
             if let Some((tx, _)) = gone.runner.take() {
                 let _ = tx.send(Command::Stop);
             }
+            managed::let_go(&self.managed, &id);
             let (kept, dropped): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queued)
                 .into_iter()
                 .partition(|(_, plugin, _)| *plugin != id);
@@ -634,6 +697,7 @@ impl Host {
             wake: self.wake.clone(),
             commands,
             state: p.state.clone(),
+            managed: self.managed.clone(),
         };
         let thread = std::thread::Builder::new()
             .name(format!("ddi-plugin-{plugin}"))

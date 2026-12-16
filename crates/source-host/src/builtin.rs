@@ -430,6 +430,8 @@ fn answer(source: &dyn Builtin, cx: &Context, spawn: &Spawn, request: Request) -
                 Err(f) => vec![failed(f)],
             }
         }
+        // A built-in source keeps no songs of its own.
+        Request::Snapshot => vec![failed(Failed::new(FailCode::Unsupported))],
         Request::Describe { item } => match source.describe(cx, &item) {
             Ok(item) => vec![Event::Item { op, item }],
             Err(f) => vec![failed(f)],

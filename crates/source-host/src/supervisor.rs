@@ -16,13 +16,14 @@ use ddi_source_protocol::check::{self, Accepted, HelloProblem, plugin_message_pr
 use ddi_source_protocol::limits::{MAX_OPS, MAX_PAGE};
 use ddi_source_protocol::text::clean;
 use ddi_source_protocol::{
-    AppInfo, AppMessage, Capability, Deliver, Delivery, Dirs, ItemMeta, Node, OpId,
+    AppInfo, AppMessage, Capability, Deliver, Delivery, Dirs, FEATURES, ItemMeta, Node, OpId,
     PluginMessage, Reach, Text, VERSIONS,
 };
 
 use crate::assemble::{Incoming, Reject, admit};
 use crate::host::{Event, Failure, HostConfig, HostFailure, PluginState, Request, Stop};
 use crate::installed::Installed;
+use crate::managed::{self, Collecting, KeptSong, SharedManaged};
 use crate::process::{Connection, SendProblem};
 use crate::store::{ItemKey, Origin, SharedStore};
 
@@ -50,6 +51,8 @@ pub(crate) struct Supervisor {
     pub(crate) wake: Option<Arc<dyn Fn() + Send + Sync>>,
     pub(crate) commands: Receiver<Command>,
     pub(crate) state: Arc<PluginState>,
+    /// The songs plugins keep in stores of their own, as admitted.
+    pub(crate) managed: SharedManaged,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -59,6 +62,7 @@ enum Kind {
     Browse,
     Describe,
     Fetch,
+    Snapshot,
 }
 
 struct Running {
@@ -74,6 +78,12 @@ struct Running {
     page: usize,
     fetch: Option<FetchState>,
     progress_at: Option<Instant>,
+    /// A snapshot of the plugin's store as it comes (`managed`: a
+    /// snapshot's, or a fetch kept in the store).
+    collecting: Option<Collecting>,
+    /// A fetch's snapshot, whole and admitted, waiting for its
+    /// `fetched`: the store's revision and songs.
+    kept: Option<(Option<String>, Vec<KeptSong>)>,
 }
 
 struct FetchState {
@@ -290,9 +300,15 @@ impl Supervisor {
             gone: false,
         };
         let id = self.plugin.id();
+        // The store's folder, made for a plugin that keeps songs: the one
+        // folder its songs may be in.
+        let store = self.store_dir();
+        if let Some(dir) = &store {
+            let _ = std::fs::create_dir_all(dir);
+        }
         let hello = AppMessage::Hello {
             protocols: VERSIONS.to_vec(),
-            features: Vec::new(),
+            features: FEATURES.iter().map(|f| f.to_string()).collect(),
             app: AppInfo {
                 version: self.config.app_version.clone(),
                 language: self.config.language.clone(),
@@ -300,6 +316,7 @@ impl Supervisor {
             dirs: Dirs {
                 cache: self.config.plugin_cache.join(id),
                 data: self.config.plugin_data.join(id),
+                store,
             },
         };
         let end = (|| -> Stop {
@@ -372,6 +389,20 @@ impl Supervisor {
         let mut next = before;
         next.extend(after);
         (next, gone)
+    }
+
+    /// The folder a plugin that keeps songs is given for them (`managed`
+    /// in its manifest): the configuration's `plugin_store`'s `<id>/`.
+    fn store_dir(&self) -> Option<PathBuf> {
+        self.plugin
+            .manifest
+            .has(Capability::Managed)
+            .then(|| self.config.plugin_store.join(self.plugin.id()))
+    }
+
+    /// The pack a kept song naming none is listed in: the plugin's name.
+    fn fallback_pack(&self) -> String {
+        self.plugin.manifest.name.get("en").to_string()
     }
 
     /// Counts `why` toward the plugin's strikes where it is one, and
@@ -478,6 +509,7 @@ impl Session<'_> {
                 },
             ),
             Request::Describe { item } => (Kind::Describe, 0, None, AppMessage::Describe { op, item }),
+            Request::Snapshot => (Kind::Snapshot, 0, None, AppMessage::Snapshot { op }),
             Request::Fetch {
                 item,
                 revision,
@@ -541,6 +573,8 @@ impl Session<'_> {
                 page: page_size as usize,
                 fetch,
                 progress_at: None,
+                collecting: None,
+                kept: None,
             },
         );
         self.send(&message)
@@ -721,6 +755,8 @@ impl Session<'_> {
 
     fn on_op_message(&mut self, message: PluginMessage, attachment: Vec<u8>) -> Result<(), Stop> {
         let op = message.op().expect("not Hello or Bye");
+        let keeps =
+            matches!(&self.phase, Phase::Ready(a) if a.capabilities.contains(&Capability::Managed));
         let Some(run) = self.ops.get_mut(&op) else {
             return Err(Stop::Misbehaved(format!("a message of an operation not running ({op})")));
         };
@@ -834,6 +870,64 @@ impl Session<'_> {
                     }
                 };
             }
+            PluginMessage::SnapshotBegin { revision, .. }
+                if keeps && matches!(kind, Kind::Snapshot | Kind::Fetch) =>
+            {
+                if run.collecting.is_some() || run.kept.is_some() {
+                    return Err(Stop::Misbehaved("a second snapshot in an operation".into()));
+                }
+                run.collecting = Some(Collecting::new(revision));
+                return Ok(());
+            }
+            PluginMessage::SnapshotSong { song, .. } => {
+                let Some(c) = run.collecting.as_mut() else {
+                    return Err(wrong());
+                };
+                return c.push(song).map_err(Stop::Misbehaved);
+            }
+            PluginMessage::SnapshotEnd { count, .. } => {
+                let Some(c) = run.collecting.take() else {
+                    return Err(wrong());
+                };
+                if c.songs.len() != count as usize {
+                    return Err(Stop::Misbehaved(
+                        "a snapshot's count is not what it sent".into(),
+                    ));
+                }
+                return self.snapshot_ended(op, c);
+            }
+            PluginMessage::Fetched {
+                delivery: Delivery::Managed { songs },
+                ..
+            } if kind == Kind::Fetch && keeps => {
+                let Some((revision, kept)) = run.kept.take() else {
+                    return Err(Stop::Misbehaved(
+                        "kept in its store with no snapshot of it before".into(),
+                    ));
+                };
+                if let Some(id) = songs.iter().find(|id| !kept.iter().any(|k| &k.id == *id)) {
+                    return Err(Stop::Misbehaved(format!(
+                        "kept song {id:?} is not in its snapshot"
+                    )));
+                }
+                self.ops.remove(&op);
+                self.op_ended();
+                // What the store holds now, the game told or not (a cancel
+                // that came too late changes nothing kept).
+                self.admitted(revision, kept);
+                Event::Kept {
+                    op,
+                    plugin: self.sup.plugin.id().to_string(),
+                    songs,
+                }
+            }
+            PluginMessage::Fetched { .. }
+                if kind == Kind::Fetch && (run.collecting.is_some() || run.kept.is_some()) =>
+            {
+                return Err(Stop::Misbehaved(
+                    "a snapshot in a fetch not kept in its store".into(),
+                ));
+            }
             PluginMessage::Fetched { delivery, .. } if kind == Kind::Fetch => {
                 let run = self.ops.remove(&op).expect("looked up above");
                 self.op_ended();
@@ -846,12 +940,63 @@ impl Session<'_> {
             _ => return Err(wrong()),
         };
         // The operation's end.
-        self.ops.remove(&op);
-        self.op_ended();
+        if self.ops.remove(&op).is_some() {
+            self.op_ended();
+        }
         if !told {
             self.sup.emit(ended);
         }
         Ok(())
+    }
+
+    /// A snapshot's end, whole: its songs' folders admitted (inside the
+    /// store, through no link), then the store listed as that (a
+    /// snapshot operation's end) or kept for its fetch's `fetched`. A
+    /// folder that is not one refuses the whole snapshot, and stops the
+    /// plugin: its songs as admitted before stay.
+    fn snapshot_ended(&mut self, op: OpId, c: Collecting) -> Result<(), Stop> {
+        let Some(store) = self.sup.store_dir() else {
+            return Err(Stop::Misbehaved(
+                "a snapshot from a plugin that keeps no songs".into(),
+            ));
+        };
+        let count = c.songs.len();
+        let admitted = managed::admit(&store, c.songs, &self.sup.fallback_pack());
+        // The folders were looked at on this thread: what the plugin said
+        // meanwhile waits, its silence not counted.
+        self.heard = Instant::now();
+        let kept = admitted.map_err(Stop::Misbehaved)?;
+        let Some(run) = self.ops.get_mut(&op) else {
+            return Ok(());
+        };
+        if run.kind == Kind::Fetch {
+            run.kept = Some((c.revision, kept));
+            return Ok(());
+        }
+        let told = run.told;
+        self.ops.remove(&op);
+        self.op_ended();
+        self.admitted(c.revision, kept);
+        if !told {
+            self.sup.emit(Event::Managed {
+                op,
+                plugin: self.sup.plugin.id().to_string(),
+                songs: count,
+            });
+        }
+        Ok(())
+    }
+
+    /// The plugin's store is `kept` now.
+    fn admitted(&self, revision: Option<String>, kept: Vec<KeptSong>) {
+        let id = self.sup.plugin.id();
+        match self.sup.managed.lock() {
+            Ok(mut m) => m.set(id, revision, kept),
+            Err(poisoned) => poisoned.into_inner().set(id, revision, kept),
+        }
+        if let Some(w) = &self.sup.wake {
+            w();
+        }
     }
 
     fn op_ended(&mut self) {
@@ -878,7 +1023,8 @@ impl Session<'_> {
             // Its folder removed before its end is told.
             Err(Reject::Violation(why)) => {
                 drop(fetch);
-                self.sup.fail(op, HostFailure::Misbehaved(why.clone()), None);
+                self.sup
+                    .fail(op, HostFailure::Misbehaved(why.clone()), None);
                 return Err(Stop::Misbehaved(why));
             }
             Err(other) => {

@@ -274,6 +274,107 @@
       "name": "bye"
     },
     {
+      "frame": "000000d4000000d07b2274797065223a2268656c6c6f222c2270726f746f636f6c73223a5b315d2c226665617475726573223a5b226d616e61676564225d2c22617070223a7b2276657273696f6e223a22302e312e30222c226c616e6775616765223a22656e227d2c2264697273223a7b226361636865223a222f63616368652f706c7567696e732f6b6565706572222c2264617461223a222f646174612f706c7567696e2d646174612f6b6565706572222c2273746f7265223a222f646174612f706c7567696e2d736f6e67732f6b6565706572227d7d",
+      "from": "app",
+      "message": {
+        "app": {
+          "language": "en",
+          "version": "0.1.0"
+        },
+        "dirs": {
+          "cache": "/cache/plugins/keeper",
+          "data": "/data/plugin-data/keeper",
+          "store": "/data/plugin-songs/keeper"
+        },
+        "features": [
+          "managed"
+        ],
+        "protocols": [
+          1
+        ],
+        "type": "hello"
+      },
+      "name": "app hello to a plugin that keeps songs (feature managed)"
+    },
+    {
+      "frame": "0000001e0000001a7b2274797065223a22736e617073686f74222c226f70223a367d",
+      "from": "app",
+      "message": {
+        "op": 6,
+        "type": "snapshot"
+      },
+      "name": "snapshot of the plugin's own songs"
+    },
+    {
+      "frame": "00000086000000827b2274797065223a2268656c6c6f222c2270726f746f636f6c223a312c226665617475726573223a5b226d616e61676564225d2c22706c7567696e223a7b226964223a226b6565706572222c2276657273696f6e223a22312e302e30227d2c226361706162696c6974696573223a5b226665746368222c226d616e61676564225d7d",
+      "from": "plugin",
+      "message": {
+        "capabilities": [
+          "fetch",
+          "managed"
+        ],
+        "features": [
+          "managed"
+        ],
+        "plugin": {
+          "id": "keeper",
+          "version": "1.0.0"
+        },
+        "protocol": 1,
+        "type": "hello"
+      },
+      "name": "plugin hello that keeps songs"
+    },
+    {
+      "frame": "00000035000000317b2274797065223a22736e617073686f745f626567696e222c226f70223a362c227265766973696f6e223a22723432227d",
+      "from": "plugin",
+      "message": {
+        "op": 6,
+        "revision": "r42",
+        "type": "snapshot_begin"
+      },
+      "name": "snapshot begins"
+    },
+    {
+      "frame": "0000007d000000797b2274797065223a22736e617073686f745f736f6e67222c226f70223a362c22736f6e67223a7b226964223a22752d30313233343536373839616263646566222c22666f6c646572223a22736f6e67732f752d30313233343536373839616263646566222c227061636b223a224b657074207061636b227d7d",
+      "from": "plugin",
+      "message": {
+        "op": 6,
+        "song": {
+          "folder": "songs/u-0123456789abcdef",
+          "id": "u-0123456789abcdef",
+          "pack": "Kept pack"
+        },
+        "type": "snapshot_song"
+      },
+      "name": "a snapshot's song"
+    },
+    {
+      "frame": "0000002c000000287b2274797065223a22736e617073686f745f656e64222c226f70223a362c22636f756e74223a317d",
+      "from": "plugin",
+      "message": {
+        "count": 1,
+        "op": 6,
+        "type": "snapshot_end"
+      },
+      "name": "snapshot ends"
+    },
+    {
+      "frame": "0000005a000000567b2274797065223a2266657463686564222c226f70223a342c2264656c6976657279223a7b226b696e64223a226d616e61676564222c22736f6e6773223a5b22752d30313233343536373839616263646566225d7d7d",
+      "from": "plugin",
+      "message": {
+        "delivery": {
+          "kind": "managed",
+          "songs": [
+            "u-0123456789abcdef"
+          ]
+        },
+        "op": 4,
+        "type": "fetched"
+      },
+      "name": "fetched and kept in the plugin's store"
+    },
+    {
       "error": "end",
       "frame": "",
       "from": "plugin",
@@ -326,6 +427,12 @@
       "frame": "0000005c000000587b2274797065223a22726573756c7473222c226f70223a322c226974656d73223a5b7b226964223a22736f6e672d3138222c227469746c65223a2244617920547261696e222c227265616368223a227368617265227d5d7d",
       "from": "plugin",
       "name": "a reach that is not one of the three"
+    },
+    {
+      "error": "malformed",
+      "frame": "0000004e0000004a7b2274797065223a22736e617073686f745f736f6e67222c226f70223a362c22736f6e67223a7b226964223a2261222c22666f6c646572223a2261222c227469746c65223a2241227d7d",
+      "from": "plugin",
+      "name": "a snapshot's song with a field it does not know"
     },
     {
       "error": "malformed",

@@ -1488,3 +1488,191 @@ fn a_host_that_fetches_nothing_writes_nothing_into_its_store() {
     h.shutdown();
     assert_eq!(entries(&store), Vec::<String>::new(), "gone with its process");
 }
+
+const KEEPER: &str = env!("CARGO_BIN_EXE_ddi-keeping-source");
+
+/// A host over the keeping plugin and the misbehaving keepers `bad` (by
+/// name), all switched on, under `timeouts`.
+fn keeper_rig(name: &str, bad: &[&str], timeouts: Timeouts) -> Rig {
+    let root = scratch(name);
+    let plugins = root.join("data/plugins");
+    install(
+        &plugins,
+        "keeper",
+        KEEPER,
+        r#"["search", "fetch", "managed"]"#,
+        "[]",
+        "",
+    );
+    install(
+        &plugins,
+        "example",
+        EXAMPLE,
+        r#"["search", "fetch"]"#,
+        "[]",
+        "",
+    );
+    for id in bad {
+        install(
+            &plugins,
+            id,
+            BAD,
+            r#"["search", "metadata", "fetch", "managed"]"#,
+            "[]",
+            "",
+        );
+    }
+    let installed = discover(&plugins)
+        .into_iter()
+        .map(|f| match f {
+            Found::Plugin(p) => p,
+            Found::Refused { dir, problem } => panic!("{dir:?}: {problem:?}"),
+        })
+        .collect();
+    let mut config = HostConfig::new(root.join("cache/plugins"), root.join("data/plugin-data"));
+    config.app_version = "test".into();
+    config.timeouts = timeouts;
+    let store = Store::open(root.join("cache/sources"), StoreLimits::default()).shared();
+    let mut on: BTreeSet<String> = bad.iter().map(|s| s.to_string()).collect();
+    on.insert("keeper".into());
+    on.insert("example".into());
+    Rig {
+        host: Host::new(config, installed, &on, store, None),
+        root,
+    }
+}
+
+/// `plugin`'s songs as the host lists them: ids, and folders relative to
+/// `store`.
+fn kept(host: &Host, plugin: &str, store: &Path) -> Option<Vec<(String, String)>> {
+    let m = host.managed().lock().unwrap();
+    m.of(plugin).map(|k| {
+        k.songs
+            .iter()
+            .map(|s| {
+                let rel = s.folder.strip_prefix(store).expect("inside the store");
+                (s.id.clone(), rel.to_string_lossy().replace('\\', "/"))
+            })
+            .collect()
+    })
+}
+
+/// The keeping plugin's store listed whole at its snapshot, inside the
+/// folder given it, its songs read with its ids; a fetch kept there
+/// lists the store again, the item's song among it; switched off, its
+/// songs leave the list and its files stay. A plugin that keeps none is
+/// never asked.
+#[test]
+fn a_kept_store_is_listed_whole_and_follows_its_imports() {
+    let mut r = keeper_rig("kept", &[], relaxed());
+    let store = r.root.join("data/plugin-songs/keeper");
+    let h = &mut r.host;
+    assert_eq!(h.snapshot("example"), None, "keeps no songs");
+    let op = h.snapshot("keeper").expect("keeps songs");
+    let events = until_end(h, op, LONG);
+    assert!(
+        matches!(end_of(&events, op), Event::Managed { plugin, songs: 2, .. } if plugin == "keeper"),
+        "{events:#?}"
+    );
+    let canonical = store.canonicalize().unwrap();
+    assert_eq!(
+        kept(h, "keeper", &canonical),
+        Some(vec![
+            ("k-1".to_string(), "songs/k-1".to_string()),
+            ("k-2".to_string(), "songs/k-2".to_string())
+        ])
+    );
+    {
+        let m = h.managed().lock().unwrap();
+        let k = m.of("keeper").unwrap();
+        assert_eq!(k.revision.as_deref(), Some("r2"));
+        for song in k.songs.iter() {
+            let read = ddi_source_host::managed::read(song, &ddi_library::legacy::none).unwrap();
+            assert_eq!(read.entry.id, song.id);
+            assert_eq!(read.pack, ddi_source_test_plugins::keeper::PACK);
+            assert!(read.entry.charts.iter().all(|c| c.digest.is_some()));
+        }
+    }
+    let op = h.request("keeper", fetch("keep-3", None));
+    let events = until_end(h, op, LONG);
+    assert!(
+        matches!(end_of(&events, op), Event::Kept { songs, .. } if songs == &["k-3".to_string()]),
+        "{events:#?}"
+    );
+    assert_eq!(kept(h, "keeper", &canonical).map(|k| k.len()), Some(3));
+    let generation = h.managed().lock().unwrap().generation();
+    h.switch("keeper", false);
+    assert_eq!(kept(h, "keeper", &canonical), None);
+    assert!(h.managed().lock().unwrap().generation() > generation);
+    assert!(
+        store.join("songs/k-3/song.ssc").is_file(),
+        "nothing on disk touched"
+    );
+    assert_eq!(h.snapshot("keeper"), None, "switched off");
+}
+
+/// A keeping plugin that names a folder out of its store (through a link),
+/// one not there, a song twice, a count it did not send, a song kept that
+/// its snapshot lacks, or that dies or hangs halfway, loses only its own
+/// update: its snapshot is refused whole, it is stopped, what it had
+/// admitted before stays, and the other plugin's songs are untouched.
+#[test]
+fn a_keeper_that_lies_or_fails_loses_only_its_own_update() {
+    let modes = [
+        "snapshot-outside",
+        "snapshot-missing",
+        "snapshot-twice",
+        "snapshot-count",
+        "snapshot-crash",
+        "snapshot-hang",
+        "kept-unlisted",
+    ];
+    let timeouts = Timeouts {
+        silence: Duration::from_secs(1),
+        ..relaxed()
+    };
+    let mut r = keeper_rig("lies", &modes, timeouts);
+    let songs = r.root.join("data/plugin-songs");
+    let h = &mut r.host;
+    let op = h.snapshot("keeper").unwrap();
+    until_end(h, op, LONG);
+    let keeper_before = h.managed().lock().unwrap().of("keeper").cloned();
+    assert!(keeper_before.is_some());
+    for mode in modes {
+        let first = h.snapshot(mode).unwrap();
+        let events = until_end(h, first, LONG);
+        assert!(
+            matches!(end_of(&events, first), Event::Managed { songs: 1, .. }),
+            "{mode}: {events:#?}"
+        );
+        let store = songs.join(mode).canonicalize().unwrap();
+        let before = kept(h, mode, &store);
+        assert_eq!(
+            before,
+            Some(vec![("s-1".to_string(), "good/s-1".to_string())])
+        );
+        let op = if mode == "kept-unlisted" {
+            h.request(mode, fetch("song-1", None))
+        } else {
+            h.snapshot(mode).unwrap()
+        };
+        let events = until_end(h, op, LONG);
+        let expected = match mode {
+            "snapshot-crash" => matches!(failure(&events), Failure::Host(HostFailure::Crashed)),
+            "snapshot-hang" => matches!(failure(&events), Failure::Host(HostFailure::TimedOut)),
+            _ => matches!(failure(&events), Failure::Host(HostFailure::Misbehaved(_))),
+        };
+        assert!(expected, "{mode}: {events:#?}");
+        assert_eq!(
+            kept(h, mode, &store),
+            before,
+            "{mode}: what it had before stays"
+        );
+        assert_eq!(
+            h.managed().lock().unwrap().of("keeper").cloned(),
+            keeper_before,
+            "{mode}: another plugin's songs untouched"
+        );
+        assert_eq!(h.strikes(mode), 1, "{mode}");
+    }
+}

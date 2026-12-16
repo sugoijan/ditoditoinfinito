@@ -184,8 +184,35 @@ fn main() {
   plugin has started, so keep in it only what you can fetch or make
   again; what must stay goes in the data folder.
 
+### Songs you keep yourself
+
+A plugin may keep songs in a store of its own instead of handing them
+over (`managed`): declare the capability in your manifest and in
+`Info`, with `reach = "keep"` (a song kept is the player's). The game
+then gives you a store folder, `cx.store()` (in its data folder, as
+`plugin-songs/<id>/`), and lists your songs in song select beside the
+player's, under the ids you give them:
+
+- `Source::snapshot` answers which songs your store holds now: for
+  each, its id (letters, digits, `.`, `_` and `-`, at most 128
+  characters, the same id every time, since the player's bests, offsets
+  and hidden songs follow it), its folder relative to the store, and a
+  pack. The game asks at its start and when you are switched on.
+- A fetch that writes its songs into the store answers
+  `Delivery::Managed` with their ids; the SDK sends a whole snapshot
+  first, so the game lists them at once.
+- The game reads every folder itself, as it reads a song folder of the
+  player's, and takes a snapshot whole or not at all: a folder outside
+  the store or reached through a link, one that is not there, an id
+  named twice, and your plugin is stopped and your songs stay as last
+  listed. Switched off or removed, your songs leave the list; the game
+  deletes nothing in your store.
+- A game too old for it is not offered the capability; the SDK leaves it
+  out of your Hello, and your other capabilities work as before.
+
 `tools/source-test-plugins/src/bin/example.rs` is a complete plugin over
-generated songs, using every capability.
+generated songs, using every capability; `src/keeper.rs` there keeps a
+small store of its own.
 
 ## Courtesy to the sites you read
 

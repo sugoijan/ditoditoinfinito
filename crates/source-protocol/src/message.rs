@@ -62,6 +62,11 @@ pub enum AppMessage {
         item: String,
         deliver: Deliver,
     },
+    /// Every song the plugin keeps in its own store, as a snapshot
+    /// (`managed`, feature [`crate::FEATURE_MANAGED`]): answered
+    /// `snapshot_begin`, a `snapshot_song` each, then `snapshot_end`, which
+    /// ends it.
+    Snapshot { op: OpId },
     /// End `op` soon (within five seconds), with `Failed { cancelled }`
     /// or its ordinary end.
     Cancel { op: OpId },
@@ -135,6 +140,20 @@ pub enum PluginMessage {
     },
     /// The fetch's end: where the item's bytes are.
     Fetched { op: OpId, delivery: Delivery },
+    /// A snapshot of the plugin's own store begins (`managed`): in a
+    /// `snapshot` operation, or in a fetch kept there, before its
+    /// `fetched` ([`Delivery::Managed`]). `revision`, the store's as the
+    /// plugin names it (opaque).
+    SnapshotBegin {
+        op: OpId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<String>,
+    },
+    /// One song of the snapshot, a frame each.
+    SnapshotSong { op: OpId, song: ManagedSong },
+    /// The snapshot's end: how many songs it sent (a `snapshot`
+    /// operation's end too).
+    SnapshotEnd { op: OpId, count: u32 },
     /// The operation failed, as a value, with the plugin's own words as
     /// data.
     Failed {
@@ -160,6 +179,9 @@ impl PluginMessage {
             | PluginMessage::Progress { op, .. }
             | PluginMessage::File { op, .. }
             | PluginMessage::Fetched { op, .. }
+            | PluginMessage::SnapshotBegin { op, .. }
+            | PluginMessage::SnapshotSong { op, .. }
+            | PluginMessage::SnapshotEnd { op, .. }
             | PluginMessage::Failed { op, .. } => Some(*op),
         }
     }
@@ -180,11 +202,17 @@ pub struct AppInfo {
 /// folder's `plugins/<id>/`, which the app may empty in a run where no
 /// plugin has started: only what can be made again belongs there) and its
 /// data (the data folder's `plugin-data/<id>/`). They may not exist yet.
+/// A plugin that keeps songs of its own (`managed`) is given `store` too:
+/// the folder its songs' folders must be in (the app makes it).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dirs {
     pub cache: PathBuf,
     pub data: PathBuf,
+    /// Given only to a plugin whose manifest declares `managed` (one
+    /// written before the feature never sees the field).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store: Option<PathBuf>,
 }
 
 /// Who the plugin is (`PluginMessage::Hello`): its manifest's id and
@@ -208,6 +236,10 @@ pub enum Capability {
     Browse,
     Metadata,
     Fetch,
+    /// Keeps songs in a store of its own, which the game lists
+    /// (feature [`crate::FEATURE_MANAGED`]): snapshots, and fetches
+    /// answered [`Delivery::Managed`].
+    Managed,
     /// Reserved: not in version 1 (the app never offers it).
     Signin,
     /// Reserved: not in version 1 (the app never offers it).
@@ -270,6 +302,32 @@ pub enum Delivery {
     /// A folder or a zip already on the player's disk (an absolute path):
     /// the app reads it where it is.
     InPlace { path: PathBuf },
+    /// Kept in the plugin's own store (`managed`): the store's snapshot
+    /// was sent in this fetch, before this, and `songs` are the ids of
+    /// the item's songs in it (none where nothing changed).
+    Managed {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        songs: Vec<String>,
+    },
+}
+
+/// A song a plugin keeps in its own store (`snapshot_song`). The game
+/// reads its folder itself, as it reads any song's: the plugin says only
+/// which song it is, where, and in which pack.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedSong {
+    /// The song's id in the game, the plugin's own and stable across its
+    /// imports (the player's bests, offsets and hidden songs follow it):
+    /// ASCII letters, digits, `.`, `_` and `-`, a letter or digit first,
+    /// at most [`crate::limits::MAX_SONG_ID_BYTES`].
+    pub id: String,
+    /// Its folder, relative to the store folder the app gave
+    /// ([`Dirs::store`]): `/`-separated plain names.
+    pub folder: String,
+    /// The pack it is listed in (the plugin's name where it names none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pack: Option<String>,
 }
 
 /// What an operation is doing: the app words it.

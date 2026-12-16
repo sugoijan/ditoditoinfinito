@@ -3,6 +3,7 @@
 //! is anyone's: everything is made by code.
 
 pub mod example;
+pub mod keeper;
 
 /// The simfile of generated song `n`: a dance-single chart (and a
 /// dance-double one for even `n`), its meter from `n`.

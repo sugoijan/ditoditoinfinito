@@ -39,3 +39,16 @@ pub const VERSION: u32 = 1;
 /// Every version this crate speaks, oldest first (the app's Hello lists
 /// them; the plugin answers with the one it chose).
 pub const VERSIONS: &[u32] = &[VERSION];
+
+/// The `managed` delivery, a minor addition to version 1 (plan
+/// `source-plugins`, "Versions and capabilities"): songs a plugin keeps
+/// in a store of its own, listed by snapshots (`snapshot`,
+/// `snapshot_begin`, `snapshot_song`, `snapshot_end`) and named by a
+/// fetch's [`Delivery::Managed`]. The app's Hello names it where the app
+/// speaks it; a plugin that declares [`Capability::Managed`] names it in
+/// its own.
+pub const FEATURE_MANAGED: &str = "managed";
+
+/// The minor additions to version 1 this crate speaks (the app's Hello
+/// names them).
+pub const FEATURES: &[&str] = &[FEATURE_MANAGED];

@@ -11,7 +11,7 @@
 //! homepage = "https://…"          # the source's page
 //! protocol = [1]
 //! executable = "example-songs"    # bin/<arch>-<os>/<executable>[.exe]
-//! capabilities = ["search", "filters", "metadata", "fetch"]
+//! capabilities = ["search", "filters", "metadata", "fetch"]  # "managed": songs kept
 //! inputs = []                     # or ["folder"], ["url"], ["link"], ["text"]
 //! links = []                      # with "link": [{ host = "…", path = "/songs/" }]
 //! reach = "keep"                 # or "rooms", or "play" (how far its songs may go)
@@ -145,6 +145,11 @@ impl Manifest {
         }
         if has(Capability::Filters) && !has(Capability::Search) {
             return Some("capabilities: filters without search".into());
+        }
+        // Songs a plugin keeps are in the library, where every song may go
+        // everywhere: a lower level could not be honored.
+        if has(Capability::Managed) && self.reach != Reach::Keep {
+            return Some("capabilities: managed songs are kept: reach \"keep\"".into());
         }
         if self.inputs.contains(&InputKind::Link) == self.links.is_empty()
             || self.links.len() > MAX_LINKS

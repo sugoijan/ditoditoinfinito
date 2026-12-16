@@ -13,7 +13,10 @@
 //! - everything it returns is song data from outside, read by the
 //!   library's own bounded scanner and zip reader ([`assemble`]);
 //! - songs fetched without importing are kept in memory, within stated
-//!   limits, else in the cache folder's `sources/` ([`store`]).
+//!   limits, else in the cache folder's `sources/` ([`store`]);
+//! - songs a plugin keeps in a store of its own are listed only as its
+//!   whole snapshots are admitted, each folder inside the store the app
+//!   gave it, and read by the library's own scanner ([`managed`]).
 //!
 //! Nothing runs unless a plugin is installed and switched on
 //! ([`switches`]): a player with none pays a missing folder's check. The
@@ -27,6 +30,7 @@ pub mod assemble;
 pub mod builtin;
 pub mod host;
 pub mod installed;
+pub mod managed;
 mod process;
 pub mod store;
 pub mod supervisor;
@@ -36,4 +40,5 @@ pub use ddi_source_protocol as protocol;
 pub use builtin::Builtin;
 pub use host::{Event, Failure, Host, HostConfig, HostFailure, Request, Stop, Timeouts};
 pub use installed::{Installed, discover};
+pub use managed::{Kept, KeptSong, Managed, SharedManaged};
 pub use store::{FetchedSong, Hold, ItemKey, MoreSong, MoreSongs, SharedStore, Store, StoreLimits};

@@ -43,13 +43,15 @@ use std::time::{Duration, Instant};
 pub use ddi_source_protocol as protocol;
 pub use ddi_source_protocol::{
     AppInfo, Capability, ChartMeta, Choice, Deliver, Delivery, Difficulty, Dirs, FailCode,
-    Filter, FilterKind, FilterValue, Input, InputKind, ItemKind, ItemMeta, Node, Reach, Step,
-    Text, Unit,
+    Filter, FilterKind, FilterValue, Input, InputKind, ItemKind, ItemMeta, ManagedSong, Node,
+    Reach, Step, Text, Unit,
 };
 use ddi_source_protocol::check;
 use ddi_source_protocol::frame;
-use ddi_source_protocol::limits::{MAX_ATTACHMENT_BYTES, MAX_DETAIL_BYTES, MAX_OPS, MAX_PAGE};
-use ddi_source_protocol::{AppMessage, OpId, PluginInfo, PluginMessage, VERSIONS};
+use ddi_source_protocol::limits::{
+    MAX_ATTACHMENT_BYTES, MAX_DETAIL_BYTES, MAX_MANAGED_SONGS, MAX_OPS, MAX_PAGE,
+};
+use ddi_source_protocol::{AppMessage, FEATURE_MANAGED, OpId, PluginInfo, PluginMessage, VERSIONS};
 
 /// Who the plugin is and what it does: its manifest's id, version,
 /// capabilities and inputs (or fewer), and its filters.
@@ -160,6 +162,15 @@ pub struct SearchQuery {
     pub page_size: u32,
 }
 
+/// Every song a plugin keeps in its own store ([`Capability::Managed`]):
+/// each song's folder inside [`Context::store`], named relative to it.
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    /// The store's revision as you name it (opaque to the game), if any.
+    pub revision: Option<String>,
+    pub songs: Vec<ManagedSong>,
+}
+
 /// A browse the game asks for (the scope's top without a node).
 #[derive(Clone, Debug, Default)]
 pub struct BrowseQuery {
@@ -198,9 +209,21 @@ pub trait Source: Send + Sync + 'static {
     /// Delivers `item`'s files through `out` ([`Fetch::file`], or a zip
     /// with [`Fetch::archive`]; into [`Fetch::cache_dir`] where the game
     /// gave one), or names where they already are on the player's disk
-    /// ([`Delivery::InPlace`]).
+    /// ([`Delivery::InPlace`]). A source that keeps songs of its own
+    /// ([`Capability::Managed`]) may instead put the item's songs in its
+    /// store and answer [`Delivery::Managed`] with their ids: the SDK then
+    /// sends the game the store's [`Source::snapshot`] before the answer.
     fn fetch(&self, cx: &Context, item: &str, out: &mut Fetch) -> Outcome<Delivery> {
         let _ = (cx, item, out);
+        Err(Failure::unsupported())
+    }
+
+    /// Every song kept in the store ([`Capability::Managed`]): the game
+    /// asks at its start and lists them as its own, reading each folder
+    /// itself. Ids stay the same across imports: the player's bests,
+    /// offsets and hidden songs follow them.
+    fn snapshot(&self, cx: &Context) -> Outcome<Snapshot> {
+        let _ = cx;
         Err(Failure::unsupported())
     }
 }
@@ -242,6 +265,14 @@ impl Context {
     /// you).
     pub fn dirs(&self) -> &Dirs {
         &self.dirs
+    }
+
+    /// The folder the game gave for the songs you keep
+    /// ([`Capability::Managed`]; made by the game): every song's folder in
+    /// a [`Snapshot`] is inside it. `None` from a game without the
+    /// feature, which then never asks for a snapshot.
+    pub fn store(&self) -> Option<&Path> {
+        self.dirs.store.as_deref()
     }
 
     /// Tells the game how the operation is going (sent at most ten times
@@ -410,20 +441,33 @@ pub fn serve<S: Source>(
     let out: Out = Arc::new(Mutex::new(Box::new(std::io::BufWriter::new(output))));
     let info = source.info();
     let Some(AppMessage::Hello {
-        protocols, app, dirs, ..
+        protocols,
+        features: offered,
+        app,
+        dirs,
     }) = frame::read_app(&mut input).map_err(bad)?
     else {
         return Err(std::io::Error::other("the game did not begin with its Hello"));
     };
     let chosen = VERSIONS.iter().rev().find(|v| protocols.contains(v)).copied();
+    // Songs kept in a store of the plugin's own, with the game that
+    // speaks it (named by its feature); a game before it never asks.
+    let managed = info.capabilities.contains(&Capability::Managed)
+        && offered.iter().any(|f| f == FEATURE_MANAGED);
+    let mut capabilities = info.capabilities.clone();
+    capabilities.retain(|c| *c != Capability::Managed || managed);
     let hello = PluginMessage::Hello {
         protocol: chosen.unwrap_or(*VERSIONS.last().expect("a version")),
-        features: Vec::new(),
+        features: if managed {
+            vec![FEATURE_MANAGED.to_string()]
+        } else {
+            Vec::new()
+        },
         plugin: PluginInfo {
             id: info.id.clone(),
             version: info.version.clone(),
         },
-        capabilities: info.capabilities.clone(),
+        capabilities,
         inputs: info.inputs.clone(),
         filters: info.filters.clone(),
     };
@@ -472,7 +516,8 @@ pub fn serve<S: Source>(
             | AppMessage::Search { op, .. }
             | AppMessage::Browse { op, .. }
             | AppMessage::Describe { op, .. }
-            | AppMessage::Fetch { op, .. } => *op,
+            | AppMessage::Fetch { op, .. }
+            | AppMessage::Snapshot { op } => *op,
         };
         let cancelled = Arc::new(AtomicBool::new(false));
         {
@@ -639,12 +684,38 @@ fn run<S: Source + ?Sized>(source: &S, cx: &Context, message: AppMessage) -> Vec
             // A delivery that does not answer what was asked would get the
             // plugin stopped: failed here, with why.
             source.fetch(cx, &item, &mut out).and_then(|delivery| {
-                match check::delivery_problem(&out.deliver, &delivery) {
-                    None => Ok(vec![PluginMessage::Fetched { op, delivery }]),
-                    Some(p) => Err(Failure::with(FailCode::Internal, p)),
+                if let Some(p) = check::delivery_problem(&out.deliver, &delivery) {
+                    return Err(Failure::with(FailCode::Internal, p));
                 }
+                let Delivery::Managed { songs } = &delivery else {
+                    return Ok(vec![PluginMessage::Fetched { op, delivery }]);
+                };
+                // Kept in the store: the store as it is now first, the
+                // item's songs among it.
+                if cx.store().is_none() {
+                    return Err(Failure::with(
+                        FailCode::Internal,
+                        "kept in a store the game gave none for",
+                    ));
+                }
+                let snapshot = source.snapshot(cx)?;
+                if let Some(id) = songs
+                    .iter()
+                    .find(|id| !snapshot.songs.iter().any(|s| &s.id == *id))
+                {
+                    return Err(Failure::with(
+                        FailCode::Internal,
+                        format!("kept song {id:?} is not in the store's snapshot"),
+                    ));
+                }
+                let mut out = snapshot_messages(op, snapshot)?;
+                out.push(PluginMessage::Fetched { op, delivery });
+                Ok(out)
             })
         }
+        AppMessage::Snapshot { .. } => source
+            .snapshot(cx)
+            .and_then(|snapshot| snapshot_messages(op, snapshot)),
         AppMessage::Hello { .. } | AppMessage::Cancel { .. } | AppMessage::Shutdown {} => {
             Ok(Vec::new())
         }
@@ -656,6 +727,46 @@ fn run<S: Source + ?Sized>(source: &S, cx: &Context, message: AppMessage) -> Vec
         Ok(messages) => messages,
         Err(f) => vec![failed(op, f)],
     }
+}
+
+/// A snapshot as the game takes it: begun, a song a frame, ended with
+/// its count; each song checked first (a song the game would refuse, an
+/// id twice or more songs than it lists stop the plugin: failed here
+/// instead, with why, before anything is sent).
+fn snapshot_messages(op: OpId, snapshot: Snapshot) -> Outcome<Vec<PluginMessage>> {
+    let internal = |why: String| Failure::with(FailCode::Internal, why);
+    if snapshot.songs.len() > MAX_MANAGED_SONGS {
+        return Err(internal(format!(
+            "more than {MAX_MANAGED_SONGS} songs in the store"
+        )));
+    }
+    let mut seen = std::collections::HashSet::new();
+    for song in &snapshot.songs {
+        if let Some(p) = check::managed_song_problem(song) {
+            return Err(internal(p));
+        }
+        if !seen.insert(song.id.as_str()) {
+            return Err(internal(format!("song {:?} twice in the store", song.id)));
+        }
+    }
+    let begin = PluginMessage::SnapshotBegin {
+        op,
+        revision: snapshot.revision,
+    };
+    if let Some(p) = check::plugin_message_problem(&begin) {
+        return Err(internal(p));
+    }
+    let count = snapshot.songs.len() as u32;
+    let mut out = Vec::with_capacity(snapshot.songs.len() + 2);
+    out.push(begin);
+    out.extend(
+        snapshot
+            .songs
+            .into_iter()
+            .map(|song| PluginMessage::SnapshotSong { op, song }),
+    );
+    out.push(PluginMessage::SnapshotEnd { op, count });
+    Ok(out)
 }
 
 /// The game's difficulty for a name sites commonly use (StepMania's,
@@ -722,6 +833,7 @@ mod tests {
             dirs: Dirs {
                 cache: "/tmp/c".into(),
                 data: "/tmp/d".into(),
+                store: None,
             },
         }
     }
@@ -830,6 +942,160 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A source that keeps songs in a store of its own: two, and a third
+    /// once `keep-3` is fetched; `ghost` claims a song not in it, `dup`
+    /// lists one twice.
+    struct Keeper(Mutex<u32>);
+
+    impl Source for Keeper {
+        fn info(&self) -> Info {
+            Info::new("keeper", "1", [Capability::Fetch, Capability::Managed])
+        }
+
+        fn fetch(&self, _cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
+            match item {
+                "keep-3" => {
+                    *self.0.lock().unwrap() = 3;
+                    Ok(Delivery::Managed {
+                        songs: vec!["k-3".into()],
+                    })
+                }
+                "dup" => {
+                    *self.0.lock().unwrap() = 99;
+                    Ok(Delivery::Managed { songs: vec![] })
+                }
+                _ => Ok(Delivery::Managed {
+                    songs: vec!["k-404".into()],
+                }),
+            }
+        }
+
+        fn snapshot(&self, _cx: &Context) -> Outcome<Snapshot> {
+            let n = *self.0.lock().unwrap();
+            let song = |i: u32| ManagedSong {
+                id: format!("k-{i}"),
+                folder: format!("songs/k-{i}"),
+                pack: None,
+            };
+            let mut songs: Vec<ManagedSong> = (1..=n.min(3)).map(song).collect();
+            if n == 99 {
+                songs.push(song(1));
+            }
+            Ok(Snapshot {
+                revision: Some(format!("r{n}")),
+                songs,
+            })
+        }
+    }
+
+    fn hello_with(features: Vec<String>, store: Option<&str>) -> AppMessage {
+        let mut h = hello();
+        if let AppMessage::Hello {
+            features: f, dirs, ..
+        } = &mut h
+        {
+            *f = features;
+            dirs.store = store.map(Into::into);
+        }
+        h
+    }
+
+    fn kept(op: OpId, item: &str) -> AppMessage {
+        AppMessage::Fetch {
+            op,
+            item: item.into(),
+            deliver: Deliver::Memory { budget: 1 << 20 },
+        }
+    }
+
+    /// A game that speaks `managed` is told so in the Hello and asked for
+    /// snapshots: begun, a song a frame, ended with the count; a fetch
+    /// kept in the store sends the store's snapshot, then its songs' ids.
+    #[test]
+    fn a_kept_store_is_sent_whole_and_a_kept_fetch_sends_it_first() {
+        let got = exchange(
+            Keeper(Mutex::new(2)),
+            vec![
+                hello_with(vec![FEATURE_MANAGED.into()], Some("/tmp/s")),
+                AppMessage::Snapshot { op: 1 },
+                AppMessage::Shutdown {},
+            ],
+        );
+        assert!(matches!(
+            &got[0],
+            PluginMessage::Hello { features, capabilities, .. }
+                if features == &[FEATURE_MANAGED.to_string()]
+                    && capabilities.contains(&Capability::Managed)
+        ));
+        let snapshot: Vec<_> = got.iter().filter(|m| m.op() == Some(1)).collect();
+        assert!(matches!(snapshot[0], PluginMessage::SnapshotBegin { revision: Some(r), .. } if r == "r2"));
+        assert!(matches!(snapshot[1], PluginMessage::SnapshotSong { song, .. } if song.id == "k-1"));
+        assert!(matches!(snapshot[2], PluginMessage::SnapshotSong { song, .. } if song.id == "k-2"));
+        assert_eq!(*snapshot[3], PluginMessage::SnapshotEnd { op: 1, count: 2 });
+        assert_eq!(snapshot.len(), 4);
+        let got = exchange(
+            Keeper(Mutex::new(2)),
+            vec![
+                hello_with(vec![FEATURE_MANAGED.into()], Some("/tmp/s")),
+                kept(2, "keep-3"),
+                AppMessage::Shutdown {},
+            ],
+        );
+        let fetch: Vec<_> = got.iter().filter(|m| m.op() == Some(2)).collect();
+        assert!(matches!(fetch[0], PluginMessage::SnapshotBegin { .. }));
+        assert_eq!(*fetch[4], PluginMessage::SnapshotEnd { op: 2, count: 3 });
+        assert_eq!(
+            *fetch[5],
+            PluginMessage::Fetched {
+                op: 2,
+                delivery: Delivery::Managed {
+                    songs: vec!["k-3".into()]
+                }
+            }
+        );
+    }
+
+    /// A game before `managed` never hears of it: the capability is left
+    /// out of the Hello. A kept song missing from the store, or the
+    /// store listing a song twice, fails before anything is sent.
+    #[test]
+    fn a_store_the_game_would_refuse_is_never_sent() {
+        let got = exchange(
+            Keeper(Mutex::new(2)),
+            vec![hello(), AppMessage::Shutdown {}],
+        );
+        assert!(matches!(
+            &got[0],
+            PluginMessage::Hello { features, capabilities, .. }
+                if features.is_empty() && capabilities == &[Capability::Fetch]
+        ));
+        let got = exchange(
+            Keeper(Mutex::new(2)),
+            vec![
+                hello_with(vec![FEATURE_MANAGED.into()], Some("/tmp/s")),
+                kept(1, "ghost"),
+                kept(2, "dup"),
+                AppMessage::Shutdown {},
+            ],
+        );
+        assert!(
+            !got.iter().any(|m| matches!(
+                m,
+                PluginMessage::SnapshotBegin { .. } | PluginMessage::Fetched { .. }
+            )),
+            "{got:#?}"
+        );
+        for op in [1, 2] {
+            assert!(
+                got.iter().any(|m| matches!(
+                    m,
+                    PluginMessage::Failed { op: o, code: FailCode::Internal, .. } if *o == op
+                )),
+                "{op}: {got:#?}"
+            );
+        }
     }
 
     #[test]

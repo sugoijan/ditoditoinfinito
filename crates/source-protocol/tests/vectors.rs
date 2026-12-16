@@ -69,6 +69,7 @@ fn vectors() -> Value {
                 dirs: Dirs {
                     cache: "/cache/plugins/example".into(),
                     data: "/data/plugin-data/example".into(),
+                    store: None,
                 },
             },
         ),
@@ -250,6 +251,76 @@ fn vectors() -> Value {
             &[],
         ),
         plugin("bye", PluginMessage::Bye {}, &[]),
+        app(
+            "app hello to a plugin that keeps songs (feature managed)",
+            AppMessage::Hello {
+                protocols: vec![1],
+                features: vec![FEATURE_MANAGED.into()],
+                app: AppInfo {
+                    version: "0.1.0".into(),
+                    language: "en".into(),
+                },
+                dirs: Dirs {
+                    cache: "/cache/plugins/keeper".into(),
+                    data: "/data/plugin-data/keeper".into(),
+                    store: Some("/data/plugin-songs/keeper".into()),
+                },
+            },
+        ),
+        app(
+            "snapshot of the plugin's own songs",
+            AppMessage::Snapshot { op: 6 },
+        ),
+        plugin(
+            "plugin hello that keeps songs",
+            PluginMessage::Hello {
+                protocol: 1,
+                features: vec![FEATURE_MANAGED.into()],
+                plugin: PluginInfo {
+                    id: "keeper".into(),
+                    version: "1.0.0".into(),
+                },
+                capabilities: vec![Capability::Fetch, Capability::Managed],
+                inputs: vec![],
+                filters: vec![],
+            },
+            &[],
+        ),
+        plugin(
+            "snapshot begins",
+            PluginMessage::SnapshotBegin {
+                op: 6,
+                revision: Some("r42".into()),
+            },
+            &[],
+        ),
+        plugin(
+            "a snapshot's song",
+            PluginMessage::SnapshotSong {
+                op: 6,
+                song: ManagedSong {
+                    id: "u-0123456789abcdef".into(),
+                    folder: "songs/u-0123456789abcdef".into(),
+                    pack: Some("Kept pack".into()),
+                },
+            },
+            &[],
+        ),
+        plugin(
+            "snapshot ends",
+            PluginMessage::SnapshotEnd { op: 6, count: 1 },
+            &[],
+        ),
+        plugin(
+            "fetched and kept in the plugin's store",
+            PluginMessage::Fetched {
+                op: 4,
+                delivery: Delivery::Managed {
+                    songs: vec!["u-0123456789abcdef".into()],
+                },
+            },
+            &[],
+        ),
         refused("an empty stream ends cleanly", "plugin", &[], "end"),
         refused(
             "a cut length",
@@ -301,6 +372,15 @@ fn vectors() -> Value {
             "plugin",
             &raw(
                 r#"{"type":"results","op":2,"items":[{"id":"song-18","title":"Day Train","reach":"share"}]}"#,
+                &[],
+            ),
+            "malformed",
+        ),
+        refused(
+            "a snapshot's song with a field it does not know",
+            "plugin",
+            &raw(
+                r#"{"type":"snapshot_song","op":6,"song":{"id":"a","folder":"a","title":"A"}}"#,
                 &[],
             ),
             "malformed",

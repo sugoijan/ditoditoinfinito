@@ -60,3 +60,8 @@ pub const MAX_FILTER_TEXT_CHARS: usize = 256;
 pub const MAX_LINKS: usize = 16;
 /// A manifest file, in bytes.
 pub const MAX_MANIFEST_BYTES: usize = 64 << 10;
+/// Songs one snapshot of a plugin's own store lists (the `managed`
+/// delivery).
+pub const MAX_MANAGED_SONGS: usize = 50_000;
+/// A song's id in a plugin's store (the game's song id), in bytes.
+pub const MAX_SONG_ID_BYTES: usize = 128;
