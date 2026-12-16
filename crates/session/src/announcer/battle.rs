@@ -165,15 +165,24 @@ pub fn end_line(line: Line) -> bool {
 /// Whether a stage speaks `line`: the battle's lines and those spoken in
 /// their place, the play's here we go, the combo lines
 /// ([`Line::is_combo`], `battle-voice-v1`), the lines of the play's end
-/// ([`end_line`], `battle-voice-v2`) and a quit's results (the rest of a
-/// play's lines are left out of a stage).
+/// ([`end_line`], `battle-voice-v2`; DDI's lamps since step 2, and what
+/// they fall back on), a quit's results and since step 2 the grade's
+/// line on the results (DDI's letters and what they fall back on, a
+/// fail's `evaluation e`; plan `announcer-revamp`, section 2.21). The
+/// rest of a play's lines are left out of a stage.
 pub fn stage_speaks(line: Line) -> bool {
+    use ddi_library::announcer::{Grade, Lamp, Letter};
     match line {
         Line::Battle(_) | Line::HereWeGo | Line::Quit => true,
+        Line::Lamp(_) | Line::Letter(_) | Line::Grade(Grade::E) => true,
         l if l.is_combo() || end_line(l) => true,
         _ => Event::ALL
             .iter()
-            .any(|&e| Line::Battle(e).chain().contains(&line)),
+            .map(|&e| Line::Battle(e))
+            .chain(Lamp::ALL.map(Line::Lamp))
+            .chain(Letter::ALL.map(Line::Letter))
+            .chain([Line::Grade(Grade::E)])
+            .any(|l| l.chain().contains(&line)),
     }
 }
 
@@ -323,6 +332,13 @@ mod tests {
                     | Line::ComboStopped
                     | Line::FullCombo
                     | Line::FullComboW(_)
+                    // Step 2's: DDI's lamps at the play's end, the
+                    // grade's line on the results, and what they fall
+                    // back on.
+                    | Line::Lamp(_)
+                    | Line::Letter(_)
+                    | Line::Grade(_)
+                    | Line::EvaluationFullCombo(1..=3)
             );
             assert_eq!(kept, expected, "{line:?}");
         }
@@ -351,13 +367,14 @@ mod tests {
             Line::CommentHot,
             Line::CommentGood,
             Line::CommentOni,
-            Line::EvaluationFullCombo(1),
+            Line::EvaluationFullCombo(4),
             Line::LifeLost,
             Line::LastLife,
             Line::Restart,
-            Line::Grade(ddi_library::announcer::Grade::Aa),
             Line::Cheer,
             Line::NewRecord,
+            Line::FirstClear,
+            Line::NearNext,
         ] {
             assert!(routine(routine_line), "{routine_line:?}");
         }
@@ -389,11 +406,13 @@ mod tests {
                 Line::Ready,
                 Line::HereWeGo,
                 Line::Battle(Event::StageWon),
+                // The grade's line's fallback (step 2).
+                Line::Grade(ddi_library::announcer::Grade::Aa),
                 Line::Combo(100)
             ]
         );
         // A play of one's own decodes none of the battle's.
-        let solo: Vec<Line> = super::super::wanted(&kept, 300, &mut bags)
+        let solo: Vec<Line> = super::super::wanted(&kept, 300, true, &mut bags)
             .into_iter()
             .map(|(l, _)| l)
             .collect();
@@ -531,7 +550,19 @@ mod tests {
         a: &mut super::super::Announcer<f64>,
         audio: &mut super::super::tests::Fake,
         frames: u32,
+        end: (bool, ddi_engine::rules::FullCombo),
+        tell: impl FnMut(u32, &mut super::super::Announcer<f64>, &mut super::super::tests::Fake),
+    ) {
+        play_out_lamp(a, audio, frames, end, None, tell);
+    }
+
+    /// [`play_out`], the play's DDI lamp `lamp` at its end.
+    fn play_out_lamp(
+        a: &mut super::super::Announcer<f64>,
+        audio: &mut super::super::tests::Fake,
+        frames: u32,
         (failed, full): (bool, ddi_engine::rules::FullCombo),
+        lamp: Option<ddi_engine::rules::ddi::Lamp>,
         mut tell: impl FnMut(u32, &mut super::super::Announcer<f64>, &mut super::super::tests::Fake),
     ) {
         use super::super::Moment;
@@ -546,7 +577,12 @@ mod tests {
             m.song_time = 10.0 + f64::from(i) * 0.5;
             m.ended = last;
             m.failed = last && failed;
-            m.full_combo = if last { full } else { ddi_engine::rules::FullCombo::None };
+            m.full_combo = if last {
+                full
+            } else {
+                ddi_engine::rules::FullCombo::None
+            };
+            m.lamp = if last { lamp } else { None };
             a.tick(audio, &m);
             tell(i, a, audio);
             a.stage_play_end(audio, m.now);
@@ -695,97 +731,79 @@ mod tests {
         assert_eq!(spoken(&a), [("battle stage won", 119.53)]);
     }
 
-    /// `battle-voice-v3` (decisions round D4: "Skip 'Cleared' when an
-    /// outcome follows"): where the voice has the lines the stage's
-    /// results will say of its outcome for the player, cleared and failed
-    /// are not said at the play's end, and that line is the one heard;
-    /// the full combo's line is said either way. A voice without them
-    /// says cleared and failed as before.
+    /// The play's end in a stage says what a single play's says (plan
+    /// `announcer-revamp`, section 2.21, "A battle stage's end", step 2):
+    /// `battle-voice-v3`'s look ahead to the results' outcome is gone (the
+    /// results no longer say won, drawn or not won), so cleared and failed
+    /// are said whatever lines the voice has; under DDI the lamp's line
+    /// alone, cleared for a plain clear.
     #[test]
-    fn cleared_and_failed_give_way_to_the_outcome_line_the_results_will_say() {
+    fn a_stage_s_end_says_the_lamp_or_cleared_as_a_play_does() {
         use ddi_engine::rules::FullCombo;
-        let none = |_: u32, _: &mut super::super::Announcer<f64>, _: &mut super::super::tests::Fake| {};
-        // A stage ranked on this device, before the match's last: its
-        // results say how it went for a player still in, and the voice
-        // has the three lines.
-        let stage_lines = [
+        use ddi_engine::rules::ddi::Lamp;
+        let none =
+            |_: u32, _: &mut super::super::Announcer<f64>, _: &mut super::super::tests::Fake| {};
+        let lines = [
             "battle stage won",
             "battle stage drawn",
             "battle stage not won",
+            "battle match won",
             "gameplay cleared",
             "gameplay failed",
             "gameplay full combo",
+            "gameplay lamp full combo",
+            "gameplay lamp great flag",
         ];
-        let mut audio = super::super::tests::Fake::default();
-        let mut a = stage(&stage_lines, 0.8).results_say(true, false);
-        play_out(&mut a, &mut audio, 20, (false, FullCombo::None), none);
-        assert!(spoken(&a).is_empty(), "{:?}", spoken(&a));
-        assert_eq!(a.trace.dropped(), 1, "cleared passed over, once");
-        a.stage_end(Some(Event::StageNotWon));
-        assert_eq!(
-            a.stage_results(&mut audio, 121.0, None),
-            Some(Line::Battle(Event::StageNotWon))
-        );
-        assert_eq!(spoken(&a), [("battle stage not won", 121.03)]);
-        // A full combo: its line still, then the outcome at its end.
-        let mut audio = super::super::tests::Fake::default();
-        let mut a = stage(&stage_lines, 0.8).results_say(true, false);
-        play_out(&mut a, &mut audio, 20, (false, FullCombo::FC), none);
-        assert_eq!(spoken(&a), [("gameplay full combo", 119.53)]);
-        a.stage_end(Some(Event::StageWon));
-        a.stage_results(&mut audio, 119.9, None);
-        let said = spoken(&a);
-        assert_eq!(said.len(), 2, "{said:?}");
-        assert_eq!(said[1].0, "battle stage won");
-        assert!((said[1].1 - (119.53 + 0.8)).abs() < 1e-9, "{said:?}");
-        one_at_a_time(&audio, 0.8);
-        // Out of the stage with nothing said of it: the results say
-        // nothing of one who went out, so failed is the line.
-        let mut audio = super::super::tests::Fake::default();
-        let mut a = stage(&stage_lines, 0.8).results_say(true, false);
-        play_out(&mut a, &mut audio, 20, (true, FullCombo::None), none);
-        assert_eq!(spoken(&a), [("gameplay failed", 119.53)]);
-        // A voice without every outcome's line may have none for this
-        // player: cleared, as before. So where the stage's end is the
-        // room's and not told here (an online room's).
-        for (pack, ranked) in [(&stage_lines[1..], true), (&stage_lines[..], false)] {
-            let mut audio = super::super::tests::Fake::default();
-            let mut a = stage(pack, 0.8).results_say(ranked, false);
-            play_out(&mut a, &mut audio, 20, (false, FullCombo::None), none);
-            assert_eq!(spoken(&a), [("gameplay cleared", 119.53)], "{ranked}");
-        }
-        // The match's last stage: a voice with the match's three lines
-        // will say one, to a player still in or out, so neither cleared
-        // nor failed is said; one with only some of them says them;
-        // before the last stage the match's lines are not due.
-        let all = [
-            "battle match won",
-            "battle match drawn",
-            "battle match not won",
-            "gameplay cleared",
-            "gameplay failed",
-        ];
-        for (pack, last, said) in [
-            (&all[..], true, false),
-            (&all[1..], true, true),
-            (&all[..], false, true),
+        let at = |l: &'static str| vec![(l, 119.53)];
+        for (end, lamp, want) in [
+            ((false, FullCombo::None), None, at("gameplay cleared")),
+            ((true, FullCombo::None), None, at("gameplay failed")),
+            // Another ruleset's full combo: its line, then cleared.
+            (
+                (false, FullCombo::FC),
+                None,
+                vec![
+                    ("gameplay full combo", 119.53),
+                    ("gameplay cleared", 120.33),
+                ],
+            ),
+            (
+                (false, FullCombo::None),
+                Some(Lamp::Clear),
+                at("gameplay cleared"),
+            ),
+            (
+                (false, FullCombo::FC),
+                Some(Lamp::FullCombo),
+                at("gameplay lamp full combo"),
+            ),
+            (
+                (false, FullCombo::FC),
+                Some(Lamp::GreatFlag),
+                at("gameplay lamp great flag"),
+            ),
+            // Absolute Dito: cleared (its grade's line says it).
+            (
+                (false, FullCombo::FC),
+                Some(Lamp::AbsoluteDito),
+                at("gameplay cleared"),
+            ),
+            // A lamp the voice lacks: its chain, to the full combo's.
+            (
+                (false, FullCombo::FC),
+                Some(Lamp::GloriousFlag),
+                at("gameplay full combo"),
+            ),
+            (
+                (true, FullCombo::None),
+                Some(Lamp::Failed),
+                at("gameplay failed"),
+            ),
         ] {
-            for failed in [false, true] {
-                let mut audio = super::super::tests::Fake::default();
-                let mut a = stage(pack, 0.8).results_say(false, last);
-                play_out(&mut a, &mut audio, 20, (failed, FullCombo::None), none);
-                let want = if failed { "gameplay failed" } else { "gameplay cleared" };
-                let heard = spoken(&a);
-                if said {
-                    assert_eq!(heard, [(want, 119.53)], "{pack:?} {last} {failed}");
-                } else {
-                    assert!(heard.is_empty(), "{pack:?} {last} {failed}: {heard:?}");
-                    assert_eq!(
-                        a.stage_results(&mut audio, 121.0, Some(Event::MatchNotWon)),
-                        Some(Line::Battle(Event::MatchNotWon))
-                    );
-                }
-            }
+            let mut audio = super::super::tests::Fake::default();
+            let mut a = stage(&lines, 0.8);
+            play_out_lamp(&mut a, &mut audio, 20, end, lamp, none);
+            assert_eq!(spoken(&a), want, "{lamp:?}: {}", words(&a));
         }
     }
 
@@ -868,19 +886,34 @@ mod tests {
         assert_eq!(said[1].0, "battle survivors 2", "{}", words(&a));
         assert!((said[1].1 - (119.53 + 0.8)).abs() < 1e-9, "{said:?}");
         one_at_a_time(&audio, 0.8);
-        // The results' outcome, the room confirming the stage while
+        // The stage's place on its results, its points coming in while
         // cleared speaks: at its end; once it is over, at once.
+        let standing = ddi_ui::screens::results::Standing {
+            place: 3,
+            shared: false,
+            before: None,
+            after: 3,
+            after_shared: false,
+            final_stage: false,
+        };
         for (at, want) in [(119.9, 119.53 + 0.8), (125.0, 125.03)] {
             let mut audio = super::super::tests::Fake::default();
-            let mut a = stage(&["battle stage not won", "gameplay cleared"], 0.8);
-            play_out(&mut a, &mut audio, 20, (false, FullCombo::None), |_, _, _| {});
-            a.stage_end(Some(Event::StageNotWon));
-            assert_eq!(
-                a.stage_results(&mut audio, at, None),
-                Some(Line::Battle(Event::StageNotWon))
+            let mut a = stage(&["battle stage third", "gameplay cleared"], 0.8);
+            play_out(
+                &mut a,
+                &mut audio,
+                20,
+                (false, FullCombo::None),
+                |_, _, _| {},
+            );
+            a.stage_standing(
+                &mut audio,
+                at,
+                ddi_ui::screens::results::StandingCue::Points,
+                &standing,
             );
             let said = spoken(&a);
-            assert_eq!(said[1].0, "battle stage not won");
+            assert_eq!(said[1].0, "battle stage third");
             assert!((said[1].1 - want).abs() < 1e-9, "{said:?}");
             one_at_a_time(&audio, 0.8);
         }
@@ -1255,8 +1288,8 @@ mod tests {
     /// tail's: a step's line ([`super::super::Announcer::battle`])
     /// due during a battle line's tail is said at once, during its voice
     /// at its voice's end; a combo line held for an event line at that
-    /// line's voice's end; the results' outcome at the end of cleared's
-    /// voice.
+    /// line's voice's end; the stage's place on its results at the end of
+    /// cleared's voice.
     #[test]
     fn the_lines_that_wait_for_quiet_wait_for_the_voice_not_its_tail() {
         use ddi_engine::rules::FullCombo;
@@ -1292,12 +1325,29 @@ mod tests {
         let said = spoken(&a);
         assert_eq!(said[1].0, "gameplay 100 combo");
         assert!((said[1].1 - 120.93).abs() < 1e-9, "{said:?}");
-        // The results' outcome after cleared: at cleared's voice's end.
+        // The stage's place after cleared: at cleared's voice's end.
         let mut audio = super::super::tests::Fake::default();
-        let mut a = stage_tailed(&["battle stage not won", "gameplay cleared"], sound);
-        play_out(&mut a, &mut audio, 20, (false, FullCombo::None), |_, _, _| {});
-        a.stage_end(Some(Event::StageNotWon));
-        a.stage_results(&mut audio, 119.9, None);
+        let mut a = stage_tailed(&["battle stage placed", "gameplay cleared"], sound);
+        play_out(
+            &mut a,
+            &mut audio,
+            20,
+            (false, FullCombo::None),
+            |_, _, _| {},
+        );
+        a.stage_standing(
+            &mut audio,
+            119.9,
+            ddi_ui::screens::results::StandingCue::Points,
+            &ddi_ui::screens::results::Standing {
+                place: 5,
+                shared: false,
+                before: Some(2),
+                after: 4,
+                after_shared: false,
+                final_stage: false,
+            },
+        );
         let said = spoken(&a);
         assert_eq!(said[0], ("gameplay cleared", 119.53));
         assert!((said[1].1 - (119.53 + 1.4)).abs() < 1e-9, "{said:?}");

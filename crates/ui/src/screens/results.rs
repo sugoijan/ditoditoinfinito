@@ -93,6 +93,46 @@ pub enum Landed {
     Covered,
 }
 
+/// The local player's standing in a battle stage, as its confirmed
+/// standings show it, for the announcer's lines of a stage's end (plan
+/// `announcer-revamp`, section 2.21, "A battle stage's end").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standing {
+    /// Their place in the stage, from 1, and whether another shares it.
+    pub place: u16,
+    pub shared: bool,
+    /// Their place in the match before the stage (none on its first
+    /// stage) and after it, and whether another shares the one after.
+    pub before: Option<u16>,
+    pub after: u16,
+    pub after_shared: bool,
+    /// The match is over with this stage: its final stage.
+    pub final_stage: bool,
+}
+
+/// When the standings' reorder comes to a stage's lines (the theme's
+/// `Standing.*` timing, `results_reorder.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StandingCue {
+    /// The stage's points come in: the place in the stage.
+    Points,
+    /// The rows begin to slide: the change in the standings, or on the
+    /// match's final stage the place in the match.
+    Rows,
+    /// At the end at once, both (reduced motion; the room confirmed the
+    /// stage after a press that skipped: they were not known then).
+    AtOnce,
+    /// At the end at once because a press skipped while the places were
+    /// known: neither is said.
+    Skipped,
+    /// A press during the reorder: what is said fades, nothing more.
+    Pressed,
+}
+
+/// The shell's announcer told of a stage's standing
+/// ([`ResultsActions::standing`]).
+pub type StandingFn = Rc<dyn Fn(StandingCue, Standing)>;
+
 /// The shell's part of the screen.
 #[derive(Clone, Default)]
 pub struct ResultsActions {
@@ -107,6 +147,11 @@ pub struct ResultsActions {
     /// screen's state's `landed`): the shell's announcer says the
     /// results' line now. Called once.
     pub landed: Option<ActionFn>,
+    /// A battle stage's standings came to a line of the announcer's
+    /// ([`StandingCue`]): the place in the stage as the points come in,
+    /// the standings' change or the place in the match as the rows
+    /// slide. Never for someone who watched the stage.
+    pub standing: Option<StandingFn>,
 }
 
 /// A grade's width at 64 px (the wider word of two) and its zoom in the

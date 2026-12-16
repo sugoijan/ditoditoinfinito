@@ -472,8 +472,12 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
             .map(|e| e.0.as_str())
             .collect();
         assert_eq!(results, want, "{id}: {t:?}");
+        // (The last one standing settles the stage since step 2: cleared
+        // after it is not said, as after `eliminated`.)
         assert!(
-            t.iter().all(|e| e.1 == "said" || e.1 == "waited_then_said"),
+            t.iter().all(|e| e.1 == "said"
+                || e.1 == "waited_then_said"
+                || (id == "stage-last-one-standing" && e.0 == "cleared" && e.1 == "dropped")),
             "{id}: {t:?}"
         );
     }

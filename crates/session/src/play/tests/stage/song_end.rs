@@ -79,6 +79,20 @@ impl Ran {
             .map(|&(_, at, _)| at)
     }
 
+    /// The line the play's end says (under DDI, the default: the lamp's
+    /// alone, cleared for a plain clear and Absolute Dito, plan
+    /// `announcer-revamp`, section 2.21).
+    fn end_line(&self) -> Line {
+        let SessionEvent::Finished { results, .. } = &self.event else {
+            panic!("not finished");
+        };
+        crate::announcer::moments::end_lines_of(
+            results.failed,
+            results.full_combo,
+            results.ddi.as_ref().map(|d| d.lamp),
+        )[0]
+    }
+
     /// Context time of song second `t`.
     fn at(&self, t: f64) -> f64 {
         self.s.timing.at(t)
@@ -183,17 +197,6 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-6
 }
 
-/// The lines of a full combo of `full`, then Cleared.
-fn full_combo_line(full: FullCombo) -> Option<Line> {
-    match full {
-        FullCombo::MarvelousFC => Some(Line::FullComboW(1)),
-        FullCombo::PerfectFC => Some(Line::FullComboW(2)),
-        FullCombo::GreatFC => Some(Line::FullComboW(3)),
-        FullCombo::FC => Some(Line::FullCombo),
-        FullCombo::None => None,
-    }
-}
-
 /// The defaults: the end line the first frame past the last note's own
 /// time, the results as the player finishes (as ever), and the music
 /// neither faded nor stopped: the session hands it on still playing.
@@ -213,14 +216,15 @@ fn with_the_defaults_the_line_comes_past_the_last_note_and_the_music_plays_on() 
         panic!("not finished");
     };
     assert!(results.full_combo != FullCombo::None);
-    let first = full_combo_line(results.full_combo).unwrap();
-    let line = r.said(first).expect("the full combo's line");
+    let first = r.end_line();
+    let line = r.said(first).expect("the end's line");
     // Said (a few hundredths ahead) on the first frame past the note.
     assert!(
         line > r.at(LAST) && line < r.at(LAST) + 1.0 / FPS + 0.1,
         "{line}"
     );
-    assert!(r.said(Line::Cleared).is_some_and(|c| c > line));
+    // Under DDI the lamp's line alone (cleared for Absolute Dito).
+    assert!(r.said(Line::FullCombo).is_none() || first == Line::FullCombo);
     // The results as the player finishes, a second after the last note.
     assert_eq!(r.ended, r.finished);
     assert!(
@@ -275,10 +279,7 @@ fn a_fade_ramps_the_music_out_from_the_last_note_and_the_play_ends_with_it() {
             just_after(end, r.at(LAST + fade).max(r.finished), FPS),
             "{fade}: {end}"
         );
-        let line = r
-            .said(Line::FullComboW(1))
-            .or(r.said(Line::FullCombo))
-            .expect("the line");
+        let line = r.said(r.end_line()).expect("the line");
         assert!(line >= end && line < end + 0.1, "{fade}: {line} {end}");
         assert!(
             just_after(r.ended, end + 1.0, FPS),
@@ -309,10 +310,7 @@ fn when_the_music_ends_the_play_ends_with_it() {
     assert!(r.s.audio().ramps.is_empty());
     let end = r.s.end_moment().expect("the end moment");
     assert!(just_after(end, r.at(9.0), FPS), "{end}");
-    let line = r
-        .said(Line::FullComboW(1))
-        .or(r.said(Line::FullCombo))
-        .expect("the line");
+    let line = r.said(r.end_line()).expect("the line");
     assert!(line >= end && line < end + 0.1);
     assert!(just_after(r.ended, end + 1.0, FPS));
     let first = *r.offered.first().expect("offered");
@@ -376,10 +374,7 @@ fn a_skip_after_the_last_note_goes_to_the_end_moment() {
             assert!(just_after(end, r.at(at), FPS), "{name}: {end}");
         }
         assert!(just_after(r.ended, end + 1.0, FPS), "{name}");
-        let line = r
-            .said(Line::FullComboW(1))
-            .or(r.said(Line::FullCombo))
-            .expect("the line");
+        let line = r.said(r.end_line()).expect("the line");
         assert!(line >= end && line < end + 0.1, "{name}");
         assert!(!r.s.outro_skip());
     }
@@ -430,23 +425,27 @@ fn under_ddi_the_end_line_says_the_lamp_the_results_give() {
             boo == 0,
             "{stray}"
         );
-        let said = [
+        // The lamp's own line, or cleared for Absolute Dito; never a
+        // full combo's of the other rulesets.
+        let lamp = results.ddi.as_ref().map(|d| d.lamp).unwrap();
+        let want = crate::announcer::moments::lamp_line(lamp).unwrap_or(Line::Cleared);
+        assert_eq!(r.end_line(), want, "{stray}: {lamp:?}");
+        assert_eq!(
+            lamp == ddi_engine::rules::ddi::Lamp::AbsoluteDito,
+            boo == 0,
+            "{stray}"
+        );
+        for l in [
             Line::FullComboW(1),
             Line::FullComboW(2),
             Line::FullComboW(3),
             Line::FullCombo,
-        ]
-        .into_iter()
-        .find(|l| r.said(*l).is_some());
-        assert_eq!(
-            said,
-            full_combo_line(results.full_combo),
-            "{stray}: {:?}",
-            results.full_combo
-        );
+        ] {
+            assert!(r.said(l).is_none(), "{stray}: {l:?}");
+        }
         // Said past the note's own time, so after a Boo before it (and
         // before the second press, which is no Boo, past the last note).
-        let line = r.said(said.expect("a full combo")).unwrap();
+        let line = r.said(want).expect("the end's line");
         assert!(line > r.at(LAST), "{stray}: {line}");
         if boo == 1 {
             assert!(line > r.at(stray), "{stray}: {line}");
@@ -470,10 +469,7 @@ fn a_hold_last_ends_once_judged_and_shown() {
         |_| {},
         |_| {},
     );
-    let line = r
-        .said(Line::FullComboW(1))
-        .or(r.said(Line::FullCombo))
-        .expect("the line");
+    let line = r.said(r.end_line()).expect("the line");
     assert!(
         line > r.at(end) && line < r.at(end) + 1.0 / FPS + 0.1,
         "{line}"

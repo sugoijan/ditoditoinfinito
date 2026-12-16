@@ -8,7 +8,8 @@
 //! ([`super::Announcer`]).
 
 use ddi_engine::rules::FullCombo;
-use ddi_library::announcer::{Battle, Comment, Line};
+use ddi_engine::rules::ddi::Lamp as DdiLamp;
+use ddi_library::announcer::{Battle, Comment, Lamp, Line};
 use ddi_voice_director::{Moment as Raised, Place};
 
 /// A combo of at least this many broken says `gameplay combo stopped`
@@ -173,6 +174,38 @@ pub fn end_lines(failed: bool, full: FullCombo) -> Vec<Line> {
         .collect()
 }
 
+/// The line of DDI's lamp at a play's end (plan `announcer-revamp`,
+/// section 2.21, decided 2026-12-15 and 2026-12-16): a lamp above a
+/// plain clear its own `gameplay lamp …` line; none for a plain Clear,
+/// Absolute Dito (whose end says cleared, its own line said as the grade
+/// lands) or a fail.
+pub fn lamp_line(lamp: DdiLamp) -> Option<Line> {
+    let l = match lamp {
+        DdiLamp::BreakFlag => Lamp::BreakFlag,
+        DdiLamp::FullCombo => Lamp::FullCombo,
+        DdiLamp::GreatFlag => Lamp::GreatFlag,
+        DdiLamp::GloriousFullCombo => Lamp::GloriousFullCombo,
+        DdiLamp::GloriousFlag => Lamp::GloriousFlag,
+        DdiLamp::AmazingFullCombo => Lamp::AmazingFullCombo,
+        DdiLamp::Failed | DdiLamp::Clear | DdiLamp::AbsoluteDito => return None,
+    };
+    Some(Line::Lamp(l))
+}
+
+/// The lines of a play's end, as the end moment comes: under DDI
+/// (`lamp`, the play's own lamp, `Lamp::of` as the results have it) the
+/// lamp's line alone (cleared its last fallback), cleared for a plain
+/// Clear and Absolute Dito, failed for a fail; under the other rulesets
+/// as today ([`end_lines`]).
+pub fn end_lines_of(failed: bool, full: FullCombo, lamp: Option<DdiLamp>) -> Vec<Line> {
+    match lamp {
+        _ if failed => vec![Line::Failed],
+        Some(DdiLamp::Failed) => vec![Line::Failed],
+        Some(l) => vec![lamp_line(l).unwrap_or(Line::Cleared)],
+        None => end_lines(failed, full),
+    }
+}
+
 /// What the last frame of a play knew, for what the next one raises.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Play {
@@ -306,6 +339,36 @@ mod tests {
         }
         assert!(rules.kind("step_due").is_some());
         assert!(rules.kind("skip").is_some() && rules.kind("covered").is_some());
+    }
+
+    /// Under DDI the end says the lamp's line alone (decided 2026-12-16):
+    /// cleared for a plain Clear and Absolute Dito, failed for a fail;
+    /// every other ruleset today's full combo line then cleared.
+    #[test]
+    fn the_end_says_ddi_s_lamp_alone() {
+        use DdiLamp as D;
+        let fc = FullCombo::MarvelousFC;
+        for (lamp, line) in [
+            (D::Clear, Line::Cleared),
+            (D::AbsoluteDito, Line::Cleared),
+            (D::Failed, Line::Failed),
+            (D::BreakFlag, Line::Lamp(Lamp::BreakFlag)),
+            (D::FullCombo, Line::Lamp(Lamp::FullCombo)),
+            (D::GreatFlag, Line::Lamp(Lamp::GreatFlag)),
+            (D::GloriousFullCombo, Line::Lamp(Lamp::GloriousFullCombo)),
+            (D::GloriousFlag, Line::Lamp(Lamp::GloriousFlag)),
+            (D::AmazingFullCombo, Line::Lamp(Lamp::AmazingFullCombo)),
+        ] {
+            assert_eq!(end_lines_of(lamp == D::Failed, fc, Some(lamp)), [line]);
+            if matches!(line, Line::Lamp(_)) {
+                assert_eq!(kind(line), "end_lamp");
+            }
+        }
+        assert_eq!(
+            end_lines_of(false, fc, None),
+            [Line::FullComboW(1), Line::Cleared]
+        );
+        assert_eq!(end_lines_of(true, fc, None), [Line::Failed]);
     }
 
     #[test]

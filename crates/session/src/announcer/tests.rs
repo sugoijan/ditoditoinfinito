@@ -148,11 +148,33 @@ fn a_play_decodes_the_lines_it_can_speak_a_few_sounds_each() {
         // Song select's: not a play's.
         ("select music intro", 2),
         ("gameplay restart", 2),
+        // DDI's own (step 2): under DDI alone.
+        ("gameplay lamp full combo", 1),
+        ("evaluation grade sss", 1),
+        ("evaluation near next", 1),
     ] {
         kept.lines.insert(folder.into(), files(folder, n));
     }
+    let ddi_own = [
+        Line::Lamp(ddi_library::announcer::Lamp::FullCombo),
+        Line::Letter(ddi_library::announcer::Letter::Sss),
+        Line::NearNext,
+    ];
+    let other: Vec<Line> = wanted(&kept, 300, false, &mut Bags::new(1))
+        .into_iter()
+        .map(|(l, _)| l)
+        .collect();
+    assert!(!other.iter().any(|l| ddi_own.contains(l)), "{other:?}");
+    let ddi: Vec<Line> = wanted(&kept, 300, true, &mut Bags::new(1))
+        .into_iter()
+        .map(|(l, _)| l)
+        .collect();
+    assert!(ddi_own.iter().all(|l| ddi.contains(l)), "{ddi:?}");
+    for l in ddi_own {
+        kept.lines.remove(&l.folder());
+    }
     let mut bags = Bags::new(1);
-    let got: BTreeMap<String, usize> = wanted(&kept, 300, &mut bags)
+    let got: BTreeMap<String, usize> = wanted(&kept, 300, true, &mut bags)
         .into_iter()
         .map(|(line, files)| (line.folder(), files.len()))
         .collect();
@@ -169,13 +191,13 @@ fn a_play_decodes_the_lines_it_can_speak_a_few_sounds_each() {
     .collect();
     assert_eq!(got, expected);
     // The opening's first, as they are said first.
-    let order: Vec<Line> = wanted(&kept, 300, &mut bags)
+    let order: Vec<Line> = wanted(&kept, 300, true, &mut bags)
         .into_iter()
         .map(|(line, _)| line)
         .collect();
     assert_eq!(&order[..2], [Line::Ready, Line::Restart]);
     // A chart past 1000: the overflow and every hundred.
-    let long = wanted(&kept, 1500, &mut bags);
+    let long = wanted(&kept, 1500, true, &mut bags);
     assert!(long.iter().any(|(l, _)| *l == Line::ComboOverflow));
     assert!(long.iter().any(|(l, _)| *l == Line::Combo(500)));
     // Song select's: its intro, each of its sounds (up to eight).
@@ -185,10 +207,21 @@ fn a_play_decodes_the_lines_it_can_speak_a_few_sounds_each() {
     assert_eq!(first[0].1.len(), 2);
     // The shells' one choice of whose sounds: the same as each call, on
     // bags shuffled alike.
-    for of in [For::Play { notes: 300 }, For::Stage, For::Menu] {
+    for of in [
+        For::Play {
+            notes: 300,
+            ddi: true,
+        },
+        For::Play {
+            notes: 300,
+            ddi: false,
+        },
+        For::Stage,
+        For::Menu,
+    ] {
         let (mut a, mut b) = (Bags::new(9), Bags::new(9));
         let direct = match of {
-            For::Play { notes } => wanted(&kept, notes, &mut a),
+            For::Play { notes, ddi } => wanted(&kept, notes, ddi, &mut a),
             For::Stage => battle::wanted(&kept, &mut a),
             For::Menu => menu(&kept, &mut a),
         };
@@ -583,6 +616,7 @@ fn ending(grade: &str, full_combo: FullCombo, score: f64) -> Ending<'_> {
         grade,
         full_combo,
         score,
+        near_next: false,
     }
 }
 
@@ -918,14 +952,17 @@ fn each_language_has_shuffles_of_its_own() {
         ..kept.clone()
     };
     let mut bags = Bags::new(7);
-    assert_eq!(wanted(&en, 10, &mut bags).len(), 1);
+    assert_eq!(wanted(&en, 10, true, &mut bags).len(), 1);
     // The other language's bag is its own.
     let ja = Kept {
         choice: "ja".into(),
         ..kept
     };
-    assert_eq!(wanted(&ja, 10, &mut bags).len(), 1);
-    assert_eq!((en.bag_key().as_str(), ja.bag_key().as_str()), ("two#en", "two#ja"));
+    assert_eq!(wanted(&ja, 10, true, &mut bags).len(), 1);
+    assert_eq!(
+        (en.bag_key().as_str(), ja.bag_key().as_str()),
+        ("two#en", "two#ja")
+    );
     let keys: BTreeSet<&str> = bags.bags.keys().map(|(k, _)| k.as_str()).collect();
     assert_eq!(keys, BTreeSet::from(["two#en", "two#ja"]));
 }
@@ -1049,7 +1086,11 @@ fn the_cut_fade_is_the_rules() {
 /// lines, break, comment and end (cleared where it has no full combo
 /// line of ours); a quick restart opening with ready; a stage, opened
 /// with ready, its combo lines and cleared; the results' grade and
-/// cheer; song select's intro, cut by the start's comment.
+/// cheer; song select's intro, cut by the start's comment. Under DDI
+/// (round S2b) the lamp's line falls back on StepMania's full combo
+/// folders,
+/// the grade's on today's letters, and a stage's places, lines of ours
+/// alone, say nothing.
 #[test]
 fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     use ddi_library::announcer::Origin;
@@ -1131,6 +1172,47 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
         false,
     );
     assert_eq!(spoken(&a), ["evaluation aa", "evaluation cheer"]);
+    // Under DDI: a lamp's line, StepMania's results folder of its full
+    // combo in its place (the play's full combo lines are ours)…
+    use ddi_engine::rules::ddi::Lamp as DdiLamp;
+    for (lamp, full, said) in [
+        (DdiLamp::GloriousFullCombo, FullCombo::PerfectFC, "evaluation full combo w2"),
+        (DdiLamp::BreakFlag, FullCombo::None, "gameplay cleared"),
+        (DdiLamp::AbsoluteDito, FullCombo::MarvelousFC, "gameplay cleared"),
+    ] {
+        let mut a = announcer(&lines, 5.0, None);
+        run(&mut a, &mut audio, 5.0, 5.1, |m| {
+            m.combo = 30;
+            m.ended = true;
+            m.full_combo = full;
+            m.lamp = Some(lamp);
+        });
+        a.flush(&mut audio);
+        assert_eq!(spoken(&a).last().map(String::as_str), Some(said), "{lamp:?}");
+    }
+    // …the grade's line, today's letter (Absolute Dito's `aaaa`, the
+    // `aaaaa` before it being Etterna's)…
+    let ddi = presets::ddi().grades;
+    for (grade, said) in [("S", "evaluation a"), (ddi_engine::rules::ddi::ABSOLUTE_DITO, "evaluation aaaa")] {
+        let mut a = announcer(&lines, 0.0, None);
+        a.results(&mut audio, 200.0, &ending(grade, FullCombo::None, 0.9), &ddi, false);
+        assert_eq!(spoken(&a).first().map(String::as_str), Some(said), "{grade}");
+    }
+    // …and a stage's standings nothing.
+    let mut a = announcer(&lines, 0.0, None).in_stage(
+        ddi_library::announcer::Battle::StageBegin,
+        battle::BATTLE_VOICE_V3,
+    );
+    let standing = ddi_ui::screens::results::Standing {
+        place: 2,
+        shared: false,
+        before: Some(3),
+        after: 2,
+        after_shared: false,
+        final_stage: true,
+    };
+    a.stage_standing(&mut audio, 200.0, ddi_ui::screens::results::StandingCue::AtOnce, &standing);
+    assert!(spoken(&a).is_empty(), "{:?}", spoken(&a));
     // Song select: the intro, cut by the start's comment.
     let menu: SharedVoice<f64> = voice(&lines);
     let mut m = MenuVoice::new("x".into(), menu);
@@ -1142,4 +1224,279 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     let comment = m.ask(general, 10.4, len);
     assert_eq!(comment.cut, Some((7, CUT_FADE)));
     assert_eq!(comment.say.map(|s| s.0), Some(general));
+}
+
+/// The game's chains of step 2's lines (`Line::chain`, round S2b) are
+/// the director's draft fallbacks (`ddi_voice_director::draft_fallbacks`,
+/// plan `announcer-revamp`, section 2.21) for every line the game has:
+/// the line, then each fallback in the draft's order.
+#[test]
+fn the_chains_of_step_two_s_lines_are_the_draft_s() {
+    let mut checked = 0;
+    for (folder, fallbacks) in ddi_voice_director::draft_fallbacks() {
+        // (Lines of later steps: remarks, spots, song select's new
+        // comments, the marks.)
+        let Some(line) = Line::parse(&folder) else {
+            continue;
+        };
+        let chain: Vec<String> = line.chain().iter().map(|l| l.folder()).collect();
+        let want: Vec<String> = std::iter::once(folder.clone()).chain(fallbacks).collect();
+        assert_eq!(chain, want, "{folder}");
+        checked += 1;
+    }
+    // The lamps, the letters and the places; the standings' change and
+    // near the next letter have none in the draft, and none here.
+    assert_eq!(checked, 25);
+    let drafted = ddi_voice_director::draft_fallbacks();
+    for line in [
+        Line::NearNext,
+        Line::Battle(Battle::StandingsLead),
+        Line::Battle(Battle::StandingsUp),
+        Line::Battle(Battle::StandingsDown),
+    ] {
+        assert!(!drafted.contains_key(&line.folder()));
+        assert_eq!(line.chain(), [line]);
+    }
+}
+
+/// Under DDI the results say a queue (plan `announcer-revamp`, section
+/// 2.21, round S2b): the grade's own line as it lands, then first clear
+/// or new record, then near the next letter, then the cheer for SS or
+/// better, each as the one before ends; a fail `evaluation e` alone, a
+/// quit its own line alone. A press that skips the reveal says the first
+/// at once and drops the rest (O18). A pack of StepMania's folders alone
+/// hears the grade by StepMania's seven.
+#[test]
+fn under_ddi_the_results_say_the_grade_then_what_follows_it() {
+    use ddi_library::announcer::Letter;
+    let ddi = presets::ddi().grades;
+    let all = [
+        (Line::Quit, 1.0),
+        (Line::FirstClear, 1.0),
+        (Line::NewRecord, 1.0),
+        (Line::NearNext, 1.0),
+        (Line::EvaluationFullCombo(1), 1.0),
+        (Line::Letter(Letter::Ss), 1.0),
+        (Line::Letter(Letter::B), 1.0),
+        (Line::Letter(Letter::Absolute), 1.0),
+        (Line::Grade(Grade::Aa), 1.0),
+        (Line::Grade(Grade::E), 1.0),
+        (Line::Cheer, 1.0),
+    ];
+    let said = |lines: &[(Line, f64)], prior: Option<Prior>, e: &Ending, landed: Landed| {
+        let mut audio = Fake::default();
+        let mut a = announcer(lines, 0.0, prior);
+        a.results_landed(&mut audio, 200.0, e, &ddi, false, landed);
+        let starts: Vec<f64> = audio.voiced.iter().map(|v| v.1).collect();
+        (spoken(&a), starts)
+    };
+    let before = Prior {
+        played: true,
+        cleared: true,
+        best: 0.9,
+    };
+    let near = |grade, score| Ending {
+        near_next: true,
+        ..ending(grade, FullCombo::None, score)
+    };
+    // A record near the next letter: each in turn, a second apart.
+    let (lines, starts) = said(&all, Some(before), &near("B", 0.95), Landed::Revealed);
+    assert_eq!(
+        lines,
+        [
+            "evaluation grade b",
+            "evaluation new record",
+            "evaluation near next"
+        ]
+    );
+    assert_eq!(starts.len(), 3);
+    for w in starts.windows(2) {
+        assert!((w[1] - w[0] - 1.0).abs() < 1e-9, "{starts:?}");
+    }
+    // A first clear of SS, a full combo among it: no full combo's line
+    // (the play's end said the lamp), the cheer last.
+    let first = Prior {
+        played: false,
+        cleared: false,
+        best: 0.0,
+    };
+    let (lines, _) = said(
+        &all,
+        Some(first),
+        &ending("SS", FullCombo::MarvelousFC, 0.97),
+        Landed::Revealed,
+    );
+    assert_eq!(
+        lines,
+        [
+            "evaluation grade ss",
+            "evaluation first clear",
+            "evaluation cheer"
+        ]
+    );
+    // Autoplay and replays (no prior): the grade and the cheer.
+    let (lines, _) = said(
+        &all,
+        None,
+        &ending(
+            ddi_engine::rules::ddi::ABSOLUTE_BOT,
+            FullCombo::MarvelousFC,
+            1.0,
+        ),
+        Landed::Revealed,
+    );
+    assert_eq!(lines, ["evaluation grade absolute", "evaluation cheer"]);
+    // A fail, a quit: one line.
+    let failed = Ending {
+        failed: true,
+        near_next: false,
+        ..ending("F", FullCombo::None, 0.3)
+    };
+    assert_eq!(
+        said(&all, Some(before), &failed, Landed::Revealed).0,
+        ["evaluation e"]
+    );
+    let quit = Ending {
+        quit: true,
+        ..ending("B", FullCombo::None, 0.95)
+    };
+    assert_eq!(
+        said(&all, Some(before), &quit, Landed::Revealed).0,
+        ["evaluation quit"]
+    );
+    // Skipped: the first, the rest dropped as skipped.
+    let mut audio = Fake::default();
+    let mut a = announcer(&all, 0.0, Some(before));
+    a.results_landed(
+        &mut audio,
+        200.0,
+        &near("B", 0.95),
+        &ddi,
+        false,
+        Landed::Skipped,
+    );
+    assert_eq!(spoken(&a), ["evaluation grade b"]);
+    assert_eq!(a.trace.dropped(), 2, "{:?}", a.trace);
+    // StepMania's folders alone: the letters by StepMania's seven, no
+    // near next (no folder), the cheer.
+    let sm_only: Vec<(Line, f64)> = all
+        .iter()
+        .copied()
+        .filter(|(l, _)| !matches!(l, Line::Letter(_) | Line::NearNext))
+        .collect();
+    let (lines, _) = said(&sm_only, Some(before), &near("SS", 0.8), Landed::Revealed);
+    assert_eq!(lines, ["evaluation aa", "evaluation cheer"]);
+}
+
+/// A battle stage's places on its results, as its standings show them
+/// (plan `announcer-revamp`, section 2.21 and section 2.14, items 21 to
+/// 26): the place as the points come in, the change as the rows slide,
+/// both in turn at once, none where a press skipped with the places
+/// known, nothing more after a press during the slide; a pack of today's
+/// battle lines alone hears won, not won and drawn in their place.
+#[test]
+fn a_stage_s_places_are_said_as_its_standings_show_them() {
+    use ddi_ui::screens::results::{Standing, StandingCue as Cue};
+    let lines = [
+        (Line::Letter(ddi_library::announcer::Letter::S), 1.0),
+        (Line::Battle(Battle::StageSecond), 1.0),
+        (Line::Battle(Battle::StandingsUp), 1.0),
+        (Line::Battle(Battle::MatchFirstShared), 1.0),
+        (Line::Battle(Battle::StageWon), 1.0),
+        (Line::Battle(Battle::StageNotWon), 1.0),
+        (Line::Battle(Battle::MatchDrawn), 1.0),
+    ];
+    let stage = |lines: &[(Line, f64)]| {
+        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(1.0))
+            .in_stage(Battle::StageBegin, battle::BATTLE_VOICE_V3);
+        a.set_voice(voice(lines));
+        a
+    };
+    let middle = Standing {
+        place: 2,
+        shared: false,
+        before: Some(3),
+        after: 2,
+        after_shared: false,
+        final_stage: false,
+    };
+    let last = Standing {
+        place: 1,
+        shared: false,
+        before: Some(2),
+        after: 1,
+        after_shared: true,
+        final_stage: true,
+    };
+    // Points, then rows: each at its cue.
+    let mut audio = Fake::default();
+    let mut a = stage(&lines);
+    a.stage_standing(&mut audio, 300.0, Cue::Points, &middle);
+    a.stage_standing(&mut audio, 302.0, Cue::Rows, &middle);
+    assert_eq!(spoken(&a), ["battle stage second", "battle standings up"]);
+    assert!((audio.voiced[1].1 - audio.voiced[0].1 - 2.0).abs() < 1e-9);
+    // The final stage: the match's place; a shared first by its own line.
+    let mut audio = Fake::default();
+    let mut a = stage(&lines);
+    a.stage_standing(&mut audio, 300.0, Cue::AtOnce, &last);
+    assert_eq!(
+        spoken(&a),
+        ["battle stage won", "battle match first shared"]
+    );
+    assert!(
+        (audio.voiced[1].1 - audio.voiced[0].1 - 1.0).abs() < 1e-9,
+        "in turn"
+    );
+    // Unchanged, or the first stage: no change said.
+    for before in [Some(2), None] {
+        let mut audio = Fake::default();
+        let mut a = stage(&lines);
+        a.stage_standing(
+            &mut audio,
+            300.0,
+            Cue::AtOnce,
+            &Standing { before, ..middle },
+        );
+        assert_eq!(spoken(&a), ["battle stage second"], "{before:?}");
+    }
+    // Skipped with the places known: dropped by the press.
+    let mut audio = Fake::default();
+    let mut a = stage(&lines);
+    let skipped = Ending {
+        near_next: false,
+        ..ending("S", FullCombo::None, 0.9)
+    };
+    a.results_landed(
+        &mut audio,
+        299.0,
+        &skipped,
+        &presets::ddi().grades,
+        false,
+        Landed::Skipped,
+    );
+    a.stage_standing(&mut audio, 299.0, Cue::Skipped, &middle);
+    assert_eq!(spoken(&a), ["evaluation grade s"]);
+    assert_eq!(a.trace.dropped(), 2, "{:?}", a.trace);
+    // A press during the slide: the place fades, nothing more.
+    let mut audio = Fake::default();
+    let mut a = stage(&lines);
+    a.stage_standing(&mut audio, 300.0, Cue::Points, &middle);
+    a.stage_standing(&mut audio, 300.4, Cue::Pressed, &middle);
+    assert_eq!(spoken(&a), ["battle stage second"]);
+    assert_eq!(audio.stopped.len(), 1, "faded");
+    // Today's battle lines alone: not won for a second place.
+    let today: Vec<(Line, f64)> = lines
+        .iter()
+        .copied()
+        .filter(|(l, _)| {
+            matches!(
+                l,
+                Line::Battle(Battle::StageWon | Battle::StageNotWon | Battle::MatchDrawn)
+            )
+        })
+        .collect();
+    let mut audio = Fake::default();
+    let mut a = stage(&today);
+    a.stage_standing(&mut audio, 300.0, Cue::AtOnce, &middle);
+    assert_eq!(spoken(&a), ["battle stage not won"]);
 }

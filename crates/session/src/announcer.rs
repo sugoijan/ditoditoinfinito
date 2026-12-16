@@ -18,9 +18,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::rc::Rc;
 
 use ddi_engine::player::Results;
+use ddi_engine::rules::ddi::Lamp as DdiLamp;
 use ddi_engine::rules::{FullCombo, GradeTable};
 use ddi_engine::transform::SplitMix64;
-use ddi_library::announcer::{Battle, Grade, Kept, Line, Spoken};
+use ddi_library::announcer::{Battle, Grade, Kept, Letter, Line, Spoken};
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
@@ -111,18 +112,26 @@ impl Bags {
 }
 
 /// The sounds a play of a chart of `notes` notes decodes: those of the
-/// lines it can speak ([`speaks`]; no combo it cannot reach), up to
-/// [`variants`] of each, the next of each line's bag, its opening's
-/// first.
-pub fn wanted(kept: &Kept, notes: u32, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
+/// lines it can speak ([`speaks`]; no combo it cannot reach; DDI's own
+/// lines, its lamps, letters and near the next one, only under DDI,
+/// `ddi`), up to [`variants`] of each, the next of each line's bag, its
+/// opening's first.
+pub fn wanted(kept: &Kept, notes: u32, ddi: bool, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
     take(kept, bags, |line| {
         speaks(line)
             && match line {
                 Line::Combo(n) => n <= notes,
                 Line::ComboOverflow => notes > 1000,
+                Line::Lamp(_) | Line::Letter(_) | Line::NearNext => ddi,
                 _ => true,
             }
     })
+}
+
+/// Whether `settings` play `chart` under DDI: its lamp, letters and the
+/// lines of step 2 that say them ([`For::Play`]).
+pub fn plays_ddi(settings: &ddi_ui::state::settings::Settings, chart: &ddi_chart::Chart) -> bool {
+    settings.ruleset_for(chart).grades.rule == Some(ddi_engine::rules::GradeRule::Ddi)
 }
 
 /// Song select's sounds to decode: up to [`MENU_VARIANTS`] of each of
@@ -136,11 +145,11 @@ pub fn menu(kept: &Kept, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
 }
 
 /// Whose sounds a shell decodes: a play's (of a chart of `notes` notes,
-/// [`wanted`]), a multiplayer stage's ([`battle::wanted`]) or song
-/// select's ([`menu`]).
+/// under DDI or not, [`wanted`], [`plays_ddi`]), a multiplayer stage's
+/// ([`battle::wanted`]) or song select's ([`menu`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum For {
-    Play { notes: u32 },
+    Play { notes: u32, ddi: bool },
     Stage,
     Menu,
 }
@@ -150,7 +159,7 @@ impl For {
     /// `bags`.
     pub fn wanted(self, kept: &Kept, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
         match self {
-            For::Play { notes } => wanted(kept, notes, bags),
+            For::Play { notes, ddi } => wanted(kept, notes, ddi, bags),
             For::Stage => battle::wanted(kept, bags),
             For::Menu => menu(kept, bags),
         }
@@ -652,13 +661,20 @@ pub struct Prior {
 impl Prior {
     /// What `history` says of `song`'s chart `chart` played under
     /// `settings`, before the play to come.
+    /// A first clear reads every clear of the chart for a play with an
+    /// assist, only those without one for a play without (plan
+    /// `announcer-revamp`, section 2.14, item 7); a new record and near
+    /// the next letter read plays of the same kind only.
     pub fn before(
         history: &ddi_ui::state::history::History,
         song: &ddi_chart::Song,
         chart: usize,
         settings: &ddi_ui::state::settings::Settings,
     ) -> Prior {
-        Prior::of(history.best_of_play(song, chart, settings).as_ref())
+        Prior {
+            cleared: history.cleared_for_play(song, chart, settings),
+            ..Prior::of(history.best_of_play(song, chart, settings).as_ref())
+        }
     }
 
     fn of(best: Option<&ddi_ui::state::history::Best>) -> Prior {
@@ -681,6 +697,8 @@ pub struct Ending<'a> {
     pub full_combo: FullCombo,
     /// [`ddi_ui::state::history::score_value`].
     pub score: f64,
+    /// Under DDI, the next letter was one note away ([`near_next`]).
+    pub near_next: bool,
 }
 
 impl<'a> Ending<'a> {
@@ -691,8 +709,44 @@ impl<'a> Ending<'a> {
             grade: &r.grade,
             full_combo: r.full_combo,
             score: ddi_ui::state::history::score_value(&r.score),
+            near_next: near_next(r),
         }
     }
+}
+
+/// Whether a DDI play's next letter was one note away: the smallest
+/// change `next-hint-v1` finds to reach it (the results' quiet line under
+/// the grade, `ddi_engine::rules::ddi_hint::next_hint`) changes one note
+/// (plan `announcer-revamp`, section 2.21). Never after a fail or a quit,
+/// at SSS or Absolute Dito, or without the play's combo course.
+pub fn near_next(r: &Results) -> bool {
+    use ddi_engine::rules::ddi;
+    let Some(view) = r.score.ddi.as_ref() else {
+        return false;
+    };
+    if r.failed || r.quit || r.ddi.is_none() {
+        return false;
+    }
+    if [ddi::ABSOLUTE_DITO, ddi::ABSOLUTE_BOT, "SSS"].contains(&r.grade.as_str()) {
+        return false;
+    }
+    r.course
+        .as_ref()
+        .and_then(|c| ddi_engine::rules::ddi_hint::next_hint(view, &r.tally, c))
+        .is_some_and(|h| h.change.notes() == 1)
+}
+
+/// The line of DDI's grade `grade` as it lands (`evaluation grade …`,
+/// plan `announcer-revamp`, section 2.21): none for a name that is not
+/// one of its letters.
+pub fn letter(grade: &str) -> Option<Letter> {
+    use ddi_engine::rules::ddi;
+    if grade == ddi::ABSOLUTE_DITO || grade == ddi::ABSOLUTE_BOT {
+        return Some(Letter::Absolute);
+    }
+    Letter::ALL
+        .into_iter()
+        .find(|l| l != &Letter::Absolute && l.name().eq_ignore_ascii_case(grade))
 }
 
 /// How a play's song seconds fall on the audio clock: song second `t`
@@ -738,6 +792,9 @@ pub struct Moment {
     pub outro: bool,
     /// The full combo kept, once the end is known.
     pub full_combo: FullCombo,
+    /// Under DDI, the play's lamp, once the end is known (`Lamp::of`, as
+    /// the results have it): the end says its line.
+    pub lamp: Option<DdiLamp>,
 }
 
 /// The rules the game's announcer runs: the director core's
@@ -838,16 +895,11 @@ pub use ddi_ui::screens::results::Landed;
 /// play's end and the stage's end kept until they are told.
 #[derive(Clone, Debug)]
 struct Stage {
-    /// The stage's results will say its own end (a player ranked on this
-    /// device), the match's (its last stage).
-    ranked: bool,
-    last: bool,
     /// The opening's line, once the play has begun.
     opened: Option<Option<Line>>,
-    /// The play's end, kept until the frame's battle moments are told.
-    ending: Option<(bool, FullCombo)>,
-    /// The stage's end as its results will tell it.
-    end: Option<Battle>,
+    /// The play's end (failed, the full combo, DDI's lamp), kept until
+    /// the frame's battle moments are told.
+    ending: Option<(bool, FullCombo, Option<DdiLamp>)>,
 }
 
 /// A comment tried and not said for want of a sound: on a battery gauge
@@ -916,6 +968,9 @@ pub struct Announcer<B> {
     synced: usize,
     /// A frame's moments, kept to be filled again.
     batch: Vec<Raised>,
+    /// The press that skipped the results' reveal, its entry (a stage's
+    /// places known then are skipped with it).
+    skipped_by: Option<usize>,
     /// What it did, for the record and the tests (`__DDI_DEBUG.announcer`,
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
@@ -970,6 +1025,7 @@ impl<B> Announcer<B> {
             sounds: VecDeque::with_capacity(SOUNDS),
             synced: 0,
             batch: Vec::new(),
+            skipped_by: None,
             trace: Trace::default(),
         }
     }
@@ -982,27 +1038,10 @@ impl<B> Announcer<B> {
     pub fn in_stage(mut self, opening: Battle, _policy: battle::VoicePolicy) -> Announcer<B> {
         self.opening = Line::Battle(opening);
         self.stage = Some(Stage {
-            ranked: false,
-            last: false,
             opened: None,
             ending: None,
-            end: None,
         });
         self.director = Director::new(rules(), Place::Stage);
-        self
-    }
-
-    /// What the stage's results will say of its outcome
-    /// ([`Announcer::stage_results`]), which the lines of the play's end
-    /// look ahead to ([`Announcer::stage_play_end`]): the stage's own end
-    /// for a player still in at the song's end (`stage`: one ranked on
-    /// this device; an online room's is the room's and is not told), and
-    /// the match's (`last`: its last stage).
-    pub fn results_say(mut self, stage: bool, last: bool) -> Announcer<B> {
-        if let Some(s) = self.stage.as_mut() {
-            s.ranked = stage;
-            s.last = last;
-        }
         self
     }
 
@@ -1095,14 +1134,6 @@ impl<B> Announcer<B> {
     pub fn battle_due(&mut self, at: f64) {
         if self.stage.is_some() {
             self.dues.push(at);
-        }
-    }
-
-    /// A stage's end as its results will tell it (`crate::battle::Battle::
-    /// end_event`), kept until the room has confirmed it.
-    pub fn stage_end(&mut self, event: Option<Battle>) {
-        if let Some(stage) = self.stage.as_mut() {
-            stage.end = event;
         }
     }
 
@@ -1607,9 +1638,9 @@ impl<B> Announcer<B> {
         };
         if let Some((failed, full)) = f.ended {
             match self.stage.as_mut() {
-                Some(stage) => stage.ending = Some((failed, full)),
+                Some(stage) => stage.ending = Some((failed, full, m.lamp)),
                 None => batch.extend(
-                    moments::end_lines(failed, full)
+                    moments::end_lines_of(failed, full, m.lamp)
                         .into_iter()
                         .map(|l| moments::of(l, t)),
                 ),
@@ -1716,9 +1747,12 @@ impl<B> Announcer<B> {
     /// the cheer once the line's voice ends; D2 and O17 against the
     /// play's end line still being said; D3, a press that skipped the
     /// reveal, fading what speaks, the cheer left out after it, O18; D4,
-    /// Settings over the results, nothing said there). A stage's: a
-    /// quit's own line; the rest is the battle's, once the room has
-    /// confirmed the stage ([`Announcer::stage_results`]). `combo_w4`:
+    /// Settings over the results, nothing said there). Under DDI
+    /// ([`ddi_results_lines`], plan section 2.21): the grade's own line,
+    /// then first clear or new record, then near the next letter, then
+    /// the cheer, each said in a queue. A stage's: a quit's own line, else
+    /// the grade's (the stage's place and standings follow as its
+    /// standings show them, [`Announcer::stage_standing`]). `combo_w4`:
     /// the ruleset keeps the combo on the fourth judgment (a plain full
     /// combo is then W4's).
     #[allow(clippy::too_many_arguments)]
@@ -1746,10 +1780,26 @@ impl<B> Announcer<B> {
             Landed::Covered => batch.push(moments::landing("covered", t, place)),
             Landed::Revealed => {}
         }
+        let ddi = grades.rule == Some(ddi_engine::rules::GradeRule::Ddi);
         if self.stage.is_some() {
             if r.quit {
                 batch.push(moments::at_place(Line::Quit, t, Place::Results));
+            } else if ddi {
+                // The stage's grade, as it lands (decided 2026-12-16).
+                let lines = ddi_results_lines(None, r, grades);
+                if let Some(&line) = lines.first() {
+                    batch.push(Raised {
+                        kind: "stage_grade".into(),
+                        ..moments::at_place(line, t, place)
+                    });
+                }
             }
+        } else if ddi {
+            batch.extend(
+                ddi_results_lines(self.prior, r, grades)
+                    .into_iter()
+                    .map(|l| moments::at_place(l, t, place)),
+            );
         } else {
             let lines = results_lines(self.prior, r, grades, combo_w4);
             if let Some(&wanted) = lines.first() {
@@ -1765,7 +1815,10 @@ impl<B> Announcer<B> {
             }
         }
         if !batch.is_empty() {
-            self.decide(audio, t, &batch);
+            let first = self.decide(audio, t, &batch);
+            if landed == Landed::Skipped {
+                self.skipped_by = self.entry_of(first, 0);
+            }
         }
         // Nothing runs the results' voice on: the cheer after the line.
         self.flush(audio);
@@ -1840,88 +1893,171 @@ impl<B> Announcer<B> {
 
     /// The lines of the player's own play's end in a stage, at `now`
     /// (audio clock), once the frame's battle moments are told
-    /// ([`Announcer::tell`]): failed, or the full combo's line and
-    /// cleared after it, as a single play says them, the director
-    /// deciding them against the battle's lines (the class table; a play
-    /// line never begun over a step's line due, [`Announcer::battle_due`];
-    /// cleared and failed not said once a line said the stage's outcome
-    /// for the player, `eliminated` or the win). Nor (`battle-voice-v3`)
-    /// where the voice has a line the stage's results will say of its
-    /// outcome ([`Announcer::results_say`]): the outcome is not known yet
-    /// as the last note is judged, so the voice must have a line for it
-    /// whichever way it goes: the stage's own end for a player still in
-    /// (won, drawn, not won), or on the match's last stage the match's;
-    /// a voice with only some of them could have none for this player,
-    /// and keeps the routine line. The full combo's line is said either
-    /// way.
+    /// ([`Announcer::tell`]): as a single play says them under DDI (the
+    /// lamp's line alone, cleared, failed: [`moments::end_lines_of`];
+    /// plan `announcer-revamp`, section 2.21, "A battle stage's end"), the
+    /// director deciding them against the battle's lines (the class
+    /// table; a play line never begun over a step's line due,
+    /// [`Announcer::battle_due`]; cleared and failed not said once a line
+    /// said the stage's outcome for the player: `eliminated`, the last
+    /// one standing). Since step 2 the results no longer say won, drawn
+    /// or not won, so cleared is no longer left to them
+    /// (`battle-voice-v3`'s look ahead is gone): the places follow on
+    /// the results as their standings show them
+    /// ([`Announcer::stage_standing`]).
     pub fn stage_play_end<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
-        let Some((failed, full, ranked, last)) = self.stage.as_mut().and_then(|stage| {
-            let (failed, full) = stage.ending.take()?;
-            Some((failed, full, stage.ranked, stage.last))
-        }) else {
+        let Some((failed, full, lamp)) = self.stage.as_mut().and_then(|s| s.ending.take()) else {
             return;
         };
         if !self.speaking() {
             return;
         }
-        let has = |a: &Self, events: [Battle; 3]| {
-            events
-                .into_iter()
-                .all(|e| a.length(audio, Line::Battle(e)).is_some())
-        };
-        let follows = (last
-            && has(
-                self,
-                [Battle::MatchWon, Battle::MatchDrawn, Battle::MatchNotWon],
-            ))
-            || (ranked
-                && !failed
-                && has(
-                    self,
-                    [Battle::StageWon, Battle::StageDrawn, Battle::StageNotWon],
-                ));
         let t = now + LEAD;
-        let (told, said): (Vec<Line>, Vec<Line>) = moments::end_lines(failed, full)
+        let batch: Vec<Raised> = moments::end_lines_of(failed, full, lamp)
             .into_iter()
-            .partition(|l| follows && matches!(l, Line::Cleared | Line::Failed));
-        let batch: Vec<Raised> = said.into_iter().map(|l| moments::of(l, t)).collect();
+            .map(|l| moments::of(l, t))
+            .collect();
         self.decide(audio, t, &batch);
-        for line in told {
-            // What the pack has no sound for is no line passed over (nor
-            // tried: no entry).
-            if self.length(audio, line).is_some() {
-                let reason = Reason::OutcomeTold { by: None };
-                self.drop_moment(audio, moments::of(line, t), reason);
-            }
-        }
     }
 
-    /// The stage's results' line once the room has confirmed it, at `now`
-    /// (audio clock): on a match's last stage the match's `ending` (where
-    /// the pack has it: one outcome, never two stacked), else the stage's
-    /// end kept. The line said, or waiting to be said, if one is.
-    pub fn stage_results<A: AudioBackend<Buffer = B>>(
+    /// A battle stage's standing came to a line at `now` (audio clock) on
+    /// its results, as the standings' reorder shows it (plan
+    /// `announcer-revamp`, section 2.21, "A battle stage's end", and
+    /// section 2.14, items 21 to 26): the place in the stage as its
+    /// points come in; as the rows slide, the change in the standings
+    /// (none where unchanged, or on the match's first stage), or on its
+    /// final stage the place in the match; both at once in a queue where
+    /// the standings came to their end at once (reduced motion; the room
+    /// confirmed the stage after a press); neither where a press skipped
+    /// with the places known (dropped, as at the landing, O18); a press
+    /// during the reorder fades what is said and drops what waits, and
+    /// nothing more is said of it. A shared place is said as that place
+    /// (a shared first by its own line, falling back on first's).
+    pub fn stage_standing<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
         now: f64,
-        ending: Option<Battle>,
-    ) -> Option<Line> {
-        let end = self.stage.as_mut()?.end.take();
-        if !self.speaking() {
-            return None;
+        cue: ddi_ui::screens::results::StandingCue,
+        standing: &ddi_ui::screens::results::Standing,
+    ) {
+        use ddi_ui::screens::results::StandingCue as Cue;
+        if !self.speaking() || self.stage.is_none() {
+            return;
         }
-        let events: Vec<Battle> = ending.into_iter().chain(end).collect();
-        let &wanted = events.first()?;
-        let chosen = events
-            .iter()
-            .copied()
-            .find(|&e| self.length(audio, Line::Battle(e)).is_some())
-            .unwrap_or(wanted);
         let t = now + LEAD;
-        let id = self.decide_one(audio, t, moments::of(Line::Battle(chosen), t));
+        let place = moments::at_place(Line::Battle(stage_place(standing)), t, Place::Stage);
+        let change =
+            standing_change(standing).map(|e| moments::at_place(Line::Battle(e), t, Place::Stage));
+        match cue {
+            Cue::Points => {
+                self.decide(audio, t, &[place]);
+            }
+            Cue::Rows => {
+                if let Some(c) = change {
+                    self.decide(audio, t, &[c]);
+                }
+            }
+            Cue::AtOnce => {
+                let batch: Vec<Raised> = std::iter::once(place).chain(change).collect();
+                self.decide(audio, t, &batch);
+            }
+            Cue::Skipped => {
+                let batch: Vec<Raised> = std::iter::once(place).chain(change).collect();
+                match self.skipped_by {
+                    // As the landing's lines after the first (O18).
+                    Some(by) => {
+                        for m in batch {
+                            let line = m.line.as_deref().and_then(Line::parse);
+                            if line.is_some_and(|l| self.length(audio, l).is_some()) {
+                                self.drop_moment(audio, m, Reason::Skipped { by });
+                            }
+                        }
+                    }
+                    // Not a press (Settings over the results): the
+                    // director silences them.
+                    None => {
+                        self.decide(audio, t, &batch);
+                    }
+                }
+            }
+            Cue::Pressed => {
+                self.decide(audio, t, &[moments::landing("skip", t, Place::Stage)]);
+            }
+        }
+        // Nothing runs the results' voice on: what waits, said in turn.
         self.flush(audio);
-        self.said_or_waiting(id)
     }
+}
+
+/// The local player's place in a stage, as its line names it: first
+/// alone or shared, second, third, fourth or lower (a shared second is
+/// second's).
+pub fn stage_place(s: &ddi_ui::screens::results::Standing) -> Battle {
+    match (s.place, s.shared) {
+        (1, false) => Battle::StageFirst,
+        (1, true) => Battle::StageFirstShared,
+        (2, _) => Battle::StageSecond,
+        (3, _) => Battle::StageThird,
+        _ => Battle::StagePlaced,
+    }
+}
+
+/// What the rows' slide says: on the match's final stage the place in the
+/// match; else the change in the standings, none on the match's first
+/// stage or where the place is unchanged (up to first: the lead).
+pub fn standing_change(s: &ddi_ui::screens::results::Standing) -> Option<Battle> {
+    if s.final_stage {
+        return Some(match (s.after, s.after_shared) {
+            (1, false) => Battle::MatchFirst,
+            (1, true) => Battle::MatchFirstShared,
+            (2, _) => Battle::MatchSecond,
+            (3, _) => Battle::MatchThird,
+            _ => Battle::MatchPlaced,
+        });
+    }
+    let before = s.before?;
+    Some(match s.after.cmp(&before) {
+        std::cmp::Ordering::Equal => return None,
+        std::cmp::Ordering::Less if s.after == 1 => Battle::StandingsLead,
+        std::cmp::Ordering::Less => Battle::StandingsUp,
+        std::cmp::Ordering::Greater => Battle::StandingsDown,
+    })
+}
+
+/// The results' lines under DDI (plan `announcer-revamp`, section 2.21,
+/// decided 2026-12-15 and 2026-12-16), each said in turn: a quit's own
+/// line alone; a fail's `evaluation e`; else the grade's own line
+/// (`evaluation grade …`, falling back on the folder today's game says
+/// for it), then first clear or a new record (`prior`: what the history
+/// said before the play; none for autoplay, a replay, a playtest), then
+/// near the next letter where it was a note away, then the cheer for SS
+/// or better. No full combo's line: the play's end said the lamp.
+pub fn ddi_results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) -> Vec<Line> {
+    if r.quit {
+        return vec![Line::Quit];
+    }
+    if r.failed {
+        return vec![Line::Grade(Grade::E)];
+    }
+    let mut lines: Vec<Line> = letter(r.grade)
+        .map(Line::Letter)
+        .or_else(|| old_grade(grades, r.grade, false).map(Line::Grade))
+        .into_iter()
+        .collect();
+    if let Some(p) = prior {
+        if !p.cleared {
+            lines.push(Line::FirstClear);
+        } else if p.played && r.score > p.best {
+            lines.push(Line::NewRecord);
+        }
+    }
+    if r.near_next {
+        lines.push(Line::NearNext);
+    }
+    if letter(r.grade).is_some_and(|l| matches!(l, Letter::Absolute | Letter::Sss | Letter::Ss)) {
+        lines.push(Line::Cheer);
+    }
+    lines
 }
 
 /// The results' lines for `r`, in the order [`Announcer::results`] tries

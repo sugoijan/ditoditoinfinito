@@ -28,6 +28,23 @@ const SCENARIOS: &[&str] = &[
     "show-final-stage",
     "stress-ten-in-a-second",
     "stress-urgent-on-urgent",
+    // Step 2's (round S2b): the lamp at the play's end, DDI's grade and
+    // what follows it, a battle stage's end.
+    "lamp-full-combo-a",
+    "lamp-glorious-flag-ss",
+    "lamp-clear-c",
+    "lamp-failed",
+    "lamp-absolute",
+    "lamp-skip",
+    "record-near-next",
+    "stage-middle-up",
+    "stage-final",
+    "stage-shared-first",
+    "stage-skip",
+    "stage-reduced",
+    "stage-confirmed-late",
+    "stage-no-lines",
+    "stage-last-one-standing",
 ];
 
 /// Plays nothing: a buffer is its length in seconds.
@@ -185,6 +202,125 @@ fn the_game_s_announcer_decides_as_the_study_s_run() {
                     "{id} #{}: {x:?} {y:?}",
                     g.0
                 );
+            }
+        }
+    }
+}
+
+/// The game raises what the study's model of step 2 raises (round S2b):
+/// the play's end under DDI from its lamp ([`study::end_of`]), the
+/// results' lines from the grade and what the history said
+/// ([`study::says_of`]), a battle stage's place and the change in its
+/// standings or the match's place ([`study::stage_place_kind`],
+/// [`study::standings_kind`], [`study::match_place_kind`]), each the line
+/// of the kind the study names.
+#[test]
+fn the_game_raises_the_lines_the_study_s_model_raises() {
+    use ddi_engine::rules::FullCombo;
+    use ddi_engine::rules::ddi::{self, Lamp};
+    use ddi_session::announcer::{Ending, Prior, ddi_results_lines, moments};
+    let rules = rules();
+    let kind_line = |kind: &str, line: Option<String>, game: Line| match line {
+        Some(l) => assert_eq!(game.folder(), l, "{kind}"),
+        None => assert_eq!(moments::kind(game), kind, "{}", game.folder()),
+    };
+    let lamps = [
+        (Lamp::Failed, "failed"),
+        (Lamp::Clear, "clear"),
+        (Lamp::BreakFlag, "break_flag"),
+        (Lamp::FullCombo, "full_combo"),
+        (Lamp::GreatFlag, "great_flag"),
+        (Lamp::GloriousFullCombo, "glorious_full_combo"),
+        (Lamp::GloriousFlag, "glorious_flag"),
+        (Lamp::AmazingFullCombo, "amazing_full_combo"),
+        (Lamp::AbsoluteDito, "absolute_dito"),
+    ];
+    for (lamp, name) in lamps {
+        let facts = study::Facts {
+            lamp: name.into(),
+            ..study::Facts::default()
+        };
+        let want = study::end_of(&facts, rules, false);
+        let failed = lamp == Lamp::Failed;
+        let full = if lamp >= Lamp::FullCombo {
+            FullCombo::FC
+        } else {
+            FullCombo::None
+        };
+        let game = moments::end_lines_of(failed, full, Some(lamp));
+        assert_eq!(game.len(), want.len(), "{name}");
+        for ((kind, line), g) in want.into_iter().zip(game) {
+            kind_line(kind, line, g);
+        }
+    }
+    let grades = ddi_engine::rules::presets::ddi().grades;
+    let names: Vec<&str> = std::iter::once(ddi::ABSOLUTE_DITO)
+        .chain(ddi::GRADES.iter().map(|g| g.0))
+        .collect();
+    for grade in names {
+        for failed in [false, true] {
+            for (first_clear, new_record) in [(false, false), (true, false), (false, true)] {
+                for near_next in [false, true] {
+                    let facts = study::Facts {
+                        lamp: if failed { "failed" } else { "clear" }.into(),
+                        first_clear,
+                        new_record,
+                        near_next,
+                        ..study::Facts::default()
+                    };
+                    let want = study::says_of(&facts, Some(grade), rules, false);
+                    let ending = Ending {
+                        quit: false,
+                        failed,
+                        grade,
+                        full_combo: FullCombo::None,
+                        score: if new_record { 0.9 } else { 0.5 },
+                        near_next: near_next && !failed,
+                    };
+                    let prior = Prior {
+                        played: !first_clear,
+                        cleared: !first_clear,
+                        best: 0.7,
+                    };
+                    let game = ddi_results_lines(Some(prior), &ending, &grades);
+                    let what = format!("{grade} {failed} {first_clear} {new_record} {near_next}");
+                    assert_eq!(game.len(), want.len(), "{what}: {game:?} {want:?}");
+                    for (say, g) in want.into_iter().zip(game) {
+                        kind_line(&say.kind, say.line, g);
+                    }
+                }
+            }
+        }
+    }
+    use ddi_ui::screens::results::Standing;
+    for place in 1..=5u16 {
+        for shared in [false, true] {
+            for before in [None, Some(1), Some(2), Some(4)] {
+                for after in 1..=4u16 {
+                    for final_stage in [false, true] {
+                        let st = Standing {
+                            place,
+                            shared,
+                            before,
+                            after,
+                            after_shared: shared,
+                            final_stage,
+                        };
+                        let placed = Line::Battle(ddi_session::announcer::stage_place(&st));
+                        assert_eq!(
+                            moments::kind(placed),
+                            study::stage_place_kind(place, shared)
+                        );
+                        let change = ddi_session::announcer::standing_change(&st)
+                            .map(|e| moments::kind(Line::Battle(e)));
+                        let want = if final_stage {
+                            Some(study::match_place_kind(after, shared))
+                        } else {
+                            study::standings_kind(before, after)
+                        };
+                        assert_eq!(change, want, "{st:?}");
+                    }
+                }
             }
         }
     }

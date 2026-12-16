@@ -159,6 +159,13 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
             break;
         }
     }
+    // Then the standings: the stage's place as its points come in, the
+    // match's as the rows slide (step 2, plan `announcer-revamp`, section
+    // 2.21), to their end.
+    for _ in 0..12 {
+        draws.poll(&mut host, &mut ui, &env);
+        ui.update(0.5);
+    }
     eprintln!("{key_of}: {:#?}", said.lines());
     // No line came due before its sound was decoded: what is asserted
     // below is of the voice, never of how fast its thread was.
@@ -197,8 +204,9 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
             (f("at_s"), f("voiced_s"), f("end_s"))
         })
         .collect();
-    // The stage's outcome is said with the results' line, as the grade
-    // lands (round SR), on the play's sound kept for the results.
+    // The grade's line is said as the grade lands (round SR), the
+    // places as the standings show them, on the play's sound kept for
+    // the results.
     Some(Heard {
         spoken: said.spoken(),
         ends,
@@ -338,10 +346,10 @@ fn a_scratch_pack_s_attack_lines_are_said_in_a_practice_stage() {
 /// Ours, which comes with the game, in each of its languages: each says a
 /// practice stage's battle lines from the assets, the two attack lines
 /// among them, each by its own line (never a play's routine line but the
-/// combo lines, `battle-voice-v1`, and of the play's end the autoplay's
-/// full combo before the results' outcome, with no cleared between them
-/// since the packs have the outcomes' lines, `battle-voice-v3`; never one
-/// in another's place), the
+/// combo lines, `battle-voice-v1`; the play's end says the autoplay's
+/// lamp's line, cleared for Absolute Dito, then the results its grade's
+/// line and the places as the standings show them, step 2 of plan
+/// `announcer-revamp`; never one in another's place), the
 /// autoplayed player's steps up as their new charts begin, and the status
 /// line shows only the moments passed over for a line that mattered as
 /// much: a launch in a quiet moment is said, one over an attack against
@@ -360,18 +368,19 @@ fn our_announcers_say_the_battle_lines_in_a_practice_stage() {
         assert_eq!(heard.spoken[1], "gameplay here we go normal", "{key}");
         assert!(said("battle attack incoming") > 0, "{key}: {:?}", heard.spoken);
         quiet_launches_are_said(key, &heard);
-        // The match's outcome, whichever it is (since round OC its CPUs
-        // start on their levels' charts, a strong one on the hardest).
+        // The match's place, whichever it is (since round OC its CPUs
+        // start on their levels' charts, a strong one on the hardest), or
+        // the standings' change.
         assert!(
-            matches!(
-                heard.spoken.last().map(String::as_str),
-                Some("battle match won" | "battle match not won")
-            ),
+            heard
+                .spoken
+                .last()
+                .is_some_and(|l| l.starts_with("battle match ") || l.starts_with("battle standings ")),
             "{key}: {:?}",
             heard.spoken
         );
-        // Nothing but the battle's lines, here we go, the combo lines
-        // and the lines of the play's end.
+        // Nothing but the battle's lines, here we go, the combo lines,
+        // the lines of the play's end and the grade's.
         let combo = |l: &str| ddi_library::announcer::Line::parse(l).is_some_and(|l| l.is_combo());
         let end = |l: &str| {
             ddi_library::announcer::Line::parse(l)
@@ -381,19 +390,24 @@ fn our_announcers_say_the_battle_lines_in_a_practice_stage() {
             heard.spoken.iter().all(|l| l.starts_with("battle ")
                 || l == "gameplay here we go normal"
                 || combo(l)
-                || end(l)),
+                || end(l)
+                || l.starts_with("evaluation grade ")),
             "{key}: {:?}",
             heard.spoken
         );
-        // The autoplay's full combo, then the outcome: no cleared (the
-        // outcome's line follows), no failed.
-        let n = heard.spoken.len();
-        assert_eq!(heard.spoken[n - 2], "gameplay full combo w1", "{key}: {:?}", heard.spoken);
-        // The outcome is said on the results, as the grade lands (round
-        // SR), on the play's sound kept for them: none of the play's own
-        // lines' ends, which stop at the full combo's.
-        assert_eq!(heard.ends.len(), n - 1, "{key}");
-        assert_eq!(said("gameplay cleared") + said("gameplay failed"), 0, "{key}: {:?}", heard.spoken);
+        // The autoplay's Absolute Dito: cleared, then the grade's line as
+        // it lands, then the stage's place and the match's (or the
+        // standings' change).
+        let at = heard.spoken.iter().position(|l| l == "gameplay cleared");
+        let at = at.unwrap_or_else(|| panic!("{key}: {:?}", heard.spoken));
+        assert_eq!(heard.spoken[at + 1], "evaluation grade absolute", "{key}: {:?}", heard.spoken);
+        assert!(heard.spoken[at + 2].starts_with("battle stage "), "{key}: {:?}", heard.spoken);
+        // The results' lines are said on the play's sound kept for them:
+        // none of the play's own lines' ends, which stop at cleared.
+        assert_eq!(heard.ends.len(), at + 1, "{key}");
+        assert_eq!(said("gameplay cleared"), 1, "{key}: {:?}", heard.spoken);
+        assert_eq!(said("gameplay failed"), 0, "{key}: {:?}", heard.spoken);
+        assert!(!heard.spoken.iter().any(|l| l.contains("full combo")), "{key}: {:?}", heard.spoken);
         assert!(heard.spoken.iter().any(|l| combo(l)), "{key}: a combo line: {:?}", heard.spoken);
         // The player, autoplayed, steps up: each said by its line.
         assert!(said("battle step up") > 0, "{key}: {:?}", heard.spoken);

@@ -1861,6 +1861,7 @@ fn a_stages_results_go_back_to_the_room_and_never_retry() {
             replay: None,
             offset: None,
             landed: None,
+            standing: None,
         },
     ));
     h.run(1.0);

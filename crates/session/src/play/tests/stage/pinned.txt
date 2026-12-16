@@ -56,14 +56,14 @@
   told: MatchBegin@0.02
   left at its prompt: P2 > P4 > P3 > P5 · watched · mine Forfeit · policy Spread
 == battery 1
-  digest: 0x8c41784b9cc453cb (4247 lines)
+  digest: 0x38a1b77da30ed341 (4247 lines)
   outcome: P1 > P2x > P4x > P5x > P3x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(2) taken Some(0) shocks Some(0) chart None
     P2: score None percent Some(4374) grade "F" life 0 out Some(59050) combo 81 tiers [46, 18, 37, 16, 0, 0, 1] sent Some(1) taken Some(2) shocks Some(1) chart None
     P3: score None percent Some(748) grade "F" life 0 out Some(23452) combo 22 tiers [5, 3, 9, 14, 0, 2, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
     P4: score None percent Some(3228) grade "F" life 0 out Some(45491) combo 53 tiers [34, 19, 26, 5, 0, 0, 1] sent Some(1) taken Some(1) shocks Some(1) chart None
     P5: score None percent Some(1951) grade "F" life 0 out Some(34303) combo 52 tiers [18, 10, 13, 14, 2, 0, 0] sent Some(0) taken Some(1) shocks Some(0) chart None
-  told: MatchBegin@0.02, Survivors(4)@24.27, Survivors(2)@46.30, StageWon@59.85
+  told: MatchBegin@0.02, Survivors(4)@24.27, Survivors(2)@46.30, LastOneStanding@59.85
   left at its prompt: P2 > P4x > P5x > P3x > P1f · mine Forfeit · policy Spread
 == battery 1 out, watched on
   digest: 0xe428e29f284675ac (4247 lines)
@@ -85,7 +85,7 @@
   told: MatchBegin@0.02, Survivors(2)@35.12
   left at its prompt: P2 > P4x > P5x > P3x · watched · mine Forfeit · policy Spread
 == battery 2
-  digest: 0xd7993548ba41c53f (4247 lines)
+  digest: 0x57df12e4bfc65955 (4247 lines)
   outcome: P1 > P6x > P3x > P4x > P5x > P2x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(3) taken Some(2) shocks Some(0) chart None
     P2: score None percent Some(1593) grade "F" life 0 out Some(33548) combo 35 tiers [14, 6, 15, 17, 1, 1, 1] sent Some(0) taken Some(0) shocks Some(0) chart None
@@ -93,7 +93,7 @@
     P4: score None percent Some(3813) grade "F" life 0 out Some(52366) combo 67 tiers [41, 20, 24, 17, 0, 1, 0] sent Some(1) taken Some(2) shocks Some(2) chart None
     P5: score None percent Some(2512) grade "F" life 0 out Some(39575) combo 38 tiers [22, 19, 20, 11, 0, 1, 1] sent Some(1) taken Some(1) shocks Some(1) chart None
     P6: score None percent Some(6789) grade "F" life 0 out Some(81885) combo 174 tiers [67, 34, 47, 26, 0, 0, 0] sent Some(2) taken Some(2) shocks Some(3) chart None
-  told: MatchBegin@0.02, Survivors(4)@40.38, Survivors(2)@60.03, StageWon@82.70
+  told: MatchBegin@0.02, Survivors(4)@40.38, Survivors(2)@60.03, LastOneStanding@82.70
   left at its prompt: P3x = P6x > P5x > P4x > P2x > P1f · drawn by a final attack · mine Forfeit · policy Spread
 == battery 2 out, quit
   digest: 0x097212e1c1ea91dc (3199 lines)
@@ -117,7 +117,7 @@
   told: MatchBegin@0.02, Survivors(4)@34.35, Survivors(2)@70.77
   left at its prompt: P3x = P6x > P5x > P4x > P2x · drawn by a final attack · watched · mine Forfeit · policy Spread
 == battery 3
-  digest: 0x2c701d988ae97f2d (4247 lines)
+  digest: 0x9626db3fec171af5 (4247 lines)
   outcome: P1 > P5x > P4x > P7x > P3x > P2x > P6x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(3) taken Some(2) shocks Some(0) chart None
     P2: score None percent Some(3333) grade "F" life 0 out Some(48424) combo 90 tiers [31, 21, 27, 12, 1, 0, 1] sent Some(1) taken Some(1) shocks Some(2) chart None
@@ -126,7 +126,7 @@
     P5: score None percent Some(7171) grade "F" life 0 out Some(91903) combo 139 tiers [66, 35, 49, 44, 1, 0, 1] sent Some(2) taken Some(3) shocks Some(2) chart None
     P6: score None percent Some(3089) grade "F" life 0 out Some(46071) combo 47 tiers [40, 12, 23, 8, 1, 1, 1] sent Some(1) taken Some(1) shocks Some(1) chart None
     P7: score None percent Some(5065) grade "F" life 0 out Some(68004) combo 61 tiers [59, 25, 34, 19, 1, 0, 3] sent Some(1) taken Some(1) shocks Some(0) chart None
-  told: MatchBegin@0.02, Survivors(4)@54.10, Survivors(2)@74.93, StageWon@92.73
+  told: MatchBegin@0.02, Survivors(4)@54.10, Survivors(2)@74.93, LastOneStanding@92.73
   left at its prompt: P5 > P2x > P4x > P7x > P3x > P6x > P1f · mine Forfeit · policy Spread
 == battery 3 out, skipped
   digest: 0x94cecc3880e37e90 (403 lines)
@@ -190,13 +190,13 @@
   told: MatchBegin@0.02, Survivors(4)@52.57
   left at its prompt: P3 > P4 > P2 > P7x > P6x > P8x > P5x · watched · mine Forfeit · policy Spread
 == battery 5
-  digest: 0xaf1605b36bb36579 (4247 lines)
+  digest: 0x4b0cb657689ffbe1 (4247 lines)
   outcome: P1 > P3x > P2x > P4x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(1) taken Some(0) shocks Some(0) chart None
     P2: score None percent Some(707) grade "F" life 0 out Some(18255) combo 20 tiers [12, 7, 1, 0, 0, 0, 1] sent Some(0) taken Some(0) shocks Some(0) chart None
     P3: score None percent Some(2260) grade "F" life 0 out Some(39526) combo 72 tiers [18, 10, 21, 23, 0, 0, 1] sent Some(0) taken Some(1) shocks Some(0) chart None
     P4: score None percent Some(626) grade "F" life 0 out Some(17940) combo 20 tiers [4, 3, 8, 5, 1, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
-  told: MatchBegin@0.02, Survivors(2)@19.10, StageWon@40.37
+  told: MatchBegin@0.02, Survivors(2)@19.10, LastOneStanding@40.37
   left at its prompt: P3 > P2x > P4x > P1f · mine Forfeit · policy Spread
 == battery 5 out, quit
   digest: 0x32745ef01cc8d966 (4247 lines)
@@ -216,14 +216,14 @@
   told: MatchBegin@0.02, Survivors(2)@18.75
   left at its prompt: P3 > P2x > P4x · watched · mine Forfeit · policy Spread
 == battery 6
-  digest: 0xe89e28b844002946 (4247 lines)
+  digest: 0x5f22b0d927b59fb0 (4247 lines)
   outcome: P1 > P5x > P2x > P3x > P4x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(2) taken Some(0) shocks Some(0) chart None
     P2: score None percent Some(3024) grade "F" life 0 out Some(44594) combo 46 tiers [37, 14, 21, 10, 0, 0, 1] sent Some(1) taken Some(1) shocks Some(1) chart None
     P3: score None percent Some(2593) grade "F" life 0 out Some(40614) combo 68 tiers [26, 7, 25, 17, 1, 0, 0] sent Some(0) taken Some(1) shocks Some(1) chart None
     P4: score None percent Some(1447) grade "F" life 0 out Some(28426) combo 36 tiers [20, 2, 16, 3, 0, 2, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
     P5: score None percent Some(4724) grade "F" life 0 out Some(60885) combo 86 tiers [50, 24, 37, 10, 0, 0, 1] sent Some(1) taken Some(2) shocks Some(1) chart None
-  told: MatchBegin@0.02, Survivors(4)@29.23, Survivors(2)@45.40, StageWon@61.70
+  told: MatchBegin@0.02, Survivors(4)@29.23, Survivors(2)@45.40, LastOneStanding@61.70
   left at its prompt: P3x = P5x > P2x > P4x > P1f · drawn by a final attack · mine Forfeit · policy Spread
 == battery 6 out, skipped
   digest: 0x924e23f24860e6b1 (383 lines)
@@ -277,7 +277,7 @@
   told: MatchBegin@0.02, Survivors(4)@44.08, Survivors(2)@49.63
   left at its prompt: P4 > P3 > P2x > P5x > P6x · watched · mine Forfeit · policy Spread
 == battery 8
-  digest: 0xb08e046ed9b4086b (4247 lines)
+  digest: 0xc074bbd1d3456bcd (4247 lines)
   outcome: P1 > P6x > P5x > P3x > P4x > P2x > P7x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(3) taken Some(2) shocks Some(0) chart None
     P2: score None percent Some(3463) grade "F" life 0 out Some(46659) combo 85 tiers [44, 18, 18, 7, 1, 0, 0] sent Some(1) taken Some(1) shocks Some(3) chart None
@@ -286,7 +286,7 @@
     P5: score None percent Some(6252) grade "F" life 0 out Some(77641) combo 85 tiers [76, 25, 44, 16, 0, 0, 2] sent Some(2) taken Some(2) shocks Some(2) chart None
     P6: score None percent Some(6756) grade "F" life 0 out Some(82379) combo 84 tiers [61, 33, 58, 20, 1, 1, 0] sent Some(2) taken Some(2) shocks Some(2) chart None
     P7: score None percent Some(1187) grade "F" life 0 out Some(27425) combo 27 tiers [7, 7, 10, 13, 4, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
-  told: MatchBegin@0.02, Survivors(4)@60.77, Survivors(2)@78.48, StageWon@83.18
+  told: MatchBegin@0.02, Survivors(4)@60.77, Survivors(2)@78.48, LastOneStanding@83.18
   left at its prompt: P6 > P5x > P3x > P4x > P2x > P7x > P1f · mine Forfeit · policy Spread
 == battery 8 out, quit
   digest: 0x829440382d44edcd (4247 lines)
@@ -312,7 +312,7 @@
   told: MatchBegin@0.02, Survivors(4)@47.47, Survivors(2)@61.63
   left at its prompt: P6 > P5x > P3x > P4x > P2x > P7x · watched · mine Forfeit · policy Spread
 == battery 9
-  digest: 0x1fe293119c3a2a3a (4247 lines)
+  digest: 0x9bcc1ff8d3df0b34 (4247 lines)
   outcome: P1 > P7x > P3x > P8x > P4x > P6x > P5x > P2x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(3) taken Some(2) shocks Some(0) chart None
     P2: score None percent Some(1984) grade "F" life 0 out Some(38021) combo 41 tiers [18, 12, 16, 17, 2, 2, 1] sent Some(0) taken Some(0) shocks Some(0) chart None
@@ -322,7 +322,7 @@
     P6: score None percent Some(3724) grade "F" life 0 out Some(53361) combo 76 tiers [34, 18, 36, 16, 0, 1, 1] sent Some(1) taken Some(2) shocks Some(3) chart None
     P7: score None percent Some(5756) grade "F" life 0 out Some(77601) combo 72 tiers [49, 19, 52, 40, 4, 0, 0] sent Some(1) taken Some(2) shocks Some(1) chart None
     P8: score None percent Some(5618) grade "F" life 0 out Some(73952) combo 51 tiers [59, 26, 44, 22, 2, 0, 2] sent Some(2) taken Some(1) shocks Some(1) chart None
-  told: MatchBegin@0.02, Survivors(4)@71.00, Survivors(2)@78.38, StageWon@79.48
+  told: MatchBegin@0.02, Survivors(4)@71.00, Survivors(2)@78.38, LastOneStanding@79.48
   left at its prompt: P6 > P3x > P8x > P4x > P5x > P7x > P2x > P1f · mine Forfeit · policy Spread
 == battery 9 out, skipped
   digest: 0x63c5bb39362a9d2e (443 lines)
@@ -350,13 +350,13 @@
   told: MatchBegin@0.02, Survivors(4)@49.63, Survivors(2)@74.78
   left at its prompt: P6 > P3x > P8x > P4x > P5x > P7x > P2x · watched · mine Forfeit · policy Spread
 == battery 10
-  digest: 0x22f30ec593ca5447 (4247 lines)
+  digest: 0x626d38c3e3c16747 (4247 lines)
   outcome: P1 > P3x > P2x > P4x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
     P2: score None percent Some(24) grade "F" life 0 out Some(9034) combo 3 tiers [3, 0, 0, 0, 0, 0, 1] sent Some(0) taken Some(0) shocks Some(0) chart None
     P3: score None percent Some(472) grade "F" life 0 out Some(15919) combo 16 tiers [8, 2, 4, 2, 0, 0, 1] sent Some(0) taken Some(0) shocks Some(0) chart None
     P4: score None percent Some(33) grade "F" life 0 out Some(8746) combo 2 tiers [0, 0, 0, 2, 1, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
-  told: MatchBegin@0.02, Survivors(2)@9.87, StageWon@16.75
+  told: MatchBegin@0.02, Survivors(2)@9.87, LastOneStanding@16.75
   left at its prompt: P3 > P2x > P4x > P1f · mine Forfeit · policy Spread
 == battery 10 out, watched on
   digest: 0x321813806685a06d (4247 lines)
@@ -376,14 +376,14 @@
   told: MatchBegin@0.02, Survivors(2)@9.55
   left at its prompt: P3 > P2x > P4x · watched · mine Forfeit · policy Spread
 == battery 11
-  digest: 0x98397261c317ac47 (4247 lines)
+  digest: 0xbfd8fd3eaebe7c5d (4247 lines)
   outcome: P1 > P2x > P4x > P5x > P3x · decided early · mine Live { life: 1.0, score: 0, steps: 0 } · policy Spread
     P1: score None percent Some(10000) grade "★★★★" life 1000000 out None combo 217 tiers [217, 0, 0, 0, 0, 0, 0] sent Some(2) taken Some(1) shocks Some(0) chart None
     P2: score None percent Some(4504) grade "F" life 0 out Some(60914) combo 81 tiers [44, 19, 40, 18, 0, 0, 1] sent Some(1) taken Some(2) shocks Some(1) chart None
     P3: score None percent Some(642) grade "F" life 0 out Some(19360) combo 19 tiers [6, 5, 4, 7, 1, 1, 0] sent Some(0) taken Some(0) shocks Some(0) chart None
     P4: score None percent Some(2984) grade "F" life 0 out Some(40263) combo 75 tiers [48, 13, 13, 1, 0, 0, 1] sent Some(1) taken Some(1) shocks Some(1) chart None
     P5: score None percent Some(1390) grade "F" life 0 out Some(27231) combo 23 tiers [19, 8, 8, 3, 1, 0, 1] sent Some(0) taken Some(0) shocks Some(0) chart None
-  told: MatchBegin@0.02, Survivors(4)@20.17, Survivors(2)@41.10, StageWon@61.72
+  told: MatchBegin@0.02, Survivors(4)@20.17, Survivors(2)@41.10, LastOneStanding@61.72
   left at its prompt: P4 > P2x > P5x > P3x > P1f · mine Forfeit · policy Spread
 == battery 11 out, quit
   digest: 0xde0805d02a61e189 (4247 lines)

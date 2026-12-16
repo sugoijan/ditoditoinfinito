@@ -2007,3 +2007,50 @@ fn a_quit_is_played_but_no_best_and_an_autoplay_is_not_played() {
     h.remove(&["quit".into()]);
     assert_eq!(h.played(), Played::default());
 }
+
+/// The results' first clear under an assist (plan `announcer-revamp`,
+/// section 2.14, item 7): an assisted play's chart was cleared before by
+/// any clear; a play without an assist's only by a clear without one.
+#[test]
+fn a_first_clear_reads_assisted_clears_only_for_an_assisted_play() {
+    use crate::state::settings::Settings;
+    use ddi_engine::transform::TimingCut;
+    let song = song();
+    let normal = Settings {
+        ruleset: "itg".into(),
+        ..Default::default()
+    };
+    let mut assisted = normal.clone();
+    assisted.transform.cut = TimingCut::Quarters;
+    assert!(assisted.transform.is_assist() && !normal.transform.is_assist());
+    let rules = normal.ruleset_for(&song.charts[0]).key();
+    let kept = |assist: bool, lamp: Lamp| {
+        let mut s = summary(&rules, 1.0, 0.5, lamp);
+        s.worked.as_mut().unwrap().assist = assist;
+        s
+    };
+    let history = |plays: Vec<PlaySummary>| {
+        let mut h = History::default();
+        for (i, s) in plays.into_iter().enumerate() {
+            h.add(format!("p{i}"), s);
+        }
+        h
+    };
+    // Never played: neither.
+    let none = history(Vec::new());
+    assert!(!none.cleared_for_play(&song, 0, &normal));
+    assert!(!none.cleared_for_play(&song, 0, &assisted));
+    // A clear without an assist: both.
+    let plain = history(vec![kept(false, Lamp::Clear)]);
+    assert!(plain.cleared_for_play(&song, 0, &normal));
+    assert!(plain.cleared_for_play(&song, 0, &assisted));
+    // Assisted clears alone: a play without an assist still clears it
+    // first; an assisted one does not.
+    let helped = history(vec![kept(true, Lamp::Clear)]);
+    assert!(!helped.cleared_for_play(&song, 0, &normal));
+    assert!(helped.cleared_for_play(&song, 0, &assisted));
+    // A fail clears nothing.
+    let failed = history(vec![kept(false, Lamp::Failed)]);
+    assert!(!failed.cleared_for_play(&song, 0, &normal));
+    assert!(!failed.cleared_for_play(&song, 0, &assisted));
+}

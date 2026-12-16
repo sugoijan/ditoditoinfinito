@@ -1165,18 +1165,17 @@ impl GameCanvas {
                     (self.settings.announcer.clone(), &ctx.props().source)
                     && self.voice.is_none()
                 {
-                    let notes = song
-                        .song
-                        .charts
-                        .get(*chart)
-                        .map_or(0, |c| c.notes.len() as u32);
+                    let played = song.song.charts.get(*chart);
+                    let notes = played.map_or(0, |c| c.notes.len() as u32);
+                    let ddi = played
+                        .is_some_and(|c| ddi_session::announcer::plays_ddi(&self.settings, c));
                     let voice = ddi_session::announcer::SharedVoice::default();
                     // A practice stage's: the battle's lines, not a play's
                     // routine.
                     let of = if ctx.props().room_stage.is_some() {
                         ddi_session::announcer::For::Stage
                     } else {
-                        ddi_session::announcer::For::Play { notes }
+                        ddi_session::announcer::For::Play { notes, ddi }
                     };
                     crate::announcers::load_voice(key, of, voice.clone(), self.alive.clone());
                     self.voice = Some(voice);
@@ -3714,6 +3713,17 @@ impl GameCanvas {
                 }
             })
         };
+        // A battle stage's standings: the announcer's lines of them.
+        let standing: ddi_ui::screens::results::StandingFn = {
+            let game = self.game.clone();
+            Rc::new(move |cue, st| {
+                if let Ok(mut g) = game.try_borrow_mut()
+                    && let Some(g) = g.as_mut()
+                {
+                    g.say_standing(cue, &st);
+                }
+            })
+        };
         let mut data = data;
         // A scene's results show their grade at once (its line is said on
         // the scene's clock).
@@ -3729,6 +3739,7 @@ impl GameCanvas {
                 offset: plan.offset,
                 replay,
                 landed: Some(landed),
+                standing: Some(standing),
             },
         );
         // A stage's: its room's standings where the graphs are; the web's

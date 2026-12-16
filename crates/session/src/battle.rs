@@ -1395,8 +1395,11 @@ impl Battle {
             && ranking
                 .first()
                 .is_some_and(|g| g.len() > 1 && g.iter().any(|f| f.participant == me));
+        // Won alone during the play: the last one standing (plan
+        // `announcer-revamp`, section 2.21, in place of stage won since
+        // step 2, its chain falling back on it).
         if won {
-            self.events.push(Event::StageWon);
+            self.events.push(Event::LastOneStanding);
         } else if shared {
             self.events.retain(|e| *e != Event::Eliminated);
             self.events.push(Event::StageDrawn);
@@ -2929,39 +2932,6 @@ impl Battle {
     fn cpu_detail(&self, i: usize) -> RunDetail {
         let s = &self.seats[i];
         cpu_detail(&s.opponent, self.launched(s.seat.participant), (&self.rungs, &self.stage_name), &self.charts, s.start)
-    }
-
-    /// The stage's end as the local player's results tell it, from its
-    /// outcome `o`: the winner's finished song after an early win (not
-    /// after a quit); at the song's end, won alone, first shared or not
-    /// won while still in; nothing for one who went out (that was told)
-    /// or forfeited.
-    pub fn end_event(&self, o: &StageOutcome, quit: bool) -> Option<Event> {
-        // An online stage's outcome is the room's, not known here yet
-        // (unless the room decided it live before the song's end); a
-        // watcher has no end of their own.
-        let live_decided = self.remote_live.is_some() && o.confirmed_early;
-        if (self.setup.remote() && !live_decided) || !self.competes() {
-            return None;
-        }
-        let me = self.setup.me;
-        if o.confirmed_early {
-            return (self.won() && !quit).then_some(Event::SongFinished);
-        }
-        let (place, group) = o
-            .ranking
-            .iter()
-            .enumerate()
-            .find(|(_, g)| g.iter().any(|f| f.participant == me))?;
-        let finish = group.iter().find(|f| f.participant == me)?.finish;
-        if finish != ddi_room::Finish::Survived {
-            return None;
-        }
-        Some(match (place, group.len()) {
-            (0, 1) => Event::StageWon,
-            (0, _) => Event::StageDrawn,
-            _ => Event::StageNotWon,
-        })
     }
 
     /// The local player's run now: a forfeit where they left while in

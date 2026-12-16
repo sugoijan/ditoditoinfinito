@@ -3,9 +3,10 @@
 //! sound device: an announcer of generated tones in a song folder's
 //! `Announcers/`, chosen in the settings, its sounds decoded behind the
 //! prompt; an autoplayed play, quickly restarted two seconds in, speaks
-//! `gameplay restart` (ours, step 6), the full combo as its last note is
-//! judged then cleared, and the results' full combo; song select's intro
-//! and a chosen song's comment speak on the preview player (step 5).
+//! `gameplay restart` (ours, step 6), cleared for its Absolute Dito at
+//! its end (DDI's lamp's line alone, plan `announcer-revamp`, step 2),
+//! and the results' cheer; song select's intro and a chosen song's
+//! comment speak on the preview player (step 5).
 //! Skipped where there is no GPU adapter (CI).
 
 mod common;
@@ -136,10 +137,10 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
     );
     // The play begun again: opened by its own line.
     assert_eq!(said.first().map(String::as_str), Some("gameplay restart"), "{said:?}");
-    assert!(
-        said.windows(2).any(|w| w == ["gameplay full combo w1", "gameplay cleared"]),
-        "{said:?}"
-    );
+    // Under DDI the play's end says its lamp's line alone: the autoplay's
+    // Absolute Dito, cleared (plan `announcer-revamp`, section 2.21).
+    assert_eq!(said.last().map(String::as_str), Some("gameplay cleared"), "{said:?}");
+    assert!(!said.iter().any(|l| l.contains("full combo")), "{said:?}");
     eprintln!("{said:?}");
     let summary = records.last("the play's announcer").expect("the play's announcer");
     assert_eq!(common::said::text(&summary, "not_decoded").as_deref(), Some("none"));
@@ -158,7 +159,10 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
     assert!(!env.state.borrow().revealing);
     assert_eq!(
         records.field("the results' line said", "lines"),
-        ["evaluation full combo w1,evaluation cheer"],
+        // Under DDI the grade's line, Absolute Dito's falling back on
+        // `aaaaa` and `aaaa`, none of which this pack has; no full
+        // combo line on the results (the play's end told the lamp).
+        ["evaluation cheer"],
         "{:#?}",
         records.lines()
     );

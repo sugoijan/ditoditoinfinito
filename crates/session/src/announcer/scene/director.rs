@@ -1171,6 +1171,7 @@ impl<H: SceneHost> Director<H> {
             replay: None,
             offset: None,
             landed: None,
+            standing: None,
         };
         // A scene's results show their grade at once: its line is said
         // on the scene's own clock.

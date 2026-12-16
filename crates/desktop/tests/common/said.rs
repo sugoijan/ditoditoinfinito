@@ -67,8 +67,10 @@ impl Said {
     /// results' line with nothing said, left out).
     pub fn spoken(&self) -> Vec<String> {
         let mut spoken = self.field("a play's line said", "line");
-        for lines in self.field("the results' line said", "lines") {
-            spoken.extend(lines.split(',').filter(|l| *l != "none").map(str::to_string));
+        for message in ["the results' line said", "the stage's standing said"] {
+            for lines in self.field(message, "lines") {
+                spoken.extend(lines.split(',').filter(|l| *l != "none").map(str::to_string));
+            }
         }
         spoken
     }

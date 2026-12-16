@@ -24,7 +24,9 @@ use ddi_ui::screens::prompt::{
     SharedPrompt, chart_line_rated,
 };
 use ddi_ui::screens::prompt_options::{PlayOptions, PlayOverrides};
-use ddi_ui::screens::results::{ActionFn, ResultsActions, ResultsScreen};
+use ddi_ui::screens::results::{
+    ActionFn, ResultsActions, ResultsScreen, Standing, StandingCue, StandingFn,
+};
 use ddi_ui::screens::results_facts::{self, CpuShown, Finished, ReplayShown, StageShown};
 use ddi_ui::screens::stage::{self, Picture as PictureScreen, StageFrame};
 use ddi_ui::state::history::Plays;
@@ -345,6 +347,9 @@ pub struct Host {
     /// press skipped the reveal, Settings over the results): their line
     /// is said at the next step.
     landed: Rc<Cell<Option<ddi_session::announcer::Landed>>>,
+    /// A battle stage's standings came to the announcer's lines
+    /// (`ResultsActions::standing`): said at the next step, in order.
+    standing: Rc<RefCell<Vec<(StandingCue, Standing)>>>,
     /// What the prompt's buttons chose, for the next poll.
     choice: Rc<RefCell<Option<PromptChoice>>>,
     /// The devices as the prompt's Start sees them (new ones are offered
@@ -474,6 +479,7 @@ impl Default for Host {
             chart_loaded: None,
             after: Rc::default(),
             landed: Rc::default(),
+            standing: Rc::default(),
             choice: Rc::default(),
             devices: Rc::default(),
             prompt_seen: 0,
@@ -1364,7 +1370,7 @@ impl Host {
             Stage::Results(mut r) => {
                 // Their grade landed: their line, on the play's sound.
                 if let Some(landed) = self.landed.take()
-                    && let Some(line) = r.results_line.take()
+                    && let Some(line) = r.results_line.as_mut()
                     && let Some(sound) = r.lingering.as_mut()
                 {
                     let said = line.say_landed(sound, landed);
@@ -1373,6 +1379,22 @@ impl Host {
                         lines = %ddi_session::said::lines(said.iter().map(String::as_str)),
                         "the results' line said"
                     );
+                }
+                // A battle stage's standings: their lines, after it.
+                let cues = std::mem::take(&mut *self.standing.borrow_mut());
+                if let Some(line) = r.results_line.as_mut()
+                    && let Some(sound) = r.lingering.as_mut()
+                {
+                    for (cue, st) in cues {
+                        let said = line.standing(sound, cue, &st);
+                        if !said.is_empty() {
+                            ddi_log::debug!(
+                                target: "ddi::announcer",
+                                lines = %ddi_session::said::lines(said.iter().map(String::as_str)),
+                                "the stage's standing said"
+                            );
+                        }
+                    }
                 }
                 match self.after.take() {
                     Some(After::Leave) if r.scene.is_some() => self.leave_scene(r, ui),
@@ -1561,17 +1583,16 @@ impl Host {
                     }
                     // The announcer's sounds, decoded behind the prompt.
                     if let Some(key) = r.settings().announcer.filter(|_| r.scene.is_none()) {
-                        let notes = loaded
-                            .song
-                            .charts
-                            .get(r.request.chart)
-                            .map_or(0, |c| c.notes.len() as u32);
+                        let chart = loaded.song.charts.get(r.request.chart);
+                        let notes = chart.map_or(0, |c| c.notes.len() as u32);
+                        let ddi = chart
+                            .is_some_and(|c| ddi_session::announcer::plays_ddi(&r.settings(), c));
                         // A practice stage's: the battle's lines, not a
                         // play's routine.
                         let of = if r.request.stage.is_some() {
                             ddi_session::announcer::For::Stage
                         } else {
-                            ddi_session::announcer::For::Play { notes }
+                            ddi_session::announcer::For::Play { notes, ddi }
                         };
                         r.voice = Some(super::voice::VoiceLoad::start(
                             key,
@@ -2395,10 +2416,11 @@ impl Host {
         }
         // A stage's outcome, to the room before its results (a quit or an
         // interruption: a forfeit).
-        if let Some(o) = play.session.take_stage_outcome() {
-            let ending = r.request.stage_room.as_ref().and_then(|s| s.report(o));
-            // The results' battle line, now the room has confirmed it.
-            play.session.stage_reported(ending);
+        if let Some(o) = play.session.take_stage_outcome()
+            && let Some(s) = r.request.stage_room.as_ref()
+        {
+            // (Its lines are the results' standings', as they show them.)
+            let _ = s.report(o);
         }
         // A scene is over.
         if matches!(ended, Ended::SceneOver | Ended::Interrupted) && r.scene.is_some() {
@@ -2808,6 +2830,9 @@ impl Host {
         self.landed.set(None);
         let landed = self.landed.clone();
         let landed: ActionFn = Rc::new(move |env, _| landed.set(Some(env.state.borrow().landed)));
+        self.standing.borrow_mut().clear();
+        let standing = self.standing.clone();
+        let standing: StandingFn = Rc::new(move |cue, st| standing.borrow_mut().push((cue, st)));
         let mut data = plan.data;
         // A scene's results show their grade at once (its line is said on
         // the scene's clock).
@@ -2823,6 +2848,7 @@ impl Host {
                 offset: plan.offset,
                 replay: watch,
                 landed: Some(landed),
+                standing: Some(standing),
             },
         );
         // Settings over them (not a scene's).
@@ -2960,6 +2986,7 @@ impl Host {
                 offset: plan.offset,
                 replay: Some(watch),
                 landed: None,
+                standing: None,
             },
         );
         ui.push(match self.settings.clone() {

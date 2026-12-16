@@ -151,6 +151,14 @@ pub(super) struct StageMode {
     /// screen covered the results: the standings show the end at once
     /// (once the room has confirmed the stage).
     skipped: bool,
+    /// Whether the room had confirmed the stage when a press skipped (its
+    /// places known then: the announcer's lines of them are skipped too;
+    /// confirmed after it, they are said at once, plan
+    /// `announcer-revamp`, section 2.14, item 24).
+    skip_known: Option<bool>,
+    /// The announcer was told the points came in, the rows began to
+    /// slide ([`StandingCue`]).
+    voiced: (bool, bool),
     timing: ReorderTiming,
 }
 
@@ -1402,6 +1410,8 @@ impl ResultsScreen {
             going: false,
             reorder: Reorder::Before,
             skipped: false,
+            skip_known: None,
+            voiced: (false, false),
             timing: ReorderTiming::from_env(&self.env),
         });
         self
@@ -1735,6 +1745,7 @@ impl ResultsScreen {
     /// Whether it drew.
     fn stage_reorder(&mut self, changed: bool, root: &mut Actor) -> bool {
         let (age, landed, reduced) = (self.age, self.landed, self.env.reduced());
+        let mut cues = Vec::new();
         let Some(sm) = &mut self.stage else {
             return false;
         };
@@ -1774,10 +1785,39 @@ impl ResultsScreen {
             },
             _ => None,
         };
+        // The announcer's lines of it (plan `announcer-revamp`, 2.21): as
+        // the whole reorder's points come in and its rows begin to slide,
+        // or both at once at the end at once.
+        match (&sm.reorder, &next) {
+            (Reorder::Before, Some(Reorder::After { .. })) => {
+                cues.push(if sm.skip_known == Some(true) {
+                    StandingCue::Skipped
+                } else {
+                    StandingCue::AtOnce
+                });
+                sm.voiced = (true, true);
+            }
+            (Reorder::Before, Some(Reorder::Moving { .. })) => {}
+            (Reorder::Moving { at, full: true, .. }, _) => {
+                let t = f64::from(age - at);
+                if !sm.voiced.0 && t >= sm.timing.delay {
+                    sm.voiced.0 = true;
+                    cues.push(StandingCue::Points);
+                }
+                if !sm.voiced.1 && t >= sm.timing.slide_from() {
+                    sm.voiced.1 = true;
+                    cues.push(StandingCue::Rows);
+                }
+            }
+            _ => {}
+        }
         let moving = matches!(sm.reorder, Reorder::Moving { .. });
         let stepped = next.is_some();
         if let Some(next) = next {
             sm.reorder = next;
+        }
+        for cue in cues {
+            self.tell_standing(cue);
         }
         if moving || stepped {
             self.stage_draw(root);
@@ -1803,9 +1843,26 @@ impl ResultsScreen {
             return false;
         };
         sm.skipped = true;
+        if sm.skip_known.is_none() {
+            let known = sm
+                .room
+                .borrow()
+                .stage_table(sm.stage)
+                .is_some_and(|t| t.confirmed);
+            sm.skip_known = Some(known);
+        }
         if !matches!(sm.reorder, Reorder::Moving { .. }) {
             return false;
         }
+        // A press during the reorder: what the announcer says of it
+        // fades, and nothing more of it is said (2.14, item 23).
+        if matches!(sm.reorder, Reorder::Moving { full: true, .. }) {
+            sm.voiced = (true, true);
+            self.tell_standing(StandingCue::Pressed);
+        }
+        let Some(sm) = &mut self.stage else {
+            return false;
+        };
         let drawn = sm
             .room
             .borrow()
@@ -1887,6 +1944,27 @@ impl ResultsScreen {
     /// When to look at the room again while nothing moves.
     pub(super) fn stage_wake_at(&self) -> Option<f64> {
         self.stage.as_ref().map(|sm| sm.time + 0.1)
+    }
+
+    /// The shell's announcer told of the local player's standing
+    /// ([`ResultsActions::standing`]), from the room's confirmed table;
+    /// nothing for someone who watched the stage.
+    fn tell_standing(&self, cue: StandingCue) {
+        let Some(tell) = self.actions.standing.clone() else {
+            return;
+        };
+        let Some(sm) = self.stage.as_ref().filter(|sm| !sm.watched) else {
+            return;
+        };
+        let standing = {
+            let r = sm.room.borrow();
+            r.stage_table(sm.stage)
+                .filter(|t| t.confirmed)
+                .and_then(|t| standing_of(&t, r.me()))
+        };
+        if let Some(st) = standing {
+            tell(cue, st);
+        }
     }
 
     /// Says what the stage's standings show (`ThemeState::stage`).
@@ -2000,4 +2078,21 @@ impl ResultsScreen {
         self.stage_redraw(root, cx);
         true
     }
+}
+
+/// `me`'s standing in the confirmed table `t`, for the announcer
+/// ([`Standing`]): none where they have no place in it.
+fn standing_of(t: &crate::state::room::StageTable, me: ParticipantId) -> Option<Standing> {
+    let row = t.rows.iter().find(|r| r.participant == me)?;
+    let place = row.placement.as_ref()?.place;
+    let after = row.rank?;
+    let others = || t.rows.iter().filter(|r| r.participant != me);
+    Some(Standing {
+        place,
+        shared: others().any(|r| r.placement.as_ref().is_some_and(|p| p.place == place)),
+        before: row.rank_before,
+        after,
+        after_shared: others().any(|r| r.rank == Some(after)),
+        final_stage: t.result.is_some(),
+    })
 }

@@ -1512,3 +1512,104 @@ fn the_pop_up_left_open_follows_the_last_confirmed_stage() {
         assert_eq!(cut, row.icon.as_deref() != Some("same"), "{k}: {:?}", row.icon);
     }
 }
+
+/// The standings tell the shell's announcer what they show (round S2b,
+/// plan `announcer-revamp`, section 2.21 and section 2.14, items 21 to
+/// 26): the points coming in, then the rows beginning to slide, each
+/// once, with the local player's standing; under reduced motion both at
+/// once; a press during the slide, Pressed and nothing more; a press
+/// before, with the stage confirmed, Skipped; nothing for someone who
+/// watched.
+#[test]
+fn the_standings_tell_the_announcer_as_they_move() {
+    use super::results::{Standing, StandingCue};
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    // Before: the player third. The stage: the player first.
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let told: Rc<RefCell<Vec<(StandingCue, Standing)>>> = Rc::default();
+    let screen = |env: &Env, watched: bool, revealed: bool| {
+        let log = told.clone();
+        let mut data = sample::results();
+        data.kind = ResultsKind::Stage;
+        if revealed {
+            data.grade = "B".into();
+            data.reveal = Some(super::data::GradeReveal {
+                ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+                earned: 2,
+                shares: vec![0.0, 0.5, 0.8, 1.0],
+                score: None,
+                stats: Vec::new(),
+            });
+        }
+        let actions = ResultsActions {
+            standing: Some(Rc::new(move |cue, st| log.borrow_mut().push((cue, st)))),
+            ..ResultsActions::default()
+        };
+        let s = ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage);
+        if watched { s.watched() } else { s }
+    };
+    let want = Standing {
+        place: 1,
+        shared: false,
+        before: Some(3),
+        after: 1,
+        after_shared: false,
+        final_stage: false,
+    };
+    // Motion: the points, then the rows, once each.
+    let mut h = harness();
+    h.push(screen(&env, false, false));
+    h.run(0.2);
+    assert!(told.borrow().is_empty(), "not yet: {:?}", told.borrow());
+    h.run(0.15);
+    assert_eq!(
+        told.borrow().iter().map(|t| t.0).collect::<Vec<_>>(),
+        [StandingCue::Points]
+    );
+    h.run(1.2);
+    let cues: Vec<StandingCue> = told.borrow().iter().map(|t| t.0).collect();
+    assert_eq!(cues, [StandingCue::Points, StandingCue::Rows]);
+    assert!(
+        told.borrow().iter().all(|t| t.1 == want),
+        "{:?}",
+        told.borrow()
+    );
+    h.run(AT_REST);
+    assert_eq!(told.borrow().len(), 2, "once each");
+    // A press during the slide: Pressed, nothing more.
+    told.borrow_mut().clear();
+    let mut h = harness();
+    h.push(screen(&env, false, false));
+    h.run(0.8);
+    h.key("KeyQ", "q");
+    h.run(AT_REST);
+    let cues: Vec<StandingCue> = told.borrow().iter().map(|t| t.0).collect();
+    assert_eq!(cues, [StandingCue::Points, StandingCue::Pressed]);
+    // Reduced motion: both at once.
+    told.borrow_mut().clear();
+    let calm = super::test_kit::env();
+    calm.follow_motion(crate::state::settings::ReducedMotion::On, false);
+    let mut h = harness();
+    h.push(screen(&calm, false, false));
+    h.run(0.05);
+    let cues: Vec<StandingCue> = told.borrow().iter().map(|t| t.0).collect();
+    assert_eq!(cues, [StandingCue::AtOnce]);
+    // A press over the grade's reveal, the stage confirmed: skipped.
+    told.borrow_mut().clear();
+    let mut h = harness();
+    h.push(screen(&env, false, true));
+    h.run(1.0);
+    h.key("KeyQ", "q");
+    h.run(AT_REST);
+    let cues: Vec<StandingCue> = told.borrow().iter().map(|t| t.0).collect();
+    assert_eq!(cues, [StandingCue::Skipped]);
+    // Watched: nothing.
+    told.borrow_mut().clear();
+    let mut h = harness();
+    h.push(screen(&env, true, false));
+    h.run(AT_REST);
+    assert!(told.borrow().is_empty(), "{:?}", told.borrow());
+}

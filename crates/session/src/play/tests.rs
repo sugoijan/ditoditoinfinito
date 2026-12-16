@@ -1713,9 +1713,11 @@ fn the_results_line_waits_for_the_grade() {
         } else {
             s.say_results_line();
             let r = said(s.announcer_trace());
+            // Under DDI the grade's line (Absolute Bot's: `evaluation
+            // grade absolute`, here its fallback) and the cheer.
             assert_eq!(
                 r[r.len() - 2..],
-                ["evaluation full combo w1", "evaluation cheer"],
+                ["evaluation aaaaa", "evaluation cheer"],
                 "{r:?}"
             );
             // Once.
@@ -1772,16 +1774,14 @@ fn the_announcer_speaks_over_a_play_and_on_its_results() {
     for line in ["gameplay 100 combo", "gameplay comment hot"] {
         assert!(spoken.contains(&line), "{line}: {spoken:?}");
     }
-    // The last note keeps the full combo: said, then cleared.
-    let end = spoken.iter().position(|l| *l == "gameplay full combo w1");
+    // The last note keeps the full combo: under DDI the lamp's line
+    // alone, cleared for Absolute Dito (plan `announcer-revamp`, section
+    // 2.21); the results the grade's line (its fallback here) and the
+    // cheer.
+    assert!(!spoken.contains(&"gameplay full combo w1"), "{spoken:?}");
     assert_eq!(
-        end.map(|i| spoken[i + 1]),
-        Some("gameplay cleared"),
-        "{spoken:?}"
-    );
-    assert_eq!(
-        spoken[spoken.len() - 2..],
-        ["evaluation full combo w1", "evaluation cheer"]
+        spoken[spoken.len() - 3..],
+        ["gameplay cleared", "evaluation aaaaa", "evaluation cheer"]
     );
     assert!(r.missing().is_empty() && r.absent().is_empty(), "{r:?}");
     // Every line on the voice's bus, at its share of the music's volume.

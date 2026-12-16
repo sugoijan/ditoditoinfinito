@@ -78,12 +78,13 @@
   speaking at 117.900: battle attack incoming (#4), its voice
   speaking at 126.100: battle attack incoming (#11), its voice
   spoken ["battle stage begin", "gameplay here we go normal", "gameplay 100 combo", "battle attack incoming", "battle life critical", "gameplay 300 combo", "battle attack incoming"]; dropped 4; missing []; absent []
-== 1.3.3 a stage's end and its results' outcome
+== 1.3.3 a stage's end and its results' places
   #0 at 119.000 battle stage begin: dropped at 119.000: no sound of battle stage begin, gameplay ready
-  #1 at 119.900 gameplay full combo: said at 119.930 (take 0, sound 1), voiced to 121.430, sound to 121.930
-  #2 at 119.900 gameplay cleared: dropped at 119.900: the outcome to be told by the results
-  #3 at 120.400 battle stage won: waited from 120.430 behind #1: said at 121.430 (take 0, sound 2), voiced to 122.630, sound to 122.930
-  speaking at 120.000: gameplay full combo (#1), its voice
-  speaking at 121.600: battle stage won (#3), its voice; under it gameplay full combo (#1)
-  speaking at 122.200: battle stage won (#3), its voice
-  spoken ["gameplay full combo", "battle stage won"]; dropped 1; missing []; absent ["battle stage begin"]
+  #1 at 119.900 gameplay lamp full combo: said at 119.930 (take 0, sound 1), voiced to 121.430, sound to 121.930
+  #2 at 120.400 battle stage first: waited from 120.430 behind #1: said at 121.430 (take 0, sound 2), voiced to 122.630, sound to 122.930
+  #3 at 121.450 battle standings up: waited from 121.480 behind #2: said at 122.630 (take 0, sound 3), voiced to 123.830, sound to 124.130
+  speaking at 120.000: gameplay lamp full combo (#1), its voice
+  speaking at 121.600: battle stage first (#2), its voice; under it gameplay lamp full combo (#1)
+  speaking at 122.200: battle stage first (#2), its voice
+  speaking at 124.000: battle standings up (#3), its tail
+  spoken ["gameplay lamp full combo", "battle stage first", "battle standings up"]; dropped 0; missing []; absent ["battle stage begin"]

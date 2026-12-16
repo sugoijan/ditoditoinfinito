@@ -274,7 +274,10 @@ mod tests {
         let mut load = super::VoiceLoad::start(
             key,
             folders,
-            ddi_session::announcer::For::Play { notes: 100 },
+            ddi_session::announcer::For::Play {
+                notes: 100,
+                ddi: true,
+            },
             48_000,
             None,
         );

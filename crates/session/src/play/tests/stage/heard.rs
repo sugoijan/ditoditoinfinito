@@ -184,7 +184,6 @@ fn stage_play(
     let o = s.take_stage_outcome().expect("its outcome");
     room.report_stage(o.stage, o.ranking, o.confirmed_early)
         .unwrap();
-    s.stage_reported(room.match_end());
     if let Some(after) = reveal {
         *clock.borrow_mut() += after;
         s.say_results_line();

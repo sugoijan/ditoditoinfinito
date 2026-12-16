@@ -1034,15 +1034,48 @@ impl History {
         chart: usize,
         settings: &crate::state::settings::Settings,
     ) -> Option<Best> {
+        let (digest, ruleset, assist) = Self::play_key(song, chart, settings)?;
+        self.best(digest, &ruleset, assist)
+    }
+
+    /// Whether `song`'s chart `chart` was cleared before under the rules
+    /// the settings play it with, as the results' first clear reads it
+    /// (plan `announcer-revamp`, section 2.14, item 7, settled
+    /// 2026-12-16): a play with an assist counts any clear of the chart,
+    /// assisted or not; a play without one only a clear without one (a
+    /// normal clear after assisted ones alone is still the first).
+    pub fn cleared_for_play(
+        &self,
+        song: &Song,
+        chart: usize,
+        settings: &crate::state::settings::Settings,
+    ) -> bool {
+        let Some((digest, ruleset, assist)) = Self::play_key(song, chart, settings) else {
+            return false;
+        };
+        let cleared = |assist: bool| {
+            self.best(digest, &ruleset, assist)
+                .is_some_and(|b| b.lamp >= Lamp::Clear)
+        };
+        cleared(false) || (assist && cleared(true))
+    }
+
+    /// The chart, the rules and the assist a play of `song`'s chart
+    /// `chart` under `settings` keeps its best by.
+    fn play_key(
+        song: &Song,
+        chart: usize,
+        settings: &crate::state::settings::Settings,
+    ) -> Option<(ChartDigest, RulesetKey, bool)> {
         let c = song.charts.get(chart)?;
-        self.best(
+        Some((
             song.chart_digest(chart),
-            &settings.ruleset_for(c).key(),
+            settings.ruleset_for(c).key(),
             c.derivation
                 .as_ref()
                 .is_some_and(ddi_chart::simplify::Derivation::assisted)
                 || settings.transform.is_assist(),
-        )
+        ))
     }
 
     fn bests_where(&self, f: impl Fn(&PlaySummary) -> bool) -> HashMap<BestKey, Best> {

@@ -1421,11 +1421,13 @@ fn kinds() -> Vec<Kind> {
         ),
     ]);
     // The lines that say how a stage ended for the player (today's
-    // priority of `battle eliminated` and above, `battle-voice-v2`).
+    // priority of `battle eliminated` and above, `battle-voice-v2`; the
+    // last one standing in stage won's place since step 2).
     for kind in &mut k {
         if matches!(
             kind.id.as_str(),
             "eliminated"
+                | "last_one_standing"
                 | "stage_won"
                 | "stage_not_won"
                 | "stage_drawn"

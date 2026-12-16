@@ -260,9 +260,15 @@ silence.
 | `gameplay combo stopped` | A combo of 50 or more broken (StepMania: above 50) | nothing | SM |
 | `gameplay life lost` | A life lost on a gauge of lives | nothing | ours |
 | `gameplay last life` | One life left | nothing | ours |
-| `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on) | `gameplay full combo` | ours |
-| `gameplay full combo` | As the last note is judged, a full combo kept | nothing | ours |
-| `gameplay cleared` | As the last note is judged (after the full combo's line, if one spoke) | nothing | SM |
+| `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on); under rules other than DDI | `gameplay full combo` | ours |
+| `gameplay full combo` | As the last note is judged, a full combo kept; under rules other than DDI | nothing | ours |
+| `gameplay lamp break flag` | Under DDI, as the play ends: one break from a full combo | `gameplay cleared` | ours |
+| `gameplay lamp full combo` | Under DDI, as the play ends: a full combo | `gameplay full combo w3`, `gameplay full combo`, `evaluation full combo w3`, `gameplay cleared` | ours |
+| `gameplay lamp great flag` | Under DDI, as the play ends: a full combo with a single Great | `gameplay lamp full combo`, then as it | ours |
+| `gameplay lamp glorious full combo` | Under DDI, as the play ends: a full combo of Glorious and better | `gameplay full combo w2`, `gameplay full combo`, `evaluation full combo w2`, `gameplay cleared` | ours |
+| `gameplay lamp glorious flag` | Under DDI, as the play ends: a full combo with a single Glorious | `gameplay lamp glorious full combo`, then as it | ours |
+| `gameplay lamp amazing full combo` | Under DDI, as the play ends: every step Amazing or better | `gameplay full combo w1`, `gameplay full combo`, `evaluation full combo w1`, `gameplay cleared` | ours |
+| `gameplay cleared` | As the last note is judged (after the full combo's line, if one spoke); under DDI, as the play ends, for a plain clear and for Absolute Dito (its grade's line says it) | nothing | SM |
 | `gameplay failed` | At the fail (at the end, for a play that fails at its end) | nothing | SM |
 
 A combo line is any count a pack has a folder for: when the combo
@@ -278,6 +284,12 @@ shared gap: what happens when two lines meet is below. A quit or a
 restart stops what is speaking; a fail does not, so `gameplay failed`
 carries into the results.
 
+Under DDI (since 2026-12-16) the play's end says its lamp's line alone,
+as the end comes (the last note judged, or the song's end where the
+song plays on): one line, no `cleared` after it; `cleared` for a plain
+clear and for Absolute Dito, `failed` for a fail. Under the other rules
+the full combo's line and `cleared` after it, as above.
+
 ### When two lines meet (since 2026-12-16)
 
 One line speaks at a time. Each moment has a class:
@@ -286,8 +298,9 @@ One line speaks at a time. Each moment has a class:
   start as above, never cut).
 - **Urgent**: `combo stopped`, `last life`, and in a battle `attack
   incoming`, `life critical` and `eliminated`.
-- **Outcome**: the play's end (`full combo`, `cleared`, `failed`), the
-  results' lines, a battle's stage and match outcomes and `song
+- **Outcome**: the play's end (`full combo`, the lamps, `cleared`,
+  `failed`), the results' lines, a battle's stage and match outcomes,
+  `last one standing`, a stage's places and standings, and `song
   finished`.
 - **Event**: `life lost`; in a battle the steps, `survivors`, `attack
   launched` and the openings of a match or a stage; song select's
@@ -330,10 +343,26 @@ the results before the grade lands, nothing is said.
 | `evaluation new record` | A new best for the chart under these rules, after an earlier play (a first play's best speaks this only where nothing below applies) | SM |
 | `evaluation full combo w1` … `w4` | A full combo of that kind (W4 only where the rules keep the combo on the fourth judgment) | SM |
 | `evaluation aaaa`, `aaa`, `aa`, `a`, `b`, `c`, `d` | The grade, as one of StepMania's seven | SM |
-| `evaluation aaaaa` | Never yet: Etterna's top Wife grade, which no rules here give | Etterna |
+| `evaluation aaaaa` | Etterna's top Wife grade, which no rules here give: said only in place of DDI's `evaluation grade absolute` (below) | Etterna |
 | `evaluation e` | A failed play (falls back to `evaluation f`) | SM |
 | `evaluation f` | A failed play, Etterna's name (falls back to `evaluation e`) | Etterna |
 | `evaluation cheer` | After the line above (as its voice ends), for AA or better | SM |
+
+Under DDI (since 2026-12-16) they are a queue instead, each said as the
+one before it ends: the grade's own line, then `first clear` or `new
+record`, then `near next`, then the cheer. No full combo's line (the
+play's end said the lamp). A press that skips the reveal says the first
+at once and leaves the rest out; a quit says `evaluation quit` alone, a
+fail `evaluation e` alone.
+
+| Folder | When | Falls back to |
+|---|---|---|
+| `evaluation grade absolute` | Under DDI, the grade lands: Absolute Dito | `evaluation aaaaa`, `evaluation aaaa` |
+| `evaluation grade sss`, `ss`, `s`, `a`, `b`, `c`, `d` | Under DDI, the grade lands: that letter | `evaluation aaa`, `aa`, `a`, `b`, `c`, `d`, `d` |
+| `evaluation first clear` | After the grade's line: the chart's first clear under these rules. A play with an assist counts every clear before it; a play without one only the clears without one | nothing |
+| `evaluation new record` | After the grade's line: a new best, after an earlier play of the same kind | nothing |
+| `evaluation near next` | After those: the next letter was one note away (as the results' hint under the grade says; never at SSS or Absolute Dito) | nothing |
+| `evaluation cheer` | Last, for SS or better | nothing |
 
 Where a pack lacks the full combo's line, the grade speaks (StepMania
 says nothing then). Grades become StepMania's seven by letter for
@@ -369,25 +398,30 @@ grades, records and cheer): the battle's lines speak instead, and a pack
 without them is quiet but for its fallbacks (our own announcers have
 them all). The combo lines stay (`gameplay <N> combo`,
 `gameplay combo overflow`, `gameplay combo stopped`; since 2026-11-15),
-and so do the lines of your own play's end (since 2026-11-15 too):
-`gameplay full combo` (and `w1` to `w3`) as your last note is judged and
-`gameplay cleared` after it, or `gameplay failed`. They meet the
+and so do the lines of your own play's end (since 2026-11-15 too), as
+a play of your own says them under DDI (since 2026-12-16): the lamp's
+line, or `gameplay cleared`, or `gameplay failed`. They meet the
 battle's lines as above (since 2026-12-16): an attack against you cuts
 a combo count, a combo count is not said over an urgent line, and so
 on. None of them begins where a step's line is due before it would
 end. `cleared` and
 `failed` are not said once a line has told you the stage's outcome (you
-are out, with `battle eliminated` or `failed` in its place; you won
-before the song's end): that line stands, so a chart's clear is never
-heard after a win. Nor are they said where your pack has the lines the
-stage's results will say of its outcome, whichever way it goes: a pack
-with all three of `battle stage won`, `battle stage drawn` and `battle
-stage not won` does not say `cleared` in a stage whose results tell how
-it went (the full combo's line is still said), and one with all three
-of `battle match won`, `battle match drawn` and `battle match not won`
-says neither `cleared` nor `failed` on a match's last stage; the
-outcome's line is what you hear. A pack without them says `cleared` and
-`failed` as above. A quit stage still says `evaluation quit`.
+are out, with `battle eliminated` or `failed` in its place; you are the
+last one standing before the song's end): that line stands, so a
+chart's clear is never heard after a win. A quit stage still says
+`evaluation quit`.
+
+On a stage's results (since 2026-12-16) the grade's line is said as the
+grade lands (`evaluation e` where you went out), then your place in the
+stage as its points come into the standings, then, as the rows slide,
+the change in the standings (nothing on the match's first stage or
+where your place is unchanged), or on the match's final stage your
+place in the match. A shared place is said as that place (a shared
+first by its own line). Under reduced motion, or where the room
+confirmed the stage after a press, the place and the change are said
+in turn at once. A press that skips with the places known leaves them
+out; a press during the slide fades what is speaking and says nothing
+more. Someone watching the stage hears none of them.
 
 | Folder | When | Falls back to |
 |---|---|---|
@@ -401,13 +435,20 @@ outcome's line is what you hear. A pack without them says `cleared` and
 | `battle step down` | Under "Charts: Adaptive", your life ran out and you step down to an easier chart: as its notes begin; as `battle step up` otherwise | nothing |
 | `battle survivors 4`, `battle survivors 2` | The players still in become four, or two, having been more; only the count reached (one passed over in the same moment is not said) | nothing |
 | `battle eliminated` | Your life runs out: you are out of the stage | `gameplay failed` |
-| `battle stage won` | You alone win the stage, as soon as it is decided (when you are the last one in, the song goes on for you), else on the results | nothing |
-| `battle stage not won` | On the results of a stage you finished without winning | nothing |
-| `battle stage drawn` | You share the stage's first place: as it is decided (the last ones out together), else on the results | nothing |
-| `battle song finished` | Having won the stage early, you reach the song's end (on its results) | `gameplay cleared` |
-| `battle match won` | On the results of a match's last stage, the match won alone | nothing |
-| `battle match not won` | The same, the match not won | nothing |
-| `battle match drawn` | The same, first place shared | nothing |
+| `battle last one standing` | Everyone else is out before the song ends: you alone win the stage, as it is decided (the song goes on for you) | `battle stage won` |
+| `battle stage drawn` | You share the stage's first place as it is decided (the last ones out together) | nothing |
+| `battle stage first` | On the results, as the points come in: first in the stage | `battle stage won` |
+| `battle stage first shared` | The same, first shared | `battle stage first`, `battle stage drawn` |
+| `battle stage second`, `third` | The same, second or third | `battle stage not won` |
+| `battle stage placed` | The same, fourth or lower | `battle stage not won` |
+| `battle standings lead` | On the results, as the rows slide: up into first in the match | `battle standings up` |
+| `battle standings up`, `down` | The same: up, or down, in the match | nothing |
+| `battle match first` | On a match's final stage, as the rows slide: first in the match | `battle match won` |
+| `battle match first shared` | The same, first shared | `battle match first`, `battle match drawn` |
+| `battle match second`, `third` | The same, second or third | `battle match not won` |
+| `battle match placed` | The same, fourth or lower | `battle match not won` |
+| `battle stage won`, `battle stage not won`, `battle match won`, `battle match not won`, `battle match drawn` | No longer said for themselves (since 2026-12-16): said in place of the lines above where a pack lacks them | nothing |
+| `battle song finished` | No longer said (since 2026-12-16) | nothing |
 
 A stage opens with one line, never two: the match's beginning on its
 first stage (a one-stage match's too), the final stage's on its last
@@ -416,8 +457,7 @@ first stage (a one-stage match's too), the final stage's on its last
 `here we go` still ends half a second before the first note. One line
 speaks at a time, as "When two lines meet" says; a line about a moment
 that has passed is never said late (an attack against you is said
-before its first shock comes into view, or shown). On a match's last stage the match's
-line takes the place of the stage's (where the pack has it). The game
+before its first shock comes into view, or shown). The game
 never needs these lines: where a pack has no line for a moment in play
 (or the announcer is off), the moment shows quietly beside the field
 for a few seconds; the stage's and the match's outcomes are on the

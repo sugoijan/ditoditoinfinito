@@ -486,11 +486,7 @@ struct HeldLine {
     full_combo: ddi_engine::rules::FullCombo,
     score: f64,
     combo_w4: bool,
-    /// A room's stage's battle line, once the room confirmed it
-    /// ([`PlaySession::stage_reported`]): said after the results' own
-    /// as the grade lands (round SR), the match's ending with it where it
-    /// was the last.
-    stage: Option<Option<ddi_library::announcer::Battle>>,
+    near_next: bool,
 }
 
 impl HeldLine {
@@ -503,7 +499,7 @@ impl HeldLine {
             full_combo: e.full_combo,
             score: e.score,
             combo_w4,
-            stage: None,
+            near_next: e.near_next,
         }
     }
 
@@ -521,50 +517,60 @@ impl HeldLine {
             grade: &self.grade,
             full_combo: self.full_combo,
             score: self.score,
+            near_next: self.near_next,
         };
         announcer.results_landed(audio, now, &ending, grades, self.combo_w4, landed);
-    }
-
-    /// The stage's battle line where the room confirmed it: the line said
-    /// (none where nothing was, or no stage).
-    fn say_stage<A: AudioBackend>(
-        &self,
-        announcer: &mut Announcer<A::Buffer>,
-        audio: &mut A,
-        now: f64,
-    ) -> Option<ddi_library::announcer::Line> {
-        announcer.stage_results(audio, now, self.stage?)
     }
 }
 
 /// The results' line of a play whose sound outlives it
 /// ([`PlaySession::into_sound_and_line`]), waiting for their grade to
-/// land: said once on the play's sound.
+/// land: said once on the play's sound; a battle stage's standing's
+/// lines after it, as its standings show them.
 pub struct ResultsLine<B> {
     announcer: Announcer<B>,
     grades: ddi_engine::rules::GradeTable,
-    held: HeldLine,
+    held: Option<HeldLine>,
 }
 
 impl<B> ResultsLine<B> {
     /// Says it now on `audio` (the play's sound), the grade having
     /// landed at the reveal's end: the lines said (their folders).
-    pub fn say<A: AudioBackend<Buffer = B>>(self, audio: &mut A) -> Vec<String> {
+    pub fn say<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) -> Vec<String> {
         self.say_landed(audio, crate::announcer::Landed::Revealed)
     }
 
     /// [`ResultsLine::say`], the grade having `landed` so (D3, D4): the
-    /// lines said (their folders).
+    /// lines said (their folders); nothing a second time.
     pub fn say_landed<A: AudioBackend<Buffer = B>>(
-        mut self,
+        &mut self,
         audio: &mut A,
         landed: crate::announcer::Landed,
     ) -> Vec<String> {
+        let Some(held) = self.held.take() else {
+            return Vec::new();
+        };
         let now = audio.now().context_time;
         let before = self.announcer.trace.next_id();
-        self.held
-            .say(&mut self.announcer, audio, now, &self.grades, landed);
-        self.held.say_stage(&mut self.announcer, audio, now);
+        held.say(&mut self.announcer, audio, now, &self.grades, landed);
+        self.said_since(before)
+    }
+
+    /// A battle stage's standing came to a line
+    /// ([`Announcer::stage_standing`]): the lines said (their folders).
+    pub fn standing<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        cue: ddi_ui::screens::results::StandingCue,
+        standing: &ddi_ui::screens::results::Standing,
+    ) -> Vec<String> {
+        let now = audio.now().context_time;
+        let before = self.announcer.trace.next_id();
+        self.announcer.stage_standing(audio, now, cue, standing);
+        self.said_since(before)
+    }
+
+    fn said_since(&self, before: usize) -> Vec<String> {
         self.announcer
             .trace
             .since(before)
@@ -685,9 +691,7 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// The local player's attack moments as told (an attack against
     /// them, one of their own): shown in the status line.
     attack_told: Vec<crate::announcer::battle::AttackTold>,
-    /// The stage's end as its results tell it, and the last frame's host
-    /// seconds (when the results' moments are told).
-    stage_end: Option<ddi_library::announcer::Battle>,
+    /// The last frame's host seconds.
     last_host: f64,
     /// A pad's Back down in a stage with attacks, since when (host
     /// seconds): released soon, it cycles the attack policy (D8); held,
@@ -1361,7 +1365,6 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             stage_outcome: None,
             told: Vec::new(),
             opening_told: false,
-            stage_end: None,
             last_host: 0.0,
             attack_told: Vec::new(),
             policy_pad: None,
@@ -2026,8 +2029,6 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 self.player.quit_at(self.player.judge_time(host_now));
             }
             let o = b.outcome(&self.player, quit);
-            self.stage_end = b.end_event(&o, quit);
-            self.announcer.stage_end(self.stage_end);
             self.stage_outcome = Some(o);
         }
         if let Some(event) = outcome.as_ref() {
@@ -2429,41 +2430,21 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             .map(|(_, cue, age)| (cue, age))
     }
 
-    /// The room confirmed this stage's outcome (the shell reported it),
-    /// the match `ending` with it where it was the last: the results'
-    /// battle line, the match's over the stage's.
-    pub fn stage_reported(&mut self, ending: Option<ddi_ui::state::room::MatchEnd>) {
+    /// A battle stage's standing came to a line on its results, as its
+    /// standings show them ([`crate::announcer::Announcer::stage_standing`]).
+    pub fn stage_standing(
+        &mut self,
+        cue: ddi_ui::screens::results::StandingCue,
+        standing: &ddi_ui::screens::results::Standing,
+    ) {
         if self.battle.is_none() {
             return;
         }
-        let ending = ending.map(crate::announcer::battle::match_event);
-        // The results' line waits for their grade (round SR): this one
-        // after it, as it lands ([`PlaySession::say_results_line`]).
-        if let Some(held) = self.held_line.as_mut() {
-            held.stage = Some(ending);
+        let Some(audio) = self.audio.0.as_mut() else {
             return;
-        }
-        let now = self.audio.now().context_time;
-        let said = self.announcer.stage_results(&mut *self.audio, now, ending);
-        self.tell_stage_results(ending, said);
-    }
-
-    /// The stage's results' moments told (`ending`, the match's, and the
-    /// stage's own end), each said by its own chain or not.
-    fn tell_stage_results(
-        &mut self,
-        ending: Option<ddi_library::announcer::Battle>,
-        said: Option<ddi_library::announcer::Line>,
-    ) {
-        for event in ending.into_iter().chain(self.stage_end.take()) {
-            // Said by its own chain, or not (the match's took its place).
-            let line = ddi_library::announcer::Line::Battle(event);
-            self.told.push(Told {
-                event,
-                said: said.filter(|l| line.chain().contains(l)),
-                at: self.last_host,
-            });
-        }
+        };
+        let now = audio.now().context_time;
+        self.announcer.stage_standing(audio, now, cue, standing);
     }
 
     /// The battle's moments told so far (`__DDI_DEBUG.battle`, tests).
@@ -2627,12 +2608,18 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // Past the last note, held open to the end moment: nothing
             // more of the dance is said.
             outro: self.song_end.is_some() && past_last && !ended,
-            // Worked out once, as the end comes.
-            full_combo: if ended && !self.announcer.ended() {
-                self.player.results_brief().full_combo
+            // Worked out once, as the end comes: the full combo and
+            // DDI's lamp, as the results have them.
+            ..if ended && !self.announcer.ended() {
+                let r = self.player.results_brief();
+                Moment {
+                    full_combo: r.full_combo,
+                    lamp: r.ddi.map(|d| d.lamp),
+                    ..Moment::default()
+                }
             } else {
-                ddi_engine::rules::FullCombo::None
-            },
+                Moment::default()
+            }
         }
     }
 
@@ -2679,11 +2666,6 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             &self.player.ruleset().grades,
             landed,
         );
-        // A stage's battle line after it (round SR).
-        if let Some(ending) = held.stage {
-            let said = held.say_stage(&mut self.announcer, audio, now);
-            self.tell_stage_results(ending, said);
-        }
     }
 
     /// [`PlaySession::into_sound`], with the results' line where it still
@@ -2695,7 +2677,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 &mut self.announcer,
                 Announcer::new(false, 0.0, None, self.timing, None),
             ),
-            held,
+            held: Some(held),
         });
         (self.into_sound(), line)
     }
@@ -3167,16 +3149,7 @@ fn announcer_for<B>(
     };
     // A stage's voice: opened by the battle, its routine left out.
     let announcer = match battle {
-        Some(b) => announcer
-            .in_stage(b.setup().opening(), BATTLE_VOICE_V3)
-            .results_say(
-                // (`Battle::end_event`: a stage ranked on this
-                // device, for one who competes in it.)
-                !b.setup().remote() && b.competes(),
-                // (An open-ended match's `of` is 0 until its last song:
-                // never its last before, round AC.)
-                b.setup().is_last(),
-            ),
+        Some(b) => announcer.in_stage(b.setup().opening(), BATTLE_VOICE_V3),
         None => announcer,
     };
     // A staged play has danced already where a note came before its

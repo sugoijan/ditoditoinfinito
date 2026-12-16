@@ -460,7 +460,6 @@ fn play_voiced_waiting(
     let o = s.take_stage_outcome().expect("its outcome");
     room.report_stage(o.stage, o.ranking, o.confirmed_early)
         .unwrap();
-    s.stage_reported(room.match_end());
     let said = s
         .announcer_trace()
         .spoken()
@@ -480,13 +479,14 @@ fn said_by(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<String> {
 }
 
 /// Round SR: a played stage's results reveal the grade, and the stage's
-/// battle line waits for it with the results' own (as a solo play's
-/// line does, `SessionConfig::results_line_waits`): nothing of the
-/// stage's end said once the room confirmed it, then said as the grade
-/// lands, once, and told as said; the same where the play's sound outlives
-/// the session (desktop's [`ResultsLine`]).
+/// line waits for it with the results' own (as a solo play's line does,
+/// `SessionConfig::results_line_waits`): since step 2 (plan
+/// `announcer-revamp`, section 2.21) the grade's own line under DDI,
+/// said as the grade lands, once; the same where the play's sound
+/// outlives the session (desktop's [`ResultsLine`]). Nothing of the
+/// stage's outcome is told: its places are the standings'.
 #[test]
-fn a_stages_battle_line_waits_for_its_grade() {
+fn a_stages_grade_line_waits_for_its_grade() {
     let song = bundled("beatucada");
     let settings = Settings::default();
     let mut room = room(2, 3, 2);
@@ -501,14 +501,19 @@ fn a_stages_battle_line_waits_for_its_grade() {
         Some(voice_of(FULL)),
         true,
     );
-    assert_eq!(said.last().map(String::as_str), Some("gameplay full combo"), "{said:?}");
-    let end = s.stage_end.expect("the stage's end, to say");
-    assert!(!told(&s).contains(&end), "not told before it is said");
+    assert!(
+        !said.iter().any(|l| l.starts_with("evaluation ")),
+        "{said:?}"
+    );
+    let before = told(&s);
     s.say_results_line();
     let after = said_by(&s);
     assert_eq!(after.len(), said.len() + 1, "{after:?}");
-    assert!(after.last().unwrap().starts_with("battle "), "{after:?}");
-    assert!(s.battle_told().iter().any(|t| t.event == end && t.spoken()));
+    assert!(
+        after.last().unwrap().starts_with("evaluation "),
+        "{after:?}"
+    );
+    assert_eq!(told(&s), before, "no outcome told");
     s.say_results_line();
     assert_eq!(said_by(&s), after, "once");
     // Desktop's way: the line moved with the play's sound.
@@ -522,10 +527,18 @@ fn a_stages_battle_line_waits_for_its_grade() {
         Some(voice_of(FULL)),
         true,
     );
-    assert!(!said.last().unwrap().starts_with("battle "), "{said:?}");
+    assert!(
+        !said.iter().any(|l| l.starts_with("evaluation ")),
+        "{said:?}"
+    );
     let (mut sound, line) = s.into_sound_and_line();
-    let spoken = line.expect("the line waits").say(&mut sound);
-    assert!(spoken.last().is_some_and(|l| l.starts_with("battle ")), "{spoken:?}");
+    let mut line = line.expect("the line waits");
+    let spoken = line.say(&mut sound);
+    assert!(
+        spoken.last().is_some_and(|l| l.starts_with("evaluation ")),
+        "{spoken:?}"
+    );
+    assert!(line.say(&mut sound).is_empty(), "once");
 }
 
 /// What the stage told, by event.
@@ -625,25 +638,21 @@ fn an_open_match_s_last_song_opens_with_the_final_stage_line() {
 
 /// A two-stage match with a pack of every line: each stage opens with the
 /// battle's line in ready's place and here we go before the first note;
-/// a play's routine lines (the comments, the grades) are never
-/// said in a stage, though the pack has them; its combo lines are
+/// a play's routine lines (the comments, the cheer) are never said in a
+/// stage, though the pack has them; its combo lines are
 /// (`battle-voice-v1`), the combo passing one of their counts in a quiet
-/// moment, and of the lines of the play's end the autoplay's full combo
-/// as its last note is judged, once, before the stage's end, and never
-/// failed; cleared is not said, the pack having the line of the stage's
-/// outcome that its results say (`battle-voice-v3`); each stage's end is
-/// said once on its results, after the room confirmed it, the match's in
-/// the last one's place; nothing shows beside the field, everything
-/// having been said. A pack without the outcomes' lines says cleared
-/// after the full combo's line, as `battle-voice-v2` did, and nothing on
-/// the results.
+/// moment, and of the lines of the play's end what a single play says
+/// under DDI (step 2: the autoplay's Absolute Dito, cleared), once, and
+/// never failed; the results say the grade's line, once, and nothing of
+/// the stage's outcome (its places are the standings'); nothing shows
+/// beside the field, everything having been said. A pack without the
+/// battle's lines says the same end.
 #[test]
 fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
     let song = bundled("beatucada");
     let settings = Settings::default();
     let mut room = room(2, 3, 2);
     let mut now = 0;
-    let mut heard = Vec::new();
     for stage in 1..=2 {
         let order = begin(&song, &mut room, &mut now);
         let (s, said) = play_voiced(
@@ -653,10 +662,6 @@ fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
             &order,
             true,
             Some(voice_of(FULL)),
-        );
-        assert!(
-            said.last().is_some_and(|l| l.starts_with("battle ")),
-            "the outcome's line: {said:?}"
         );
         // A counted match's last stage: `battle final stage`.
         let opening = if stage == 1 {
@@ -669,23 +674,24 @@ fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
             [opening, "gameplay here we go normal"],
             "{said:?}"
         );
-        for routine in ["comment", "failed", "evaluation"] {
+        for routine in ["comment", "failed", "cheer", "record"] {
             assert!(
                 !said.iter().any(|l| l.contains(routine)),
                 "{routine}: {said:?}"
             );
         }
-        // The play's end, below the battle's lines: the full combo's
-        // line, once, then the stage's end on its results, with no
-        // cleared between them.
+        // The play's end, then the grade's line on the results.
         let n = said.len();
-        assert_eq!(said[n - 2], "gameplay full combo", "{said:?}");
         assert_eq!(
-            said.iter().filter(|l| *l == "gameplay full combo").count(),
-            1,
+            said[n - 2..],
+            ["gameplay cleared", "evaluation aaaa"],
             "{said:?}"
         );
-        assert!(!said.iter().any(|l| l == "gameplay cleared"), "{said:?}");
+        assert_eq!(
+            said.iter().filter(|l| l.starts_with("evaluation ")).count(),
+            1
+        );
+        assert!(!said.iter().any(|l| l.contains("full combo")), "{said:?}");
         assert_eq!(
             said.iter().filter(|l| *l == "gameplay 20 combo").count(),
             1,
@@ -697,50 +703,28 @@ fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
         );
         let t = told(&s);
         assert_eq!(t[0], s.battle().unwrap().setup().opening());
-        // Each moment once.
+        // Each moment once, and no outcome told by the results.
         for e in &t {
             assert_eq!(t.iter().filter(|x| *x == e).count(), 1, "{t:?}");
+            assert!(
+                !matches!(
+                    e,
+                    Battle::StageWon
+                        | Battle::StageDrawn
+                        | Battle::StageNotWon
+                        | Battle::SongFinished
+                        | Battle::MatchWon
+                        | Battle::MatchDrawn
+                        | Battle::MatchNotWon
+                ),
+                "{t:?}"
+            );
         }
         assert!(s.battle_told().iter().all(|t| !t.shown(&BATTLE_VOICE)));
-        heard.push((t, said));
     }
-    // The stages' ends: the first's said as its own, the last's in the
-    // match's place.
-    let (first, first_said) = &heard[0];
-    let end = *first.last().unwrap();
-    assert!(
-        matches!(
-            end,
-            Battle::StageWon | Battle::StageDrawn | Battle::StageNotWon | Battle::SongFinished
-        ),
-        "{first:?}"
-    );
-    assert_eq!(
-        first_said.last().unwrap(),
-        &ddi_library::announcer::Line::Battle(end).folder()
-    );
-    let (last, last_said) = &heard[1];
-    let ending = match room.match_end().unwrap() {
-        ddi_ui::state::room::MatchEnd::Won => Battle::MatchWon,
-        ddi_ui::state::room::MatchEnd::Drawn => Battle::MatchDrawn,
-        ddi_ui::state::room::MatchEnd::NotWon => Battle::MatchNotWon,
-    };
-    assert!(last.contains(&ending), "{last:?}");
-    assert_eq!(
-        last_said.last().unwrap(),
-        &ddi_library::announcer::Line::Battle(ending).folder()
-    );
-    assert_eq!(
-        last_said
-            .iter()
-            .filter(|l| l.starts_with("battle match"))
-            .count(),
-        1,
-        "one outcome, never two stacked: {last_said:?}"
-    );
 
-    // A pack with no line for any outcome: the play's own end is what
-    // is heard, the full combo's line and cleared after it, once each.
+    // A pack with no battle line: the play's own end is what is heard,
+    // and the grade's line.
     let plain: Vec<&str> = FULL
         .iter()
         .copied()
@@ -761,7 +745,7 @@ fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
         let n = said.len();
         assert_eq!(
             said[n - 2..],
-            ["gameplay full combo", "gameplay cleared"],
+            ["gameplay cleared", "evaluation aaaa"],
             "{said:?}"
         );
         assert!(!said.iter().any(|l| l.contains("failed")), "{said:?}");
@@ -771,8 +755,10 @@ fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
 use crate::announcer::battle::BATTLE_VOICE_V3 as BATTLE_VOICE;
 
 /// The player out of life against one CPU: out is said as it happens
-/// (where the pack has it), before the results; the stage decided for the
-/// CPU says nothing more on the results (out was the player's line). With
+/// (where the pack has it), before the results; the results say the
+/// grade's line (a fail's `evaluation e`, which this pack lacks) and
+/// nothing of the stage's outcome (since step 2 its places are the
+/// standings'). With
 /// a pack of the play's lines alone, `gameplay failed` speaks in its
 /// place and the moment shows beside the field; with the announcer off,
 /// every moment of the play shows, for the policy's seconds.
@@ -800,22 +786,17 @@ fn out_of_life_is_said_or_shown_and_nothing_follows_it() {
         let t: Vec<_> = s.battle_told().to_vec();
         let events: Vec<Battle> = t.iter().map(|t| t.event).collect();
         // A one-stage match: the match's opening, the life entering
-        // danger, out, the match not won.
+        // danger, out.
         assert_eq!(
             events,
-            [
-                Battle::MatchBegin,
-                Battle::LifeCritical,
-                Battle::Eliminated,
-                Battle::MatchNotWon
-            ],
+            [Battle::MatchBegin, Battle::LifeCritical, Battle::Eliminated],
             "{pack:?}"
         );
         let out = t[2];
         match pack {
             Some(p) if p.contains(&"battle eliminated") => {
                 assert!(out.spoken() && !out.shown(&BATTLE_VOICE));
-                assert_eq!(said.last().unwrap(), "battle match not won");
+                assert_eq!(said.last().unwrap(), "battle eliminated");
             }
             Some(_) => {
                 assert_eq!(out.said, Some(ddi_library::announcer::Line::Failed));
@@ -840,9 +821,10 @@ fn out_of_life_is_said_or_shown_and_nothing_follows_it() {
 
 /// Players left: with one life each, the CPUs slip out one by one under
 /// the autoplayed player; the count reaching two is told once (three is
-/// no milestone, one decides the stage), then the stage won as it is
-/// decided, and the winner's finished song on the results. A milestone
-/// the pack lacks shows beside the field.
+/// no milestone, one decides the stage), then the last one standing as
+/// it is decided (since step 2, in stage won's place, which this pack
+/// says for it), then the lamp's line at the play's end. A milestone the
+/// pack lacks shows beside the field.
 #[test]
 fn the_players_left_and_an_early_win_are_told_as_they_happen() {
     let song = bundled("beatucada");
@@ -897,16 +879,16 @@ fn the_players_left_and_an_early_win_are_told_as_they_happen() {
         [
             Battle::MatchBegin,
             Battle::Survivors(2),
-            Battle::StageWon,
-            Battle::MatchWon,
-            Battle::SongFinished
+            Battle::LastOneStanding
         ]
     );
     let t = s.battle_told();
     assert!(t[1].shown(&BATTLE_VOICE), "no line: shown");
-    assert!(t[2].spoken() && !t[2].shown(&BATTLE_VOICE));
-    // One stage: the match's line in the finished song's place.
-    assert!(t[3].spoken() && t[4].said.is_none());
+    assert_eq!(
+        t[2].said,
+        Some(ddi_library::announcer::Line::Battle(Battle::StageWon))
+    );
+    assert!(!t[2].shown(&BATTLE_VOICE));
     assert_eq!(
         said,
         [
@@ -918,10 +900,11 @@ fn the_players_left_and_an_early_win_are_told_as_they_happen() {
             // the win as it is decided.
             "gameplay 20 combo",
             "battle stage won",
-            // The play's end: the full combo's line; no cleared after
-            // the win was said.
-            "gameplay full combo",
-            "battle match won"
+            // The play's end: the lamp's line (a full combo, the shocks
+            // taken keeping it from Absolute Dito; this pack's fallback
+            // for it). A battery's grade is not DDI's letters: no
+            // grade's line on the results.
+            "gameplay full combo"
         ]
     );
 }
@@ -929,8 +912,7 @@ fn the_players_left_and_an_early_win_are_told_as_they_happen() {
 /// An online room's stage (M5d): no CPUs here, another person playing on
 /// their own device. Nothing is decided on this device (an autoplayed
 /// player alone in the play is no winner, and keeps its fail), the
-/// outcome carries the local player's own run for the room, and no stage
-/// end is told before the room ranks everyone's.
+/// outcome carries the local player's own run for the room.
 #[test]
 fn an_online_stage_is_never_decided_here_and_reports_the_players_own_run() {
     let song = bundled("beatucada");
@@ -948,19 +930,7 @@ fn an_online_stage_is_never_decided_here_and_reports_the_players_own_run() {
     };
     assert!(life > 0.5 && score > 0, "{life} {score}");
     assert_eq!(ids(&outcome), vec![vec![(order.me.0, Finish::Survived)]]);
-    let setup = order.setup.clone();
-    assert!(setup.remote());
-    let battle = crate::battle::Battle::new(
-        setup,
-        &song,
-        CHART,
-        &rules_of(&settings, &order, &song),
-        0.0,
-        0.0,
-        &[],
-    )
-    .unwrap();
-    assert_eq!(battle.end_event(&outcome, false), None);
+    assert!(order.setup.remote());
     drop(s);
 }
 

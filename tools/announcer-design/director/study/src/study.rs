@@ -226,7 +226,7 @@ pub enum Happening {
 
 /// What a DDI play came to, for the results' lines to be raised from
 /// (round AV6). The grade is the opening's own.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Facts {
     /// The play's lamp (`ddi::Lamp`): failed, clear, break_flag,
     /// full_combo, great_flag, glorious_full_combo, glorious_flag,

@@ -354,22 +354,24 @@ fn golden() -> String {
         );
     }
 
-    // Section 1.3.3, the play's end in a stage and the stage's results:
-    // the full combo's line at once; cleared NOT said, the voice holding
-    // every line the stage's results will say of its outcome
-    // (`battle-voice-v3`); the room confirms the stage half a second
-    // later: `battle stage won`, which waits for the full combo's line to
-    // end (an outcome behind an outcome).
+    // Section 1.3.3, the play's end in a stage and the stage's results
+    // (step 2, plan section 2.21): under DDI the lamp's line alone at
+    // once (`battle-voice-v3`'s look ahead gone); the stage's points come
+    // in half a second later on its results: `battle stage first`, which
+    // waits for the lamp's line to end (an outcome behind an outcome);
+    // the rows slide: `battle standings up` after it.
     {
         let mut audio = Fake::default();
         let mut a = stage(&[
-            (Line::FullCombo, 2.0, 0.5),
+            (
+                Line::Lamp(ddi_library::announcer::Lamp::FullCombo),
+                2.0,
+                0.5,
+            ),
             (Line::Cleared, 1.0, 0.0),
-            (Line::Battle(Battle::StageWon), 1.5, 0.3),
-            (Line::Battle(Battle::StageDrawn), 1.5, 0.3),
-            (Line::Battle(Battle::StageNotWon), 1.5, 0.3),
-        ])
-        .results_say(true, false);
+            (Line::Battle(Battle::StageFirst), 1.5, 0.3),
+            (Line::Battle(Battle::StandingsUp), 1.5, 0.3),
+        ]);
         stage_play(
             &mut a,
             &mut audio,
@@ -379,17 +381,27 @@ fn golden() -> String {
                 if t >= 19.9 {
                     m.ended = true;
                     m.full_combo = FullCombo::FC;
+                    m.lamp = Some(ddi_engine::rules::ddi::Lamp::FullCombo);
                 }
             },
             |_, _, _| {},
         );
-        a.stage_end(Some(Battle::StageWon));
-        a.stage_results(&mut audio, TIMING.at(20.4), None);
+        let standing = ddi_ui::screens::results::Standing {
+            place: 1,
+            shared: false,
+            before: Some(3),
+            after: 2,
+            after_shared: false,
+            final_stage: false,
+        };
+        use ddi_ui::screens::results::StandingCue;
+        a.stage_standing(&mut audio, TIMING.at(20.4), StandingCue::Points, &standing);
+        a.stage_standing(&mut audio, TIMING.at(21.45), StandingCue::Rows, &standing);
         written(
             &mut out,
-            "1.3.3 a stage's end and its results' outcome",
+            "1.3.3 a stage's end and its results' places",
             &a,
-            &[120.0, 121.6, 122.2],
+            &[120.0, 121.6, 122.2, 124.0],
         );
     }
     out

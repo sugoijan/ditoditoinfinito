@@ -554,6 +554,22 @@ impl GameLoop {
         }
     }
 
+    /// A battle stage's standings came to the announcer's lines on its
+    /// results (`ResultsActions::standing`).
+    pub(crate) fn say_standing(
+        &mut self,
+        cue: ddi_ui::screens::results::StandingCue,
+        standing: &ddi_ui::screens::results::Standing,
+    ) {
+        if let Some(s) = self.session.as_mut() {
+            s.stage_standing(cue, standing);
+            if let Some(d) = crate::web::debug_object() {
+                let report = crate::web::json(&announcer_debug(s.announcer_trace()));
+                let _ = js_sys::Reflect::set(&d, &"announcer".into(), &report);
+            }
+        }
+    }
+
     /// The play taken back (a restart's sound and music).
     pub(crate) fn take_session(&mut self) -> Option<PlaySession> {
         self.session.take()
@@ -607,9 +623,8 @@ impl GameLoop {
         // A stage's outcome, to the room as the play ends (before its
         // results ask the room how it went).
         if let Some(o) = session.take_stage_outcome() {
-            let ending = crate::room::report(o);
-            // The results' battle line, now the room has confirmed it.
-            session.stage_reported(ending);
+            // (Its lines are the results' standings', as they show them.)
+            let _ = crate::room::report(o);
         }
         event
     }
