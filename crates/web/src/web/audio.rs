@@ -76,10 +76,74 @@ fn plausible_latency(seconds: f64) -> f64 {
 struct Voice {
     source: AudioBufferSourceNode,
     gain: GainNode,
-    /// On the voice's bus ([`AudioBackend::play_voice`]).
+    /// Its own gain after `gain`, ramped by nothing but its end (a cut,
+    /// [`AudioBackend::stop`], or a stop of everything,
+    /// [`WebAudio::stop_all`]), and whether it was ramped.
+    cut: GainNode,
+    ended: Cell<bool>,
+    /// `gain`'s last ramp, as scheduled: from (seconds, value) to
+    /// (seconds, value). Its value now is worked out from it, never read
+    /// back ([`Voice::gain_at`]).
+    ramp: Cell<(f64, f32, f64, f32)>,
     bus: bool,
     /// `onended` handler; dropped with the voice so nothing leaks per sound.
     _on_ended: Closure<dyn FnMut()>,
+}
+
+/// How far ahead of the context's `currentTime` a volume ramp or a cut
+/// begins: Firefox's `currentTime` now and then trails what it has
+/// already rendered by two blocks (5.3 ms at 48 kHz), and a ramp begun in
+/// the past starts partway down, a step (round S2a, measured in Chrome,
+/// Firefox and WebKit).
+const RAMP_LEAD: f64 = 0.01;
+
+/// How long a sound stopped with everything takes to fade out (as
+/// desktop's mixer does): stopped at once, a sound clicks.
+const SILENCE_FADE: f64 = 0.005;
+
+/// How long a dropped context stays open: its sounds' fades heard out.
+const CLOSE_AFTER_MS: u32 = 40;
+
+impl Voice {
+    /// `gain`'s value at context time `t` along its last ramp.
+    fn gain_at(&self, t: f64) -> f32 {
+        let (a, va, b, vb) = self.ramp.get();
+        if t >= b || b <= a {
+            vb
+        } else if t <= a {
+            va
+        } else {
+            va + (vb - va) * ((t - a) / (b - a)) as f32
+        }
+    }
+
+    /// `gain` ramped from its value at `at` to `volume` by `end`: what is
+    /// scheduled after `at` cancelled, the ramp under way kept up to `at`
+    /// (a ramp to its own value there), never a value read back, which
+    /// Chrome and Firefox hold from the ramp's start until `at` once its
+    /// end is cancelled, a step.
+    fn ramp_gain(&self, at: f64, volume: f32, end: f64) {
+        let gain = self.gain.gain();
+        let from = self.gain_at(at);
+        let _ = gain.cancel_scheduled_values(at);
+        let _ = gain.linear_ramp_to_value_at_time(from, at);
+        let _ = gain.linear_ramp_to_value_at_time(volume, end);
+        self.ramp.set((at, from, end, volume));
+    }
+
+    /// Faded out from `at` to silence at `end`, and stopped there, once:
+    /// `false` if it was already.
+    fn end(&self, at: f64, end: f64) -> bool {
+        if self.ended.replace(true) {
+            return false;
+        }
+        let gain = self.cut.gain();
+        let _ = gain.set_value_at_time(1.0, at);
+        let _ = gain.linear_ramp_to_value_at_time(0.0, end);
+        let scheduled: &AudioScheduledSourceNode = self.source.as_ref();
+        let _ = scheduled.stop_with_when(end);
+        true
+    }
 }
 
 #[derive(Default)]
@@ -278,7 +342,19 @@ impl WebAudio {
             .collect();
         drop(voices);
         for voice in gone {
-            Self::silence(&voice);
+            self.silence(&voice);
+        }
+    }
+
+    /// Fades out every sound on the voice's bus over `seconds`, as the
+    /// announcer's cut does ([`AudioBackend::stop`]).
+    pub(crate) fn fade_voices(&mut self, seconds: f64) {
+        let voices: Vec<SoundId> = (self.voices.borrow().live.iter())
+            .filter(|(_, v)| v.bus)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in voices {
+            AudioBackend::stop(self, id, seconds);
         }
     }
 
@@ -289,16 +365,17 @@ impl WebAudio {
         voices.finished.clear();
         drop(voices);
         for voice in live {
-            Self::silence(&voice);
+            self.silence(&voice);
         }
     }
 
-    fn silence(voice: &Voice) {
+    /// `voice` forgotten, faded out over [`SILENCE_FADE`] (a cut under way
+    /// ends as it was asked to).
+    fn silence(&self, voice: &Voice) {
         let scheduled: &AudioScheduledSourceNode = voice.source.as_ref();
         scheduled.set_onended(None);
-        let _ = scheduled.stop();
-        let _ = voice.source.disconnect();
-        let _ = voice.gain.disconnect();
+        let at = self.ctx.current_time() + RAMP_LEAD;
+        voice.end(at, at + SILENCE_FADE);
     }
 
     /// `AudioContext.outputLatency` in seconds, or 0 when unsupported or
@@ -937,28 +1014,22 @@ impl AudioBackend for WebAudio {
 
     fn set_volume(&mut self, id: SoundId, volume: f32, seconds: f64) {
         if let Some(voice) = self.voices.borrow().live.get(&id) {
-            let gain = voice.gain.gain();
-            let now = self.ctx.current_time();
-            let _ = gain.cancel_scheduled_values(now);
-            let _ = gain.set_value_at_time(gain.value(), now);
-            let _ = gain.linear_ramp_to_value_at_time(volume, now + seconds.max(0.005));
+            let at = self.ctx.current_time() + RAMP_LEAD;
+            voice.ramp_gain(at, volume, at + seconds.max(0.005));
         }
     }
 
-    /// The announcer's cut: the sound's gain ramped to silence over
-    /// `seconds` from now, its source stopped at the ramp's end (its
+    /// The announcer's cut: a voice's own cut gain ramped from 1 to
+    /// silence over `seconds` from [`RAMP_LEAD`] ahead, whatever its
+    /// volume does meanwhile, its source stopped at the ramp's end (its
     /// `onended` then frees it); one scheduled to start later never
-    /// sounds.
+    /// sounds. Once only: a second cut of the same voice changes nothing.
+    /// A sound off the voice's bus has no cut gain: its own gain is
+    /// ramped.
     fn stop(&mut self, id: SoundId, seconds: f64) {
         if let Some(voice) = self.voices.borrow().live.get(&id) {
-            let gain = voice.gain.gain();
-            let now = self.ctx.current_time();
-            let end = now + seconds.max(0.005);
-            let _ = gain.cancel_scheduled_values(now);
-            let _ = gain.set_value_at_time(gain.value(), now);
-            let _ = gain.linear_ramp_to_value_at_time(0.0, end);
-            let scheduled: &AudioScheduledSourceNode = voice.source.as_ref();
-            let _ = scheduled.stop_with_when(end);
+            let at = self.ctx.current_time() + RAMP_LEAD;
+            voice.end(at, at + seconds.max(0.005));
         }
     }
 
@@ -1070,8 +1141,18 @@ impl WebAudio {
             .connect_with_audio_node(&gain)
             .map_err(|e| js_err("connect source", e))?;
         let out = if bus { &self.bus } else { &self.master };
-        gain.connect_with_audio_node(out)
+        // A sound's end fades a gain of its own, never automated before:
+        // cancelling a ramp under way on `gain` (a volume's, a preview's
+        // envelope) and holding its value reads back a step in Chrome and
+        // Firefox (round S2a).
+        let cut = self
+            .ctx
+            .create_gain()
+            .map_err(|e| js_err("createGain", e))?;
+        gain.connect_with_audio_node(&cut)
             .map_err(|e| js_err("connect gain", e))?;
+        cut.connect_with_audio_node(out)
+            .map_err(|e| js_err("connect cut", e))?;
         // An MP3's lead: its audio heard that much later than its
         // samples (or earlier).
         let offset = offset.max(0.0) - lead(buffer);
@@ -1091,6 +1172,7 @@ impl WebAudio {
             if let Some(voice) = voices.live.remove(&id) {
                 let _ = voice.source.disconnect();
                 let _ = voice.gain.disconnect();
+                let _ = voice.cut.disconnect();
                 voices.finished.push(voice);
             }
         });
@@ -1101,6 +1183,9 @@ impl WebAudio {
             Voice {
                 source,
                 gain,
+                cut,
+                ended: Cell::new(false),
+                ramp: Cell::new((0.0, volume, 0.0, volume)),
                 bus,
                 _on_ended: on_ended,
             },
@@ -1141,7 +1226,12 @@ impl Drop for WebAudio {
     fn drop(&mut self) {
         self.stop_all();
         // Browsers cap the number of live AudioContexts (Chrome: 6); release
-        // the hardware instead of waiting for GC.
-        let _ = self.ctx.close();
+        // the hardware instead of waiting for GC, once the sounds' fades
+        // are heard out (closed at once, it clicks).
+        let ctx = self.ctx.clone();
+        gloo::timers::callback::Timeout::new(CLOSE_AFTER_MS, move || {
+            let _ = ctx.close();
+        })
+        .forget();
     }
 }

@@ -545,6 +545,12 @@ impl GameLoop {
     pub(crate) fn say_results_line(&mut self, how: ddi_session::announcer::Landed) {
         if let Some(s) = self.session.as_mut() {
             s.say_results_line_landed(how);
+            // Said as the grade lands, the play's frames over: the
+            // announcer's debug state written again with it.
+            if let Some(d) = crate::web::debug_object() {
+                let report = crate::web::json(&announcer_debug(s.announcer_trace()));
+                let _ = js_sys::Reflect::set(&d, &"announcer".into(), &report);
+            }
         }
     }
 

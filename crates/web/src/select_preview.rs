@@ -290,8 +290,10 @@ pub(crate) fn hand_over(in_gesture: bool) -> Option<WebAudio> {
         None if in_gesture => WebAudio::new().ok(),
         None => None,
     }?;
-    // The intro still speaking stops (the chosen song's comment comes).
-    audio.stop_all();
+    // The intro still speaking fades out as a cut does (the chosen
+    // song's comment comes; round S2a): stopped at once, it clicked.
+    audio.stop_music();
+    audio.fade_voices(ddi_session::announcer::CUT_FADE);
     audio.resume_now();
     // A play's master is at full volume (its sounds have their own).
     audio.set_master_volume(1.0);

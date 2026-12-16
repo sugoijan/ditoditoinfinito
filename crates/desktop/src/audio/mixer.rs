@@ -141,7 +141,8 @@ pub enum Event {
     /// `setValueAtTime`.
     Set { at: u64, value: f32 },
     /// The value it has at `at`, kept as a ramp's start (what
-    /// `setValueAtTime(param.value, t)` does on the web).
+    /// `setValueAtTime(param.value, t)` does on the web); applied after
+    /// `at`, the value and the frame then.
     Hold { at: u64 },
     /// `linearRampToValueAtTime`: from where the previous event left it
     /// (or from the frame the ramp was scheduled, if none is pending) to
@@ -247,8 +248,12 @@ impl Param {
                     self.from = (at, value);
                     self.events.remove(0);
                 }
+                // Applied after its frame (asked at the clock's now, a
+                // block already rendered): held from the frame it is
+                // applied, so a ramp after it starts from the value it
+                // has, with no step.
                 Event::Hold { at } if frame >= at => {
-                    self.from = (at, self.value);
+                    self.from = (frame, self.value);
                     self.events.remove(0);
                 }
                 Event::Ramp { end, value } => {
@@ -706,6 +711,53 @@ mod tests {
         );
         let (out, _) = run(&mut m, 200, 64);
         assert!(largest_step(&out) >= 0.5 - 1e-6);
+    }
+
+    /// A cut as the main thread asks for it: its frame (the clock's now)
+    /// already rendered, the commands applied at the next block, while a
+    /// volume ramp is under way. It fades from the gain there, with no
+    /// step: the hold starts the fade where it is applied, not back at its
+    /// frame (before, the frames between were skipped: a step of a fifth
+    /// of the level here, of up to a block over the fade on a device).
+    #[test]
+    fn a_cut_applied_after_its_frame_fades_from_the_gain_there() {
+        let fade = (0.06 * f64::from(RATE)) as u64;
+        let mut m = Mixer::new(RATE, 1.0);
+        play(&mut m, 1, dc(4_000, 0.5), 0, 0.0, 1.0);
+        m.apply(
+            Command::Gain {
+                id: 1,
+                event: Event::Ramp {
+                    end: 3_000,
+                    value: 0.2,
+                },
+            },
+            0,
+            &mut |_| {},
+        );
+        let (from, block) = (1_010u64, 16usize);
+        let mut out = Vec::new();
+        let mut ended = Vec::new();
+        let mut buf = vec![0.0; block * 2];
+        for b in 0..250 {
+            let first = (b * block) as u64;
+            // The block holding `from` was rendered before they came.
+            if first > from && first <= from + block as u64 {
+                for c in stop_commands(1, from, from + fade) {
+                    m.apply(c, first, &mut |v| ended.push(v.id));
+                }
+            }
+            m.render(&mut buf, first, &mut |v| ended.push(v.id));
+            out.extend(buf.as_chunks::<2>().0.iter().map(|p| p[0]));
+        }
+        // Applied at the block after `from`'s, from the gain there.
+        let at = (from as usize / block + 1) * block;
+        let level = out[at - 1];
+        let step = largest_step(&out);
+        let fair = level / ((from + fade) as usize - at) as f32;
+        assert!(step < fair * 1.5, "a step of {step} where {fair} is fair");
+        assert!(out[(from + fade) as usize..].iter().all(|&s| s == 0.0));
+        assert_eq!(ended, [1]);
     }
 
     /// A cut asked before its sound has begun: never heard, freed.
