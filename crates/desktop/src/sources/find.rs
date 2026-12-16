@@ -45,7 +45,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
 use ddi_source_host::host::{Event, Failure, HostFailure, Request, Stop};
-use ddi_source_host::protocol::{FailCode, ItemMeta, OpId, Step as HostStep};
+use ddi_source_host::protocol::{FailCode, Input, InputKind, ItemMeta, OpId, Step as HostStep};
 use ddi_source_host::store::{FetchedSong, ItemKey};
 use ddi_ui::Cx;
 use ddi_ui::screens::Env;
@@ -187,6 +187,14 @@ struct Describing {
     purpose: Purpose,
 }
 
+/// A work's address opened by the chosen source (`input.url`), its scope
+/// then fetched and imported.
+struct Opening {
+    op: OpId,
+    source: String,
+    address: String,
+}
+
 /// An import this page started: it runs and ends with the sources
 /// (`crate::songs::Songs::poll_source_imports`), the page told how.
 struct Importing {
@@ -255,6 +263,9 @@ pub struct Finder {
     /// Items their sources said they no longer have, by source and item
     /// (this run).
     gone: HashSet<(String, String)>,
+    /// The address field's text (a source that takes a work's address).
+    address: String,
+    opening: Option<Opening>,
 }
 
 impl Finder {
@@ -320,6 +331,8 @@ impl Finder {
             }),
             describing: None,
             gone: HashSet::new(),
+            address: String::new(),
+            opening: None,
         };
         f.library_changed();
         // This computer with folders, or a plugin: everything listed at
@@ -332,6 +345,73 @@ impl Finder {
 
     fn changed(&mut self) {
         self.version += 1;
+    }
+
+    /// Whether source `id` is reached by a work's address alone, and
+    /// whether it searches ([`super::Sources::asked_by`]).
+    fn asked_by(&self, id: &str) -> (bool, bool) {
+        self.songs
+            .sources
+            .borrow()
+            .as_ref()
+            .map_or((false, true), |s| s.asked_by(id))
+    }
+
+    /// The address typed, opened by the chosen source: its scope then
+    /// fetched and imported.
+    fn open_address(&mut self) {
+        if self.busy() {
+            return;
+        }
+        let Some(source) = self.chosen_id() else {
+            return;
+        };
+        let address = self.address.trim().to_string();
+        if !self.asked_by(&source).0 || address.is_empty() {
+            return;
+        }
+        self.clear_said();
+        let op = self.request(
+            &source,
+            Request::Open(Input {
+                kind: InputKind::Url,
+                value: address.clone(),
+            }),
+        );
+        self.opening = op.map(|op| Opening {
+            op,
+            source,
+            address,
+        });
+        self.changed();
+    }
+
+    /// The scope a work's address opened, fetched as an item for Import
+    /// (its source neither searches nor browses: `AppMessage::Open`).
+    fn opened(&mut self, o: Opening, scope: String, title: Option<String>) {
+        let item = ItemMeta {
+            id: scope.clone(),
+            title: title.unwrap_or_else(|| o.address.clone()),
+            ..ItemMeta::default()
+        };
+        // The source's own level (no results it is of).
+        let reach = self.source_reach(&o.source).narrowed(item.reach);
+        if let Some(p) = Self::refused_for(reach, Purpose::Import) {
+            self.problem = Some(p);
+            return;
+        }
+        let op = self.request(
+            &o.source,
+            Request::Fetch {
+                item: scope,
+                revision: None,
+                size: None,
+                reach: None,
+            },
+        );
+        if let Some(op) = op {
+            self.fetching = Some(Fetching::new(op, o.source, item, Purpose::Import, None));
+        }
     }
 
     /// The sources offered now: `(id, its plugin's name)`.
@@ -661,6 +741,9 @@ impl Finder {
         if let Some(d) = self.describing.take() {
             self.cancel(d.op);
         }
+        if let Some(o) = self.opening.take() {
+            self.cancel(o.op);
+        }
     }
 
     /// What the page said of the last thing done gone: its problem, the
@@ -692,6 +775,12 @@ impl Finder {
         let Some(source) = self.chosen_id() else {
             return;
         };
+        // A source reached by a work's address alone is never searched.
+        if !self.asked_by(&source).1 {
+            self.searched = false;
+            self.changed();
+            return;
+        }
         self.results.clear();
         self.results_from = Some(source.clone());
         self.cursor = None;
@@ -767,7 +856,10 @@ impl Finder {
 
     /// Something runs that a press waits for.
     fn busy(&self) -> bool {
-        self.fetching.is_some() || self.importing.is_some() || self.describing.is_some()
+        self.fetching.is_some()
+            || self.importing.is_some()
+            || self.describing.is_some()
+            || self.opening.is_some()
     }
 
     /// The songs played before from source `source`, at most
@@ -1133,7 +1225,29 @@ impl Finder {
         let search = self.search.as_ref().map(|(op, _)| *op);
         let fetch = self.fetching.as_ref().map(|f| f.op);
         let describe = self.describing.as_ref().map(|d| d.op);
+        let open = self.opening.as_ref().map(|o| o.op);
         match event {
+            Event::Opened { op, scope, title } if Some(op) == open => {
+                if let Some(o) = self.opening.take() {
+                    let language = ddi_l10n::current().tag;
+                    self.opened(o, scope, title.map(|t| t.get(language).to_string()));
+                }
+                self.changed();
+            }
+            Event::Failed {
+                op,
+                failure,
+                diagnostics,
+            } if Some(op) == open => {
+                let Some(o) = self.opening.take() else {
+                    return;
+                };
+                self.problem = self.problem_for(Some(&o.source), &failure);
+                self.details = self
+                    .problem
+                    .and_then(|_| Self::details_of(&failure, diagnostics.as_deref()));
+                self.changed();
+            }
             Event::Item { op, item } if Some(op) == describe => {
                 if let Some(d) = self.describing.take() {
                     self.fetch_again(d, item);
@@ -1253,12 +1367,20 @@ impl Finder {
             // the library once their store is read, whatever the press
             // was for (playing them from the list, adding them to a room:
             // round DN3's).
-            Event::Kept { op, songs, .. } if Some(op) == fetch => {
+            Event::Kept {
+                op,
+                songs,
+                unchanged,
+                ..
+            } if Some(op) == fetch => {
                 let Some(f) = self.fetching.take() else {
                     return;
                 };
                 self.imported.insert((f.source, f.item.id));
-                self.note = Some(Note::Imported { songs: songs.len() });
+                self.note = Some(Note::Imported {
+                    songs: songs.len(),
+                    unchanged: unchanged as usize,
+                });
                 self.changed();
             }
             Event::Fetched { op, key, songs, .. } if Some(op) == fetch => {
@@ -1351,7 +1473,12 @@ impl Finder {
                 .insert((importing.source.clone(), importing.item.clone()));
         }
         match got {
-            Ok(n) => self.note = Some(Note::Imported { songs: n }),
+            Ok(n) => {
+                self.note = Some(Note::Imported {
+                    songs: n,
+                    unchanged: 0,
+                })
+            }
             Err(super::import::ImportError::Refused(reach)) => {
                 self.problem = Self::refused_for(reach, Purpose::Import);
             }
@@ -1496,6 +1623,9 @@ impl FindModel for Finder {
 
     fn view(&self) -> FindView {
         let offered = self.offered();
+        let asked = self
+            .chosen_id()
+            .map_or((false, true), |id| self.asked_by(&id));
         let sources = offered
             .iter()
             .map(|(id, name)| SourceView {
@@ -1525,7 +1655,14 @@ impl FindModel for Finder {
                 room: self.room_offer(r),
             })
             .collect();
-        let busy = if let Some(i) = &self.importing {
+        let busy = if let Some(o) = &self.opening {
+            Some(Busy::Fetching {
+                title: o.address.clone(),
+                step: Some(Step::Resolving),
+                done: None,
+                total: None,
+            })
+        } else if let Some(i) = &self.importing {
             Some(Busy::Importing {
                 title: i.title.clone(),
             })
@@ -1567,6 +1704,8 @@ impl FindModel for Finder {
             room: self.room.is_some(),
             played: self.played_sections(&offered),
             played_reading: self.plays.is_some() && crate::history::reading(),
+            address: asked.0.then(|| self.address.clone()),
+            no_search: !asked.1,
         }
     }
 
@@ -1587,6 +1726,7 @@ impl FindModel for Finder {
                 self.search_now();
             }
             FindPress::More => self.more(),
+            FindPress::ImportAddress => self.open_address(),
             FindPress::Play(id) => self.fetch(&id, Purpose::Play),
             FindPress::Import(id) if self.results_from.as_deref() == Some(this_computer::ID) => {
                 self.import_in_place(&id)
@@ -1611,6 +1751,13 @@ impl FindModel for Finder {
             // itself as it opens, which a fetch may finish before: on a
             // fast machine it took "This song changed at its source"
             // away as soon as it was said (2026-11-27, every CI job).
+            self.note = None;
+        }
+    }
+
+    fn typed_address(&mut self, address: String) {
+        if address != self.address {
+            self.address = address;
             self.note = None;
         }
     }

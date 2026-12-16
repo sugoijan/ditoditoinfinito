@@ -56,6 +56,14 @@ sources-search-hint = Title, artist or pack
 # The search button (an empty search lists everything).
 sources-search = Search
 
+# For a source that imports a work from the address of its web page,
+# in the search field's place: the address field's label. Its button is
+# sources-import.
+sources-address-label = Web address
+
+# The address field's hint, while it is empty.
+sources-address-hint = Paste the address of a work's page
+
 # While a search runs.
 sources-searching = Searching…
 
@@ -95,6 +103,28 @@ sources-details = Details
 sources-imported = { $songs ->
     [one] Imported one song. It is in your library now.
    *[other] Imported { $songs } songs. They are in your library now.
+}
+
+# After an import whose songs were all in the library already, as they
+# are now: nothing changed.
+# Variables:
+#   $songs (Number) - how many songs the import had
+sources-unchanged = { $songs ->
+    [one] This song is in your library already, unchanged.
+   *[other] These { $songs } songs are in your library already, unchanged.
+}
+
+# After an import of some songs new or changed, and others in the library
+# already as they are now.
+# Variables:
+#   $songs (Number) - how many songs were imported (new or changed)
+#   $unchanged (Number) - how many were in the library already, unchanged
+sources-imported-and-unchanged = { $songs ->
+    [one] Imported one song.
+   *[other] Imported { $songs } songs.
+} { $unchanged ->
+    [one] One more was in your library already, unchanged.
+   *[other] { $unchanged } more were in your library already, unchanged.
 }
 
 # Where a folder was too large to read whole: muted.

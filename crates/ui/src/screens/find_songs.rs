@@ -8,6 +8,11 @@
 //! Import (written into the library). The real Find songs screen is the
 //! plan's stage 6.
 //!
+//! A source that takes a work's address and neither searches nor browses
+//! (the DanOni importer as a plugin, round DN3) has an address field and
+//! Import in the search's place: the address opened, then fetched and
+//! imported, its steps and Cancel as any fetch's.
+//!
 //! Opened from an online room (stage 3: its More, "Find songs to add…"),
 //! each result has Add to room in Play's place where its source and the
 //! room allow; what is added goes to the room's list as a song of the
@@ -255,8 +260,9 @@ pub const PLAYED_SHOWN: usize = 5;
 /// What the page says once, quietly.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Note {
-    /// A result was imported: its songs are in the library now.
-    Imported { songs: usize },
+    /// A result was imported: its songs are in the library now, `songs`
+    /// of them new or changed, `unchanged` there already as they were.
+    Imported { songs: usize, unchanged: usize },
     /// This computer's song imported in place: this folder (its name)
     /// added to the library's song folders.
     AddedFolder { folder: String },
@@ -303,6 +309,11 @@ pub struct FindView {
     /// The play history is still being read (desktop's start, round
     /// DS-A): its songs played before are said to be coming, not none.
     pub played_reading: bool,
+    /// The chosen source takes a work's address and imports what it
+    /// opens: the address as typed.
+    pub address: Option<String>,
+    /// The chosen source neither searches nor browses: no search field.
+    pub no_search: bool,
 }
 
 /// What a press asks of the model: each result and song played before by
@@ -314,6 +325,8 @@ pub enum FindPress {
     RemoveFolder(usize),
     Search,
     More,
+    /// The address typed opened and imported.
+    ImportAddress,
     /// The result of this item id.
     Play(String),
     Import(String),
@@ -344,6 +357,10 @@ pub trait FindModel {
     /// The search field's text, as typed (the model searches once it
     /// rests).
     fn typed(&mut self, query: String);
+    /// The address field's text, as typed.
+    fn typed_address(&mut self, address: String) {
+        let _ = address;
+    }
     /// Each frame: the sources' answers taken.
     fn tick(&mut self, cx: &mut Cx);
     /// The page is left (Back).
@@ -354,6 +371,8 @@ pub type SharedModel = Rc<RefCell<dyn FindModel>>;
 
 /// The search field's id.
 pub const QUERY: &str = "query";
+/// The address field's id.
+pub const ADDRESS: &str = "address";
 
 fn source_name(s: &SourceView) -> String {
     match &s.name {
@@ -457,13 +476,26 @@ pub fn doc(view: &FindView) -> PageDoc {
             m::folder_add(),
         )]));
     }
-    blocks.push(Block::Field {
-        id: QUERY.into(),
-        label: m::search_label().into(),
-        value: view.query.clone(),
-        hint: m::search_hint().into(),
-    });
-    blocks.push(Block::Actions(vec![Action::new("search", m::search())]));
+    if let Some(address) = &view.address {
+        blocks.push(Block::Field {
+            id: ADDRESS.into(),
+            label: m::address_label().into(),
+            value: address.clone(),
+            hint: m::address_hint().into(),
+        });
+        blocks.push(Block::Actions(vec![
+            Action::new("import-address", m::import()).off(view.busy.is_some()),
+        ]));
+    }
+    if !view.no_search {
+        blocks.push(Block::Field {
+            id: QUERY.into(),
+            label: m::search_label().into(),
+            value: view.query.clone(),
+            hint: m::search_hint().into(),
+        });
+        blocks.push(Block::Actions(vec![Action::new("search", m::search())]));
+    }
     // What runs, and Cancel.
     if let Some(busy) = &view.busy {
         let line: UiText = match busy {
@@ -501,8 +533,22 @@ pub fn doc(view: &FindView) -> PageDoc {
         }
     }
     match &view.note {
-        Some(Note::Imported { songs }) => {
+        Some(Note::Imported {
+            songs,
+            unchanged: 0,
+        }) => {
             blocks.push(Block::Note(m::imported(*songs as f64).into()));
+        }
+        Some(Note::Imported {
+            songs: 0,
+            unchanged,
+        }) => {
+            blocks.push(Block::Note(m::unchanged(*unchanged as f64).into()));
+        }
+        Some(Note::Imported { songs, unchanged }) => {
+            blocks.push(Block::Note(
+                m::imported_and_unchanged(*songs as f64, *unchanged as f64).into(),
+            ));
         }
         Some(Note::Partial) => blocks.push(Block::Muted(m::partial().into())),
         Some(Note::AddedToRoom { songs }) => {
@@ -695,6 +741,7 @@ fn press_of(id: &str) -> Option<FindPress> {
         }
         ("add-folder", None) => FindPress::AddFolder,
         ("search", None) => FindPress::Search,
+        ("import-address", None) => FindPress::ImportAddress,
         ("more", None) => FindPress::More,
         ("cancel", None) => FindPress::Cancel,
         _ => return None,
@@ -734,6 +781,9 @@ pub fn screen(env: Env, model: SharedModel) -> FindScreen {
                     return None;
                 }
                 PageCall::Field { id, text } if id == QUERY => model.borrow_mut().typed(text),
+                PageCall::Field { id, text } if id == ADDRESS => {
+                    model.borrow_mut().typed_address(text)
+                }
                 PageCall::Field { .. } => return None,
                 PageCall::Button(id) => {
                     let press = press_of(&id)?;
@@ -794,6 +844,37 @@ mod tests {
             }
         }
         out
+    }
+
+    /// A source reached by a work's address alone: the address field and
+    /// Import in the search's place, Import off while something runs.
+    #[test]
+    fn an_address_source_has_its_field_and_import_in_the_searchs_place() {
+        let address = FindView {
+            sources: view().sources[1..].to_vec(),
+            folders: None,
+            searched: false,
+            results: Vec::new(),
+            address: Some("https://example.invalid/work".into()),
+            no_search: true,
+            ..view()
+        };
+        let d = doc(&address);
+        assert_eq!(ids(&d), [ADDRESS, "import-address"]);
+        assert_eq!(press_of("import-address"), Some(FindPress::ImportAddress));
+        let busy = doc(&FindView {
+            busy: Some(Busy::Fetching {
+                title: "https://example.invalid/work".into(),
+                step: Some(Step::Saving),
+                done: None,
+                total: None,
+            }),
+            ..address
+        });
+        let off = busy.blocks.iter().any(|b| {
+            matches!(b, Block::Actions(a) if a.iter().any(|a| a.id == "import-address" && a.off))
+        });
+        assert!(off, "Import waits while something runs");
     }
 
     #[test]

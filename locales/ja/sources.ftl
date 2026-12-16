@@ -28,6 +28,10 @@ sources-search-hint = 曲名、アーティスト、パック
 
 sources-search = 検索
 
+sources-address-label = Webアドレス
+
+sources-address-hint = 作品のページのアドレスを貼り付け
+
 sources-searching = 検索中…
 
 sources-fetching = 「{ $title }」：{ $step }
@@ -47,6 +51,10 @@ sources-importing = 「{ $title }」をインポート中…
 sources-details = 詳細
 
 sources-imported = { $songs }曲をインポートしました。ライブラリーに追加されています。
+
+sources-unchanged = { $songs }曲は変更がなく、すでにライブラリーにあります。
+
+sources-imported-and-unchanged = { $songs }曲をインポートしました。ほかの{ $unchanged }曲は変更がなく、すでにライブラリーにあります。
 
 sources-partial = 大きすぎて全体を検索できないフォルダーがありました。一部だけを検索しました。
 

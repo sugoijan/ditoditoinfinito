@@ -142,6 +142,9 @@ impl Sources {
         // plugin may start: the cache's cap never takes one from a
         // plugin running (`crate::cache`).
         crate::cache::keep(&config.plugin_cache);
+        for own in config.folders.values() {
+            crate::cache::keep(&own.cache);
+        }
         let mut sources = Sources {
             host: Host::new(config, installed, on, store, wake),
             this_computer: None,
@@ -178,6 +181,28 @@ impl Sources {
 
     /// The sources a player may ask now, in the page's order: This
     /// computer first, then the plugins switched on (by their names).
+    /// What source `id` is asked for by its manifest: whether it is
+    /// reached by a work's address alone (`input.url` and `fetch`, neither
+    /// searching nor browsing: the DanOni importer), and whether it
+    /// searches or browses (This computer searches): the search field.
+    pub fn asked_by(&self, id: &str) -> (bool, bool) {
+        use ddi_source_host::protocol::{Capability, InputKind};
+        match self.host.plugins().find(|p| p.id() == id) {
+            Some(p) => {
+                let m = &p.manifest;
+                let finds = m.has(Capability::Search) || m.has(Capability::Browse);
+                (
+                    !finds
+                        && m.has(Capability::Input)
+                        && m.has(Capability::Fetch)
+                        && m.inputs.contains(&InputKind::Url),
+                    finds,
+                )
+            }
+            None => (false, true),
+        }
+    }
+
     pub fn offered(&self) -> Vec<(String, Option<String>)> {
         let mut out = Vec::new();
         if self.this_computer.is_some() {
@@ -238,6 +263,10 @@ pub fn store_dir() -> Option<PathBuf> {
 }
 
 /// The host's configuration for this app's folders, or `None` where it
+/// The plugin the DanOni importer is (round DN3): given the store the
+/// game's built-in importer keeps, which never runs while it is on.
+pub const DANONI: &str = "danoni";
+
 /// has none.
 pub fn host_config() -> Option<HostConfig> {
     let mut config = HostConfig::new(
@@ -245,6 +274,17 @@ pub fn host_config() -> Option<HostConfig> {
         crate::paths::data_dir()?.join("plugin-data"),
     );
     config.plugin_store = crate::paths::data_dir()?.join("plugin-songs");
+    // The DanOni importer as a plugin keeps the store it kept built in:
+    // no import moved (round DN3, the maintainer's answer).
+    let danoni = crate::paths::data_dir()?.join("danoni");
+    config.folders.insert(
+        DANONI.into(),
+        ddi_source_host::PluginFolders {
+            cache: crate::paths::cache_dir()?.join(crate::cache::plan::DANONI),
+            data: danoni.clone(),
+            store: danoni,
+        },
+    );
     config.app_version = env!("CARGO_PKG_VERSION").into();
     config.language = ddi_l10n::current().tag.to_string();
     config.legacy = crate::library::legacy_text;

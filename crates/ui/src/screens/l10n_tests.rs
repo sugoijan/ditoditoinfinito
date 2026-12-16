@@ -2757,7 +2757,37 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             ..full.clone()
         },
         FindView {
-            note: Some(Note::Imported { songs: 3 }),
+            note: Some(Note::Imported {
+                songs: 3,
+                unchanged: 0,
+            }),
+            ..full.clone()
+        },
+        FindView {
+            note: Some(Note::Imported {
+                songs: 2,
+                unchanged: 1,
+            }),
+            ..full.clone()
+        },
+        FindView {
+            note: Some(Note::Imported {
+                songs: 0,
+                unchanged: 2,
+            }),
+            ..full.clone()
+        },
+        // A source reached by a work's address alone (the field empty,
+        // its hint shown: what is typed is the player's).
+        FindView {
+            address: Some(String::new()),
+            no_search: true,
+            busy: Some(Busy::Fetching {
+                title: "https://example.invalid/work".into(),
+                step: Some(Step::Saving),
+                done: None,
+                total: None,
+            }),
             ..full.clone()
         },
         FindView {

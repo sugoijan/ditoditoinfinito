@@ -122,13 +122,34 @@ pub struct Imports {
     origins: BTreeMap<String, String>,
     shutting_down: bool,
     sent: Option<ImportView>,
+    /// The store given to the song source plugin `danoni` while it is on
+    /// (round DN3): nothing started here, the URL tab not offered, so that
+    /// never two programs are on one store ([`Imports::yield_store`]).
+    yielded: bool,
 }
 impl Imports {
+    /// The store given up to the plugin `danoni`: an import running is
+    /// cancelled, nothing more started. Whether this had any (its songs
+    /// leave the list).
+    pub fn yield_store(&mut self) -> bool {
+        let had = !self.yielded;
+        self.yielded = true;
+        self.cancel();
+        had
+    }
+    /// The store taken back once the plugin is off and its process gone.
+    pub fn take_back_store(&mut self) {
+        self.yielded = false;
+    }
+    pub fn yielded(&self) -> bool {
+        self.yielded
+    }
     /// The import's part of song select's import view, said in the
     /// language now (made again each time: a change of language is sent
     /// as a change of the view).
     pub fn view(&self, view: &mut ImportView) {
-        view.danoni_urls = !bundle::ID.is_empty() && !bundle::MANIFEST_SHA256.is_empty();
+        view.danoni_urls =
+            !self.yielded && !bundle::ID.is_empty() && !bundle::MANIFEST_SHA256.is_empty();
         view.danoni_cancel = self.job.is_some() && !self.shutting_down;
         let progress = self.job.as_ref().and_then(|j| j.progress.lock().ok());
         let step = progress.as_ref().and_then(|p| p.stage);
@@ -166,7 +187,7 @@ impl Imports {
         Some(view)
     }
     pub fn start(&mut self, url: String, offline: bool, wake: Arc<dyn Fn() + Send + Sync>) {
-        if self.job.is_some() || self.shutting_down {
+        if self.job.is_some() || self.shutting_down || self.yielded {
             return;
         }
         self.url = url.trim().to_owned();
@@ -190,7 +211,7 @@ impl Imports {
     pub fn load(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
         self.origins = ddi_platform::storage::load(ddi_platform::storage::Area::Local, ORIGINS)
             .unwrap_or_default();
-        if !bundle::ID.is_empty() && self.job.is_none() && !self.shutting_down {
+        if !bundle::ID.is_empty() && self.job.is_none() && !self.shutting_down && !self.yielded {
             self.spawn(None, wake);
         }
     }

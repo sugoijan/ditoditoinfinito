@@ -185,15 +185,20 @@ pub fn switch_plugin(
     let made = match songs.sources.borrow_mut().as_mut() {
         Some(s) => {
             s.host.switch(id, on);
-            // Switched on, the songs it keeps (if it keeps any) asked for;
-            // off, the host let go of them, and the list follows.
-            if on {
-                s.host.snapshot(id);
-            }
             true
         }
         None => false,
     };
+    // The DanOni importer's store to the one program now on it.
+    songs.hand_over_store();
+    // Switched on, the songs it keeps (if it keeps any) asked for; off,
+    // the host let go of them, and the list follows.
+    if made
+        && on
+        && let Some(s) = songs.sources.borrow_mut().as_mut()
+    {
+        s.host.snapshot(id);
+    }
     if !made && on {
         let setting = Setting::load();
         songs.make_sources(
@@ -235,16 +240,21 @@ pub fn switch_this_computer(songs: Option<&Songs>, installed: &[Installed], on: 
 /// given a fresh start: off for the run until now, their program replaced
 /// (`Host::set_installed`).
 pub fn installed_again(songs: Option<&Songs>, installed: Vec<Installed>) -> BTreeSet<String> {
-    match songs.and_then(|s| {
-        s.sources.borrow_mut().as_mut().map(|s| {
-            let fresh = s.host.set_installed(installed, &switched_on());
-            s.host.snapshot_all();
-            fresh
-        })
-    }) {
-        Some(fresh) => fresh.into_iter().collect(),
-        None => BTreeSet::new(),
+    let Some(songs) = songs else {
+        return BTreeSet::new();
+    };
+    let fresh = songs
+        .sources
+        .borrow_mut()
+        .as_mut()
+        .map(|s| s.host.set_installed(installed, &switched_on()));
+    // The DanOni importer's store to the one program now on it, before
+    // anything is asked of a plugin just found.
+    songs.hand_over_store();
+    if let Some(s) = songs.sources.borrow_mut().as_mut() {
+        s.host.snapshot_all();
     }
+    fresh.map(|f| f.into_iter().collect()).unwrap_or_default()
 }
 
 /// Everything reset (Options → Data and privacy → Everything): This

@@ -381,7 +381,8 @@ impl Rig {
 
     /// [`wait_prompt`].
     pub fn wait_prompt(&mut self) {
-        self.draws.wait_prompt(&mut self.host, &mut self.ui, &self.env);
+        self.draws
+            .wait_prompt(&mut self.host, &mut self.ui, &self.env);
     }
 
     /// [`ready_and_start`] in `room`.

@@ -42,7 +42,10 @@ use std::sync::Once;
     any(target_os = "linux", target_os = "android", target_os = "freebsd"),
     unsafe(link_section = ".init_array")
 )]
-#[cfg_attr(target_vendor = "apple", unsafe(link_section = "__DATA,__mod_init_func"))]
+#[cfg_attr(
+    target_vendor = "apple",
+    unsafe(link_section = "__DATA,__mod_init_func")
+)]
 #[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
 static ENGLISH_SYSTEM: extern "C" fn() = english_system;
 
@@ -174,7 +177,14 @@ pub fn skin_trouble() -> String {
     stops
         .iter()
         .map(|(skin, why, off)| {
-            format!("{skin}: {why}{}", if *off { " (its Lua off for the run)" } else { "" })
+            format!(
+                "{skin}: {why}{}",
+                if *off {
+                    " (its Lua off for the run)"
+                } else {
+                    ""
+                }
+            )
         })
         .collect::<Vec<_>>()
         .join("; ")

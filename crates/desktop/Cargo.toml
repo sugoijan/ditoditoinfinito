@@ -186,6 +186,13 @@ harness = false
 name = "kept_songs"
 harness = false
 
+# A work's address imported at Find songs by a plugin that keeps its songs,
+# given the DanOni importer's store (`tests/find_songs_address.rs`, round
+# DN3): its own `main` too, the plugin under its name.
+[[test]]
+name = "find_songs_address"
+harness = false
+
 # Found songs added to an online room (`tests/room_find_songs.rs`): its
 # own `main` too, the example plugin run under its names.
 [[test]]

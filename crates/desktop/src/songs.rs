@@ -268,8 +268,71 @@ impl Songs {
         }
         *self.sources.borrow_mut() =
             crate::sources::Sources::make(installed, on, folders, Some(self.sources_wake()));
+        self.hand_over_store();
         // Made after the start: the songs the plugins keep asked for now.
         self.ask_kept();
+    }
+
+    /// Whether the built-in importer gave its store up to the plugin
+    /// `danoni` ([`Songs::hand_over_store`]).
+    pub fn store_given_up(&self) -> bool {
+        #[cfg(danoni_importer)]
+        {
+            self.imports.borrow().yielded()
+        }
+        #[cfg(not(danoni_importer))]
+        false
+    }
+
+    /// Never two programs on the DanOni importer's store (round DN3): with
+    /// the plugin `danoni` on, the built-in importer gives it up (its
+    /// import cancelled, its songs out of the list, its URL tab gone), and
+    /// the plugin waits (held, `ddi_source_host::Host::hold`) while the
+    /// built-in's helper still runs; switched off (or off for the run),
+    /// the store comes back once the plugin's process is gone. Whether
+    /// the list changed. Without the built-in importer, nothing to do.
+    pub fn hand_over_store(&self) -> bool {
+        #[cfg(danoni_importer)]
+        {
+            use crate::sources::DANONI;
+            let mut sources = self.sources.borrow_mut();
+            let mut imports = self.imports.borrow_mut();
+            let Some(s) = sources.as_mut() else {
+                return false;
+            };
+            let host = &mut s.host;
+            let wanted = host.is_on(DANONI) && !host.is_off_for_the_run(DANONI);
+            let mut changed = false;
+            if wanted && !imports.yielded() {
+                ddi_log::info!(
+                    target: "ddi::sources",
+                    "the DanOni importer's store given to its plugin"
+                );
+                imports.yield_store();
+                if let Some(library) = self.library.borrow_mut().as_mut() {
+                    changed |= library.set_managed(Vec::new());
+                }
+            }
+            // Whatever the switch: the plugin never starts while the
+            // built-in's helper runs.
+            let busy = imports.busy();
+            if host.is_held(DANONI) != busy {
+                host.hold(DANONI, busy);
+            }
+            if !wanted && imports.yielded() && !busy && !host.may_run(DANONI) {
+                ddi_log::info!(
+                    target: "ddi::sources",
+                    "the DanOni importer's store taken back from its plugin"
+                );
+                imports.take_back_store();
+                if let Some(wake) = self.wake.borrow().clone() {
+                    imports.load(wake);
+                }
+            }
+            changed
+        }
+        #[cfg(not(danoni_importer))]
+        false
     }
 
     /// Every plugin switched on that keeps songs of its own asked for
@@ -611,6 +674,7 @@ impl Songs {
         // bundle's hash and its helper ran beside the first frame).
         #[cfg(danoni_importer)]
         if !crate::boot::window_run() {
+            self.hand_over_store();
             self.imports.borrow_mut().load(wake.clone());
         }
         crate::library::set_preview_wake(wake.clone());
@@ -1002,9 +1066,12 @@ impl Songs {
         #[cfg(danoni_importer)]
         {
             let news = self.imports.borrow_mut().poll();
+            // An import ended after its store went to the plugin `danoni`
+            // (cancelled late): its songs are the plugin's to list.
+            let yielded = self.imports.borrow().yielded();
             if let Some(news) = news {
-                if let (Some(songs), Some(library)) =
-                    (news.songs, self.library.borrow_mut().as_mut())
+                if let (Some(songs), Some(library), false) =
+                    (news.songs, self.library.borrow_mut().as_mut(), yielded)
                 {
                     crate::start_log::once("importer: its songs listed");
                     library.set_managed(songs);
@@ -1079,8 +1146,10 @@ impl Songs {
             .borrow_mut()
             .as_mut()
             .is_some_and(Library::take);
-        // The songs plugins keep, as the list has them now.
-        let kept = self.poll_kept();
+        // The songs plugins keep, as the list has them now; the DanOni
+        // importer's store with the one program on it.
+        let handed = self.hand_over_store();
+        let kept = self.poll_kept() | handed;
         let generation = self.plays.as_ref().map_or(0, |p| p.generation());
         // A change soon after the last one sent waits for its turn
         // (`history_due`), as the web publishes at most once a second.
@@ -1119,6 +1188,7 @@ impl Songs {
     /// (`crate::boot::lower_this_thread`). An import asked for before
     /// starts its own, as before.
     pub fn start_importer(&self) {
+        self.hand_over_store();
         #[cfg(danoni_importer)]
         if let Some(wake) = self.wake.borrow().clone() {
             self.imports.borrow_mut().load(wake);
@@ -1328,6 +1398,7 @@ impl Songs {
                 #[cfg(danoni_importer)]
                 if let Some(wake) = self.wake.borrow().clone() {
                     self.imports.borrow_mut().start(url, offline, wake);
+                    self.hand_over_store();
                     self.feed.borrow_mut().import = Some(self.imports.borrow().current_view());
                     cx.broadcast(Message::new(FEED));
                 }
