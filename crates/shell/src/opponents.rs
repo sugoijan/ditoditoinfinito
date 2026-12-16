@@ -2154,7 +2154,28 @@ impl OwnOut {
         let half = ((r - l) / 2.0 - 8.0 * ratio).clamp(40.0 * ratio, 130.0 * ratio);
         [cx - half, cy + 22.0 * ratio, cx + half, cy + 52.0 * ratio]
     }
+
+    /// Its skip's plate at the band's foot (where not `dimmed`) kept
+    /// [`CLEAR_GAP`] above `area` (target pixels: the watermark) where
+    /// the two would meet side by side, as on a phone, the band's foot
+    /// raised so far (round S2b, item 7); elsewhere as it was.
+    pub fn clear_of(mut self, area: [f32; 4], ratio: f32) -> OwnOut {
+        if self.dimmed {
+            return self;
+        }
+        let [l, _, r, b] = self.skip_area(ratio);
+        let [al, at, ar, _] = area;
+        let over = b - (at - CLEAR_GAP * ratio);
+        if l < ar && al < r && over > 0.0 {
+            self.panel[3] -= over;
+        }
+        self
+    }
 }
+
+/// The least gap between a skip's plate at the band's foot and the
+/// watermark under it, logical pixels ([`OwnOut::clear_of`]).
+pub const CLEAR_GAP: f32 = 8.0;
 
 /// Draws a player's own field as out of the stage: dimmed in place, as
 /// a miniature's (the same darkness), its mark in its middle and, under
@@ -2825,6 +2846,40 @@ pub(crate) mod tests {
             draw_own_out(&mut list, &over, ratio, &mut measure);
             assert!(!texts_of(&list).iter().any(|t| t.contains("skip")));
         }
+    }
+
+    /// Round S2b, item 7: the skip's plate at the band's foot (a play
+    /// held open to the music's end, a player out following a
+    /// competitor large) stays [`CLEAR_GAP`] above the watermark where
+    /// they meet side by side (a phone upright: it touched it by some
+    /// 3 px), and where it was elsewhere; a dimmed field's plate, in its
+    /// middle, never moves.
+    #[test]
+    fn the_skip_s_plate_at_the_foot_keeps_clear_of_the_watermark() {
+        let mut moved = 0;
+        for (w, h, ratio) in SIZES.into_iter().chain([(390.0, 844.0, 2.0)]) {
+            let g = FieldGeometry::placed(w * ratio, h * ratio, 4.0, false, Default::default());
+            let mark = ddi_render::scene::watermark_area(&g);
+            let foot = OwnOut {
+                panel: ddi_render::scene::band_box(&g, 4.0),
+                mark: String::new(),
+                skip: Some("Enter: skip to results".into()),
+                dimmed: false,
+                veil: 0.0,
+            };
+            let clear = foot.clone().clear_of(mark, ratio);
+            let [l, t, r, b] = clear.skip_area(ratio);
+            let beside = l < mark[2] && mark[0] < r;
+            assert!(!beside || b <= mark[1] - CLEAR_GAP * ratio + 0.01, "{w}x{h}");
+            assert!(t > g.height / 2.0, "{w}x{h}: still at the foot");
+            if clear != foot {
+                moved += 1;
+                assert!(beside, "{w}x{h}");
+            }
+            let dimmed = OwnOut { dimmed: true, ..foot };
+            assert_eq!(dimmed.clone().clear_of(mark, ratio), dimmed);
+        }
+        assert!(moved > 0, "a phone's moved");
     }
 
     fn texts_of(list: &DrawList) -> Vec<String> {

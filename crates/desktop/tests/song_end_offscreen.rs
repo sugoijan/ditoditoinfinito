@@ -138,6 +138,11 @@ fn the_outro_shows_its_skip_and_a_fade_shows_none() {
                 light_in(&fade.pixels, size, area, ratio),
             );
             assert!(with > without + 200, "{lang} {size:?}: {with} {without}");
+            // Clear of the watermark under it on a phone (round S2b, item
+            // 7): nothing but the ground in the rows just under the plate.
+            let [l, _, r, b] = area;
+            let under = light_in(&music.pixels, size, [l, b, r, b + 6.0], ratio);
+            assert_eq!(under, 0, "{lang} {size:?}: the plate touches what is under it");
         }
     }
     let _ = ddi_l10n::set_language("en");

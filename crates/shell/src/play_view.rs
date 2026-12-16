@@ -2172,6 +2172,7 @@ impl<H: PlayHost> PlayView<H> {
                     dimmed: !following,
                     veil: crate::opponents::OUT_VEIL,
                 }
+                .clear_of(ddi_render::scene::watermark_area(&geo), screen.ratio)
             })
             // Watched through a seat that ended (an audience's): the view
             // stopped, why said over all of it, and the way back.
@@ -2209,6 +2210,7 @@ impl<H: PlayHost> PlayView<H> {
                 dimmed: false,
                 veil: 0.0,
             }
+            .clear_of(ddi_render::scene::watermark_area(&geo), screen.ratio)
         });
         // What a tap follows, and where one skips.
         let css = |r: [f32; 4]| r.map(|v| v / screen.ratio);
