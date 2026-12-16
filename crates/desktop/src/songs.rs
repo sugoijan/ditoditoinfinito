@@ -122,6 +122,19 @@ pub struct Songs {
     /// Imports of found items running, finished here whoever watches
     /// ([`Songs::poll_source_imports`]).
     pub source_imports: RefCell<crate::sources::import::Running>,
+    /// The songs plugins keep in stores of their own (`managed`), as the
+    /// list has them ([`Songs::poll_kept`]).
+    kept: RefCell<KeptRead>,
+}
+
+/// The plugins' kept songs as read into the library: the host's
+/// registry's generation last looked at, each plugin's store's generation
+/// read (or being read), and the reads running, each on a thread.
+#[derive(Default)]
+struct KeptRead {
+    seen: Option<u64>,
+    read: std::collections::BTreeMap<String, u64>,
+    running: Vec<(String, u64, std::sync::mpsc::Receiver<Vec<LibSong>>)>,
 }
 
 /// An online room's song select as the library feeds it.
@@ -215,6 +228,7 @@ impl Songs {
             keys: RefCell::default(),
             store_seen: Cell::new(0),
             source_imports: RefCell::default(),
+            kept: RefCell::default(),
         })
     }
 
@@ -254,6 +268,115 @@ impl Songs {
         }
         *self.sources.borrow_mut() =
             crate::sources::Sources::make(installed, on, folders, Some(self.sources_wake()));
+        // Made after the start: the songs the plugins keep asked for now.
+        self.ask_kept();
+    }
+
+    /// Every plugin switched on that keeps songs of its own asked for
+    /// them (`ddi_source_host::Host::snapshot_all`): listed once each
+    /// snapshot is admitted ([`Songs::poll_kept`]).
+    pub fn ask_kept(&self) {
+        if let Some(s) = self.sources.borrow_mut().as_mut() {
+            let asked = s.host.snapshot_all();
+            if !asked.is_empty() {
+                ddi_log::info!(
+                    target: "ddi::sources",
+                    plugins = asked.len(),
+                    "the songs plugins keep asked for"
+                );
+            }
+        }
+    }
+
+    /// The songs plugins keep (`managed`) as the host last admitted them,
+    /// read into the library: a plugin's store read again on a thread of
+    /// its own when its snapshot changed, its songs taken out of the list
+    /// when it has none now (switched off, gone). Whether the list
+    /// changed.
+    pub fn poll_kept(&self) -> bool {
+        let mut changed = false;
+        let mut kept = self.kept.borrow_mut();
+        let registry = self
+            .sources
+            .borrow()
+            .as_ref()
+            .map(|s| s.host.managed().clone());
+        let current = |plugin: &str| {
+            registry
+                .as_ref()
+                .and_then(|r| r.lock().ok()?.of(plugin).map(|k| k.generation))
+        };
+        // Reads done: listed where the store is still the one read.
+        let mut i = 0;
+        while i < kept.running.len() {
+            let got = match kept.running[i].2.try_recv() {
+                Ok(songs) => Some(songs),
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    i += 1;
+                    continue;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+            };
+            let (plugin, generation, _) = kept.running.remove(i);
+            if let Some(songs) = got
+                && current(&plugin) == Some(generation)
+                && let Some(library) = self.library.borrow_mut().as_mut()
+            {
+                ddi_log::info!(
+                    target: "ddi::sources",
+                    plugin = %plugin,
+                    songs = songs.len(),
+                    "a plugin's kept songs listed"
+                );
+                changed |= library.set_plugin_songs(&plugin, songs);
+            }
+        }
+        let Some(registry) = registry else {
+            return changed;
+        };
+        let (generation, stores) = match registry.lock() {
+            Ok(r) => (
+                r.generation(),
+                r.all()
+                    .iter()
+                    .map(|(p, k)| (p.clone(), k.generation, k.songs.clone()))
+                    .collect::<Vec<_>>(),
+            ),
+            Err(_) => return changed,
+        };
+        if kept.seen == Some(generation) {
+            return changed;
+        }
+        kept.seen = Some(generation);
+        // Let go of: out of the list at once.
+        let gone: Vec<String> = kept
+            .read
+            .keys()
+            .filter(|p| !stores.iter().any(|(q, ..)| q == *p))
+            .cloned()
+            .collect();
+        for plugin in gone {
+            kept.read.remove(&plugin);
+            if let Some(library) = self.library.borrow_mut().as_mut() {
+                changed |= library.set_plugin_songs(&plugin, Vec::new());
+            }
+        }
+        // Changed: read again, off this thread.
+        let taken: std::collections::HashSet<String> =
+            self.bundled.iter().map(|e| e.id.clone()).collect();
+        for (plugin, store_generation, songs) in stores {
+            if kept.read.get(&plugin) == Some(&store_generation) {
+                continue;
+            }
+            kept.read.insert(plugin.clone(), store_generation);
+            let wake = self.wake.borrow().clone();
+            let (p, taken) = (plugin.clone(), taken.clone());
+            let rx = crate::os::background("ddi-kept-songs", wake, move || {
+                crate::library::managed::plugin_songs(&p, &songs, &taken)
+            });
+            kept.running.push((plugin, store_generation, rx));
+        }
+        changed
     }
 
     /// Whether song select offers Find songs (a source is on).
@@ -956,6 +1079,8 @@ impl Songs {
             .borrow_mut()
             .as_mut()
             .is_some_and(Library::take);
+        // The songs plugins keep, as the list has them now.
+        let kept = self.poll_kept();
         let generation = self.plays.as_ref().map_or(0, |p| p.generation());
         // A change soon after the last one sent waits for its turn
         // (`history_due`), as the web publishes at most once a second.
@@ -975,13 +1100,13 @@ impl Songs {
             self.show_again();
             self.tell_options();
         }
-        if (scanned || fetched)
+        if (scanned || fetched || kept)
             && let Some(r) = self.rework.borrow_mut().as_mut()
         {
             r.library_changed();
         }
-        let room = self.poll_room(ui, scanned || history);
-        if scanned || history {
+        let room = self.poll_room(ui, scanned || history || kept);
+        if scanned || history || kept {
             self.send(ui);
             return true;
         }
@@ -998,6 +1123,9 @@ impl Songs {
         if let Some(wake) = self.wake.borrow().clone() {
             self.imports.borrow_mut().load(wake);
         }
+        // And the songs plugins keep, at the same time (plan
+        // `source-plugins`, the `managed` delivery).
+        self.ask_kept();
     }
 
     /// Song select has a list to show: the cache's, or a scan's (the

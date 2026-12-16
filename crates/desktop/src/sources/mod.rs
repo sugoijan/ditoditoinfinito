@@ -15,7 +15,11 @@
 //! - which are switched on: the configuration folder's `plugins.json`
 //!   (`ddi_source_host::switches`);
 //! - each plugin's own folders, handed to it: the cache folder's
-//!   `plugins/<id>/` and the data folder's `plugin-data/<id>/`;
+//!   `plugins/<id>/` and the data folder's `plugin-data/<id>/`; and to a
+//!   plugin that keeps songs of its own (`managed`), the data folder's
+//!   `plugin-songs/<id>/`, the one folder they may be in (listed in song
+//!   select as the library's, `crate::library::managed::plugin_songs`;
+//!   let go of when it is switched off, the folder untouched);
 //! - songs fetched without importing, where memory will not do: the
 //!   cache folder's `sources/`, emptied at each start of the window's run
 //!   ([`clear_store`]) and when the store is dropped;
@@ -240,6 +244,7 @@ pub fn host_config() -> Option<HostConfig> {
         crate::paths::cache_dir()?.join(crate::cache::plan::PLUGINS),
         crate::paths::data_dir()?.join("plugin-data"),
     );
+    config.plugin_store = crate::paths::data_dir()?.join("plugin-songs");
     config.app_version = env!("CARGO_PKG_VERSION").into();
     config.language = ddi_l10n::current().tag.to_string();
     config.legacy = crate::library::legacy_text;

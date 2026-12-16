@@ -180,6 +180,12 @@ ddi-source-test-plugins = { path = "../../tools/source-test-plugins" }
 name = "find_songs_plugins"
 harness = false
 
+# Songs a plugin keeps in its own store, listed (`tests/kept_songs.rs`):
+# its own `main` too, the keeping plugin under its name.
+[[test]]
+name = "kept_songs"
+harness = false
+
 # Found songs added to an online room (`tests/room_find_songs.rs`): its
 # own `main` too, the example plugin run under its names.
 [[test]]

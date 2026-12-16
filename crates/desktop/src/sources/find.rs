@@ -1225,6 +1225,18 @@ impl Finder {
                 }
                 self.changed();
             }
+            // Kept in the plugin's own store (`managed`): its songs are in
+            // the library once their store is read, whatever the press
+            // was for (playing them from the list, adding them to a room:
+            // round DN3's).
+            Event::Kept { op, songs, .. } if Some(op) == fetch => {
+                let Some(f) = self.fetching.take() else {
+                    return;
+                };
+                self.imported.insert((f.source, f.item.id));
+                self.note = Some(Note::Imported { songs: songs.len() });
+                self.changed();
+            }
             Event::Fetched { op, key, songs, .. } if Some(op) == fetch => {
                 let Some(f) = self.fetching.take() else {
                     return;

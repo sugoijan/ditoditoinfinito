@@ -185,6 +185,11 @@ pub fn switch_plugin(
     let made = match songs.sources.borrow_mut().as_mut() {
         Some(s) => {
             s.host.switch(id, on);
+            // Switched on, the songs it keeps (if it keeps any) asked for;
+            // off, the host let go of them, and the list follows.
+            if on {
+                s.host.snapshot(id);
+            }
             true
         }
         None => false,
@@ -224,15 +229,18 @@ pub fn switch_this_computer(songs: Option<&Songs>, installed: &[Installed], on: 
     }
 }
 
-/// The plugins folder read again: the host given what is installed now.
-/// Returns the plugins given a fresh start: off for the run until now,
-/// their program replaced (`Host::set_installed`).
+/// The plugins folder read again: the host given what is installed now
+/// (and the songs each plugin switched on keeps asked for again: one gone
+/// or no longer keeping any has its songs let go of). Returns the plugins
+/// given a fresh start: off for the run until now, their program replaced
+/// (`Host::set_installed`).
 pub fn installed_again(songs: Option<&Songs>, installed: Vec<Installed>) -> BTreeSet<String> {
     match songs.and_then(|s| {
-        s.sources
-            .borrow_mut()
-            .as_mut()
-            .map(|s| s.host.set_installed(installed, &switched_on()))
+        s.sources.borrow_mut().as_mut().map(|s| {
+            let fresh = s.host.set_installed(installed, &switched_on());
+            s.host.snapshot_all();
+            fresh
+        })
     }) {
         Some(fresh) => fresh.into_iter().collect(),
         None => BTreeSet::new(),

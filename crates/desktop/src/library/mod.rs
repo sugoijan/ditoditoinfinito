@@ -23,14 +23,13 @@
 
 pub mod announcers;
 pub mod files;
-#[cfg(danoni_importer)]
 pub mod managed;
 pub mod noteskins;
 pub mod offer;
 
 use ddi_library::path::{RelPath, RelPathBuf};
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
@@ -1291,6 +1290,9 @@ pub struct Library {
     pub report: Report,
     folder_songs: Vec<LibSong>,
     managed_songs: Vec<LibSong>,
+    /// The songs plugins keep in stores of their own (`managed`), by
+    /// plugin (`managed::plugin_songs`).
+    plugin_songs: BTreeMap<String, Vec<LibSong>>,
     /// A share's songs (`crate::share`), listed alone in song select's
     /// shared mode; no scan touches them.
     pub shared_songs: Vec<LibSong>,
@@ -1321,6 +1323,7 @@ impl Library {
             songs: Vec::new(),
             folder_songs: Vec::new(),
             managed_songs: Vec::new(),
+            plugin_songs: BTreeMap::new(),
             shared_songs: Vec::new(),
             report: Report::default(),
             scanning: false,
@@ -1352,6 +1355,26 @@ impl Library {
         self.merge_songs()
     }
 
+    /// The songs `plugin` keeps in its own store beside the rest (none:
+    /// its songs out of the list). Folder songs and the importer's win an
+    /// id collision; among plugins, the first by id. Whether the list
+    /// changed.
+    pub fn set_plugin_songs(&mut self, plugin: &str, songs: Vec<LibSong>) -> bool {
+        if songs.is_empty() {
+            if self.plugin_songs.remove(plugin).is_none() {
+                return false;
+            }
+        } else {
+            self.plugin_songs.insert(plugin.to_string(), songs);
+        }
+        self.merge_songs()
+    }
+
+    /// The plugins whose kept songs the list has.
+    pub fn plugins_listed(&self) -> impl Iterator<Item = &str> {
+        self.plugin_songs.keys().map(String::as_str)
+    }
+
     /// The share's songs beside the rest (`crate::share`).
     pub fn set_shared(&mut self, songs: Vec<LibSong>) -> bool {
         self.shared_songs = songs;
@@ -1375,6 +1398,7 @@ impl Library {
             .folder_songs
             .iter()
             .chain(&self.managed_songs)
+            .chain(self.plugin_songs.values().flatten())
             .chain(&self.shared_songs)
             .filter(|s| seen.insert(s.entry.id.as_str()))
             .cloned()
@@ -2178,6 +2202,43 @@ mod managed_merge_tests {
         assert!(same_pack("ΟΔΟΣ", "οδος") && !same_pack("Étude", "Etude"));
     }
 
+    /// A plugin's kept songs join the list beside the folders' and the
+    /// importer's, which win an id collision; another plugin's are
+    /// untouched when one's change; none takes them out.
+    #[test]
+    fn plugins_kept_songs_join_and_leave_the_list_alone() {
+        let mut library = Library {
+            songs: Vec::new(),
+            folder_songs: vec![song("same", "Folder")],
+            managed_songs: Vec::new(),
+            plugin_songs: BTreeMap::new(),
+            shared_songs: Vec::new(),
+            report: Report::default(),
+            scanning: false,
+            from_cache: false,
+            rx: None,
+            cached_ms: None,
+            generation: Arc::new(AtomicU64::new(1)),
+            wake: Arc::new(|| {}),
+            cache: None,
+        };
+        let mut kept = song("same", "Kept copy");
+        kept.pack = "Kept".into();
+        let mut other = song("other", "Other");
+        other.pack = "Kept".into();
+        assert!(library.set_plugin_songs("a", vec![kept, song("a-1", "A")]));
+        assert!(library.set_plugin_songs("b", vec![other.clone()]));
+        let titles = |l: &Library| -> Vec<String> {
+            l.songs.iter().map(|s| s.entry.title.clone()).collect()
+        };
+        assert_eq!(titles(&library), ["Other", "A", "Folder"]);
+        assert!(!library.rereadable_packs().contains("kept"));
+        assert!(library.set_plugin_songs("a", Vec::new()));
+        assert_eq!(titles(&library), ["Other", "Folder"]);
+        assert!(!library.set_plugin_songs("a", Vec::new()));
+        assert_eq!(library.plugins_listed().collect::<Vec<_>>(), ["b"]);
+    }
+
     #[test]
     fn imports_survive_cached_and_scanned_news_with_folder_priority() {
         let (tx, rx) = mpsc::channel();
@@ -2185,6 +2246,7 @@ mod managed_merge_tests {
             songs: Vec::new(),
             folder_songs: Vec::new(),
             managed_songs: Vec::new(),
+            plugin_songs: BTreeMap::new(),
             shared_songs: Vec::new(),
             report: Report::default(),
             scanning: true,
