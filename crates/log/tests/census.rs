@@ -243,6 +243,8 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/play/host.rs", "voiced_s = (voiced * 1000.0).round() / 1000.0", Number),
     ("desktop/src/play/host.rs", "end_s = (end * 1000.0).round() / 1000.0", Number),
     ("desktop/src/play/host.rs", "said = a.spoken().len()", Number),
+    // the game's fixed words of where the lines come from (`Announcer::how_told`: logged, stored, told again, worked out, live).
+    ("desktop/src/play/host.rs", "told = play.session.announcer_told()", Kind),
     ("desktop/src/play/host.rs", "dropped = a.dropped()", Number),
     ("desktop/src/play/host.rs", "play = %rp.id", Number),
     ("desktop/src/preview.rs", "took_ms = (done.took.as_secs_f64() * 1000.0).round()", Number),
