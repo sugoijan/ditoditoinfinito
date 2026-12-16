@@ -16,6 +16,7 @@ mod heard;
 mod live;
 mod pinned;
 mod rule_changes;
+mod song_end;
 mod step_down;
 
 /// A practice room of `stages` stages on beatucada's chart, `cpus` CPUs

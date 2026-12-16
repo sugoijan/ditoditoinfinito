@@ -195,6 +195,17 @@ prompt-play-quit-button = hold or press the quit button twice
 #   $key (String) - the key, as its cap prints it (R, \)
 prompt-play-restart = hold or press { $key } twice to restart
 
+# Settings → Gameplay, "Song ending" set to "When the music ends": the
+# play stays on screen after its last note until the music ends. Once the
+# last note has passed, on a small plate at the foot of the field (13 px,
+# about 30 letters wide): the key (or button) goes to the results at once.
+# Variables:
+#   $key (String) - the key's name ("Enter")
+prompt-play-skip-outro = { $key }: skip to results
+
+# The same on a touch screen, a plate to tap (about 16 letters).
+prompt-play-skip-outro-tap = Skip to results
+
 # CPU prototype controls on the start card and results footer (wraps).
 # $seed (String) is the exact reproducible random seed, without grouping.
 # $strength (Number) is the ability multiplier, not a promised score.

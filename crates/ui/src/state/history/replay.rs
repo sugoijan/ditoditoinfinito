@@ -354,8 +354,9 @@ impl Replay {
     /// The settings a replay is drawn with: those the record kept (the
     /// skin, the colors, the filter, the background, the videos, the
     /// lyrics, the timing-error display; the options as played), with
-    /// this device's volume, bindings, offsets' profiles, graphics and
-    /// the rest of what is not the play's from `current`.
+    /// the viewer's "Song ending", this device's volume, bindings,
+    /// offsets' profiles, graphics and the rest of what is not the
+    /// play's from `current`.
     pub fn settings(&self, current: &Settings) -> Settings {
         let snapshot = Some(&self.record.settings)
             .filter(|v| v.is_object())
@@ -413,6 +414,9 @@ impl Replay {
         s.debug = current.debug;
         s.reduced_motion = current.reduced_motion;
         s.results_panels = current.results_panels.clone();
+        // How it ends is the viewer's (round SE): nothing of it is kept.
+        s.song_ending = current.song_ending;
+        s.song_end_fade = current.song_end_fade;
         s.ddi_score = current.ddi_score;
         s.audio_offset = current.audio_offset;
         s.visual_offset = current.visual_offset;

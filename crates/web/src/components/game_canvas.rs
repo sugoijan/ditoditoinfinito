@@ -2631,6 +2631,11 @@ impl GameCanvas {
             && ctx.props().watch.is_none()
             && !ctx.props().room_stage.as_ref().is_some_and(|o| o.watching)
             && matches!(ctx.props().source, SongSource::Song { .. });
+        // "Song ending" where the play follows it (round SE); else as
+        // ever.
+        if !purpose.follows_song_ending() {
+            config.session.song_ending = None;
+        }
         if let Some(r) = self.kept() {
             crate::replay::publish(&r.id, "playing", None, None);
         }

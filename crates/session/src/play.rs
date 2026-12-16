@@ -216,6 +216,13 @@ pub struct SessionConfig {
     /// (`records`; plan `logging`, "A play's records"): never
     /// a file's path or a title. Set by a shell.
     pub song_id: Option<String>,
+    /// When the play ends (Settings → Gameplay, "Song ending"; round SE,
+    /// [`SongEnd`]): the player's choice, from the settings (a replay's
+    /// too: the viewer's own). `None`: exactly as before the setting,
+    /// end line included: the chart editor's playtest, which its shell
+    /// marks so; a room's stage, a watched one, calibration and a scene
+    /// are given none by the session whatever this says.
+    pub song_ending: Option<SongEndChoice>,
 }
 
 impl SessionConfig {
@@ -252,6 +259,7 @@ impl SessionConfig {
             seat: None,
             results_line_waits: false,
             song_id: None,
+            song_ending: Some(SongEndChoice::from_settings(settings)),
         }
     }
 
@@ -692,6 +700,10 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     chart_index: usize,
     started_host: f64,
     clock_jumps: u32,
+    /// The play held open past the player's finish to its end moment
+    /// ("Song ending": a fade, or When the music ends; round SE): `None`
+    /// where it ends as ever.
+    song_end: Option<SongEnd>,
 }
 
 /// A step of the local player's as the play told it (`battle-voice-v1`):
@@ -1186,6 +1198,27 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             offset: song_offset,
             rate: player.clock().options().rate,
         };
+        // How the play ends, where the player's choice holds (round SE):
+        // never a stage's, a watched one's, a calibration's or a staged
+        // scene's (nor a playtest's, which its shell gives none).
+        let song_end = config
+            .song_ending
+            .filter(|_| {
+                battle.is_none()
+                    && !spectating
+                    && staging.is_none()
+                    && config.calibration.is_none()
+            })
+            .and_then(|choice| {
+                let chart_end = player.judge().last_end_seconds().unwrap_or(song_offset);
+                // A work's own end or fade's end, where the music has it
+                // first.
+                let work_end = music_end
+                    .filter(|(at, _)| *at > music_offset)
+                    .map(|(at, fade)| at + fade);
+                let music_ends = work_end.map_or(duration, |w| w.min(duration));
+                SongEnd::new(choice, chart_end, music_ends)
+            });
         let announcer = announcer_for(
             &config,
             timing,
@@ -1321,6 +1354,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             chart_index,
             started_host: sample.host_time.0,
             clock_jumps: 0,
+            song_end,
         })
     }
 
@@ -1382,7 +1416,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         self.player.set_frame_interval(self.frame_interval);
 
         let sample = self.audio.now();
-        if self.audio.running() {
+        // (Held open past the player's finish, round SE: the play's facts
+        // as it finished, whatever the setting.)
+        if self.audio.running() && !self.outro() {
             let l = sample.output_latency;
             let (_, lo, hi) = self.latency.get_or_insert((l, l, l));
             *lo = lo.min(l);
@@ -1483,13 +1519,28 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 }
                 continue;
             }
+            // (Held open past the player's finish, round SE, the play is
+            // over: nothing restarts it but the results' Retry.)
             if let Some(hint) = self.restart_hint(&raw)
+                && !self.outro()
                 && let Some(restart) = self.restart.as_mut()
             {
                 self.restarted |= restart.edge(raw.pressed, raw.host_time.0);
                 if raw.pressed {
                     self.view.restarting = true;
                     self.view.cancel_hint = hint;
+                }
+                continue;
+            }
+            // Past the last note, When the music ends (round SE): Enter,
+            // a pad's Start or a tap on the skip's plate goes to the end
+            // moment at once (a replay's and the CPU's too).
+            if raw.pressed
+                && self.song_end.as_ref().is_some_and(SongEnd::offered)
+                && self.is_skip(&raw)
+            {
+                if let Some(e) = self.song_end.as_mut() {
+                    e.skip();
                 }
                 continue;
             }
@@ -1534,7 +1585,11 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 continue;
             }
             if let Some(ev) = self.input.feed(&raw) {
-                self.note_device(&raw.device);
+                // (Past the player's finish no press is judged or kept,
+                // nor its device: round SE.)
+                if !self.outro() {
+                    self.note_device(&raw.device);
+                }
                 self.apply(ev, &mut events);
             }
         }
@@ -1710,6 +1765,22 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 self.calibrate_hit(delta);
             }
         }
+        // The play's end moment, where it is held open to it (round SE):
+        // the fade begun as the last note's end passes, the skip offered,
+        // the moment marked as it comes.
+        if let Some(e) = self.song_end.as_mut() {
+            e.advance(
+                song_end::Now {
+                    ctx: now,
+                    song: self.player.judge_time(HostTime(judge_now)),
+                    over: self.player.judge().all_resolved(),
+                    finished: self.player.finished(),
+                    stopped: self.player.failed() || self.aborted,
+                },
+                &self.timing,
+                &mut *self.audio,
+            );
+        }
         // The announcer's lines due now (the moment read only for one
         // that speaks: it is off by default).
         if self.announcer.speaking() {
@@ -1852,6 +1923,18 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // A play left (its results graded QUIT), or a watcher leaving
             // the stage.
             Some(self.ended(if left { Ended::Aborted } else { Ended::Finished }))
+        } else if self.outro()
+            && (self.aborted
+                || self.inputs.interrupted()
+                || (self.inputs.hidden() && !self.plays_on_unseen())
+                || !self.audio.running())
+        {
+            // Held open past the player's finish (round SE): the play
+            // was over, so a quit or an interruption now ends it as its
+            // finish did, kept and shown as finished; the sound stops as
+            // a quit's does.
+            self.audio.stop_all();
+            Some(self.ended(Ended::Played))
         } else if self.aborted {
             self.audio.stop_all();
             // The play ends here, judged to now (`Player::quit_at`).
@@ -1885,7 +1968,15 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // the chart scroll on behind the result card.
             self.view.hide_notes = true;
             Some(self.ended(Ended::Played))
-        } else if self.player.finished() && self.watch.is_none() {
+        } else if self.player.finished()
+            && self.watch.is_none()
+            && self
+                .song_end
+                .as_ref()
+                .is_none_or(|e| e.results_due(sample.context_time))
+        {
+            // As the player finishes; held open to the end moment
+            // (round SE), a second after it.
             Some(self.ended(Ended::Played))
         } else {
             None
@@ -2402,21 +2493,42 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         use ddi_engine::rules::FailPolicy;
         let rules = self.player.ruleset();
         let fail = &rules.fail;
-        // Failed at once; else the last note judged; a play failing at
-        // its end once that end is known.
-        let ended = self.player.finished()
-            || (self.player.judge().all_resolved()
-                && !matches!(fail, FailPolicy::EndOfSong { .. }));
+        let song_time = self.player.judge_time(judged);
+        // Every note judged and the last note's end passed: the later of
+        // its own time and its judgment (round SE; before it, a tap hit
+        // early brought the line before the note's time).
+        let past_last = self.player.judge().all_resolved()
+            && self
+                .player
+                .judge()
+                .last_end_seconds()
+                .is_none_or(|end| song_end::past(song_time, end));
+        let ended = match &self.song_end {
+            // Held open to its end moment (round SE): failed as ever,
+            // else the end moment.
+            Some(e) => {
+                (self.player.finished() && self.player.failed()) || e.reached().is_some()
+            }
+            // Failed at once; else past the last note; a play failing at
+            // its end once that end is known.
+            None => {
+                self.player.finished()
+                    || (past_last && !matches!(fail, FailPolicy::EndOfSong { .. }))
+            }
+        };
         Moment {
             now,
             dt,
-            song_time: self.player.judge_time(judged),
+            song_time,
             combo: self.player.combo(),
             life: rules.gauge.life(),
             danger: rules.gauge.danger() && !matches!(fail, FailPolicy::Off),
             lives: rules.gauge.lives(),
             failed: self.player.failed(),
             ended,
+            // Past the last note, held open to the end moment: nothing
+            // more of the dance is said.
+            outro: self.song_end.is_some() && past_last && !ended,
             // Worked out once, as the end comes.
             full_combo: if ended && !self.announcer.ended() {
                 self.player.results_brief().full_combo
@@ -2625,6 +2737,28 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     }
 
     /// Escape/Backspace, a pad's Back control, or the touch quit button.
+    /// Whether edge `raw` is the skip to the end moment's (round SE):
+    /// Enter where it is no lane's, a pad's Start, or a tap on the skip's
+    /// plate.
+    fn is_skip(&self, raw: &RawInput) -> bool {
+        match &raw.device {
+            DeviceId::Keyboard => {
+                START_KEYS.contains(&raw.control.as_str())
+                    && self
+                        .input
+                        .bindings
+                        .lane_of_slot(&raw.device, raw.slot, &raw.control)
+                        .is_none()
+            }
+            DeviceId::Touch => raw.control == TOUCH_SKIP_CONTROL,
+            DeviceId::Gamepad(id) => self
+                .pad_start
+                .iter()
+                .any(|(p, c)| p == id && *c == raw.control),
+            _ => false,
+        }
+    }
+
     fn is_cancel(&self, raw: &RawInput) -> bool {
         match &raw.device {
             DeviceId::Keyboard => is_cancel_key(&raw.control),
@@ -2781,7 +2915,28 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     pub fn song_going(&self) -> bool {
         self.player.started()
             && !self.over
-            && (self.watch.is_some() || !self.player.finished())
+            && (self.watch.is_some() || !self.player.finished() || self.outro())
+    }
+
+    /// The player finished and the play is held open to its end moment
+    /// (round SE: a fade, or When the music ends): its song goes on, its
+    /// presses reach nothing.
+    fn outro(&self) -> bool {
+        self.song_end.is_some() && self.player.finished() && !self.player.failed()
+    }
+
+    /// Where the play is held open to its end moment, the skip to it
+    /// is offered now (When the music ends, past the last note; round
+    /// SE): the shells show how (`ddi_shell::play_view`), on its plate a
+    /// tap sends [`TOUCH_SKIP_CONTROL`].
+    pub fn outro_skip(&self) -> bool {
+        !self.over && self.song_end.as_ref().is_some_and(SongEnd::offered)
+    }
+
+    /// The play's end moment's context time, once it has come, where the
+    /// play is held open to it (round SE).
+    pub fn end_moment(&self) -> Option<f64> {
+        self.song_end.as_ref().and_then(SongEnd::reached)
     }
 }
 
@@ -2967,6 +3122,8 @@ mod cover;
 pub mod purpose;
 mod records;
 pub use records::rounded;
+pub mod song_end;
+pub use song_end::{SongEnd, SongEndChoice};
 pub mod staging;
 pub use purpose::Purpose;
 pub mod watch;

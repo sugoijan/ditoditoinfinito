@@ -597,6 +597,9 @@ pub struct PlayView<H: PlayHost> {
     staged_links: Option<Vec<StagedLink>>,
     /// A watched stage as the last frame drew it.
     watch_drawn: Option<WatchDrawn>,
+    /// The skip's plate a play held open to the music's end showed in
+    /// the last frame (round SE), drawn by the overlay.
+    outro_drawn: Option<crate::opponents::OwnOut>,
     /// A watched stage's frames as they went ([`WatchTrace`]).
     watch_trace: WatchTrace,
     /// The song's generated background (plan `phase-8-gaps`,
@@ -699,6 +702,7 @@ impl<H: PlayHost> PlayView<H> {
             plate_drawn: None,
             links_drawn: Vec::new(),
             watch_drawn: None,
+            outro_drawn: None,
             watch_trace: WatchTrace::default(),
             waiting_drawn: false,
             generated: None,
@@ -918,6 +922,7 @@ impl<H: PlayHost> PlayView<H> {
     /// The play is over for good: no lyrics or layers, the movies reset.
     pub fn clear(&mut self) {
         self.playing_at = None;
+        self.outro_drawn = None;
         self.set_lyrics(None);
         self.set_stage_track(None);
         self.movies.reset();
@@ -1147,6 +1152,13 @@ impl<H: PlayHost> PlayView<H> {
     /// plays, or no stage).
     pub fn watch_drawn(&self) -> Option<&WatchDrawn> {
         self.watch_drawn.as_ref()
+    }
+
+    /// The skip's words the last frame showed past the last note of a
+    /// play held open to the music's end (round SE; tests and the web's
+    /// debug state).
+    pub fn outro_drawn(&self) -> Option<&str> {
+        self.outro_drawn.as_ref().and_then(|o| o.skip.as_deref())
     }
 
     /// The attack policy's label as the last frame drew it: the policy,
@@ -2180,6 +2192,24 @@ impl<H: PlayHost> PlayView<H> {
                     veil: crate::opponents::ENDED_VEIL,
                 })
             });
+        // A play held open to the music's end (round SE, "Song
+        // ending"), past its last note: how to skip to the results, on
+        // the skip's plate at the band's foot, as a stage watched after
+        // the player is out of it says it, nothing dimmed.
+        let outro = (watch.is_none() && session.outro_skip()).then(|| {
+            use ddi_l10n::msg::prompt as m;
+            crate::opponents::OwnOut {
+                panel: band_box,
+                mark: String::new(),
+                skip: Some(if screen.touch {
+                    m::play_skip_outro_tap().into()
+                } else {
+                    m::play_skip_outro("Enter").into()
+                }),
+                dimmed: false,
+                veil: 0.0,
+            }
+        });
         // What a tap follows, and where one skips.
         let css = |r: [f32; 4]| r.map(|v| v / screen.ratio);
         let mut watch_at: Vec<(Option<usize>, [f32; 4])> = Vec::new();
@@ -2396,7 +2426,10 @@ impl<H: PlayHost> PlayView<H> {
         });
         let skip_at = own_out
             .as_ref()
+            .or(outro.as_ref())
             .and_then(|o| o.skip.as_ref().map(|_| css(o.skip_area(screen.ratio))));
+        let outro_shown = outro.is_some();
+        self.outro_drawn = outro;
         if let Some(w) = watch {
             let seats = shown
                 .as_ref()
@@ -2477,6 +2510,7 @@ impl<H: PlayHost> PlayView<H> {
         if lyrics.is_some()
             || shown.is_some()
             || attack_shown
+            || outro_shown
             || volume_place.is_some()
             || self.touch_frame.is_some()
         {
@@ -2535,6 +2569,7 @@ impl<H: PlayHost> PlayView<H> {
         shown: Option<Overlay>,
         attack: Option<Attack>,
     ) {
+        let outro = self.outro_drawn.clone();
         if !self.ensure_overlay(device, queue, target.format) {
             return;
         }
@@ -2585,6 +2620,10 @@ impl<H: PlayHost> PlayView<H> {
             // A player out of the stage: their own field dimmed, saying
             // why, and how to skip to the results.
             if let Some(o) = attack.as_ref().and_then(|a| a.own_out.as_ref()) {
+                crate::opponents::draw_own_out(list, o, ratio, &mut measure);
+            }
+            // A play held open to the music's end: its skip (round SE).
+            if let Some(o) = &outro {
                 crate::opponents::draw_own_out(list, o, ratio, &mut measure);
             }
             // Who attacks whom: the outlines and where the lines land,

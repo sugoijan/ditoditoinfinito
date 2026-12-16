@@ -20,6 +20,7 @@
 //! | Life, Battery lives | a bar, or so many lives |
 //! | Life difficulty, DDR gauge | one made-up run of judgments through each value's own gauge, the engine's: the life over it on one scale for every tile, or the lives left (round LR, `super::options_gauges`) |
 //! | Fail | the song's line, where an empty life ends it |
+//! | Song ending | the song's music as its loudness along it, the notes over its first part and where the play ends (round SE, `art::song_end`) |
 //! | Score display | the number as the play shows it |
 //! | Chart ratings | the radar it comes with |
 //! | Without center | the charts a song has, and those added |
@@ -201,6 +202,12 @@ const ROWS: &[Row] = &[
             m::explain_fail_off,
         ]),
         draws: Draws::Scene(Liveness::Stills),
+    },
+    Row {
+        key: "song_ending",
+        size: ([340.0, 150.0], 2),
+        says: Says::Each(&[m::explain_song_ending_after, m::explain_song_ending_music]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::song_end(env, size, i == 1, 0.0))),
     },
     Row {
         key: "ddi.score",

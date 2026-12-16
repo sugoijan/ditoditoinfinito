@@ -66,6 +66,15 @@ impl Purpose {
     pub fn shows_timing_hint(self, auto: bool) -> bool {
         !(self.calibration || self.replay || self.scene || self.stage || auto)
     }
+
+    /// Ends as the player's "Song ending" says (round SE,
+    /// `SessionConfig::song_ending`): a song played for itself, a
+    /// replay (as its viewer's setting says) and the solo CPU; never a
+    /// calibration test, the chart editor's playtest, a scene or a
+    /// room's stage, which end as they always did.
+    pub fn follows_song_ending(self) -> bool {
+        !(self.calibration || self.playtest || self.scene || self.stage)
+    }
 }
 
 #[cfg(test)]
@@ -79,19 +88,20 @@ mod tests {
     #[test]
     fn each_purpose_keeps_ghosts_and_tells_as_the_shells_decided() {
         let p = Purpose::default();
-        // (name, purpose, keeps, ghost, prior, timing hint)
+        // (name, purpose, keeps, ghost, prior, timing hint, song ending)
         let table = [
-            ("a song", p, true, true, true, true),
-            ("a replay", Purpose { replay: true, ..p }, false, false, false, false),
-            ("calibration", Purpose { calibration: true, ..p }, false, false, false, false),
-            ("a playtest", Purpose { playtest: true, ..p }, false, false, false, true),
-            ("a scene", Purpose { scene: true, ..p }, false, false, false, false),
-            ("the solo CPU", Purpose { cpu: true, ..p }, false, false, false, true),
-            ("a stage", Purpose { stage: true, ..p }, false, false, false, false),
+            ("a song", p, true, true, true, true, true),
+            ("a replay", Purpose { replay: true, ..p }, false, false, false, false, true),
+            ("calibration", Purpose { calibration: true, ..p }, false, false, false, false, false),
+            ("a playtest", Purpose { playtest: true, ..p }, false, false, false, true, false),
+            ("a scene", Purpose { scene: true, ..p }, false, false, false, false, false),
+            ("the solo CPU", Purpose { cpu: true, ..p }, false, false, false, true, true),
+            ("a stage", Purpose { stage: true, ..p }, false, false, false, false, false),
             // A watched stage is a stage (its order says it is watched).
-            ("a watched stage", Purpose { stage: true, ..p }, false, false, false, false),
+            ("a watched stage", Purpose { stage: true, ..p }, false, false, false, false, false),
         ];
-        for (name, purpose, keeps, ghost, prior, hint) in table {
+        for (name, purpose, keeps, ghost, prior, hint, ending) in table {
+            assert_eq!(purpose.follows_song_ending(), ending, "{name} song ending");
             assert_eq!(purpose.keeps(), keeps, "{name} kept");
             assert_eq!(purpose.has_ghost(), ghost, "{name} ghost");
             assert_eq!(purpose.has_prior(), prior, "{name} prior");

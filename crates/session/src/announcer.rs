@@ -636,9 +636,14 @@ pub struct Moment {
     /// The lives left, where the gauge counts lives.
     pub lives: Option<u32>,
     pub failed: bool,
-    /// The end is known: failed at once, the last note judged (or the
-    /// song over, when a play fails at its end).
+    /// The end is known: failed at once, the last note judged and its
+    /// time passed (or the song over, when a play fails at its end), or
+    /// the play's end moment where it is held open to it
+    /// (`crate::play::song_end`).
     pub ended: bool,
+    /// Past the last note, the play held open to its end moment (round
+    /// SE): its routine lines (combos, comments) are over.
+    pub outro: bool,
     /// The full combo kept, once the end is known.
     pub full_combo: FullCombo,
 }
@@ -1092,7 +1097,7 @@ impl<B> Announcer<B> {
         if !self.ended {
             self.since += m.dt.clamp(0.0, 0.25);
         }
-        let dancing = !self.ended && self.first_note.is_some_and(|f| m.song_time >= f);
+        let dancing = !self.ended && !m.outro && self.first_note.is_some_and(|f| m.song_time >= f);
         if dancing {
             // A battery gauge's life lost (ours): the last one left said
             // whatever the gate (once a play, and the one that matters),

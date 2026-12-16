@@ -1458,6 +1458,7 @@ mod tests {
     /// round DP; and for the backdrop's brightness 0.8 where it was 0.6,
     /// one sky floor for every scene, round PN; and for the settings'
     /// `stills_ahead_off: false`, round PL, and `log_json: false`, round
-    /// LG3, the text otherwise byte for byte the same).
-    const PIN: u64 = 14451221069094473647;
+    /// LG3, and `song_ending: AfterLastNote, song_end_fade: 0.000`, round
+    /// SE, the text otherwise byte for byte the same).
+    const PIN: u64 = 17220161622253668630;
 }

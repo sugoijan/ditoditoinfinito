@@ -89,6 +89,10 @@ prompt-play-quit-button = 終了ボタンを長押しまたは2回押し
 
 prompt-play-restart = { $key }を長押しまたは2回押しでリスタート
 
+prompt-play-skip-outro = { $key }：結果へ
+
+prompt-play-skip-outro-tap = 結果へ
+
 # CPU prototype controls on the start card and results footer (wraps).
 # $seed (String) is the exact reproducible random seed, without grouping.
 # $strength (Number) is the ability multiplier, not a promised score.

@@ -80,6 +80,25 @@ impl ChartRatings {
 /// The start prompt's countdowns Options offers, seconds (0: off).
 pub const START_COUNTDOWNS: [f32; 4] = [0.0, 3.0, 5.0, 10.0];
 
+/// The fades Settings offers after a play's last note, seconds (0: off;
+/// [`Settings::song_end_fade`], round SE).
+pub const SONG_END_FADES: [f32; 6] = [0.0, 1.0, 2.0, 3.0, 5.0, 10.0];
+
+/// When a play ends (Settings → Gameplay, "Song ending"; round SE): after
+/// its last note, as ever (with a fade of the music where
+/// [`Settings::song_end_fade`] asks), or when the music ends. A play's
+/// judging, log and record are the same either way; only the moment its
+/// end line is said and its results open moves.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SongEnding {
+    /// After the last note (with the fade, if any).
+    #[default]
+    AfterLastNote,
+    /// When the music ends (a skip goes there at once, after the last
+    /// note).
+    MusicEnds,
+}
+
 /// Song offsets closer to zero than this (half a millisecond) are dropped.
 const SONG_OFFSET_EPSILON: f64 = 0.0005;
 
@@ -319,6 +338,16 @@ pub struct Settings {
     /// before it starts by itself; 0: it waits for Start
     /// ([`START_COUNTDOWNS`], plan `start-prompt`).
     pub start_countdown: f32,
+    /// When a play ends: after its last note (the default) or when the
+    /// music ends ([`SongEnding`]; round SE). Never a room's stage's, a
+    /// calibration's, a playtest's or a scene's, which end as ever.
+    #[serde(deserialize_with = "ddi_engine::lenient")]
+    pub song_ending: SongEnding,
+    /// With [`SongEnding::AfterLastNote`]: seconds the music fades out
+    /// over from the last note's end, the play's end moment the fade's
+    /// end ([`SONG_END_FADES`]; 0: none, the play ends as ever).
+    #[serde(deserialize_with = "ddi_engine::lenient")]
+    pub song_end_fade: f32,
     /// Basic or Advanced (Options → Interface, "Show advanced options" Off
     /// or On; plan `ui-levels`, stage 1): at Basic, Options and the start
     /// prompt hide the Advanced rows, which keep their effect (a section
@@ -1227,6 +1256,8 @@ impl Default for Settings {
             cursor_style: CursorStyle::default(),
             cursor_size: 28.0,
             start_countdown: 3.0,
+            song_ending: SongEnding::AfterLastNote,
+            song_end_fade: 0.0,
             level: Level::Basic,
             level_decided: true,
             results_panels: "Overview".into(),
@@ -1674,6 +1705,12 @@ impl Settings {
             self.start_countdown = defaults.start_countdown;
         }
         self.start_countdown = nearest(self.start_countdown, START_COUNTDOWNS);
+        // One of the fades Settings offers (a hand edit: the nearest).
+        self.song_end_fade = if self.song_end_fade.is_finite() {
+            nearest(self.song_end_fade, SONG_END_FADES)
+        } else {
+            defaults.song_end_fade
+        };
         for v in [&mut self.audio_offset, &mut self.visual_offset] {
             *v = finite_in!(*v, -0.5, 0.5, 0.0);
         }

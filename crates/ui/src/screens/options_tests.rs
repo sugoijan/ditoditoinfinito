@@ -5004,9 +5004,11 @@ fn a_card_picture_makes_one_tile() {
     // settings (one more model copy in Look, 29 before). Round PX-L: the
     // home's General tile draws the cursor chosen by itself, no Cursor
     // card's tile made for it (one fewer everywhere,
-    // ((18, 55, 23), (30, 30, 37), (4, 6, 9)) before).
+    // ((18, 55, 23), (30, 30, 37), (4, 6, 9)) before). Round SE:
+    // Gameplay's Song ending (its card's diagram a tile) and its fade's
+    // dial, ((17, 54, 22), …) before.
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((17, 54, 22), (29, 29, 36), (3, 5, 8)));
+    assert_eq!(made, ((18, 55, 24), (29, 29, 36), (3, 5, 8)));
 }
 
 /// Start countdown's picture cuts no word and no control at any size it
@@ -5109,8 +5111,9 @@ fn the_find_field_folds_its_names_once() {
     // index, then texts folded a key: before round S4C ((392, 5), [578,
     // 602, 602]), every name folded again at each key and the rows shown
     // made once more for the index. Round PC: a controller's card is
-    // named (its short name), one text more.
-    assert_eq!((first, keys), ((606, 4), vec![1, 1, 1]));
+    // named (its short name), one text more. Round SE: Song ending and
+    // its fade, their group's name and words (606 before).
+    assert_eq!((first, keys), ((616, 4), vec![1, 1, 1]));
 }
 
 /// Settings' cards lay their bands out once an arrow less (the state's

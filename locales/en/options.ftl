@@ -202,6 +202,8 @@ options-group-twists = Twists
 options-group-strict = How strict
 # Rulesets other than the game's own and their rows.
 options-group-rulesets = Other rulesets
+# Song ending and its fade: how a play ends after its last note.
+options-group-song-end = End of a song
 options-group-danoni = Dancing☆Onigiri rules
 options-group-arrows = Arrows
 # What is drawn on the lanes during a play: judgment words, the score.
@@ -506,6 +508,21 @@ options-fail-immediate = Immediate
 options-fail-delayed = Delayed
 options-fail-at-end = Fail at end
 options-fail-description = When an empty life bar fails the play: at once, ending the song; at once but playing on to the end; only if it is still empty at the end; or never. The results say when the bar emptied. FFR's rules always fail at once.
+
+# Gameplay → End of a song: when a play ends and its results open (a
+# choice of two, in a card about 300 px wide).
+options-song-ending = Song ending
+# The play ends right after its last note (the default).
+options-song-ending-after-last-note = After the last note
+# The play stays on screen while the rest of the music plays.
+options-song-ending-music-ends = When the music ends
+options-song-ending-description = When a play ends and its results open: right after the last note, or once the music has played to its end, which Enter or Start skips to after the last note. Battles always end after the last note.
+
+# Gameplay → End of a song, shown with "After the last note": how long the
+# music takes to fade to silence after the last note; Off, or a number of
+# seconds ("3 s").
+options-song-end-fade = Fade out
+options-song-end-fade-description = After the last note, the music fades to silence over this long, and the results open a second later. Off ends the play right after the last note, the music playing on under the results.
 
 options-life-difficulty = Life difficulty
 options-life-difficulty-description = Higher drains the life bar faster and refills it slower (StepMania's levels; 4 is the ruleset's own). DDR A's gauge and FFR's life keep their own.
@@ -2040,6 +2057,14 @@ options-dial-countdown-off = You start each song yourself.
 # Variables:
 #   $seconds (Number) - the countdown's seconds
 options-dial-countdown = A song you choose starts by itself after { $seconds } seconds.
+# Under Fade out's number in its dial (Song ending's fade).
+options-dial-song-end-fade-off = The play ends right after the last note.
+# Variables:
+#   $seconds (Number) - the fade's seconds (1, 2, 3, 5 or 10)
+options-dial-song-end-fade = { $seconds ->
+    [one] The music fades out over { $seconds } second after the last note.
+   *[other] The music fades out over { $seconds } seconds after the last note.
+}
 # Under a room's Stages in its dial.
 options-dial-stages-open = The match goes on until the host ends it.
 # Variables:
@@ -2196,6 +2221,9 @@ options-explain-fail-immediate = An empty life bar ends the song at once.
 options-explain-fail-delayed = An empty life bar fails the play, which goes on to the song's end.
 options-explain-fail-end = Failed only if the life bar is still empty at the end.
 options-explain-fail-off = Never failed.
+# Song ending: After the last note, When the music ends.
+options-explain-song-ending-after = The results open right after the last note.
+options-explain-song-ending-music = The play stays on screen until the music ends. You can skip to the results after the last note.
 # Fail's tiles (Advanced): the names under a tile's two pictures of one
 # play, the first a while after the life ran out, the second just after
 # the song's end. Short: each sits under a half of a small picture.

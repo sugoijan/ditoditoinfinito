@@ -20,6 +20,11 @@
 //! on 2026-12-05 (round SK) Generated background's first choice the dusk
 //! sky, its default, in Off's place, and every effect's digest anew for
 //! the settings' new field (`sky_moved`), each line's section kept;
+//! on 2026-12-16 (round SE) Song ending and its Fade out added after
+//! the Dancing☆Onigiri rules' rows (`in Rules`, where the model makes
+//! them; Song ending before Start countdown at Basic), and every
+//! effect's digest anew for the settings' two new fields, each line's
+//! section and place kept;
 //! write it again only on purpose, for a change that adds,
 //! removes or renames a row or changes its level: `DDI_WRITE_OPTIONS_ROWS=<file> cargo test -p
 //! ddi-ui --lib options_rows_tests`.

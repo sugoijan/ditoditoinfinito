@@ -23,6 +23,9 @@
 //! - **Cursor size**: the pointer drawn at the size shown.
 //! - **Chat opacity**: the chat behind the lanes at the opacity shown.
 //! - **Start countdown**: the Start button filling as the countdown does.
+//! - **Fade out** (Song ending's): the song's music narrowing to nothing
+//!   over the fade after the last note, where the play ends
+//!   (`super::options_explained_art::song_end`, round SE).
 //! - **A room's Stages**: the match's stages as the room lists them, its
 //!   Picks part-way through (round BP).
 //! - **A room's list's size, Shocks per attack, Attacks at once**: as many
@@ -72,6 +75,7 @@ const DIALS: &[(&str, Shape)] = &[
     ("visual_offset", offset_dial),
     ("chat_opacity", chat_dial),
     ("start_countdown", countdown_dial),
+    ("song_end_fade", song_end_fade_dial),
     ("rule.stages", stages_dial),
     ("rule.list_size", list_size_dial),
     ("rule.shocks", shocks_dial),
@@ -331,6 +335,28 @@ fn countdown_dial(spec: &mut DialSpec, made: &Made) {
             m::dial_countdown_off()
         } else {
             m::dial_countdown(seconds)
+        })
+    }));
+}
+
+/// Song ending's fade (round SE): the music narrowing to nothing over the
+/// fade after the last note, the play's end at its end.
+fn song_end_fade_dial(spec: &mut DialSpec, made: &Made) {
+    spec.size = [420.0, 180.0];
+    let s = made.at.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let fade = s(i).song_end_fade;
+        moving(move |env, size, _, _| {
+            super::options_explained_art::song_end(env, size, false, fade)
+        })
+    }));
+    let s = made.at.clone();
+    spec.sentence = Some(Rc::new(move |i| {
+        let seconds = s(i).song_end_fade;
+        String::from(if seconds <= 0.0 {
+            m::dial_song_end_fade_off()
+        } else {
+            m::dial_song_end_fade(seconds)
         })
     }));
 }

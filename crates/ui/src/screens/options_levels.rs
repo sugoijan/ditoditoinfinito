@@ -78,6 +78,10 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("danoni.gauge", Advanced),
     ("danoni.range", Advanced),
     ("danoni.excessive", Advanced),
+    // When a play ends (round SE): plain words, the player's own; its
+    // fade a finer control under it.
+    ("song_ending", Basic),
+    ("song_end_fade", Advanced),
     // Timing. A device's offset is calibration's result (Basic), so it
     // has no default to count at Basic (`OptionsModel`'s defaults).
     ("calibrate", Basic),
@@ -465,8 +469,9 @@ pub(crate) mod tests {
         assert_eq!(m.notice, "2 settings back to their defaults.");
         assert_eq!(m.settings.level, Basic);
         // Gameplay at Basic: Speed, Reverse, the plain assists (stage 2),
-        // how strict the timing is, and the start countdown again (round
-        // ST1), with nothing changed no count.
+        // how strict the timing is, when a song ends (round SE) and the
+        // start countdown again (round ST1), with nothing changed no
+        // count.
         let notes: Vec<String> = section(&m.data(), "Gameplay")
             .unwrap()
             .options
@@ -483,6 +488,7 @@ pub(crate) mod tests {
                 "no_holds",
                 "ddi.difficulty",
                 "ddi.practice",
+                "song_ending",
                 "start_countdown"
             ]
         );

@@ -177,6 +177,13 @@ pub const TREE: &[Branch] = &[
                 name: m::group_strict,
                 entries: &[Row("ddi.difficulty"), Row("ddi.practice"), Row("ddi.boos")],
             },
+            // When a play ends and its results open (round SE): before
+            // the other rulesets' rows (Fail among them), shown under
+            // every ruleset.
+            Group {
+                name: m::group_song_end,
+                entries: &[Row("song_ending"), Row("song_end_fade")],
+            },
             Group {
                 name: m::group_rulesets,
                 entries: &[

@@ -268,6 +268,11 @@ impl Request {
         // no grade of the player's own).
         config.results_line_waits = self.purpose().reveals_grade()
             && !self.stage.as_ref().is_some_and(|s| s.watching);
+        // "Song ending" where the play follows it (round SE); else as
+        // ever.
+        if !self.purpose().follows_song_ending() {
+            config.song_ending = None;
+        }
         config
     }
 

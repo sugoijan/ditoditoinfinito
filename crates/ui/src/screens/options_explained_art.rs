@@ -652,3 +652,111 @@ pub fn repeats(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
     }
     frame("Repeats", c)
 }
+
+/// Song ending's seconds of music in [`song_end`]'s picture: the notes
+/// end at [`SONG_LAST_NOTE`], the music goes on to [`SONG_MUSIC`], room for
+/// the longest fade (10 s) and a little more.
+const SONG_MUSIC: f32 = 40.0;
+const SONG_LAST_NOTE: f32 = 26.0;
+
+/// Song ending and its fade (round SE): a song's music as its loudness
+/// along it (an envelope), the notes over its first part, and the play's
+/// end moment, a line across. What plays before it is drawn full; after
+/// the last note with a fade, the music narrows to nothing over the fade
+/// and nothing is heard after it; with no fade, the rest of the music is
+/// drawn faint (it plays on under the results); when the music ends, the
+/// end moment is the music's end. `music`: When the music ends; else
+/// After the last note with `fade` seconds of fade.
+pub fn song_end(env: &Env, [w, h]: [f32; 2], music: bool, fade: f32) -> Actor {
+    let (x0, x1) = (-w * 0.44, w * 0.44);
+    let x = |t: f32| x0 + (x1 - x0) * t / SONG_MUSIC;
+    let base = h * 0.14;
+    // The music's loudness at second `t`: a made-up song's, the same in
+    // every picture, closing to nothing at its end.
+    let loud = |t: f32| -> f32 {
+        let swell = 0.62 + 0.24 * (t * 0.71).sin() * (t * 0.23).cos() + 0.14 * (t * 1.9).sin();
+        let close = ((SONG_MUSIC - t) / 1.5).clamp(0.0, 1.0);
+        let open = (t / 0.8).clamp(0.0, 1.0);
+        h * 0.21 * swell * close * open
+    };
+    let fade = if music { 0.0 } else { fade.max(0.0) };
+    let end = if music {
+        SONG_MUSIC
+    } else {
+        (SONG_LAST_NOTE + fade).min(SONG_MUSIC)
+    };
+    // Heard on the play's screen: to the end moment, narrowing over the
+    // fade.
+    let heard = |t: f32| -> f32 {
+        let narrow = if fade > 0.0 {
+            (1.0 - (t - SONG_LAST_NOTE) / fade).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        loud(t) * narrow
+    };
+    let samples = |from: f32, to: f32, f: &dyn Fn(f32) -> f32| -> Vec<f32> {
+        let n = (((to - from) / SONG_MUSIC * 96.0).ceil() as usize).max(2) + 1;
+        (0..n)
+            .map(|k| f(from + (to - from) * k as f32 / (n - 1) as f32))
+            .collect()
+    };
+    let style = ddi_actor::curve::Style {
+        stroke: 0.0,
+        fill: ddi_actor::GraphFill::Mirrored,
+        base,
+    };
+    let mut c = Vec::new();
+    c.push(crate::look::curve(
+        "Heard",
+        &samples(0.0, end, &heard),
+        [x(0.0), x(end)],
+        style,
+        alpha(env.color("Graph.Line"), 0.85),
+    ));
+    // No fade: the rest plays on under the results, faint here.
+    if !music && fade <= 0.0 && end < SONG_MUSIC {
+        c.push(crate::look::curve(
+            "After",
+            &samples(end, SONG_MUSIC, &loud),
+            [x(end), x1],
+            style,
+            alpha(env.color("Line2"), 0.7),
+        ));
+    }
+    // The notes, over the music up to the last note.
+    let notes = [
+        1.5f32,
+        4.0,
+        6.5,
+        8.0,
+        10.5,
+        13.0,
+        15.5,
+        17.0,
+        19.5,
+        22.0,
+        24.0,
+        SONG_LAST_NOTE,
+    ];
+    let size = (h * 0.1).clamp(4.0, 14.0);
+    for (k, t) in notes.iter().enumerate() {
+        let lift = [0.0, 0.5, 0.2, 0.8][k % 4] * size;
+        c.push(piece(
+            &format!("Note{k}"),
+            [size, size],
+            [x(*t), -h * 0.3 - lift],
+            env.color("Accent"),
+            size * 0.25,
+        ));
+    }
+    // The end moment.
+    c.push(bar(
+        "End",
+        [x(end), -h * 0.44],
+        [x(end), h * 0.44],
+        (h * 0.016).max(1.6),
+        env.color("Text"),
+    ));
+    frame("SongEnd", c)
+}

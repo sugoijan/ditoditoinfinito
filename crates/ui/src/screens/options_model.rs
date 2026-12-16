@@ -32,7 +32,8 @@ use crate::state::bind::Bound;
 use crate::state::settings::{
     BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, CursorStyle, FIELD_FILTERS, GeneratedBackground,
     ChartRatings, Graphics, INFINITO, OpponentFields, RoomAhead, PadBindings, Palette, ParamValue, ReducedMotion, START_COUNTDOWNS,
-    JudgmentWords, Level, ScoreDisplay, Settings, VideoMode, slider_to_volume, volume_to_slider,
+    JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, VideoMode, slider_to_volume,
+    volume_to_slider,
 };
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, options as m};
@@ -1643,6 +1644,33 @@ impl OptionsModel {
                 m::danoni_excessive_description(),
             ),
         ]);
+        // When a play ends (round SE), under every ruleset; its fade
+        // shown where it applies.
+        rows.push(choice(
+            "song_ending",
+            m::song_ending(),
+            labels(&SONG_ENDINGS),
+            pos(&SONG_ENDINGS, s.song_ending),
+            m::song_ending_description(),
+        ));
+        if s.song_ending == SongEnding::AfterLastNote {
+            rows.push(choice(
+                "song_end_fade",
+                m::song_end_fade(),
+                SONG_END_FADES.iter().map(|&f| {
+                    if f == 0.0 {
+                        common::off()
+                    } else {
+                        m::seconds(f)
+                    }
+                }),
+                SONG_END_FADES
+                    .iter()
+                    .position(|f| (f - s.song_end_fade).abs() < 0.01)
+                    .unwrap_or(0),
+                m::song_end_fade_description(),
+            ));
+        }
         part("Rules", rows)
     }
 
@@ -3369,6 +3397,8 @@ impl OptionsModel {
             "start_countdown" => {
                 s.start_countdown = START_COUNTDOWNS.get(i).copied().unwrap_or(0.0)
             }
+            "song_ending" => s.song_ending = at(&SONG_ENDINGS, i),
+            "song_end_fade" => s.song_end_fade = SONG_END_FADES.get(i).copied().unwrap_or(0.0),
             "graphics" => s.graphics = at(&GRAPHICS, i),
             "debug" => s.debug = on,
             SHOW_ADVANCED => s.level = if on { Level::Advanced } else { Level::Basic },
@@ -4697,6 +4727,10 @@ const ROOM_AHEAD: [Labeled<RoomAhead>; 3] = [
 const GRAPHICS: [Labeled<Graphics>; 2] = [
     (Graphics::Auto, m::graphics_auto),
     (Graphics::WebGl2, m::graphics_webgl2),
+];
+const SONG_ENDINGS: [Labeled<SongEnding>; 2] = [
+    (SongEnding::AfterLastNote, m::song_ending_after_last_note),
+    (SongEnding::MusicEnds, m::song_ending_music_ends),
 ];
 const FAIL_TYPES: [Labeled<FailType>; 4] = [
     (FailType::Immediate, m::fail_immediate),
