@@ -21,7 +21,8 @@
 //! (`https://songs.invalid/keep-<n>`, `input.url`) opens as the scope
 //! `keep-<n>`, which the game then fetches as an item, saving it into
 //! the store (`saving`) and answering kept, or as there already,
-//! unchanged.
+//! unchanged; `https://songs.invalid/again-<n>` opens `again-<n>`, which
+//! writes song `k-<n>` again and answers it as changed.
 
 use std::path::Path;
 
@@ -66,6 +67,15 @@ fn keep_new(store: &Path, n: u32) -> Outcome<(String, bool)> {
         std::fs::write(dir.join(name), bytes)?;
     }
     Ok((id, new))
+}
+
+/// Item `keep-<n>` or `again-<n>` ([`ByAddress`]): whether it is written
+/// again, and its number.
+fn by_address(item: &str) -> Outcome<(bool, u32)> {
+    match item.strip_prefix("again-") {
+        Some(n) => number(&format!("keep-{n}")).map(|n| (true, n)),
+        None => number(item).map(|n| (false, n)),
+    }
 }
 
 /// The item `keep-<n>`'s number.
@@ -140,7 +150,7 @@ impl Source for KeeperAs {
         let id = keep(store(cx)?, n)?;
         Ok(Delivery::Managed {
             songs: vec![id],
-            unchanged: 0,
+            unchanged: Vec::new(),
         })
     }
 
@@ -153,6 +163,12 @@ impl Source for KeeperAs {
 /// address of item `keep-<n>`.
 pub fn address(n: u32) -> String {
     format!("https://songs.invalid/keep-{n}")
+}
+
+/// The address of item `again-<n>` ([`ByAddress`]): song `k-<n>` written
+/// again, changed.
+pub fn address_again(n: u32) -> String {
+    format!("https://songs.invalid/again-{n}")
 }
 
 /// The keeping source reached by a work's address alone, under `id`
@@ -175,26 +191,27 @@ impl Source for ByAddress {
             .trim()
             .strip_prefix("https://songs.invalid/")
             .ok_or_else(|| Failure::with(FailCode::InvalidInput, "not a work's address"))?;
-        let n = number(item)?;
+        let (again, n) = by_address(item)?;
+        let what = if again { "again" } else { "keep" };
         Ok(Opened {
-            scope: format!("keep-{n}"),
+            scope: format!("{what}-{n}"),
             title: Some(Text::en(format!("Generated Song {}", 40 + n))),
         })
     }
 
     fn fetch(&self, cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
-        let n = number(item)?;
+        let (again, n) = by_address(item)?;
         cx.progress(Step::Saving, Some(1), Some(1), None);
         let (id, new) = keep_new(store(cx)?, n)?;
-        Ok(if new {
+        Ok(if new || again {
             Delivery::Managed {
                 songs: vec![id],
-                unchanged: 0,
+                unchanged: Vec::new(),
             }
         } else {
             Delivery::Managed {
                 songs: Vec::new(),
-                unchanged: 1,
+                unchanged: vec![id],
             }
         })
     }

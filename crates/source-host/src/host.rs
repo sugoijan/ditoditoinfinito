@@ -228,13 +228,14 @@ pub enum Event {
     },
     /// A fetch kept in `plugin`'s own store (`managed`): its store's
     /// snapshot admitted, `songs` the ids of the item's songs in it new or
-    /// changed (the game's ids for them), `unchanged` how many more were
-    /// there already as they are.
+    /// changed (the game's ids for them), `unchanged` the ids of its
+    /// other songs, there already as they are: every song of the item,
+    /// each in the snapshot.
     Kept {
         op: OpId,
         plugin: String,
         songs: Vec<String>,
-        unchanged: u32,
+        unchanged: Vec<String>,
     },
 }
 

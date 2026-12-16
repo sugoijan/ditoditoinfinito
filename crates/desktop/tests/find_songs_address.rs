@@ -8,7 +8,9 @@
 //! ids; Find songs offers an address field and Import in the search's
 //! place, imports what the address opens, and says what changed (saved,
 //! or there already, unchanged), or that it could not use what it was
-//! given. Switched off, the store goes back to the built-in importer once
+//! given. What it imports comes back where the player had hidden it,
+//! changed or not, as importing does; another song hidden stays hidden.
+//! Switched off, the store goes back to the built-in importer once
 //! the plugin's process is gone.
 //!
 //! The plugin's process is this test's own executable, hard linked (or
@@ -74,6 +76,33 @@ fn until_kept(h: &mut Harness, songs: &Songs, want: &[&str]) {
             started.elapsed() < Duration::from_secs(60),
             "never {want:?}: {:?}",
             kept_ids(songs)
+        );
+        std::thread::sleep(Duration::from_millis(20));
+        h.run(0.05);
+    }
+}
+
+/// Whether the player hid song `id` (listed).
+fn hidden(songs: &Songs, id: &str) -> bool {
+    let library = songs.library.borrow();
+    let song = library
+        .as_ref()
+        .and_then(|l| l.songs.iter().find(|s| s.entry.id == id))
+        .expect("listed");
+    songs.hidden.borrow().hides(song)
+}
+
+/// Until the note `text` shows and song `id` is no longer hidden.
+fn until_shown(h: &mut Harness, songs: &Songs, text: &str, id: &str) {
+    let started = Instant::now();
+    loop {
+        songs.poll_kept();
+        if shows(h, text) && !hidden(songs, id) {
+            return;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "never {text:?} with {id} shown"
         );
         std::thread::sleep(Duration::from_millis(20));
         h.run(0.05);
@@ -172,6 +201,40 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
     until(&mut h, "unchanged", |h| {
         shows(h, "This song is in your library already, unchanged.")
     });
+
+    // Hidden by the player: what an import names comes back, changed
+    // (written again) or as it was; another song hidden stays hidden.
+    // (What the imports before named brought back first: hidden after.)
+    let started = Instant::now();
+    while songs.showing_kept() {
+        assert!(started.elapsed() < Duration::from_secs(60), "never listed");
+        songs.poll_kept();
+        std::thread::sleep(Duration::from_millis(20));
+        h.run(0.05);
+    }
+    for id in ["k-1", "k-2", "k-3"] {
+        songs.hidden.borrow_mut().hide_song(id);
+    }
+    songs.hidden.borrow().save();
+    type_address(&mut h, &ddi_source_test_plugins::keeper::address_again(1));
+    press(&mut h, &env, "button:import-address");
+    until_shown(
+        &mut h,
+        &songs,
+        "Imported one song. It is in your library now.",
+        "k-1",
+    );
+    assert!(hidden(&songs, "k-2") && hidden(&songs, "k-3"));
+    type_address(&mut h, &ddi_source_test_plugins::keeper::address(3));
+    press(&mut h, &env, "button:import-address");
+    until_shown(
+        &mut h,
+        &songs,
+        "This song is in your library already, unchanged.",
+        "k-3",
+    );
+    assert!(hidden(&songs, "k-2"), "another song hidden stays hidden");
+    assert!(!hidden(&songs, "k-1"));
 
     // Not an address it takes: said so, nothing imported.
     type_address(&mut h, "not a work's address");

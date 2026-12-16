@@ -1784,6 +1784,7 @@ fn a_keeper_that_lies_or_fails_loses_only_its_own_update() {
         "snapshot-crash",
         "snapshot-hang",
         "kept-unlisted",
+        "kept-unlisted-unchanged",
     ];
     let timeouts = Timeouts {
         silence: Duration::from_secs(1),
@@ -1809,7 +1810,7 @@ fn a_keeper_that_lies_or_fails_loses_only_its_own_update() {
             before,
             Some(vec![("s-1".to_string(), "good/s-1".to_string())])
         );
-        let op = if mode == "kept-unlisted" {
+        let op = if mode.starts_with("kept-unlisted") {
             h.request(mode, fetch("song-1", None))
         } else {
             h.snapshot(mode).unwrap()
@@ -1929,13 +1930,13 @@ fn a_plugin_given_its_own_folders_is_held_back_and_keeps_by_address() {
         "{events:#?}"
     );
     assert!(
-        matches!(end_of(&events, op), Event::Kept { songs, unchanged: 0, .. } if songs == &["k-3".to_string()]),
+        matches!(end_of(&events, op), Event::Kept { songs, unchanged, .. } if songs == &["k-3".to_string()] && unchanged.is_empty()),
         "{events:#?}"
     );
     let op = h.request("addressed", fetch("keep-3", None));
     let events = until_end(h, op, LONG);
     assert!(
-        matches!(end_of(&events, op), Event::Kept { songs, unchanged: 1, .. } if songs.is_empty()),
+        matches!(end_of(&events, op), Event::Kept { songs, unchanged, .. } if songs.is_empty() && unchanged == &["k-3".to_string()]),
         "{events:#?}"
     );
     assert_eq!(kept(h, "addressed", &canonical).map(|k| k.len()), Some(3));

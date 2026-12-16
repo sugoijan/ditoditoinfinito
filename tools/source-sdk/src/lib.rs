@@ -699,11 +699,11 @@ fn run<S: Source + ?Sized>(source: &S, cx: &Context, message: AppMessage) -> Vec
                 if let Some(p) = check::delivery_problem(&out.deliver, &delivery) {
                     return Err(Failure::with(FailCode::Internal, p));
                 }
-                let Delivery::Managed { songs, .. } = &delivery else {
+                let Delivery::Managed { songs, unchanged } = &delivery else {
                     return Ok(vec![PluginMessage::Fetched { op, delivery }]);
                 };
                 // Kept in the store: the store as it is now first, the
-                // item's songs among it.
+                // item's songs (new, changed or as they were) among it.
                 if cx.store().is_none() {
                     return Err(Failure::with(
                         FailCode::Internal,
@@ -713,6 +713,7 @@ fn run<S: Source + ?Sized>(source: &S, cx: &Context, message: AppMessage) -> Vec
                 let snapshot = source.snapshot(cx)?;
                 if let Some(id) = songs
                     .iter()
+                    .chain(unchanged)
                     .find(|id| !snapshot.songs.iter().any(|s| &s.id == *id))
                 {
                     return Err(Failure::with(
@@ -960,8 +961,8 @@ mod tests {
     }
 
     /// A source that keeps songs in a store of its own: two, and a third
-    /// once `keep-3` is fetched; `ghost` claims a song not in it, `dup`
-    /// lists one twice.
+    /// once `keep-3` is fetched; `ghost` claims a song not in it, `stale`
+    /// one not in it as unchanged, `dup` lists one twice.
     struct Keeper(Mutex<u32>);
 
     impl Source for Keeper {
@@ -976,19 +977,23 @@ mod tests {
                     cx.progress(Step::Saving, Some(1), Some(1), None);
                     Ok(Delivery::Managed {
                         songs: vec!["k-3".into()],
-                        unchanged: 2,
+                        unchanged: vec!["k-1".into(), "k-2".into()],
                     })
                 }
                 "dup" => {
                     *self.0.lock().unwrap() = 99;
                     Ok(Delivery::Managed {
                         songs: vec![],
-                        unchanged: 0,
+                        unchanged: vec![],
                     })
                 }
+                "stale" => Ok(Delivery::Managed {
+                    songs: vec![],
+                    unchanged: vec!["k-1".into(), "k-404".into()],
+                }),
                 _ => Ok(Delivery::Managed {
                     songs: vec!["k-404".into()],
-                    unchanged: 0,
+                    unchanged: vec![],
                 }),
             }
         }
@@ -1087,7 +1092,7 @@ mod tests {
                 op: 2,
                 delivery: Delivery::Managed {
                     songs: vec!["k-3".into()],
-                    unchanged: 2,
+                    unchanged: vec!["k-1".into(), "k-2".into()],
                 }
             }
         );
@@ -1131,7 +1136,9 @@ mod tests {
             vec![
                 hello_with(vec![FEATURE_MANAGED.into()], Some("/tmp/s")),
                 kept(1, "ghost"),
-                kept(2, "dup"),
+                // Before `dup`, which spoils the store for what follows.
+                kept(2, "stale"),
+                kept(3, "dup"),
                 AppMessage::Shutdown {},
             ],
         );
@@ -1142,7 +1149,7 @@ mod tests {
             )),
             "{got:#?}"
         );
-        for op in [1, 2] {
+        for op in [1, 2, 3] {
             assert!(
                 got.iter().any(|m| matches!(
                     m,

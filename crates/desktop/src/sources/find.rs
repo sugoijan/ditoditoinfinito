@@ -1369,9 +1369,9 @@ impl Finder {
             // round DN3's).
             Event::Kept {
                 op,
+                plugin,
                 songs,
                 unchanged,
-                ..
             } if Some(op) == fetch => {
                 let Some(f) = self.fetching.take() else {
                     return;
@@ -1379,8 +1379,12 @@ impl Finder {
                 self.imported.insert((f.source, f.item.id));
                 self.note = Some(Note::Imported {
                     songs: songs.len(),
-                    unchanged: unchanged as usize,
+                    unchanged: unchanged.len(),
                 });
+                // Every song of it brought back where the player had
+                // hidden it, as importing does.
+                self.songs
+                    .show_kept(&plugin, songs.into_iter().chain(unchanged).collect());
                 self.changed();
             }
             Event::Fetched { op, key, songs, .. } if Some(op) == fetch => {

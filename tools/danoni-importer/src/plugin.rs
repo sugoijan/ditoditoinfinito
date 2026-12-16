@@ -20,7 +20,7 @@
 
 use crate::job::{self, ProgressView};
 use ddi_danoni_export::{
-    import_host::{Decision, Outcome as Installed},
+    import_host::{Decision, Operation, Outcome as Installed},
     import_job,
     managed_store::Store,
     native,
@@ -392,19 +392,7 @@ impl Plugin {
         let outcome = outcome.map_err(sdk)?;
         match outcome.installation {
             Installed::Installed { .. } | Installed::Unchanged { .. } => {
-                let mut songs = Vec::new();
-                let mut unchanged = 0u32;
-                for op in &outcome.review.plan.operations {
-                    match op.decision {
-                        Decision::Add | Decision::Replace => songs.push(op.id.clone()),
-                        Decision::Unchanged | Decision::KeepExisting => unchanged += 1,
-                    }
-                }
-                // What one delivery may say (all of them are in the
-                // store's snapshot, which the game lists).
-                songs.truncate(MAX_SONGS);
-                let unchanged = unchanged.min((MAX_SONGS - songs.len()) as u32);
-                Ok(Delivery::Managed { songs, unchanged })
+                Ok(kept(&outcome.review.plan.operations))
             }
             Installed::NeedsRecovery { reason, .. } => Err(Failure::with(
                 FailCode::Internal,
@@ -527,9 +515,66 @@ pub fn snapshot_of(root: &Path) -> Outcome<Snapshot> {
     })
 }
 
+/// What an installed (or unchanged) import says the game: every song of
+/// the work, each once, new or changed apart from those as they were, so
+/// that the game brings back any the player had hidden (the old
+/// `restore_ids`), at most what one delivery may say (all of them are in
+/// the store's snapshot, which the game lists).
+fn kept(operations: &[Operation]) -> Delivery {
+    let mut songs = Vec::new();
+    let mut unchanged = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for op in operations {
+        if !seen.insert(op.id.as_str()) {
+            continue;
+        }
+        match op.decision {
+            Decision::Add | Decision::Replace => songs.push(op.id.clone()),
+            Decision::Unchanged | Decision::KeepExisting => unchanged.push(op.id.clone()),
+        }
+    }
+    songs.truncate(MAX_SONGS);
+    unchanged.truncate(MAX_SONGS - songs.len());
+    Delivery::Managed { songs, unchanged }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kept_import_names_every_song_of_the_work() {
+        let op = |id: &str, decision| Operation {
+            id: id.into(),
+            decision,
+            previous_revision_sha256: None,
+            revision_sha256: String::new(),
+        };
+        assert_eq!(
+            kept(&[
+                op("a", Decision::Add),
+                op("b", Decision::Unchanged),
+                op("c", Decision::Replace),
+                op("d", Decision::KeepExisting),
+                op("b", Decision::Unchanged),
+            ]),
+            Delivery::Managed {
+                songs: vec!["a".into(), "c".into()],
+                unchanged: vec!["b".into(), "d".into()],
+            }
+        );
+        let decision = |n: usize| match n % 2 {
+            0 => Decision::Add,
+            _ => Decision::Unchanged,
+        };
+        let many: Vec<Operation> = (0..MAX_SONGS + 5)
+            .map(|n| op(&format!("s{n}"), decision(n)))
+            .collect();
+        let Delivery::Managed { songs, unchanged } = kept(&many) else {
+            unreachable!()
+        };
+        assert_eq!(songs.len() + unchanged.len(), MAX_SONGS);
+    }
 
     #[test]
     fn a_work_address_is_checked_as_the_old_import_checks_it() {

@@ -913,7 +913,11 @@ impl Session<'_> {
                         "kept in its store with no snapshot of it before".into(),
                     ));
                 };
-                if let Some(id) = songs.iter().find(|id| !kept.iter().any(|k| &k.id == *id)) {
+                if let Some(id) = songs
+                    .iter()
+                    .chain(&unchanged)
+                    .find(|id| !kept.iter().any(|k| &k.id == *id))
+                {
                     return Err(Stop::Misbehaved(format!(
                         "kept song {id:?} is not in its snapshot"
                     )));

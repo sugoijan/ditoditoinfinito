@@ -129,12 +129,26 @@ pub struct Songs {
 
 /// The plugins' kept songs as read into the library: the host's
 /// registry's generation last looked at, each plugin's store's generation
-/// read (or being read), and the reads running, each on a thread.
+/// read (or being read) and listed, the reads running, each on a thread,
+/// and the songs a fetch kept to bring back once their store's
+/// generation is listed ([`Songs::show_kept`]).
 #[derive(Default)]
 struct KeptRead {
     seen: Option<u64>,
     read: std::collections::BTreeMap<String, u64>,
+    listed: std::collections::BTreeMap<String, u64>,
     running: Vec<(String, u64, std::sync::mpsc::Receiver<Vec<LibSong>>)>,
+    shown: Vec<(String, u64, Vec<String>)>,
+}
+
+/// What the player hid of `ids` among `songs` brought back, as importing
+/// them again does; whether anything was.
+fn show_again(hidden: &RefCell<Hidden>, songs: &[LibSong], ids: &[&str]) -> bool {
+    if ids.is_empty() || !hidden.borrow_mut().show_selected(songs, ids) {
+        return false;
+    }
+    hidden.borrow().save();
+    true
 }
 
 /// An online room's song select as the library feeds it.
@@ -351,6 +365,32 @@ impl Songs {
         }
     }
 
+    /// Every song of an item `plugin` kept in its store (new, changed or
+    /// as it was: `Event::Kept`) brought back where the player had hidden
+    /// it, as the built-in importer's import does, once the list has the
+    /// store as it is now ([`Songs::poll_kept`]).
+    pub fn show_kept(&self, plugin: &str, ids: Vec<String>) {
+        let generation = self.sources.borrow().as_ref().and_then(|s| {
+            let registry = s.host.managed().clone();
+            let r = registry.lock().ok()?;
+            r.of(plugin).map(|k| k.generation)
+        });
+        if let Some(generation) = generation
+            && !ids.is_empty()
+        {
+            self.kept
+                .borrow_mut()
+                .shown
+                .push((plugin.to_string(), generation, ids));
+        }
+    }
+
+    /// Whether songs a fetch kept wait for their store to be listed, to be
+    /// brought back ([`Songs::show_kept`]).
+    pub fn showing_kept(&self) -> bool {
+        !self.kept.borrow().shown.is_empty()
+    }
+
     /// The songs plugins keep (`managed`) as the host last admitted them,
     /// read into the library: a plugin's store read again on a thread of
     /// its own when its snapshot changed, its songs taken out of the list
@@ -392,8 +432,24 @@ impl Songs {
                     "a plugin's kept songs listed"
                 );
                 changed |= library.set_plugin_songs(&plugin, songs);
+                kept.listed.insert(plugin, generation);
             }
         }
+        // What a fetch kept, brought back once its store is listed.
+        let KeptRead { listed, shown, .. } = &mut *kept;
+        shown.retain(|(plugin, generation, ids)| {
+            if current(plugin).is_none() {
+                return false;
+            }
+            if listed.get(plugin).is_none_or(|l| l < generation) {
+                return true;
+            }
+            if let Some(library) = self.library.borrow().as_ref() {
+                let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+                changed |= show_again(&self.hidden, &library.songs, &ids);
+            }
+            false
+        });
         let Some(registry) = registry else {
             return changed;
         };
@@ -420,6 +476,7 @@ impl Songs {
             .collect();
         for plugin in gone {
             kept.read.remove(&plugin);
+            kept.listed.remove(&plugin);
             if let Some(library) = self.library.borrow_mut().as_mut() {
                 changed |= library.set_plugin_songs(&plugin, Vec::new());
             }
@@ -1076,11 +1133,7 @@ impl Songs {
                     crate::start_log::once("importer: its songs listed");
                     library.set_managed(songs);
                     let ids = news.restore.iter().map(String::as_str).collect::<Vec<_>>();
-                    if !ids.is_empty()
-                        && self.hidden.borrow_mut().show_selected(&library.songs, &ids)
-                    {
-                        self.hidden.borrow().save();
-                    }
+                    show_again(&self.hidden, &library.songs, &ids);
                 }
                 let data = self.data();
                 {

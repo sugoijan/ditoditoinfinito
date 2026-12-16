@@ -317,7 +317,7 @@ fn vectors() -> Value {
                 op: 4,
                 delivery: Delivery::Managed {
                     songs: vec!["u-0123456789abcdef".into()],
-                    unchanged: 0,
+                    unchanged: vec![],
                 },
             },
             &[],
@@ -328,7 +328,7 @@ fn vectors() -> Value {
                 op: 4,
                 delivery: Delivery::Managed {
                     songs: vec!["u-0123456789abcdef".into()],
-                    unchanged: 2,
+                    unchanged: vec!["u-1123456789abcdef".into(), "u-2123456789abcdef".into()],
                 },
             },
             &[],

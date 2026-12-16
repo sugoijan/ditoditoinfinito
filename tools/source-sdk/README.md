@@ -199,8 +199,14 @@ player's, under the ids you give them:
   and hidden songs follow it), its folder relative to the store, and a
   pack. The game asks at its start and when you are switched on.
 - A fetch that writes its songs into the store answers
-  `Delivery::Managed` with their ids; the SDK sends a whole snapshot
-  first, so the game lists them at once.
+  `Delivery::Managed` naming every song of the item: `songs`, the ids
+  new or changed, and `unchanged`, the ids that were there already as
+  they are (each id once, at most 256 in all). The SDK sends a whole
+  snapshot first, so the game lists them at once, and refuses an id not
+  in it. The game says what changed, and brings back any of them the
+  player had hidden, as importing does.
+- While it saves into the store, say `Step::Saving`; the SDK tells a
+  game too old for it `Step::Converting`.
 - The game reads every folder itself, as it reads a song folder of the
   player's, and takes a snapshot whole or not at all: a folder outside
   the store or reached through a link, one that is not there, an id

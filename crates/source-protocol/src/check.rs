@@ -374,11 +374,11 @@ pub fn plugin_message_problem(message: &PluginMessage) -> Option<String> {
                 (!path.is_absolute()).then(|| "in_place: not an absolute path".into())
             }
             Delivery::Managed { songs, unchanged } => {
-                if songs.len().saturating_add(*unchanged as usize) > MAX_SONGS {
+                if songs.len().saturating_add(unchanged.len()) > MAX_SONGS {
                     return Some(format!("managed: more than {MAX_SONGS} songs"));
                 }
                 let mut seen = BTreeSet::new();
-                for id in songs {
+                for id in songs.iter().chain(unchanged) {
                     if let Some(p) = song_id_problem(id) {
                         return Some(format!("managed: {p}"));
                     }
@@ -715,20 +715,33 @@ mod tests {
             ..song("a", "a")
         };
         assert!(managed_song_problem(&long_pack).is_some());
-        let fetched_with = |songs: Vec<&str>, unchanged: u32| PluginMessage::Fetched {
+        let fetched_with = |songs: Vec<&str>, unchanged: Vec<&str>| PluginMessage::Fetched {
             op: 1,
             delivery: Delivery::Managed {
                 songs: songs.into_iter().map(String::from).collect(),
-                unchanged,
+                unchanged: unchanged.into_iter().map(String::from).collect(),
             },
         };
-        let fetched = |songs: Vec<&str>| fetched_with(songs, 0);
+        let fetched = |songs: Vec<&str>| fetched_with(songs, vec![]);
         assert_eq!(plugin_message_problem(&fetched(vec!["a", "b"])), None);
-        // The item's songs as they were count toward its songs.
-        assert_eq!(plugin_message_problem(&fetched_with(vec!["a"], 3)), None);
-        assert!(plugin_message_problem(&fetched_with(vec!["a"], MAX_SONGS as u32)).is_some());
+        // The item's songs as they were: checked as its new ones, and
+        // counted with them.
+        assert_eq!(
+            plugin_message_problem(&fetched_with(vec!["a"], vec!["b", "c"])),
+            None
+        );
+        let many: Vec<String> = (0..MAX_SONGS).map(|n| format!("s{n}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        assert_eq!(
+            plugin_message_problem(&fetched_with(vec![], many.clone())),
+            None
+        );
+        assert!(plugin_message_problem(&fetched_with(vec!["a"], many)).is_some());
         assert!(plugin_message_problem(&fetched(vec!["a", "a"])).is_some());
+        assert!(plugin_message_problem(&fetched_with(vec!["a"], vec!["a"])).is_some());
+        assert!(plugin_message_problem(&fetched_with(vec![], vec!["b", "b"])).is_some());
         assert!(plugin_message_problem(&fetched(vec!["../a"])).is_some());
+        assert!(plugin_message_problem(&fetched_with(vec![], vec!["../a"])).is_some());
         let end = PluginMessage::SnapshotEnd {
             op: 1,
             count: MAX_MANAGED_SONGS as u32 + 1,
@@ -737,7 +750,7 @@ mod tests {
         // Kept in the store answers either delivery the game asked for.
         let kept = Delivery::Managed {
             songs: vec![],
-            unchanged: 0,
+            unchanged: vec![],
         };
         assert_eq!(
             delivery_problem(&Deliver::Memory { budget: 1 }, &kept),

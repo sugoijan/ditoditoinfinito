@@ -307,13 +307,15 @@ pub enum Delivery {
     /// Kept in the plugin's own store (`managed`): the store's snapshot
     /// was sent in this fetch, before this, and `songs` are the ids of
     /// the item's songs in it that are new or changed (none where nothing
-    /// changed); `unchanged`, how many more of the item's songs were in
-    /// the store already as they are.
+    /// changed); `unchanged`, the ids of the item's other songs, in the
+    /// store already as they are. Together they name every song of the
+    /// item (each once, at most `MAX_SONGS`): the game brings back any of
+    /// them the player had hidden, as an import does.
     Managed {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         songs: Vec<String>,
-        #[serde(default, skip_serializing_if = "is_zero")]
-        unchanged: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        unchanged: Vec<String>,
     },
 }
 
@@ -361,10 +363,6 @@ impl Step {
             step => step,
         }
     }
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
 }
 
 /// Why an operation failed: the app words it; the plugin's own words go

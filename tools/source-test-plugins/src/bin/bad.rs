@@ -41,6 +41,7 @@
 //! | `snapshot-crash` | sends half a snapshot, then exits |
 //! | `snapshot-hang` | sends half a snapshot, then nothing |
 //! | `kept-unlisted` | answers a fetch kept with a song its snapshot does not have |
+//! | `kept-unlisted-unchanged` | the same, the song named as there already, unchanged |
 
 use std::io::{BufReader, Write};
 use std::sync::mpsc;
@@ -75,7 +76,7 @@ fn main() {
     let Ok(Some(AppMessage::Hello { dirs, .. })) = frame::read_app(&mut input) else {
         std::process::exit(2);
     };
-    let keeps = mode.starts_with("snapshot-") || mode == "kept-unlisted";
+    let keeps = mode.starts_with("snapshot-") || mode.starts_with("kept-unlisted");
     match mode {
         "garbage" => {
             let _ = out.write_all(b"starting up, version 1.0\n");
@@ -271,7 +272,20 @@ fn main() {
                             op,
                             delivery: Delivery::Managed {
                                 songs: vec!["s-1".into(), "ghost".into()],
-                                unchanged: 0,
+                                unchanged: vec![],
+                            },
+                        };
+                        write(&mut out, &fetched, &[]);
+                    }
+                    // A song it names as there already, unchanged, that
+                    // its store's snapshot does not list.
+                    "kept-unlisted-unchanged" => {
+                        good_snapshot(&mut out, op, &store);
+                        let fetched = PluginMessage::Fetched {
+                            op,
+                            delivery: Delivery::Managed {
+                                songs: vec!["s-1".into()],
+                                unchanged: vec!["ghost".into()],
                             },
                         };
                         write(&mut out, &fetched, &[]);
