@@ -7797,6 +7797,7 @@ dependencies = [
  "ddi-noteskin",
  "ddi-platform",
  "ddi-rating",
+ "ddi-voice-director",
  "fluent-syntax",
  "intl_pluralrules",
  "miniz_oxide 0.9.1",

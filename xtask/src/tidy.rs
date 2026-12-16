@@ -44,6 +44,13 @@ pub enum Action {
         #[arg(long, allow_hyphen_values = true)]
         level: Option<f64>,
     },
+    /// Print each kept play's announcer log, readably: a plays export
+    /// (one play a line) or one play's record file; nothing else is
+    /// read.
+    Log {
+        /// The export or the record.
+        file: PathBuf,
+    },
     /// Restore the level after creative effects without compressing or trimming again.
     Finish {
         #[arg(long)]
@@ -58,6 +65,7 @@ pub enum Action {
 
 pub fn run(action: Action) -> Result<()> {
     match action {
+        Action::Log { file } => crate::announcer_log::print(&file),
         Action::Stadium {
             input,
             out,

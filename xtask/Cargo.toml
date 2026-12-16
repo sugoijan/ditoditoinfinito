@@ -25,6 +25,9 @@ sha2 = "0.11.1"
 miniz_oxide.workspace = true
 ddi-chart.workspace = true
 ddi-library.workspace = true
+# Kept plays' announcer logs read as the game reads them (`announcer
+# log`): the director core's plain form, nothing else of the game.
+ddi-voice-director.workspace = true
 # The bundled emotes' index (`gen-emotes`), read as the game reads it.
 ddi-chat.workspace = true
 # Which of Noto's emoji Unicode presents as text unless U+FE0F follows

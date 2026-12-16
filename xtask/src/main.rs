@@ -7,6 +7,7 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use serde::Deserialize;
 
+mod announcer_log;
 mod announcers;
 mod boot_check;
 mod boot_minify;
@@ -50,7 +51,7 @@ enum Commands {
     },
     /// Announcer sounds: tidy a folder of them as the announcer studio
     /// tidies a take (tools/announcer-design/kokoro.py makes our packs
-    /// through it).
+    /// through it); print kept plays' announcer logs.
     Announcer {
         #[command(subcommand)]
         action: tidy::Action,
