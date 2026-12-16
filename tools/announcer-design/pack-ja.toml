@@ -192,6 +192,13 @@ texts = ["ライフが減った！", "気をつけて！ライフが一つ減っ
 folder = "gameplay last life"
 texts = ["ラストライフ！大事にね！", "ライフはあと一つ！", "これが最後のライフ！"]
 
+# Back from a near fail (plan `announcer-revamp`'s step 3): the life
+# held above half after nearly running out.
+
+[[line]]
+folder = "gameplay comeback"
+texts = ["持ち直した！", "ピンチから戻ってきた！"]
+
 [[line]]
 folder = "gameplay full combo w1"
 texts = ["完璧！一つのミスもない！", "文句なしの完璧！", "全ステップ完璧！"]

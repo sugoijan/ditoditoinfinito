@@ -490,14 +490,14 @@ mod tests {
             let kept = a.kept.resolve(&values, "en");
             assert_eq!(kept.bag_key(), format!("bundled:clank#{lang}"));
             // Every line the game speaks, the battle's thirty-two among
-            // them, and step 2's (round S2b): DDI's lamps, letters and
-            // near the next one.
-            assert_eq!(kept.lines.len(), 97, "{lang}");
+            // them, step 2's (round S2b): DDI's lamps, letters and near
+            // the next one, and step 3's comeback (round S3a).
+            assert_eq!(kept.lines.len(), 98, "{lang}");
             let step_2 = announcer::Lamp::ALL
                 .map(announcer::Line::Lamp)
                 .into_iter()
                 .chain(announcer::Letter::ALL.map(announcer::Line::Letter))
-                .chain([announcer::Line::NearNext]);
+                .chain([announcer::Line::NearNext, announcer::Line::Comeback]);
             for line in announcer::Battle::ALL
                 .map(announcer::Line::Battle)
                 .into_iter()
