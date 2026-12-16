@@ -38,9 +38,9 @@ Tasks (`just --list` shows them all):
   into `target/dist/`
 - `cargo run` — the desktop app (`--profile desktop` for a fast build; add
   song folders under Settings → Songs). Its default build also builds FFmpeg for
-  the movie decoder's helper (not on Windows) and, on macOS and x86_64 Linux, the
-  Dancing☆Onigiri URL importer's helper (a JDK, CMake and Python 3.11+);
-  `--no-default-features` leaves both out. On Linux it builds against
+  the movie decoder's helper (not on Windows); `--no-default-features` leaves
+  it out. `--features danoni-importer` adds the Dancing☆Onigiri URL importer on
+  macOS and x86_64 Linux (a JDK, CMake and Python 3.11+). On Linux it builds against
   ALSA, udev and OpenSSL: `libasound2-dev`, `libudev-dev`, `libssl-dev`
 
 Generated files: `cargo run -p xtask -- gen-songs` writes `target/songs/index.json`

@@ -31,10 +31,9 @@ l10n-check:
 app-check:
     @cargo check -p ddi -p ddi-opus-worker -p ddi-svg-worker --target wasm32-unknown-unknown
 
-# Check the platform-independent crates natively (the desktop without
-# preparing its DanOni importer: DDI_IMPORTER_TEST_ONLY)
+# Check the platform-independent crates natively
 core-check:
-    @DDI_IMPORTER_TEST_ONLY=1 cargo check -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-opus-worker -p ddi-svg-worker -p ddi-desktop -p ddi -p xtask
+    @cargo check -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-opus-worker -p ddi-svg-worker -p ddi-desktop -p ddi -p xtask
 
 # Run all checks
 check: core-check app-check regen-seo reuse-lint l10n-check
@@ -62,7 +61,7 @@ video-check file="": video
     case $file in /*) ;; *) file="{{invocation_directory()}}/$file" ;; esac
     exec node --no-warnings video/check.mjs "$file" --png target/video/check.png
 
-# Builds with the importer and the video helper (plan `packaging`).
+# Builds with the video helper (plan `packaging`).
 # Package the desktop game for this system into target/dist/
 package:
     @cargo run -q -p xtask -- gen-songs
@@ -82,8 +81,7 @@ test:
     @# The credits' data the Credits screen's tests read: one written by an
     @# older generator fails them.
     @cargo run -q -p xtask -- gen-credits
-    @# The desktop's DanOni importer is built but not prepared (no JDK).
-    @DDI_IMPORTER_TEST_ONLY=1 cargo test -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-desktop -p ddi -p ddi-web -p ddi-msd -p ddi-rating -p ddi-chat -p xtask --features ddi-icon/raster,ddi-platform/decode,ddi-library/nfkd,ddi-noteskin/raster
+    @cargo test -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-desktop -p ddi -p ddi-web -p ddi-msd -p ddi-rating -p ddi-chat -p xtask --features ddi-icon/raster,ddi-platform/decode,ddi-library/nfkd,ddi-noteskin/raster
 
 # DanOni workspace SDK, desktop probe and pack verifier checks (Python 3 and ffmpeg; no live imports)
 danoni-check *args:

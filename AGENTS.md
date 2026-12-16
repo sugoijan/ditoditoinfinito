@@ -78,14 +78,13 @@ are labels only.
 
 ## Commands
 
-- `cargo build` includes the native URL-import helper/runtime on macOS and
-  x86_64 Linux (the default `danoni-importer` feature; a JDK, CMake and
-  Python 3.11+ at build time). The first build fetches pinned public
-  build inputs. No helper preparation runs for wasm or Windows builds or
-  with `--no-default-features`. `DDI_IMPORTER_TEST_ONLY=1` skips
-  preparation only in debug unit/check builds (`just test`, `just check`,
-  CI's `deploy.yml`, and agents' clippy and test runs set it), leaves
-  import unavailable and cannot be packaged.
+- `cargo build` builds the game without the Dancing☆Onigiri URL importer,
+  an extra on macOS and x86_64 Linux: `--features danoni-importer` (a JDK,
+  CMake and Python 3.11+ at build time; the first build fetches pinned
+  public build inputs). Songs it imported are listed only by a build that
+  has it. With the feature, `DDI_IMPORTER_TEST_ONLY=1` skips the
+  preparation in debug unit/check builds, leaves import unavailable and
+  cannot be packaged.
 - `cargo run` opens the desktop app on our theme's silent start menu
   (`--profile desktop` for smooth frames: `release` is the wasm bundle's,
   tuned for size and aborting on panics). **Agents' runs of the app set

@@ -20,7 +20,7 @@ ddi-desktop.workspace = true
 ddi-icon = { workspace = true, features = ["raster"] }
 
 [features]
-default = ["video", "danoni-importer"]
+default = ["video"]
 video = ["ddi-desktop/video"]
 danoni-importer = ["ddi-desktop/danoni-importer"]
 danoni = ["danoni-importer"]

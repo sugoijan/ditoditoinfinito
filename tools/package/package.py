@@ -80,12 +80,9 @@ def folder(app, output, without_video_helper=False):
             raise ValueError('Application and staged importer differ')
         importer = (source, manifest, digest)
         target = manifest['target']
-    elif 'windows' in host_target():
-        # Never built for Windows (its confinement is still to come).
-        target = host_target()
     else:
-        raise ValueError('Application has no prepared importer: build with the default '
-                         'features and without DDI_IMPORTER_TEST_ONLY')
+        # The importer is an extra (`--features danoni-importer`).
+        target = host_target()
     windows = target.endswith('windows-msvc')
     app_dependencies = None if windows else native_dependencies(app, target)
     if output.exists():
