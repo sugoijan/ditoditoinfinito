@@ -41,9 +41,11 @@
 //!
 //! Read leniently ([`AnnouncerLog::read`]): a log of a version this build
 //! does not know, or one that does not read whole (cut short, a number
-//! past its table, text that is not UTF-8, bytes left over), is no log,
+//! past its table, text that is not UTF-8, a string over [`MAX_STRING`],
+//! a take's path out of its pack, bytes left over), is no log,
 //! and the play is replayed as one kept before the log was.
 
+use ddi_library::path::RelPath;
 use ddi_voice_director::{Class, Sense};
 use serde::Serialize;
 
@@ -51,8 +53,14 @@ use serde::Serialize;
 /// keeps reading every past one and reads one it does not know as none.
 pub const LOG_VERSION: u32 = 1;
 
-/// The largest packed log read, bytes (a damaged record's is not).
-pub const MAX_PACKED: usize = 1 << 20;
+/// The largest packed log read, bytes (a damaged record's is not): a
+/// play's is a few thousand.
+pub const MAX_PACKED: usize = 1 << 18;
+
+/// The longest string read, bytes: each use of one copies it, so a log
+/// made to (a record imported from elsewhere) could name a long one many
+/// times over and fill the memory.
+pub const MAX_STRING: usize = 1 << 10;
 
 /// A play's announcer log.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -268,6 +276,14 @@ impl Reader<'_> {
     }
 }
 
+/// Whether a take's `path` stays in its pack, written plainly: no `..`,
+/// `.` or empty part (a shell reads it as named).
+fn within(path: &str) -> bool {
+    RelPath::new(path)
+        .normalize()
+        .is_some_and(|p| !p.as_str().is_empty() && p.as_str() == path)
+}
+
 fn seconds(us: i64) -> f64 {
     us as f64 / 1e6
 }
@@ -387,7 +403,7 @@ impl AnnouncerLog {
         let n = r.count()?;
         let mut strings = Vec::with_capacity(n);
         for _ in 0..n {
-            let len = r.count()?;
+            let len = r.count().filter(|&len| len <= MAX_STRING)?;
             strings.push(std::str::from_utf8(r.take(len)?).ok()?.to_string());
         }
         let s = |r: &mut Reader| r.index(strings.len()).map(|i| strings[i].clone());
@@ -399,7 +415,7 @@ impl AnnouncerLog {
         let n = r.count()?;
         let mut takes = Vec::with_capacity(n);
         for _ in 0..n {
-            let path = s(&mut r)?;
+            let path = s(&mut r).filter(|p| within(p))?;
             let hash = u128::from_le_bytes(r.take(16)?.try_into().ok()?);
             takes.push(TakeId { path, hash });
         }

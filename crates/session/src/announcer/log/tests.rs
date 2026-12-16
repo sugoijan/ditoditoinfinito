@@ -172,3 +172,29 @@ fn times_are_kept_to_the_microsecond() {
     let read = AnnouncerLog::unpack(&log.pack()).unwrap();
     assert_eq!(read.lines[0].start, 1.0);
 }
+
+/// A record may come from anywhere (an imported file): a string repeated
+/// by every moment stays short, and a take's path in its pack.
+#[test]
+fn a_log_made_to_fill_the_memory_or_leave_the_pack_is_none() {
+    let mut log = sample();
+    log.moments[0].kind = "k".repeat(MAX_STRING);
+    assert_eq!(AnnouncerLog::unpack(&log.pack()), Some(log.clone()));
+    log.moments[0].kind.push('k');
+    assert_eq!(AnnouncerLog::unpack(&log.pack()), None);
+    for path in [
+        "../a.mp3",
+        "a/../../b.mp3",
+        "/etc/a.mp3",
+        "a//b.mp3",
+        "./a.mp3",
+        "",
+    ] {
+        let mut log = sample();
+        log.lines[0].take.path = path.into();
+        assert_eq!(AnnouncerLog::unpack(&log.pack()), None, "{path}");
+    }
+    let mut log = sample();
+    log.lines[0].take.path = "ja/gameplay ready/a..b (1).mp3".into();
+    assert!(AnnouncerLog::unpack(&log.pack()).is_some());
+}
