@@ -1024,8 +1024,9 @@ impl AudioBackend for WebAudio {
     /// volume does meanwhile, its source stopped at the ramp's end (its
     /// `onended` then frees it); one scheduled to start later never
     /// sounds. Once only: a second cut of the same voice changes nothing.
-    /// A sound off the voice's bus has no cut gain: its own gain is
-    /// ramped.
+    /// Every sound has its cut gain, on the voice's bus or off it (the
+    /// music's, a sample's): the same ramp for each, its own gain left
+    /// as it is.
     fn stop(&mut self, id: SoundId, seconds: f64) {
         if let Some(voice) = self.voices.borrow().live.get(&id) {
             let at = self.ctx.current_time() + RAMP_LEAD;
