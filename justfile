@@ -89,6 +89,13 @@ test:
 danoni-check *args:
     @python3 tools/danoni-dump/check.py {{args}}
 
+# The DanOni importer as the song source plugin `danoni`, for this machine,
+# into target/plugins/danoni/ (a JDK, CMake and Python 3.11+; fetches its
+# pinned build inputs on first run). Copy that folder into the game's
+# plugins folder yourself: this writes nothing of the game's.
+danoni-plugin *args:
+    @python3 tools/danoni-importer/build.py plugin {{args}}
+
 # Regenerate the SEO fragments and sitemap from site/seo/metadata.toml
 # (trunk also runs this automatically as a pre_build hook)
 regen-seo:

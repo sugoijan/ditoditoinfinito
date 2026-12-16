@@ -353,8 +353,13 @@ def upstream(cache, env):
     return path
 
 
+def host_target():
+    """This machine's target (rustc's host)."""
+    return subprocess.check_output(['rustc', '-vV'], text=True).split('host: ')[1].splitlines()[0]
+
+
 def prepare(target, stage):
-    host = subprocess.check_output(['rustc', '-vV'], text=True).split('host: ')[1].splitlines()[0]
+    host = host_target()
     if target != host or not ('apple-darwin' in target or target == 'x86_64-unknown-linux-gnu'):
         raise ValueError('Prepare on a supported native macOS or x86_64 Linux host')
     cache = cache_dir()
@@ -499,17 +504,35 @@ def plugin_manifest(version):
             'reach = "keep"\n')
 
 
+def made_here(folder):
+    """Whether `folder` is a plugin folder this command made: a folder
+    (not a link) with its bundle.json and a plugin.toml naming the plugin
+    `danoni`."""
+    import tomllib
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    marks = [folder / 'bundle.json', folder / 'plugin.toml']
+    if any(m.is_symlink() or not m.is_file() for m in marks):
+        return False
+    try:
+        return tomllib.loads(marks[1].read_text(encoding='utf-8')).get('id') == PLUGIN_ID
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
+
+
 def plugin_folder(bundle, output, target, version):
     """`<output>/danoni/` from a prepared bundle: plugin.toml, the program
     in bin/<platform>/, the runtime (its notices in runtime/notices/), and
-    the bundle's manifest as bundle.json. Never over an existing folder."""
+    the bundle's manifest as bundle.json. One this command made before is
+    replaced; anything else there is refused."""
     manifest, _ = verify(bundle)
     if manifest['target'] != target:
         raise ValueError('The bundle was prepared for another target')
     output.mkdir(parents=True, exist_ok=True)
     destination = output / PLUGIN_ID
-    if destination.exists() or destination.is_symlink():
-        raise ValueError(f'{destination} exists: remove it first')
+    exists = destination.exists() or destination.is_symlink()
+    if exists and not made_here(destination):
+        raise ValueError(f'{destination} exists and was not made by this command: remove it first')
     work = Path(tempfile.mkdtemp(prefix='.plugin-', dir=output))
     try:
         folder = work / PLUGIN_ID
@@ -520,16 +543,27 @@ def plugin_folder(bundle, output, target, version):
         shutil.copy2(bundle / 'manifest.json', folder / 'bundle.json')
         (folder / 'plugin.toml').write_text(plugin_manifest(version), encoding='utf-8')
         inventory(folder)
+        if exists:
+            # The old one set aside within the same folder, then dropped
+            # with the work folder.
+            destination.rename(work / 'previous')
         folder.rename(destination)
     finally:
         shutil.rmtree(work)
     return destination
 
 
-def plugin(target, output):
+# Where `plugin` puts the folder unless told: in this checkout, never in
+# the game's own folders (the player copies it to the plugins folder).
+PLUGIN_OUTPUT = ROOT / 'target/plugins'
+
+
+def plugin(target=None, output=None):
     """Prepares the bundle as `prepare` does (staged under the output's
-    `.stage/`), then lays out the plugin's folder beside it."""
-    output = output.resolve()
+    `.stage/`), then lays out the plugin's folder beside it: for this
+    machine's target, in target/plugins/, unless told otherwise."""
+    target = target or host_target()
+    output = (output or PLUGIN_OUTPUT).resolve()
     bundle, _, _ = prepare(target, output / '.stage')
     return plugin_folder(bundle, output, target, plugin_version())
 
@@ -553,8 +587,8 @@ def main():
     p.add_argument('--output', required=True, type=Path)
     sub.add_parser('prune', help='keep the build cache small now, as every prepare does')
     p = sub.add_parser('plugin', help="the folder danoni/ to put in the game's plugins folder")
-    p.add_argument('--target', required=True)
-    p.add_argument('--output', required=True, type=Path)
+    p.add_argument('--target', help="default: this machine's")
+    p.add_argument('--output', type=Path, help='default: target/plugins in this checkout')
     args = parser.parse_args()
     if args.command == 'prepare':
         _, name, digest = prepare(args.target, args.stage)

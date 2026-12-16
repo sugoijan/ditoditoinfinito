@@ -6,6 +6,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,27 @@ class Plugin(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.plugin_platform('x86_64-pc-windows-msvc')
 
+    def test_the_folder_it_made_before_is_replaced(self):
+        source = bundle(self.root / 'bundle')
+        made = build.plugin_folder(source, self.root / 'out', TARGET, '0.1.0')
+        (made / 'stale').write_bytes(b'from before')
+        again = build.plugin_folder(source, self.root / 'out', TARGET, '0.2.0')
+        self.assertEqual(again, made)
+        self.assertFalse((made / 'stale').exists())
+        self.assertEqual(tomllib.loads((made / 'plugin.toml').read_text(encoding='utf-8'))['version'], '0.2.0')
+        self.assertEqual([p.name for p in (self.root / 'out').iterdir()], ['danoni'], 'no work folder left')
+
+    def test_by_default_for_this_machine_into_the_checkouts_target(self):
+        self.assertEqual(build.PLUGIN_OUTPUT, ROOT.parents[1] / 'target/plugins')
+        with mock.patch.object(build, 'host_target', return_value=TARGET), \
+                mock.patch.object(build, 'prepare', return_value=(self.root / 'b', 'id', 'digest')) as prepare, \
+                mock.patch.object(build, 'plugin_folder', return_value='made') as folder, \
+                mock.patch.object(build, 'PLUGIN_OUTPUT', self.root / 'plugins'):
+            self.assertEqual(build.plugin(), 'made')
+        plugins = (self.root / 'plugins').resolve()
+        prepare.assert_called_once_with(TARGET, plugins / '.stage')
+        self.assertEqual(folder.call_args.args[1:3], (plugins, TARGET))
+
     def test_never_over_a_folder_nor_from_a_changed_or_foreign_bundle(self):
         source = bundle(self.root / 'bundle')
         (self.root / 'out/danoni').mkdir(parents=True)
@@ -83,6 +105,19 @@ class Plugin(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.plugin_folder(source, self.root / 'out', TARGET, '0.1.0')
         self.assertEqual((self.root / 'out/danoni/keep').read_bytes(), b'the player\'s')
+        # Its marks alone are not enough: another plugin's manifest, or a
+        # link to a folder of the command's, is refused too.
+        (self.root / 'out/danoni/bundle.json').write_bytes(b'{}')
+        (self.root / 'out/danoni/plugin.toml').write_text('id = "other"\n', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            build.plugin_folder(source, self.root / 'out', TARGET, '0.1.0')
+        self.assertEqual((self.root / 'out/danoni/keep').read_bytes(), b'the player\'s')
+        made = build.plugin_folder(source, self.root / 'mine', TARGET, '0.1.0')
+        (self.root / 'linked').mkdir()
+        (self.root / 'linked/danoni').symlink_to(made, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            build.plugin_folder(source, self.root / 'linked', TARGET, '0.1.0')
+        self.assertTrue((made / 'plugin.toml').is_file())
         with self.assertRaises(ValueError):
             build.plugin_folder(source, self.root / 'other', 'x86_64-unknown-linux-gnu', '0.1.0')
         (source / 'runtime/extra').write_bytes(b'untracked')

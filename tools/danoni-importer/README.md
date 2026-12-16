@@ -58,14 +58,18 @@ it. The plugin finds its runtime in `runtime/` of the folder the game starts
 it in (its plugin folder: the game runs a copy of the program from its cache).
 
 ```
-python3 tools/danoni-importer/build.py plugin --target aarch64-apple-darwin --output /tmp/ddi-plugin
+just danoni-plugin
 ```
 
-prepares the bundle as `prepare` does (staged under the output's `.stage/`)
-and lays out `danoni/` beside it: `plugin.toml`, the program in
-`bin/<arch>-<os>/`, the runtime with its notices in `runtime/`, and the
-bundle's manifest as `bundle.json`. Put `danoni/` in the game's plugins
-folder and switch it on at Settings' Plugins page.
+(`python3 tools/danoni-importer/build.py plugin`, for this machine, into
+`target/plugins/`; `--target` and `--output` choose others) prepares the
+bundle as `prepare` does (staged under the output's `.stage/`) and lays out
+`danoni/` beside it: `plugin.toml`, the program in `bin/<arch>-<os>/`, the
+runtime with its notices in `runtime/`, and the bundle's manifest as
+`bundle.json`. A `danoni/` this command made before is replaced; anything
+else there is refused. It never writes to the game's own folders: copy
+`target/plugins/danoni/` into the game's plugins folder (Settings → Plugins
+shows where) and switch it on there.
 
 ## Protocol and ownership
 
