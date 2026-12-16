@@ -61,7 +61,8 @@ pub fn load(root: &Path) -> Rc<Loaded> {
     })
 }
 
-/// A play of a loaded song, drawn offscreen at [`W`] × [`H`].
+/// A play of a loaded song, drawn offscreen at [`W`] × [`H`] (or at
+/// another size, [`OffscreenPlay::sized`]).
 pub struct OffscreenPlay {
     pub view: View,
     pub play: Play,
@@ -70,6 +71,7 @@ pub struct OffscreenPlay {
     clock: Arc<AtomicU64>,
     texture: wgpu::Texture,
     render: RenderOptions,
+    size: [u32; 2],
 }
 
 impl OffscreenPlay {
@@ -77,12 +79,26 @@ impl OffscreenPlay {
     /// its pictures (read here, as the host's threads read them), the
     /// play started on a fake clock.
     pub fn new(adapter: &wgpu::Adapter, loaded: Rc<Loaded>, settings: &Settings) -> OffscreenPlay {
+        OffscreenPlay::sized(adapter, loaded, settings, [W, H], 1.0)
+    }
+
+    /// [`OffscreenPlay::new`] drawn at `size` pixels, `scale` of them a
+    /// point (round SE: the play's pictures at a window's and a phone's
+    /// size; [`pixel`] reads only frames of [`W`] × [`H`]).
+    pub fn sized(
+        adapter: &wgpu::Adapter,
+        loaded: Rc<Loaded>,
+        settings: &Settings,
+        [width, height]: [u32; 2],
+        scale: f32,
+    ) -> OffscreenPlay {
         let (device, queue) = gpu::device(adapter).unwrap();
         let mut view = View::new(
             &device,
             &queue,
             Formats::of(wgpu::TextureFormat::Rgba8Unorm, true),
         );
+        view.scale = scale;
         view.set_song(&loaded, settings);
         // Its scripts, readied to their end as the host readies them.
         if let Some(scripts) = ScriptLoad::start(&loaded, settings, None) {
@@ -109,8 +125,8 @@ impl OffscreenPlay {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
-                width: W,
-                height: H,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -128,6 +144,7 @@ impl OffscreenPlay {
             clock,
             texture,
             render: ddi_shell::render_options(settings),
+            size: [width, height],
         }
     }
 
@@ -142,6 +159,10 @@ impl OffscreenPlay {
         mut read: impl FnMut(f64, &[u8]),
     ) {
         let (device, queue, texture) = (&self.device, &self.queue, &self.texture);
+        let [w, h] = self.size;
+        // Rows padded to the copy's alignment, the padding left out of
+        // what `read` is given.
+        let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let srgb = texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(wgpu::TextureFormat::Rgba8UnormSrgb),
             ..Default::default()
@@ -170,7 +191,7 @@ impl OffscreenPlay {
                 &mut encoder,
                 &srgb,
                 Some(&plain),
-                [W, H],
+                [w, h],
                 &self.play,
                 self.render,
                 now,
@@ -182,7 +203,7 @@ impl OffscreenPlay {
             next += 1;
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                 label: None,
-                size: u64::from(W * 4 * H),
+                size: u64::from(row * h),
                 usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                 mapped_at_creation: false,
             });
@@ -192,8 +213,8 @@ impl OffscreenPlay {
                     buffer: &buffer,
                     layout: wgpu::TexelCopyBufferLayout {
                         offset: 0,
-                        bytes_per_row: Some(W * 4),
-                        rows_per_image: Some(H),
+                        bytes_per_row: Some(row),
+                        rows_per_image: Some(h),
                     },
                 },
                 texture.size(),
@@ -202,7 +223,13 @@ impl OffscreenPlay {
             let slice = buffer.slice(..);
             slice.map_async(wgpu::MapMode::Read, |_| {});
             let _ = device.poll(wgpu::PollType::wait_indefinitely());
-            read(t, &slice.get_mapped_range().expect("mapped"));
+            let mapped = slice.get_mapped_range().expect("mapped");
+            let pixels: Vec<u8> = mapped
+                .chunks(row as usize)
+                .flat_map(|r| &r[..(w * 4) as usize])
+                .copied()
+                .collect();
+            read(t, &pixels);
         }
     }
 }

@@ -574,6 +574,12 @@ impl View {
         self.view.renderer.chat_layer_fit()
     }
 
+    /// The skip's words the last frame showed once the last note was
+    /// played, the play held open to the music's end (round SE).
+    pub fn outro_drawn(&self) -> Option<&str> {
+        self.view.outro_drawn()
+    }
+
     /// Where the last frame drew a stage's opponents' miniature fields.
     pub fn opponent_fields(&self) -> Option<&ddi_shell::opponents::Fields> {
         self.view.opponent_fields()
