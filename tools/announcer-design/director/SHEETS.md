@@ -4,7 +4,7 @@
 
 The sheets of the announcer revamp's new lines, with their texts from
 `tools/announcer-design/pack.toml`: first those the game says since
-step 2 (the built-in announcer says them; texts to be rewritten), then
+step 2 or 3 (the built-in announcer says them; texts to be rewritten), then
 the provisional ones, for moments the game does not raise yet
 (placeholders, to be rewritten, never bundled). The study's Lines tab
 shows every line's sheet.
@@ -2257,6 +2257,61 @@ silence.
 
 **Show me**: the study's scenario `stage-no-lines`.
 
+#### The comeback (decided)
+
+Line: `gameplay comeback`.
+
+**Said when**: Decided, in the game since step 3: The maintainer's rule
+(O12, decided 2026-12-15), read from the life gauge: after a near fail,
+life below the gauge's danger line (20%) for 4 s in all within the last
+15 s, life held above 50% for 8 s; a fall to 50% or under starts that
+count again, and the climb may take as long as it takes. Both counts run
+only while notes are coming: a gap of more than 2 s between two notes
+stops them. One a near fail, at most two a play. Not where the play
+cannot fail, on a gauge with no danger line or a gauge of lives, nor in
+a battle stage for now. No danger line need have been said before it. 4,
+15 and 8 s are to be tuned by ear, the 2 s gap too.
+
+**What the player just did or saw**: They nearly failed: their gauge sat
+near empty for a while. Then they found their pace again, and the gauge
+has stayed above half for the last several seconds.
+
+**It may not assume**:
+
+- That they will clear the chart: the gauge may fall again.
+- That a danger line was said before it (it may have been dropped, or
+  the pack has none).
+- That the recovery just happened: it held for 8 s, so the climb was a
+  while ago.
+- Accuracy: the gauge can climb with middling judgments.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind any line it waits for that line's voice to
+end, up to 2 s after it is raised, then it is dropped.
+
+**What may be heard just before it**: The end of any line it waited
+behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines and the retort, where a mistake lands while it is
+said (a 60 ms straight fade, the new line starting as the fade starts),
+and by a quit or a restart (a 60 ms straight fade). Its text should make
+sense cut short.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Event, praise.
+
+**If a pack lacks it**: gameplay comeback: nothing in its place;
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 3, to be rewritten):
+
+- "What a comeback!"
+- "Back from the brink!"
+
+**Show me**: the study's scenario `comeback`.
+
 #### The retort (proposed)
 
 Line: `gameplay retort`.
@@ -2471,60 +2526,6 @@ silence.
 - "Tricky part coming up!"
 
 **Show me**: the study's scenario `spot-ahead`.
-
-#### The comeback (decided)
-
-Line: `gameplay comeback`.
-
-**Said when**: Decided, not in the game yet: The maintainer's rule (O12,
-decided 2026-12-15), read from the life gauge: after a near fail, life
-below the gauge's danger line (20%) for 4 s in all within the last 15 s,
-life held above 50% for 8 s; a fall to 50% or under starts that count
-again, and the climb may take as long as it takes. Both counts run only
-while notes are coming: a gap of more than 2 s between two notes stops
-them. One a near fail, at most two a play. Not where the play cannot
-fail, on a gauge with no danger line or a gauge of lives, nor in a
-battle stage for now. No danger line need have been said before it. 4,
-15 and 8 s are to be tuned by ear, the 2 s gap too.
-
-**What the player just did or saw**: They nearly failed: their gauge sat
-near empty for a while. Then they found their pace again, and the gauge
-has stayed above half for the last several seconds.
-
-**It may not assume**:
-
-- That they will clear the chart: the gauge may fall again.
-- That a danger line was said before it (it may have been dropped, or
-  the pack has none).
-- That the recovery just happened: it held for 8 s, so the climb was a
-  while ago.
-- Accuracy: the gauge can climb with middling judgments.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind any line it waits for that line's voice to
-end, up to 2 s after it is raised, then it is dropped.
-
-**What may be heard just before it**: The end of any line it waited
-behind.
-
-**What it cuts, and what cuts it**: Under the draft's director it may be
-cut by urgent lines and the retort, where a mistake lands while it is
-said (a 60 ms straight fade, the new line starting as the fade starts),
-and by a quit or a restart (a 60 ms straight fade). Its text should make
-sense cut short.
-
-**Where**: Told in a play, a replay, and a playtest.
-
-**Class and sense**: Event, praise.
-
-**If a pack lacks it**: gameplay comeback: nothing in its place;
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "What a comeback!"
-
-**Show me**: the study's scenario `comeback`.
 
 #### The evaluation: rough (proposed)
 

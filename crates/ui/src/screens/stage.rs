@@ -93,6 +93,9 @@ pub enum Caption {
     LifeLost,
     /// One life is left on a battery gauge.
     LastLife,
+    /// The life nearly runs out, then comes back over half and holds
+    /// there (the comeback, O12).
+    Comeback,
     /// The song ends on a full combo, every note at `judgment` (`best`:
     /// the best one; else that one or better).
     EndsFullCombo { judgment: String, best: bool },
@@ -147,6 +150,7 @@ impl Caption {
             Caption::ComboBroken => m::caption_combo_broken(),
             Caption::LifeLost => m::caption_life_lost(),
             Caption::LastLife => m::caption_last_life(),
+            Caption::Comeback => m::caption_comeback(),
             Caption::EndsFullCombo {
                 judgment,
                 best: true,

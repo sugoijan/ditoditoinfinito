@@ -389,6 +389,10 @@ studio-line-lamp = Play's end: { $lamp }
 
 studio-line-last-life = Last life
 studio-line-life-lost = Life lost
+
+# Back from nearly failing: the life came close to running out, then
+# climbed back and held.
+studio-line-comeback = Comeback
 studio-line-cleared = Cleared
 studio-line-failed = Failed
 studio-line-quit = Quit
@@ -514,6 +518,7 @@ studio-when-full-combo-w2 = As the last note is hit, every note at the second ju
 studio-when-full-combo-w3 = As the last note is hit, every note at the third judgment or better.
 studio-when-last-life = When one life is left on a gauge of lives.
 studio-when-life-lost = When a life is lost on a gauge of lives.
+studio-when-comeback = When the life, after nearly running out, has climbed back above half and stayed there for a while, with notes coming. At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle.
 studio-when-cleared = As the last note is judged.
 
 # The play's end under DDI's rules, by the words the results show beside
@@ -1103,6 +1108,10 @@ studio-caption-combo-past = The combo reaches { $count }, past 1000.
 studio-caption-combo-broken = A combo of more than 50 is broken.
 studio-caption-life-lost = A life is lost on a battery gauge.
 studio-caption-last-life = One life is left on a battery gauge.
+
+# The comeback's scene: the life close to running out for a while, then
+# back above half and held there.
+studio-caption-comeback = The life nearly runs out, then climbs back above half and stays there.
 
 # The song's last note keeps a full combo with every note at the best judgment.
 # Variables:

@@ -196,6 +196,7 @@ studio-line-lamp = プレイの終わり：{ $lamp }
 
 studio-line-last-life = ラストライフ
 studio-line-life-lost = ライフ減少
+studio-line-comeback = 持ち直し
 studio-line-cleared = クリア
 studio-line-failed = 失敗
 studio-line-quit = 中断
@@ -274,6 +275,7 @@ studio-when-full-combo-w2 = 全ノーツが上位2判定なら、最後のノー
 studio-when-full-combo-w3 = 全ノーツが上位3判定なら、最後のノーツを叩いたときに再生します。
 studio-when-last-life = ライフを個数で数えるゲージで、残り1つになったときに再生します。
 studio-when-life-lost = ライフを個数で数えるゲージで、1つ減ったときに再生します。
+studio-when-comeback = ライフが尽きかけたあと、半分より上まで戻ってしばらく保ったときに、ノーツが続く間に再生します。1プレイに2回まで。失敗しないプレイ、ライフを個数で数えるゲージ、バトルでは再生しません。
 studio-when-cleared = 最後のノーツが判定されたときに再生します。
 
 studio-when-lamp-break-flag = DDIのルールで、ミスが1回だけのプレイ（BREAK FLAG）の終わりに、「クリア」の代わりに再生します。
@@ -556,6 +558,7 @@ studio-caption-combo-past = コンボが1000を超えて{ $count }に達しま�
 studio-caption-combo-broken = 50を超えるコンボが途切れます。
 studio-caption-life-lost = バッテリーゲージのライフがひとつ減ります。
 studio-caption-last-life = バッテリーゲージのライフが残りひとつになります。
+studio-caption-comeback = ライフが尽きかけてから半分より上まで戻り、そのまま保ちます。
 studio-caption-ends-full-combo-best = フルコンボで曲が終わります：すべてのノーツが{ $judgment }です。
 studio-caption-ends-full-combo = フルコンボで曲が終わります：すべてのノーツが{ $judgment }以上です。
 studio-caption-cleared = 最後のノーツが判定され、曲をクリアします。

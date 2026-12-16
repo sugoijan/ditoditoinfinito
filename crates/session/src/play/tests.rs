@@ -2355,6 +2355,7 @@ fn each_play_lines_scene_says_it() {
         Line::ComboStopped,
         Line::LifeLost,
         Line::LastLife,
+        Line::Comeback,
         Line::FullCombo,
         Line::Cleared,
         Line::Failed,
@@ -2446,9 +2447,11 @@ fn each_play_lines_scene_says_it() {
                     assert_eq!(results.failed, line == Line::Failed, "{ruleset}: {line:?}");
                 }
                 (Some(SessionEvent::SceneOver), None, false) => {
-                    // Over soon after the start: a scene, not the song.
+                    // Over soon after the start: a scene, not the song
+                    // (the comeback's as soon as the climb back allows).
                     let length = elapsed(&s) - scene.staging.from;
-                    assert!(length < 10.0, "{ruleset}: {line:?} {length}");
+                    let most = if line == Line::Comeback { 60.0 } else { 10.0 };
+                    assert!(length < most, "{ruleset}: {line:?} {length}");
                 }
                 _ => panic!(
                     "{ruleset}: {line:?} ended {:?}",
@@ -2484,6 +2487,119 @@ fn each_play_lines_scene_says_it() {
             // The play knows what the scene is for.
             assert_eq!(scene.staging.example, Some(line));
         }
+    }
+}
+
+/// The comeback (round S3a, O12) over a whole play of Beatucada's
+/// Medium under ITG, its steps missed where the studio's scene misses
+/// them: worked out a frame at a time as the announcer does
+/// ([`crate::announcer::comeback_watch`]) it is what the core's pure
+/// function finds over the whole play's life and notes; the session
+/// itself says it once, where it comes; and not with failing off.
+#[test]
+fn a_play_s_comeback_as_it_goes_is_the_whole_play_s() {
+    use crate::announcer::scene::in_play;
+    use ddi_engine::autoplay;
+    use ddi_library::announcer::Line;
+    let pick = in_play::pick(Line::Comeback).unwrap();
+    let song = bundled(pick.song);
+    let chart = song
+        .charts
+        .iter()
+        .position(|c| c.layout == in_play::STYLE && c.difficulty == pick.difficulty)
+        .unwrap();
+    let settings = pick.settings(&Settings {
+        announcer: Some("voice".into()),
+        ruleset: "itg".into(),
+        ..Settings::default()
+    });
+    let config = SessionConfig::from_settings(&settings, false, None);
+    let (rules, options) = config.player_spec(&song, chart, &settings).unwrap();
+    let scene = in_play::stage(Line::Comeback, &song, chart, &rules, options, &|_| {
+        Some(0.8)
+    })
+    .expect("a comeback's scene");
+    // The scene's misses, in a play from the song's start.
+    let touches = scene.staging.touches.clone();
+    let mut p = Player::new(&song, chart, rules.fresh(), options);
+    let presses = crate::play::staging::touched(autoplay::script(p.judge().notes(), 0.0), &touches);
+    let mut edges = autoplay::edges(presses);
+    autoplay::sort_edges(&mut edges);
+    p.start(0.0, 0.0);
+    let mut watch = crate::announcer::comeback_watch(&p, 0.0);
+    let (gauge, notes) = (
+        crate::announcer::comeback_gauge(&p),
+        crate::announcer::comeback_notes(&p, 0.0),
+    );
+    let end = p.song_end_time();
+    let (mut t, mut next, mut life, mut said) = (0.0, 0, Vec::new(), Vec::new());
+    while t < end {
+        while let Some(&(at, lane, pressed)) = edges.get(next).filter(|e| e.0 < t) {
+            p.update_at(at);
+            p.input_at(lane, pressed, at);
+            next += 1;
+        }
+        p.update_at(t);
+        let l = f64::from(p.ruleset().gauge.life());
+        life.push((t, l));
+        said.extend(watch.life(t, l).iter().map(|&c| (c, t)));
+        t += 1.0 / 60.0;
+    }
+    assert!(!p.failed());
+    said.extend(watch.finish().iter().map(|&c| (c, end)));
+    let rule = &crate::announcer::rules().comeback;
+    let whole = ddi_voice_director::comebacks(rule, &gauge, &life, &notes);
+    assert_eq!(whole.comebacks.len(), 1, "{whole:?}");
+    assert_eq!(said.len(), whole.comebacks.len());
+    for (&(live, frame), &pure) in said.iter().zip(&whole.comebacks) {
+        assert!((live - pure).abs() < 1e-9, "{live} {pure}");
+        // Said by the frame that reaches it.
+        assert!(
+            frame >= live && frame - live < 1.0 / 60.0 + 1e-9,
+            "{frame} {live}"
+        );
+    }
+    assert_eq!(watch.found().near_fails.len(), whole.near_fails.len());
+    // The session's own announcer says it once, in the play of one's own
+    // the misses make.
+    let voice = || {
+        let mut v = crate::announcer::Voice::default();
+        for line in Line::all() {
+            v.expect([line]);
+            v.add(line, 0.8);
+        }
+        Rc::new(RefCell::new(v))
+    };
+    for fail_off in [false, true] {
+        let mut settings = settings.clone();
+        if fail_off {
+            settings.stepmania.fail = ddi_engine::rules::FailType::Off;
+        }
+        let mut config = SessionConfig::from_settings(&settings, false, None);
+        config.staging = Some(Staging {
+            touches: touches.clone(),
+            ..Staging::default()
+        });
+        let clock: Clock = Rc::new(RefCell::new(100.0));
+        let mut s = PlaySession::start(
+            &song,
+            chart,
+            &settings,
+            config,
+            FakeAudio::new(&clock, 0.0),
+            200.0,
+            FakeInputs::new(&clock),
+        )
+        .unwrap();
+        s.set_voice(voice());
+        run(&mut s, &clock, 60.0, 200.0);
+        let comebacks = s
+            .announcer_trace()
+            .spoken()
+            .iter()
+            .filter(|(f, _)| f == "gameplay comeback")
+            .count();
+        assert_eq!(comebacks, usize::from(!fail_off), "fail off: {fail_off}");
     }
 }
 

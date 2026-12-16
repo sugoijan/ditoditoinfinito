@@ -3234,6 +3234,14 @@ fn announcer_for<B>(
     } else {
         announcer
     };
+    // The comeback (round S3a, O12): a play of one's own (a replay, a
+    // playtest, a studio's scene too), never a stage or calibration.
+    let announcer =
+        if battle.is_none() && config.opponents.is_none() && config.calibration.is_none() {
+            announcer.with_comeback(crate::announcer::comeback_watch(player, song_offset))
+        } else {
+            announcer
+        };
     let announcer = match ahead {
         Some(a) => announcer.with_ahead(a),
         None => announcer,

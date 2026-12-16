@@ -734,11 +734,14 @@ fn step_two_s_lines_fall_back_on_today_s() {
         [Line::Letter(Letter::C), Line::Grade(Grade::D)]
     );
     assert_eq!(Line::NearNext.chain(), [Line::NearNext]);
+    // Step 3's comeback (round S3a): silent where a pack lacks it (O2).
+    assert_eq!(Line::Comeback.chain(), [Line::Comeback]);
+    assert_eq!(Line::Comeback.spoken(), Spoken::Play);
     for line in Lamp::ALL
         .map(Line::Lamp)
         .into_iter()
         .chain(Letter::ALL.map(Line::Letter))
-        .chain([Line::NearNext])
+        .chain([Line::NearNext, Line::Comeback])
     {
         assert_eq!(Line::parse(&line.folder()), Some(line), "{line:?}");
         assert_eq!(line.origin(), Origin::Ours, "{line:?}");

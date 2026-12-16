@@ -161,8 +161,9 @@ fn pack_toml_and_the_sheets_file_say_what_the_sheets_say() {
     let toml = read(&root.join("tools/announcer-design/pack.toml"));
     let lines = files::provisional(&toml).unwrap();
     assert_eq!(lines.len(), 43);
-    // Step 2's (round S2b) in the game, bundled; the rest provisional.
-    assert_eq!(lines.iter().filter(|l| l.built()).count(), 29);
+    // Step 2's (round S2b) and step 3's comeback (round S3a) in the
+    // game, bundled; the rest provisional.
+    assert_eq!(lines.iter().filter(|l| l.built()).count(), 30);
     let made = files::apply_toml(&toml, &files::toml_section(&rules, &lines).unwrap()).unwrap();
     assert!(
         made == toml,

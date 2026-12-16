@@ -1643,6 +1643,9 @@ pub struct Sheet {
     pub decided: bool,
     /// The game says its lines (since step 2, [`built`]).
     pub built: bool,
+    /// The step of plan `announcer-revamp` since which the game says
+    /// them ([`since`]; 0 where it does not).
+    pub since: u8,
     pub lines: Vec<&'static str>,
     pub rows: Vec<Row>,
     /// The scenario that shows it, and the kind to select there.
@@ -1879,6 +1882,17 @@ pub fn built(s: &Situation) -> bool {
         })
 }
 
+/// The step of plan `announcer-revamp` since which the game says a
+/// built situation's lines: the comeback's since step 3 (round S3a),
+/// the rest since step 2.
+pub fn since(s: &Situation) -> u8 {
+    match s.id {
+        _ if !built(s) => 0,
+        "comeback" => 3,
+        _ => 2,
+    }
+}
+
 fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
     let kind = rules.kind(s.kind)?;
     let group = match kind.group {
@@ -1900,7 +1914,7 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             s.when_today.map(|w| format!("Today: {w}")),
             s.when_proposed.map(|w| {
                 if s.decided && built(s) {
-                    format!("Decided, in the game since step 2: {w}")
+                    format!("Decided, in the game since step {}: {w}", since(s))
                 } else if s.decided {
                     format!("Decided, not in the game yet: {w}")
                 } else if draft {
@@ -2154,6 +2168,7 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         origin: if draft { "draft" } else { "today" },
         decided: s.decided && !built(s),
         built: built(s),
+        since: since(s),
         lines: s.lines.to_vec(),
         rows,
         show: s.show,
@@ -2202,11 +2217,14 @@ pub fn markdown(s: &Sheet, texts: &[String]) -> String {
         out.push('\n');
     }
     if !texts.is_empty() {
-        out.push_str(if s.built {
-            "**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):\n\n"
+        if s.built {
+            out.push_str(&format!(
+                "**Texts** (Mr. Clank, English, in the game since step {}, to be rewritten):\n\n",
+                s.since
+            ));
         } else {
-            "**Provisional texts** (Mr. Clank, English, to be rewritten):\n\n"
-        });
+            out.push_str("**Provisional texts** (Mr. Clank, English, to be rewritten):\n\n");
+        }
         for t in texts {
             out.push_str(&format!("- \"{t}\"\n"));
         }
@@ -2229,8 +2247,8 @@ pub fn markdown(s: &Sheet, texts: &[String]) -> String {
 pub fn pack_comment(s: &Sheet) -> String {
     let mut out = vec![if s.built {
         format!(
-            "# {}: texts in the game since step 2, to be rewritten.",
-            s.title
+            "# {}: texts in the game since step {}, to be rewritten.",
+            s.title, s.since
         )
     } else {
         format!("# {}: PROVISIONAL texts, to be rewritten.", s.title)

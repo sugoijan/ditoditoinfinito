@@ -55,8 +55,8 @@ pub fn speaks(line: Line) -> bool {
 
 /// How many of a line's sounds a play decodes (decision 8: at most
 /// four): the comments, the combo past 1000 and a battle's attacks speak
-/// again and again, a broken combo and a stage's steps now and then, the
-/// rest once a play.
+/// again and again, a broken combo, the comeback and a stage's steps now
+/// and then, the rest once a play.
 pub fn variants(line: Line) -> usize {
     match line {
         Line::CommentHot
@@ -65,7 +65,8 @@ pub fn variants(line: Line) -> usize {
         | Line::CommentOni
         | Line::ComboOverflow
         | Line::Battle(Battle::AttackIncoming | Battle::AttackLaunched) => 4,
-        Line::ComboStopped | Line::Battle(Battle::StepUp | Battle::StepDown) => 2,
+        // The comeback at most twice a play (O12): a take for each.
+        Line::ComboStopped | Line::Comeback | Line::Battle(Battle::StepUp | Battle::StepDown) => 2,
         _ => 1,
     }
 }
@@ -1182,6 +1183,41 @@ pub struct Moment {
     pub lamp: Option<DdiLamp>,
 }
 
+/// The comeback's watch for `player`'s play from song second `from`
+/// (round S3a): its notes from there ([`comeback_notes`]) and its gauge
+/// ([`comeback_gauge`]).
+pub fn comeback_watch(player: &ddi_engine::player::Player, from: f64) -> ddi_voice_director::Watch {
+    ddi_voice_director::Watch::new(
+        &rules().comeback,
+        &comeback_gauge(player),
+        &comeback_notes(player, from),
+    )
+}
+
+/// `player`'s gauge as the comeback's rule reads it: one that can fail
+/// (failing not off), its danger line, a gauge of lives or not.
+pub fn comeback_gauge(player: &ddi_engine::player::Player) -> ddi_voice_director::Gauge {
+    let rules = player.ruleset();
+    ddi_voice_director::Gauge {
+        can_fail: !matches!(rules.fail, ddi_engine::FailPolicy::Off),
+        danger: rules.gauge.danger_line().map(f64::from),
+        lives: rules.gauge.lives().is_some(),
+    }
+}
+
+/// The notes `player` judges from song second `from`, as the comeback
+/// counts them: taps, holds' and rolls' heads and ends, lifts (mines are
+/// not notes).
+pub fn comeback_notes(player: &ddi_engine::player::Player, from: f64) -> Vec<f64> {
+    player
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable && n.note.kind.is_tap_like() && n.seconds >= from)
+        .flat_map(|n| [n.seconds, n.end_seconds])
+        .collect()
+}
+
 /// The rules the game's announcer runs: the director core's
 /// ([`ddi_voice_director::RULES`], its defaults as decided).
 pub fn rules() -> &'static Rules {
@@ -1367,6 +1403,10 @@ pub struct Announcer<B> {
     /// time and line as last raised.
     marked: bool,
     expected: Option<(f64, Line)>,
+    /// The comeback worked out as the play goes (round S3a, O12): a play
+    /// that can have one (not a stage, nor calibration), fed the life
+    /// each frame ([`Announcer::with_comeback`]).
+    comeback: Option<ddi_voice_director::Watch>,
     /// The comment last due that had no sound (on a battery gauge, and
     /// the life's line), and what the voice held then: not raised again
     /// each frame until one of them changes.
@@ -1441,6 +1481,7 @@ impl<B> Announcer<B> {
             ahead: None,
             marked: false,
             expected: None,
+            comeback: None,
             unsaid: None,
             stage: None,
             dues: Vec::new(),
@@ -1595,6 +1636,15 @@ impl<B> Announcer<B> {
     /// stage, a replay) it makes no remarks.
     pub fn with_ahead(mut self, ahead: ahead::Ahead) -> Announcer<B> {
         self.ahead = Some(ahead);
+        self
+    }
+
+    /// A play that can come back from a near fail (round S3a, O12): the
+    /// comeback worked out from the life each frame by `watch` (the
+    /// play's notes from its start), raised as a moment where it is
+    /// reached.
+    pub fn with_comeback(mut self, watch: ddi_voice_director::Watch) -> Announcer<B> {
+        self.comeback = Some(watch).filter(ddi_voice_director::Watch::on);
         self
     }
 
@@ -2202,6 +2252,12 @@ impl<B> Announcer<B> {
             Some(_) => return,
             None => {}
         }
+        // The comeback (round S3a): the life as judged by this frame; one
+        // reached by it raised now (two in a frame, as one).
+        let comeback = self
+            .comeback
+            .as_mut()
+            .is_some_and(|w| !w.life(m.song_time, f64::from(m.life)).is_empty());
         // A frame that raises nothing while nothing comes due: no work
         // (the comment's cheap checks first, [`Announcer::comment`]: the
         // spacing's earliest for the comment of the life now, or a comment
@@ -2237,6 +2293,7 @@ impl<B> Announcer<B> {
         if f.life.is_none()
             && f.combo.is_none()
             && f.ended.is_none()
+            && !comeback
             && !may_comment
             && !marks
             && self.dues.is_empty()
@@ -2251,6 +2308,9 @@ impl<B> Announcer<B> {
         }
         batch.extend(f.life.map(|l| moments::of(l, t)));
         batch.extend(f.combo.map(|l| moments::of(l, t)));
+        if comeback {
+            batch.push(moments::of(Line::Comeback, t));
+        }
         let comment = if may_comment {
             self.comment(audio, &mut batch, t, m)
         } else {

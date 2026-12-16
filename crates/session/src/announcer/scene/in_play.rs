@@ -117,8 +117,9 @@ pub fn pick(line: Line) -> Option<Pick> {
         | Line::Cleared => {}
         Line::CommentOni | Line::LifeLost | Line::LastLife => p.battery = Some(4),
         Line::FullCombo => p.ruleset = Some("ddr-a"),
-        // A play that can fail: in danger, and failed at once.
-        Line::CommentDanger | Line::Failed => p.fail_at_once = true,
+        // A play that can fail: in danger, and failed at once; back from
+        // a near fail.
+        Line::CommentDanger | Line::Failed | Line::Comeback => p.fail_at_once = true,
         _ => return None,
     }
     Some(p)
@@ -221,6 +222,49 @@ fn simulate(
     }
 }
 
+/// When a play of `song`'s chart `chart` under `rules` and `options`,
+/// staged as `s`, comes back from a near fail (round S3a, O12), the
+/// announcer's watch fed the life a frame at a time as a play feeds it;
+/// `None` where it fails first, or does not come near failing in its
+/// first 20 s.
+fn comeback_at(
+    song: &Song,
+    chart: usize,
+    rules: &Ruleset,
+    options: PlayOptions,
+    s: &Staging,
+) -> Option<f64> {
+    let mut p = Player::new(song, chart, rules.fresh(), options);
+    let presses = staging::touched(autoplay::script(p.judge().notes(), 0.0), &s.touches);
+    let mut edges = autoplay::edges(presses);
+    autoplay::sort_edges(&mut edges);
+    p.start_staged(0.0, s.from, &edges, s.combo);
+    let mut watch = crate::announcer::comeback_watch(&p, s.from);
+    let end = p.song_end_time();
+    let mut next = edges.partition_point(|e| e.0 < s.from);
+    let mut t = s.from;
+    while watch.on() && t < end {
+        while let Some(&(at, lane, pressed)) = edges.get(next).filter(|e| e.0 < t) {
+            p.update_at(at);
+            p.input_at(lane, pressed, at);
+            next += 1;
+        }
+        p.update_at(t);
+        if p.failed() {
+            return None;
+        }
+        let life = f64::from(p.ruleset().gauge.life());
+        if let Some(&at) = watch.life(t, life).first() {
+            return Some(at);
+        }
+        if watch.found().near_fails.is_empty() && t > s.from + 20.0 {
+            return None;
+        }
+        t += 1.0 / 60.0;
+    }
+    None
+}
+
 /// Whether scene `line` comes through the pre-start screen, as the lines
 /// that open a play do. The others are said long after it has gone: their
 /// scenes open in the play.
@@ -241,6 +285,7 @@ pub fn mark(line: Line) -> Option<Mark> {
         | Line::CommentOni
         | Line::LifeLost
         | Line::LastLife
+        | Line::Comeback
         | Line::Cleared
         | Line::Failed => Mark::Life,
         Line::Combo(_)
@@ -496,6 +541,30 @@ pub fn stage(
                         Caption::LifeLost
                     },
                 )
+            }
+            // Back from a near fail (O12): every step missed from a while
+            // before the start (and a little after it) brings the life
+            // near empty, where it stays as the gauge holds back after
+            // misses; every step pressed then brings it back over half,
+            // held there until the rule raises the comeback.
+            Line::Comeback => {
+                let from = before(mid, 0.4);
+                let found = (1..=24).find_map(|k| {
+                    let x = f64::from(k) * 0.5;
+                    [0.0, 1.0, 2.0].into_iter().find_map(|y| {
+                        let s = Staging {
+                            from,
+                            touches: vec![Touch::miss(from - x, from + y)],
+                            ..Staging::default()
+                        };
+                        let at = comeback_at(song, chart, rules, options, &s)?;
+                        Some(Staging {
+                            until: Some(at + len(line) + TAIL),
+                            ..s
+                        })
+                    })
+                })?;
+                scene(found, Caption::Comeback)
             }
             // The last steps, every step pressed into the full combo's
             // window (or a step missed before, for a clear alone); on into the

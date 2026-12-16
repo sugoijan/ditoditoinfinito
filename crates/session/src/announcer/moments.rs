@@ -33,6 +33,7 @@ pub fn kind(line: Line) -> &'static str {
         Line::Lamp(_) => "end_lamp",
         Line::LastLife => "last_life",
         Line::LifeLost => "life_lost",
+        Line::Comeback => "comeback",
         Line::Cleared => "cleared",
         Line::Failed => "failed",
         Line::Quit => "quit",

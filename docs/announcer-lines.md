@@ -270,6 +270,7 @@ silence.
 | `gameplay combo stopped` | A combo of 50 or more broken (StepMania: above 50) | nothing | SM |
 | `gameplay life lost` | A life lost on a gauge of lives | nothing | ours |
 | `gameplay last life` | One life left | nothing | ours |
+| `gameplay comeback` | Back from nearly failing (since 2026-12-16): the life was below the gauge's danger line for 4 s within 15 s, then climbed above half and stayed there for 8 s, counting only while notes are coming (a gap of more than 2 s between two notes stops the counts). At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle | nothing | ours |
 | `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on); under rules other than DDI | `gameplay full combo` | ours |
 | `gameplay full combo` | As the last note is judged, a full combo kept; under rules other than DDI | nothing | ours |
 | `gameplay lamp break flag` | Under DDI, as the play ends: one break from a full combo | `gameplay cleared` | ours |
@@ -325,7 +326,7 @@ One line speaks at a time. Each moment has a class:
   `failed`), the results' lines, a battle's stage and match outcomes,
   `last one standing`, a stage's places and standings, and `song
   finished`.
-- **Event**: `life lost`; in a battle the steps, `survivors`, `attack
+- **Event**: `life lost`, `comeback`; in a battle the steps, `survivors`, `attack
   launched` and the openings of a match or a stage; song select's
   comments.
 - **Remark**: the combo counts and the comments; song select's intro.
@@ -343,7 +344,7 @@ A moment that comes while another line is being said:
 A line that waits is said as the other's voice ends, if that is soon
 enough: a combo count, `life lost`, `last life` and a battle's urgent
 lines and events within 1 s of their moment, `combo stopped` within
-0.6 s, a comment within 2 s, song select's lines within 1.5 s; the
+0.6 s, a comment and `comeback` within 2 s, song select's lines within 1.5 s; the
 outcomes wait as long as it takes. Otherwise it is not said. An attack
 against you is said before its first shock comes into view or not at
 all. A line that is cut fades out over 60 ms, the new line starting as the
