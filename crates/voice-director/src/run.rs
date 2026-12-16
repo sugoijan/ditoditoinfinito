@@ -2,7 +2,8 @@
 //! and its run over a whole list of moments ([`run`], the study's).
 
 use crate::rules::{
-    Action, AfterSkip, Class, Cut, EndLine, Group, Kind, PackClass, PackSense, Rules, Sense, Tag,
+    Action, AfterSkip, Class, Cut, EndLine, Group, Kind, PackClass, PackSense, Rules, Sense, Shape,
+    Tag,
 };
 use crate::{
     Command, Cooldown, CutRule, Entry, Fading, Fate, MIN_FADE, Moment, Pack, PackLine, Place,
@@ -423,6 +424,45 @@ impl<'a> Director<'a> {
         self.drop_entry(id, t, reason);
         self.snapshot(t);
         id
+    }
+
+    /// A line a kept play said, said again as the play said it (its
+    /// replay over its announcer log, plan `announcer-revamp`, section
+    /// 2.22): `moment` raised at `t` and its `line` started at `t` with
+    /// take `take`, no rule asked (a kind the rules no longer know is said
+    /// too, as an event). Whatever comes after it is decided by the rules
+    /// as after any line said (a results line over the play's end line,
+    /// D2 and O17). Time is not run on: the caller runs it to `t` first
+    /// ([`Director::advance`]). Its entry.
+    pub fn replayed(&mut self, t: f64, moment: &Moment, line: &str, take: TakeInfo) -> usize {
+        let id = self.raise(t, None, moment);
+        let kind = self
+            .rules
+            .kind(&moment.kind)
+            .cloned()
+            .unwrap_or_else(|| Kind::unknown(&moment.kind));
+        self.trace[id].line = Some(line.to_string());
+        // Whatever spoke before it has had its say: the play started this
+        // one here.
+        self.now = None;
+        let p = Pending {
+            class: kind.class,
+            kind,
+            line: line.to_string(),
+        };
+        self.start_with(id, t, false, p, take, None);
+        self.snapshot(t);
+        id
+    }
+
+    /// The line said again last ([`Director::replayed`]) cut at `t` as the
+    /// kept play cut it, faded out over `fade` seconds along the rules'
+    /// cut's shape ([`CutRule::Replayed`]).
+    pub fn replayed_cut(&mut self, t: f64, fade: f64) {
+        let by = self.trace.len();
+        let shape = self.rules.cut.shape;
+        self.cut_as(t, by, CutRule::Replayed, fade, shape, t);
+        self.snapshot(t);
     }
 
     fn free_at(&self, n: &Now) -> f64 {
@@ -1058,15 +1098,29 @@ impl<'a> Director<'a> {
             shape,
             next_after,
         } = how.clone();
-        let fade = if fade.is_finite() {
-            fade.max(MIN_FADE)
-        } else {
-            MIN_FADE
-        };
         let next = t + if next_after.is_finite() {
             next_after.max(0.0)
         } else {
             0.0
+        };
+        self.cut_as(t, by, rule, fade, shape, next)
+    }
+
+    /// [`Director::cut`] over `fade` seconds along `shape`, the next line
+    /// starting at `next`.
+    fn cut_as(
+        &mut self,
+        t: f64,
+        by: usize,
+        rule: CutRule,
+        fade: f64,
+        shape: Shape,
+        next: f64,
+    ) -> f64 {
+        let fade = if fade.is_finite() {
+            fade.max(MIN_FADE)
+        } else {
+            MIN_FADE
         };
         let Some(n) = self.now.take() else { return t };
         self.fades.retain(|f| f.until > t);
@@ -1175,6 +1229,22 @@ impl<'a> Director<'a> {
             self.drop_entry(id, t, Reason::NoLine { tried });
             return;
         };
+        let sense = lines.sense(&p.line);
+        self.start_with(id, t, waited, p, tk, sense);
+    }
+
+    /// Entry `id`, decided as `p`, starts at `t` with take `tk` (its line
+    /// given sense `line_sense` by the pack).
+    fn start_with(
+        &mut self,
+        id: usize,
+        t: f64,
+        waited: bool,
+        p: Pending,
+        tk: TakeInfo,
+        line_sense: Option<Sense>,
+    ) {
+        let count = self.said.get(&p.line).copied().unwrap_or(0);
         self.said.insert(p.line.clone(), count + 1);
         let take = tk.take;
         let sound = self.issued;
@@ -1200,7 +1270,7 @@ impl<'a> Director<'a> {
             self.settled = Some(id);
         }
         let own = p.kind.sense;
-        let (sense, of_take) = self.sense_of(own, tk.sense, lines.sense(&p.line));
+        let (sense, of_take) = self.sense_of(own, tk.sense, line_sense);
         let e = &mut self.trace[id];
         if sense != own {
             e.steps.push(Step::SenseSet {

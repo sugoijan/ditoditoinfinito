@@ -114,6 +114,9 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     CutRule::Skip => "a press skipped the results' reveal (D3)".to_string(),
                     CutRule::Covered => "Settings opened over the results (D4)".to_string(),
                     CutRule::EndLine => "a results line came while the play's end line had more than O17's bound left to say (O17: cut)".to_string(),
+                    CutRule::Replayed => {
+                        "the kept play cut it there (its announcer log, said again)".to_string()
+                    }
                 };
                 let shape = match shape {
                     Shape::Linear => "linear",

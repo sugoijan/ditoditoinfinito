@@ -511,6 +511,7 @@ fn cut_rule(rule: CutRule) -> &'static str {
         CutRule::Skip => "the reveal skipped",
         CutRule::Covered => "Settings over the results",
         CutRule::EndLine => "a results line over the end line",
+        CutRule::Replayed => "where the kept play cut it",
     }
 }
 

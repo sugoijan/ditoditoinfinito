@@ -78,6 +78,15 @@ impl<'de> Deserialize<'de> for ChartDigest {
     }
 }
 
+/// 128-bit FNV-1a of `bytes`, the hash a chart's digest is made with:
+/// what else needs a content hash takes it from here (an announcer log's
+/// takes, plan `announcer-revamp`, section 2.22).
+pub fn fnv1a_128(bytes: &[u8]) -> u128 {
+    let mut h = Fnv::new();
+    h.bytes(bytes);
+    h.0
+}
+
 /// 128-bit FNV-1a over what is written to it.
 struct Fnv(u128);
 
@@ -311,5 +320,7 @@ mod tests {
         assert_eq!(h.0, Fnv::OFFSET);
         h.bytes(b"a");
         assert_eq!(h.0, 0xd228_cb69_6f1a_8caf_7891_2b70_4e4a_8964);
+        assert_eq!(super::fnv1a_128(b"a"), h.0);
+        assert_eq!(super::fnv1a_128(b""), Fnv::OFFSET);
     }
 }

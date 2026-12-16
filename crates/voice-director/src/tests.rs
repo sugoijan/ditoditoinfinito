@@ -1315,3 +1315,92 @@ fn changes_by_never_misses_what_advance_does() {
     assert!(fates.contains(&Fate::WaitedThenSaid), "{fates:?}");
     assert!(fates.contains(&Fate::SaidThenCut), "{fates:?}");
 }
+
+/// A kept play's lines said again by its replay (plan `announcer-revamp`,
+/// section 2.22): each started at its time with its take whatever the
+/// rules would say now (a comment under a cooldown, a kind they no longer
+/// know), a cut where the play cut it with its fade; the results' line
+/// after the play's end line still waits for its voice (D2), as after
+/// any line said.
+#[test]
+fn a_replay_says_the_stored_lines_and_the_results_wait_for_them() {
+    let rules = Rules::default();
+    let p = pack(false);
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    let take = |length: f64, voiced: f64, take: usize| TakeInfo {
+        take,
+        file: Some(format!("take {take}")),
+        length,
+        voiced,
+        sense: None,
+    };
+    let hot = d.replayed(
+        10.0,
+        &m(10.0, "comment_hot"),
+        "gameplay comment hot",
+        take(1.9, 1.2, 3),
+    );
+    // Another comment inside the remarks' cooldown: said, as the play said it.
+    d.advance(12.0, &mut lines);
+    let good = d.replayed(
+        12.0,
+        &m(12.0, "comment_good"),
+        "gameplay comment good",
+        take(1.9, 1.3, 0),
+    );
+    d.advance(12.5, &mut lines);
+    d.replayed_cut(12.5, 0.06);
+    let odd = d.replayed(
+        12.5,
+        &m(12.5, "a later kind"),
+        "gameplay 100 combo",
+        take(2.1, 1.5, 0),
+    );
+    let end = d.replayed(
+        20.0,
+        &m(20.0, "cleared"),
+        "gameplay cleared",
+        take(2.0, 1.4, 0),
+    );
+    let commands: Vec<Command> = d.commands().collect();
+    let starts: Vec<(f64, usize)> = commands
+        .iter()
+        .filter_map(|c| match c {
+            Command::Start { at, take, .. } => Some((*at, *take)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(starts, [(10.0, 3), (12.0, 0), (12.5, 0), (20.0, 0)]);
+    assert!(commands.iter().any(|c| matches!(
+        c,
+        Command::Fade { at, seconds, entry, .. } if *at == 12.5 && *seconds == 0.06 && *entry == good
+    )));
+    assert_eq!(d.entry(hot).unwrap().fate, Fate::Said);
+    assert_eq!(d.entry(good).unwrap().fate, Fate::SaidThenCut);
+    assert!(d.entry(good).unwrap().steps.iter().any(|s| matches!(
+        s,
+        Step::Cut { rule: CutRule::Replayed, fade, .. } if *fade == 0.06
+    )));
+    assert_eq!(d.entry(odd).unwrap().fate, Fate::Said);
+    assert_eq!(d.entry(odd).unwrap().class, None);
+    // The results open as the end line speaks: their line waits for its
+    // voice (D2), as after the play's own.
+    let grade = Moment {
+        line: Some("evaluation aaa".into()),
+        place: Some(Place::Results),
+        ..m(20.5, "grade")
+    };
+    d.frame(20.5, &[grade], &mut lines);
+    d.flush(&mut lines);
+    let said = d
+        .entries_from(end + 1)
+        .find(|e| e.kind == "grade")
+        .and_then(|e| {
+            e.steps.iter().find_map(|s| match s {
+                Step::Said { at, .. } => Some(*at),
+                _ => None,
+            })
+        });
+    assert_eq!(said, Some(21.4));
+}

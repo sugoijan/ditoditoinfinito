@@ -419,6 +419,24 @@ impl Kind {
     pub fn has(&self, tag: Tag) -> bool {
         self.tags.contains(&tag)
     }
+
+    /// A kind of id `id` the rules do not know (a kept play's, said again
+    /// by its replay, [`crate::Director::replayed`]): a play's neutral
+    /// event, of no family, worth saying whenever.
+    pub fn unknown(id: &str) -> Kind {
+        Kind {
+            id: id.to_string(),
+            group: Group::Play,
+            origin: Origin::Today,
+            class: Class::Event,
+            sense: Sense::Neutral,
+            order: 0,
+            family: None,
+            worth: None,
+            line: None,
+            tags: Vec::new(),
+        }
+    }
 }
 
 /// One value a class.

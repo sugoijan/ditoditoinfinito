@@ -324,6 +324,9 @@ pub enum CutRule {
     Covered,
     /// A results line over the play's end line, past O17's bound.
     EndLine,
+    /// Where a kept play's line was cut, said again by its replay as it
+    /// was (its announcer log, plan `announcer-revamp`, section 2.22).
+    Replayed,
 }
 
 /// Why a moment was not said.
