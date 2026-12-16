@@ -13,8 +13,8 @@ use ddi_library::scan::Reader as _;
 use ddi_source_host::host::{Event, Failure, HostFailure, Request, Stop};
 use ddi_source_host::installed::{Found, discover, platform};
 use ddi_source_host::store::{ItemKey, Store, StoreLimits};
-use ddi_source_host::{Host, HostConfig, Timeouts};
-use ddi_source_protocol::{Capability, FailCode, FilterValue, Input, InputKind, OpId, Reach};
+use ddi_source_host::{Host, HostConfig, PluginFolders, Timeouts};
+use ddi_source_protocol::{Capability, FailCode, FilterValue, Input, InputKind, OpId, Reach, Step};
 
 const EXAMPLE: &str = env!("CARGO_BIN_EXE_ddi-example-source");
 const BAD: &str = env!("CARGO_BIN_EXE_ddi-bad-source");
@@ -33,7 +33,11 @@ fn install(plugins: &Path, id: &str, binary: &str, capabilities: &str, inputs: &
     let dir = plugins.join(id);
     let bin = dir.join("bin").join(platform());
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::copy(binary, bin.join(format!("{id}{}", std::env::consts::EXE_SUFFIX))).unwrap();
+    std::fs::copy(
+        binary,
+        bin.join(format!("{id}{}", std::env::consts::EXE_SUFFIX)),
+    )
+    .unwrap();
     std::fs::write(
         dir.join("plugin.toml"),
         format!(
@@ -294,7 +298,10 @@ fn the_example_searches_pages_filters_browses_opens_and_describes() {
         },
     );
     let events = until_end(h, op, LONG);
-    assert!(matches!(events.last(), Some(Event::Done { cursor: None, .. })));
+    assert!(matches!(
+        events.last(),
+        Some(Event::Done { cursor: None, .. })
+    ));
     // Filters: a level range and a style.
     let filters = [
         (
@@ -450,7 +457,11 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
     let song = &songs[0];
     assert_eq!(song.id, key.song_id(0));
     assert_eq!(song.entry.title, "Generated Song 3");
-    assert!(song.song_key.as_deref().is_some_and(|k| k.starts_with("s1:")));
+    assert!(
+        song.song_key
+            .as_deref()
+            .is_some_and(|k| k.starts_with("s1:"))
+    );
     {
         let mut s = store.lock().unwrap();
         assert!(!s.on_disk(key));
@@ -459,7 +470,11 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
         let chart = files
             .read(&found.dir.join(found.entry.chart.as_str()))
             .unwrap();
-        assert!(String::from_utf8(chart).unwrap().contains("#TITLE:Generated Song 3;"));
+        assert!(
+            String::from_utf8(chart)
+                .unwrap()
+                .contains("#TITLE:Generated Song 3;")
+        );
     }
     // Again: from the store, not the plugin.
     let op = h.request("example", fetch("song-3", None));
@@ -478,7 +493,10 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
     // Past the item's memory budget: into the folder the host gives.
     let op = h.request("example", fetch("big-song", Some(200 << 20)));
     let events = until_end(h, op, LONG);
-    let Some(Event::Fetched { key: big, songs, .. }) = events.last() else {
+    let Some(Event::Fetched {
+        key: big, songs, ..
+    }) = events.last()
+    else {
         panic!("{events:#?}")
     };
     assert_eq!(songs[0].entry.title, "Generated Song 7");
@@ -486,7 +504,10 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
     // Where it already is.
     let op = h.request("example", fetch("local", None));
     let events = until_end(h, op, LONG);
-    let Some(Event::Fetched { key: local, songs, .. }) = events.last() else {
+    let Some(Event::Fetched {
+        key: local, songs, ..
+    }) = events.last()
+    else {
         panic!("{events:#?}")
     };
     assert_eq!(songs.len(), 1);
@@ -505,7 +526,10 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
         &Failure::Host(HostFailure::Cancelled)
     );
     let op = h.request("example", search("song 1", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
     assert_eq!(h.strikes("example"), 0);
 }
 
@@ -603,14 +627,20 @@ fn while_quiet_a_running_fetch_goes_on_and_nothing_new_starts() {
     let asked = h.request("example", search("song 1", 5));
     assert_eq!(h.queued(), 1);
     let events = until_end(h, fetching, LONG);
-    assert!(matches!(events.last(), Some(Event::Fetched { .. })), "{events:#?}");
+    assert!(
+        matches!(events.last(), Some(Event::Fetched { .. })),
+        "{events:#?}"
+    );
     assert!(
         !events.iter().any(|e| e.ends() == Some(asked)),
         "the search waits while quiet"
     );
     assert!(h.wait_event(Duration::from_millis(300)).is_none());
     h.set_quiet(false);
-    assert!(matches!(until_end(h, asked, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, asked, LONG).last(),
+        Some(Event::Done { .. })
+    ));
     assert_eq!(h.strikes("example"), 0);
 }
 
@@ -646,7 +676,10 @@ fn plugins_are_switched_and_the_folder_read_again_while_the_host_runs() {
     h.switch("example", true);
     assert!(h.is_on("example"));
     let op = h.request("example", search("", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
     // Off: stopped as asked, then refused.
     h.switch("example", false);
     let (_, why, off, _) = until_stopped(h, LONG);
@@ -658,7 +691,14 @@ fn plugins_are_switched_and_the_folder_read_again_while_the_host_runs() {
     );
     // A second plugin put in the folder, read again: there, off.
     let plugins = r.root.join("data/plugins");
-    install(&plugins, "second", EXAMPLE, r#"["search", "fetch"]"#, "[]", "");
+    install(
+        &plugins,
+        "second",
+        EXAMPLE,
+        r#"["search", "fetch"]"#,
+        "[]",
+        "",
+    );
     let found = |plugins: &Path| -> Vec<_> {
         discover(plugins)
             .into_iter()
@@ -675,11 +715,17 @@ fn plugins_are_switched_and_the_folder_read_again_while_the_host_runs() {
     assert_eq!(ids, ["example", "second"]);
     assert!(h.is_on("example") && !h.is_on("second"));
     let op = h.request("example", search("", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
     // Read again as it is: kept as it was, asked as before.
     h.set_installed(found(&plugins), &on);
     let op = h.request("example", search("", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
     // The example taken out of the folder: stopped and forgotten.
     std::fs::remove_dir_all(plugins.join("example")).unwrap();
     h.set_installed(found(&plugins), &on);
@@ -768,7 +814,11 @@ fn a_crash_fails_its_operation_with_the_last_of_its_diagnostics_and_three_turn_i
         };
         assert_eq!(failure, &Failure::Host(HostFailure::Crashed));
         let d = diagnostics.as_deref().unwrap();
-        assert!(d.len() <= 32 << 10 && d.ends_with("boom: crashed on purpose"), "{}", d.len());
+        assert!(
+            d.len() <= 32 << 10 && d.ends_with("boom: crashed on purpose"),
+            "{}",
+            d.len()
+        );
         let (_, why, off, _) = until_stopped(h, LONG);
         assert!(matches!(why, Stop::Crashed(Some(_))), "{why:?}");
         assert_eq!(off, n == 3);
@@ -783,7 +833,10 @@ fn a_crash_fails_its_operation_with_the_last_of_its_diagnostics_and_three_turn_i
     );
     // Another plugin is unaffected.
     let op = h.request("example", search("", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
 }
 
 /// Look again after a plugin stopped working three times (the Plugins
@@ -838,7 +891,10 @@ fn a_plugin_whose_program_is_replaced_after_it_stopped_working_gets_a_fresh_star
     assert_eq!(h.off_why("crash"), None);
     assert!(h.set_installed(found(&plugins), &on).is_empty());
     let op = h.request("crash", search("", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
 }
 
 #[test]
@@ -861,7 +917,10 @@ fn a_progress_flood_is_told_at_a_bounded_rate_and_stopped_at_the_searchs_time() 
         .count();
     assert_eq!(failure(&events), &Failure::Host(HostFailure::TimedOut));
     // At most one every 100 ms (the search's 2 s: about 20).
-    assert!(told as u128 <= took.as_millis() / 100 + 2, "{told} in {took:?}");
+    assert!(
+        told as u128 <= took.as_millis() / 100 + 2,
+        "{told} in {took:?}"
+    );
 }
 
 #[test]
@@ -901,10 +960,7 @@ fn garbage_on_the_pipe_is_refused_without_reading_it_whole() {
 
 #[test]
 fn a_plugin_of_another_protocol_or_another_id_is_off_for_the_run_without_a_strike() {
-    for (name, want) in [
-        ("newer", "incompatible"),
-        ("wrong-id", "invalid"),
-    ] {
+    for (name, want) in [("newer", "incompatible"), ("wrong-id", "invalid")] {
         let mut r = plain(name, &[name]);
         let h = &mut r.host;
         let op = h.request(name, search("", 5));
@@ -913,7 +969,10 @@ fn a_plugin_of_another_protocol_or_another_id_is_off_for_the_run_without_a_strik
         match want {
             "incompatible" => {
                 assert_eq!(why, Stop::Incompatible { plugin_newer: true });
-                assert_eq!(f, Failure::Host(HostFailure::Incompatible { plugin_newer: true }));
+                assert_eq!(
+                    f,
+                    Failure::Host(HostFailure::Incompatible { plugin_newer: true })
+                );
             }
             _ => assert!(matches!(why, Stop::InvalidHello(_)), "{why:?}"),
         }
@@ -932,7 +991,10 @@ fn a_plugin_of_another_protocol_or_another_id_is_off_for_the_run_without_a_strik
 fn lies_and_hostile_paths_stop_the_plugin_and_hostile_content_is_unreadable() {
     for name in ["lie-size", "hostile-path"] {
         let (f, why, _) = misbehave(name, fetch("x", None), relaxed());
-        assert!(matches!(f, Failure::Host(HostFailure::Misbehaved(_))), "{name}: {f:?}");
+        assert!(
+            matches!(f, Failure::Host(HostFailure::Misbehaved(_))),
+            "{name}: {f:?}"
+        );
         assert!(matches!(why, Stop::Misbehaved(_)), "{name}");
     }
     let mut r = plain("hostile-content", &["hostile-content"]);
@@ -940,7 +1002,10 @@ fn lies_and_hostile_paths_stop_the_plugin_and_hostile_content_is_unreadable() {
     let h = &mut r.host;
     let op = h.request("hostile-content", fetch("x", None));
     let f = failure(&until_end(h, op, LONG)).clone();
-    assert!(matches!(f, Failure::Host(HostFailure::Unreadable(ref why)) if !why.is_empty()), "{f:?}");
+    assert!(
+        matches!(f, Failure::Host(HostFailure::Unreadable(ref why)) if !why.is_empty()),
+        "{f:?}"
+    );
     assert_eq!(store.lock().unwrap().usage().memory, 0, "nothing kept");
     // Song data that does not read is no fault of the plugin's process.
     assert_eq!(h.strikes("hostile-content"), 0);
@@ -953,13 +1018,7 @@ fn past_the_cache_folders_cap_a_fetch_fails_and_the_plugin_is_told_to_stop_it() 
         memory: 4 << 20,
         disk: 8 << 20,
     };
-    let mut r = rig(
-        "huge",
-        &["huge-fetch"],
-        &["huge-fetch"],
-        limits,
-        relaxed(),
-    );
+    let mut r = rig("huge", &["huge-fetch"], &["huge-fetch"], limits, relaxed());
     let store = r.host.store().clone();
     let h = &mut r.host;
     let op = h.request("huge-fetch", fetch("x", None));
@@ -971,9 +1030,14 @@ fn past_the_cache_folders_cap_a_fetch_fails_and_the_plugin_is_told_to_stop_it() 
     // off only at the cancel, and asked next it answers, the same process.
     let op = h.request("huge-fetch", search("", 5));
     let events = until_end(h, op, LONG);
-    assert!(matches!(events.last(), Some(Event::Done { .. })), "{events:#?}");
     assert!(
-        !events.iter().any(|e| matches!(e, Event::Stopped { .. } | Event::Ready { .. })),
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:#?}"
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, Event::Stopped { .. } | Event::Ready { .. })),
         "{events:#?}"
     );
     assert_eq!(h.strikes("huge-fetch"), 0);
@@ -1002,7 +1066,11 @@ fn an_idle_plugin_is_shut_down_and_one_that_will_not_exit_is_killed() {
         // Its stop's time a bound under test only where it will not exit.
         let t = Timeouts {
             idle: Duration::from_millis(300),
-            stop: if name == "slow-exit" { STOP_KILLED } else { LONG },
+            stop: if name == "slow-exit" {
+                STOP_KILLED
+            } else {
+                LONG
+            },
             ..relaxed()
         };
         let mut r = rig(name, &["slow-exit"], &[name], StoreLimits::default(), t);
@@ -1017,7 +1085,10 @@ fn an_idle_plugin_is_shut_down_and_one_that_will_not_exit_is_killed() {
         assert_eq!(h.strikes(name), 0);
         // Asked again, it starts again.
         let op = h.request(name, search("", 5));
-        assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+        assert!(matches!(
+            until_end(h, op, LONG).last(),
+            Some(Event::Done { .. })
+        ));
     }
 }
 
@@ -1047,11 +1118,18 @@ fn a_plugin_whose_child_holds_its_pipes_is_found_gone() {
 fn a_fifth_operation_at_once_is_busy_and_shutting_down_is_bounded() {
     let mut r = plain("busy", &["hang-search"]);
     let h = &mut r.host;
-    let ops: Vec<OpId> = (0..5).map(|_| h.request("hang-search", search("", 5))).collect();
+    let ops: Vec<OpId> = (0..5)
+        .map(|_| h.request("hang-search", search("", 5)))
+        .collect();
     // The fifth fails as busy, and nothing else ends.
     let events = until_end(h, ops[4], LONG);
     assert_eq!(failure(&events), &Failure::Host(HostFailure::Busy));
-    assert!(events.iter().all(|e| e.ends().is_none_or(|op| op == ops[4])), "{events:#?}");
+    assert!(
+        events
+            .iter()
+            .all(|e| e.ends().is_none_or(|op| op == ops[4])),
+        "{events:#?}"
+    );
     // Shut down within its stop's time (then killed): the four fail as
     // stopped. A shutdown that never ended would never return.
     h.shutdown();
@@ -1063,7 +1141,10 @@ fn a_fifth_operation_at_once_is_busy_and_shutting_down_is_bounded() {
         assert!(
             matches!(
                 end_of(&events, op),
-                Event::Failed { failure: Failure::Host(HostFailure::Stopped), .. }
+                Event::Failed {
+                    failure: Failure::Host(HostFailure::Stopped),
+                    ..
+                }
             ),
             "{events:#?}"
         );
@@ -1075,7 +1156,13 @@ fn a_plugin_stopped_as_it_starts_is_no_strike() {
     // No bound is under test here (`relaxed`): with a second to stop in,
     // a process slow to start (a loaded runner: Linux, 2026-11-29) was
     // killed as timed out, a strike.
-    let mut r = rig("stop-early", &[], &["example"], StoreLimits::default(), relaxed());
+    let mut r = rig(
+        "stop-early",
+        &[],
+        &["example"],
+        StoreLimits::default(),
+        relaxed(),
+    );
     let h = &mut r.host;
     assert!(h.start("example"));
     h.stop("example");
@@ -1085,7 +1172,10 @@ fn a_plugin_stopped_as_it_starts_is_no_strike() {
     assert_eq!(h.strikes("example"), 0);
     // And it starts again when asked.
     let op = h.request("example", search("", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
 }
 
 /// A request asked of a plugin just stopped is answered, whenever it
@@ -1155,14 +1245,31 @@ fn requests_asked_while_a_process_shuts_down_are_all_served_by_the_next() {
     let ops = [
         h.request("example", search("song 1", 5)),
         h.request("example", search("song 2", 5)),
-        h.request("example", Request::Describe { item: "song-3".into() }),
+        h.request(
+            "example",
+            Request::Describe {
+                item: "song-3".into(),
+            },
+        ),
     ];
     let events = until_all(h, &ops, LONG);
-    assert!(matches!(end_of(&events, ops[0]), Event::Done { .. }), "{events:#?}");
-    assert!(matches!(end_of(&events, ops[1]), Event::Done { .. }), "{events:#?}");
-    assert!(matches!(end_of(&events, ops[2]), Event::Item { .. }), "{events:#?}");
+    assert!(
+        matches!(end_of(&events, ops[0]), Event::Done { .. }),
+        "{events:#?}"
+    );
+    assert!(
+        matches!(end_of(&events, ops[1]), Event::Done { .. }),
+        "{events:#?}"
+    );
+    assert!(
+        matches!(end_of(&events, ops[2]), Event::Item { .. }),
+        "{events:#?}"
+    );
     // One process for all three: one Ready after the stop.
-    let ready = events.iter().filter(|e| matches!(e, Event::Ready { .. })).count();
+    let ready = events
+        .iter()
+        .filter(|e| matches!(e, Event::Ready { .. }))
+        .count();
     assert_eq!(ready, 1, "{events:#?}");
     assert_eq!(h.strikes("example"), 0);
 }
@@ -1175,7 +1282,13 @@ fn requests_asked_while_a_process_shuts_down_are_all_served_by_the_next() {
 fn a_cancel_of_a_request_parked_for_the_next_process_fails_it_and_it_never_runs() {
     let mut t = relaxed();
     t.idle = Duration::from_secs(600);
-    let mut r = rig("parked-cancel", &[], &["example"], StoreLimits::default(), t);
+    let mut r = rig(
+        "parked-cancel",
+        &[],
+        &["example"],
+        StoreLimits::default(),
+        t,
+    );
     let store = r.host.store().clone();
     let h = &mut r.host;
     let op = h.request("example", search("", 5));
@@ -1193,20 +1306,32 @@ fn a_cancel_of_a_request_parked_for_the_next_process_fails_it_and_it_never_runs(
         assert!(
             matches!(
                 end_of(&events, op),
-                Event::Failed { failure: Failure::Host(HostFailure::Cancelled), .. }
+                Event::Failed {
+                    failure: Failure::Host(HostFailure::Cancelled),
+                    ..
+                }
             ),
             "{events:#?}"
         );
     }
-    assert!(matches!(end_of(&events, kept), Event::Fetched { .. }), "{events:#?}");
+    assert!(
+        matches!(end_of(&events, kept), Event::Fetched { .. }),
+        "{events:#?}"
+    );
     // Nothing of theirs ran: a request after them ends, and neither is in
     // the store.
     let op = h.request("example", search("song", 5));
-    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    assert!(matches!(
+        until_end(h, op, LONG).last(),
+        Some(Event::Done { .. })
+    ));
     let s = store.lock().unwrap();
     assert!(s.origin(ItemKey::of("example", "song-4", None)).is_some());
     for item in ["song-5", "song-6"] {
-        assert!(s.origin(ItemKey::of("example", item, None)).is_none(), "{item} never fetched");
+        assert!(
+            s.origin(ItemKey::of("example", item, None)).is_none(),
+            "{item} never fetched"
+        );
     }
 }
 
@@ -1222,7 +1347,13 @@ fn shutting_down_with_requests_parked_starts_no_process_and_fails_them_as_stoppe
         stop: STOP_KILLED,
         ..relaxed()
     };
-    let mut r = rig("parked-exit", &["slow-exit"], &["slow-exit"], StoreLimits::default(), t);
+    let mut r = rig(
+        "parked-exit",
+        &["slow-exit"],
+        &["slow-exit"],
+        StoreLimits::default(),
+        t,
+    );
     let h = &mut r.host;
     let op = h.request("slow-exit", search("", 5));
     until_end(h, op, LONG);
@@ -1240,12 +1371,18 @@ fn shutting_down_with_requests_parked_starts_no_process_and_fails_them_as_stoppe
         assert!(
             matches!(
                 end_of(&events, op),
-                Event::Failed { failure: Failure::Host(HostFailure::Stopped), .. }
+                Event::Failed {
+                    failure: Failure::Host(HostFailure::Stopped),
+                    ..
+                }
             ),
             "{events:#?}"
         );
     }
-    let stopped = events.iter().filter(|e| matches!(e, Event::Stopped { .. })).count();
+    let stopped = events
+        .iter()
+        .filter(|e| matches!(e, Event::Stopped { .. }))
+        .count();
     assert_eq!(stopped, 1, "only the process it had: {events:#?}");
 }
 
@@ -1284,7 +1421,10 @@ fn a_cache_folder_fetch_that_fails_is_cancelled_or_is_refused_leaves_no_folder()
     let op = h.request("example", fetch("no-such-item", Some(200 << 20)));
     assert!(matches!(
         failure(&until_end(h, op, LONG)),
-        Failure::Plugin { code: FailCode::NotFound, .. }
+        Failure::Plugin {
+            code: FailCode::NotFound,
+            ..
+        }
     ));
     assert_eq!(folders(&sources), Vec::<String>::new());
     // Cancelled while it runs: gone once the plugin answers the cancel.
@@ -1354,7 +1494,12 @@ fn a_cached_folder_with_what_a_mac_leaves_beside_its_song_is_taken() {
     assert_eq!(songs.len(), 1);
     assert_eq!(songs[0].entry.title, "Generated Song 8");
     let files = store.lock().unwrap().files(*key).unwrap();
-    assert!(files.paths().iter().all(|p| p.as_str().starts_with("Big Mac Song/")));
+    assert!(
+        files
+            .paths()
+            .iter()
+            .all(|p| p.as_str().starts_with("Big Mac Song/"))
+    );
     assert_eq!(h.strikes("example"), 0);
 }
 
@@ -1391,7 +1536,10 @@ fn a_program_replaced_since_it_was_hashed_is_not_run_until_the_folder_is_read_ag
     let done = |h: &mut Host| {
         let op = h.request("example", search("", 5));
         let events = until_end(h, op, LONG);
-        assert!(matches!(events.last(), Some(Event::Done { .. })), "{events:#?}");
+        assert!(
+            matches!(events.last(), Some(Event::Done { .. })),
+            "{events:#?}"
+        );
     };
     let refused = |h: &mut Host| {
         let op = h.request("example", search("", 5));
@@ -1454,7 +1602,11 @@ fn a_stored_item_fetched_again_takes_the_lower_level_it_says_now() {
     };
     assert_eq!(level(None, h), Some(Reach::Keep));
     assert_eq!(level(Some(Reach::Play), h), Some(Reach::Play), "lowered");
-    assert_eq!(level(Some(Reach::Keep), h), Some(Reach::Play), "never raised");
+    assert_eq!(
+        level(Some(Reach::Keep), h),
+        Some(Reach::Play),
+        "never raised"
+    );
 }
 
 /// What `--source-check` does with its store of its own (desktop's
@@ -1481,12 +1633,18 @@ fn a_host_that_fetches_nothing_writes_nothing_into_its_store() {
     assert_eq!(folders(&store), Vec::<String>::new());
     let exe = format!("example{}", std::env::consts::EXE_SUFFIX);
     assert!(
-        entries(&store).iter().any(|p| store.join(p).join(&exe).is_file()),
+        entries(&store)
+            .iter()
+            .any(|p| store.join(p).join(&exe).is_file()),
         "the example's program while it runs, under its own file name: {:?}",
         entries(&store)
     );
     h.shutdown();
-    assert_eq!(entries(&store), Vec::<String>::new(), "gone with its process");
+    assert_eq!(
+        entries(&store),
+        Vec::<String>::new(),
+        "gone with its process"
+    );
 }
 
 const KEEPER: &str = env!("CARGO_BIN_EXE_ddi-keeping-source");
@@ -1674,5 +1832,118 @@ fn a_keeper_that_lies_or_fails_loses_only_its_own_update() {
             "{mode}: another plugin's songs untouched"
         );
         assert_eq!(h.strikes(mode), 1, "{mode}");
+    }
+}
+
+/// A plugin whose own folders the game names (the DanOni importer's,
+/// where its earlier imports are: round DN3) is given them, its store
+/// there and nowhere else. Held back (another program on that store),
+/// nothing starts in it: what it is asked waits until it is let go. A
+/// work's address opens as a scope the game then fetches, saved into the
+/// store and kept, or kept already and unchanged. Switched off, its
+/// process may run until it is shut down and reaped.
+#[test]
+fn a_plugin_given_its_own_folders_is_held_back_and_keeps_by_address() {
+    let root = scratch("own-folders");
+    let plugins = root.join("data/plugins");
+    install(
+        &plugins,
+        "addressed",
+        KEEPER,
+        r#"["input", "fetch", "managed"]"#,
+        r#"["url"]"#,
+        "",
+    );
+    let installed = discover(&plugins)
+        .into_iter()
+        .map(|f| match f {
+            Found::Plugin(p) => p,
+            Found::Refused { dir, problem } => panic!("{dir:?}: {problem:?}"),
+        })
+        .collect();
+    let mut config = HostConfig::new(root.join("cache/plugins"), root.join("data/plugin-data"));
+    config.app_version = "test".into();
+    config.timeouts = relaxed();
+    let own = root.join("data/own");
+    config.folders.insert(
+        "addressed".into(),
+        PluginFolders {
+            cache: root.join("cache/own"),
+            data: own.clone(),
+            store: own.clone(),
+        },
+    );
+    let store = Store::open(root.join("cache/sources"), StoreLimits::default()).shared();
+    let on = BTreeSet::from(["addressed".to_string()]);
+    let mut r = Rig {
+        host: Host::new(config, installed, &on, store, None),
+        root,
+    };
+    let h = &mut r.host;
+    h.hold("addressed", true);
+    let op = h.snapshot("addressed").expect("keeps songs");
+    assert_eq!(h.queued(), 1, "kept while held");
+    assert!(!h.may_run("addressed"), "nothing started");
+    h.hold("addressed", false);
+    assert_eq!(h.queued(), 0);
+    let events = until_end(h, op, LONG);
+    assert!(
+        matches!(end_of(&events, op), Event::Managed { songs: 2, .. }),
+        "{events:#?}"
+    );
+    let canonical = own.canonicalize().unwrap();
+    assert_eq!(
+        kept(h, "addressed", &canonical),
+        Some(vec![
+            ("k-1".to_string(), "songs/k-1".to_string()),
+            ("k-2".to_string(), "songs/k-2".to_string())
+        ])
+    );
+    assert!(
+        !r.root.join("data/plugin-songs").exists(),
+        "no store of the usual place"
+    );
+    let h = &mut r.host;
+    let op = h.request(
+        "addressed",
+        Request::Open(Input {
+            kind: InputKind::Url,
+            value: ddi_source_test_plugins::keeper::address(3),
+        }),
+    );
+    let events = until_end(h, op, LONG);
+    assert!(
+        matches!(end_of(&events, op), Event::Opened { scope, .. } if scope == "keep-3"),
+        "{events:#?}"
+    );
+    let op = h.request("addressed", fetch("keep-3", None));
+    let events = until_end(h, op, LONG);
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            Event::Progress {
+                step: Step::Saving,
+                ..
+            }
+        )),
+        "{events:#?}"
+    );
+    assert!(
+        matches!(end_of(&events, op), Event::Kept { songs, unchanged: 0, .. } if songs == &["k-3".to_string()]),
+        "{events:#?}"
+    );
+    let op = h.request("addressed", fetch("keep-3", None));
+    let events = until_end(h, op, LONG);
+    assert!(
+        matches!(end_of(&events, op), Event::Kept { songs, unchanged: 1, .. } if songs.is_empty()),
+        "{events:#?}"
+    );
+    assert_eq!(kept(h, "addressed", &canonical).map(|k| k.len()), Some(3));
+    assert!(h.may_run("addressed"));
+    h.switch("addressed", false);
+    let deadline = Instant::now() + LONG;
+    while h.may_run("addressed") {
+        assert!(Instant::now() < deadline, "its process never ended");
+        std::thread::sleep(Duration::from_millis(20));
     }
 }

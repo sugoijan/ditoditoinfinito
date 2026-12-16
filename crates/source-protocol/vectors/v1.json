@@ -375,6 +375,34 @@
       "name": "fetched and kept in the plugin's store"
     },
     {
+      "frame": "00000068000000647b2274797065223a2266657463686564222c226f70223a342c2264656c6976657279223a7b226b696e64223a226d616e61676564222c22736f6e6773223a5b22752d30313233343536373839616263646566225d2c22756e6368616e676564223a327d7d",
+      "from": "plugin",
+      "message": {
+        "delivery": {
+          "kind": "managed",
+          "songs": [
+            "u-0123456789abcdef"
+          ],
+          "unchanged": 2
+        },
+        "op": 4,
+        "type": "fetched"
+      },
+      "name": "fetched and kept, two of its songs there already as they were"
+    },
+    {
+      "frame": "000000410000003d7b2274797065223a2270726f6772657373222c226f70223a342c2273746570223a22736176696e67222c22646f6e65223a312c22746f74616c223a337d",
+      "from": "plugin",
+      "message": {
+        "done": 1,
+        "op": 4,
+        "step": "saving",
+        "total": 3,
+        "type": "progress"
+      },
+      "name": "progress: saving into the plugin's store (feature managed)"
+    },
+    {
       "error": "end",
       "frame": "",
       "from": "plugin",

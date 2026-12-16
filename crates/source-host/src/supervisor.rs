@@ -6,10 +6,10 @@
 //! fails with why; an abnormal end counts toward the plugin's three.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use ddi_source_protocol::check::{self, Accepted, HelloProblem, plugin_message_problem};
@@ -266,11 +266,12 @@ impl Supervisor {
             Ok(mut s) => s.new_folder("program"),
             Err(poisoned) => poisoned.into_inner().new_folder("program"),
         };
-        let started = crate::process::prepare(&self.plugin.executable, &self.plugin.sha256, scratch)
-            .and_then(|program| {
-                Connection::start(program, &self.plugin.dir)
-                    .map_err(|e| Stop::StartFailed(e.to_string()))
-            });
+        let started =
+            crate::process::prepare(&self.plugin.executable, &self.plugin.sha256, scratch)
+                .and_then(|program| {
+                    Connection::start(program, &self.plugin.dir)
+                        .map_err(|e| Stop::StartFailed(e.to_string()))
+                });
         let conn = match started {
             Ok(c) => c,
             Err(why) => {
@@ -304,8 +305,9 @@ impl Supervisor {
         // folder its songs may be in.
         let store = self.store_dir();
         if let Some(dir) = &store {
-            let _ = std::fs::create_dir_all(dir);
+            make_private(dir);
         }
+        let own = self.config.folders.get(id);
         let hello = AppMessage::Hello {
             protocols: VERSIONS.to_vec(),
             features: FEATURES.iter().map(|f| f.to_string()).collect(),
@@ -314,8 +316,8 @@ impl Supervisor {
                 language: self.config.language.clone(),
             },
             dirs: Dirs {
-                cache: self.config.plugin_cache.join(id),
-                data: self.config.plugin_data.join(id),
+                cache: own.map_or_else(|| self.config.plugin_cache.join(id), |o| o.cache.clone()),
+                data: own.map_or_else(|| self.config.plugin_data.join(id), |o| o.data.clone()),
                 store,
             },
         };
@@ -392,12 +394,16 @@ impl Supervisor {
     }
 
     /// The folder a plugin that keeps songs is given for them (`managed`
-    /// in its manifest): the configuration's `plugin_store`'s `<id>/`.
+    /// in its manifest): the configuration's `plugin_store`'s `<id>/`, or
+    /// the store its [`crate::host::PluginFolders`] name.
     fn store_dir(&self) -> Option<PathBuf> {
-        self.plugin
-            .manifest
-            .has(Capability::Managed)
-            .then(|| self.config.plugin_store.join(self.plugin.id()))
+        let id = self.plugin.id();
+        self.plugin.manifest.has(Capability::Managed).then(|| {
+            self.config
+                .folders
+                .get(id)
+                .map_or_else(|| self.config.plugin_store.join(id), |o| o.store.clone())
+        })
     }
 
     /// The pack a kept song naming none is listed in: the plugin's name.
@@ -508,7 +514,9 @@ impl Session<'_> {
                     page_size: page(page_size),
                 },
             ),
-            Request::Describe { item } => (Kind::Describe, 0, None, AppMessage::Describe { op, item }),
+            Request::Describe { item } => {
+                (Kind::Describe, 0, None, AppMessage::Describe { op, item })
+            }
             Request::Snapshot => (Kind::Snapshot, 0, None, AppMessage::Snapshot { op }),
             Request::Fetch {
                 item,
@@ -710,15 +718,13 @@ impl Session<'_> {
         }
         match (&self.phase, message) {
             (Phase::Hello(_), hello @ PluginMessage::Hello { .. }) => {
-                let accepted =
-                    check::accept_hello(&hello, &self.sup.plugin.manifest, VERSIONS).map_err(
-                        |p| match p {
-                            HelloProblem::Incompatible { plugin_newer } => {
-                                Stop::Incompatible { plugin_newer }
-                            }
-                            HelloProblem::Invalid(why) => Stop::InvalidHello(why),
-                        },
-                    )?;
+                let accepted = check::accept_hello(&hello, &self.sup.plugin.manifest, VERSIONS)
+                    .map_err(|p| match p {
+                        HelloProblem::Incompatible { plugin_newer } => {
+                            Stop::Incompatible { plugin_newer }
+                        }
+                        HelloProblem::Invalid(why) => Stop::InvalidHello(why),
+                    })?;
                 let mut shown = accepted.clone();
                 for f in &mut shown.filters {
                     clean_text(&mut f.label);
@@ -758,7 +764,9 @@ impl Session<'_> {
         let keeps =
             matches!(&self.phase, Phase::Ready(a) if a.capabilities.contains(&Capability::Managed));
         let Some(run) = self.ops.get_mut(&op) else {
-            return Err(Stop::Misbehaved(format!("a message of an operation not running ({op})")));
+            return Err(Stop::Misbehaved(format!(
+                "a message of an operation not running ({op})"
+            )));
         };
         let told = run.told;
         let kind = run.kind;
@@ -771,7 +779,9 @@ impl Session<'_> {
                 bytes,
                 ..
             } => {
-                let due = run.progress_at.is_none_or(|at| at.elapsed() >= PROGRESS_EVERY);
+                let due = run
+                    .progress_at
+                    .is_none_or(|at| at.elapsed() >= PROGRESS_EVERY);
                 if !told && due {
                     run.progress_at = Some(Instant::now());
                     self.sup.emit(Event::Progress {
@@ -784,26 +794,22 @@ impl Session<'_> {
                 }
                 return Ok(());
             }
-            PluginMessage::Failed { code, detail, .. } => {
-                Event::Failed {
-                    op,
-                    failure: Failure::Plugin {
-                        code,
-                        detail: detail.map(|d| clean(&d)).filter(|d| !d.is_empty()),
-                    },
-                    diagnostics: None,
-                }
-            }
-            PluginMessage::Opened { scope, title, .. } if kind == Kind::Open => {
-                Event::Opened {
-                    op,
-                    scope,
-                    title: title.map(|mut t| {
-                        clean_text(&mut t);
-                        t
-                    }),
-                }
-            }
+            PluginMessage::Failed { code, detail, .. } => Event::Failed {
+                op,
+                failure: Failure::Plugin {
+                    code,
+                    detail: detail.map(|d| clean(&d)).filter(|d| !d.is_empty()),
+                },
+                diagnostics: None,
+            },
+            PluginMessage::Opened { scope, title, .. } if kind == Kind::Open => Event::Opened {
+                op,
+                scope,
+                title: title.map(|mut t| {
+                    clean_text(&mut t);
+                    t
+                }),
+            },
             PluginMessage::Results { mut items, .. }
                 if matches!(kind, Kind::Search | Kind::Browse) =>
             {
@@ -846,7 +852,9 @@ impl Session<'_> {
             } if kind == Kind::Fetch => {
                 let fetch = run.fetch.as_mut().expect("a fetch has its state");
                 if matches!(fetch.deliver, Deliver::CacheDir { .. }) {
-                    return Err(Stop::Misbehaved("files streamed into a cache folder's fetch".into()));
+                    return Err(Stop::Misbehaved(
+                        "files streamed into a cache folder's fetch".into(),
+                    ));
                 }
                 let Some(incoming) = fetch.incoming.as_mut() else {
                     // Let go after its end was told.
@@ -897,7 +905,7 @@ impl Session<'_> {
                 return self.snapshot_ended(op, c);
             }
             PluginMessage::Fetched {
-                delivery: Delivery::Managed { songs },
+                delivery: Delivery::Managed { songs, unchanged },
                 ..
             } if kind == Kind::Fetch && keeps => {
                 let Some((revision, kept)) = run.kept.take() else {
@@ -919,6 +927,7 @@ impl Session<'_> {
                     op,
                     plugin: self.sup.plugin.id().to_string(),
                     songs,
+                    unchanged,
                 }
             }
             PluginMessage::Fetched { .. }
@@ -1154,4 +1163,18 @@ fn clean_item(item: &mut ItemMeta) {
 
 fn clean_node(node: &mut Node) {
     node.title = clean(&node.title);
+}
+
+/// `dir` made (and its parents) where it is missing, readable by the
+/// player alone where the system has such modes: the songs a plugin
+/// keeps are the player's own.
+fn make_private(dir: &std::path::Path) {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        builder.mode(0o700);
+    }
+    let _ = builder.create(dir);
 }

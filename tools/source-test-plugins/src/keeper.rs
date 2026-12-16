@@ -15,6 +15,13 @@
 //!
 //! Installed under another name (its executable's file stem), it says it
 //! is that plugin ([`KeeperAs`]).
+//!
+//! [`ByAddress`] keeps the same songs the way the DanOni importer does
+//! (round DN3): it neither searches nor browses; a work's address pasted
+//! (`https://songs.invalid/keep-<n>`, `input.url`) opens as the scope
+//! `keep-<n>`, which the game then fetches as an item, saving it into
+//! the store (`saving`) and answering kept, or as there already,
+//! unchanged.
 
 use std::path::Path;
 
@@ -45,14 +52,55 @@ fn store(cx: &Context) -> Outcome<&Path> {
 
 /// Song `k-<n>` written into `store`'s `songs/` (its files replaced).
 fn keep(store: &Path, n: u32) -> Outcome<String> {
+    keep_new(store, n).map(|(id, _)| id)
+}
+
+/// [`keep`], and whether the song was not there before.
+fn keep_new(store: &Path, n: u32) -> Outcome<(String, bool)> {
     let id = format!("k-{n}");
     let dir = store.join("songs").join(&id);
+    let new = !dir.exists();
     std::fs::create_dir_all(&dir)?;
     for (path, bytes) in song_files(".", 40 + n) {
         let name = path.rsplit('/').next().unwrap_or(&path);
         std::fs::write(dir.join(name), bytes)?;
     }
-    Ok(id)
+    Ok((id, new))
+}
+
+/// The item `keep-<n>`'s number.
+fn number(item: &str) -> Outcome<u32> {
+    item.strip_prefix("keep-")
+        .and_then(|n| n.parse().ok())
+        .filter(|n| (1..=ITEMS).contains(n))
+        .ok_or_else(|| Failure::new(FailCode::NotFound))
+}
+
+/// Every song in the store, seeded with two at the first look.
+fn snapshot_of(store: &Path) -> Outcome<Snapshot> {
+    let songs_dir = store.join("songs");
+    if !songs_dir.exists() {
+        for n in 1..=SEEDED {
+            keep(store, n)?;
+        }
+    }
+    let mut ids: Vec<String> = std::fs::read_dir(&songs_dir)?
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .collect();
+    ids.sort();
+    Ok(Snapshot {
+        revision: Some(format!("r{}", ids.len())),
+        songs: ids
+            .into_iter()
+            .map(|id| ManagedSong {
+                folder: format!("songs/{id}"),
+                id,
+                pack: Some(PACK.into()),
+            })
+            .collect(),
+    })
 }
 
 fn item(n: u32) -> ItemMeta {
@@ -87,40 +135,71 @@ impl Source for KeeperAs {
     }
 
     fn fetch(&self, cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
-        let n = item
-            .strip_prefix("keep-")
-            .and_then(|n| n.parse().ok())
-            .filter(|n| (1..=ITEMS).contains(n))
-            .ok_or_else(|| Failure::new(FailCode::NotFound))?;
+        let n = number(item)?;
         cx.progress(Step::Converting, None, None, None);
         let id = keep(store(cx)?, n)?;
-        Ok(Delivery::Managed { songs: vec![id] })
+        Ok(Delivery::Managed {
+            songs: vec![id],
+            unchanged: 0,
+        })
     }
 
     fn snapshot(&self, cx: &Context) -> Outcome<Snapshot> {
-        let store = store(cx)?;
-        let songs_dir = store.join("songs");
-        if !songs_dir.exists() {
-            for n in 1..=SEEDED {
-                keep(store, n)?;
-            }
-        }
-        let mut ids: Vec<String> = std::fs::read_dir(&songs_dir)?
-            .filter_map(Result::ok)
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .filter_map(|e| e.file_name().to_str().map(str::to_string))
-            .collect();
-        ids.sort();
-        Ok(Snapshot {
-            revision: Some(format!("r{}", ids.len())),
-            songs: ids
-                .into_iter()
-                .map(|id| ManagedSong {
-                    folder: format!("songs/{id}"),
-                    id,
-                    pack: Some(PACK.into()),
-                })
-                .collect(),
+        snapshot_of(store(cx)?)
+    }
+}
+
+/// The keeping source as a work's address opens it ([`ByAddress`]): the
+/// address of item `keep-<n>`.
+pub fn address(n: u32) -> String {
+    format!("https://songs.invalid/keep-{n}")
+}
+
+/// The keeping source reached by a work's address alone, under `id`
+/// (module docs).
+pub struct ByAddress(pub &'static str);
+
+impl Source for ByAddress {
+    fn info(&self) -> Info {
+        Info::new(
+            self.0,
+            "1.0.0",
+            [Capability::Input, Capability::Fetch, Capability::Managed],
+        )
+        .inputs([InputKind::Url])
+    }
+
+    fn open(&self, _cx: &Context, input: Input) -> Outcome<Opened> {
+        let item = input
+            .value
+            .trim()
+            .strip_prefix("https://songs.invalid/")
+            .ok_or_else(|| Failure::with(FailCode::InvalidInput, "not a work's address"))?;
+        let n = number(item)?;
+        Ok(Opened {
+            scope: format!("keep-{n}"),
+            title: Some(Text::en(format!("Generated Song {}", 40 + n))),
         })
+    }
+
+    fn fetch(&self, cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
+        let n = number(item)?;
+        cx.progress(Step::Saving, Some(1), Some(1), None);
+        let (id, new) = keep_new(store(cx)?, n)?;
+        Ok(if new {
+            Delivery::Managed {
+                songs: vec![id],
+                unchanged: 0,
+            }
+        } else {
+            Delivery::Managed {
+                songs: Vec::new(),
+                unchanged: 1,
+            }
+        })
+    }
+
+    fn snapshot(&self, cx: &Context) -> Outcome<Snapshot> {
+        snapshot_of(store(cx)?)
     }
 }

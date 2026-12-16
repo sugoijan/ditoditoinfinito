@@ -271,6 +271,7 @@ fn main() {
                             op,
                             delivery: Delivery::Managed {
                                 songs: vec!["s-1".into(), "ghost".into()],
+                                unchanged: 0,
                             },
                         };
                         write(&mut out, &fetched, &[]);
@@ -301,9 +302,21 @@ fn main() {
                     "hostile-content" => {
                         let junk: Vec<u8> = (0..4096u32).map(|i| (i * 7919 % 251) as u8).collect();
                         let notes = "#TITLE:\u{202E}x;#NOTES:\n".to_string() + &"9".repeat(4000);
-                        write(&mut out, &file("Bad/song.ssc", notes.len() as u64, 0, true), notes.as_bytes());
-                        write(&mut out, &file("Bad/song.ogg", junk.len() as u64, 0, true), &junk);
-                        write(&mut out, &file("Worse/x.sm", junk.len() as u64, 0, true), &junk);
+                        write(
+                            &mut out,
+                            &file("Bad/song.ssc", notes.len() as u64, 0, true),
+                            notes.as_bytes(),
+                        );
+                        write(
+                            &mut out,
+                            &file("Bad/song.ogg", junk.len() as u64, 0, true),
+                            &junk,
+                        );
+                        write(
+                            &mut out,
+                            &file("Worse/x.sm", junk.len() as u64, 0, true),
+                            &junk,
+                        );
                         let fetched = PluginMessage::Fetched {
                             op,
                             delivery: Delivery::Files {

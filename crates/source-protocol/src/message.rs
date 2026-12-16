@@ -28,7 +28,9 @@ pub enum AppMessage {
         app: AppInfo,
         dirs: Dirs,
     },
-    /// Resolve what the player gave into a scope (`input`).
+    /// Resolve what the player gave into a scope (`input`). A source that
+    /// neither searches nor browses (a work's address pasted, fetched as
+    /// it is) is asked to fetch the scope itself as an item next.
     Open { op: OpId, input: Input },
     /// A page of search results (`search`, `filters`).
     Search {
@@ -304,10 +306,14 @@ pub enum Delivery {
     InPlace { path: PathBuf },
     /// Kept in the plugin's own store (`managed`): the store's snapshot
     /// was sent in this fetch, before this, and `songs` are the ids of
-    /// the item's songs in it (none where nothing changed).
+    /// the item's songs in it that are new or changed (none where nothing
+    /// changed); `unchanged`, how many more of the item's songs were in
+    /// the store already as they are.
     Managed {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         songs: Vec<String>,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        unchanged: u32,
     },
 }
 
@@ -340,6 +346,25 @@ pub enum Step {
     Reading,
     Converting,
     Checking,
+    /// Writing what was fetched into the plugin's own store, where the
+    /// game lists it (with feature [`crate::FEATURE_MANAGED`]: a game
+    /// without it is told [`Step::Converting`] instead, `Step::for_game`).
+    Saving,
+}
+
+impl Step {
+    /// The step as a game that speaks `managed` or not takes it: `saving`
+    /// came with that feature.
+    pub fn for_game(self, managed: bool) -> Step {
+        match self {
+            Step::Saving if !managed => Step::Converting,
+            step => step,
+        }
+    }
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// Why an operation failed: the app words it; the plugin's own words go

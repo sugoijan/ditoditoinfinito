@@ -13,7 +13,9 @@ use crate::text::{clean, text_problem};
 /// `None`.
 pub fn id_problem(what: &str, id: &str) -> Option<String> {
     if id.is_empty() || id.len() > MAX_ID_BYTES || id.chars().any(char::is_control) {
-        return Some(format!("{what}: empty, over {MAX_ID_BYTES} bytes or with control characters"));
+        return Some(format!(
+            "{what}: empty, over {MAX_ID_BYTES} bytes or with control characters"
+        ));
     }
     None
 }
@@ -174,7 +176,10 @@ pub fn item_problem(item: &ItemMeta) -> Option<String> {
             }
         }
     }
-    if item.length.is_some_and(|l| !l.is_finite() || !(0.0..=86_400.0).contains(&l)) {
+    if item
+        .length
+        .is_some_and(|l| !l.is_finite() || !(0.0..=86_400.0).contains(&l))
+    {
         return Some("length: seconds, at most a day".into());
     }
     if item
@@ -186,7 +191,11 @@ pub fn item_problem(item: &ItemMeta) -> Option<String> {
     if item.page.as_deref().is_some_and(|p| !is_web_link(p)) {
         return Some("page: not an http or https link".into());
     }
-    if let Some(p) = item.revision.as_deref().and_then(|r| id_problem("revision", r)) {
+    if let Some(p) = item
+        .revision
+        .as_deref()
+        .and_then(|r| id_problem("revision", r))
+    {
         return Some(p);
     }
     if item.song_key.as_deref().is_some_and(|k| !is_song_key(k)) {
@@ -198,7 +207,9 @@ pub fn item_problem(item: &ItemMeta) -> Option<String> {
 /// The game's `song_key` shape: `s1:` and 16 lowercase hex digits.
 pub fn is_song_key(key: &str) -> bool {
     key.strip_prefix("s1:").is_some_and(|h| {
-        h.len() == 16 && h.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+        h.len() == 16
+            && h.chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
     })
 }
 
@@ -281,7 +292,8 @@ pub fn filter_values_problem(
                     && values.iter().all(|v| choices.iter().any(|c| &c.id == v))
             }
             (FilterKind::Range { min, max, .. }, FilterValue::Range { min: lo, max: hi }) => {
-                let inside = |v: &Option<f64>| v.is_none_or(|v| v.is_finite() && (*min..=*max).contains(&v));
+                let inside =
+                    |v: &Option<f64>| v.is_none_or(|v| v.is_finite() && (*min..=*max).contains(&v));
                 inside(lo) && inside(hi) && !matches!((lo, hi), (Some(a), Some(b)) if a > b)
             }
             (FilterKind::Toggle {}, FilterValue::Toggle { .. }) => true,
@@ -315,8 +327,7 @@ pub fn plugin_message_problem(message: &PluginMessage) -> Option<String> {
             {
                 return Some("features: too many or too long".into());
             }
-            name_problem("plugin version", &plugin.version)
-                .or_else(|| filters_problem(filters))
+            name_problem("plugin version", &plugin.version).or_else(|| filters_problem(filters))
         }
         PluginMessage::Opened { scope, title, .. } => id_problem("scope", scope).or_else(|| {
             title
@@ -356,11 +367,14 @@ pub fn plugin_message_problem(message: &PluginMessage) -> Option<String> {
             .map(|p| format!("file path: {p}"))
             .or_else(|| (offset > size).then(|| "file: offset past its size".into())),
         PluginMessage::Fetched { delivery, .. } => match delivery {
-            Delivery::Archive { path, .. } => path_problem(path).map(|p| format!("archive path: {p}")),
-            Delivery::InPlace { path } => (!path.is_absolute())
-                .then(|| "in_place: not an absolute path".into()),
-            Delivery::Managed { songs } => {
-                if songs.len() > MAX_SONGS {
+            Delivery::Archive { path, .. } => {
+                path_problem(path).map(|p| format!("archive path: {p}"))
+            }
+            Delivery::InPlace { path } => {
+                (!path.is_absolute()).then(|| "in_place: not an absolute path".into())
+            }
+            Delivery::Managed { songs, unchanged } => {
+                if songs.len().saturating_add(*unchanged as usize) > MAX_SONGS {
                     return Some(format!("managed: more than {MAX_SONGS} songs"));
                 }
                 let mut seen = BTreeSet::new();
@@ -439,7 +453,9 @@ pub fn accept_hello(
         return Err(invalid(p));
     }
     if !manifest.protocol.contains(protocol) {
-        return Err(invalid(format!("version {protocol} is not in its manifest")));
+        return Err(invalid(format!(
+            "version {protocol} is not in its manifest"
+        )));
     }
     if plugin.id != manifest.id || plugin.version != manifest.version {
         return Err(invalid("its id or version is not its manifest's".into()));
@@ -447,7 +463,10 @@ pub fn accept_hello(
     if capabilities.len() > 16 || inputs.len() > 8 {
         return Err(invalid("too many capabilities or inputs".into()));
     }
-    if let Some(c) = capabilities.iter().find(|c| !manifest.capabilities.contains(c)) {
+    if let Some(c) = capabilities
+        .iter()
+        .find(|c| !manifest.capabilities.contains(c))
+    {
         return Err(invalid(format!("{c:?} is not in its manifest")));
     }
     if let Some(i) = inputs.iter().find(|i| !manifest.inputs.contains(i)) {
@@ -459,7 +478,9 @@ pub fn accept_hello(
         .filter(|c| !c.reserved())
         .collect();
     if capabilities.contains(&Capability::Input) == inputs.is_empty() {
-        return Err(invalid("inputs listed exactly when the input capability is".into()));
+        return Err(invalid(
+            "inputs listed exactly when the input capability is".into(),
+        ));
     }
     if !filters.is_empty() && !capabilities.contains(&Capability::Filters) {
         return Err(invalid("filters without the filters capability".into()));
@@ -490,11 +511,24 @@ mod tests {
 
     #[test]
     fn paths_stay_inside_their_item() {
-        for ok in ["song.ssc", "Pack/Song/music.ogg", "a b/c (1).png", "曲/曲.ssc"] {
+        for ok in [
+            "song.ssc",
+            "Pack/Song/music.ogg",
+            "a b/c (1).png",
+            "曲/曲.ssc",
+        ] {
             assert_eq!(path_problem(ok), None, "{ok}");
         }
         for bad in [
-            "", "/etc/passwd", "../x", "a/../../x", "a//b", "./a", "a\\b", "C:x", "a\0b",
+            "",
+            "/etc/passwd",
+            "../x",
+            "a/../../x",
+            "a//b",
+            "./a",
+            "a\\b",
+            "C:x",
+            "a\0b",
             "a/\u{202E}b",
         ] {
             assert!(path_problem(bad).is_some(), "{bad:?}");
@@ -512,13 +546,28 @@ mod tests {
     #[test]
     fn a_file_to_write_has_a_name_every_system_keeps() {
         for bad in [
-            "CON", "Song/nul.ogg", "Song/Com1.txt", "lpt9", "Prn.ssc", "Song./song.ssc",
-            "Wait.../song.ssc", "song.ssc ", "Song /song.ssc", "aux .ogg",
+            "CON",
+            "Song/nul.ogg",
+            "Song/Com1.txt",
+            "lpt9",
+            "Prn.ssc",
+            "Song./song.ssc",
+            "Wait.../song.ssc",
+            "song.ssc ",
+            "Song /song.ssc",
+            "aux .ogg",
         ] {
             assert!(path_problem(bad).is_some(), "{bad:?}");
             assert_eq!(existing_path_problem(bad), None, "{bad:?}");
         }
-        for ok in ["console.ssc", "Song/com10.txt", "con1.ogg", "nul_.ogg", "a.b/c", "lptx"] {
+        for ok in [
+            "console.ssc",
+            "Song/com10.txt",
+            "con1.ogg",
+            "nul_.ogg",
+            "a.b/c",
+            "lptx",
+        ] {
             assert_eq!(path_problem(ok), None, "{ok}");
         }
     }
@@ -574,26 +623,51 @@ mod tests {
                 kind: FilterKind::Choice {
                     multiple: false,
                     choices: vec![
-                        Choice { id: "single".into(), label: Text::en("Single") },
-                        Choice { id: "double".into(), label: Text::en("Double") },
+                        Choice {
+                            id: "single".into(),
+                            label: Text::en("Single"),
+                        },
+                        Choice {
+                            id: "double".into(),
+                            label: Text::en("Double"),
+                        },
                     ],
                 },
             },
         ];
         assert_eq!(filters_problem(&filters), None);
         let values = |v: Vec<(&str, FilterValue)>| {
-            v.into_iter().map(|(k, v)| (k.to_string(), v)).collect::<BTreeMap<_, _>>()
+            v.into_iter()
+                .map(|(k, v)| (k.to_string(), v))
+                .collect::<BTreeMap<_, _>>()
         };
         assert_eq!(
             filter_values_problem(
                 &filters,
-                &values(vec![("level", FilterValue::Range { min: Some(3.0), max: None })])
+                &values(vec![(
+                    "level",
+                    FilterValue::Range {
+                        min: Some(3.0),
+                        max: None
+                    }
+                )])
             ),
             None
         );
         for bad in [
-            values(vec![("level", FilterValue::Range { min: Some(30.0), max: None })]),
-            values(vec![("style", FilterValue::Choice { values: vec!["single".into(), "double".into()] })]),
+            values(vec![(
+                "level",
+                FilterValue::Range {
+                    min: Some(30.0),
+                    max: None,
+                },
+            )]),
+            values(vec![(
+                "style",
+                FilterValue::Choice {
+                    values: vec!["single".into(), "double".into()],
+                },
+            )]),
             values(vec![("style", FilterValue::Toggle { value: true })]),
             values(vec![("nope", FilterValue::Toggle { value: true })]),
         ] {
@@ -641,13 +715,18 @@ mod tests {
             ..song("a", "a")
         };
         assert!(managed_song_problem(&long_pack).is_some());
-        let fetched = |songs: Vec<&str>| PluginMessage::Fetched {
+        let fetched_with = |songs: Vec<&str>, unchanged: u32| PluginMessage::Fetched {
             op: 1,
             delivery: Delivery::Managed {
                 songs: songs.into_iter().map(String::from).collect(),
+                unchanged,
             },
         };
+        let fetched = |songs: Vec<&str>| fetched_with(songs, 0);
         assert_eq!(plugin_message_problem(&fetched(vec!["a", "b"])), None);
+        // The item's songs as they were count toward its songs.
+        assert_eq!(plugin_message_problem(&fetched_with(vec!["a"], 3)), None);
+        assert!(plugin_message_problem(&fetched_with(vec!["a"], MAX_SONGS as u32)).is_some());
         assert!(plugin_message_problem(&fetched(vec!["a", "a"])).is_some());
         assert!(plugin_message_problem(&fetched(vec!["../a"])).is_some());
         let end = PluginMessage::SnapshotEnd {
@@ -656,7 +735,10 @@ mod tests {
         };
         assert!(plugin_message_problem(&end).is_some());
         // Kept in the store answers either delivery the game asked for.
-        let kept = Delivery::Managed { songs: vec![] };
+        let kept = Delivery::Managed {
+            songs: vec![],
+            unchanged: 0,
+        };
         assert_eq!(
             delivery_problem(&Deliver::Memory { budget: 1 }, &kept),
             None
@@ -716,7 +798,10 @@ mod tests {
         let hello = |protocol, capabilities: Vec<Capability>, id: &str| PluginMessage::Hello {
             protocol,
             features: vec![],
-            plugin: PluginInfo { id: id.into(), version: "1".into() },
+            plugin: PluginInfo {
+                id: id.into(),
+                version: "1".into(),
+            },
             capabilities,
             inputs: vec![],
             filters: vec![],
@@ -734,7 +819,9 @@ mod tests {
         );
         assert_eq!(
             accept_hello(&hello(1, vec![], "p"), &manifest, &[2, 3]),
-            Err(HelloProblem::Incompatible { plugin_newer: false })
+            Err(HelloProblem::Incompatible {
+                plugin_newer: false
+            })
         );
         assert!(matches!(
             accept_hello(&hello(1, vec![Capability::Browse], "p"), &manifest, &[1]),

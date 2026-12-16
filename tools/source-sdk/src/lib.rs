@@ -41,15 +41,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub use ddi_source_protocol as protocol;
-pub use ddi_source_protocol::{
-    AppInfo, Capability, ChartMeta, Choice, Deliver, Delivery, Difficulty, Dirs, FailCode,
-    Filter, FilterKind, FilterValue, Input, InputKind, ItemKind, ItemMeta, ManagedSong, Node,
-    Reach, Step, Text, Unit,
-};
 use ddi_source_protocol::check;
 use ddi_source_protocol::frame;
 use ddi_source_protocol::limits::{
     MAX_ATTACHMENT_BYTES, MAX_DETAIL_BYTES, MAX_MANAGED_SONGS, MAX_OPS, MAX_PAGE,
+};
+pub use ddi_source_protocol::{
+    AppInfo, Capability, ChartMeta, Choice, Deliver, Delivery, Difficulty, Dirs, FailCode, Filter,
+    FilterKind, FilterValue, Input, InputKind, ItemKind, ItemMeta, ManagedSong, Node, Reach, Step,
+    Text, Unit,
 };
 use ddi_source_protocol::{AppMessage, FEATURE_MANAGED, OpId, PluginInfo, PluginMessage, VERSIONS};
 
@@ -238,6 +238,8 @@ pub struct Context {
     cancelled: Arc<AtomicBool>,
     app: AppInfo,
     dirs: Dirs,
+    /// The game speaks `managed` (and its step, [`Step::Saving`]).
+    managed: bool,
     progress_at: Mutex<Option<Instant>>,
 }
 
@@ -276,7 +278,8 @@ impl Context {
     }
 
     /// Tells the game how the operation is going (sent at most ten times
-    /// a second; more is let go).
+    /// a second; more is let go). [`Step::Saving`] is told a game before
+    /// `managed` as [`Step::Converting`].
     pub fn progress(&self, step: Step, done: Option<u64>, total: Option<u64>, bytes: Option<u64>) {
         let mut at = self.progress_at.lock().unwrap_or_else(|e| e.into_inner());
         if at.is_some_and(|t| t.elapsed() < Duration::from_millis(100)) {
@@ -288,7 +291,7 @@ impl Context {
             &self.out,
             &PluginMessage::Progress {
                 op: self.op,
-                step,
+                step: step.for_game(self.managed),
                 done,
                 total,
                 bytes,
@@ -447,9 +450,15 @@ pub fn serve<S: Source>(
         dirs,
     }) = frame::read_app(&mut input).map_err(bad)?
     else {
-        return Err(std::io::Error::other("the game did not begin with its Hello"));
+        return Err(std::io::Error::other(
+            "the game did not begin with its Hello",
+        ));
     };
-    let chosen = VERSIONS.iter().rev().find(|v| protocols.contains(v)).copied();
+    let chosen = VERSIONS
+        .iter()
+        .rev()
+        .find(|v| protocols.contains(v))
+        .copied();
     // Songs kept in a store of the plugin's own, with the game that
     // speaks it (named by its feature); a game before it never asks.
     let managed = info.capabilities.contains(&Capability::Managed)
@@ -536,6 +545,7 @@ pub fn serve<S: Source>(
             cancelled,
             app: app.clone(),
             dirs: dirs.clone(),
+            managed,
             progress_at: Mutex::new(None),
         };
         let source = source.clone();
@@ -668,12 +678,14 @@ fn run<S: Source + ?Sized>(source: &S, cx: &Context, message: AppMessage) -> Vec
                 });
                 out
             }),
-        AppMessage::Describe { item, .. } => source.describe(cx, &item).and_then(|item| {
-            match check::item_problem(&item) {
-                None => Ok(vec![PluginMessage::Item { op, item }]),
-                Some(p) => Err(Failure::with(FailCode::Internal, p)),
-            }
-        }),
+        AppMessage::Describe { item, .. } => {
+            source
+                .describe(cx, &item)
+                .and_then(|item| match check::item_problem(&item) {
+                    None => Ok(vec![PluginMessage::Item { op, item }]),
+                    Some(p) => Err(Failure::with(FailCode::Internal, p)),
+                })
+        }
         AppMessage::Fetch { item, deliver, .. } => {
             let mut out = Fetch {
                 cx,
@@ -687,7 +699,7 @@ fn run<S: Source + ?Sized>(source: &S, cx: &Context, message: AppMessage) -> Vec
                 if let Some(p) = check::delivery_problem(&out.deliver, &delivery) {
                     return Err(Failure::with(FailCode::Internal, p));
                 }
-                let Delivery::Managed { songs } = &delivery else {
+                let Delivery::Managed { songs, .. } = &delivery else {
                     return Ok(vec![PluginMessage::Fetched { op, delivery }]);
                 };
                 // Kept in the store: the store as it is now first, the
@@ -929,7 +941,10 @@ mod tests {
             ],
         );
         assert!(
-            !got.iter().any(|m| matches!(m, PluginMessage::File { .. } | PluginMessage::Fetched { .. })),
+            !got.iter().any(|m| matches!(
+                m,
+                PluginMessage::File { .. } | PluginMessage::Fetched { .. }
+            )),
             "{got:#?}"
         );
         for op in [1, 2, 3] {
@@ -954,20 +969,26 @@ mod tests {
             Info::new("keeper", "1", [Capability::Fetch, Capability::Managed])
         }
 
-        fn fetch(&self, _cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
+        fn fetch(&self, cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
             match item {
                 "keep-3" => {
                     *self.0.lock().unwrap() = 3;
+                    cx.progress(Step::Saving, Some(1), Some(1), None);
                     Ok(Delivery::Managed {
                         songs: vec!["k-3".into()],
+                        unchanged: 2,
                     })
                 }
                 "dup" => {
                     *self.0.lock().unwrap() = 99;
-                    Ok(Delivery::Managed { songs: vec![] })
+                    Ok(Delivery::Managed {
+                        songs: vec![],
+                        unchanged: 0,
+                    })
                 }
                 _ => Ok(Delivery::Managed {
                     songs: vec!["k-404".into()],
+                    unchanged: 0,
                 }),
             }
         }
@@ -1030,9 +1051,15 @@ mod tests {
                     && capabilities.contains(&Capability::Managed)
         ));
         let snapshot: Vec<_> = got.iter().filter(|m| m.op() == Some(1)).collect();
-        assert!(matches!(snapshot[0], PluginMessage::SnapshotBegin { revision: Some(r), .. } if r == "r2"));
-        assert!(matches!(snapshot[1], PluginMessage::SnapshotSong { song, .. } if song.id == "k-1"));
-        assert!(matches!(snapshot[2], PluginMessage::SnapshotSong { song, .. } if song.id == "k-2"));
+        assert!(
+            matches!(snapshot[0], PluginMessage::SnapshotBegin { revision: Some(r), .. } if r == "r2")
+        );
+        assert!(
+            matches!(snapshot[1], PluginMessage::SnapshotSong { song, .. } if song.id == "k-1")
+        );
+        assert!(
+            matches!(snapshot[2], PluginMessage::SnapshotSong { song, .. } if song.id == "k-2")
+        );
         assert_eq!(*snapshot[3], PluginMessage::SnapshotEnd { op: 1, count: 2 });
         assert_eq!(snapshot.len(), 4);
         let got = exchange(
@@ -1044,14 +1071,23 @@ mod tests {
             ],
         );
         let fetch: Vec<_> = got.iter().filter(|m| m.op() == Some(2)).collect();
-        assert!(matches!(fetch[0], PluginMessage::SnapshotBegin { .. }));
-        assert_eq!(*fetch[4], PluginMessage::SnapshotEnd { op: 2, count: 3 });
+        // Saving into its store, a step of the game that speaks `managed`.
+        assert!(matches!(
+            fetch[0],
+            PluginMessage::Progress {
+                step: Step::Saving,
+                ..
+            }
+        ));
+        assert!(matches!(fetch[1], PluginMessage::SnapshotBegin { .. }));
+        assert_eq!(*fetch[5], PluginMessage::SnapshotEnd { op: 2, count: 3 });
         assert_eq!(
-            *fetch[5],
+            *fetch[6],
             PluginMessage::Fetched {
                 op: 2,
                 delivery: Delivery::Managed {
-                    songs: vec!["k-3".into()]
+                    songs: vec!["k-3".into()],
+                    unchanged: 2,
                 }
             }
         );
@@ -1071,6 +1107,25 @@ mod tests {
             PluginMessage::Hello { features, capabilities, .. }
                 if features.is_empty() && capabilities == &[Capability::Fetch]
         ));
+        // Nor of the step that came with it: saving is converting to it.
+        let got = exchange(
+            Keeper(Mutex::new(2)),
+            vec![hello(), kept(1, "keep-3"), AppMessage::Shutdown {}],
+        );
+        assert!(got.iter().any(|m| matches!(
+            m,
+            PluginMessage::Progress {
+                step: Step::Converting,
+                ..
+            }
+        )));
+        assert!(!got.iter().any(|m| matches!(
+            m,
+            PluginMessage::Progress {
+                step: Step::Saving,
+                ..
+            }
+        )));
         let got = exchange(
             Keeper(Mutex::new(2)),
             vec![

@@ -36,9 +36,11 @@ pub mod store;
 pub mod supervisor;
 pub mod switches;
 
-pub use ddi_source_protocol as protocol;
 pub use builtin::Builtin;
-pub use host::{Event, Failure, Host, HostConfig, HostFailure, Request, Stop, Timeouts};
+pub use ddi_source_protocol as protocol;
+pub use host::{
+    Event, Failure, Host, HostConfig, HostFailure, PluginFolders, Request, Stop, Timeouts,
+};
 pub use installed::{Installed, discover};
 pub use managed::{Kept, KeptSong, Managed, SharedManaged};
 pub use store::{FetchedSong, Hold, ItemKey, MoreSong, MoreSongs, SharedStore, Store, StoreLimits};

@@ -317,7 +317,30 @@ fn vectors() -> Value {
                 op: 4,
                 delivery: Delivery::Managed {
                     songs: vec!["u-0123456789abcdef".into()],
+                    unchanged: 0,
                 },
+            },
+            &[],
+        ),
+        plugin(
+            "fetched and kept, two of its songs there already as they were",
+            PluginMessage::Fetched {
+                op: 4,
+                delivery: Delivery::Managed {
+                    songs: vec!["u-0123456789abcdef".into()],
+                    unchanged: 2,
+                },
+            },
+            &[],
+        ),
+        plugin(
+            "progress: saving into the plugin's store (feature managed)",
+            PluginMessage::Progress {
+                op: 4,
+                step: Step::Saving,
+                done: Some(1),
+                total: Some(3),
+                bytes: None,
             },
             &[],
         ),
@@ -450,7 +473,9 @@ fn the_vector_file_matches_and_every_vector_decodes_as_it_says() {
             None => {
                 let (message, attachment) = got.unwrap_or_else(|e| panic!("{name}: {e}"));
                 assert_eq!(message, v["message"], "{name}");
-                let want = v.get("attachment").map_or(Vec::new(), |a| unhex(a.as_str().unwrap()));
+                let want = v
+                    .get("attachment")
+                    .map_or(Vec::new(), |a| unhex(a.as_str().unwrap()));
                 assert_eq!(attachment, want, "{name}");
             }
         }

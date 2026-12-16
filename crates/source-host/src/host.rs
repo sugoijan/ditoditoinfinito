@@ -70,6 +70,10 @@ pub struct HostConfig {
     /// them: `<id>/` in it, made by the host before the plugin starts.
     /// [`HostConfig::new`]: `plugin-songs/` beside `plugin_data`.
     pub plugin_store: PathBuf,
+    /// Folders a plugin is given in place of those, by its id: where a
+    /// store it kept before it was a plugin already is (the DanOni
+    /// importer's, round DN3).
+    pub folders: BTreeMap<String, PluginFolders>,
     pub timeouts: Timeouts,
     /// Abnormal ends in a run after which a plugin is off until the next.
     pub strikes: u32,
@@ -88,12 +92,23 @@ impl HostConfig {
             plugin_cache,
             plugin_store: plugin_data.with_file_name("plugin-songs"),
             plugin_data,
+            folders: BTreeMap::new(),
             timeouts: Timeouts::default(),
             strikes: 3,
             legacy: ddi_library::legacy::none,
             more: crate::store::no_more,
         }
     }
+}
+
+/// A plugin's own folders where they are not the usual ones
+/// ([`HostConfig::folders`]): its cache and data folders, and the store
+/// of the songs it keeps (`managed`; made before it starts, as any).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PluginFolders {
+    pub cache: PathBuf,
+    pub data: PathBuf,
+    pub store: PathBuf,
 }
 
 /// What the game asks of a plugin.
@@ -150,7 +165,10 @@ impl Request {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     /// A plugin started and said what it does.
-    Ready { plugin: String, accepted: Accepted },
+    Ready {
+        plugin: String,
+        accepted: Accepted,
+    },
     /// A plugin's process ended: why, whether it is off for the run now,
     /// and the last of its diagnostics where it ended badly.
     Stopped {
@@ -209,12 +227,14 @@ pub enum Event {
         songs: usize,
     },
     /// A fetch kept in `plugin`'s own store (`managed`): its store's
-    /// snapshot admitted, `songs` the item's songs' ids in it (the game's
-    /// ids for them).
+    /// snapshot admitted, `songs` the ids of the item's songs in it new or
+    /// changed (the game's ids for them), `unchanged` how many more were
+    /// there already as they are.
     Kept {
         op: OpId,
         plugin: String,
         songs: Vec<String>,
+        unchanged: u32,
     },
 }
 
@@ -295,7 +315,9 @@ pub enum HostFailure {
     /// It broke the protocol (why, for a log), and was stopped.
     Misbehaved(String),
     /// No protocol version in common.
-    Incompatible { plugin_newer: bool },
+    Incompatible {
+        plugin_newer: bool,
+    },
     /// Past the store's limits.
     TooLarge,
     /// Nothing in what it fetched read as songs (why, data).
@@ -318,7 +340,9 @@ pub enum Stop {
     Crashed(Option<String>),
     TimedOut,
     Misbehaved(String),
-    Incompatible { plugin_newer: bool },
+    Incompatible {
+        plugin_newer: bool,
+    },
     /// Its Hello is not its manifest's, or breaks the limits.
     InvalidHello(String),
     StartFailed(String),
@@ -404,8 +428,13 @@ pub struct Host {
     /// The game is quiet (a play): nothing new starts, built-in work
     /// waits ([`Host::set_quiet`]).
     quiet: Arc<AtomicBool>,
-    /// Asked while quiet: started once it is not.
+    /// Asked while quiet, or of a plugin held: started once it is not.
     queued: Vec<(OpId, String, Request)>,
+    /// Plugins held back ([`Host::hold`]).
+    held: BTreeSet<String>,
+    /// The threads of plugins switched off, until their processes end
+    /// ([`Host::may_run`]).
+    ending: Vec<(String, JoinHandle<()>)>,
 }
 
 impl Host {
@@ -445,6 +474,8 @@ impl Host {
             builtins: BTreeMap::new(),
             quiet: Arc::default(),
             queued: Vec::new(),
+            held: BTreeSet::new(),
+            ending: Vec::new(),
         }
     }
 
@@ -482,10 +513,53 @@ impl Host {
     pub fn set_quiet(&mut self, quiet: bool) {
         self.quiet.store(quiet, Ordering::Relaxed);
         if !quiet {
-            for (op, plugin, request) in std::mem::take(&mut self.queued) {
-                self.dispatch(op, &plugin, request);
-            }
+            self.release();
         }
+    }
+
+    /// What was kept started where it may be now: neither quiet nor its
+    /// plugin held.
+    fn release(&mut self) {
+        if self.is_quiet() {
+            return;
+        }
+        let (go, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queued)
+            .into_iter()
+            .partition(|(_, plugin, _)| !self.held.contains(plugin));
+        self.queued = keep;
+        for (op, plugin, request) in go {
+            self.dispatch(op, &plugin, request);
+        }
+    }
+
+    /// Holds `plugin` back, or lets it go: while held, nothing is started
+    /// in it (what it is asked is kept, as while quiet, and started once
+    /// it is let go). For another program on the folders it is given (the
+    /// game's own DanOni importer on the store the plugin `danoni` is
+    /// given, round DN3): never two programs on one store.
+    pub fn hold(&mut self, plugin: &str, held: bool) {
+        if held {
+            self.held.insert(plugin.to_string());
+        } else if self.held.remove(plugin) {
+            self.release();
+        }
+    }
+
+    pub fn is_held(&self, plugin: &str) -> bool {
+        self.held.contains(plugin)
+    }
+
+    /// Whether a process of `plugin`'s may still run: its thread is there
+    /// (a process started, or to be started when asked), or, switched off,
+    /// its process is not yet shut down and reaped.
+    pub fn may_run(&mut self, plugin: &str) -> bool {
+        self.ending.retain(|(_, t)| !t.is_finished());
+        self.ending.iter().any(|(id, _)| id == plugin)
+            || self
+                .plugins
+                .get(plugin)
+                .and_then(|p| p.runner.as_ref())
+                .is_some_and(|(_, t)| !t.is_finished())
     }
 
     pub fn is_quiet(&self) -> bool {
@@ -562,8 +636,9 @@ impl Host {
         };
         p.on = on;
         if !on {
-            if let Some((tx, _)) = p.runner.take() {
+            if let Some((tx, thread)) = p.runner.take() {
                 let _ = tx.send(Command::Stop);
+                self.ending.push((plugin.to_string(), thread));
             }
             // Its songs leave the list; nothing on disk is touched.
             managed::let_go(&self.managed, plugin);
@@ -609,7 +684,11 @@ impl Host {
                 // back): a fresh start.
                 Some(mut old)
                     if *old.installed == p
-                        && old.state.why.lock().is_ok_and(|w| *w == Some(Stop::ProgramChanged)) =>
+                        && old
+                            .state
+                            .why
+                            .lock()
+                            .is_ok_and(|w| *w == Some(Stop::ProgramChanged)) =>
                 {
                     old.on = on.contains(&id);
                     old.state.reset();
@@ -621,8 +700,9 @@ impl Host {
                     old
                 }
                 Some(mut old) => {
-                    if let Some((tx, _)) = old.runner.take() {
+                    if let Some((tx, thread)) = old.runner.take() {
                         let _ = tx.send(Command::Stop);
+                        self.ending.push((id.clone(), thread));
                     }
                     let state = if old.installed.sha256 == p.sha256 {
                         old.state.clone()
@@ -649,8 +729,9 @@ impl Host {
             self.plugins.insert(id, plugin);
         }
         for (id, mut gone) in before {
-            if let Some((tx, _)) = gone.runner.take() {
+            if let Some((tx, thread)) = gone.runner.take() {
                 let _ = tx.send(Command::Stop);
+                self.ending.push((id.clone(), thread));
             }
             managed::let_go(&self.managed, &id);
             let (kept, dropped): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queued)
@@ -752,7 +833,7 @@ impl Host {
                 return op;
             }
         }
-        if self.is_quiet() {
+        if self.is_quiet() || self.held.contains(plugin) {
             self.queued.push((op, plugin.to_string(), request));
             return op;
         }
@@ -881,6 +962,10 @@ impl Host {
         }
         for (tx, thread) in runners {
             drop(tx);
+            let _ = thread.join();
+        }
+        // Those switched off before, ending by themselves.
+        for (_, thread) in std::mem::take(&mut self.ending) {
             let _ = thread.join();
         }
     }
