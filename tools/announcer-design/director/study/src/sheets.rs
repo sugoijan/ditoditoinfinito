@@ -1641,6 +1641,8 @@ pub struct Sheet {
     pub origin: &'static str,
     /// What it proposes is the maintainer's decision, not built yet.
     pub decided: bool,
+    /// The game says its lines (since step 2, [`built`]).
+    pub built: bool,
     pub lines: Vec<&'static str>,
     pub rows: Vec<Row>,
     /// The scenario that shows it, and the kind to select there.
@@ -1865,6 +1867,18 @@ pub fn sheets(rules: &Rules, lines: &[LineInfo]) -> Vec<Sheet> {
         .collect()
 }
 
+/// Whether the game says a decided situation's lines: each is a line of
+/// the game's catalog, ours (built in step 2 of plan `announcer-revamp`,
+/// round S2b), or it has none of its own (a stage's grade says the
+/// results' grade lines).
+pub fn built(s: &Situation) -> bool {
+    s.decided
+        && s.lines.iter().all(|l| {
+            ddi_library::announcer::Line::parse(l)
+                .is_some_and(|l| l.origin() == ddi_library::announcer::Origin::Ours)
+        })
+}
+
 fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
     let kind = rules.kind(s.kind)?;
     let group = match kind.group {
@@ -1885,7 +1899,9 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         [
             s.when_today.map(|w| format!("Today: {w}")),
             s.when_proposed.map(|w| {
-                if s.decided {
+                if s.decided && built(s) {
+                    format!("Decided, in the game since step 2: {w}")
+                } else if s.decided {
                     format!("Decided, not in the game yet: {w}")
                 } else if draft {
                     format!("Proposed, not in the game yet: {w}")
@@ -2112,7 +2128,8 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         kind: s.kind,
         group,
         origin: if draft { "draft" } else { "today" },
-        decided: s.decided,
+        decided: s.decided && !built(s),
+        built: built(s),
         lines: s.lines.to_vec(),
         rows,
         show: s.show,
@@ -2161,7 +2178,11 @@ pub fn markdown(s: &Sheet, texts: &[String]) -> String {
         out.push('\n');
     }
     if !texts.is_empty() {
-        out.push_str("**Provisional texts** (Mr. Clank, English, to be rewritten):\n\n");
+        out.push_str(if s.built {
+            "**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):\n\n"
+        } else {
+            "**Provisional texts** (Mr. Clank, English, to be rewritten):\n\n"
+        });
         for t in texts {
             out.push_str(&format!("- \"{t}\"\n"));
         }
@@ -2182,10 +2203,14 @@ pub fn markdown(s: &Sheet, texts: &[String]) -> String {
 
 /// A sheet as the comment above its line in `pack.toml`.
 pub fn pack_comment(s: &Sheet) -> String {
-    let mut out = vec![format!(
-        "# {}: PROVISIONAL texts, to be rewritten.",
-        s.title
-    )];
+    let mut out = vec![if s.built {
+        format!(
+            "# {}: texts in the game since step 2, to be rewritten.",
+            s.title
+        )
+    } else {
+        format!("# {}: PROVISIONAL texts, to be rewritten.", s.title)
+    }];
     for row in &s.rows {
         if let [one] = row.items.as_slice() {
             out.extend(wrap(&format!("{}: {one}", row.label), 76, "# ", "#   "));

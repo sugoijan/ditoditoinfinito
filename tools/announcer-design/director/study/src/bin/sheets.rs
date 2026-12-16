@@ -6,7 +6,7 @@
 //! cargo run -p ddi-director-study --bin sheets -- --rules # the rules in sentences
 //! ```
 //!
-//! `--write` makes the comments above `pack.toml`'s provisional lines and
+//! `--write` makes the comments above `pack.toml`'s new lines and
 //! the sheets' file beside the study, `director/SHEETS.md`, again from the
 //! sheets; their texts are kept. `tests/sheets.rs` checks both are as the
 //! sheets say.

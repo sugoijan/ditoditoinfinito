@@ -2,10 +2,2260 @@
 
 <!-- Made by `cargo run -p ddi-director-study --bin sheets -- --write` from the study's sheets (`study/src/sheets.rs`); `cargo test -p ddi-director-study --test sheets` fails where this file differs. Edit the sheets, not this. -->
 
-The sheets of the provisional lines, for moments the game does not
-raise yet, with their provisional texts from
-`tools/announcer-design/pack.toml`: placeholders, to be rewritten, never
-bundled. The study's Lines tab shows every line's sheet.
+The sheets of the announcer revamp's new lines, with their texts from
+`tools/announcer-design/pack.toml`: first those the game says since
+step 2 (the built-in announcer says them; texts to be rewritten), then
+the provisional ones, for moments the game does not raise yet
+(placeholders, to be rewritten, never bundled). The study's Lines tab
+shows every line's sheet.
+
+#### The play's end: Break Flag (the lamp)
+
+Line: `gameplay lamp break flag`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, at the
+play's end, in place of today's full combo line, and alone: cleared is
+not said after it (decided 2026-12-16), only in its place where the pack
+has no line for the lamp, as its last fallback. Said at the end moment
+(Song ending, decided 2026-12-16): after the last note by default, never
+before its own time; at a fade's end where the player set a fade (1 to
+10 s); when the music ends where they chose that (Enter or Start skips
+there); a battle stage always after the last note. Only for a lamp above
+Clear: a plain Clear says cleared and a fail failed, as today, and
+Absolute Dito has no lamp line there (its end says cleared, decided
+2026-12-16; its own line says it as the grade lands). In a battle stage
+too. It reads the play's own lamp, so a stray press counted as a Boo
+makes it the Break Flag's line where today's full combo rule, which
+counts no Boo, would say a full combo. Never on the results: a full
+combo is said once.
+
+**What the player just did or saw**: The last note has just been judged,
+and the play came to exactly one break (a Good, a Too late or a Miss, a
+mine stepped on, a hold or roll let go, or a stray press counted as a
+Boo); everything else kept the combo. Nothing on the field shows it (no
+full-combo effect is drawn): the results show BREAK FLAG in gold beside
+the grade as it lands.
+
+**It may not assume**:
+
+- That the combo broke: a hold let go or a Boo counts as the break but
+  leaves the combo running, and the combo counter may show no break at
+  all.
+- Which judgment it was, or where.
+- The grade or the score: the grade lands on the results 3 to 6 s later.
+- That cleared follows to say the song is over: the lamp's line stands
+  alone.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, urgent lines, outcome lines,
+and event lines it waits for that line's voice to end, as long as it
+takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: gameplay lamp break flag: gameplay cleared, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Break flag! Just one slip."
+- "A break flag! So close."
+
+**Show me**: the study's scenario `lamp-break-flag-b`.
+
+#### The play's end: Full Combo (the lamp)
+
+Line: `gameplay lamp full combo`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, at the
+play's end, in place of today's full combo line, and alone: cleared is
+not said after it (decided 2026-12-16), only in its place where the pack
+has no line for the lamp, as its last fallback. Said at the end moment
+(Song ending, decided 2026-12-16): after the last note by default, never
+before its own time; at a fade's end where the player set a fade (1 to
+10 s); when the music ends where they chose that (Enter or Start skips
+there); a battle stage always after the last note. Only for a lamp above
+Clear: a plain Clear says cleared and a fail failed, as today, and
+Absolute Dito has no lamp line there (its end says cleared, decided
+2026-12-16; its own line says it as the grade lands). In a battle stage
+too. It reads the play's own lamp, so a stray press counted as a Boo
+makes it the Break Flag's line where today's full combo rule, which
+counts no Boo, would say a full combo. Never on the results: a full
+combo is said once.
+
+**What the player just did or saw**: The last note has just been judged:
+no break, the worst judgment a Great, more than one of them. Nothing on
+the field shows it (no full-combo effect is drawn): the results show
+FULL COMBO beside the grade as it lands.
+
+**It may not assume**:
+
+- A high grade: a full combo of Greats may be an A or lower.
+- The grade or the score: the grade lands on the results 3 to 6 s later.
+- That cleared follows to say the song is over: the lamp's line stands
+  alone.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, urgent lines, outcome lines,
+and event lines it waits for that line's voice to end, as long as it
+takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: gameplay lamp full combo: gameplay full combo
+w3, then gameplay full combo, then evaluation full combo w3, then
+gameplay cleared, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Full combo!"
+- "A full combo! Nicely kept."
+
+**Show me**: the study's scenario `lamp-full-combo-a`.
+
+#### The play's end: Great Flag (the lamp)
+
+Line: `gameplay lamp great flag`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, at the
+play's end, in place of today's full combo line, and alone: cleared is
+not said after it (decided 2026-12-16), only in its place where the pack
+has no line for the lamp, as its last fallback. Said at the end moment
+(Song ending, decided 2026-12-16): after the last note by default, never
+before its own time; at a fade's end where the player set a fade (1 to
+10 s); when the music ends where they chose that (Enter or Start skips
+there); a battle stage always after the last note. Only for a lamp above
+Clear: a plain Clear says cleared and a fail failed, as today, and
+Absolute Dito has no lamp line there (its end says cleared, decided
+2026-12-16; its own line says it as the grade lands). In a battle stage
+too. It reads the play's own lamp, so a stray press counted as a Boo
+makes it the Break Flag's line where today's full combo rule, which
+counts no Boo, would say a full combo. Never on the results: a full
+combo is said once.
+
+**What the player just did or saw**: The last note has just been judged:
+no break, exactly one Great, every other tap Glorious or better: one
+judgment short of a Glorious Full Combo. Nothing on the field shows it
+(no full-combo effect is drawn): the results show GREAT FLAG beside the
+grade as it lands.
+
+**It may not assume**:
+
+- Where the one Great was.
+- That they know the flag's name: say what it means (one away from the
+  next full combo).
+- The grade or the score: the grade lands on the results 3 to 6 s later.
+- That cleared follows to say the song is over: the lamp's line stands
+  alone.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, urgent lines, outcome lines,
+and event lines it waits for that line's voice to end, as long as it
+takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: gameplay lamp great flag: gameplay lamp full
+combo, then gameplay full combo w3, then gameplay full combo, then
+evaluation full combo w3, then gameplay cleared, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Great flag! Just one great."
+- "A great flag!"
+
+**Show me**: the study's scenario `lamp-great-flag-s`.
+
+#### The play's end: Glorious Full Combo (the lamp)
+
+Line: `gameplay lamp glorious full combo`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, at the
+play's end, in place of today's full combo line, and alone: cleared is
+not said after it (decided 2026-12-16), only in its place where the pack
+has no line for the lamp, as its last fallback. Said at the end moment
+(Song ending, decided 2026-12-16): after the last note by default, never
+before its own time; at a fade's end where the player set a fade (1 to
+10 s); when the music ends where they chose that (Enter or Start skips
+there); a battle stage always after the last note. Only for a lamp above
+Clear: a plain Clear says cleared and a fail failed, as today, and
+Absolute Dito has no lamp line there (its end says cleared, decided
+2026-12-16; its own line says it as the grade lands). In a battle stage
+too. It reads the play's own lamp, so a stray press counted as a Boo
+makes it the Break Flag's line where today's full combo rule, which
+counts no Boo, would say a full combo. Never on the results: a full
+combo is said once.
+
+**What the player just did or saw**: The last note has just been judged:
+no break, the worst judgment a Glorious, more than one of them. Nothing
+on the field shows it (no full-combo effect is drawn): the results show
+GLORIOUS FULL COMBO beside the grade as it lands.
+
+**It may not assume**:
+
+- The grade: SS and SSS both come with it.
+- The grade or the score: the grade lands on the results 3 to 6 s later.
+- That cleared follows to say the song is over: the lamp's line stands
+  alone.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, urgent lines, outcome lines,
+and event lines it waits for that line's voice to end, as long as it
+takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: gameplay lamp glorious full combo: gameplay full
+combo w2, then gameplay full combo, then evaluation full combo w2, then
+gameplay cleared, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "A glorious full combo!"
+- "Glorious full combo! Beautiful."
+
+**Show me**: the study's scenario `lamp-glorious-full-combo-sss`.
+
+#### The play's end: Glorious Flag (the lamp)
+
+Line: `gameplay lamp glorious flag`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, at the
+play's end, in place of today's full combo line, and alone: cleared is
+not said after it (decided 2026-12-16), only in its place where the pack
+has no line for the lamp, as its last fallback. Said at the end moment
+(Song ending, decided 2026-12-16): after the last note by default, never
+before its own time; at a fade's end where the player set a fade (1 to
+10 s); when the music ends where they chose that (Enter or Start skips
+there); a battle stage always after the last note. Only for a lamp above
+Clear: a plain Clear says cleared and a fail failed, as today, and
+Absolute Dito has no lamp line there (its end says cleared, decided
+2026-12-16; its own line says it as the grade lands). In a battle stage
+too. It reads the play's own lamp, so a stray press counted as a Boo
+makes it the Break Flag's line where today's full combo rule, which
+counts no Boo, would say a full combo. Never on the results: a full
+combo is said once.
+
+**What the player just did or saw**: The last note has just been judged:
+no break, exactly one Glorious, every other tap Amazing or better: one
+judgment short of an Amazing Full Combo. Nothing on the field shows it
+(no full-combo effect is drawn): the results show GLORIOUS FLAG beside
+the grade as it lands.
+
+**It may not assume**:
+
+- Where the one Glorious was.
+- The grade or the score: the grade lands on the results 3 to 6 s later.
+- That cleared follows to say the song is over: the lamp's line stands
+  alone.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, urgent lines, outcome lines,
+and event lines it waits for that line's voice to end, as long as it
+takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: gameplay lamp glorious flag: gameplay lamp
+glorious full combo, then gameplay full combo w2, then gameplay full
+combo, then evaluation full combo w2, then gameplay cleared, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Glorious flag! Just one short."
+- "A glorious flag!"
+
+**Show me**: the study's scenario `lamp-glorious-flag-ss`.
+
+#### The play's end: Amazing Full Combo (the lamp)
+
+Line: `gameplay lamp amazing full combo`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, at the
+play's end, in place of today's full combo line, and alone: cleared is
+not said after it (decided 2026-12-16), only in its place where the pack
+has no line for the lamp, as its last fallback. Said at the end moment
+(Song ending, decided 2026-12-16): after the last note by default, never
+before its own time; at a fade's end where the player set a fade (1 to
+10 s); when the music ends where they chose that (Enter or Start skips
+there); a battle stage always after the last note. Only for a lamp above
+Clear: a plain Clear says cleared and a fail failed, as today, and
+Absolute Dito has no lamp line there (its end says cleared, decided
+2026-12-16; its own line says it as the grade lands). In a battle stage
+too. It reads the play's own lamp, so a stray press counted as a Boo
+makes it the Break Flag's line where today's full combo rule, which
+counts no Boo, would say a full combo. Never on the results: a full
+combo is said once.
+
+**What the player just did or saw**: The last note has just been judged:
+no break, every tap Amazing or better, but not every one Absolute (that
+would be Absolute Dito, which has no line at the play's end). Nothing on
+the field shows it (no full-combo effect is drawn): the results show
+AMAZING FULL COMBO beside the grade as it lands.
+
+**It may not assume**:
+
+- That it was perfect: Absolute Dito is the perfect play.
+- The grade or the score: the grade lands on the results 3 to 6 s later.
+- That cleared follows to say the song is over: the lamp's line stands
+  alone.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, urgent lines, outcome lines,
+and event lines it waits for that line's voice to end, as long as it
+takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a play, a battle stage, a replay, and a playtest.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: gameplay lamp amazing full combo: gameplay full
+combo w1, then gameplay full combo, then evaluation full combo w1, then
+gameplay cleared, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "An amazing full combo!"
+- "Amazing full combo! Every step!"
+
+**Show me**: the study's scenario `lamp-amazing-full-combo-sss`.
+
+#### Results: a D
+
+Line: `evaluation grade d`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: A D has just landed: they cleared,
+under 42 %. The wheel came to rest on the lowest letter.
+
+**It may not assume**:
+
+- That it was close to failing: a D covers every clear under 42 %.
+- That it was their first try, or a hard chart.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade d: evaluation d, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "A D. You made it to the end, and that counts."
+- "D. A rough one, but you finished it."
+
+**Show me**: the study's scenario `reveal-low`.
+
+#### Results: a C
+
+Line: `evaluation grade c`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: A C has just landed: 42 % to under
+60 %.
+
+**It may not assume**: That it is better or worse than their last play:
+new record says that.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade c: evaluation d, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "A C. You're getting there."
+- "C. A steady run."
+
+**Show me**: the study's scenario `lamp-clear-c`.
+
+#### Results: a B
+
+Line: `evaluation grade b`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: A B has just landed: 60 % to under
+75 %.
+
+**It may not assume**: That it is better or worse than their last play:
+new record says that.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade b: evaluation c, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "A B. Solid work."
+- "B. Good, honest dancing."
+
+**Show me**: the study's scenario `lamp-break-flag-b`.
+
+#### Results: an A
+
+Line: `evaluation grade a`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: An A has just landed: 75 % to under
+89 %.
+
+**It may not assume**:
+
+- A full combo: where there was one, the lamp's line at the play's end
+  said it.
+- That the next letter was near: near the next letter says that.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade a: evaluation b, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "An A! Very nice."
+- "A! Sharp timing out there."
+
+**Show me**: the study's scenario `lamp-full-combo-a`.
+
+#### Results: an S
+
+Line: `evaluation grade s`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: An S has just landed: 89 % to under
+95 %.
+
+**It may not assume**: A full combo: where there was one, the lamp's
+line at the play's end said it.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade s: evaluation a, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "An S! Excellent!"
+- "S! Now we're talking."
+
+**Show me**: the study's scenario `lamp-great-flag-s`.
+
+#### Results: an SS
+
+Line: `evaluation grade ss`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: An SS has just landed: 95 % to
+under 99 %. The cheer follows it.
+
+**It may not assume**: A full combo: where there was one, the lamp's
+line at the play's end said it.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade ss: evaluation aa, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Double S! Superb!"
+- "Double S! Almost flawless."
+
+**Show me**: the study's scenario `lamp-glorious-flag-ss`.
+
+#### Results: SSS (a top grade)
+
+Line: `evaluation grade sss`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: SSS has just landed: 99 % or more,
+after the longest wait the wheel has (5 s). The cheer follows it.
+
+**It may not assume**:
+
+- That it was perfect: Absolute Dito has its own line.
+- A full combo: where there was one, the lamp's line at the play's end
+  said it.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade sss: evaluation aaa, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Triple S! Incredible!"
+- "Triple S! That was nearly perfect."
+
+**Show me**: the study's scenario `lamp-amazing-full-combo-sss`.
+
+#### Results: Absolute Dito (the top grade)
+
+Line: `evaluation grade absolute`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, on the
+results as the grade lands, the first of the results' lines: the lamp's
+line, where the play earned one above Clear, was said alone at the
+play's end, and none is said on the results. Then first clear or new
+record, then near the next letter where it applies (decided 2026-12-16:
+no longer at most one of the three), then the cheer from SS up, as
+today; every line that applies is said (O19: no cap). After a press that
+skipped the reveal, it alone is said (O18: the first). Not on a fail's
+or a quit's results. In a battle stage too (decided 2026-12-16: new
+there), as the stage's grade lands, then the player's place in the stage
+and the change in the standings. A StepMania-family pack without it says
+the folder today's game says for that grade.
+
+**What the player just did or saw**: Absolute Dito has just landed:
+every tap and lift at the best judgment, no mine stepped on, every hold
+and roll held. It is the top lamp and the top grade at once (ABSOLUTE
+DITO beside it), and this one line says both. The play's end said
+cleared alone (decided 2026-12-16; in a battle stage its highest mark
+where it had one): no lamp line there for Absolute Dito, so this is the
+first word of it, after the longest wait the wheel has (5 s). Also an
+autoplay's or a CPU's (Absolute Bot), in a replay.
+
+**It may not assume**:
+
+- That a person played it: an autoplay's replay gets it too.
+- That it is their first: first clear and new record say what is new.
+- That the play's end told anything of it: it said cleared, as for a
+  plain clear.
+
+**How late it can be heard**:
+
+- Decided: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: evaluation grade absolute: evaluation aaaaa,
+then evaluation aaaa, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Flawless! Every single step, perfect!"
+- "Not one step out of place. I have no words. Only beeps."
+- "Absolute Dito! Every step, perfect!"
+
+**Show me**: the study's scenario `lamp-absolute`.
+
+#### Results: near the next letter
+
+Line: `evaluation near next`.
+
+**Said when**: Decided, in the game since step 2: Under DDI, after the
+grade's line, where the results' own next-grade hint (`next-hint-v1`)
+says the next letter was one change away (one more note at a tier or
+better, one Miss fewer, and so on: the hint's smallest step changes one
+note). In the results' order the maintainer decided on 2026-12-15 and
+2026-12-16: the grade's line, then first clear or new record, then near
+next too where it applies (no longer at most one of the three), then the
+cheer. Never after SSS or Absolute Dito, never on a fail's or a quit's
+results, never in a battle stage.
+
+**What the player just did or saw**: The grade has just been said, maybe
+a first clear or a new record after it, and under it the results show
+one quiet line: the smallest change that would have given the next
+letter. Here it was one note.
+
+**It may not assume**:
+
+- Which letter is next, or what the change was: the screen says it.
+- That they will play again.
+- That nothing was said between it and the grade: a first clear or a new
+  record may come first.
+
+**How late it can be heard**:
+
+- Today: told as the grade lands 2.16 s to 5 s after the results open,
+  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
+  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
+  opening 1 s after the last note's end (1.8 s after a fail). Any press
+  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
+  mouse's or a finger's press at any time). Nothing is revealed, and it
+  is told as the results open, after a fail or a quit and on a replay's
+  results. Under reduced motion the grade lands after the same waits,
+  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
+  built in round RM).
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in the results.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: evaluation near next: nothing in its place;
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "So close to the next letter!"
+- "Just a hair short of the next one."
+- "One more try, and the next letter is yours."
+
+**Show me**: the study's scenario `lamp-full-combo-a`.
+
+#### Battle: the last one standing
+
+Line: `battle last one standing`.
+
+**Said when**: Decided, in the game since step 2: In a battle stage,
+when everyone else is out before the song ends, the player still in: in
+place of today's stage won there (decided 2026-12-16). Not at the
+results: the place's line says first there.
+
+**What the player just did or saw**: The last other player has just been
+knocked out. The song plays on, and they are alone on the field.
+
+**It may not assume**:
+
+- That the song is over: it plays on, and song finished comes at its
+  end.
+- That they did it themselves: the others may have failed on their own.
+- That the match is won.
+
+**How late it can be heard**:
+
+- Today: At once where nothing speaks; after a combo or end line's voice
+  (no window); over a battle line of lower priority (both play); dropped
+  behind one of equal or higher priority.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it may be cut by the retort, where a
+  mistake lands while it is said (a 60 ms straight fade, the new line
+  starting as the fade starts), and by a quit or a restart (a 60 ms
+  straight fade). Its text should make sense cut short.
+
+**Where**: Told in a battle stage and a watched stage.
+
+**Class and sense**: Outcome (order 40), praise.
+
+**If a pack lacks it**: battle last one standing: battle stage won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Last one standing!"
+- "You're the last one left!"
+- "Everyone else is out!"
+
+**Show me**: the study's scenario `stage-last-one-standing`.
+
+#### A stage's results: first in the stage
+
+Line: `battle stage first`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the stage's points come in on the
+Standings: 0.3 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the grade's line in the
+stage's queue. A shared place is said as that place. In place of today's
+stage won, not won or drawn there.
+
+**What the player just did or saw**: The stage's grade has landed and
+its points come in on the Standings: the player has the stage's most,
+alone.
+
+**It may not assume**:
+
+- That the match is won, or that they lead it.
+- That they outlasted anyone: the others may all have finished too.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: battle stage first: battle stage won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "First place this stage!"
+- "You top the stage!"
+- "Number one this stage!"
+
+**Show me**: the study's scenario `stage-unchanged`.
+
+#### A stage's results: first in the stage, shared
+
+Line: `battle stage first shared`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the stage's points come in on the
+Standings: 0.3 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the grade's line in the
+stage's queue. A shared place is said as that place. In place of today's
+stage won, not won or drawn there.
+
+**What the player just did or saw**: The stage's points come in: the
+player has the stage's most, and so do others.
+
+**It may not assume**:
+
+- With how many.
+- That the match is drawn.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: battle stage first shared: battle stage first,
+then battle stage drawn, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Tied for first this stage!"
+- "First place, shared!"
+
+**Show me**: the study's scenario `stage-shared-first`.
+
+#### A stage's results: second in the stage
+
+Line: `battle stage second`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the stage's points come in on the
+Standings: 0.3 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the grade's line in the
+stage's queue. A shared place is said as that place. In place of today's
+stage won, not won or drawn there.
+
+**What the player just did or saw**: The stage's points come in: the
+player has the stage's second most (alone or with others).
+
+**It may not assume**:
+
+- How many played.
+- That they lost ground in the match.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: battle stage second: battle stage not won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Second place this stage!"
+- "Second this stage. Close!"
+
+**Show me**: the study's scenario `stage-middle-up`.
+
+#### A stage's results: third in the stage
+
+Line: `battle stage third`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the stage's points come in on the
+Standings: 0.3 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the grade's line in the
+stage's queue. A shared place is said as that place. In place of today's
+stage won, not won or drawn there.
+
+**What the player just did or saw**: The stage's points come in: the
+player has the stage's third most (alone or with others).
+
+**It may not assume**:
+
+- How many played: third may be last.
+- That they lost ground in the match.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: battle stage third: battle stage not won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Third place this stage."
+- "Third this stage!"
+
+**Show me**: the study's scenario `stage-first-stage`.
+
+#### A stage's results: fourth or lower in the stage
+
+Line: `battle stage placed`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the stage's points come in on the
+Standings: 0.3 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the grade's line in the
+stage's queue. A shared place is said as that place. In place of today's
+stage won, not won or drawn there.
+
+**What the player just did or saw**: The stage's points come in: the
+player is fourth or lower in the stage.
+
+**It may not assume**:
+
+- Which place: one line for every place from fourth.
+- That they were knocked out.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: battle stage placed: battle stage not won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Stage done. Keep pushing!"
+- "Off the podium this time."
+
+**Show me**: the study's scenario `stage-no-lines`.
+
+#### A stage's results: took the lead in the match
+
+Line: `battle standings lead`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the standings' rows begin to slide to
+the match's new order: 1.35 s after the stage's grade has landed and the
+room has confirmed the stage, whichever is later, after the place's line
+in the stage's queue. Nothing where the player's place in the match is
+unchanged, nothing on the match's first stage (no standings before it);
+on its final stage the place in the match is said instead.
+
+**What the player just did or saw**: The standings' rows slide: the
+player moves up into first place in the match (alone or shared).
+
+**It may not assume**:
+
+- That the match is won: stages are left.
+- By how much.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: battle standings lead: nothing in its place;
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "You take the lead!"
+- "Into first place!"
+
+**Show me**: the study's scenario `stage-last-one-standing`.
+
+#### A stage's results: up in the match
+
+Line: `battle standings up`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the standings' rows begin to slide to
+the match's new order: 1.35 s after the stage's grade has landed and the
+room has confirmed the stage, whichever is later, after the place's line
+in the stage's queue. Nothing where the player's place in the match is
+unchanged, nothing on the match's first stage (no standings before it);
+on its final stage the place in the match is said instead.
+
+**What the player just did or saw**: The standings' rows slide: the
+player moves up in the match, not to first.
+
+**It may not assume**:
+
+- How many places.
+- That they won the stage.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: battle standings up: nothing in its place;
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Moving up!"
+- "Up the standings!"
+- "Climbing!"
+
+**Show me**: the study's scenario `stage-middle-up`.
+
+#### A stage's results: down in the match
+
+Line: `battle standings down`.
+
+**Said when**: Decided, in the game since step 2: At a battle stage's
+results (decided 2026-12-16), as the standings' rows begin to slide to
+the match's new order: 1.35 s after the stage's grade has landed and the
+room has confirmed the stage, whichever is later, after the place's line
+in the stage's queue. Nothing where the player's place in the match is
+unchanged, nothing on the match's first stage (no standings before it);
+on its final stage the place in the match is said instead.
+
+**What the player just did or saw**: The standings' rows slide: the
+player moves down in the match, from first or lower.
+
+**It may not assume**:
+
+- How many places.
+- That they played badly: others may have played better.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, bad news.
+
+**If a pack lacks it**: battle standings down: nothing in its place;
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Slipping down a bit."
+- "Down the standings. Win it back!"
+
+**Show me**: the study's scenario `stage-mark`.
+
+#### A stage's results: the match won
+
+Line: `battle match first`.
+
+**Said when**: Decided, in the game since step 2: On the match's final
+stage, at its results (decided 2026-12-16), as the standings' rows begin
+to slide: 1.35 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the place's line in the
+queue, in place of the change in the standings. A shared place is said
+as that place. In place of today's match won, not won or drawn.
+
+**What the player just did or saw**: The final stage's rows slide to the
+match's end: the player is first in the match, alone.
+
+**It may not assume**: That they won the final stage.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: battle match first: battle match won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "First in the match!"
+- "Match winner!"
+- "The match is yours!"
+
+**Show me**: the study's scenario `stage-final`.
+
+#### A stage's results: the match's first place, shared
+
+Line: `battle match first shared`.
+
+**Said when**: Decided, in the game since step 2: On the match's final
+stage, at its results (decided 2026-12-16), as the standings' rows begin
+to slide: 1.35 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the place's line in the
+queue, in place of the change in the standings. A shared place is said
+as that place. In place of today's match won, not won or drawn.
+
+**What the player just did or saw**: The final stage's rows slide to the
+match's end: the player shares first place in the match.
+
+**It may not assume**: With how many.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, praise.
+
+**If a pack lacks it**: battle match first shared: battle match first,
+then battle match drawn, then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Tied for first in the match!"
+- "A shared match win!"
+
+**Show me**: the study's scenario `stage-shared-first`.
+
+#### A stage's results: second in the match
+
+Line: `battle match second`.
+
+**Said when**: Decided, in the game since step 2: On the match's final
+stage, at its results (decided 2026-12-16), as the standings' rows begin
+to slide: 1.35 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the place's line in the
+queue, in place of the change in the standings. A shared place is said
+as that place. In place of today's match won, not won or drawn.
+
+**What the player just did or saw**: The final stage's rows slide to the
+match's end: the player is second in the match.
+
+**It may not assume**:
+
+- How many played.
+- That they lost the final stage.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: battle match second: battle match not won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Second place in the match!"
+- "Runner-up! Great match!"
+
+**Show me**: the study's scenario `stage-confirmed-late`.
+
+#### A stage's results: third in the match
+
+Line: `battle match third`.
+
+**Said when**: Decided, in the game since step 2: On the match's final
+stage, at its results (decided 2026-12-16), as the standings' rows begin
+to slide: 1.35 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the place's line in the
+queue, in place of the change in the standings. A shared place is said
+as that place. In place of today's match won, not won or drawn.
+
+**What the player just did or saw**: The final stage's rows slide to the
+match's end: the player is third in the match.
+
+**It may not assume**: How many played: third may be last.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: battle match third: battle match not won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Third place in the match!"
+- "Third overall. Well fought!"
+
+**Show me**: the study's scenario `stage-reduced`.
+
+#### A stage's results: fourth or lower in the match
+
+Line: `battle match placed`.
+
+**Said when**: Decided, in the game since step 2: On the match's final
+stage, at its results (decided 2026-12-16), as the standings' rows begin
+to slide: 1.35 s after the stage's grade has landed and the room has
+confirmed the stage, whichever is later, after the place's line in the
+queue, in place of the change in the standings. A shared place is said
+as that place. In place of today's match won, not won or drawn.
+
+**What the player just did or saw**: The final stage's rows slide to the
+match's end: the player is fourth or lower in the match.
+
+**It may not assume**: Which place: one line for every place from
+fourth.
+
+**How late it can be heard**:
+
+- Decided: the stage's reorder begins once its grade has landed and the
+  room has confirmed the stage (an online stage whose others still play:
+  once the room confirms it); the grade lands 2.16 s to 5 s after the
+  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
+  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
+  the results opening 1 s after the last note's end (1.8 s after a
+  fail). Any press lands it at once (a key, a pad's button or a tap only
+  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
+  revealed, and it is told as the results open, after a fail or a quit
+  and on a replay's results. Under reduced motion the grade lands after
+  the same waits, its wheel drawn still (D1, decided by the maintainer
+  on 2026-12-14, built in round RM). A press, or reduced motion, puts
+  the reorder at its end at once: the stage's lines due then are raised
+  at that instant.
+- Under the draft's director: at once where the voice is free; behind
+  opening lines, urgent lines, outcome lines, and event lines it waits
+  for that line's voice to end, as long as it takes.
+- A press that lands the grade early (D3): it is said only if it is the
+  landing's first line (O18: first); with Settings opened over the
+  results it is not said (D4).
+
+**What may be heard just before it**:
+
+- The end of one of the opening lines, urgent lines, outcome lines, and
+  event lines it waited behind.
+- One of the remarks cut short by it.
+- The stage's line before it in the queue: the grade's line, then the
+  place's. Each waits for the one before it to end.
+- The play's end line (under DDI the lamp's line alone, cleared for a
+  plain Clear and for Absolute Dito, in a battle stage the highest mark
+  in cleared's place, or failed; today's game says the full combo's line
+  then cleared, cleared, or failed), begun at the last note (with Song
+  ending, at the end moment): it may still be being said where nothing
+  is revealed (a replay, a fail's results). A press that skips the
+  reveal fades it (D3). Today this line then plays over it; under the
+  draft's director the two never speak at once (D2): it waits for the
+  end line's voice to end where at most 3 s is left, else cuts it (O17:
+  cut).
+
+**What it cuts, and what cuts it**:
+
+- It cuts remarks being said (a 60 ms straight fade, the new line
+  starting as the fade starts).
+- Under the draft's director it is cut only by a quit or a restart (a 60
+  ms straight fade).
+
+**Where**: Told in a battle stage.
+
+**Class and sense**: Outcome, neutral.
+
+**If a pack lacks it**: battle match placed: battle match not won, then
+silence.
+
+**Texts** (Mr. Clank, English, in the game since step 2, to be rewritten):
+
+- "Match over. Well fought!"
+- "That's the match. Good effort!"
+
+**Show me**: the study's scenario `stage-no-lines`.
 
 #### The retort (proposed)
 
@@ -691,1205 +2941,6 @@ comment general, then silence.
 
 **Show me**: the study's scenario `show-select-comments`.
 
-#### The play's end: Break Flag (the lamp)
-
-Line: `gameplay lamp break flag`.
-
-**Said when**: Decided, not in the game yet: Under DDI, at the play's
-end, in place of today's full combo line, and alone: cleared is not said
-after it (decided 2026-12-16), only in its place where the pack has no
-line for the lamp, as its last fallback. Said at the end moment (Song
-ending, decided 2026-12-16): after the last note by default, never
-before its own time; at a fade's end where the player set a fade (1 to
-10 s); when the music ends where they chose that (Enter or Start skips
-there); a battle stage always after the last note. Only for a lamp above
-Clear: a plain Clear says cleared and a fail failed, as today, and
-Absolute Dito has no lamp line there (its end says cleared, decided
-2026-12-16; its own line says it as the grade lands). In a battle stage
-too. It reads the play's own lamp, so a stray press counted as a Boo
-makes it the Break Flag's line where today's full combo rule, which
-counts no Boo, would say a full combo. Never on the results: a full
-combo is said once.
-
-**What the player just did or saw**: The last note has just been judged,
-and the play came to exactly one break (a Good, a Too late or a Miss, a
-mine stepped on, a hold or roll let go, or a stray press counted as a
-Boo); everything else kept the combo. Nothing on the field shows it (no
-full-combo effect is drawn): the results show BREAK FLAG in gold beside
-the grade as it lands.
-
-**It may not assume**:
-
-- That the combo broke: a hold let go or a Boo counts as the break but
-  leaves the combo running, and the combo counter may show no break at
-  all.
-- Which judgment it was, or where.
-- The grade or the score: the grade lands on the results 3 to 6 s later.
-- That cleared follows to say the song is over: the lamp's line stands
-  alone.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, urgent lines, outcome lines,
-and event lines it waits for that line's voice to end, as long as it
-takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a play, a battle stage, a replay, and a playtest.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: gameplay lamp break flag: gameplay cleared, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Break flag! Just one slip."
-- "A break flag! So close."
-
-**Show me**: the study's scenario `lamp-break-flag-b`.
-
-#### The play's end: Full Combo (the lamp)
-
-Line: `gameplay lamp full combo`.
-
-**Said when**: Decided, not in the game yet: Under DDI, at the play's
-end, in place of today's full combo line, and alone: cleared is not said
-after it (decided 2026-12-16), only in its place where the pack has no
-line for the lamp, as its last fallback. Said at the end moment (Song
-ending, decided 2026-12-16): after the last note by default, never
-before its own time; at a fade's end where the player set a fade (1 to
-10 s); when the music ends where they chose that (Enter or Start skips
-there); a battle stage always after the last note. Only for a lamp above
-Clear: a plain Clear says cleared and a fail failed, as today, and
-Absolute Dito has no lamp line there (its end says cleared, decided
-2026-12-16; its own line says it as the grade lands). In a battle stage
-too. It reads the play's own lamp, so a stray press counted as a Boo
-makes it the Break Flag's line where today's full combo rule, which
-counts no Boo, would say a full combo. Never on the results: a full
-combo is said once.
-
-**What the player just did or saw**: The last note has just been judged:
-no break, the worst judgment a Great, more than one of them. Nothing on
-the field shows it (no full-combo effect is drawn): the results show
-FULL COMBO beside the grade as it lands.
-
-**It may not assume**:
-
-- A high grade: a full combo of Greats may be an A or lower.
-- The grade or the score: the grade lands on the results 3 to 6 s later.
-- That cleared follows to say the song is over: the lamp's line stands
-  alone.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, urgent lines, outcome lines,
-and event lines it waits for that line's voice to end, as long as it
-takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a play, a battle stage, a replay, and a playtest.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: gameplay lamp full combo: gameplay full combo
-w3, then gameplay full combo, then evaluation full combo w3, then
-gameplay cleared, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Full combo!"
-- "A full combo! Nicely kept."
-
-**Show me**: the study's scenario `lamp-full-combo-a`.
-
-#### The play's end: Great Flag (the lamp)
-
-Line: `gameplay lamp great flag`.
-
-**Said when**: Decided, not in the game yet: Under DDI, at the play's
-end, in place of today's full combo line, and alone: cleared is not said
-after it (decided 2026-12-16), only in its place where the pack has no
-line for the lamp, as its last fallback. Said at the end moment (Song
-ending, decided 2026-12-16): after the last note by default, never
-before its own time; at a fade's end where the player set a fade (1 to
-10 s); when the music ends where they chose that (Enter or Start skips
-there); a battle stage always after the last note. Only for a lamp above
-Clear: a plain Clear says cleared and a fail failed, as today, and
-Absolute Dito has no lamp line there (its end says cleared, decided
-2026-12-16; its own line says it as the grade lands). In a battle stage
-too. It reads the play's own lamp, so a stray press counted as a Boo
-makes it the Break Flag's line where today's full combo rule, which
-counts no Boo, would say a full combo. Never on the results: a full
-combo is said once.
-
-**What the player just did or saw**: The last note has just been judged:
-no break, exactly one Great, every other tap Glorious or better: one
-judgment short of a Glorious Full Combo. Nothing on the field shows it
-(no full-combo effect is drawn): the results show GREAT FLAG beside the
-grade as it lands.
-
-**It may not assume**:
-
-- Where the one Great was.
-- That they know the flag's name: say what it means (one away from the
-  next full combo).
-- The grade or the score: the grade lands on the results 3 to 6 s later.
-- That cleared follows to say the song is over: the lamp's line stands
-  alone.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, urgent lines, outcome lines,
-and event lines it waits for that line's voice to end, as long as it
-takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a play, a battle stage, a replay, and a playtest.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: gameplay lamp great flag: gameplay lamp full
-combo, then gameplay full combo w3, then gameplay full combo, then
-evaluation full combo w3, then gameplay cleared, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Great flag! Just one great."
-- "A great flag!"
-
-**Show me**: the study's scenario `lamp-great-flag-s`.
-
-#### The play's end: Glorious Full Combo (the lamp)
-
-Line: `gameplay lamp glorious full combo`.
-
-**Said when**: Decided, not in the game yet: Under DDI, at the play's
-end, in place of today's full combo line, and alone: cleared is not said
-after it (decided 2026-12-16), only in its place where the pack has no
-line for the lamp, as its last fallback. Said at the end moment (Song
-ending, decided 2026-12-16): after the last note by default, never
-before its own time; at a fade's end where the player set a fade (1 to
-10 s); when the music ends where they chose that (Enter or Start skips
-there); a battle stage always after the last note. Only for a lamp above
-Clear: a plain Clear says cleared and a fail failed, as today, and
-Absolute Dito has no lamp line there (its end says cleared, decided
-2026-12-16; its own line says it as the grade lands). In a battle stage
-too. It reads the play's own lamp, so a stray press counted as a Boo
-makes it the Break Flag's line where today's full combo rule, which
-counts no Boo, would say a full combo. Never on the results: a full
-combo is said once.
-
-**What the player just did or saw**: The last note has just been judged:
-no break, the worst judgment a Glorious, more than one of them. Nothing
-on the field shows it (no full-combo effect is drawn): the results show
-GLORIOUS FULL COMBO beside the grade as it lands.
-
-**It may not assume**:
-
-- The grade: SS and SSS both come with it.
-- The grade or the score: the grade lands on the results 3 to 6 s later.
-- That cleared follows to say the song is over: the lamp's line stands
-  alone.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, urgent lines, outcome lines,
-and event lines it waits for that line's voice to end, as long as it
-takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a play, a battle stage, a replay, and a playtest.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: gameplay lamp glorious full combo: gameplay full
-combo w2, then gameplay full combo, then evaluation full combo w2, then
-gameplay cleared, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "A glorious full combo!"
-- "Glorious full combo! Beautiful."
-
-**Show me**: the study's scenario `lamp-glorious-full-combo-sss`.
-
-#### The play's end: Glorious Flag (the lamp)
-
-Line: `gameplay lamp glorious flag`.
-
-**Said when**: Decided, not in the game yet: Under DDI, at the play's
-end, in place of today's full combo line, and alone: cleared is not said
-after it (decided 2026-12-16), only in its place where the pack has no
-line for the lamp, as its last fallback. Said at the end moment (Song
-ending, decided 2026-12-16): after the last note by default, never
-before its own time; at a fade's end where the player set a fade (1 to
-10 s); when the music ends where they chose that (Enter or Start skips
-there); a battle stage always after the last note. Only for a lamp above
-Clear: a plain Clear says cleared and a fail failed, as today, and
-Absolute Dito has no lamp line there (its end says cleared, decided
-2026-12-16; its own line says it as the grade lands). In a battle stage
-too. It reads the play's own lamp, so a stray press counted as a Boo
-makes it the Break Flag's line where today's full combo rule, which
-counts no Boo, would say a full combo. Never on the results: a full
-combo is said once.
-
-**What the player just did or saw**: The last note has just been judged:
-no break, exactly one Glorious, every other tap Amazing or better: one
-judgment short of an Amazing Full Combo. Nothing on the field shows it
-(no full-combo effect is drawn): the results show GLORIOUS FLAG beside
-the grade as it lands.
-
-**It may not assume**:
-
-- Where the one Glorious was.
-- The grade or the score: the grade lands on the results 3 to 6 s later.
-- That cleared follows to say the song is over: the lamp's line stands
-  alone.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, urgent lines, outcome lines,
-and event lines it waits for that line's voice to end, as long as it
-takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a play, a battle stage, a replay, and a playtest.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: gameplay lamp glorious flag: gameplay lamp
-glorious full combo, then gameplay full combo w2, then gameplay full
-combo, then evaluation full combo w2, then gameplay cleared, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Glorious flag! Just one short."
-- "A glorious flag!"
-
-**Show me**: the study's scenario `lamp-glorious-flag-ss`.
-
-#### The play's end: Amazing Full Combo (the lamp)
-
-Line: `gameplay lamp amazing full combo`.
-
-**Said when**: Decided, not in the game yet: Under DDI, at the play's
-end, in place of today's full combo line, and alone: cleared is not said
-after it (decided 2026-12-16), only in its place where the pack has no
-line for the lamp, as its last fallback. Said at the end moment (Song
-ending, decided 2026-12-16): after the last note by default, never
-before its own time; at a fade's end where the player set a fade (1 to
-10 s); when the music ends where they chose that (Enter or Start skips
-there); a battle stage always after the last note. Only for a lamp above
-Clear: a plain Clear says cleared and a fail failed, as today, and
-Absolute Dito has no lamp line there (its end says cleared, decided
-2026-12-16; its own line says it as the grade lands). In a battle stage
-too. It reads the play's own lamp, so a stray press counted as a Boo
-makes it the Break Flag's line where today's full combo rule, which
-counts no Boo, would say a full combo. Never on the results: a full
-combo is said once.
-
-**What the player just did or saw**: The last note has just been judged:
-no break, every tap Amazing or better, but not every one Absolute (that
-would be Absolute Dito, which has no line at the play's end). Nothing on
-the field shows it (no full-combo effect is drawn): the results show
-AMAZING FULL COMBO beside the grade as it lands.
-
-**It may not assume**:
-
-- That it was perfect: Absolute Dito is the perfect play.
-- The grade or the score: the grade lands on the results 3 to 6 s later.
-- That cleared follows to say the song is over: the lamp's line stands
-  alone.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, urgent lines, outcome lines,
-and event lines it waits for that line's voice to end, as long as it
-takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a play, a battle stage, a replay, and a playtest.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: gameplay lamp amazing full combo: gameplay full
-combo w1, then gameplay full combo, then evaluation full combo w1, then
-gameplay cleared, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "An amazing full combo!"
-- "Amazing full combo! Every step!"
-
-**Show me**: the study's scenario `lamp-amazing-full-combo-sss`.
-
-#### Results: a D
-
-Line: `evaluation grade d`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: A D has just landed: they cleared,
-under 42 %. The wheel came to rest on the lowest letter.
-
-**It may not assume**:
-
-- That it was close to failing: a D covers every clear under 42 %.
-- That it was their first try, or a hard chart.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade d: evaluation d, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "A D. You made it to the end, and that counts."
-- "D. A rough one, but you finished it."
-
-**Show me**: the study's scenario `reveal-low`.
-
-#### Results: a C
-
-Line: `evaluation grade c`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: A C has just landed: 42 % to under
-60 %.
-
-**It may not assume**: That it is better or worse than their last play:
-new record says that.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade c: evaluation d, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "A C. You're getting there."
-- "C. A steady run."
-
-**Show me**: the study's scenario `lamp-clear-c`.
-
-#### Results: a B
-
-Line: `evaluation grade b`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: A B has just landed: 60 % to under
-75 %.
-
-**It may not assume**: That it is better or worse than their last play:
-new record says that.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade b: evaluation c, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "A B. Solid work."
-- "B. Good, honest dancing."
-
-**Show me**: the study's scenario `lamp-break-flag-b`.
-
-#### Results: an A
-
-Line: `evaluation grade a`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: An A has just landed: 75 % to under
-89 %.
-
-**It may not assume**:
-
-- A full combo: where there was one, the lamp's line at the play's end
-  said it.
-- That the next letter was near: near the next letter says that.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade a: evaluation b, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "An A! Very nice."
-- "A! Sharp timing out there."
-
-**Show me**: the study's scenario `lamp-full-combo-a`.
-
-#### Results: an S
-
-Line: `evaluation grade s`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: An S has just landed: 89 % to under
-95 %.
-
-**It may not assume**: A full combo: where there was one, the lamp's
-line at the play's end said it.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade s: evaluation a, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "An S! Excellent!"
-- "S! Now we're talking."
-
-**Show me**: the study's scenario `lamp-great-flag-s`.
-
-#### Results: an SS
-
-Line: `evaluation grade ss`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: An SS has just landed: 95 % to
-under 99 %. The cheer follows it.
-
-**It may not assume**: A full combo: where there was one, the lamp's
-line at the play's end said it.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade ss: evaluation aa, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Double S! Superb!"
-- "Double S! Almost flawless."
-
-**Show me**: the study's scenario `lamp-glorious-flag-ss`.
-
-#### Results: SSS (a top grade)
-
-Line: `evaluation grade sss`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: SSS has just landed: 99 % or more,
-after the longest wait the wheel has (5 s). The cheer follows it.
-
-**It may not assume**:
-
-- That it was perfect: Absolute Dito has its own line.
-- A full combo: where there was one, the lamp's line at the play's end
-  said it.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade sss: evaluation aaa, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Triple S! Incredible!"
-- "Triple S! That was nearly perfect."
-
-**Show me**: the study's scenario `lamp-amazing-full-combo-sss`.
-
-#### Results: Absolute Dito (the top grade)
-
-Line: `evaluation grade absolute`.
-
-**Said when**: Decided, not in the game yet: Under DDI, on the results
-as the grade lands, the first of the results' lines: the lamp's line,
-where the play earned one above Clear, was said alone at the play's end,
-and none is said on the results. Then first clear or new record, then
-near the next letter where it applies (decided 2026-12-16: no longer at
-most one of the three), then the cheer from SS up, as today; every line
-that applies is said (O19: no cap). After a press that skipped the
-reveal, it alone is said (O18: the first). Not on a fail's or a quit's
-results. In a battle stage too (decided 2026-12-16: new there), as the
-stage's grade lands, then the player's place in the stage and the change
-in the standings. A StepMania-family pack without it says the folder
-today's game says for that grade.
-
-**What the player just did or saw**: Absolute Dito has just landed:
-every tap and lift at the best judgment, no mine stepped on, every hold
-and roll held. It is the top lamp and the top grade at once (ABSOLUTE
-DITO beside it), and this one line says both. The play's end said
-cleared alone (decided 2026-12-16; in a battle stage its highest mark
-where it had one): no lamp line there for Absolute Dito, so this is the
-first word of it, after the longest wait the wheel has (5 s). Also an
-autoplay's or a CPU's (Absolute Bot), in a replay.
-
-**It may not assume**:
-
-- That a person played it: an autoplay's replay gets it too.
-- That it is their first: first clear and new record say what is new.
-- That the play's end told anything of it: it said cleared, as for a
-  plain clear.
-
-**How late it can be heard**:
-
-- Decided: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: evaluation grade absolute: evaluation aaaaa,
-then evaluation aaaa, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Flawless! Every single step, perfect!"
-- "Not one step out of place. I have no words. Only beeps."
-- "Absolute Dito! Every step, perfect!"
-
-**Show me**: the study's scenario `lamp-absolute`.
-
-#### Results: near the next letter
-
-Line: `evaluation near next`.
-
-**Said when**: Decided, not in the game yet: Under DDI, after the
-grade's line, where the results' own next-grade hint (`next-hint-v1`)
-says the next letter was one change away (one more note at a tier or
-better, one Miss fewer, and so on: the hint's smallest step changes one
-note). In the results' order the maintainer decided on 2026-12-15 and
-2026-12-16: the grade's line, then first clear or new record, then near
-next too where it applies (no longer at most one of the three), then the
-cheer. Never after SSS or Absolute Dito, never on a fail's or a quit's
-results, never in a battle stage.
-
-**What the player just did or saw**: The grade has just been said, maybe
-a first clear or a new record after it, and under it the results show
-one quiet line: the smallest change that would have given the next
-letter. Here it was one note.
-
-**It may not assume**:
-
-- Which letter is next, or what the change was: the screen says it.
-- That they will play again.
-- That nothing was said between it and the grade: a first clear or a new
-  record may come first.
-
-**How late it can be heard**:
-
-- Today: told as the grade lands 2.16 s to 5 s after the results open,
-  by the grade earned (under DDI: D 2.16 s, C 2.39 s, B 2.7 s, A 3.11 s,
-  S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s), the results
-  opening 1 s after the last note's end (1.8 s after a fail). Any press
-  lands it at once (a key, a pad's button or a tap only from 0.6 s on; a
-  mouse's or a finger's press at any time). Nothing is revealed, and it
-  is told as the results open, after a fail or a quit and on a replay's
-  results. Under reduced motion the grade lands after the same waits,
-  its wheel drawn still (D1, decided by the maintainer on 2026-12-14,
-  built in round RM).
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in the results.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: evaluation near next: nothing in its place;
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "So close to the next letter!"
-- "Just a hair short of the next one."
-- "One more try, and the next letter is yours."
-
-**Show me**: the study's scenario `lamp-full-combo-a`.
-
-#### Battle: the last one standing
-
-Line: `battle last one standing`.
-
-**Said when**: Decided, not in the game yet: In a battle stage, when
-everyone else is out before the song ends, the player still in: in place
-of today's stage won there (decided 2026-12-16). Not at the results: the
-place's line says first there.
-
-**What the player just did or saw**: The last other player has just been
-knocked out. The song plays on, and they are alone on the field.
-
-**It may not assume**:
-
-- That the song is over: it plays on, and song finished comes at its
-  end.
-- That they did it themselves: the others may have failed on their own.
-- That the match is won.
-
-**How late it can be heard**:
-
-- Today: At once where nothing speaks; after a combo or end line's voice
-  (no window); over a battle line of lower priority (both play); dropped
-  behind one of equal or higher priority.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it may be cut by the retort, where a
-  mistake lands while it is said (a 60 ms straight fade, the new line
-  starting as the fade starts), and by a quit or a restart (a 60 ms
-  straight fade). Its text should make sense cut short.
-
-**Where**: Told in a battle stage and a watched stage.
-
-**Class and sense**: Outcome (order 40), praise.
-
-**If a pack lacks it**: battle last one standing: battle stage won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Last one standing!"
-- "You're the last one left!"
-- "Everyone else is out!"
-
-**Show me**: the study's scenario `stage-last-one-standing`.
-
 #### Battle: the play's end, a mark (every shock dodged)
 
 Line: `battle mark every shock dodged`.
@@ -1946,1052 +2997,3 @@ cleared, then silence.
 - "Shocks? What shocks?"
 
 **Show me**: the study's scenario `stage-mark`.
-
-#### A stage's results: first in the stage
-
-Line: `battle stage first`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the stage's points come in on the Standings:
-0.3 s after the stage's grade has landed and the room has confirmed the
-stage, whichever is later, after the grade's line in the stage's queue.
-A shared place is said as that place. In place of today's stage won, not
-won or drawn there.
-
-**What the player just did or saw**: The stage's grade has landed and
-its points come in on the Standings: the player has the stage's most,
-alone.
-
-**It may not assume**:
-
-- That the match is won, or that they lead it.
-- That they outlasted anyone: the others may all have finished too.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: battle stage first: battle stage won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "First place this stage!"
-- "You top the stage!"
-- "Number one this stage!"
-
-**Show me**: the study's scenario `stage-unchanged`.
-
-#### A stage's results: first in the stage, shared
-
-Line: `battle stage first shared`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the stage's points come in on the Standings:
-0.3 s after the stage's grade has landed and the room has confirmed the
-stage, whichever is later, after the grade's line in the stage's queue.
-A shared place is said as that place. In place of today's stage won, not
-won or drawn there.
-
-**What the player just did or saw**: The stage's points come in: the
-player has the stage's most, and so do others.
-
-**It may not assume**:
-
-- With how many.
-- That the match is drawn.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: battle stage first shared: battle stage first,
-then battle stage drawn, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Tied for first this stage!"
-- "First place, shared!"
-
-**Show me**: the study's scenario `stage-shared-first`.
-
-#### A stage's results: second in the stage
-
-Line: `battle stage second`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the stage's points come in on the Standings:
-0.3 s after the stage's grade has landed and the room has confirmed the
-stage, whichever is later, after the grade's line in the stage's queue.
-A shared place is said as that place. In place of today's stage won, not
-won or drawn there.
-
-**What the player just did or saw**: The stage's points come in: the
-player has the stage's second most (alone or with others).
-
-**It may not assume**:
-
-- How many played.
-- That they lost ground in the match.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: battle stage second: battle stage not won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Second place this stage!"
-- "Second this stage. Close!"
-
-**Show me**: the study's scenario `stage-middle-up`.
-
-#### A stage's results: third in the stage
-
-Line: `battle stage third`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the stage's points come in on the Standings:
-0.3 s after the stage's grade has landed and the room has confirmed the
-stage, whichever is later, after the grade's line in the stage's queue.
-A shared place is said as that place. In place of today's stage won, not
-won or drawn there.
-
-**What the player just did or saw**: The stage's points come in: the
-player has the stage's third most (alone or with others).
-
-**It may not assume**:
-
-- How many played: third may be last.
-- That they lost ground in the match.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: battle stage third: battle stage not won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Third place this stage."
-- "Third this stage!"
-
-**Show me**: the study's scenario `stage-first-stage`.
-
-#### A stage's results: fourth or lower in the stage
-
-Line: `battle stage placed`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the stage's points come in on the Standings:
-0.3 s after the stage's grade has landed and the room has confirmed the
-stage, whichever is later, after the grade's line in the stage's queue.
-A shared place is said as that place. In place of today's stage won, not
-won or drawn there.
-
-**What the player just did or saw**: The stage's points come in: the
-player is fourth or lower in the stage.
-
-**It may not assume**:
-
-- Which place: one line for every place from fourth.
-- That they were knocked out.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: battle stage placed: battle stage not won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Stage done. Keep pushing!"
-- "Off the podium this time."
-
-**Show me**: the study's scenario `stage-no-lines`.
-
-#### A stage's results: took the lead in the match
-
-Line: `battle standings lead`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the standings' rows begin to slide to the
-match's new order: 1.35 s after the stage's grade has landed and the
-room has confirmed the stage, whichever is later, after the place's line
-in the stage's queue. Nothing where the player's place in the match is
-unchanged, nothing on the match's first stage (no standings before it);
-on its final stage the place in the match is said instead.
-
-**What the player just did or saw**: The standings' rows slide: the
-player moves up into first place in the match (alone or shared).
-
-**It may not assume**:
-
-- That the match is won: stages are left.
-- By how much.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: battle standings lead: nothing in its place;
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "You take the lead!"
-- "Into first place!"
-
-**Show me**: the study's scenario `stage-last-one-standing`.
-
-#### A stage's results: up in the match
-
-Line: `battle standings up`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the standings' rows begin to slide to the
-match's new order: 1.35 s after the stage's grade has landed and the
-room has confirmed the stage, whichever is later, after the place's line
-in the stage's queue. Nothing where the player's place in the match is
-unchanged, nothing on the match's first stage (no standings before it);
-on its final stage the place in the match is said instead.
-
-**What the player just did or saw**: The standings' rows slide: the
-player moves up in the match, not to first.
-
-**It may not assume**:
-
-- How many places.
-- That they won the stage.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: battle standings up: nothing in its place;
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Moving up!"
-- "Up the standings!"
-- "Climbing!"
-
-**Show me**: the study's scenario `stage-middle-up`.
-
-#### A stage's results: down in the match
-
-Line: `battle standings down`.
-
-**Said when**: Decided, not in the game yet: At a battle stage's results
-(decided 2026-12-16), as the standings' rows begin to slide to the
-match's new order: 1.35 s after the stage's grade has landed and the
-room has confirmed the stage, whichever is later, after the place's line
-in the stage's queue. Nothing where the player's place in the match is
-unchanged, nothing on the match's first stage (no standings before it);
-on its final stage the place in the match is said instead.
-
-**What the player just did or saw**: The standings' rows slide: the
-player moves down in the match, from first or lower.
-
-**It may not assume**:
-
-- How many places.
-- That they played badly: others may have played better.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, bad news.
-
-**If a pack lacks it**: battle standings down: nothing in its place;
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Slipping down a bit."
-- "Down the standings. Win it back!"
-
-**Show me**: the study's scenario `stage-mark`.
-
-#### A stage's results: the match won
-
-Line: `battle match first`.
-
-**Said when**: Decided, not in the game yet: On the match's final stage,
-at its results (decided 2026-12-16), as the standings' rows begin to
-slide: 1.35 s after the stage's grade has landed and the room has
-confirmed the stage, whichever is later, after the place's line in the
-queue, in place of the change in the standings. A shared place is said
-as that place. In place of today's match won, not won or drawn.
-
-**What the player just did or saw**: The final stage's rows slide to the
-match's end: the player is first in the match, alone.
-
-**It may not assume**: That they won the final stage.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: battle match first: battle match won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "First in the match!"
-- "Match winner!"
-- "The match is yours!"
-
-**Show me**: the study's scenario `stage-final`.
-
-#### A stage's results: the match's first place, shared
-
-Line: `battle match first shared`.
-
-**Said when**: Decided, not in the game yet: On the match's final stage,
-at its results (decided 2026-12-16), as the standings' rows begin to
-slide: 1.35 s after the stage's grade has landed and the room has
-confirmed the stage, whichever is later, after the place's line in the
-queue, in place of the change in the standings. A shared place is said
-as that place. In place of today's match won, not won or drawn.
-
-**What the player just did or saw**: The final stage's rows slide to the
-match's end: the player shares first place in the match.
-
-**It may not assume**: With how many.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, praise.
-
-**If a pack lacks it**: battle match first shared: battle match first,
-then battle match drawn, then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Tied for first in the match!"
-- "A shared match win!"
-
-**Show me**: the study's scenario `stage-shared-first`.
-
-#### A stage's results: second in the match
-
-Line: `battle match second`.
-
-**Said when**: Decided, not in the game yet: On the match's final stage,
-at its results (decided 2026-12-16), as the standings' rows begin to
-slide: 1.35 s after the stage's grade has landed and the room has
-confirmed the stage, whichever is later, after the place's line in the
-queue, in place of the change in the standings. A shared place is said
-as that place. In place of today's match won, not won or drawn.
-
-**What the player just did or saw**: The final stage's rows slide to the
-match's end: the player is second in the match.
-
-**It may not assume**:
-
-- How many played.
-- That they lost the final stage.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: battle match second: battle match not won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Second place in the match!"
-- "Runner-up! Great match!"
-
-**Show me**: the study's scenario `stage-confirmed-late`.
-
-#### A stage's results: third in the match
-
-Line: `battle match third`.
-
-**Said when**: Decided, not in the game yet: On the match's final stage,
-at its results (decided 2026-12-16), as the standings' rows begin to
-slide: 1.35 s after the stage's grade has landed and the room has
-confirmed the stage, whichever is later, after the place's line in the
-queue, in place of the change in the standings. A shared place is said
-as that place. In place of today's match won, not won or drawn.
-
-**What the player just did or saw**: The final stage's rows slide to the
-match's end: the player is third in the match.
-
-**It may not assume**: How many played: third may be last.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: battle match third: battle match not won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Third place in the match!"
-- "Third overall. Well fought!"
-
-**Show me**: the study's scenario `stage-reduced`.
-
-#### A stage's results: fourth or lower in the match
-
-Line: `battle match placed`.
-
-**Said when**: Decided, not in the game yet: On the match's final stage,
-at its results (decided 2026-12-16), as the standings' rows begin to
-slide: 1.35 s after the stage's grade has landed and the room has
-confirmed the stage, whichever is later, after the place's line in the
-queue, in place of the change in the standings. A shared place is said
-as that place. In place of today's match won, not won or drawn.
-
-**What the player just did or saw**: The final stage's rows slide to the
-match's end: the player is fourth or lower in the match.
-
-**It may not assume**: Which place: one line for every place from
-fourth.
-
-**How late it can be heard**:
-
-- Decided: the stage's reorder begins once its grade has landed and the
-  room has confirmed the stage (an online stage whose others still play:
-  once the room confirms it); the grade lands 2.16 s to 5 s after the
-  results open, by the grade earned (under DDI: D 2.16 s, C 2.39 s, B
-  2.7 s, A 3.11 s, S 3.62 s, SS 4.25 s, SSS 5 s, and Absolute Dito 5 s),
-  the results opening 1 s after the last note's end (1.8 s after a
-  fail). Any press lands it at once (a key, a pad's button or a tap only
-  from 0.6 s on; a mouse's or a finger's press at any time). Nothing is
-  revealed, and it is told as the results open, after a fail or a quit
-  and on a replay's results. Under reduced motion the grade lands after
-  the same waits, its wheel drawn still (D1, decided by the maintainer
-  on 2026-12-14, built in round RM). A press, or reduced motion, puts
-  the reorder at its end at once: the stage's lines due then are raised
-  at that instant.
-- Under the draft's director: at once where the voice is free; behind
-  opening lines, urgent lines, outcome lines, and event lines it waits
-  for that line's voice to end, as long as it takes.
-- A press that lands the grade early (D3): it is said only if it is the
-  landing's first line (O18: first); with Settings opened over the
-  results it is not said (D4).
-
-**What may be heard just before it**:
-
-- The end of one of the opening lines, urgent lines, outcome lines, and
-  event lines it waited behind.
-- One of the remarks cut short by it.
-- The stage's line before it in the queue: the grade's line, then the
-  place's. Each waits for the one before it to end.
-- The play's end line (under DDI the lamp's line alone, cleared for a
-  plain Clear and for Absolute Dito, in a battle stage the highest mark
-  in cleared's place, or failed; today's game says the full combo's line
-  then cleared, cleared, or failed), begun at the last note (with Song
-  ending, at the end moment): it may still be being said where nothing
-  is revealed (a replay, a fail's results). A press that skips the
-  reveal fades it (D3). Today this line then plays over it; under the
-  draft's director the two never speak at once (D2): it waits for the
-  end line's voice to end where at most 3 s is left, else cuts it (O17:
-  cut).
-
-**What it cuts, and what cuts it**:
-
-- It cuts remarks being said (a 60 ms straight fade, the new line
-  starting as the fade starts).
-- Under the draft's director it is cut only by a quit or a restart (a 60
-  ms straight fade).
-
-**Where**: Told in a battle stage.
-
-**Class and sense**: Outcome, neutral.
-
-**If a pack lacks it**: battle match placed: battle match not won, then
-silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Match over. Well fought!"
-- "That's the match. Good effort!"
-
-**Show me**: the study's scenario `stage-no-lines`.

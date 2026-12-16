@@ -208,6 +208,33 @@ texts = ["フルコンボだ！", "フルコンボ！よくやった！"]
 folder = "gameplay full combo"
 texts = ["フルコンボ！", "コンボをつなぎきった！"]
 
+# The play's end under DDI, a lamp above a plain clear (plan
+# `announcer-revamp`'s step 2): its words in kana, said alone.
+
+[[line]]
+folder = "gameplay lamp break flag"
+texts = ["ブレイクフラッグ！あとひとつだった！", "ブレイクフラッグ！おしい！"]
+
+[[line]]
+folder = "gameplay lamp full combo"
+texts = ["フルコンボ！", "フルコンボ！つなぎきった！"]
+
+[[line]]
+folder = "gameplay lamp great flag"
+texts = ["グレートフラッグ！グレートはひとつだけ！", "グレートフラッグ！"]
+
+[[line]]
+folder = "gameplay lamp glorious full combo"
+texts = ["グロリアスフルコンボ！", "グロリアスフルコンボ！美しい！"]
+
+[[line]]
+folder = "gameplay lamp glorious flag"
+texts = ["グロリアスフラッグ！あとひとつ！", "グロリアスフラッグ！"]
+
+[[line]]
+folder = "gameplay lamp amazing full combo"
+texts = ["アメージングフルコンボ！", "アメージングフルコンボ！全ステップ見事！"]
+
 [[line]]
 folder = "gameplay cleared"
 texts = ["クリア！", "やったね！", "ステージクリア！", "お見事！", "クリアだ！"]
@@ -229,6 +256,45 @@ texts = ["この曲、初クリア！おめでとう！", "初クリア！お見
 [[line]]
 folder = "evaluation new record"
 texts = ["新記録！", "自己ベスト更新！", "これまでで最高だよ！"]
+
+# DDI's own grades as they land (step 2): the letters in kana, ダブルエス
+# for SS; near the next one after.
+
+[[line]]
+folder = "evaluation grade d"
+texts = ["ディー。最後まで踊りきったね。", "ディー。手強かったけど、完走だ！"]
+
+[[line]]
+folder = "evaluation grade c"
+texts = ["シー。だんだん良くなってる。", "シー。安定したプレイ。"]
+
+[[line]]
+folder = "evaluation grade b"
+texts = ["ビー。しっかりしたダンス！", "ビー。いい踊りだった！"]
+
+[[line]]
+folder = "evaluation grade a"
+texts = ["エー！いいね！", "エー！タイミングばっちり！"]
+
+[[line]]
+folder = "evaluation grade s"
+texts = ["エス！素晴らしい！", "エス！その調子！"]
+
+[[line]]
+folder = "evaluation grade ss"
+texts = ["ダブルエス！見事！", "ダブルエス！ほぼ完璧！"]
+
+[[line]]
+folder = "evaluation grade sss"
+texts = ["トリプルエス！信じられない！", "トリプルエス！完璧に近い！"]
+
+[[line]]
+folder = "evaluation grade absolute"
+texts = ["完璧！全ステップ、パーフェクト！", "一歩も狂いなし！言葉もない。ビープ音しか出ない！", "アブソリュートディト！全ステップ完璧！"]
+
+[[line]]
+folder = "evaluation near next"
+texts = ["次の評価まであと少し！", "次の評価まで、あとほんの少し。", "もういっかいで、次の評価に届くよ！"]
 
 [[line]]
 folder = "evaluation full combo w1"
@@ -357,3 +423,63 @@ texts = ["対戦終了。おつかれさま！", "今回は届かず。", "次�
 [[line]]
 folder = "battle match drawn"
 texts = ["対戦は引き分け！", "勝利を分け合った！"]
+
+# A stage's end (step 2): the last one standing during the play; on the
+# results the place in the stage, the standings' change, the place in the
+# match on its final stage. Places in kanji (一位), which it reads right.
+
+[[line]]
+folder = "battle last one standing"
+texts = ["最後のひとり！", "残ったのはきみだけ！", "ほかはみんなアウト！"]
+
+[[line]]
+folder = "battle stage first"
+texts = ["このステージ、一位！", "ステージトップ！", "このステージはきみが一番！"]
+
+[[line]]
+folder = "battle stage first shared"
+texts = ["このステージ、一位タイ！", "一位を分け合った！"]
+
+[[line]]
+folder = "battle stage second"
+texts = ["このステージ、二位！", "二位！おしい！"]
+
+[[line]]
+folder = "battle stage third"
+texts = ["このステージ、三位。", "三位！"]
+
+[[line]]
+folder = "battle stage placed"
+texts = ["ステージ終了。まだまだ！", "今回は表彰台ならず。"]
+
+[[line]]
+folder = "battle standings lead"
+texts = ["トップに立った！", "首位に浮上！"]
+
+[[line]]
+folder = "battle standings up"
+texts = ["順位アップ！", "順位が上がった！", "上がってきた！"]
+
+[[line]]
+folder = "battle standings down"
+texts = ["順位が少し下がった。", "順位ダウン。取り返そう！"]
+
+[[line]]
+folder = "battle match first"
+texts = ["対戦一位！", "対戦の勝者！", "この対戦はきみのもの！"]
+
+[[line]]
+folder = "battle match first shared"
+texts = ["対戦一位タイ！", "対戦の勝利を分け合った！"]
+
+[[line]]
+folder = "battle match second"
+texts = ["対戦二位！", "準優勝！いい対戦だった！"]
+
+[[line]]
+folder = "battle match third"
+texts = ["対戦三位！", "総合三位。よく戦った！"]
+
+[[line]]
+folder = "battle match placed"
+texts = ["対戦終了。よく戦った！", "対戦はここまで。おつかれさま！"]
