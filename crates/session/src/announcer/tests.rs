@@ -103,8 +103,8 @@ fn run(a: &mut Announcer<f64>, audio: &mut Fake, from: f64, to: f64, with: impl 
 }
 
 #[test]
-fn bags_give_every_sound_once_before_any_again() {
-    let mut bags = Bags::new(7);
+fn shuffles_give_every_sound_once_before_any_again() {
+    let mut bags = Shuffles::new(7);
     let line = Line::CommentGood;
     let mut seen = Vec::new();
     for _ in 0..3 {
@@ -126,6 +126,171 @@ fn bags_give_every_sound_once_before_any_again() {
     assert_eq!(few, [0, 1]);
     // Bags are an announcer's: another's line starts its own.
     assert_eq!(bags.take("other", line, 1, 4), [0]);
+}
+
+/// `n` takes of a line, as files.
+fn takes(n: usize) -> Vec<RelPathBuf> {
+    (0..n)
+        .map(|i| format!("gameplay ready/{i}.ogg").into())
+        .collect()
+}
+
+/// The run's next `count` takes of `n`'s, each heard in turn: their
+/// places, in the order heard.
+fn hear(bags: &mut Bags, n: usize, count: usize) -> Vec<usize> {
+    let files = takes(n);
+    (0..count)
+        .map(|_| {
+            let next = bags.upcoming("voice", Line::Ready, &files, 1)[0];
+            bags.heard("voice", Line::Ready, file_id(files[next].as_str()));
+            next
+        })
+        .collect()
+}
+
+/// Round S2d: two takes always take turns.
+#[test]
+fn two_takes_take_turns() {
+    for seed in 0..64 {
+        let mut bags = Bags::new(seed);
+        let said = hear(&mut bags, 2, 40);
+        assert!(said.windows(2).all(|w| w[0] != w[1]), "{seed}: {said:?}");
+        // A play decoding both says them in their order, and the next
+        // play's first is the other one.
+        let files = takes(2);
+        let both = bags.upcoming("voice", Line::Ready, &files, 4);
+        assert_eq!(both.len(), 2);
+        assert_ne!(both[0], *said.last().unwrap());
+        for &i in &both {
+            bags.heard("voice", Line::Ready, file_id(files[i].as_str()));
+        }
+        assert_eq!(bags.upcoming("voice", Line::Ready, &files, 1), [both[0]]);
+    }
+}
+
+/// Round S2d: three takes or more come in rounds, each holding every
+/// take once, and none comes twice in a row at a round's seam
+/// (`B A C | A C B | C` may be; `B A C | A B C | C` never).
+#[test]
+fn takes_come_in_rounds_never_twice_in_a_row() {
+    for n in 3..=7 {
+        for seed in 0..32 {
+            let mut bags = Bags::new(seed);
+            let said = hear(&mut bags, n, n * 12);
+            for round in said.chunks(n) {
+                let mut sorted = round.to_vec();
+                sorted.sort();
+                assert_eq!(sorted, (0..n).collect::<Vec<_>>(), "{n} {seed}: {said:?}");
+            }
+            assert!(
+                said.windows(2).all(|w| w[0] != w[1]),
+                "{n} {seed}: {said:?}"
+            );
+        }
+    }
+    // A round's first is drawn from all but the take heard last: over
+    // the seeds, each of the others is.
+    let mut firsts = BTreeSet::new();
+    for seed in 0..64 {
+        let mut bags = Bags::new(seed);
+        let said = hear(&mut bags, 3, 4);
+        assert_ne!(said[3], said[2]);
+        firsts.insert((said[2], said[3]));
+    }
+    assert!(firsts.len() >= 6, "{firsts:?}");
+}
+
+/// Round S2d: looking at the next takes (a voice decoding them) takes
+/// none; only a take heard moves the turn on, and a take of another
+/// file, or a line not drawn, moves nothing.
+#[test]
+fn takes_drawn_but_not_said_move_nothing() {
+    let files = takes(5);
+    let mut bags = Bags::new(3);
+    let first = bags.upcoming("voice", Line::Ready, &files, 4);
+    for _ in 0..10 {
+        assert_eq!(bags.upcoming("voice", Line::Ready, &files, 4), first);
+        assert_eq!(bags.upcoming("voice", Line::Ready, &files, 1), first[..1]);
+    }
+    bags.heard(
+        "voice",
+        Line::Ready,
+        file_id("gameplay ready/elsewhere.ogg"),
+    );
+    bags.heard("voice", Line::Cheer, file_id(files[first[0]].as_str()));
+    bags.heard("other", Line::Ready, file_id(files[first[0]].as_str()));
+    assert_eq!(bags.upcoming("voice", Line::Ready, &files, 4), first);
+    // Heard: the rest come next.
+    bags.heard("voice", Line::Ready, file_id(files[first[0]].as_str()));
+    assert_eq!(bags.upcoming("voice", Line::Ready, &files, 3), first[1..]);
+    // A take heard out of turn leaves its round; the others keep theirs.
+    bags.heard("voice", Line::Ready, file_id(files[first[2]].as_str()));
+    let next = bags.upcoming("voice", Line::Ready, &files, 2);
+    assert_eq!(next, [first[1], first[3]]);
+}
+
+/// Round S2d: the same seed, the same takes; the run's turns are
+/// shuffled apart for each announcer and line.
+#[test]
+fn the_same_seed_draws_the_same_takes() {
+    let a = hear(&mut Bags::new(11), 6, 30);
+    let b = hear(&mut Bags::new(11), 6, 30);
+    assert_eq!(a, b);
+    let others: BTreeSet<Vec<usize>> = (0..8).map(|s| hear(&mut Bags::new(s), 6, 30)).collect();
+    assert!(others.len() > 1);
+}
+
+/// Round S2d: a voice tells its run each take as its line starts (song
+/// select's here); a line asked for that does not start (no sound yet)
+/// tells nothing; the next voice drawn starts with the next take.
+#[test]
+fn a_voice_moves_the_run_on_with_what_it_says() {
+    let mut kept = Kept {
+        name: "Voice".into(),
+        ..Kept::default()
+    };
+    let intro: Vec<RelPathBuf> = (0..3)
+        .map(|i| format!("select music intro/{i}.mp3").into())
+        .collect();
+    kept.lines
+        .insert("select music intro".into(), intro.clone());
+    let key = kept.bag_key();
+    let bags = Rc::new(RefCell::new(Bags::new(5)));
+    let mut said = Vec::new();
+    for _ in 0..4 {
+        let decoded = menu(&kept, &mut *bags.borrow_mut());
+        let voice: SharedVoice<String> = SharedVoice::default();
+        {
+            let mut v = voice.borrow_mut();
+            for (line, files) in &decoded {
+                for f in files {
+                    v.add_from(*line, f.as_str(), f.to_string(), 0.0);
+                }
+            }
+            let (run, key) = (bags.clone(), key.clone());
+            v.on_heard(move |line, file| run.borrow_mut().heard(&key, line, file));
+        }
+        let mut menu_voice = MenuVoice::new("voice".into(), voice);
+        // Asked for a line it has no sound for: nothing said.
+        let none = menu_voice.ask(
+            Line::SelectMusic(ddi_library::announcer::Comment::General),
+            0.0,
+            |_| 1.0,
+        );
+        assert!(none.say.is_none());
+        said.push(
+            menu_voice
+                .ask(Line::SelectMusicIntro, 10.0, |_| 1.0)
+                .say
+                .unwrap()
+                .1,
+        );
+    }
+    // Each entering's intro another, every one of three before any
+    // again.
+    assert!(said.windows(2).all(|w| w[0] != w[1]), "{said:?}");
+    let first: BTreeSet<&String> = said[..3].iter().collect();
+    assert_eq!(first.len(), 3, "{said:?}");
 }
 
 #[test]
@@ -1090,7 +1255,7 @@ fn each_language_has_shuffles_of_its_own() {
         (en.bag_key().as_str(), ja.bag_key().as_str()),
         ("two#en", "two#ja")
     );
-    let keys: BTreeSet<&str> = bags.bags.keys().map(|(k, _)| k.as_str()).collect();
+    let keys: BTreeSet<&str> = bags.turns.keys().map(|(k, _)| k.as_str()).collect();
     assert_eq!(keys, BTreeSet::from(["two#en", "two#ja"]));
 }
 

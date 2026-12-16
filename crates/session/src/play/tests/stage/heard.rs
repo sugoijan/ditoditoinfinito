@@ -65,7 +65,7 @@ fn keep_log(name: &str, s: &PlaySession<FakeAudio, FakeInputs>) {
         .filter(|n| n.judgeable)
         .map(|n| n.seconds)
         .reduce(f64::min);
-    LOGS.with_borrow_mut(|l| l.push((name.to_string(), s.announcer.log(), first)));
+    LOGS.with_borrow_mut(|l| l.push((name.to_string(), s.announcer_log(), first)));
 }
 
 /// Every line a play of one's own and its results say, and a few combo

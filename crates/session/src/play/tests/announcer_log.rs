@@ -558,9 +558,9 @@ fn the_log_is_in_the_record_alone() {
 
 /// The announcer log of version 1 kept (round S2d, before version 2): a
 /// full combo's entry as the export writes it (one line of JSON), made by
-/// the code of the day its log's form was version 1
-/// ([`write_version_1_fixture`], at the commit that added it), never
-/// written again.
+/// the code of the day its log's form was version 1 (a test written for
+/// it at the commit that added it, gone with version 1), never written
+/// again.
 const V1_ENTRY: &str = include_str!("fixtures/announcer-log-v1.jsonl");
 /// What that play asked the platform to say (`<sound> <song second>`,
 /// then `cut <song second> <fade>` where it was cut), and the results'
@@ -708,36 +708,177 @@ fn v1_drawn(stored: &[(Line, TakeId)], seed: u64) -> Vec<String> {
     out
 }
 
-/// Writes the version 1 fixture ([`V1_ENTRY`], [`V1_SAID`]) from a full
-/// combo played now: run once, at the commit that added it, while the
-/// log's form was version 1 (`cargo test -p ddi-session --lib
-/// write_version_1_fixture -- --ignored`).
+/// The results' lines' takes' lengths begin here (the play's other
+/// lines' are shorter).
+const RESULTS_LENGTH: f64 = 5.0;
+
+/// An announcer whose results' lines have three takes each, and a play's
+/// voice of it, its seed `7`: every other line one take ([`voice`]'s),
+/// each results' line's three of lengths of their own, the first it says
+/// one its seed's shuffles would not draw (so its log must keep the
+/// take, not the seed). Every take by path, its take and length.
+fn results_voice() -> (
+    SharedVoice<f64>,
+    ddi_library::announcer::Kept,
+    Vec<(Line, TakeId, f64)>,
+) {
+    use ddi_library::announcer::Spoken;
+    let mut kept = ddi_library::announcer::Kept {
+        name: "Voice".into(),
+        choice: "en".into(),
+        ..Default::default()
+    };
+    let lines: Vec<Line> = Line::all()
+        .into_iter()
+        .filter(|l| crate::announcer::speaks(*l))
+        .chain([Line::Combo(20), Line::Combo(64), Line::Combo(150)])
+        .collect();
+    let mut table = Vec::new();
+    for (i, &line) in lines.iter().enumerate() {
+        let n = if line.spoken() == Spoken::Results {
+            3
+        } else {
+            1
+        };
+        for k in 0..n {
+            let path = format!("{}/take {k}.ogg", line.folder());
+            let take = TakeId::of(&path, path.as_bytes());
+            let length = if n > 1 {
+                RESULTS_LENGTH + 0.01 * i as f64 + 0.001 * k as f64
+            } else {
+                0.6 + 0.0125 * i as f64
+            };
+            kept.lines
+                .entry(line.folder())
+                .or_default()
+                .push(ddi_library::path::RelPathBuf::from(path.as_str()));
+            table.push((line, take, length));
+        }
+    }
+    let drawn = crate::announcer::For::Play {
+        notes: 1000,
+        ddi: true,
+    }
+    .wanted(&kept, &mut crate::announcer::Shuffles::new(7));
+    let mut v = crate::announcer::Voice::default();
+    for &line in &lines {
+        let mut takes: Vec<&(Line, TakeId, f64)> =
+            table.iter().filter(|(l, _, _)| *l == line).collect();
+        if let Some((_, files)) = drawn.iter().find(|(l, _)| *l == line)
+            && takes.len() > 1
+        {
+            // The first said: one the seed does not draw first.
+            let at = takes
+                .iter()
+                .position(|(_, t, _)| t.path != files[0].as_str())
+                .unwrap();
+            let first = takes.remove(at);
+            takes.insert(0, first);
+        }
+        v.expect([line]);
+        for (l, take, length) in takes {
+            v.add_take(*l, take.clone(), *length, 0.0);
+        }
+    }
+    v.set_made(Made::Play {
+        id: KEY.into(),
+        choice: "en".into(),
+        seed: 7,
+    });
+    (Rc::new(RefCell::new(v)), kept, table)
+}
+
+/// The results' lines' takes said, by their lengths, in order.
+fn results_said(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<f64> {
+    heard(s.audio(), &s.timing)
+        .into_iter()
+        .map(|h| h.0)
+        .filter(|&b| b >= RESULTS_LENGTH)
+        .collect()
+}
+
+/// Version 2 (round S2d): a play's log keeps the takes its voice drew for
+/// the results' lines its results may say (the play is kept before they
+/// are said), and its replay says those: the results' lines as the play
+/// said them, take for take, where its seed would have drawn others.
 #[test]
-#[ignore]
-fn write_version_1_fixture() {
-    use std::fmt::Write;
-    let p = play(3, &voiced(), true, &[], |_| {});
-    let log = log_of(&p);
-    assert_eq!(log.version, 1);
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/play/tests/fixtures");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("announcer-log-v1.jsonl"),
-        format!("{}\n", p.entry.to_json()),
+fn a_replay_says_the_results_lines_the_play_drew() {
+    let settings = voiced();
+    let song = bundled("beatucada");
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut config = SessionConfig::from_settings(&settings, true, None);
+    config.seed = 7;
+    config.prior = Some(crate::announcer::Prior::default());
+    let mut s = PlaySession::start(
+        &song,
+        3,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        110.0,
+        FakeInputs::new(&clock),
     )
     .unwrap();
-    let mut out = String::from("# heard: <sound> <song second> [cut <song second> <fade>]\n");
-    for (b, at, cut) in &p.heard {
-        let _ = write!(out, "{b} {at}");
-        if let Some((c, fade)) = cut {
-            let _ = write!(out, " cut {c} {fade}");
+    let (voice, kept, table) = results_voice();
+    s.set_voice(voice);
+    let event = run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+    let SessionEvent::Finished { results, facts, .. } = event else {
+        panic!("not finished");
+    };
+    let log = facts.announcer.clone().expect("a log");
+    assert_eq!(log.version, 2);
+    // Only the results' lines it may say.
+    let rules = s.player.ruleset();
+    let may = crate::announcer::results_may_say(
+        Some(crate::announcer::Prior::default()),
+        &crate::announcer::Ending::of(&results),
+        &rules.grades,
+        false,
+    );
+    assert!(!log.results.is_empty());
+    for t in &log.results {
+        assert!(may.contains(&Line::parse(&t.line).unwrap()), "{}", t.line);
+    }
+    let in_play = results_said(&s);
+    assert!(!in_play.is_empty(), "the results said a line");
+    let record = record_of(&song, 3, &settings, &results, &facts);
+    let (entry, _) = new_entry(play_id(record.time, 1), &record, &facts.log, &results).unwrap();
+    let p = Played {
+        song,
+        heard: heard(s.audio(), &s.timing),
+        said: Vec::new(),
+        record,
+        entry,
+    };
+    // Its replay's stored voice, as a shell makes it from the log.
+    let log = log_of(&p);
+    let stored = crate::announcer::kept::stored_takes(&log);
+    let of = crate::announcer::For::Play {
+        notes: 1000,
+        ddi: true,
+    };
+    let stored_voice = |wanted: Vec<(Line, Vec<ddi_library::path::RelPathBuf>)>| {
+        let mut v = crate::announcer::Voice::default();
+        for (line, files) in wanted {
+            v.expect([line]);
+            for f in files {
+                let (_, take, length) =
+                    table.iter().find(|(_, t, _)| t.path == f.as_str()).unwrap();
+                v.add_take(line, take.clone(), *length, 0.0);
+            }
         }
-        out.push('\n');
-    }
-    out.push_str("# drawn: the results' lines out of the fixture's pack, from the log's seed\n");
-    for l in v1_drawn(&crate::announcer::kept::stored_takes(&log), log.seed) {
-        out.push_str(&l);
-        out.push('\n');
-    }
-    std::fs::write(dir.join("announcer-log-v1.txt"), out).unwrap();
+        v.set_made(Made::Stored);
+        Rc::new(RefCell::new(v))
+    };
+    let wanted = crate::announcer::kept::stored_wanted(&stored, &kept, of, log.seed);
+    let (_, _, again) = replay(&p, |_| {}, Some(stored_voice(wanted)), &voiced(), 0.04);
+    assert_eq!(again.announcer_told(), "stored");
+    assert_eq!(results_said(&again), in_play);
+    // Without the results' takes (as a version 1 log), the seed's: others.
+    let mut v1 = log.clone();
+    v1.results.clear();
+    let stored = crate::announcer::kept::stored_takes(&v1);
+    let wanted = crate::announcer::kept::stored_wanted(&stored, &kept, of, log.seed);
+    let (_, _, seeded) = replay(&p, |_| {}, Some(stored_voice(wanted)), &voiced(), 0.04);
+    assert_ne!(results_said(&seeded), in_play);
 }

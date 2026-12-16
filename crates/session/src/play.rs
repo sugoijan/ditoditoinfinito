@@ -2573,6 +2573,17 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         (self.song_id.as_deref(), self.chart_index)
     }
 
+    /// The play's announcer log as the history keeps it: with the takes
+    /// drawn for the results' lines its results may say
+    /// ([`Announcer::log_ending`]).
+    pub(crate) fn announcer_log(&self) -> Option<crate::announcer::AnnouncerLog> {
+        let results = self.player.results();
+        let rules = self.player.ruleset();
+        let combo_w4 = rules.combo.continue_min == ddi_engine::rules::Judgement::W4;
+        self.announcer
+            .log_ending(&Ending::of(&results), &rules.grades, combo_w4)
+    }
+
     /// What the history keeps of the play.
     fn facts(&self) -> PlayFacts {
         PlayFacts {
@@ -2584,7 +2595,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             latency_min: self.latency.map_or(0.0, |l| l.1),
             latency_max: self.latency.map_or(0.0, |l| l.2),
             sample_rate: self.audio.sample_rate(),
-            announcer: self.announcer.log(),
+            announcer: self.announcer_log(),
         }
     }
 

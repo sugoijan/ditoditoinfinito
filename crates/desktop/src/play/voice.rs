@@ -1,7 +1,7 @@
 //! The announcer's voice for a play on desktop (plan `announcers`,
 //! step 4): the chosen announcer found in the song folders
 //! (`crate::library::announcers`), the sounds a play of the chart
-//! decodes (`ddi_session::announcer::wanted`, the bags kept for the run)
+//! decodes (`ddi_session::announcer::wanted`, the turns kept for the run)
 //! read and decoded on a thread, and handed to the play as they come
 //! ([`VoiceLoad::poll`]). Start never waits for them. Song select's lines
 //! load the same way (`For::Menu`, step 5).
@@ -17,7 +17,8 @@ use ddi_session::announcer::{Bags, For, Made, SharedVoice, TakeId};
 use crate::audio::Sound;
 use crate::library::announcers::DiskAnnouncer;
 
-/// The lines' shuffles, for the run of the game.
+/// The lines' turns, for the run of the game (each take heard moves
+/// them on, [`ddi_session::announcer::Voice::on_heard`]).
 static BAGS: LazyLock<Mutex<Bags>> = LazyLock::new(|| {
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -26,13 +27,13 @@ static BAGS: LazyLock<Mutex<Bags>> = LazyLock::new(|| {
 });
 
 thread_local! {
-    /// TESTING ONLY: this thread's own shuffles ([`seed_for_tests`]).
+    /// TESTING ONLY: this thread's own turns ([`seed_for_tests`]).
     static TEST_BAGS: std::cell::RefCell<Option<Arc<Mutex<Bags>>>> =
         const { std::cell::RefCell::new(None) };
 }
 
 /// TESTING ONLY: the voices this thread loads from now on take their
-/// sounds from shuffles of their own, begun anew from `seed`, rather
+/// sounds from turns of their own, begun anew from `seed`, rather
 /// than from the run's (seeded by the time, and shared by every thread):
 /// so which take of each line a test's play says, and how long it
 /// speaks, is the same in every run and whatever other tests load.
@@ -44,6 +45,9 @@ pub fn seed_for_tests(seed: u64) {
 enum Arrived {
     /// How the voice was made ([`Takes`]).
     Made(Made),
+    /// The run's turns' key for its takes (`Kept::bag_key`): each take
+    /// heard moves them on.
+    Turns(String),
     /// The lines being decoded.
     Expect(Vec<Line>),
     /// A sound of a line, from its file (its path in the announcer), and
@@ -119,6 +123,8 @@ pub struct VoiceLoad {
     again: bool,
     /// The sounds taken in.
     sounds: usize,
+    /// The thread's own turns, a test's ([`seed_for_tests`]).
+    test_bags: Option<Arc<Mutex<Bags>>>,
 }
 
 /// Tests: the decode thread waits this long before it begins, as a
@@ -151,6 +157,7 @@ impl VoiceLoad {
     ) -> VoiceLoad {
         let (tx, rx) = mpsc::channel();
         let test_bags = TEST_BAGS.with_borrow(Clone::clone);
+        let own_bags = test_bags.clone();
         // The player's choices for each announcer (its language), read
         // here: the game's language is this thread's.
         let params = ddi_ui::state::settings::Settings::cached()
@@ -240,6 +247,7 @@ impl VoiceLoad {
                 if let Some(made) = made {
                     let _ = tx.send(Arrived::Made(made));
                 }
+                let _ = tx.send(Arrived::Turns(kept.bag_key()));
                 let _ = tx.send(Arrived::Expect(wanted.iter().map(|(l, _)| *l).collect()));
                 for (line, files) in wanted {
                     for file in files {
@@ -280,6 +288,7 @@ impl VoiceLoad {
             done: false,
             again: false,
             sounds: 0,
+            test_bags: own_bags,
         }
     }
 
@@ -288,6 +297,15 @@ impl VoiceLoad {
         loop {
             match self.rx.try_recv() {
                 Ok(Arrived::Made(made)) => self.voice.borrow_mut().set_made(made),
+                Ok(Arrived::Turns(key)) => {
+                    let own = self.test_bags.clone();
+                    self.voice.borrow_mut().on_heard(move |line, file| {
+                        let bags: &Mutex<Bags> = own.as_deref().unwrap_or(&BAGS);
+                        if let Ok(mut b) = bags.lock() {
+                            b.heard(&key, line, file);
+                        }
+                    });
+                }
                 Ok(Arrived::Expect(lines)) => self.voice.borrow_mut().expect(lines),
                 Ok(Arrived::Sound(line, file, sound, tail, take)) => {
                     self.sounds += 1;

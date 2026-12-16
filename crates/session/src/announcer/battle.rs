@@ -38,7 +38,7 @@
 use ddi_library::announcer::{Battle as Event, Kept, Line, Spoken};
 use ddi_library::path::RelPathBuf;
 
-use super::{Bags, speaks, take};
+use super::{Draw, speaks, take};
 use crate::battle::AttackMoment;
 
 /// What a stage shows of its battle's moments where their lines were not
@@ -195,7 +195,7 @@ pub fn routine(line: Line) -> bool {
 /// The sounds a stage's play decodes ([`super::wanted`]'s for a stage):
 /// those of the lines it speaks ([`stage_speaks`]), up to
 /// [`super::variants`] of each, its opening's first.
-pub fn wanted(kept: &Kept, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
+pub fn wanted(kept: &Kept, bags: &mut dyn Draw) -> Vec<(Line, Vec<RelPathBuf>)> {
     let mut lines = take(kept, bags, |line| {
         stage_speaks(line) && (speaks(line) || line.spoken() == Spoken::Battle)
     });
@@ -394,7 +394,7 @@ mod tests {
         ] {
             kept.lines.insert(folder.into(), vec!["a.ogg".into()]);
         }
-        let mut bags = Bags::new(1);
+        let mut bags = crate::announcer::Bags::new(1);
         let lines: Vec<Line> = wanted(&kept, &mut bags)
             .into_iter()
             .map(|(l, _)| l)

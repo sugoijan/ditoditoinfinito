@@ -21,9 +21,11 @@
 //!
 //! The comeback's rule over the life gauge ([`comebacks`], O12) is here
 //! too, as a pure function for whoever raises the moment; so is when a
-//! play's remarks may begin ([`opens`], round S2d).
+//! play's remarks may begin ([`opens`], round S2d). So is the announcer
+//! log's form ([`log`]), what a kept play's director saw and said.
 
 mod comeback;
+pub mod log;
 mod plays;
 mod rules;
 mod run;

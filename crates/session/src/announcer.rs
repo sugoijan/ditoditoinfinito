@@ -3,7 +3,7 @@
 //! and `ScreenEvaluation` have it (research note `announcers`,
 //! sections 2.2 and 2.3), over what the play already knows each frame.
 //! The shells decode the sounds ([`wanted`]: the lines the play can
-//! speak, a few of each from the line's shuffle, [`Bags`]) into a
+//! speak, a few of each, the next of the run's turn, [`Bags`]) into a
 //! [`Voice`] and hand it to the session; the [`Announcer`] plays them on
 //! the voice's bus ([`AudioBackend::play_voice`]), the director deciding
 //! what is said and when (`ddi_voice_director`, plan `announcer-revamp`,
@@ -70,32 +70,213 @@ pub fn variants(line: Line) -> usize {
     }
 }
 
-/// The shuffle each line's sounds are taken in, for the whole run of the
-/// game (StepMania 5.1's `g_DirSoundOrder`): none comes again until each
-/// has, so a line of a hundred sounds is heard whole over the plays.
+/// How each line's takes come round (round S2d, plan `announcer-revamp`,
+/// section 2.16): what a voice decodes draws `count` of a line's files,
+/// by place, those to say first first.
+pub trait Draw {
+    /// The next `count` (at most `files.len()`) of announcer `key`'s
+    /// `line`'s `files`, each once.
+    fn draw(&mut self, key: &str, line: Line, files: &[RelPathBuf], count: usize) -> Vec<usize>;
+}
+
+/// The run's turn of each line's takes (round S2d, plan
+/// `announcer-revamp`, section 2.16), per announcer and choice
+/// ([`Kept::bag_key`]) and line, for the whole run of the game: rounds,
+/// each holding every take once in a shuffled order, a new round's first
+/// drawn from all but the take last heard and the rest shuffled after
+/// it, so that no take comes twice in a row and none again before all
+/// have (two takes take turns). The play, the results, a stage and song
+/// select draw from it alike.
+///
+/// It moves on only with what was said: a voice's decode looks at the
+/// next takes without taking them ([`Bags::upcoming`]), and a line
+/// started takes its take ([`Bags::heard`], through [`Voice::on_heard`];
+/// a line cut counts, one dropped does not).
 #[derive(Clone, Debug)]
 pub struct Bags {
-    bags: HashMap<(String, Line), Vec<usize>>,
+    turns: HashMap<(String, Line), Turn>,
+    /// The turns' seed (each line's own drawn from it, its key's and
+    /// line's).
+    base: u64,
+    /// The plays' seeds ([`Bags::play_seed`]).
     seed: u64,
+}
+
+/// One line's turn ([`Bags`]).
+#[derive(Clone, Debug)]
+struct Turn {
+    /// The line's files ([`file_id`]), as the round was drawn from: the
+    /// takes are their places.
+    files: Vec<u64>,
+    /// The rest of the round, in the order to say them.
+    round: VecDeque<usize>,
+    /// The take last heard.
+    last: Option<usize>,
+    /// Its shuffles' state ([`SplitMix64`]).
+    rng: u64,
+}
+
+impl Turn {
+    fn new(rng: u64, files: Vec<u64>) -> Turn {
+        Turn {
+            files,
+            round: VecDeque::new(),
+            last: None,
+            rng,
+        }
+    }
+
+    /// A new round: its first drawn from all but the take last heard
+    /// (where there are two or more), the rest shuffled after it.
+    fn plan(&mut self) {
+        let n = self.files.len();
+        let mut rng = SplitMix64(self.rng);
+        let mut all: Vec<usize> = (0..n).collect();
+        let first: Vec<usize> = all
+            .iter()
+            .copied()
+            .filter(|&i| n < 2 || Some(i) != self.last)
+            .collect();
+        if let Some(&f) = first.get((rng.next_u64() % first.len().max(1) as u64) as usize) {
+            all.retain(|&i| i != f);
+            rng.shuffle(&mut all);
+            all.insert(0, f);
+        }
+        self.rng = rng.0;
+        self.round = all.into();
+    }
+
+    /// The next take, as though heard.
+    fn next(&mut self) -> Option<usize> {
+        if self.round.is_empty() {
+            self.plan();
+        }
+        let i = self.round.pop_front()?;
+        self.last = Some(i);
+        Some(i)
+    }
+
+    /// The next `count` takes, each once, taking none.
+    fn upcoming(&self, count: usize) -> Vec<usize> {
+        let want = count.min(self.files.len());
+        let mut ahead = self.clone();
+        let mut out = Vec::with_capacity(want);
+        while out.len() < want {
+            match ahead.next() {
+                Some(i) if !out.contains(&i) => out.push(i),
+                Some(_) => {}
+                None => break,
+            }
+        }
+        out
+    }
+
+    /// Take `file` heard: out of its round (a new one drawn first where
+    /// the last was over), and the take last heard.
+    fn heard(&mut self, file: u64) {
+        let Some(i) = self.files.iter().position(|&f| f == file) else {
+            return;
+        };
+        if self.round.is_empty() {
+            self.plan();
+        }
+        if let Some(at) = self.round.iter().position(|&j| j == i) {
+            self.round.remove(at);
+        }
+        self.last = Some(i);
+    }
 }
 
 impl Bags {
     pub fn new(seed: u64) -> Bags {
         Bags {
-            bags: HashMap::new(),
+            turns: HashMap::new(),
+            base: seed,
             seed,
         }
     }
 
-    /// A play's own seed for its takes, drawn from these (plan
-    /// `announcer-revamp`, section 2.22: the play's bags are made from it,
-    /// [`kept::draw`], so its draws do not depend on what was said before
-    /// it in the run, and its log keeps it).
+    /// A play's own seed, drawn from these (plan `announcer-revamp`,
+    /// section 2.22: its log keeps it, so that a replay with another
+    /// announcer draws that one's takes from it, [`kept::draw`]).
     pub fn play_seed(&mut self) -> u64 {
         let mut rng = SplitMix64(self.seed);
         let seed = rng.next_u64();
         self.seed = rng.0;
         seed
+    }
+
+    /// Announcer `key`'s `line`'s turn, over `files`: begun anew where
+    /// they changed (the take last heard kept where it is still there).
+    fn turn(&mut self, key: &str, line: Line, files: &[RelPathBuf]) -> &mut Turn {
+        let ids: Vec<u64> = files.iter().map(|f| file_id(f.as_str())).collect();
+        let base = self.base;
+        let turn = self
+            .turns
+            .entry((key.to_string(), line))
+            .or_insert_with(|| {
+                let own =
+                    ddi_library::pack::fnv1a64(format!("{key}\n{}", line.folder()).as_bytes());
+                Turn::new(base ^ own, Vec::new())
+            });
+        if turn.files != ids {
+            let last = turn.last.and_then(|i| {
+                let id = turn.files.get(i)?;
+                ids.iter().position(|f| f == id)
+            });
+            *turn = Turn {
+                last,
+                ..Turn::new(turn.rng, ids)
+            };
+        }
+        turn
+    }
+
+    /// The next `count` (at most `files.len()`) of announcer `key`'s
+    /// `line`'s `files`, by place, each once: looked at, none taken.
+    pub fn upcoming(
+        &mut self,
+        key: &str,
+        line: Line,
+        files: &[RelPathBuf],
+        count: usize,
+    ) -> Vec<usize> {
+        self.turn(key, line, files).upcoming(count)
+    }
+
+    /// Announcer `key`'s `line`'s take from file `file` ([`file_id`])
+    /// was heard (a line started): its turn moves on.
+    pub fn heard(&mut self, key: &str, line: Line, file: u64) {
+        if let Some(turn) = self.turns.get_mut(&(key.to_string(), line)) {
+            turn.heard(file);
+        }
+    }
+}
+
+impl Draw for Bags {
+    fn draw(&mut self, key: &str, line: Line, files: &[RelPathBuf], count: usize) -> Vec<usize> {
+        self.upcoming(key, line, files, count)
+    }
+}
+
+/// The shuffles a kept play's seed draws takes from: version 1 logs'
+/// results' lines (the play is kept before they are said, and that log
+/// does not name them) and a replay told with another announcer
+/// ([`kept::draw`]). StepMania 5.1's `g_DirSoundOrder`, as every voice
+/// drew before round S2d: each line's sounds taken from a bag, shuffled
+/// anew once empty, none again until each has.
+#[derive(Clone, Debug)]
+pub struct Shuffles {
+    bags: HashMap<(String, Line), Vec<usize>>,
+    seed: u64,
+}
+
+impl Shuffles {
+    pub fn new(seed: u64) -> Shuffles {
+        Shuffles {
+            bags: HashMap::new(),
+            seed,
+        }
     }
 
     /// The next `count` (at most `n`) of the `n` sounds of announcer
@@ -126,12 +307,23 @@ impl Bags {
     }
 }
 
+impl Draw for Shuffles {
+    fn draw(&mut self, key: &str, line: Line, files: &[RelPathBuf], count: usize) -> Vec<usize> {
+        self.take(key, line, files.len(), count)
+    }
+}
+
 /// The sounds a play of a chart of `notes` notes decodes: those of the
 /// lines it can speak ([`speaks`]; no combo it cannot reach; DDI's own
 /// lines, its lamps, letters and near the next one, only under DDI,
 /// `ddi`), up to [`variants`] of each, the next of each line's bag, its
 /// opening's first.
-pub fn wanted(kept: &Kept, notes: u32, ddi: bool, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
+pub fn wanted(
+    kept: &Kept,
+    notes: u32,
+    ddi: bool,
+    bags: &mut dyn Draw,
+) -> Vec<(Line, Vec<RelPathBuf>)> {
     take(kept, bags, |line| {
         speaks(line)
             && match line {
@@ -155,7 +347,7 @@ pub fn plays_ddi(settings: &ddi_ui::state::settings::Settings, chart: &ddi_chart
 /// ([`Voice::next`]), so entering it again says another of the intro's
 /// sounds (round D, 2026-11-14: with one sound a line, as before, every
 /// entering said the same sound, heard as the line said twice).
-pub fn menu(kept: &Kept, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
+pub fn menu(kept: &Kept, bags: &mut dyn Draw) -> Vec<(Line, Vec<RelPathBuf>)> {
     take_each(kept, bags, |line| line.spoken() == Spoken::Menu, |_| MENU_VARIANTS)
 }
 
@@ -172,7 +364,7 @@ pub enum For {
 impl For {
     /// Its sounds of announcer `kept`, the next of each line's bag in
     /// `bags`.
-    pub fn wanted(self, kept: &Kept, bags: &mut Bags) -> Vec<(Line, Vec<RelPathBuf>)> {
+    pub fn wanted(self, kept: &Kept, bags: &mut dyn Draw) -> Vec<(Line, Vec<RelPathBuf>)> {
         match self {
             For::Play { notes, ddi } => wanted(kept, notes, ddi, bags),
             For::Stage => battle::wanted(kept, bags),
@@ -192,7 +384,7 @@ pub const MENU_VARIANTS: usize = 8;
 /// select's intro.
 fn take(
     kept: &Kept,
-    bags: &mut Bags,
+    bags: &mut dyn Draw,
     which: impl Fn(Line) -> bool,
 ) -> Vec<(Line, Vec<RelPathBuf>)> {
     take_each(kept, bags, which, variants)
@@ -201,7 +393,7 @@ fn take(
 /// [`take`], `count(line)` of each line's sounds.
 fn take_each(
     kept: &Kept,
-    bags: &mut Bags,
+    bags: &mut dyn Draw,
     which: impl Fn(Line) -> bool,
     count: impl Fn(Line) -> usize,
 ) -> Vec<(Line, Vec<RelPathBuf>)> {
@@ -216,7 +408,7 @@ fn take_each(
             if !which(line) || files.is_empty() {
                 return None;
             }
-            let picks = bags.take(&key, line, files.len(), count(line));
+            let picks = bags.draw(&key, line, files, count(line));
             Some((line, picks.into_iter().map(|i| files[i].clone()).collect()))
         })
         .collect();
@@ -327,9 +519,9 @@ enum ReplayMode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Made {
     /// A play's: announcer `id` resolved with `choice`
-    /// (`ddi_library::announcer::Kept::choice`), its takes drawn from bags
-    /// made from the play's own `seed` ([`For::Play`]); the play's log
-    /// names them.
+    /// (`ddi_library::announcer::Kept::choice`), its takes drawn from the
+    /// run's turns ([`Bags`]); the play's log names them, and keeps its
+    /// own `seed` for a replay with another announcer ([`Made::Seeded`]).
     Play {
         id: String,
         choice: String,
@@ -338,7 +530,8 @@ pub enum Made {
     /// A replay's: the kept play's own takes, each found as it was: its
     /// lines said again as it said them.
     Stored,
-    /// A replay's: takes drawn from bags made from the kept play's seed,
+    /// A replay's: takes drawn from shuffles of the kept play's seed
+    /// ([`Shuffles`]),
     /// its moments told by the director of the day (another announcer, or
     /// a take gone or changed).
     Seeded,
@@ -360,6 +553,18 @@ pub struct Voice<B> {
     cursor: BTreeMap<Line, usize>,
     /// What the shell made it of (`None`: not said, or not yet).
     made: Option<Made>,
+    /// Told each take as its line starts ([`Voice::on_heard`]).
+    heard: Option<Heard>,
+}
+
+/// What a voice tells of each take as its line starts: the line and the
+/// take's file ([`file_id`]).
+struct Heard(Rc<dyn Fn(Line, u64)>);
+
+impl std::fmt::Debug for Heard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Heard")
+    }
 }
 
 impl<B> Default for Voice<B> {
@@ -370,6 +575,7 @@ impl<B> Default for Voice<B> {
             expected: BTreeSet::new(),
             cursor: BTreeMap::new(),
             made: None,
+            heard: None,
         }
     }
 }
@@ -388,6 +594,41 @@ impl<B> Voice<B> {
     /// What the shell made it of, if it said.
     pub fn made(&self) -> Option<&Made> {
         self.made.as_ref()
+    }
+
+    /// `heard` told the line and the take's file ([`file_id`]) of each
+    /// take as its line starts (a line cut counts; one dropped does not):
+    /// the shell's run of takes ([`Bags::heard`]) moves on with it.
+    pub fn on_heard(&mut self, heard: impl Fn(Line, u64) + 'static) {
+        self.heard = Some(Heard(Rc::new(heard)));
+    }
+
+    /// `line`'s take in `slot` started: told ([`Voice::on_heard`]).
+    fn started(&self, line: Line, slot: usize) {
+        if let (Some(h), Some(file)) = (
+            &self.heard,
+            self.lines
+                .get(&line)
+                .and_then(|s| s.get(slot))
+                .and_then(|d| d.file),
+        ) {
+            (h.0)(line, file);
+        }
+    }
+
+    /// The takes decoded of each line the results say, in the order
+    /// spoken (a kept play's log keeps them, [`log::LogTake`]: the play
+    /// is kept before they are said).
+    pub fn results_takes(&self) -> Vec<(Line, TakeId)> {
+        self.lines
+            .iter()
+            .filter(|(line, _)| line.spoken() == Spoken::Results)
+            .flat_map(|(line, sounds)| {
+                sounds
+                    .iter()
+                    .filter_map(move |d| Some((*line, d.take.clone()?)))
+            })
+            .collect()
     }
 
     /// A sound of `line`, decoded (its tail unmeasured: none).
@@ -768,6 +1009,7 @@ impl<B: Clone> MenuVoice<B> {
                     if let Some(d) = v.lines.get(&line).and_then(|s| s.get(slot)) {
                         out.say = Some((line, d.buffer.clone()));
                         self.playing = Some((sound, None));
+                        v.started(line, slot);
                     }
                 }
             }
@@ -1245,9 +1487,29 @@ impl<B> Announcer<B> {
     /// The play's announcer log so far: what its announcer saw and said,
     /// where it was kept ([`Announcer::logged`]) and its voice was made as
     /// a play's ([`Made::Play`]).
+    /// It keeps the takes drawn for every results' line decoded.
     pub fn log(&self) -> Option<AnnouncerLog> {
         let voice = self.voice.as_ref()?.borrow();
-        self.recorder.as_ref()?.log(voice.made())
+        self.recorder
+            .as_ref()?
+            .log(voice.made(), voice.results_takes())
+    }
+
+    /// [`Announcer::log`] of a play ending as `r` (its `grades`, the
+    /// ruleset's full combo on W4 `combo_w4`), keeping the takes drawn
+    /// for the results' lines it may say alone ([`results_may_say`]),
+    /// as the play is kept.
+    pub fn log_ending(
+        &self,
+        r: &Ending,
+        grades: &GradeTable,
+        combo_w4: bool,
+    ) -> Option<AnnouncerLog> {
+        let voice = self.voice.as_ref()?.borrow();
+        let may = results_may_say(self.prior, r, grades, combo_w4);
+        let mut takes = voice.results_takes();
+        takes.retain(|(line, _)| may.contains(line));
+        self.recorder.as_ref()?.log(voice.made(), takes)
     }
 
     /// What its lines come of, in a word, for the records and the
@@ -1653,7 +1915,11 @@ impl<B> Announcer<B> {
         for c in commands {
             match c {
                 Command::Start {
-                    sound, at, entry, ..
+                    sound,
+                    at,
+                    entry,
+                    voiced_end,
+                    ..
                 } => {
                     if self.taken.is_empty() {
                         continue;
@@ -1663,13 +1929,14 @@ impl<B> Announcer<B> {
                     let Some(d) = v.lines.get(&line).and_then(|s| s.get(slot)) else {
                         continue;
                     };
+                    v.started(line, slot);
                     if let Some(r) = self.recorder.as_mut() {
                         r.start(
                             entry,
                             sound,
                             &line.folder(),
                             d.take.as_ref(),
-                            at,
+                            (at, voiced_end),
                             &self.timing,
                         );
                     }
@@ -2598,6 +2865,27 @@ pub fn ddi_results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) 
         lines.push(Line::Cheer);
     }
     lines
+}
+
+/// Every line the results of a play ending as `r` may say, each with
+/// the lines it falls back on: [`ddi_results_lines`]'s under DDI, else
+/// [`results_lines`]' and the cheer (the play's log keeps their takes,
+/// [`Announcer::log_ending`]). `prior`: what the history said before
+/// the play.
+pub fn results_may_say(
+    prior: Option<Prior>,
+    r: &Ending,
+    grades: &GradeTable,
+    combo_w4: bool,
+) -> BTreeSet<Line> {
+    let lines = if grades.rule == Some(ddi_engine::rules::GradeRule::Ddi) {
+        ddi_results_lines(prior, r, grades)
+    } else {
+        let mut lines = results_lines(prior, r, grades, combo_w4);
+        lines.push(Line::Cheer);
+        lines
+    };
+    lines.into_iter().flat_map(Line::chain).collect()
 }
 
 /// The results' lines for `r`, in the order [`Announcer::results`] tries

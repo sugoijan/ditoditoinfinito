@@ -49,6 +49,7 @@ fn sample() -> AnnouncerLog {
             line: "Ready".into(),
             take: take("ready/1.ogg", 1),
             start: -2.4,
+            end: Some(-1.2),
             cut: None,
         },
         LogLine {
@@ -56,6 +57,7 @@ fn sample() -> AnnouncerLog {
             line: "Combo100".into(),
             take: take("combo/100.ogg", 2),
             start: 12.03,
+            end: Some(13.0),
             cut: Some(LogCut {
                 at: 12.5,
                 fade: 0.06,
@@ -66,9 +68,14 @@ fn sample() -> AnnouncerLog {
             line: "Combo100".into(),
             take: take("combo/100.ogg", 2),
             start: 30.0,
+            end: Some(31.000_001),
             cut: None,
         },
     ];
+    log.results = vec![LogTake {
+        line: "Cheer".into(),
+        take: take("cheer/1.ogg", 3),
+    }];
     log
 }
 
@@ -98,12 +105,53 @@ fn its_packed_form_holds_each_string_and_take_once() {
     // Its version first, then its seed.
     assert_eq!(packed[0], LOG_VERSION as u8);
     assert_eq!(packed[1..9], 0x0123_4567_89ab_cdef_u64.to_le_bytes());
+    // A results' take said in play too: once.
+    let mut log = sample();
+    log.results.push(LogTake {
+        line: "Combo100".into(),
+        take: take("combo/100.ogg", 2),
+    });
+    let packed = log.pack();
+    let count = |needle: &[u8]| {
+        packed
+            .windows(needle.len())
+            .filter(|w| *w == needle)
+            .count()
+    };
+    assert_eq!(count(b"combo/100.ogg"), 1);
+    assert_eq!(AnnouncerLog::unpack(&packed), Some(log));
+}
+
+/// Version 1 (round S2c's), with no results' part, reads as ever, and
+/// packs again as it was.
+#[test]
+fn a_version_1_log_reads() {
+    let mut log = sample();
+    log.version = 1;
+    log.results.clear();
+    for l in &mut log.lines {
+        l.end = None;
+    }
+    let packed = log.pack();
+    assert_eq!(packed[0], 1);
+    assert_eq!(AnnouncerLog::unpack(&packed), Some(log.clone()));
+    // Its results, were any set, are not in version 1's form.
+    let mut with = log.clone();
+    with.results.push(LogTake {
+        line: "Cheer".into(),
+        take: take("cheer/1.ogg", 9),
+    });
+    assert_eq!(with.pack(), packed);
+    // As version 2 it lacks its results' part.
+    let mut two = packed.clone();
+    two[0] = 2;
+    assert_eq!(AnnouncerLog::unpack(&two), None);
 }
 
 #[test]
 fn a_log_of_another_version_is_none() {
     let mut packed = sample().pack();
-    packed[0] = 2;
+    packed[0] = 3;
     assert_eq!(AnnouncerLog::unpack(&packed), None);
     packed[0] = 0;
     assert_eq!(AnnouncerLog::unpack(&packed), None);

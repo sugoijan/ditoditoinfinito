@@ -4,7 +4,7 @@
 //! stored lines at their stored times, cut where they were cut, no logic
 //! run ([`Made::Stored`]); with another announcer, or a take gone or
 //! changed, the stored moments told by the director of the day, its takes
-//! drawn from bags made from the stored seed ([`Made::Seeded`]). How a
+//! drawn from shuffles of the stored seed ([`Made::Seeded`]). How a
 //! shell makes a replay's voice: [`replay_voice`], [`values_for`].
 
 use ddi_library::announcer::{Kept, Line};
@@ -12,8 +12,8 @@ use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::{ParamValue, Values};
 use ddi_voice_director::Moment as Raised;
 
-use super::log::{AnnouncerLog, LogAnnouncer, LogCut, LogLine, LogMoment, TakeId, to_us};
-use super::{Bags, For, Made, Timing};
+use super::log::{AnnouncerLog, LogAnnouncer, LogCut, LogLine, LogMoment, LogTake, TakeId, to_us};
+use super::{Bags, For, Made, Shuffles, Timing};
 
 /// The moments and lines a play may keep before its log's vectors grow.
 const RESERVED: usize = 64;
@@ -62,16 +62,16 @@ impl Recorder {
         });
     }
 
-    /// The line of entry `entry` started at `at` (the audio clock) as the
-    /// director's sound `sound`, with take `take` (none: the shell named
-    /// no file, and the line is not kept).
+    /// The line of entry `entry` started at `at` (the audio clock), its
+    /// voice ending at `end`, as the director's sound `sound`, with take
+    /// `take` (none: the shell named no file, and the line is not kept).
     pub(super) fn start(
         &mut self,
         entry: usize,
         sound: usize,
         line: &str,
         take: Option<&TakeId>,
-        at: f64,
+        (at, end): (f64, f64),
         timing: &Timing,
     ) {
         let (Ok(moment), Some(take)) = (self.entries.binary_search(&entry), take) else {
@@ -86,6 +86,7 @@ impl Recorder {
             line: line.to_string(),
             take: take.clone(),
             start: to_us(timing.song_at(at)),
+            end: Some(to_us(timing.song_at(end))),
             cut: None,
         });
     }
@@ -104,14 +105,26 @@ impl Recorder {
     }
 
     /// The log so far, of a voice made as `made` says: a play's alone
-    /// ([`Made::Play`]: its announcer and seed).
-    pub(super) fn log(&self, made: Option<&Made>) -> Option<AnnouncerLog> {
+    /// ([`Made::Play`]: its announcer and seed), with the takes its voice
+    /// drew for the results' lines, `results` ([`super::Voice::results_takes`]).
+    pub(super) fn log(
+        &self,
+        made: Option<&Made>,
+        results: Vec<(Line, TakeId)>,
+    ) -> Option<AnnouncerLog> {
         let Some(Made::Play { id, choice, seed }) = made else {
             return None;
         };
         Some(AnnouncerLog {
             moments: self.moments.clone(),
             lines: self.lines.clone(),
+            results: results
+                .into_iter()
+                .map(|(line, take)| LogTake {
+                    line: line.folder(),
+                    take,
+                })
+                .collect(),
             ..AnnouncerLog::new(
                 *seed,
                 &super::rules().name,
@@ -230,8 +243,8 @@ pub enum ReplayVoice {
     /// [`ReplayVoice::Seeded`] has it, resolved with the play's own
     /// choices ([`values_for`]).
     Stored { key: String, seed: u64 },
-    /// Announcer `key`, not the play's, its takes drawn from bags made
-    /// from the kept play's `seed` ([`Made::Seeded`]).
+    /// Announcer `key`, not the play's, its takes drawn from shuffles
+    /// of the kept play's `seed` ([`Made::Seeded`]).
     Seeded { key: String, seed: u64 },
     /// No log that tells this replay: announcer `key` as a play's, its
     /// lines worked out from the play's inputs as before the log.
@@ -260,27 +273,36 @@ pub fn replay_voice(
 }
 
 /// The takes a [`ReplayVoice::Stored`] voice decodes: each stored take
-/// of each line once, in the order first said.
+/// of each line once, in the order first said, then the results' lines'
+/// as drawn (a log of version 2; [`stored_wanted`] draws a version 1
+/// log's).
 pub fn stored_takes(log: &AnnouncerLog) -> Vec<(Line, TakeId)> {
     log.takes()
         .into_iter()
+        .chain(log.results.iter().map(|r| (r.line.as_str(), &r.take)))
         .filter_map(|(line, take)| Some((Line::parse(line)?, take.clone())))
-        .collect()
+        .fold(Vec::new(), |mut out, t| {
+            if !out.contains(&t) {
+                out.push(t);
+            }
+            out
+        })
 }
 
 /// How a voice's takes are drawn (plan `announcer-revamp`, section 2.22).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Takes {
-    /// From the run's shuffles: song select's, a stage's.
+    /// From the run's turns ([`Bags`]): song select's, a stage's.
     Run,
-    /// A play's: from shuffles of a seed of its own, drawn from the
-    /// run's ([`Bags::play_seed`]); its log keeps the seed
-    /// ([`Made::Play`]).
+    /// A play's: from the run's turns too; its log keeps the takes said
+    /// and those drawn for the results, and a seed of its own drawn from
+    /// the run's ([`Bags::play_seed`], [`Made::Play`]) for a replay
+    /// told with another announcer.
     Play,
     /// A kept play's replay ([`ReplayVoice`]): its `stored` takes where
     /// there are (the play's own announcer) and each reads as it was
     /// ([`takes_as_they_were`], the shell's to check); else from
-    /// shuffles of the play's `seed` ([`Made::Seeded`]).
+    /// shuffles of the play's `seed` ([`Shuffles`], [`Made::Seeded`]).
     Replay {
         seed: u64,
         stored: Option<Vec<(Line, TakeId)>>,
@@ -316,7 +338,8 @@ impl Takes {
 /// The sounds announcer `key`, resolved as `kept`, decodes `of` a play,
 /// a stage or song select, drawn as `takes` says (the stored takes
 /// already found otherwise: [`Made::Stored`] is the shell's), and how the
-/// voice was made: `run` the run's shuffles.
+/// voice was made: `run` the run's turns, looked at (the voice's
+/// [`super::Voice::on_heard`] moves them on).
 pub fn draw(
     takes: &Takes,
     key: &str,
@@ -333,16 +356,21 @@ pub fn draw(
                 choice: kept.choice.clone(),
                 seed,
             };
-            (Some(made), of.wanted(kept, &mut Bags::new(seed)))
+            (Some(made), of.wanted(kept, run))
         }
-        Takes::Replay { seed, .. } => (Some(Made::Seeded), of.wanted(kept, &mut Bags::new(*seed))),
+        Takes::Replay { seed, .. } => (
+            Some(Made::Seeded),
+            of.wanted(kept, &mut Shuffles::new(*seed)),
+        ),
     }
 }
 
 /// A [`ReplayVoice::Stored`] voice's sounds: each stored take's path
-/// under its line, in the order first said; then the results' lines,
-/// which no log holds (the play is kept before they are said), as
-/// announcer `kept` draws them `of` the play from shuffles of its `seed`.
+/// under its line, in the order first said ([`stored_takes`]: the
+/// results' lines' too, which a log of version 2 holds); then the
+/// results' lines no log holds (a version 1 log's: the play is kept
+/// before they are said), as announcer `kept` draws them `of` the play
+/// from shuffles of its `seed` ([`Shuffles`]).
 pub fn stored_wanted(
     stored: &[(Line, TakeId)],
     kept: &Kept,
@@ -357,7 +385,7 @@ pub fn stored_wanted(
         }
     }
     let results = of
-        .wanted(kept, &mut Bags::new(seed))
+        .wanted(kept, &mut Shuffles::new(seed))
         .into_iter()
         .filter(|(line, _)| {
             line.spoken() == ddi_library::announcer::Spoken::Results
@@ -492,11 +520,13 @@ mod tests {
         assert_eq!(replay_voice(None, Some("own"), None, all), None);
     }
 
-    /// A play's takes come from bags of a seed of its own, drawn from the
-    /// run's: two plays draw two seeds; its replay, drawing from that
-    /// seed, draws the same takes, whatever the run said since.
+    /// A play's takes come from the run's turns, looked at and taken
+    /// only as heard (round S2d): two plays drawn with nothing said
+    /// between draw the same; one heard, the next draws on. Each play
+    /// draws a seed of its own, which a replay with another announcer
+    /// draws from ([`Shuffles`]), whatever the run said since.
     #[test]
-    fn a_plays_takes_come_from_its_own_seed() {
+    fn a_play_draws_from_the_run_and_keeps_a_seed_for_another_announcer() {
         let kept = pack();
         let mut run = Bags::new(42);
         let (made, first) = draw(&Takes::Play, "own", &kept, OF, &mut run);
@@ -504,15 +534,28 @@ mod tests {
             panic!("{made:?}");
         };
         assert_eq!((id.as_str(), choice.as_str()), ("own", "en"));
-        let (made, _) = draw(&Takes::Play, "own", &kept, OF, &mut run);
+        let (made, again) = draw(&Takes::Play, "own", &kept, OF, &mut run);
         let Some(Made::Play { seed: second, .. }) = made else {
             panic!();
         };
         assert_ne!(seed, second);
-        // Another run, another state: the replay draws the play's takes.
+        assert_eq!(again, first, "nothing heard, nothing taken");
+        let ready = |w: &[(Line, Vec<RelPathBuf>)]| {
+            w.iter().find(|(l, _)| *l == Line::Ready).unwrap().1[0].clone()
+        };
+        let said = ready(&first);
+        run.heard(
+            &kept.bag_key(),
+            Line::Ready,
+            super::super::file_id(said.as_str()),
+        );
+        let (_, next) = draw(&Takes::Play, "own", &kept, OF, &mut run);
+        assert_ne!(ready(&next), said);
+        // Another run, another state: a replay with another announcer
+        // draws from the play's seed.
         let mut later = Bags::new(7);
         let _ = draw(&Takes::Run, "own", &kept, OF, &mut later);
-        let (made, again) = draw(
+        let (made, retold) = draw(
             &Takes::Replay { seed, stored: None },
             "own",
             &kept,
@@ -520,15 +563,17 @@ mod tests {
             &mut later,
         );
         assert_eq!(made, Some(Made::Seeded));
-        assert_eq!(again, first);
+        assert_eq!(retold, OF.wanted(&kept, &mut Shuffles::new(seed)));
         // Song select and stages keep the run's.
         let (made, _) = draw(&Takes::Run, "own", &kept, For::Menu, &mut run);
         assert_eq!(made, None);
     }
 
     /// A stored voice decodes the stored takes and the results' lines as
-    /// the play drew them (no log holds those); each stored take found by
-    /// its path and its bytes, any gone or changed telling them again.
+    /// the play drew them (a version 1 log holds none: from the play's
+    /// seed, as that play drew them; a version 2 log's, as it holds
+    /// them); each stored take found by its path and its bytes, any gone
+    /// or changed telling them again.
     #[test]
     fn a_stored_voice_decodes_the_stored_takes_and_the_results_lines() {
         let kept = pack();
@@ -554,13 +599,14 @@ mod tests {
                 line: line.into(),
                 take: take(path),
                 start: moment as f64,
+                end: None,
                 cut: None,
             });
         }
         let stored = stored_takes(&l);
         assert_eq!(stored.len(), 3);
         let wanted = stored_wanted(&stored, &kept, OF, 5);
-        let drawn = OF.wanted(&kept, &mut Bags::new(5));
+        let drawn = OF.wanted(&kept, &mut Shuffles::new(5));
         let cheer = drawn
             .iter()
             .find(|(l, _)| *l == Line::Cheer)
@@ -585,6 +631,24 @@ mod tests {
         let changed = |p: &str| Some(format!("{p}!").into_bytes());
         assert!(!takes_as_they_were(&stored, changed));
         let gone = |p: &str| (!p.contains("/1.")).then(|| p.as_bytes().to_vec());
+        assert!(!takes_as_they_were(&stored, gone));
+        // Version 2: the results' takes it holds, checked as the others.
+        l.results.push(LogTake {
+            line: "evaluation cheer".into(),
+            take: take("evaluation cheer/3.ogg"),
+        });
+        let stored = stored_takes(&l);
+        assert_eq!(stored.len(), 4);
+        let wanted = stored_wanted(&stored, &kept, OF, 5);
+        assert_eq!(
+            wanted.last(),
+            Some(&(
+                Line::Cheer,
+                vec![RelPathBuf::from("evaluation cheer/3.ogg")]
+            ))
+        );
+        assert_eq!(wanted.iter().filter(|(l, _)| *l == Line::Cheer).count(), 1);
+        let gone = |p: &str| (!p.contains("cheer")).then(|| p.as_bytes().to_vec());
         assert!(!takes_as_they_were(&stored, gone));
     }
 

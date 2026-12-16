@@ -265,7 +265,8 @@ pub(crate) async fn bundled_sound(pack: &Bundled, path: &str) -> Result<Vec<u8>,
 }
 
 thread_local! {
-    /// The lines' shuffles, for the session of the page.
+    /// The lines' turns, for the session of the page (each take heard
+    /// moves them on, `ddi_session::announcer::Voice::on_heard`).
     static BAGS: RefCell<Bags> = RefCell::new(Bags::new(
         (js_sys::Math::random() * 9_007_199_254_740_991.0) as u64,
     ));
@@ -346,6 +347,10 @@ pub(crate) fn load_voice(
                 if let Some(made) = made {
                     v.set_made(made);
                 }
+                let turns = kept.bag_key();
+                v.on_heard(move |line, file| {
+                    BAGS.with_borrow_mut(|b| b.heard(&turns, line, file));
+                });
                 v.expect(wanted.iter().map(|(line, _)| *line));
             }
             // (No offline decoder: this browser cannot decode sounds ahead.)
