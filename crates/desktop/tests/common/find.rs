@@ -63,8 +63,7 @@ impl Run {
             ddi_desktop::audio::Audio::silent(0.0),
             ddi_desktop::library::preview_song,
         )));
-        let (ui, env, _) =
-            ddi_desktop::shell::library_ui("select", super::ui::nfkd(), sound, &songs);
+        let (ui, env, _) = ddi_desktop::shell::library_ui("select", super::ui::nfkd(), sound, &songs);
         env.reduced_motion.set(true);
         let mut h = Harness::with_gestures(DESIGN, DESIGN, 1.0, TextMode::Own, false);
         h.ui = ui;

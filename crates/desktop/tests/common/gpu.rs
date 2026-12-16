@@ -53,17 +53,9 @@ impl Unpainted {
         use ddi_render::RunRasterizer as _;
         let vp = *ui.viewport();
         let scale = vp.scale;
-        let shift = [
-            1.0,
-            0.0,
-            0.0,
-            1.0,
-            vp.offset[0] / scale,
-            vp.offset[1] / scale,
-        ];
+        let shift = [1.0, 0.0, 0.0, 1.0, vp.offset[0] / scale, vp.offset[1] / scale];
         let raster = &mut self.raster;
-        let mut f =
-            |t: &str, style: &ddi_actor::text::TextStyle, k: f32| raster.measure(t, style, k);
+        let mut f = |t: &str, style: &ddi_actor::text::TextStyle, k: f32| raster.measure(t, style, k);
         let mut measure = ddi_render::text_atlas::Measurer {
             cache: &mut self.text,
             measure: &mut f,

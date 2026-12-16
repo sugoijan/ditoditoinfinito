@@ -22,10 +22,7 @@ impl Said {
 
     /// Every record saying `message`, in their order.
     pub fn all(&self, message: &str) -> Vec<Record> {
-        self.records()
-            .into_iter()
-            .filter(|r| r.message == message)
-            .collect()
+        self.records().into_iter().filter(|r| r.message == message).collect()
     }
 
     /// The last record saying `message`.
@@ -40,10 +37,7 @@ impl Said {
 
     /// Field `field` of every record saying `message`, in their order.
     pub fn field(&self, message: &str, field: &str) -> Vec<String> {
-        self.all(message)
-            .iter()
-            .filter_map(|r| text(r, field))
-            .collect()
+        self.all(message).iter().filter_map(|r| text(r, field)).collect()
     }
 
     /// How each play ended, in order, as `outcome song` (`restarted
@@ -75,12 +69,7 @@ impl Said {
         let mut spoken = self.field("a play's line said", "line");
         for message in ["the results' line said", "the stage's standing said"] {
             for lines in self.field(message, "lines") {
-                spoken.extend(
-                    lines
-                        .split(',')
-                        .filter(|l| *l != "none")
-                        .map(str::to_string),
-                );
+                spoken.extend(lines.split(',').filter(|l| *l != "none").map(str::to_string));
             }
         }
         spoken
