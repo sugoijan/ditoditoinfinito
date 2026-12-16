@@ -555,3 +555,189 @@ fn the_log_is_in_the_record_alone() {
         assert!(!line.contains("b7e1") && !line.contains(&text), "{line}");
     }
 }
+
+/// The announcer log of version 1 kept (round S2d, before version 2): a
+/// full combo's entry as the export writes it (one line of JSON), made by
+/// the code of the day its log's form was version 1
+/// ([`write_version_1_fixture`], at the commit that added it), never
+/// written again.
+const V1_ENTRY: &str = include_str!("fixtures/announcer-log-v1.jsonl");
+/// What that play asked the platform to say (`<sound> <song second>`,
+/// then `cut <song second> <fade>` where it was cut), and the results'
+/// lines a stored voice drew for it from its log's seed out of
+/// [`v1_pack`] (`<line>: <path>...`), as that code drew them.
+const V1_SAID: &str = include_str!("fixtures/announcer-log-v1.txt");
+
+/// An announcer of several takes for each of the results' lines, written
+/// out (never read from the lines of the day: the fixture's draws are
+/// of these).
+fn v1_pack() -> ddi_library::announcer::Kept {
+    use ddi_library::announcer::{Grade, Letter};
+    let mut kept = ddi_library::announcer::Kept {
+        name: "Fixture".into(),
+        choice: "en".into(),
+        ..Default::default()
+    };
+    for (i, line) in [
+        Line::Ready,
+        Line::Quit,
+        Line::FirstClear,
+        Line::NewRecord,
+        Line::EvaluationFullCombo(1),
+        Line::EvaluationFullCombo(2),
+        Line::Grade(Grade::Aa),
+        Line::Grade(Grade::A),
+        Line::Letter(Letter::S),
+        Line::NearNext,
+        Line::Cheer,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let folder = line.folder();
+        let n = 2 + i % 4;
+        kept.lines.insert(
+            folder.clone(),
+            (0..n)
+                .map(|k| ddi_library::path::RelPathBuf::from(format!("{folder}/{k}.ogg")))
+                .collect(),
+        );
+    }
+    kept
+}
+
+/// A chart's play as the fixture's: under DDI and not.
+const V1_OF: [crate::announcer::For; 2] = [
+    crate::announcer::For::Play {
+        notes: 283,
+        ddi: true,
+    },
+    crate::announcer::For::Play {
+        notes: 283,
+        ddi: false,
+    },
+];
+
+/// The fixture's play kept: its entry, what it said, and its log.
+fn v1_played() -> (Played, AnnouncerLog) {
+    let entry = PlayEntry::from_json(V1_ENTRY.trim()).unwrap();
+    let record: PlayRecord = serde_json::from_str(&entry.record).unwrap();
+    let log = AnnouncerLog::read(record.announcer.as_deref().unwrap()).unwrap();
+    let mut heard: Heard = Vec::new();
+    for l in V1_SAID.lines().take_while(|l| !l.starts_with("# drawn")) {
+        if l.starts_with('#') {
+            continue;
+        }
+        let w: Vec<f64> = l
+            .split(' ')
+            .filter(|w| *w != "cut")
+            .map(|w| w.parse().unwrap())
+            .collect();
+        heard.push((w[0], w[1], (w.len() == 4).then(|| (w[2], w[3]))));
+    }
+    let said = log.lines.iter().map(|l| l.line.clone()).collect();
+    let p = Played {
+        song: bundled("beatucada"),
+        record,
+        entry,
+        heard,
+        said,
+    };
+    (p, log)
+}
+
+/// A version 1 log (the maintainer's own plays kept before version 2)
+/// reads and its replay says its lines exactly as the play said them: the
+/// same sounds at the same song times, cut where they were cut; and a
+/// stored voice draws its results' lines (which a version 1 log does not
+/// hold) from its seed as the code of its day drew them.
+#[test]
+fn a_version_1_log_replays_its_lines_exactly() {
+    let (p, log) = v1_played();
+    assert_eq!(log.version, 1);
+    let n = log.lines.len();
+    assert!(n >= 10 && p.heard.len() >= n, "{n} lines");
+    // The voice of the log's own takes, each as long as the play had it.
+    let mut v = crate::announcer::Voice::default();
+    let mut added = Vec::new();
+    for (l, h) in log.lines.iter().zip(&p.heard) {
+        let line = Line::parse(&l.line).unwrap();
+        v.expect([line]);
+        if !added.contains(&l.take) {
+            added.push(l.take.clone());
+            v.add_take(line, l.take.clone(), h.0, 0.0);
+        }
+    }
+    v.set_made(Made::Stored);
+    let (heard, said, s) = replay(&p, |_| {}, Some(Rc::new(RefCell::new(v))), &voiced(), 0.04);
+    assert_eq!(s.announcer_told(), "stored");
+    assert_eq!(said, p.said);
+    for (i, (a, b)) in p.heard[..n].iter().zip(&heard[..n]).enumerate() {
+        assert_eq!(a.0, b.0, "line {i}'s sound");
+        assert!((a.1 - b.1).abs() < 2e-6, "line {i} at {} and {}", a.1, b.1);
+        match (a.2, b.2) {
+            (None, None) => {}
+            (Some((at, fade)), Some((bt, bfade))) => {
+                assert_eq!(fade, bfade, "line {i}'s fade");
+                assert!((at - bt).abs() <= 1.0 / 60.0 + 1e-6, "cut {at} {bt}");
+            }
+            (a, b) => panic!("line {i} cut {a:?} and {b:?}"),
+        }
+    }
+    let stored = crate::announcer::kept::stored_takes(&log);
+    let drawn: Vec<String> = V1_SAID
+        .lines()
+        .skip_while(|l| !l.starts_with("# drawn"))
+        .skip(1)
+        .map(str::to_string)
+        .collect();
+    assert_eq!(v1_drawn(&stored, log.seed), drawn);
+}
+
+/// The results' lines a stored voice draws for `stored` from `seed` out
+/// of [`v1_pack`], under DDI and not, a line of text each.
+fn v1_drawn(stored: &[(Line, TakeId)], seed: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    for of in V1_OF {
+        out.push(format!("{of:?}"));
+        for (line, files) in crate::announcer::kept::stored_wanted(stored, &v1_pack(), of, seed) {
+            let files: Vec<String> = files.iter().map(ToString::to_string).collect();
+            out.push(format!("{}: {}", line.folder(), files.join(" ")));
+        }
+    }
+    out
+}
+
+/// Writes the version 1 fixture ([`V1_ENTRY`], [`V1_SAID`]) from a full
+/// combo played now: run once, at the commit that added it, while the
+/// log's form was version 1 (`cargo test -p ddi-session --lib
+/// write_version_1_fixture -- --ignored`).
+#[test]
+#[ignore]
+fn write_version_1_fixture() {
+    use std::fmt::Write;
+    let p = play(3, &voiced(), true, &[], |_| {});
+    let log = log_of(&p);
+    assert_eq!(log.version, 1);
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/play/tests/fixtures");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("announcer-log-v1.jsonl"),
+        format!("{}\n", p.entry.to_json()),
+    )
+    .unwrap();
+    let mut out = String::from("# heard: <sound> <song second> [cut <song second> <fade>]\n");
+    for (b, at, cut) in &p.heard {
+        let _ = write!(out, "{b} {at}");
+        if let Some((c, fade)) = cut {
+            let _ = write!(out, " cut {c} {fade}");
+        }
+        out.push('\n');
+    }
+    out.push_str("# drawn: the results' lines out of the fixture's pack, from the log's seed\n");
+    for l in v1_drawn(&crate::announcer::kept::stored_takes(&log), log.seed) {
+        out.push_str(&l);
+        out.push('\n');
+    }
+    std::fs::write(dir.join("announcer-log-v1.txt"), out).unwrap();
+}

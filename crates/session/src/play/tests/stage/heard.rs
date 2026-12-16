@@ -48,14 +48,24 @@ fn heard_voice(lines: &[Line], late: &[Line]) -> crate::announcer::SharedVoice<f
 
 thread_local! {
     /// Each play's announcer log, by its heading in `heard.txt`, as
-    /// [`heard`] plays them.
-    static LOGS: RefCell<Vec<(String, Option<crate::announcer::AnnouncerLog>)>> =
-        const { RefCell::new(Vec::new()) };
+    /// [`heard`] plays them, and its first judged note's song second.
+    static LOGS: RefCell<Vec<Kept>> = const { RefCell::new(Vec::new()) };
 }
+
+/// A play's heading, its announcer log and its first note.
+type Kept = (String, Option<crate::announcer::AnnouncerLog>, Option<f64>);
 
 /// The announcer log of `s`'s play so far, kept under `name`.
 fn keep_log(name: &str, s: &PlaySession<FakeAudio, FakeInputs>) {
-    LOGS.with_borrow_mut(|l| l.push((name.to_string(), s.announcer.log())));
+    let first = s
+        .player
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable)
+        .map(|n| n.seconds)
+        .reduce(f64::min);
+    LOGS.with_borrow_mut(|l| l.push((name.to_string(), s.announcer.log(), first)));
 }
 
 /// Every line a play of one's own and its results say, and a few combo
@@ -514,7 +524,7 @@ fn logs_are_as_recorded() {
         out,
         "# play: moments, lines, packed bytes, in the record (base64), readable JSON"
     );
-    for (name, log) in &logs {
+    for (name, log, _) in &logs {
         let log = log.as_ref().expect("a log");
         let packed = log.pack();
         assert_eq!(
@@ -544,4 +554,82 @@ fn logs_are_as_recorded() {
         out, kept,
         "the logs' sizes moved: DDI_HEARD_WRITE=1 writes them"
     );
+}
+
+/// The spacing of [`heard`]'s plays' lines (plan `announcer-revamp`,
+/// section 2.16, round S2d), printed for a round's report: for each play,
+/// its lines in play (the log's), its remarks among them (the comments,
+/// the evaluation's), when the first remark starts after the first note,
+/// and the shortest silence between a line's voice ending (or its cut)
+/// and the next line's start (negative: the next starts in its tail or
+/// over it), of all its lines and of those in play (the results' left
+/// out). `cargo test -p ddi-session --lib spacing_table -- --ignored
+/// --nocapture`.
+#[test]
+#[ignore]
+fn spacing_table() {
+    LOGS.with_borrow_mut(Vec::clear);
+    let _ = heard();
+    let logs = LOGS.with_borrow_mut(std::mem::take);
+    let remark = |kind: &str| {
+        matches!(kind, "danger" | "oni" | "comment_hot" | "comment_good")
+            || kind.starts_with("remark_")
+    };
+    // A take's length and tail, by its place in the voice's lines
+    // ([`heard_voice`]).
+    let sound = |path: &str| {
+        let i: usize = path
+            .rsplit('/')
+            .next()
+            .and_then(|f| f.strip_suffix(".mp3"))
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0);
+        let tail = if i % 3 == 0 { 0.25 } else { 0.0 };
+        (0.6 + 0.0125 * i as f64, tail)
+    };
+    println!(
+        "play | lines | remarks | first remark after the first note | shortest space | in play"
+    );
+    for (name, log, first) in &logs {
+        let log = log.as_ref().expect("a log");
+        let mut lines: Vec<(f64, f64, &str)> = log
+            .lines
+            .iter()
+            .map(|l| {
+                let (length, tail) = sound(&l.take.path);
+                let end = l.start + length - tail;
+                let end = l.cut.map_or(end, |c| end.min(c.at));
+                (l.start, end, log.moments[l.moment as usize].kind.as_str())
+            })
+            .collect();
+        lines.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let remarks = lines.iter().filter(|l| remark(l.2)).count();
+        let first_remark = lines
+            .iter()
+            .find(|l| remark(l.2))
+            .zip(*first)
+            .map_or("none".to_string(), |(l, f)| format!("{:.2} s", l.0 - f));
+        let shortest = |lines: &[(f64, f64, &str)]| {
+            lines
+                .windows(2)
+                .map(|w| (w[1].0 - w[0].1, w[0].2, w[1].2))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map_or("none".to_string(), |(gap, a, b)| {
+                    format!("{gap:.2} s ({a} to {b})")
+                })
+        };
+        // The play's own lines, the results' left out.
+        let rules = crate::announcer::rules();
+        let in_play: Vec<(f64, f64, &str)> = lines
+            .iter()
+            .copied()
+            .filter(|l| rules.kind(l.2).is_none_or(|k| !k.group.at_results()))
+            .collect();
+        println!(
+            "{name} | {} | {remarks} | {first_remark} | {} | {}",
+            lines.len(),
+            shortest(&lines),
+            shortest(&in_play)
+        );
+    }
 }

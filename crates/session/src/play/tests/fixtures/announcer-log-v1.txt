@@ -1,0 +1,56 @@
+# heard: <sound> <song second> [cut <song second> <fade>]
+0.6 -0.7533333333333303
+0.6124999999999999 6.756352459016398
+0.65 9.263333333332767
+0.65 19.279999999998864
+1.35 21.679999999998742
+0.6375 29.280000000000044
+0.6375 39.280000000008
+0.6375 49.28000000001596
+0.6375 59.28000000002392
+1.3625 61.03000000002531
+0.6375 69.28000000003188
+0.6375 79.28000000003983
+0.6375 89.28000000004779
+0.6875 91.7633333333831
+0.6375 99.28000000005575
+0.9875 104.31333333339309
+1.05 105.3008333333931
+1.3375 106.10083333339311
+# drawn: the results' lines out of the fixture's pack, from the log's seed
+Play { notes: 283, ddi: true }
+gameplay ready: gameplay ready/take.ogg
+gameplay here we go normal: gameplay here we go normal/take.ogg
+gameplay comment good: gameplay comment good/take.ogg
+gameplay 20 combo: gameplay 20 combo/take.ogg
+gameplay comment hot: gameplay comment hot/take.ogg
+gameplay 64 combo: gameplay 64 combo/take.ogg
+gameplay 100 combo: gameplay 100 combo/take.ogg
+gameplay cleared: gameplay cleared/take.ogg
+evaluation a: evaluation a/2.ogg
+evaluation aa: evaluation aa/2.ogg
+evaluation cheer: evaluation cheer/2.ogg
+evaluation first clear: evaluation first clear/3.ogg
+evaluation full combo w1: evaluation full combo w1/0.ogg
+evaluation full combo w2: evaluation full combo w2/0.ogg
+evaluation grade s: evaluation grade s/1.ogg
+evaluation near next: evaluation near next/2.ogg
+evaluation new record: evaluation new record/0.ogg
+evaluation quit: evaluation quit/1.ogg
+Play { notes: 283, ddi: false }
+gameplay ready: gameplay ready/take.ogg
+gameplay here we go normal: gameplay here we go normal/take.ogg
+gameplay comment good: gameplay comment good/take.ogg
+gameplay 20 combo: gameplay 20 combo/take.ogg
+gameplay comment hot: gameplay comment hot/take.ogg
+gameplay 64 combo: gameplay 64 combo/take.ogg
+gameplay 100 combo: gameplay 100 combo/take.ogg
+gameplay cleared: gameplay cleared/take.ogg
+evaluation a: evaluation a/2.ogg
+evaluation aa: evaluation aa/2.ogg
+evaluation cheer: evaluation cheer/2.ogg
+evaluation first clear: evaluation first clear/3.ogg
+evaluation full combo w1: evaluation full combo w1/0.ogg
+evaluation full combo w2: evaluation full combo w2/0.ogg
+evaluation new record: evaluation new record/2.ogg
+evaluation quit: evaluation quit/1.ogg
