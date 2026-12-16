@@ -808,6 +808,141 @@ fn at_most_two_comebacks_and_only_where_the_gauge_can_fail() {
     }
 }
 
+/// [`Watch`] fed `life` a value at a time, then finished: what it said
+/// at each call, and what it found.
+fn watched(rule: &Comeback, gauge: &Gauge, life: &[(f64, f64)], notes: &[f64]) -> Comebacks {
+    let mut w = Watch::new(rule, gauge, notes);
+    let mut said = Vec::new();
+    for &(t, l) in life {
+        let new = w.life(t, l).to_vec();
+        // Said by the call that reaches it, never before its time.
+        assert!(new.iter().all(|&c| c <= t + 1e-9), "{new:?} at {t}");
+        said.extend(new);
+    }
+    said.extend(w.finish().to_vec());
+    assert_eq!(said, w.found().comebacks);
+    w.found().clone()
+}
+
+fn same(a: &Comebacks, b: &Comebacks) -> bool {
+    near(&a.near_fails, &b.near_fails) && near(&a.comebacks, &b.comebacks) && a.running == b.running
+}
+
+/// Round S3a: the comeback worked out as the play goes ([`Watch`]) is
+/// [`comebacks`] over the whole play, on the rule's own cases and on
+/// plays made up from a seed: gauges wandering about the danger line and
+/// the recovery's, notes with breaks, the life given a frame at a time
+/// or only where it changes.
+#[test]
+fn the_comeback_as_the_play_goes_is_the_whole_play_s() {
+    let rule = Comeback::default();
+    let gauge = Gauge::life_bar();
+    let n = notes(0.0, 120.0);
+    let mut breaks = notes(0.0, 22.0);
+    breaks.extend(notes(30.0, 120.0));
+    // Each case: the life given, and the notes.
+    type Case = (Vec<(f64, f64)>, Vec<f64>);
+    let cases: Vec<Case> = vec![
+        (
+            vec![
+                (0.0, 0.6),
+                (10.0, 0.15),
+                (11.5, 0.3),
+                (13.0, 0.1),
+                (14.5, 0.25),
+                (16.0, 0.18),
+                (18.0, 0.4),
+                (20.0, 0.55),
+                (25.0, 0.45),
+                (27.0, 0.6),
+            ],
+            n.clone(),
+        ),
+        (vec![(0.0, 0.6), (20.0, 0.1), (33.0, 0.7)], breaks),
+        (
+            vec![(0.0, 0.1), (4.0, 0.6), (12.0, 0.1), (12.5, 0.6)],
+            n.clone(),
+        ),
+        (vec![(5.0, 0.1), (9.5, 0.7)], n.clone()),
+    ];
+    for (life, notes) in &cases {
+        let whole = comebacks(&rule, &gauge, life, notes);
+        assert!(!whole.comebacks.is_empty(), "{life:?}");
+        assert!(
+            same(&watched(&rule, &gauge, life, notes), &whole),
+            "{life:?}"
+        );
+    }
+    // Made-up plays (a fixed generator: the same plays every run).
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let mut found = 0;
+    for _ in 0..300 {
+        let mut notes = Vec::new();
+        let mut t = next() * 3.0;
+        while t < 150.0 {
+            notes.push(t);
+            t += if next() < 0.03 {
+                2.0 + next() * 6.0
+            } else {
+                0.05 + next() * 0.6
+            };
+        }
+        // A frame's life: a walk, now and then pushed down hard.
+        let mut life = Vec::new();
+        let mut l = 0.5;
+        let mut t = 0.0;
+        while t < 155.0 {
+            let drop = if next() < 0.004 { -0.3 } else { 0.0 };
+            l = (l + (next() - 0.47) * 0.02 + drop).clamp(0.0, 1.0);
+            life.push((t, l));
+            t += 1.0 / 60.0;
+        }
+        for frames in [true, false] {
+            let given: Vec<(f64, f64)> = if frames {
+                life.clone()
+            } else {
+                // Only where it changes by a step (a gauge's judgments).
+                let mut out: Vec<(f64, f64)> = Vec::new();
+                for &(t, l) in &life {
+                    let l = (l * 50.0).round() / 50.0;
+                    if out.last().is_none_or(|&(_, o)| o != l) {
+                        out.push((t, l));
+                    }
+                }
+                out
+            };
+            let whole = comebacks(&rule, &gauge, &given, &notes);
+            found += whole.comebacks.len();
+            let live = watched(&rule, &gauge, &given, &notes);
+            assert!(same(&live, &whole), "{live:?}\n{whole:?}");
+        }
+    }
+    // The made-up plays come to comebacks, not only to none.
+    assert!(found > 20, "{found}");
+    // Off where the gauge cannot have one.
+    let life = &cases[0].0;
+    for g in [
+        Gauge {
+            can_fail: false,
+            ..Gauge::life_bar()
+        },
+        Gauge {
+            lives: true,
+            ..Gauge::life_bar()
+        },
+    ] {
+        let mut w = Watch::new(&rule, &g, &n);
+        assert!(!w.on());
+        assert!(life.iter().all(|&(t, l)| w.life(t, l).is_empty()));
+    }
+}
+
 #[test]
 fn a_new_line_falls_back_or_is_not_said() {
     let r = run(

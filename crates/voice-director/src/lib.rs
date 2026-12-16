@@ -20,7 +20,8 @@
 //! to be tuned by ear.
 //!
 //! The comeback's rule over the life gauge ([`comebacks`], O12) is here
-//! too, as a pure function for whoever raises the moment; so is when a
+//! too, as a pure function, and as a play goes for whoever raises the
+//! moment ([`Watch`], round S3a); so is when a
 //! play's remarks may begin ([`opens`], round S2d). So is the announcer
 //! log's form ([`log`]), what a kept play's director saw and said.
 
@@ -32,7 +33,7 @@ mod run;
 mod spacing;
 mod words;
 
-pub use comeback::{Comebacks, Gauge, comebacks};
+pub use comeback::{Comebacks, Gauge, Watch, comebacks};
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
     AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndFullCombo,

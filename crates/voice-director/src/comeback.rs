@@ -18,6 +18,12 @@
 //! Every count is in seconds of notes coming ("running time"): a break
 //! pauses the near fail's window and the recovery's count, it does not
 //! empty them. A near fail counts nothing from before the last comeback.
+//!
+//! [`Watch`] works the same out as a play goes (round S3a): fed the life
+//! as it is judged, it says each comeback in the frame that reaches it,
+//! at the time [`comebacks`] gives over the whole play.
+
+use std::collections::VecDeque;
 
 use crate::rules::Comeback;
 use serde::{Deserialize, Serialize};
@@ -226,4 +232,217 @@ fn song_time(pieces: &[Piece], r: f64) -> f64 {
         .find(|p| r <= p.r1)
         .or(pieces.last())
         .map_or(r, |p| p.t0 + (r - p.r0))
+}
+
+/// [`comebacks`] as a play goes (round S3a): the notes' times known as
+/// it starts (the chart's), the life fed as it is judged
+/// ([`Watch::life`]), each comeback said by the call that reaches it, at
+/// the time [`comebacks`] gives for the same life and notes over the
+/// whole play. Its work a call is one stretch of running time or a few
+/// (a frame's), and nothing is allocated once the play is under way but
+/// where the stretches below the danger line within the near fail's
+/// window outnumber all before.
+#[derive(Clone, Debug)]
+pub struct Watch {
+    rule: Comeback,
+    danger: f64,
+    /// Still looking: the gauge and the rule allow one, and the play's
+    /// comebacks are not all found.
+    on: bool,
+    /// What it found, and the spans in which notes are coming.
+    found: Comebacks,
+    /// The span of `found.running` reached.
+    span: usize,
+    /// The song time reached, and the running time there.
+    t: f64,
+    r: f64,
+    /// The life from `t` on (none before the first given).
+    life: Option<f64>,
+    /// The stretches of running time below the danger line since `floor`
+    /// that the near fail's window can still reach, merged.
+    below: VecDeque<(f64, f64)>,
+    /// The running time a near fail counts from (the last comeback).
+    floor: f64,
+    /// The near fail not yet answered, in running time.
+    armed: Option<f64>,
+    /// Since when life has been above the recovery's line, in running
+    /// time.
+    above_from: Option<f64>,
+    /// Kept to be filled again: the times the near fail's measure is
+    /// looked at.
+    points: Vec<f64>,
+}
+
+impl Watch {
+    /// A play's watch: `notes` every judgment's time in the play
+    /// (taps, holds' heads and ends; mines are not notes), in any order.
+    pub fn new(rule: &Comeback, gauge: &Gauge, notes: &[f64]) -> Watch {
+        let mut notes: Vec<f64> = notes.iter().copied().filter(|t| t.is_finite()).collect();
+        notes.sort_by(f64::total_cmp);
+        notes.dedup();
+        let on = rule.enabled
+            && gauge.can_fail
+            && !gauge.lives
+            && gauge.danger.is_some()
+            && rule.per_play > 0;
+        let most = rule.per_play.min(16) as usize;
+        Watch {
+            rule: rule.clone(),
+            danger: gauge.danger.unwrap_or(0.0),
+            on,
+            found: Comebacks {
+                near_fails: Vec::with_capacity(most + 1),
+                comebacks: Vec::with_capacity(most),
+                running: running(&notes, rule.break_after),
+            },
+            span: 0,
+            t: f64::NEG_INFINITY,
+            r: 0.0,
+            life: None,
+            below: VecDeque::with_capacity(16),
+            floor: 0.0,
+            armed: None,
+            above_from: None,
+            points: Vec::with_capacity(36),
+        }
+    }
+
+    /// Whether it may still find a comeback.
+    pub fn on(&self) -> bool {
+        self.on
+    }
+
+    /// The life is `life` (0 to 1) from song time `t` on (the first given
+    /// stands for the play's start too, as in [`comebacks`]): the
+    /// comebacks reached by `t` and not said by an earlier call, in song
+    /// time. A `t` before one given earlier changes nothing but the life.
+    pub fn life(&mut self, t: f64, life: f64) -> &[f64] {
+        let before = self.found.comebacks.len();
+        if self.on {
+            if self.life.is_none() {
+                self.life = Some(life);
+            }
+            self.run_to(t);
+            self.life = Some(life);
+        }
+        &self.found.comebacks[before..]
+    }
+
+    /// The play over: run on to its last note with the life last given;
+    /// the comebacks that reaches, as [`Watch::life`].
+    pub fn finish(&mut self) -> &[f64] {
+        let before = self.found.comebacks.len();
+        if self.on && self.life.is_some() {
+            self.run_to(f64::INFINITY);
+        }
+        &self.found.comebacks[before..]
+    }
+
+    /// What it found so far (with every running span).
+    pub fn found(&self) -> &Comebacks {
+        &self.found
+    }
+
+    /// Running time on to song time `to`, a piece at a time, cut where
+    /// [`comebacks`] cuts it (a running span's ends, a life given).
+    fn run_to(&mut self, to: f64) {
+        while self.on && self.span < self.found.running.len() {
+            let (a, b) = self.found.running[self.span];
+            let t0 = self.t.max(a);
+            if t0 >= to {
+                break;
+            }
+            let t1 = b.min(to);
+            if t1 > t0 {
+                self.piece(t0, t1);
+            }
+            self.t = t1;
+            if t1 < b {
+                break;
+            }
+            self.span += 1;
+        }
+        self.t = self.t.max(to);
+    }
+
+    /// One piece of running time, song time `t0` to `t1`, at the life
+    /// given.
+    fn piece(&mut self, t0: f64, t1: f64) {
+        let life = self.life.unwrap_or(1.0);
+        let r0 = self.r;
+        let r1 = r0 + (t1 - t0);
+        self.r = r1;
+        if life > self.rule.above {
+            self.above_from.get_or_insert(r0);
+        } else {
+            self.above_from = None;
+        }
+        if let Some(armed) = self.armed {
+            // The recovery: held its time from the near fail on.
+            let Some(from) = self.above_from.map(|a| a.max(armed)) else {
+                return;
+            };
+            if r1 - from >= self.rule.hold {
+                let at = from + self.rule.hold;
+                self.found.comebacks.push(t0 + (at - r0));
+                self.floor = at;
+                self.armed = None;
+                self.below.clear();
+                if self.found.comebacks.len() as u32 >= self.rule.per_play {
+                    self.on = false;
+                }
+            }
+            return;
+        }
+        if life >= self.danger {
+            return;
+        }
+        match self.below.back_mut() {
+            Some(last) if last.1 >= r0 => last.1 = r1,
+            _ => self.below.push_back((r0, r1)),
+        }
+        let within = self.rule.within;
+        while self.below.front().is_some_and(|&(_, b)| b <= r0 - within) {
+            self.below.pop_front();
+        }
+        if let Some(p) = self.near_fail_in(r0, r1) {
+            self.armed = Some(p);
+            self.found.near_fails.push(t0 + (p - r0));
+        }
+    }
+
+    /// Where in running time `r0..=r1` (a piece below the line) the near
+    /// fail is reached, if it is: as [`near_fail`] finds it, between the
+    /// same points.
+    fn near_fail_in(&mut self, r0: f64, r1: f64) -> Option<f64> {
+        let (floor, within, need) = (self.floor, self.rule.within, self.rule.near_fail);
+        let below = &self.below;
+        let m = |r: f64| {
+            let lo = floor.max(r - within);
+            below
+                .iter()
+                .map(|&(a, b)| (b.min(r) - a.max(lo)).max(0.0))
+                .sum::<f64>()
+        };
+        self.points.clear();
+        self.points.extend([r0, r1, floor + within]);
+        for &(a, b) in below {
+            self.points.extend([a + within, b + within]);
+        }
+        self.points.retain(|&p| p >= r0 && p <= r1);
+        self.points.sort_by(f64::total_cmp);
+        self.points.dedup();
+        const EPS: f64 = 1e-9;
+        for w in self.points.windows(2) {
+            let (p, q) = (w[0], w[1]);
+            let (mp, mq) = (m(p), m(q));
+            if mp >= need - EPS {
+                return Some(p);
+            }
+            if mq >= need - EPS {
+                return Some(p + (need - mp) * (q - p) / (mq - mp));
+            }
+        }
+        None
+    }
 }
