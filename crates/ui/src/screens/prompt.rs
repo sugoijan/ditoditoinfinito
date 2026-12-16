@@ -880,7 +880,7 @@ pub enum CountdownInput {
 }
 
 /// Keys that alone are no choice (switching windows, a shortcut begun).
-fn modifier_only(key: &str) -> bool {
+pub(crate) fn modifier_only(key: &str) -> bool {
     matches!(
         key,
         "Shift"

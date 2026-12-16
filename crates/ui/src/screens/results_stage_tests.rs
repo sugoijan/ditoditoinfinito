@@ -1260,6 +1260,50 @@ fn a_press_skips_the_reorder_to_its_end() {
     assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3]);
 }
 
+/// A modifier alone never skips the grade's reveal: it begins a
+/// shortcut (Settings' Ctrl+Comma, which lands the grade covered). The
+/// next key does skip it (round S2a, seen in the browsers: Ctrl+Comma
+/// over the reveal had it skipped, its line said, then cut at once).
+#[test]
+fn a_modifier_alone_does_not_skip_the_reveal() {
+    use super::results::Landed;
+    let env = env();
+    let landed: Rc<RefCell<Vec<Landed>>> = Rc::default();
+    let log = landed.clone();
+    let actions = ResultsActions {
+        landed: Some(Rc::new(move |env: &Env, _: &mut crate::Cx| {
+            log.borrow_mut().push(env.state.borrow().landed)
+        }) as super::results::ActionFn),
+        ..ResultsActions::default()
+    };
+    let mut data = sample::results();
+    data.grade = "B".into();
+    data.reveal = Some(super::data::GradeReveal {
+        ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+        earned: 2,
+        shares: vec![0.0, 0.5, 0.8, 1.0],
+        score: None,
+        stats: Vec::new(),
+    });
+    let mut h = harness();
+    h.push(ResultsScreen::new(env.clone(), data, actions));
+    h.run(1.0);
+    for (code, key) in [
+        ("ControlLeft", "Control"),
+        ("ShiftLeft", "Shift"),
+        ("MetaLeft", "Meta"),
+        ("AltLeft", "Alt"),
+    ] {
+        h.key_down(code, key);
+        h.run(0.02);
+    }
+    assert!(landed.borrow().is_empty(), "still revealing");
+    assert!(env.state.borrow().revealing);
+    h.key("KeyQ", "q");
+    h.run(0.02);
+    assert_eq!(*landed.borrow(), [Landed::Skipped]);
+}
+
 /// A stage whose table goes from the room while its lines slide (the
 /// room's state another, as a fresh copy of it before its snapshot;
 /// review 3, play-results-chat F2): the reorder ends as it would have,

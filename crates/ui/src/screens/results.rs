@@ -2153,7 +2153,16 @@ impl ResultsScreen {
                 ..
             } => Some(true),
             Input::Menu { repeat: false, .. } | Input::Activate { .. } => Some(false),
-            Input::Key(k) if k.down && !k.repeat && !k.composing => Some(false),
+            // A modifier alone is a shortcut begun (Settings' Ctrl+Comma
+            // lands the grade covered, not skipped).
+            Input::Key(k)
+                if k.down
+                    && !k.repeat
+                    && !k.composing
+                    && !super::prompt::modifier_only(&k.key) =>
+            {
+                Some(false)
+            }
             _ => None,
         }
     }
