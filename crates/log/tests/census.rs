@@ -75,6 +75,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/pads.rs", "ids = %ids", Device),
     // gilrs's fixed words of a reader not started (an errno, a library's name).
     ("desktop/src/pads.rs", "error = %e", Device),
+    // a song source plugin's id (its folder's name, as find.rs's).
+    ("desktop/src/library/managed.rs", "plugin = %plugin", Kind),
+    ("desktop/src/library/managed.rs", "unread = unread.len()", Number),
     ("desktop/src/room.rs", "song = %song", Number),
     ("desktop/src/room.rs", "stage = %stage", Number),
     ("desktop/src/share.rs", "error = %e.kind()", Kind),
@@ -96,6 +99,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     // why the credits' details were not taken: one of three fixed words
     // (absent, unreadable, another build's; round CR1b).
     ("desktop/src/shell.rs", "why = %why", Kind),
+    ("desktop/src/songs.rs", "plugins = asked.len()", Number),
+    ("desktop/src/songs.rs", "plugin = %plugin", Kind),
+    ("desktop/src/songs.rs", "songs = songs.len()", Number),
     ("desktop/src/sources/find.rs", "operation = %op", Kind),
     ("desktop/src/sources/find.rs", "plugin = %plugin", Kind),
     ("desktop/src/sources/mod.rs", "error = %e.kind()", Kind),

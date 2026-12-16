@@ -62,22 +62,20 @@ pub fn songs(snapshot: PlaybackSnapshot) -> Result<Vec<LibSong>, String> {
 /// the library's: each folder read as the library reads a song folder
 /// (links not followed), its id the plugin's, listed in its pack; a song
 /// whose id a bundled song has (`taken`) left out, as one whose folder
-/// holds no song the game plays, each said in a record. Blocking: run off
-/// the window's thread.
+/// holds no song the game plays: counted in a record, the reasons by
+/// their kinds, never their words (they name files) nor the plugin's ids.
+/// Blocking: run off the window's thread.
 pub fn plugin_songs(
     plugin: &str,
     kept: &[ddi_source_host::KeptSong],
     taken: &std::collections::HashSet<String>,
 ) -> Vec<LibSong> {
     let mut out = Vec::with_capacity(kept.len());
+    let mut bundled = 0usize;
+    let mut unread = Vec::new();
     for song in kept {
         if taken.contains(&song.id) {
-            ddi_log::warn!(
-                target: "ddi::sources",
-                plugin = %plugin,
-                song = %song.id,
-                "a kept song has a bundled song's id: left out"
-            );
+            bundled += 1;
             continue;
         }
         match ddi_source_host::managed::read(song, &super::legacy_text) {
@@ -93,14 +91,18 @@ pub fn plugin_songs(
                 work: None,
                 fetched: None,
             }),
-            Err(why) => ddi_log::warn!(
-                target: "ddi::sources",
-                plugin = %plugin,
-                song = %song.id,
-                why = ?why,
-                "a kept song did not read"
-            ),
+            Err(why) => unread.push(why),
         }
+    }
+    if bundled > 0 || !unread.is_empty() {
+        ddi_log::warn!(
+            target: "ddi::sources",
+            plugin = %plugin,
+            bundled,
+            unread = unread.len(),
+            "songs a plugin keeps left out"
+        );
+        ddi_ui::import_records::kinds("plugin", "passed over", &unread);
     }
     out
 }
