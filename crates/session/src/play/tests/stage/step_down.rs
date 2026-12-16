@@ -786,3 +786,92 @@ fn everyone_starts_on_their_own_chart_from_the_first_note() {
         .collect();
     assert!(still_in.windows(2).all(|w| w[0] >= w[1]), "{still_in:?}");
 }
+
+/// Round S2b, item 9: a step's boundary is a bar line, as the attacks'
+/// checkpoints are, and a checkpoint runs `JUDGE_LAG` behind the song.
+/// A step whose boundary is a checkpoint is told in the frame that
+/// checkpoint runs, after what it commits, so the order decides between
+/// their lines: no attack moment is told a frame or two after a step's,
+/// and no step's line is begun and cut a moment on. Over the autoplayed
+/// player's climbs from Medium against CPUs of every level, and the long
+/// chart as picked; the lines begun and cut within 0.2 s are printed
+/// for the round's report.
+#[test]
+fn a_step_at_an_attack_s_checkpoint_is_told_in_the_frame_it_runs() {
+    use crate::announcer::trace::Step;
+    let song = bundled("beatucada");
+    let stage = medium(&song);
+    let folders: Vec<String> = ddi_library::announcer::Line::all()
+        .into_iter()
+        .filter(|l| crate::announcer::battle::stage_speaks(*l))
+        .map(|l| l.folder())
+        .collect();
+    let folders: Vec<&str> = folders.iter().map(String::as_str).collect();
+    let mut together = 0;
+    // Each level under Adaptive from Medium, then as picked on the long
+    // chart (no steps: the milestones and the attacks alone).
+    let runs = (0..=10)
+        .map(|l| (l, ddi_room::Charts::Adaptive, stage))
+        .chain((0..=10).map(|l| (l, ddi_room::Charts::AsPicked, super::LONG)));
+    for (level, charts, chart) in runs {
+        let mut practice = step_room(3, level, charts);
+        let mut now = 0;
+        let order = begin_at(&song, &mut practice, &mut now, chart);
+        let (s, _) = play_voiced(
+            &song,
+            &Settings::default(),
+            &mut practice,
+            &order,
+            true,
+            Some(voice_of(&folders)),
+        );
+        let checkpoints = s
+            .battle()
+            .unwrap()
+            .attacks()
+            .unwrap()
+            .ledger()
+            .checkpoints_us()
+            .to_vec();
+        for (st, told) in s.player.steps().iter().zip(s.steps_told()) {
+            let at_checkpoint = checkpoints
+                .iter()
+                .any(|&cp| (cp as f64 / 1e6 - st.boundary).abs() < 1e-6);
+            for a in s.attacks_told() {
+                let apart = a.at - told.at;
+                if at_checkpoint && apart.abs() < 0.1 {
+                    assert_eq!(apart, 0.0, "level {level}: {st:?} {told:?} {a:?}");
+                    together += 1;
+                }
+            }
+        }
+        let trace = s.announcer_trace();
+        for e in trace.entries() {
+            let said = e.steps.iter().find_map(|s| match s {
+                Step::Said { at, .. } => Some(*at),
+                _ => None,
+            });
+            let cut = e.steps.iter().find_map(|s| match s {
+                Step::Cut { at, by, .. } => Some((*at, *by)),
+                _ => None,
+            });
+            if let (Some(said), Some((cut, by))) = (said, cut)
+                && cut - said < 0.2
+            {
+                let by = trace.kind_of(by).unwrap_or_default();
+                eprintln!(
+                    "level {level} {charts:?}: {} begun at {said:.3}, cut at {cut:.3} by {by}",
+                    e.kind
+                );
+                assert!(
+                    !e.kind.starts_with("battle step"),
+                    "level {level}: {} cut by {by} {:.3} s on",
+                    e.kind,
+                    cut - said
+                );
+            }
+        }
+    }
+    eprintln!("steps told with an attack moment of their checkpoint: {together}");
+    assert!(together > 0, "a step and an attack at one checkpoint");
+}

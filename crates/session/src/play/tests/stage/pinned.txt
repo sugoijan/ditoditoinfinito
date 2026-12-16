@@ -437,23 +437,23 @@
   told: MatchBegin@0.02, Survivors(4)@31.68, Survivors(2)@74.78
   left at its prompt: P2 = P3 > P4x > P5x > P6x · watched · mine Forfeit · policy Spread
 == adaptive, stepping down
-  digest: 0x0d16a5b9074865a5 (4167 lines)
+  digest: 0xc27d9e75f17dc6c4 (4167 lines)
   outcome: P2 > P4 > P3 > P1x · mine Out { at: 31.68374316939891 } · policy Spread
     P1: score Some(-1219592) percent Some(0) grade "F" life 0 out Some(31684) combo 0 tiers [0, 0, 0, 0, 0, 0, 20] sent Some(0) taken Some(0) shocks Some(0) chart Some("Beginner")
     P2: score Some(1240201) percent Some(9176) grade "S" life 1000000 out None combo 55 tiers [11, 16, 25, 3, 0, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart Some("Medium")
     P3: score Some(1069082) percent Some(8005) grade "A" life 1000000 out None combo 32 tiers [6, 7, 23, 9, 0, 1, 0] sent Some(0) taken Some(0) shocks Some(0) chart Some("Medium")
     P4: score Some(1096285) percent Some(7880) grade "A" life 1000000 out None combo 33 tiers [16, 5, 15, 12, 3, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart Some("Medium")
-  told: MatchBegin@0.02, LifeCritical@9.65, StepDown@12.62, StepDown@18.52, StepDown@24.42, Eliminated@32.52
+  told: MatchBegin@0.02, LifeCritical@9.65, StepDown@12.63, StepDown@18.55, StepDown@24.45, Eliminated@32.52
   steps: rung 1@8.94, rung 2@13.98, rung 3@20.62
   left at its prompt: P2 > P4 > P3 > P1f · mine Forfeit · policy Spread
 == adaptive, stepping up
-  digest: 0x110d3d28dc9544d9 (4143 lines)
+  digest: 0x4788db382dfda1f1 (4143 lines)
   outcome: P1 > P2 > P4 > P3 · mine Live { life: 1.0, score: 2438606, steps: 3 } · policy Spread
     P1: score Some(2438606) percent Some(9687) grade "SS" life 1000000 out None combo 207 tiers [243, 0, 0, 0, 0, 0, 1] sent Some(4) taken Some(3) shocks Some(0) chart Some("Challenge") (harder)
     P2: score Some(2199790) percent Some(8037) grade "A" life 1000000 out None combo 117 tiers [110, 97, 65, 4, 0, 0, 7] sent Some(4) taken Some(3) shocks Some(1) chart Some("Challenge") (harder)
     P3: score Some(1943119) percent Some(7087) grade "B" life 800000 out None combo 111 tiers [89, 55, 110, 19, 1, 0, 9] sent Some(3) taken Some(4) shocks Some(3) chart Some("Challenge") (harder)
     P4: score Some(2122568) percent Some(7735) grade "A" life 1000000 out None combo 76 tiers [105, 63, 95, 15, 0, 0, 5] sent Some(3) taken Some(4) shocks Some(2) chart Some("Challenge") (harder)
-  told: MatchBegin@0.02, StepUp@36.22, StepUp@49.98, StepUp@61.80
+  told: MatchBegin@0.02, StepUp@36.25, StepUp@50.02, StepUp@61.82
   steps: rung 2@31.48, rung 3@45.25, rung 4@57.05
   left at its prompt: P2 > P4 > P3 > P1f · mine Forfeit · policy Spread
 == adaptive, watched

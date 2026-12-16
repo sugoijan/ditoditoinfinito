@@ -2329,6 +2329,21 @@ impl Battle {
         self.attacks.as_ref()
     }
 
+    /// Whether a checkpoint of the attacks this device runs (CPU
+    /// practice's; a live room's come from the room) at or before song
+    /// second `at` has still to run: it runs once every competitor still
+    /// in is judged past it, [`ddi_engine::player::JUDGE_LAG`] behind the
+    /// song, so what it commits comes that much after a moment of the
+    /// player's own at the same time (round S2b, item 9).
+    pub fn checkpoint_due_by(&self, at: f64) -> bool {
+        self.remote_live.is_none()
+            && self
+                .attacks
+                .as_ref()
+                .and_then(attacks::AttackRunner::next_checkpoint)
+                .is_some_and(|cp| attacks::micros(cp) <= attacks::micros(at))
+    }
+
     /// The local player's power bar (its share and whether full), where
     /// the battle has attacks: none once the stage is won or they are
     /// out (plan `multiplayer-ui`: a confirmed winner's power

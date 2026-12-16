@@ -37,6 +37,10 @@ pub const FAIL_FADE: f64 = 1.2;
 /// jump (`ddi_engine::clock`'s re-anchor, past its 50 ms glitch bound;
 /// a filtered step moves it a tenth of that at most).
 const CLOCK_JUMP: f64 = 0.04;
+/// How long past its boundary a step's line waits at most for the
+/// attacks' checkpoint at it to run ([`PlaySession::tell_steps`]):
+/// [`ddi_engine::player::JUDGE_LAG`] and a few frames.
+const STEP_HOLD: f64 = 0.1;
 pub const FAIL_HOLD: f64 = 1.8;
 /// Cancel: a second press within [`CANCEL_DOUBLE_TAP`] seconds, or one
 /// press held [`CANCEL_HOLD`]; a single tap only shows the hint, for
@@ -2343,6 +2347,22 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         use ddi_library::announcer::Battle as Event;
         while let Some(st) = self.player.steps().get(self.steps_told.len()).copied() {
             if st.boundary > t {
+                break;
+            }
+            // A boundary is a bar line, as the attacks' checkpoints are:
+            // one at it is run [`JUDGE_LAG`] later, so the step is told
+            // in the frame it runs, after what it commits, and the order
+            // decides between their lines (an attack against the player
+            // over the step, never the step begun and cut a frame or two
+            // on: round S2b, item 9). Never more than [`STEP_HOLD`].
+            //
+            // [`JUDGE_LAG`]: ddi_engine::player::JUDGE_LAG
+            if t < st.boundary + STEP_HOLD
+                && self
+                    .battle
+                    .as_ref()
+                    .is_some_and(|b| b.checkpoint_due_by(st.boundary))
+            {
                 break;
             }
             let event = if st.up {
