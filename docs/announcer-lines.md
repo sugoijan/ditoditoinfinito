@@ -290,16 +290,17 @@ the overflow, and passes over the other counts' folders).
 The comments are spaced out (since round S2d; the numbers are
 proposed, to be tuned by ear). StepMania says one every 10 s from the
 play's start; here the first comes once 15 s of notes have come since
-the first (a break of more than 2 s between two notes not counting)
-and 40 notes have been judged. After that, none until 5 s after the
+the first, and either 40 notes have been judged or 20 s of notes have
+come (a break of more than 2 s between two notes not counting in either
+time). After that, none until 5 s after the
 voice of the last line said (of any kind) has ended, and 20 s after the
 last comment started (10 s where the life is in another state: full,
 otherwise, in danger). Nor is one started where its voice and 3 s more
 would reach a line the game expects: the next combo count the pack has
 a folder for (the time its step comes, if the combo holds) or the
 play's end line; it waits for that line instead, and says the life as
-it is then. `comment danger` comes sooner: from 5 s of notes and 10
-notes, 2 s after the last line's voice, and neither another comment
+it is then. `comment danger` comes sooner: from 5 s of notes and
+either 10 notes or 8 s of notes, 2 s after the last line's voice, and neither another comment
 nor a line expected holds it back. `combo stopped` and `life lost` are
 each not said again within 2 s of the last. Beyond that there is no
 shared gap: what happens when two lines meet is below. A quit or a

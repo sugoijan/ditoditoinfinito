@@ -236,7 +236,7 @@ pub enum Tag {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spacing {
     /// No remark before this much running time of notes since the first
-    /// judged note, and this many notes judged.
+    /// judged note, and this many notes judged or more running time.
     pub start: Start,
     /// No remark until this long after the voiced end of the last line
     /// said, of any kind (a line cut: its cut's end).
@@ -258,13 +258,17 @@ pub struct Spacing {
     pub danger: Danger,
 }
 
-/// When remarks may begin: running time since the first judged note (a
-/// gap between two notes longer than the comeback's `break_after` does
-/// not count, as for the comeback) and notes judged, both reached.
+/// When remarks may begin: once `seconds` of running time since the
+/// first judged note have come, and either `notes` notes have been judged
+/// or `or_seconds` of running time have come (a sparse chart's escape:
+/// the coordinator's of 2026-12-16, round S2d). Running time: a gap
+/// between two notes longer than the comeback's `break_after` does not
+/// count, as for the comeback.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Start {
     pub seconds: f64,
     pub notes: u32,
+    pub or_seconds: f64,
 }
 
 /// [`Spacing::danger`]'s numbers.
@@ -280,6 +284,7 @@ impl Default for Spacing {
             start: Start {
                 seconds: 15.0,
                 notes: 40,
+                or_seconds: 20.0,
             },
             after_line: 5.0,
             between: 20.0,
@@ -290,6 +295,7 @@ impl Default for Spacing {
                 start: Start {
                     seconds: 5.0,
                     notes: 10,
+                    or_seconds: 8.0,
                 },
                 after_line: 2.0,
             },

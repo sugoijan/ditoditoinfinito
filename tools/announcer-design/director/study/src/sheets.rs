@@ -2061,17 +2061,19 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
         let p = &rules.spacing;
         often.push(if kind.has(Tag::Failing) {
             format!(
-                "Under the director's spacing (round S2d, proposed): not before {} of notes and {} notes; {} after the last line's voice; {} after the last remark where that was danger too.",
+                "Under the director's spacing (round S2d, proposed): not before {} of notes and either {} notes or {} of notes; {} after the last line's voice; {} after the last remark where that was danger too.",
                 seconds(p.danger.start.seconds),
                 p.danger.start.notes,
+                seconds(p.danger.start.or_seconds),
                 seconds(p.danger.after_line),
                 seconds(p.between)
             )
         } else {
             format!(
-                "Under the director's spacing (round S2d, proposed): not before {} of notes and {} notes; {} after the last line's voice; {} after the last remark's start ({} where its state was another); its voice ending {} before a milestone or the play's end line expected.",
+                "Under the director's spacing (round S2d, proposed): not before {} of notes and either {} notes or {} of notes; {} after the last line's voice; {} after the last remark's start ({} where its state was another); its voice ending {} before a milestone or the play's end line expected.",
                 seconds(p.start.seconds),
                 p.start.notes,
+                seconds(p.start.or_seconds),
                 seconds(p.after_line),
                 seconds(p.between),
                 seconds(p.between_changed),

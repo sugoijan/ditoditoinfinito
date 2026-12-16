@@ -794,6 +794,7 @@ function renderRules() {
   <div><h3>How far apart the remarks come (round S2d, proposed, to tune by ear)</h3>
   ${ruleRow(["spacing", "start", "seconds"], "No remark before this long of notes (a break longer than the comeback's gap not counting)", "num", { step: 1, unit: "s" })}
   ${ruleRow(["spacing", "start", "notes"], "and this many notes judged", "num", { step: 1 })}
+  ${ruleRow(["spacing", "start", "or_seconds"], "or this long of notes, whichever first", "num", { step: 1, unit: "s" })}
   ${ruleRow(["spacing", "after_line"], "No remark until this long after the last line's voice ended", "num", { step: 0.5, unit: "s" })}
   ${ruleRow(["spacing", "between"], "Between two remarks' starts", "num", { step: 1, unit: "s" })}
   ${ruleRow(["spacing", "between_changed"], "where the state changed (hot, good, danger)", "num", { step: 1, unit: "s" })}
@@ -801,6 +802,7 @@ function renderRules() {
   ${ruleRow(["spacing", "late"], "A line expected looked at again this long after it was due", "num", { step: 0.25, unit: "s" })}
   ${ruleRow(["spacing", "danger", "start", "seconds"], "Danger: none before this long of notes", "num", { step: 1, unit: "s" })}
   ${ruleRow(["spacing", "danger", "start", "notes"], "and this many notes", "num", { step: 1 })}
+  ${ruleRow(["spacing", "danger", "start", "or_seconds"], "or this long of notes, whichever first", "num", { step: 1, unit: "s" })}
   ${ruleRow(["spacing", "danger", "after_line"], "Danger: this long after the last line's voice", "num", { step: 0.5, unit: "s" })}
   </div>
   <div><h3>Choices, open and decided</h3>

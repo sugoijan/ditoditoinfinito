@@ -342,10 +342,11 @@ fn spacing(rules: &Rules) -> Paragraph {
     let d = &p.danger;
     let s = vec![
         format!(
-            "The remarks (the periodic comments, the evaluation's remarks; never a milestone) begin only once {} of notes have come since the first, a break of more than {} between two notes not counting, and {} notes have been judged.",
+            "The remarks (the periodic comments, the evaluation's remarks; never a milestone) begin only once {} of notes have come since the first, and either {} notes have been judged or {} of notes have come, a break of more than {} between two notes not counting in either time.",
             seconds(p.start.seconds),
-            seconds(rules.comeback.break_after),
-            p.start.notes
+            p.start.notes,
+            seconds(p.start.or_seconds),
+            seconds(rules.comeback.break_after)
         ),
         format!(
             "No remark starts until {} after the voice of the last line said, of any kind, has ended; {} after the last remark started, or {} where its state (hot, good, danger) is another.",
@@ -359,9 +360,10 @@ fn spacing(rules: &Rules) -> Paragraph {
             seconds(p.late)
         ),
         format!(
-            "The danger comment, about failing, keeps numbers of its own: it begins once {} of notes and {} notes have come, comes {} after the last line's voice, and neither a remark of another state nor a line expected holds it back.",
+            "The danger comment, about failing, keeps numbers of its own: it begins once {} of notes and either {} notes or {} of notes have come, comes {} after the last line's voice, and neither a remark of another state nor a line expected holds it back.",
             seconds(d.start.seconds),
             d.start.notes,
+            seconds(d.start.or_seconds),
             seconds(d.after_line)
         ),
         "Milestones, events, urgent lines and battle lines keep their rules. These numbers are proposed, to be tuned by ear (round S2d).".to_string(),

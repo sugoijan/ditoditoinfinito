@@ -535,7 +535,7 @@ fn ahead_of(first: f64, every: f64, n: u32) -> ahead::Ahead {
 }
 
 /// The comments by the life, spaced by the director's spacing (round
-/// S2d): none before 15 s of notes and 40 of them; each 5 s after the
+/// S2d): none before 15 s of notes and 40 of them or 20 s; each 5 s after the
 /// last line's voice at least, 20 s after the last remark (10 s in
 /// another state); a remark about failing by its own numbers.
 #[test]

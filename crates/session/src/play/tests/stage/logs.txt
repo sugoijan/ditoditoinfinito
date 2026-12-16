@@ -1,14 +1,14 @@
 # play: moments, lines, packed bytes, in the record (base64), readable JSON
-full combo: 18 moments, 11 lines, 1187 bytes (1584 in the record), 4797 JSON
-breaks and milestones: 20 moments, 12 lines, 1113 bytes (1484 in the record), 5124 JSON
-a clear: 17 moments, 9 lines, 946 bytes (1264 in the record), 4081 JSON
-a fail: 8 moments, 4 lines, 615 bytes (820 in the record), 2032 JSON
+full combo: 19 moments, 12 lines, 1201 bytes (1604 in the record), 5113 JSON
+breaks and milestones: 20 moments, 12 lines, 1116 bytes (1488 in the record), 5104 JSON
+a clear: 18 moments, 10 lines, 1048 bytes (1400 in the record), 4396 JSON
+a fail: 8 moments, 4 lines, 613 bytes (820 in the record), 2029 JSON
 a quit: 7 moments, 3 lines, 468 bytes (624 in the record), 1642 JSON
 a battery: 10 moments, 6 lines, 867 bytes (1156 in the record), 2735 JSON
-a restart: 11 moments, 6 lines, 872 bytes (1164 in the record), 3008 JSON
-results revealed: 16 moments, 9 lines, 1142 bytes (1524 in the record), 4175 JSON
-results skipped: 16 moments, 9 lines, 1142 bytes (1524 in the record), 4175 JSON
-results on the play's sound: 16 moments, 9 lines, 1142 bytes (1524 in the record), 4175 JSON
+a restart: 15 moments, 10 lines, 1105 bytes (1476 in the record), 4247 JSON
+results revealed: 17 moments, 10 lines, 1156 bytes (1544 in the record), 4491 JSON
+results skipped: 17 moments, 10 lines, 1156 bytes (1544 in the record), 4491 JSON
+results on the play's sound: 17 moments, 10 lines, 1156 bytes (1544 in the record), 4491 JSON
 stage 1 of 2: 5 moments, 5 lines, 715 bytes (956 in the record), 2023 JSON
 stage 2 of 2, revealed: 4 moments, 4 lines, 687 bytes (916 in the record), 1706 JSON
 a stage without presses: 6 moments, 5 lines, 666 bytes (888 in the record), 1992 JSON
