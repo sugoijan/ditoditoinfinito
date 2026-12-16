@@ -93,6 +93,101 @@ impl Grade {
     }
 }
 
+/// A lamp of our ruleset, DDI, above a plain clear, as its line at the
+/// play's end names it (`gameplay lamp …`, ours; plan
+/// `announcer-revamp`, section 2.21): the play's lamp
+/// (`ddi_engine::rules::ddi::Lamp`) said alone. A plain clear and
+/// Absolute Dito say `gameplay cleared` there instead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Lamp {
+    BreakFlag,
+    FullCombo,
+    GreatFlag,
+    GloriousFullCombo,
+    GloriousFlag,
+    AmazingFullCombo,
+}
+
+impl Lamp {
+    pub const ALL: [Lamp; 6] = [
+        Lamp::BreakFlag,
+        Lamp::FullCombo,
+        Lamp::GreatFlag,
+        Lamp::GloriousFullCombo,
+        Lamp::GloriousFlag,
+        Lamp::AmazingFullCombo,
+    ];
+
+    /// Its name in its line's folder (`gameplay lamp great flag`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Lamp::BreakFlag => "break flag",
+            Lamp::FullCombo => "full combo",
+            Lamp::GreatFlag => "great flag",
+            Lamp::GloriousFullCombo => "glorious full combo",
+            Lamp::GloriousFlag => "glorious flag",
+            Lamp::AmazingFullCombo => "amazing full combo",
+        }
+    }
+}
+
+/// A results grade of DDI's own letters, as its line names it
+/// (`evaluation grade …`, ours; plan `announcer-revamp`, section 2.21):
+/// D to SSS, and Absolute Dito's (Absolute Bot's too), which says the top
+/// lamp and the top grade at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Letter {
+    Absolute,
+    Sss,
+    Ss,
+    S,
+    A,
+    B,
+    C,
+    D,
+}
+
+impl Letter {
+    pub const ALL: [Letter; 8] = [
+        Letter::Absolute,
+        Letter::Sss,
+        Letter::Ss,
+        Letter::S,
+        Letter::A,
+        Letter::B,
+        Letter::C,
+        Letter::D,
+    ];
+
+    /// Its name in its line's folder (`evaluation grade ss`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Letter::Absolute => "absolute",
+            Letter::Sss => "sss",
+            Letter::Ss => "ss",
+            Letter::S => "s",
+            Letter::A => "a",
+            Letter::B => "b",
+            Letter::C => "c",
+            Letter::D => "d",
+        }
+    }
+
+    /// StepMania's grade folder today's game says for it, which its line
+    /// falls back on (after Etterna's `aaaaa` for the best).
+    pub fn old(self) -> Grade {
+        match self {
+            Letter::Absolute => Grade::Aaaa,
+            Letter::Sss => Grade::Aaa,
+            Letter::Ss => Grade::Aa,
+            Letter::S => Grade::A,
+            Letter::A => Grade::B,
+            Letter::B => Grade::C,
+            Letter::C | Letter::D => Grade::D,
+        }
+    }
+}
+
 /// Song select's comment on the song chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Comment {
@@ -176,13 +271,37 @@ pub enum Battle {
     MatchWon,
     MatchNotWon,
     MatchDrawn,
+    /// Everyone else is out before the song ends: said during the play,
+    /// in place of [`Battle::StageWon`] (which it falls back on).
+    LastOneStanding,
+    /// The local player's place in the stage, said on its results as the
+    /// stage's points come in: first alone, first shared, second, third,
+    /// fourth or lower.
+    StageFirst,
+    StageFirstShared,
+    StageSecond,
+    StageThird,
+    StagePlaced,
+    /// The change in the match's standings, said as the rows slide (none
+    /// where unchanged, or on the match's first stage): up to first, up,
+    /// down.
+    StandingsLead,
+    StandingsUp,
+    StandingsDown,
+    /// The local player's place in the match, said on its final stage's
+    /// results as the rows slide, in place of the standings' change.
+    MatchFirst,
+    MatchFirstShared,
+    MatchSecond,
+    MatchThird,
+    MatchPlaced,
 }
 
 /// The players-still-in counts [`Battle::Survivors`] speaks at.
 pub const SURVIVOR_MILESTONES: [u8; 2] = [4, 2];
 
 impl Battle {
-    pub const ALL: [Battle; 18] = [
+    pub const ALL: [Battle; 32] = [
         Battle::MatchBegin,
         Battle::StageBegin,
         Battle::FinalStage,
@@ -201,6 +320,20 @@ impl Battle {
         Battle::MatchWon,
         Battle::MatchNotWon,
         Battle::MatchDrawn,
+        Battle::LastOneStanding,
+        Battle::StageFirst,
+        Battle::StageFirstShared,
+        Battle::StageSecond,
+        Battle::StageThird,
+        Battle::StagePlaced,
+        Battle::StandingsLead,
+        Battle::StandingsUp,
+        Battle::StandingsDown,
+        Battle::MatchFirst,
+        Battle::MatchFirstShared,
+        Battle::MatchSecond,
+        Battle::MatchThird,
+        Battle::MatchPlaced,
     ];
 
     /// Its folder's name after `battle `.
@@ -223,6 +356,20 @@ impl Battle {
             Battle::MatchWon => "match won",
             Battle::MatchNotWon => "match not won",
             Battle::MatchDrawn => "match drawn",
+            Battle::LastOneStanding => "last one standing",
+            Battle::StageFirst => "stage first",
+            Battle::StageFirstShared => "stage first shared",
+            Battle::StageSecond => "stage second",
+            Battle::StageThird => "stage third",
+            Battle::StagePlaced => "stage placed",
+            Battle::StandingsLead => "standings lead",
+            Battle::StandingsUp => "standings up",
+            Battle::StandingsDown => "standings down",
+            Battle::MatchFirst => "match first",
+            Battle::MatchFirstShared => "match first shared",
+            Battle::MatchSecond => "match second",
+            Battle::MatchThird => "match third",
+            Battle::MatchPlaced => "match placed",
         };
         fixed.to_string()
     }
@@ -264,6 +411,9 @@ pub enum Line {
     FullCombo,
     /// `gameplay full combo w1|w2|w3` (ours): of that kind.
     FullComboW(u8),
+    /// `gameplay lamp <lamp>` (ours): the play's end under DDI, a lamp
+    /// above a plain clear.
+    Lamp(Lamp),
     /// `gameplay last life` (ours): one life left on a battery gauge.
     LastLife,
     /// `gameplay life lost` (ours): a battery gauge's life lost.
@@ -280,6 +430,10 @@ pub enum Line {
     NewRecord,
     /// `evaluation full combo w1…w4`.
     EvaluationFullCombo(u8),
+    /// `evaluation grade <letter>` (ours): DDI's grade as it lands.
+    Letter(Letter),
+    /// `evaluation near next` (ours): DDI's next letter was a note away.
+    NearNext,
     /// `evaluation <grade>`.
     Grade(Grade),
     /// `evaluation cheer`, after the results' line for a good grade.
@@ -345,6 +499,9 @@ impl Line {
             Line::FullComboW(1),
             Line::FullComboW(2),
             Line::FullComboW(3),
+        ]);
+        all.extend(Lamp::ALL.map(Line::Lamp));
+        all.extend([
             Line::LastLife,
             Line::LifeLost,
             Line::Cleared,
@@ -353,6 +510,8 @@ impl Line {
             Line::FirstClear,
             Line::NewRecord,
         ]);
+        all.extend(Letter::ALL.map(Line::Letter));
+        all.push(Line::NearNext);
         all.extend((1..=4).map(Line::EvaluationFullCombo));
         all.extend(Grade::ALL.map(Line::Grade));
         all.extend([Line::Cheer, Line::SelectMusicIntro]);
@@ -376,6 +535,7 @@ impl Line {
             Line::ComboStopped => "gameplay combo stopped",
             Line::FullCombo => "gameplay full combo",
             Line::FullComboW(k) => return format!("gameplay full combo w{k}"),
+            Line::Lamp(l) => return format!("gameplay lamp {}", l.name()),
             Line::LastLife => "gameplay last life",
             Line::LifeLost => "gameplay life lost",
             Line::Cleared => "gameplay cleared",
@@ -384,6 +544,8 @@ impl Line {
             Line::FirstClear => "evaluation first clear",
             Line::NewRecord => "evaluation new record",
             Line::EvaluationFullCombo(k) => return format!("evaluation full combo w{k}"),
+            Line::Letter(l) => return format!("evaluation grade {}", l.name()),
+            Line::NearNext => "evaluation near next",
             Line::Grade(g) => return format!("evaluation {}", g.name()),
             Line::Cheer => "evaluation cheer",
             Line::SelectMusicIntro => "select music intro",
@@ -418,6 +580,8 @@ impl Line {
             | Line::FirstClear
             | Line::NewRecord
             | Line::EvaluationFullCombo(_)
+            | Line::Letter(_)
+            | Line::NearNext
             | Line::Grade(_)
             | Line::Cheer => Spoken::Results,
             Line::SelectMusicIntro | Line::SelectMusic(_) => Spoken::Menu,
@@ -435,6 +599,9 @@ impl Line {
             | Line::LifeLost
             | Line::Quit
             | Line::FirstClear
+            | Line::Lamp(_)
+            | Line::Letter(_)
+            | Line::NearNext
             | Line::Battle(_) => Origin::Ours,
             Line::Combo(n) if !stepmanias_combo(n) => Origin::Ours,
             Line::Grade(Grade::Aaaaa | Grade::F) => Origin::Etterna,
@@ -447,9 +614,16 @@ impl Line {
     /// begin`, then on `gameplay ready` (whose role it takes); its life
     /// critical on the danger comment, its elimination on `gameplay
     /// failed` and the winner's finished song on `gameplay cleared`, each
-    /// of which says that moment in a play; the rest on nothing (an
-    /// attack's two and a step's two among them: no play has that
-    /// moment).
+    /// of which says that moment in a play; the last one standing on
+    /// `battle stage won`; a place in the stage or the match on today's
+    /// won (first), drawn (a shared first, after first's) or not won; the
+    /// rest on nothing (an attack's two, a step's two and the standings'
+    /// changes among them: no play has that moment). The lines of plan
+    /// `announcer-revamp`'s step 2 (section 2.21) fall back as the
+    /// director's draft has them (`ddi_voice_director::draft_fallbacks`,
+    /// flat lists): a lamp's on the full combo lines of its kind, then
+    /// cleared; a grade of DDI's letters on the folder today's game says
+    /// for it.
     pub fn chain(self) -> Vec<Line> {
         let mut chain = vec![self];
         match self {
@@ -460,6 +634,45 @@ impl Line {
             Line::Battle(Battle::LifeCritical) => chain.push(Line::CommentDanger),
             Line::Battle(Battle::Eliminated) => chain.push(Line::Failed),
             Line::Battle(Battle::SongFinished) => chain.push(Line::Cleared),
+            Line::Battle(Battle::LastOneStanding | Battle::StageFirst) => {
+                chain.push(Line::Battle(Battle::StageWon))
+            }
+            Line::Battle(Battle::StageFirstShared) => chain.extend([
+                Line::Battle(Battle::StageFirst),
+                Line::Battle(Battle::StageDrawn),
+            ]),
+            Line::Battle(Battle::StageSecond | Battle::StageThird | Battle::StagePlaced) => {
+                chain.push(Line::Battle(Battle::StageNotWon))
+            }
+            Line::Battle(Battle::MatchFirst) => chain.push(Line::Battle(Battle::MatchWon)),
+            Line::Battle(Battle::MatchFirstShared) => chain.extend([
+                Line::Battle(Battle::MatchFirst),
+                Line::Battle(Battle::MatchDrawn),
+            ]),
+            Line::Battle(Battle::MatchSecond | Battle::MatchThird | Battle::MatchPlaced) => {
+                chain.push(Line::Battle(Battle::MatchNotWon))
+            }
+            Line::Lamp(Lamp::BreakFlag) => chain.push(Line::Cleared),
+            Line::Lamp(l) => {
+                let (below, w) = match l {
+                    Lamp::GreatFlag => (Some(Lamp::FullCombo), 3),
+                    Lamp::GloriousFlag => (Some(Lamp::GloriousFullCombo), 2),
+                    Lamp::GloriousFullCombo => (None, 2),
+                    Lamp::AmazingFullCombo => (None, 1),
+                    _ => (None, 3),
+                };
+                chain.extend(below.map(Line::Lamp));
+                chain.extend([
+                    Line::FullComboW(w),
+                    Line::FullCombo,
+                    Line::EvaluationFullCombo(w),
+                    Line::Cleared,
+                ]);
+            }
+            Line::Letter(Letter::Absolute) => {
+                chain.extend([Line::Grade(Grade::Aaaaa), Line::Grade(Grade::Aaaa)])
+            }
+            Line::Letter(l) => chain.push(Line::Grade(l.old())),
             Line::Combo(n) if past_1000(n) => chain.push(Line::ComboOverflow),
             Line::Restart => chain.push(Line::Ready),
             Line::FullComboW(_) => chain.push(Line::FullCombo),

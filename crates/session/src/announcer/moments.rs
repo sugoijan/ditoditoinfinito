@@ -29,6 +29,7 @@ pub fn kind(line: Line) -> &'static str {
         Line::Combo(_) | Line::ComboOverflow => "milestone",
         Line::ComboStopped => "combo_broken",
         Line::FullCombo | Line::FullComboW(_) => "full_combo",
+        Line::Lamp(_) => "end_lamp",
         Line::LastLife => "last_life",
         Line::LifeLost => "life_lost",
         Line::Cleared => "cleared",
@@ -37,7 +38,8 @@ pub fn kind(line: Line) -> &'static str {
         Line::FirstClear => "first_clear",
         Line::NewRecord => "new_record",
         Line::EvaluationFullCombo(_) => "full_combo_result",
-        Line::Grade(_) => "grade",
+        Line::Grade(_) | Line::Letter(_) => "grade",
+        Line::NearNext => "near_next",
         Line::Cheer => "cheer",
         Line::SelectMusicIntro => "intro",
         Line::SelectMusic(c) => match c {
@@ -70,6 +72,20 @@ pub fn battle_kind(e: Battle) -> &'static str {
         Battle::MatchWon => "match_won",
         Battle::MatchNotWon => "match_not_won",
         Battle::MatchDrawn => "match_drawn",
+        Battle::LastOneStanding => "last_one_standing",
+        Battle::StageFirst => "stage_first",
+        Battle::StageFirstShared => "stage_first_shared",
+        Battle::StageSecond => "stage_second",
+        Battle::StageThird => "stage_third",
+        Battle::StagePlaced => "stage_placed",
+        Battle::StandingsLead => "standings_lead",
+        Battle::StandingsUp => "standings_up",
+        Battle::StandingsDown => "standings_down",
+        Battle::MatchFirst => "match_first",
+        Battle::MatchFirstShared => "match_first_shared",
+        Battle::MatchSecond => "match_second",
+        Battle::MatchThird => "match_third",
+        Battle::MatchPlaced => "match_placed",
     }
 }
 
@@ -282,6 +298,9 @@ mod tests {
             ]
             .map(Line::Battle),
         );
+        for line in Line::all() {
+            assert!(rules.kind(kind(line)).is_some(), "{line:?}");
+        }
         for line in lines {
             assert!(rules.kind(kind(line)).is_some(), "{line:?}");
         }

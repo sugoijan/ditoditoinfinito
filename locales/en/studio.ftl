@@ -381,6 +381,12 @@ studio-line-full-combo-w2 = Full combo, nearly perfect
 # A full combo with every note at the third judgment or better.
 studio-line-full-combo-w3 = Full combo, all good
 
+# The play's end under DDI's rules, said for the words the results show
+# beside the grade (never translated).
+# Variables:
+#   $lamp (String) - those words, in capitals ("GLORIOUS FLAG")
+studio-line-lamp = Play's end: { $lamp }
+
 studio-line-last-life = Last life
 studio-line-life-lost = Life lost
 studio-line-cleared = Cleared
@@ -388,6 +394,15 @@ studio-line-failed = Failed
 studio-line-quit = Quit
 studio-line-first-clear = First clear
 studio-line-new-record = New record
+
+# The results' line for a grade of DDI's rules, as it lands.
+# Variables:
+#   $grade (String) - the grade as the results show it, never translated ("SS", "Absolute Dito")
+studio-line-letter = DDI grade { $grade }
+
+# Said on the results when one note judged better would have reached the
+# next grade.
+studio-line-near-next = Near the next grade
 
 # The results' line for a grade.
 # Variables:
@@ -446,6 +461,30 @@ studio-line-battle-match-won = Match won
 studio-line-battle-match-not-won = Match not won
 studio-line-battle-match-drawn = Match drawn
 
+# Everyone else in the stage is out before the song ends.
+studio-line-battle-last-one-standing = Last one standing
+
+# A stage's results: the player's place in the stage, as its points come
+# in ("placed": fourth or lower).
+studio-line-battle-stage-first = Stage: first
+studio-line-battle-stage-first-shared = Stage: first, shared
+studio-line-battle-stage-second = Stage: second
+studio-line-battle-stage-third = Stage: third
+studio-line-battle-stage-placed = Stage: fourth or lower
+
+# A stage's results: how the player's place in the match's standings
+# changed, as the rows move.
+studio-line-battle-standings-lead = Standings: took the lead
+studio-line-battle-standings-up = Standings: up
+studio-line-battle-standings-down = Standings: down
+
+# A match's last stage's results: the player's place in the match.
+studio-line-battle-match-first = Match: first
+studio-line-battle-match-first-shared = Match: first, shared
+studio-line-battle-match-second = Match: second
+studio-line-battle-match-third = Match: third
+studio-line-battle-match-placed = Match: fourth or lower
+
 ## When each line is said: a sentence under the line's name, wrapped.
 
 studio-when-ready = As a song starts.
@@ -476,6 +515,17 @@ studio-when-full-combo-w3 = As the last note is hit, every note at the third jud
 studio-when-last-life = When one life is left on a gauge of lives.
 studio-when-life-lost = When a life is lost on a gauge of lives.
 studio-when-cleared = As the last note is judged.
+
+# The play's end under DDI's rules, by the words the results show beside
+# the grade (in capitals, never translated). A slip: a Good or worse, a
+# miss, a mine stepped on, a hold let go or a stray step. The judgment
+# names (Great, Glorious, Amazing, Absolute) are DDI's, never translated.
+studio-when-lamp-break-flag = At the end of a play under DDI's rules that slipped once (BREAK FLAG), in place of Cleared.
+studio-when-lamp-full-combo = At the end of a play under DDI's rules with no slip (FULL COMBO), in place of Cleared.
+studio-when-lamp-great-flag = At the end of a play under DDI's rules with no slip, one step Great and the rest Glorious or better (GREAT FLAG), in place of Cleared.
+studio-when-lamp-glorious-full-combo = At the end of a play under DDI's rules with every step Glorious or better (GLORIOUS FULL COMBO), in place of Cleared.
+studio-when-lamp-glorious-flag = At the end of a play under DDI's rules with one step Glorious and the rest Amazing or better (GLORIOUS FLAG), in place of Cleared.
+studio-when-lamp-amazing-full-combo = At the end of a play under DDI's rules with every step Amazing or better, not all Absolute (AMAZING FULL COMBO), in place of Cleared.
 studio-when-failed = When the life runs out.
 studio-when-quit = On the results of a song the player quit.
 studio-when-first-clear = On the results, the first time a chart is cleared.
@@ -499,6 +549,16 @@ studio-when-grade-c = On the results, for the sixth grade.
 studio-when-grade-d = On the results, for the lowest passing grade.
 studio-when-grade-failed = On the results of a failed song.
 
+# The results' lines for DDI's own grades.
+# Variables:
+#   $grade (String) - the grade as the results show it, never translated ("SS")
+studio-when-letter = On the results under DDI's rules, as the grade { $grade } lands.
+
+# Absolute Dito: DDI's best grade and best lamp at once.
+studio-when-letter-absolute = On the results under DDI's rules, as Absolute Dito lands: every step Absolute.
+
+studio-when-near-next = On the results under DDI's rules, after the grade and a record's line, where one note judged better would have reached the next grade. Never after SSS or Absolute Dito, nor in a battle.
+
 studio-when-cheer = 2.5 seconds after the results' line, for the third best grade or better.
 studio-when-select-intro = Each time the song list shows, after a song too.
 studio-when-select-new = When a chart is chosen that was never played under these rules.
@@ -521,13 +581,29 @@ studio-when-battle-step-down = When the player steps down to an easier chart, as
 studio-when-battle-survivors = When the players still in the stage become { $count }.
 
 studio-when-battle-eliminated = When the player's life runs out: out of the stage.
-studio-when-battle-stage-won = As the player wins the stage alone, even before the song ends.
-studio-when-battle-stage-not-won = On the results of a stage the player finished without winning.
-studio-when-battle-stage-drawn = On the results of a stage whose first place the player shares.
-studio-when-battle-song-finished = As a player who already won the stage reaches the song's end.
-studio-when-battle-match-won = On the results of a match's last stage, the match won.
-studio-when-battle-match-not-won = On the results of a match's last stage, the match not won.
-studio-when-battle-match-drawn = On the results of a match's last stage, first place shared.
+studio-when-battle-stage-won = In place of Last one standing and Stage: first, where a pack lacks them.
+studio-when-battle-stage-not-won = In place of Stage: second, Stage: third and Stage: fourth or lower, where a pack lacks them.
+studio-when-battle-stage-drawn = In place of Stage: first, shared, where a pack lacks it and Stage: first.
+
+# The line is no longer said: the play's end says the play's own line.
+studio-when-battle-song-finished = No longer said: the end of the winner's play says how the play went.
+studio-when-battle-match-won = In place of Match: first, where a pack lacks it.
+studio-when-battle-match-not-won = In place of Match: second, Match: third and Match: fourth or lower, where a pack lacks them.
+studio-when-battle-match-drawn = In place of Match: first, shared, where a pack lacks it and Match: first.
+studio-when-battle-last-one-standing = As everyone else in the stage is out before the song ends.
+studio-when-battle-stage-first = On a stage's results, as its points come in: the player is first, alone.
+studio-when-battle-stage-first-shared = On a stage's results, as its points come in: the player shares first place.
+studio-when-battle-stage-second = On a stage's results, as its points come in: the player is second.
+studio-when-battle-stage-third = On a stage's results, as its points come in: the player is third.
+studio-when-battle-stage-placed = On a stage's results, as its points come in: the player is fourth or lower.
+studio-when-battle-standings-lead = On a stage's results, as the match's standings move: the player takes first place. Not on the match's first or last stage.
+studio-when-battle-standings-up = On a stage's results, as the match's standings move: the player moves up, not to first. Not on the match's first or last stage.
+studio-when-battle-standings-down = On a stage's results, as the match's standings move: the player moves down. Not on the match's first or last stage.
+studio-when-battle-match-first = On the results of a match's last stage, as the standings move: the player is first in the match, alone.
+studio-when-battle-match-first-shared = On the results of a match's last stage, as the standings move: the player shares first place in the match.
+studio-when-battle-match-second = On the results of a match's last stage, as the standings move: the player is second in the match.
+studio-when-battle-match-third = On the results of a match's last stage, as the standings move: the player is third in the match.
+studio-when-battle-match-placed = On the results of a match's last stage, as the standings move: the player is fourth or lower in the match.
 
 ## A line's zone, under its name and when it is said.
 

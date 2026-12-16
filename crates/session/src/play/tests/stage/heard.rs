@@ -36,21 +36,68 @@ fn heard_voice(lines: &[Line], late: &[Line]) -> crate::announcer::SharedVoice<f
 /// Every line a play of one's own and its results say, and a few combo
 /// counts of ours.
 fn play_lines() -> Vec<Line> {
-    let mut lines: Vec<Line> = Line::all()
-        .into_iter()
-        .filter(|l| crate::announcer::speaks(*l))
-        .collect();
-    lines.extend([Line::Combo(20), Line::Combo(64), Line::Combo(150)]);
-    lines
+    lines_of(
+        crate::announcer::speaks,
+        false,
+        &[Line::Combo(20), Line::Combo(64), Line::Combo(150)],
+    )
 }
 
 /// Every line a stage says.
 fn stage_lines() -> Vec<Line> {
-    let mut lines: Vec<Line> = Line::all()
-        .into_iter()
-        .filter(|l| crate::announcer::battle::stage_speaks(*l))
-        .collect();
-    lines.extend([Line::Combo(20), Line::Combo(64)]);
+    lines_of(
+        crate::announcer::battle::stage_speaks,
+        true,
+        &[Line::Combo(20), Line::Combo(64)],
+    )
+}
+
+/// The lines `speaks` says (a stage's, `stage`), then `counts`, then those of step 2 (round
+/// S2b: the lamps, DDI's letters, near the next one, a stage's places
+/// and standings), each sound as long as before they came (a line is
+/// told apart by its length).
+fn lines_of(speaks: fn(Line) -> bool, stage: bool, counts: &[Line]) -> Vec<Line> {
+    use ddi_library::announcer::Battle as B;
+    let step_2 = |l: &Line| {
+        matches!(
+            l,
+            Line::Lamp(_)
+                | Line::Letter(_)
+                | Line::NearNext
+                | Line::Battle(
+                    B::LastOneStanding
+                        | B::StageFirst
+                        | B::StageFirstShared
+                        | B::StageSecond
+                        | B::StageThird
+                        | B::StagePlaced
+                        | B::StandingsLead
+                        | B::StandingsUp
+                        | B::StandingsDown
+                        | B::MatchFirst
+                        | B::MatchFirstShared
+                        | B::MatchSecond
+                        | B::MatchThird
+                        | B::MatchPlaced
+                )
+        )
+    };
+    // What a stage spoke before step 2: its grade's lines and DDI's lamps
+    // came with it.
+    let before = |l: &Line| {
+        if !step_2(l) && stage {
+            matches!(l, Line::Battle(_) | Line::HereWeGo | Line::Quit)
+                || l.is_combo()
+                || crate::announcer::battle::end_line(*l)
+                || B::ALL.iter().any(|&e| Line::Battle(e).chain().contains(l))
+        } else {
+            !step_2(l)
+        }
+    };
+    let all: Vec<Line> = Line::all().into_iter().filter(|l| speaks(*l)).collect();
+    let mut lines: Vec<Line> = all.iter().copied().filter(before).collect();
+    lines.extend_from_slice(counts);
+    lines.extend(all.into_iter().filter(|l| !before(l)));
     lines
 }
 

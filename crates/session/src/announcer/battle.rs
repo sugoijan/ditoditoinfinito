@@ -85,7 +85,21 @@ impl VoicePolicy {
             | Event::StageDrawn
             | Event::MatchWon
             | Event::MatchNotWon
-            | Event::MatchDrawn => 40,
+            | Event::MatchDrawn
+            | Event::LastOneStanding
+            | Event::StageFirst
+            | Event::StageFirstShared
+            | Event::StageSecond
+            | Event::StageThird
+            | Event::StagePlaced
+            | Event::StandingsLead
+            | Event::StandingsUp
+            | Event::StandingsDown
+            | Event::MatchFirst
+            | Event::MatchFirstShared
+            | Event::MatchSecond
+            | Event::MatchThird
+            | Event::MatchPlaced => 40,
             Event::AttackIncoming => 30,
             Event::LifeCritical => 20,
             Event::StepUp | Event::StepDown => 12,

@@ -553,6 +553,21 @@ fn the_battle_lines_have_their_own_folders_and_category() {
             "battle match won",
             "battle match not won",
             "battle match drawn",
+            // Step 2's (the announcer revamp, round S2b).
+            "battle last one standing",
+            "battle stage first",
+            "battle stage first shared",
+            "battle stage second",
+            "battle stage third",
+            "battle stage placed",
+            "battle standings lead",
+            "battle standings up",
+            "battle standings down",
+            "battle match first",
+            "battle match first shared",
+            "battle match second",
+            "battle match third",
+            "battle match placed",
         ]
     );
     for b in Battle::ALL {
@@ -649,6 +664,86 @@ fn a_missing_battle_line_falls_back_on_the_play_line_of_its_moment() {
         Some(Line::Failed)
     );
     assert_eq!(kept.files(b(Battle::StageWon)), None);
+}
+
+/// Step 2's lines (the announcer revamp, round S2b) fall back as the
+/// director's draft does (`ddi_voice_director::draft_fallbacks`, checked
+/// against it in the session's tests): a stage's and a match's places on
+/// today's outcomes, the lamps down to cleared, DDI's letters on
+/// StepMania's seven.
+#[test]
+fn step_two_s_lines_fall_back_on_today_s() {
+    let b = Line::Battle;
+    assert_eq!(
+        b(Battle::LastOneStanding).chain(),
+        [b(Battle::LastOneStanding), b(Battle::StageWon)]
+    );
+    assert_eq!(
+        b(Battle::StageFirstShared).chain(),
+        [
+            b(Battle::StageFirstShared),
+            b(Battle::StageFirst),
+            b(Battle::StageDrawn)
+        ]
+    );
+    assert_eq!(
+        b(Battle::StagePlaced).chain(),
+        [b(Battle::StagePlaced), b(Battle::StageNotWon)]
+    );
+    // The change in the standings: silent where a pack has no line.
+    for e in [
+        Battle::StandingsLead,
+        Battle::StandingsUp,
+        Battle::StandingsDown,
+    ] {
+        assert_eq!(b(e).chain(), [b(e)], "{e:?}");
+    }
+    assert_eq!(
+        b(Battle::MatchThird).chain(),
+        [b(Battle::MatchThird), b(Battle::MatchNotWon)]
+    );
+    assert_eq!(
+        Line::Lamp(Lamp::GreatFlag).chain(),
+        [
+            Line::Lamp(Lamp::GreatFlag),
+            Line::Lamp(Lamp::FullCombo),
+            Line::FullComboW(3),
+            Line::FullCombo,
+            Line::EvaluationFullCombo(3),
+            Line::Cleared
+        ]
+    );
+    assert_eq!(
+        Line::Lamp(Lamp::BreakFlag).chain(),
+        [Line::Lamp(Lamp::BreakFlag), Line::Cleared]
+    );
+    assert_eq!(
+        Line::Letter(Letter::Absolute).chain(),
+        [
+            Line::Letter(Letter::Absolute),
+            Line::Grade(Grade::Aaaaa),
+            Line::Grade(Grade::Aaaa)
+        ]
+    );
+    assert_eq!(
+        Line::Letter(Letter::Ss).chain(),
+        [Line::Letter(Letter::Ss), Line::Grade(Grade::Aa)]
+    );
+    assert_eq!(
+        Line::Letter(Letter::C).chain(),
+        [Line::Letter(Letter::C), Line::Grade(Grade::D)]
+    );
+    assert_eq!(Line::NearNext.chain(), [Line::NearNext]);
+    for line in Lamp::ALL
+        .map(Line::Lamp)
+        .into_iter()
+        .chain(Letter::ALL.map(Line::Letter))
+        .chain([Line::NearNext])
+    {
+        assert_eq!(Line::parse(&line.folder()), Some(line), "{line:?}");
+        assert_eq!(line.origin(), Origin::Ours, "{line:?}");
+        assert!(Line::all().contains(&line), "{line:?}");
+    }
 }
 
 #[test]

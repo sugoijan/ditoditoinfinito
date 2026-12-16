@@ -15,7 +15,7 @@ use ddi_l10n::msg::studio as m;
 use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take};
 use ddi_library::announcer::examples::{self, Set};
 use ddi_library::announcer::{
-    Battle, Bundled, Comment, Grade, Line, OUR_COMBOS, Spoken, past_1000,
+    Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Spoken, past_1000,
 };
 use ddi_platform::storage::{self, Area};
 
@@ -109,6 +109,9 @@ pub fn name(line: Line) -> UiText {
         Line::FullComboW(1) | Line::EvaluationFullCombo(1) => m::line_full_combo_w1(),
         Line::FullComboW(2) | Line::EvaluationFullCombo(2) => m::line_full_combo_w2(),
         Line::FullComboW(_) | Line::EvaluationFullCombo(3) => m::line_full_combo_w3(),
+        Line::Lamp(l) => m::line_lamp(l.name().to_ascii_uppercase()),
+        Line::Letter(l) => m::line_letter(letter_words(l)),
+        Line::NearNext => m::line_near_next(),
         Line::LastLife => m::line_last_life(),
         Line::LifeLost => m::line_life_lost(),
         Line::Cleared => m::line_cleared(),
@@ -145,7 +148,30 @@ pub fn name(line: Line) -> UiText {
             Battle::MatchWon => m::line_battle_match_won(),
             Battle::MatchNotWon => m::line_battle_match_not_won(),
             Battle::MatchDrawn => m::line_battle_match_drawn(),
+            Battle::LastOneStanding => m::line_battle_last_one_standing(),
+            Battle::StageFirst => m::line_battle_stage_first(),
+            Battle::StageFirstShared => m::line_battle_stage_first_shared(),
+            Battle::StageSecond => m::line_battle_stage_second(),
+            Battle::StageThird => m::line_battle_stage_third(),
+            Battle::StagePlaced => m::line_battle_stage_placed(),
+            Battle::StandingsLead => m::line_battle_standings_lead(),
+            Battle::StandingsUp => m::line_battle_standings_up(),
+            Battle::StandingsDown => m::line_battle_standings_down(),
+            Battle::MatchFirst => m::line_battle_match_first(),
+            Battle::MatchFirstShared => m::line_battle_match_first_shared(),
+            Battle::MatchSecond => m::line_battle_match_second(),
+            Battle::MatchThird => m::line_battle_match_third(),
+            Battle::MatchPlaced => m::line_battle_match_placed(),
         },
+    }
+}
+
+/// A grade of DDI's letters as the results show it (never translated):
+/// "SS", "Absolute Dito".
+fn letter_words(l: Letter) -> String {
+    match l {
+        Letter::Absolute => ddi_engine::rules::ddi::ABSOLUTE_DITO.to_string(),
+        l => l.name().to_ascii_uppercase(),
     }
 }
 
@@ -167,6 +193,17 @@ pub fn when(line: Line) -> UiText {
         Line::FullComboW(1) => m::when_full_combo_w1(),
         Line::FullComboW(2) => m::when_full_combo_w2(),
         Line::FullComboW(_) => m::when_full_combo_w3(),
+        Line::Lamp(l) => match l {
+            Lamp::BreakFlag => m::when_lamp_break_flag(),
+            Lamp::FullCombo => m::when_lamp_full_combo(),
+            Lamp::GreatFlag => m::when_lamp_great_flag(),
+            Lamp::GloriousFullCombo => m::when_lamp_glorious_full_combo(),
+            Lamp::GloriousFlag => m::when_lamp_glorious_flag(),
+            Lamp::AmazingFullCombo => m::when_lamp_amazing_full_combo(),
+        },
+        Line::Letter(Letter::Absolute) => m::when_letter_absolute(),
+        Line::Letter(l) => m::when_letter(letter_words(l)),
+        Line::NearNext => m::when_near_next(),
         Line::LastLife => m::when_last_life(),
         Line::LifeLost => m::when_life_lost(),
         Line::Cleared => m::when_cleared(),
@@ -211,6 +248,20 @@ pub fn when(line: Line) -> UiText {
             Battle::MatchWon => m::when_battle_match_won(),
             Battle::MatchNotWon => m::when_battle_match_not_won(),
             Battle::MatchDrawn => m::when_battle_match_drawn(),
+            Battle::LastOneStanding => m::when_battle_last_one_standing(),
+            Battle::StageFirst => m::when_battle_stage_first(),
+            Battle::StageFirstShared => m::when_battle_stage_first_shared(),
+            Battle::StageSecond => m::when_battle_stage_second(),
+            Battle::StageThird => m::when_battle_stage_third(),
+            Battle::StagePlaced => m::when_battle_stage_placed(),
+            Battle::StandingsLead => m::when_battle_standings_lead(),
+            Battle::StandingsUp => m::when_battle_standings_up(),
+            Battle::StandingsDown => m::when_battle_standings_down(),
+            Battle::MatchFirst => m::when_battle_match_first(),
+            Battle::MatchFirstShared => m::when_battle_match_first_shared(),
+            Battle::MatchSecond => m::when_battle_match_second(),
+            Battle::MatchThird => m::when_battle_match_third(),
+            Battle::MatchPlaced => m::when_battle_match_placed(),
         },
     }
 }
@@ -511,9 +562,13 @@ fn line_zone(
 
 /// Whether `line` has a scene to hear it in: on song select, in play
 /// (step 4) and on the results (`evaluation aaaaa`, which no play gets,
-/// has none, nor have a multiplayer battle's lines yet).
+/// has none, nor have a multiplayer battle's lines yet, nor DDI's lamps,
+/// grades and near next, plan `announcer-revamp`'s step 2: no scene
+/// stages them yet).
 pub fn hearable(line: Line) -> bool {
-    line != Line::Grade(Grade::Aaaaa) && line.spoken() != Spoken::Battle
+    line != Line::Grade(Grade::Aaaaa)
+        && line.spoken() != Spoken::Battle
+        && !matches!(line, Line::Lamp(_) | Line::Letter(_) | Line::NearNext)
 }
 
 /// Whether our packs of the examples say `line`, or what speaks in its
@@ -1425,7 +1480,9 @@ mod tests {
                 Default::default(),
             ))
             .into_iter()
-            .filter(|z| z.ends_with(" combo") && z != "gameplay full combo")
+            .filter(|z| {
+                z.ends_with(" combo") && z != "gameplay full combo" && !z.starts_with("gameplay lamp ")
+            })
             .collect()
         };
         let mut d = Draft::default();
@@ -1698,8 +1755,8 @@ mod tests {
         // The picker lists them after the results', marked multiplayer.
         let p = picker(&d, 1).expect("a take");
         let last = p.items.last().unwrap();
-        assert_eq!(last.0, "battle match drawn");
-        let label = m::picker_line_battle(name(Line::Battle(Battle::MatchDrawn)));
+        assert_eq!(last.0, "battle match placed");
+        let label = m::picker_line_battle(name(Line::Battle(Battle::MatchPlaced)));
         assert_eq!(last.1, label.to_string());
     }
 

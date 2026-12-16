@@ -122,6 +122,125 @@
     "A shared victory! What a match!",
 ]
 
+# DDI's own and a battle stage's end (the announcer revamp's step 2):
+# placeholders, to be rewritten with the lines.
+"gameplay lamp break flag" = [
+    "One break away from a full combo!",
+    "Break flag! So nearly all of it!",
+]
+"gameplay lamp full combo" = [
+    "Full combo! Every step connected!",
+    "Not a single break!",
+]
+"gameplay lamp great flag" = [
+    "Great flag! One great from glory!",
+    "Just a single great in there!",
+]
+"gameplay lamp glorious full combo" = [
+    "Glorious full combo! Gorgeous!",
+    "All glorious or better!",
+]
+"gameplay lamp glorious flag" = [
+    "Glorious flag! One glorious from amazing!",
+    "Just one glorious slipped in!",
+]
+"gameplay lamp amazing full combo" = [
+    "Amazing full combo! Wow!",
+    "Amazing on every step!",
+]
+"evaluation grade absolute" = [
+    "Absolute Dito! Perfection itself!",
+    "Every step, absolutely perfect!",
+]
+"evaluation grade sss" = [
+    "Triple S! Unbelievable!",
+    "Triple S! Right at the top!",
+]
+"evaluation grade ss" = [
+    "Double S! Brilliant!",
+    "Double S! What a run!",
+]
+"evaluation grade s" = [
+    "An S! Great dancing!",
+    "S rank! Well done!",
+]
+"evaluation grade a" = [
+    "An A! Good stuff!",
+    "A! Nicely danced!",
+]
+"evaluation grade b" = [
+    "A B! Keep it up!",
+    "B! A solid run!",
+]
+"evaluation grade c" = [
+    "A C! Getting better!",
+    "C! You're on your way!",
+]
+"evaluation grade d" = [
+    "A D. You saw it through!",
+    "D. Next time, even better!",
+]
+"evaluation near next" = [
+    "The next letter was right there!",
+    "Almost the next grade!",
+]
+"battle last one standing" = [
+    "Only you remain!",
+    "The last one on the floor!",
+]
+"battle stage first" = [
+    "First on this stage!",
+    "Top of the stage!",
+]
+"battle stage first shared" = [
+    "First on this stage, together!",
+    "A shared first!",
+]
+"battle stage second" = [
+    "Second on this stage!",
+    "Runner-up this stage!",
+]
+"battle stage third" = [
+    "Third on this stage!",
+    "On the podium, third!",
+]
+"battle stage placed" = [
+    "Stage over. On to the next!",
+    "Not on the podium this stage.",
+]
+"battle standings lead" = [
+    "You lead the match!",
+    "Top of the standings!",
+]
+"battle standings up" = [
+    "Up you go!",
+    "Climbing the standings!",
+]
+"battle standings down" = [
+    "Down a place. Get it back!",
+    "A little lower in the standings.",
+]
+"battle match first" = [
+    "Winner of the match!",
+    "First in the match! Champion!",
+]
+"battle match first shared" = [
+    "Joint winners of the match!",
+    "First in the match, shared!",
+]
+"battle match second" = [
+    "Second in the match!",
+    "Runner-up in the match!",
+]
+"battle match third" = [
+    "Third in the match!",
+    "A podium finish in the match!",
+]
+"battle match placed" = [
+    "The match is over. Well played!",
+    "Match done. Great effort!",
+]
+
 [ja]
 "gameplay {n} combo" = [
     "{n}コンボ突破！",
@@ -227,4 +346,122 @@
 "battle match drawn" = [
     "1位を分け合って対戦終了！",
     "勝利を分け合った！すごい対戦だった！",
+]
+# DDI独自の行と対戦ステージの終わり（アナウンサー刷新のステップ2）：
+# 仮の例。行と一緒に書き直す予定。
+"gameplay lamp break flag" = [
+    "フルコンボまでブレイクひとつ！",
+    "ブレイクフラッグ！ほぼ全部つないだ！",
+]
+"gameplay lamp full combo" = [
+    "フルコンボ！全部つないだ！",
+    "一度も途切れなかった！",
+]
+"gameplay lamp great flag" = [
+    "グレートフラッグ！グレートはひとつだけ！",
+    "グレートがひとつだけ！",
+]
+"gameplay lamp glorious full combo" = [
+    "グロリアスフルコンボ！見事！",
+    "全部グロリアス以上！",
+]
+"gameplay lamp glorious flag" = [
+    "グロリアスフラッグ！あとひとつでアメージング！",
+    "グロリアスがひとつだけ！",
+]
+"gameplay lamp amazing full combo" = [
+    "アメージングフルコンボ！すごい！",
+    "全ステップ、アメージング！",
+]
+"evaluation grade absolute" = [
+    "アブソリュートディト！完璧そのもの！",
+    "全ステップ、文句なしの完璧！",
+]
+"evaluation grade sss" = [
+    "トリプルエス！信じられない！",
+    "トリプルエス！最高峰！",
+]
+"evaluation grade ss" = [
+    "ダブルエス！見事！",
+    "ダブルエス！すばらしいプレイ！",
+]
+"evaluation grade s" = [
+    "エス！いいダンス！",
+    "エス！よくやった！",
+]
+"evaluation grade a" = [
+    "エー！いい感じ！",
+    "エー！上手に踊れた！",
+]
+"evaluation grade b" = [
+    "ビー！その調子！",
+    "ビー！安定してた！",
+]
+"evaluation grade c" = [
+    "シー！上達してる！",
+    "シー！いい流れ！",
+]
+"evaluation grade d" = [
+    "ディー。最後まで踊った！",
+    "ディー。次はもっといける！",
+]
+"evaluation near next" = [
+    "次の評価はすぐそこだった！",
+    "もう少しで次の評価！",
+]
+"battle last one standing" = [
+    "残ったのはきみひとり！",
+    "フロアに立つ最後のひとり！",
+]
+"battle stage first" = [
+    "このステージ、トップ！",
+    "ステージ一位！",
+]
+"battle stage first shared" = [
+    "このステージ、そろって一位！",
+    "一位を分け合った！",
+]
+"battle stage second" = [
+    "このステージは二位！",
+    "ステージ二位！",
+]
+"battle stage third" = [
+    "このステージは三位！",
+    "表彰台、三位！",
+]
+"battle stage placed" = [
+    "ステージ終了。次へ！",
+    "このステージは表彰台ならず。",
+]
+"battle standings lead" = [
+    "対戦のトップに！",
+    "順位表のトップ！",
+]
+"battle standings up" = [
+    "順位が上がった！",
+    "順位表を駆け上がる！",
+]
+"battle standings down" = [
+    "順位がひとつ下がった。取り返そう！",
+    "順位が少しダウン。",
+]
+"battle match first" = [
+    "対戦の勝者！",
+    "対戦一位！チャンピオン！",
+]
+"battle match first shared" = [
+    "そろって対戦の勝者！",
+    "対戦一位、分け合った！",
+]
+"battle match second" = [
+    "対戦二位！",
+    "対戦の準優勝！",
+]
+"battle match third" = [
+    "対戦三位！",
+    "対戦で表彰台！",
+]
+"battle match placed" = [
+    "対戦終了。おつかれさま！",
+    "対戦はここまで。よく頑張った！",
 ]

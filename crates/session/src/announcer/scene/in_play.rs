@@ -247,7 +247,8 @@ pub fn mark(line: Line) -> Option<Mark> {
         | Line::ComboOverflow
         | Line::ComboStopped
         | Line::FullComboW(_)
-        | Line::FullCombo => Mark::Combo,
+        | Line::FullCombo
+        | Line::Lamp(_) => Mark::Combo,
         _ => return None,
     })
 }

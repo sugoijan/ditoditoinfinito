@@ -45,10 +45,13 @@ fn select_of(scene: &MenuScene) -> SelectScreen {
 const STARTED: f64 = 1.8e12;
 const NOW: f64 = STARTED + 600_000.0;
 
+/// The results' lines of StepMania's precedence (not DDI's own, which no
+/// scene stages yet: its grades' letters, near the next one).
 fn results_lines() -> Vec<Line> {
     Line::all()
         .into_iter()
         .filter(|l| l.spoken() == Spoken::Results)
+        .filter(|l| !matches!(l, Line::Letter(_) | Line::NearNext))
         .collect()
 }
 

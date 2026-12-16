@@ -192,6 +192,8 @@ studio-line-full-combo-w2 = フルコンボ（上位2判定のみ）
 
 studio-line-full-combo-w3 = フルコンボ（上位3判定のみ）
 
+studio-line-lamp = プレイの終わり：{ $lamp }
+
 studio-line-last-life = ラストライフ
 studio-line-life-lost = ライフ減少
 studio-line-cleared = クリア
@@ -199,6 +201,10 @@ studio-line-failed = 失敗
 studio-line-quit = 中断
 studio-line-first-clear = 初クリア
 studio-line-new-record = 新記録
+
+studio-line-letter = DDIの評価{ $grade }
+
+studio-line-near-next = 次の評価まであと少し
 
 studio-line-grade = 評価{ $grade }
 
@@ -230,6 +236,24 @@ studio-line-battle-match-won = 対戦1位
 studio-line-battle-match-not-won = 対戦1位ならず
 studio-line-battle-match-drawn = 対戦1位タイ
 
+studio-line-battle-last-one-standing = 最後のひとり
+
+studio-line-battle-stage-first = ステージ：1位
+studio-line-battle-stage-first-shared = ステージ：1位タイ
+studio-line-battle-stage-second = ステージ：2位
+studio-line-battle-stage-third = ステージ：3位
+studio-line-battle-stage-placed = ステージ：4位以下
+
+studio-line-battle-standings-lead = 順位：トップに
+studio-line-battle-standings-up = 順位：アップ
+studio-line-battle-standings-down = 順位：ダウン
+
+studio-line-battle-match-first = 対戦：1位
+studio-line-battle-match-first-shared = 対戦：1位タイ
+studio-line-battle-match-second = 対戦：2位
+studio-line-battle-match-third = 対戦：3位
+studio-line-battle-match-placed = 対戦：4位以下
+
 studio-when-ready = 曲が始まるときに再生します。
 studio-when-here-we-go = 最初のノーツの直前に再生し、その0.5秒前に言い終わります。
 studio-when-restart = 曲をすぐにリスタートしたときに再生します（Rを長押し、または2回押し）。
@@ -251,6 +275,13 @@ studio-when-full-combo-w3 = 全ノーツが上位3判定なら、最後のノー
 studio-when-last-life = ライフを個数で数えるゲージで、残り1つになったときに再生します。
 studio-when-life-lost = ライフを個数で数えるゲージで、1つ減ったときに再生します。
 studio-when-cleared = 最後のノーツが判定されたときに再生します。
+
+studio-when-lamp-break-flag = DDIのルールで、ミスが1回だけのプレイ（BREAK FLAG）の終わりに、「クリア」の代わりに再生します。
+studio-when-lamp-full-combo = DDIのルールで、ミスのないプレイ（FULL COMBO）の終わりに、「クリア」の代わりに再生します。
+studio-when-lamp-great-flag = DDIのルールで、ミスがなく、Greatが1つだけで残りがGlorious以上のプレイ（GREAT FLAG）の終わりに、「クリア」の代わりに再生します。
+studio-when-lamp-glorious-full-combo = DDIのルールで、全ステップがGlorious以上のプレイ（GLORIOUS FULL COMBO）の終わりに、「クリア」の代わりに再生します。
+studio-when-lamp-glorious-flag = DDIのルールで、Gloriousが1つだけで残りがAmazing以上のプレイ（GLORIOUS FLAG）の終わりに、「クリア」の代わりに再生します。
+studio-when-lamp-amazing-full-combo = DDIのルールで、全ステップがAmazing以上で、すべてAbsoluteではないプレイ（AMAZING FULL COMBO）の終わりに、「クリア」の代わりに再生します。
 studio-when-failed = ライフが尽きたときに再生します。
 studio-when-quit = プレイヤーが中断した曲のリザルトで再生します。
 studio-when-first-clear = 譜面を初めてクリアしたリザルトで再生します。
@@ -271,6 +302,12 @@ studio-when-grade-c = 6番目に高い評価のリザルトで再生します。
 studio-when-grade-d = クリアになる最低評価のリザルトで再生します。
 studio-when-grade-failed = 失敗した曲のリザルトで再生します。
 
+studio-when-letter = DDIのルールのリザルトで、評価{ $grade }が出たときに再生します。
+
+studio-when-letter-absolute = DDIのルールのリザルトで、Absolute Ditoが出たときに再生します。全ステップがAbsoluteです。
+
+studio-when-near-next = DDIのルールのリザルトで、評価と記録のセリフのあと、あと1ノーツ良い判定なら次の評価に届いたときに再生します。SSSとAbsolute Ditoのあと、バトルでは再生しません。
+
 studio-when-cheer = 3番目に高い評価以上なら、リザルトのセリフの2.5秒後に再生します。
 studio-when-select-intro = 選曲画面が表示されるたびに再生します。プレイ後に戻ったときも再生します。
 studio-when-select-new = このルールで一度もプレイしていない譜面を選んだときに再生します。
@@ -287,13 +324,27 @@ studio-when-battle-step-up = プレイヤーが難しい譜面に上がり、そ
 studio-when-battle-step-down = プレイヤーがやさしい譜面に下がり、その譜面のノーツが始まるときに再生します。
 studio-when-battle-survivors = ステージに残っているプレイヤーが{ $count }人になったときに再生します。
 studio-when-battle-eliminated = プレイヤーのライフが尽き、ステージからアウトになったときに再生します。
-studio-when-battle-stage-won = プレイヤーがひとりでステージ1位に決まったときに、曲の途中でも再生します。
-studio-when-battle-stage-not-won = 最後まで残ったものの1位になれなかったステージのリザルトで再生します。
-studio-when-battle-stage-drawn = 1位を分け合ったステージのリザルトで再生します。
-studio-when-battle-song-finished = すでにステージ1位に決まったプレイヤーが曲の最後まで来たときに再生します。
-studio-when-battle-match-won = 対戦の最後のステージのリザルトで、対戦でひとり1位のときに再生します。
-studio-when-battle-match-not-won = 対戦の最後のステージのリザルトで、対戦で1位になれなかったときに再生します。
-studio-when-battle-match-drawn = 対戦の最後のステージのリザルトで、1位を分け合ったときに再生します。
+studio-when-battle-stage-won = パックに「最後のひとり」と「ステージ：1位」がないとき、その代わりに再生します。
+studio-when-battle-stage-not-won = パックに「ステージ：2位」「ステージ：3位」「ステージ：4位以下」がないとき、その代わりに再生します。
+studio-when-battle-stage-drawn = パックに「ステージ：1位タイ」と「ステージ：1位」がないとき、その代わりに再生します。
+studio-when-battle-song-finished = 今は再生しません。勝者のプレイの終わりには、そのプレイの結果を伝えます。
+studio-when-battle-match-won = パックに「対戦：1位」がないとき、その代わりに再生します。
+studio-when-battle-match-not-won = パックに「対戦：2位」「対戦：3位」「対戦：4位以下」がないとき、その代わりに再生します。
+studio-when-battle-match-drawn = パックに「対戦：1位タイ」と「対戦：1位」がないとき、その代わりに再生します。
+studio-when-battle-last-one-standing = 曲の途中で、ステージのほかのプレイヤーが全員アウトになったときに再生します。
+studio-when-battle-stage-first = ステージのリザルトで、ポイントが入るときに、プレイヤーがひとりで1位なら再生します。
+studio-when-battle-stage-first-shared = ステージのリザルトで、ポイントが入るときに、プレイヤーが1位を分け合ったなら再生します。
+studio-when-battle-stage-second = ステージのリザルトで、ポイントが入るときに、プレイヤーが2位なら再生します。
+studio-when-battle-stage-third = ステージのリザルトで、ポイントが入るときに、プレイヤーが3位なら再生します。
+studio-when-battle-stage-placed = ステージのリザルトで、ポイントが入るときに、プレイヤーが4位以下なら再生します。
+studio-when-battle-standings-lead = ステージのリザルトで、対戦の順位が動くときに、プレイヤーがトップに立ったら再生します。対戦の最初と最後のステージでは再生しません。
+studio-when-battle-standings-up = ステージのリザルトで、対戦の順位が動くときに、プレイヤーの順位が上がったら（トップ以外）再生します。対戦の最初と最後のステージでは再生しません。
+studio-when-battle-standings-down = ステージのリザルトで、対戦の順位が動くときに、プレイヤーの順位が下がったら再生します。対戦の最初と最後のステージでは再生しません。
+studio-when-battle-match-first = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦でひとり1位なら再生します。
+studio-when-battle-match-first-shared = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦の1位を分け合ったなら再生します。
+studio-when-battle-match-second = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦で2位なら再生します。
+studio-when-battle-match-third = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦で3位なら再生します。
+studio-when-battle-match-placed = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦で4位以下なら再生します。
 
 studio-line-folder = フォルダー：{ $folder }
 
