@@ -66,6 +66,13 @@ pub enum Step {
         behind: usize,
         until: Option<f64>,
     },
+    /// A remark held back from `at` by the director's spacing (round
+    /// S2d): `why`, looked at again at `until`.
+    Held {
+        at: f64,
+        why: ddi_voice_director::Hold,
+        until: f64,
+    },
     /// Started (or scheduled) at `at`: take `take` of its line (its place
     /// among the sounds of the line asked for), the shell's `sound`, its
     /// voice ending at `voiced_end`, its sound at `sound_end`.
@@ -195,18 +202,22 @@ impl Trace {
     /// then whose sound has not ended (its tail included), the one
     /// started last (lines may play over each other).
     pub fn speaking_at(&self, t: f64) -> Option<Speaking> {
-        self.entries.iter().rev().find_map(|e| {
-            let s = e.speaking()?;
-            (s.start <= t && t < s.sound_end).then_some(s)
-        })
+        self.entries
+            .iter()
+            .rev()
+            .filter_map(|e| e.speaking())
+            .filter(|s| s.start <= t && t < s.sound_end)
+            .reduce(|a, b| if b.start > a.start { b } else { a })
     }
 
     /// The lines started or scheduled, by folder, and the context time
-    /// each starts (one scheduled ahead and cut by a quit is listed).
+    /// each starts (one scheduled ahead and cut by a quit is listed), in
+    /// the order they start (a remark held back by the spacing starts
+    /// after lines raised after it).
     pub fn spoken(&self) -> Vec<(String, f64)> {
-        self.entries
-            .iter()
-            .filter_map(|e| e.speaking().map(|s| (s.line, s.start)))
+        self.in_order()
+            .into_iter()
+            .map(|s| (s.line, s.start))
             .collect()
     }
 
@@ -215,10 +226,17 @@ impl Trace {
     /// as said until the first (`super::voiced_length`), the sound plays
     /// on to the second.
     pub fn ends(&self) -> Vec<(f64, f64)> {
-        self.entries
-            .iter()
-            .filter_map(|e| e.speaking().map(|s| (s.voiced_end, s.sound_end)))
+        self.in_order()
+            .into_iter()
+            .map(|s| (s.voiced_end, s.sound_end))
             .collect()
+    }
+
+    /// The lines started or scheduled, in the order they start.
+    fn in_order(&self) -> Vec<Speaking> {
+        let mut said: Vec<Speaking> = self.entries.iter().filter_map(|e| e.speaking()).collect();
+        said.sort_by(|a, b| a.start.total_cmp(&b.start));
+        said
     }
 
     /// Gated lines that came too soon after another (5.1 drops them), and
@@ -417,6 +435,10 @@ impl Entry {
                     "waited from {at:.3} behind #{behind}{}",
                     until.map_or(String::new(), |u| format!(" until {u:.3} at most"))
                 ),
+                Step::Held { at, why, until } => format!(
+                    "held from {at:.3} for {} until {until:.3}",
+                    held(why)
+                ),
                 Step::Said {
                     at,
                     take,
@@ -491,11 +513,27 @@ impl Entry {
                         Reason::NoTime { by, voiced } => {
                             format!("its {voiced:.3} s could not end by {by:.3}")
                         }
+                        Reason::Replaced { by } => format!("held, its place taken by #{by}"),
+                        Reason::HeldAtEnd { by } => format!("still held at the end, #{by}"),
                     }
                 ),
             });
         }
         out
+    }
+}
+
+/// What held a remark back, in a few words.
+fn held(why: &ddi_voice_director::Hold) -> String {
+    use ddi_voice_director::Hold;
+    match why {
+        Hold::Start { from } => format!("the play's start, its remarks from {from:.3}"),
+        Hold::AfterLine { by, end } => format!("the space after #{by}, voiced to {end:.3}"),
+        Hold::Between { by, at, changed } => format!(
+            "the space after the remark #{by} at {at:.3}{}",
+            if *changed { ", another state" } else { "" }
+        ),
+        Hold::Ahead { line, at } => format!("{line} expected at {at:.3}"),
     }
 }
 

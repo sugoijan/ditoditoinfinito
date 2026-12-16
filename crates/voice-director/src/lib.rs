@@ -20,22 +20,25 @@
 //! to be tuned by ear.
 //!
 //! The comeback's rule over the life gauge ([`comebacks`], O12) is here
-//! too, as a pure function for whoever raises the moment.
+//! too, as a pure function for whoever raises the moment; so is when a
+//! play's remarks may begin ([`opens`], round S2d).
 
 mod comeback;
 mod plays;
 mod rules;
 mod run;
+mod spacing;
 mod words;
 
 pub use comeback::{Comebacks, Gauge, comebacks};
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, EndFullCombo, EndLine,
-    Group, Kind, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort, Rules, Sense,
-    Shape, Tag, draft_fallbacks,
+    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndFullCombo,
+    EndLine, Group, Kind, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort, Rules,
+    Sense, Shape, Spacing, Start, Tag, draft_fallbacks,
 };
 pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
+pub use spacing::opens;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -275,6 +278,14 @@ pub enum Step {
         behind: usize,
         until: Option<f64>,
     },
+    /// A remark held back from `at` by the rules' spacing (round S2d,
+    /// [`crate::Spacing`]): `why`, looked at again at `until` (or at
+    /// once where what holds it changes).
+    Held {
+        at: f64,
+        why: Hold,
+        until: f64,
+    },
     Said {
         at: f64,
         take: usize,
@@ -300,6 +311,25 @@ pub enum Step {
     Noted {
         at: f64,
     },
+}
+
+/// What holds a remark back (round S2d, [`crate::Spacing`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum Hold {
+    /// The play's start: not before `from`, when enough notes have come
+    /// ([`crate::Spacing::start`]).
+    Start { from: f64 },
+    /// The last line said (entry `by`), its voice ending at `end`
+    /// ([`crate::Spacing::after_line`]).
+    AfterLine { by: usize, end: f64 },
+    /// The last remark (entry `by`), started at `at`; `changed`: of
+    /// another state ([`crate::Spacing::between`],
+    /// [`crate::Spacing::between_changed`]).
+    Between { by: usize, at: f64, changed: bool },
+    /// A line expected at `at` ([`crate::Tag::Expected`]): its voice and
+    /// [`crate::Spacing::ahead`] would reach it.
+    Ahead { line: String, at: f64 },
 }
 
 /// Which rule made a cut.
@@ -390,6 +420,12 @@ pub enum Reason {
     /// tagged [`Tag::Settles`]), or (`None`) to be said by the stage's
     /// results (the game knows which lines its pack has for them).
     OutcomeTold { by: Option<usize> },
+    /// A remark held back by the spacing ([`Step::Held`]) gave its place
+    /// to a newer one, entry `by` (the state of then).
+    Replaced { by: usize },
+    /// A remark held back by the spacing when the play ended (its end
+    /// line, entry `by`), or the voice went on elsewhere.
+    HeldAtEnd { by: usize },
 }
 
 /// A moment's end, in one word.
@@ -417,6 +453,9 @@ pub struct State {
     pub retort: RetortState,
     /// Sounds fading out (cut or stopped), each until when.
     pub fading: Vec<Fading>,
+    /// A remark held back by the spacing (round S2d), until when.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<Waiting>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

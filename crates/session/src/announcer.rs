@@ -28,6 +28,7 @@ use ddi_voice_director::{
     Command, Director, Fate, Has, Lines, Moment as Raised, Place, Rules, Step as DStep, TakeInfo,
 };
 
+pub mod ahead;
 pub mod battle;
 pub mod kept;
 pub mod log;
@@ -39,13 +40,13 @@ pub use log::{AnnouncerLog, TakeId};
 pub use trace::Trace;
 use trace::{Entry, Reason, Step, TRACE_ENTRIES};
 
-pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, COMMENT_GAP, GO_BEFORE};
+pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, GO_BEFORE};
 /// A combo of at least this many broken says `combo stopped` (decided:
 /// plan `announcer-revamp`, section 2.3).
 pub const COMBO_STOPPED_AT: u32 = moments::COMBO_BROKEN_AT;
 /// A line starts this far ahead of now on the audio clock, so its start
 /// is never in the past by the time it is scheduled.
-const LEAD: f64 = 0.03;
+pub(crate) const LEAD: f64 = 0.03;
 
 /// The lines a play speaks: in play and on its results.
 pub fn speaks(line: Line) -> bool {
@@ -518,6 +519,40 @@ impl<B> Voice<B> {
             .max()
     }
 
+    /// The next count past `combo`, up to `most`, whose line it would
+    /// say ([`combo_due`]: a count of its own, else a hundred), where it
+    /// has a sound for it through the line's chain (decoded or being
+    /// decoded: past 1000, `combo overflow` where it has no line of its
+    /// own). Looked up as a milestone is reached or a combo breaks, never
+    /// a frame: each hundred up to `most` at worst.
+    fn next_combo(&self, combo: u32, most: u32) -> Option<u32> {
+        let has = |l: &Line| {
+            self.lines.get(l).is_some_and(|s| !s.is_empty()) || self.expected.contains(l)
+        };
+        let own = self
+            .lines
+            .keys()
+            .chain(&self.expected)
+            .filter_map(|l| match *l {
+                Line::Combo(n) if n > combo && n <= most => Some(n),
+                _ => None,
+            })
+            .min();
+        let mut hundred = None;
+        let mut h = (combo / 100 + 1) * 100;
+        while h <= most && own.is_none_or(|o| h < o) {
+            if Line::Combo(h).chain().iter().any(has) {
+                hundred = Some(h);
+                break;
+            }
+            h += 100;
+        }
+        match (own, hundred) {
+            (Some(o), Some(h)) => Some(o.min(h)),
+            (o, h) => o.or(h),
+        }
+    }
+
     /// What it holds: the sounds decoded and the lines expected (a line
     /// it had nothing for may be there once either changes).
     fn held(&self) -> (usize, usize) {
@@ -924,6 +959,31 @@ pub const COMMENT_RETRY: f64 = 2.0;
 /// number, for a cut: the last started.
 const SOUNDS: usize = 8;
 
+/// The comments, as [`Announcer::remarks_from`] keeps them.
+const COMMENTS: [Line; 4] = [
+    Line::CommentDanger,
+    Line::CommentOni,
+    Line::CommentHot,
+    Line::CommentGood,
+];
+
+/// The comment of the life in `m`: hot at full life, danger in danger,
+/// else good.
+fn life_line(m: &Moment) -> Line {
+    if m.life >= 1.0 {
+        Line::CommentHot
+    } else if m.danger {
+        Line::CommentDanger
+    } else {
+        Line::CommentGood
+    }
+}
+
+/// `line`'s place among [`COMMENTS`].
+fn comment_index(line: Line) -> usize {
+    COMMENTS.iter().position(|&l| l == line).unwrap_or(0)
+}
+
 /// A voice's lines as the director asks after them
 /// ([`ddi_voice_director::Lines`]): the sounds decoded, the lines being
 /// decoded, each line's chain ([`Line::chain`]) its fallbacks, and the
@@ -1044,19 +1104,25 @@ pub struct Announcer<B> {
     /// Here we go still to place (its sound not decoded at the first
     /// frame), and where it may not start before (ready's end).
     go_after: Option<f64>,
-    /// Seconds since the play began, counted from the play's start until
-    /// its end (5.1's start delay for its comments: none before
-    /// [`COMMENT_GAP`]); frames' host seconds, each at most a quarter.
-    since: f64,
     /// What the last frame knew ([`moments::Play`]).
     play: moments::Play,
     /// The comment last raised, while it may still be said; and the
     /// voice's time before which none is raised again.
     comment: Option<usize>,
     comment_retry: f64,
-    /// Until when the remarks cool down, as last read from the director
-    /// (never later than its own: a cooldown is only ever set later).
-    remarks_until: f64,
+    /// The earliest each comment ([`COMMENTS`]) may be raised by the
+    /// director's spacing, as last read from it
+    /// ([`Director::remarks_from`], read again whenever it decided
+    /// something): a frame before them raises none.
+    remarks_from: [f64; 4],
+    /// The chart ahead (a play of one's own: [`ahead::Ahead`]), for the
+    /// spacing's markers (round S2d): when the remarks may begin, the
+    /// next milestone, the end.
+    ahead: Option<ahead::Ahead>,
+    /// The markers of the play's start raised; the next milestone's
+    /// time and line as last raised.
+    marked: bool,
+    expected: Option<(f64, Line)>,
     /// The comment last due that had no sound (on a battery gauge, and
     /// the life's line), and what the voice held then: not raised again
     /// each frame until one of them changes.
@@ -1124,11 +1190,13 @@ impl<B> Announcer<B> {
             opened: false,
             go_after: None,
             go_raised: None,
-            since: 0.0,
             play: moments::Play::default(),
             comment: None,
             comment_retry: f64::NEG_INFINITY,
-            remarks_until: f64::NEG_INFINITY,
+            remarks_from: [f64::NEG_INFINITY; 4],
+            ahead: None,
+            marked: false,
+            expected: None,
             unsaid: None,
             stage: None,
             dues: Vec::new(),
@@ -1246,12 +1314,23 @@ impl<B> Announcer<B> {
 
     /// A staged play's (the announcer studio's scenes): `danced`, a note
     /// came before its start (no ready, no here we go: they open a
-    /// play), its combo `combo` at the start and `since` seconds since
-    /// the play began (its comments come from [`COMMENT_GAP`] on).
-    pub fn staged(mut self, danced: bool, combo: u32, since: f64) -> Announcer<B> {
+    /// play), its combo `combo` at the start. It knows nothing of the
+    /// chart ahead ([`Announcer::with_ahead`]): a scene's line comes
+    /// where it is staged.
+    pub fn staged(mut self, danced: bool, combo: u32) -> Announcer<B> {
         self.opened |= danced;
         self.play.combo = combo;
-        self.since = since.max(0.0);
+        self
+    }
+
+    /// A play of one's own's: the chart `ahead` of it (round S2d), for
+    /// the spacing of its remarks: when they may begin, and the lines
+    /// expected ahead (the next milestone the voice has a sound for, if
+    /// the combo holds; the play's end line). A staged play's: when its
+    /// remarks may begin ([`ahead::Ahead::opening`]). Without one (a
+    /// stage, a replay) it makes no remarks.
+    pub fn with_ahead(mut self, ahead: ahead::Ahead) -> Announcer<B> {
+        self.ahead = Some(ahead);
         self
     }
 
@@ -1387,6 +1466,11 @@ impl<B> Announcer<B> {
                         behind: *behind,
                         until: *until,
                     },
+                    DStep::Held { at, why, until } => Step::Held {
+                        at: *at,
+                        why: why.clone(),
+                        until: *until,
+                    },
                     DStep::Said {
                         at,
                         take,
@@ -1464,10 +1548,16 @@ impl<B> Announcer<B> {
                 })
                 .flatten()
                 .and_then(|m| m.line.clone());
-            let kind = asked
-                .or_else(|| self.trace.kind_of(e.id))
-                .or_else(|| e.line.clone())
-                .unwrap_or_else(|| e.kind.clone());
+            // The spacing's markers by their kind (the line expected is
+            // not asked for).
+            let kind = if moments::is_marker(&e.kind) {
+                e.kind.clone()
+            } else {
+                asked
+                    .or_else(|| self.trace.kind_of(e.id))
+                    .or_else(|| e.line.clone())
+                    .unwrap_or_else(|| e.kind.clone())
+            };
             kept.push(self.entry(e, kind));
         }
         for e in kept {
@@ -1549,6 +1639,9 @@ impl<B> Announcer<B> {
             }
             self.sync(first, moments);
             self.director.trim(TRACE_ENTRIES);
+            for (from, line) in self.remarks_from.iter_mut().zip(COMMENTS) {
+                *from = self.director.remarks_from(moments::kind(line));
+            }
         }
         first
     }
@@ -1818,13 +1911,11 @@ impl<B> Announcer<B> {
         if !waits {
             self.place_go(audio, m.now);
         }
-        if !self.play.ended {
-            self.since += m.dt.clamp(0.0, 0.25);
-        }
         let in_stage = self.stage.is_some();
         let dancing = !self.play.ended
             && (in_stage || !m.outro)
             && self.first_note.is_some_and(|f| m.song_time >= f);
+        let old_combo = self.play.combo;
         let voice = &self.voice;
         let f = self.play.frame(
             m.combo,
@@ -1843,17 +1934,42 @@ impl<B> Announcer<B> {
             None => {}
         }
         // A frame that raises nothing while nothing comes due: no work
-        // (the comment's cheap checks first, [`Announcer::comment`]).
+        // (the comment's cheap checks first, [`Announcer::comment`]: the
+        // spacing's earliest for the comment of the life now, or a comment
+        // held back whose state changed).
         let may_comment = !in_stage
             && dancing
             && !m.ended
-            && self.since >= COMMENT_GAP
-            && t >= self.remarks_until
-            && t >= self.comment_retry;
+            && self.ahead.is_some()
+            && match self.director.held() {
+                Some((_, kind)) => {
+                    let now = moments::kind(life_line(m));
+                    kind != now && !(m.lives.is_some() && kind == moments::kind(Line::CommentOni))
+                }
+                None => {
+                    let mut from = self.remarks_from[comment_index(life_line(m))];
+                    if m.lives.is_some() {
+                        from = from.min(self.remarks_from[comment_index(Line::CommentOni)]);
+                    }
+                    t >= from && t >= self.comment_retry
+                }
+            };
+        // The spacing's markers (round S2d): at the first frame; as a
+        // milestone is reached, the combo breaks, or the milestone
+        // expected passed without coming.
+        let late = rules().spacing.late;
+        let marks = !in_stage
+            && !self.play.ended
+            && self.ahead.is_some()
+            && (!self.marked
+                || f.combo.is_some_and(|l| l != Line::ComboStopped)
+                || m.combo < old_combo
+                || self.expected.is_some_and(|(at, _)| t > at + late));
         if f.life.is_none()
             && f.combo.is_none()
             && f.ended.is_none()
             && !may_comment
+            && !marks
             && self.dues.is_empty()
             && !self.director.changes_by(t)
         {
@@ -1861,6 +1977,9 @@ impl<B> Announcer<B> {
         }
         let mut batch = std::mem::take(&mut self.batch);
         batch.clear();
+        if marks {
+            self.markers(&mut batch, t, m);
+        }
         batch.extend(f.life.map(|l| moments::of(l, t)));
         batch.extend(f.combo.map(|l| moments::of(l, t)));
         let comment = if may_comment {
@@ -2029,11 +2148,66 @@ impl<B> Announcer<B> {
         self.decide(audio, t, &[]);
     }
 
-    /// The comment due at the voice's time `t`, if one is: from
-    /// [`COMMENT_GAP`] into the play, while the remarks do not cool down
-    /// (the director's family `remarks`), none waiting, the last one not
-    /// said at least [`COMMENT_RETRY`] ago. Pushed onto `batch`: its place
-    /// there and what was tried.
+    /// The spacing's markers due at the voice's time `t` (round S2d),
+    /// pushed onto `batch`: at the first frame, when the remarks may
+    /// begin (never, in a chart too short for it: after its end) and when
+    /// the play's end line is due; the next milestone the voice has a
+    /// sound for, when it comes if the combo holds, where that changed
+    /// (none: no longer one expected).
+    fn markers(&mut self, batch: &mut Vec<Raised>, t: f64, m: &Moment) {
+        let Some(ahead) = &self.ahead else { return };
+        let at = |song: f64| self.timing.at(song) + LEAD;
+        if !self.marked {
+            self.marked = true;
+            // Never (a chart too short, a scene for another line): past
+            // any play's end.
+            let never = ahead.end().unwrap_or(m.song_time).max(m.song_time) + 86_400.0;
+            for (kind, failing) in [("remarks_open", false), ("danger_open", true)] {
+                let open = at(ahead.opens(failing).unwrap_or(never));
+                batch.push(moments::marker(kind, t, Some(open), None, None));
+                // No comment raised before (to be held back until then).
+                for (from, &line) in self.remarks_from.iter_mut().zip(&COMMENTS) {
+                    if (line == Line::CommentDanger) == failing {
+                        *from = open;
+                    }
+                }
+            }
+            if let Some(end) = ahead.end() {
+                batch.push(moments::marker(
+                    "expected",
+                    t,
+                    Some(at(end)),
+                    Some(Line::Cleared),
+                    Some(1),
+                ));
+            }
+        }
+        let next = self.voice.as_ref().and_then(|v| {
+            let most = ahead.most(m.song_time, m.combo);
+            let count = v.borrow().next_combo(m.combo, most)?;
+            let song = ahead.reaches(m.song_time, m.combo, count)?;
+            Some((at(song), Line::Combo(count)))
+        });
+        if next != self.expected {
+            self.expected = next;
+            batch.push(moments::marker(
+                "expected",
+                t,
+                next.map(|(at, _)| at),
+                next.map(|(_, line)| line),
+                Some(0),
+            ));
+        }
+    }
+
+    /// The comment due at the voice's time `t`, if one is: once the
+    /// director's spacing lets one of its state start
+    /// ([`Director::remarks_from`]: the play's start, the last line's
+    /// end, the last remark), none waiting, the last one not said at
+    /// least [`COMMENT_RETRY`] ago; or, while one is held back by the
+    /// spacing, a comment of another state, which takes its place (the
+    /// state of then). Pushed onto `batch`: its place there and what was
+    /// tried.
     fn comment<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &A,
@@ -2041,50 +2215,43 @@ impl<B> Announcer<B> {
         t: f64,
         m: &Moment,
     ) -> Option<(usize, Tried)> {
-        // The cheap checks first: a frame's work stays small.
-        if self.since < COMMENT_GAP || t < self.remarks_until || t < self.comment_retry {
-            return None;
-        }
-        if let Some(until) = self.director.cooled_until("remarks")
-            && until > t
-        {
-            self.remarks_until = until;
-            return None;
-        }
-        if let Some(id) = self.comment {
-            if self.director.is_waiting(id) {
+        let held = self
+            .director
+            .held()
+            .is_some_and(|(id, _)| self.comment == Some(id));
+        if !held {
+            if let Some(id) = self.comment {
+                if self.director.is_waiting(id) {
+                    return None;
+                }
+                self.comment = None;
+                // Not said (but for want of a sound, which waits on the
+                // voice): not again for a while.
+                if let Some(e) = self.director.entry(id)
+                    && let Some(at) = e.steps.iter().find_map(|s| match s {
+                        DStep::Dropped { at, reason } => (!matches!(
+                            reason,
+                            Reason::NoLine { .. }
+                                | Reason::NotDecoded { .. }
+                                | Reason::Replaced { .. }
+                        ))
+                        .then_some(*at),
+                        _ => None,
+                    })
+                {
+                    self.comment_retry = at + COMMENT_RETRY;
+                }
+            }
+            if t < self.comment_retry {
                 return None;
             }
-            self.comment = None;
-            // Not said (but for want of a sound, which waits on the
-            // voice): not again for a while.
-            if let Some(e) = self.director.entry(id)
-                && let Some(at) = e.steps.iter().find_map(|s| match s {
-                    DStep::Dropped { at, reason } => {
-                        (!matches!(reason, Reason::NoLine { .. } | Reason::NotDecoded { .. }))
-                            .then_some(*at)
-                    }
-                    _ => None,
-                })
-            {
-                self.comment_retry = at + COMMENT_RETRY;
-            }
         }
-        if t < self.comment_retry {
-            return None;
-        }
-        let life = if m.life >= 1.0 {
-            Line::CommentHot
-        } else if m.danger {
-            Line::CommentDanger
-        } else {
-            Line::CommentGood
-        };
+        let life = life_line(m);
         // On a battery gauge `oni` (5.1's in courses), else the life's
         // line.
         let oni = m.lives.is_some();
-        let held = self.voice.as_ref()?.borrow().held();
-        let tried = (oni, life, held);
+        let held_now = self.voice.as_ref()?.borrow().held();
+        let tried = (oni, life, held_now);
         if Some(tried) == self.unsaid {
             return None;
         }
@@ -2097,6 +2264,18 @@ impl<B> Announcer<B> {
         } else {
             life
         };
+        if held {
+            // Held back in the same state: it waits on.
+            if self
+                .director
+                .held()
+                .is_some_and(|(_, kind)| kind == moments::kind(line))
+            {
+                return None;
+            }
+        } else if t < self.remarks_from[comment_index(line)] {
+            return None;
+        }
         batch.push(moments::of(line, t));
         Some((batch.len() - 1, tried))
     }

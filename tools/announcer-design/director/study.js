@@ -406,12 +406,14 @@ function timelineSvg(set) {
   }
 
   // Waiting: each moment queued, until it started or was dropped; its deadline ticked.
+  // A remark held back by the spacing (round S2d) waits here too, its reasons in its title.
   const waits = [];
   for (const e of run.trace) {
-    const w = e.steps.find((s) => s.step === "waited");
+    const w = e.steps.find((s) => s.step === "waited" || s.step === "held");
     if (!w) continue;
     const end = e.steps.find((s) => s.step === "said" || s.step === "dropped");
-    waits.push({ e, from: w.at, to: end ? end.at : w.at, until: w.until, said: end?.step === "said" });
+    const held = e.steps.filter((s) => s.step === "held").map((s) => `held for the spacing's ${s.why.rule.replace(/_/g, " ")} until ${fmt(s.until)}`);
+    waits.push({ e, from: w.at, to: end ? end.at : w.at, until: w.step === "waited" ? w.until : null, said: end?.step === "said", held });
   }
   const rows = [];
   for (const w of waits) {
@@ -423,7 +425,7 @@ function timelineSvg(set) {
   const wy = lane("waiting", Math.max(1, rows.length) * 10);
   for (const w of waits) {
     const top = wy + w.row * 10;
-    parts.push(`<rect x="${x(w.from)}" y="${top + 2}" width="${Math.max(1, x(w.to) - x(w.from))}" height="6" fill="var(--${w.e.class})" opacity="${w.said ? 0.8 : 0.4}"><title>#${w.e.id} ${esc(w.e.kind)} waiting ${fmt(w.from)} to ${fmt(w.to)}${w.until != null ? `, worth saying until ${fmt(w.until)}` : ""}</title></rect>`);
+    parts.push(`<rect x="${x(w.from)}" y="${top + 2}" width="${Math.max(1, x(w.to) - x(w.from))}" height="6" fill="var(--${w.e.class})" opacity="${w.said ? 0.8 : 0.4}"><title>#${w.e.id} ${esc(w.e.kind)} waiting ${fmt(w.from)} to ${fmt(w.to)}${w.until != null ? `, worth saying until ${fmt(w.until)}` : ""}${w.held.length ? `; ${esc(w.held.join("; "))}` : ""}</title></rect>`);
     if (w.until != null) parts.push(`<line x1="${x(w.until)}" x2="${x(w.until)}" y1="${top}" y2="${top + 10}" stroke="var(--dropped)" stroke-width="2"/>`);
   }
 
@@ -788,6 +790,18 @@ function renderRules() {
   ${ruleRow(["comeback", "hold"], "held for", "num", { step: 0.5, unit: "s" })}
   ${ruleRow(["comeback", "break_after"], "A gap between notes longer than this stops the counts", "num", { step: 0.25, unit: "s" })}
   ${ruleRow(["comeback", "per_play"], "At most a play", "num", { step: 1 })}
+  </div>
+  <div><h3>How far apart the remarks come (round S2d, proposed, to tune by ear)</h3>
+  ${ruleRow(["spacing", "start", "seconds"], "No remark before this long of notes (a break longer than the comeback's gap not counting)", "num", { step: 1, unit: "s" })}
+  ${ruleRow(["spacing", "start", "notes"], "and this many notes judged", "num", { step: 1 })}
+  ${ruleRow(["spacing", "after_line"], "No remark until this long after the last line's voice ended", "num", { step: 0.5, unit: "s" })}
+  ${ruleRow(["spacing", "between"], "Between two remarks' starts", "num", { step: 1, unit: "s" })}
+  ${ruleRow(["spacing", "between_changed"], "where the state changed (hot, good, danger)", "num", { step: 1, unit: "s" })}
+  ${ruleRow(["spacing", "ahead"], "A remark's voice must end this long before a line expected", "num", { step: 0.5, unit: "s" })}
+  ${ruleRow(["spacing", "late"], "A line expected looked at again this long after it was due", "num", { step: 0.25, unit: "s" })}
+  ${ruleRow(["spacing", "danger", "start", "seconds"], "Danger: none before this long of notes", "num", { step: 1, unit: "s" })}
+  ${ruleRow(["spacing", "danger", "start", "notes"], "and this many notes", "num", { step: 1 })}
+  ${ruleRow(["spacing", "danger", "after_line"], "Danger: this long after the last line's voice", "num", { step: 0.5, unit: "s" })}
   </div>
   <div><h3>Choices, open and decided</h3>
   ${ruleRow(["choices", "battle_cuts_milestones"], "Battle lines cut milestones in a stage", "bool", { o: "O13" })}

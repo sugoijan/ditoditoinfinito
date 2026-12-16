@@ -179,21 +179,195 @@ fn a_milestone_waits_behind_a_remark_within_its_window() {
     ));
 }
 
+/// A marker of round S2d's spacing: `kind` with `until` (and a line).
+fn marker(at: f64, kind: &str, until: Option<f64>, line: Option<&str>) -> Moment {
+    Moment {
+        until,
+        line: line.map(str::to_string),
+        subject: Some(0),
+        ..m(at, kind)
+    }
+}
+
+/// Round S2d: a remark comes no sooner than the spacing's numbers after
+/// the last line said and the last remark (another state sooner), held
+/// back, not dropped, until then.
 #[test]
-fn a_remark_family_cools_down() {
+fn remarks_are_spaced_and_held_not_dropped() {
+    let s = Rules::default().spacing;
     let r = run(
         &Rules::default(),
         &pack(false),
         Place::Play,
-        &[m(30.0, "comment_good"), m(35.0, "comment_hot")],
+        &[
+            m(30.0, "comment_good"),
+            m(35.0, "comment_hot"),
+            m(45.0, "comment_hot"),
+        ],
+    );
+    assert_eq!(said_at(&r, 0), Some(30.0));
+    // Another state: the space between remarks of another state from
+    // the first's start (later than the space after its voice).
+    assert!(matches!(
+        r.trace[1].steps[0],
+        Step::Held {
+            why: Hold::Between { changed: true, .. },
+            ..
+        }
+    ));
+    assert_eq!(said_at(&r, 1), Some(30.0 + s.between_changed));
+    // The same state again: the whole space between remarks.
+    assert_eq!(said_at(&r, 2), Some(30.0 + s.between_changed + s.between));
+    // No remark sooner than the space after any line: a milestone's.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            Moment {
+                line: Some("gameplay 100 combo".into()),
+                ..m(10.0, "milestone")
+            },
+            m(12.0, "comment_good"),
+        ],
+    );
+    assert_eq!(said_at(&r, 1), Some(10.0 + 1.5 + s.after_line));
+}
+
+/// Round S2d: no remark before the play's start says (the marker's
+/// time); a newer remark held takes the place of an older one (the
+/// state of then); the play's end drops one still held.
+#[test]
+fn the_start_holds_remarks_and_a_newer_takes_the_older_s_place() {
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            m(10.0, "comment_good"),
+            m(14.0, "comment_hot"),
+        ],
     );
     assert!(matches!(
         r.trace[1].steps.last(),
         Some(Step::Dropped {
-            reason: Reason::Cooldown { .. },
+            reason: Reason::Replaced { by: 2 },
             ..
         })
     ));
+    assert!(matches!(
+        r.trace[2].steps[0],
+        Step::Held {
+            why: Hold::Start { from: 20.0 },
+            until: 20.0,
+            ..
+        }
+    ));
+    assert_eq!(said_at(&r, 2), Some(20.0));
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            m(10.0, "comment_good"),
+            m(15.0, "cleared"),
+        ],
+    );
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::HeldAtEnd { by: 2 },
+            ..
+        })
+    ));
+}
+
+/// Round S2d: a remark is not started where its voice and the space
+/// ahead reach a line expected; it is held, said after that line (and
+/// the space after it), or at once where the line is no longer
+/// expected (the combo broke).
+#[test]
+fn a_remark_waits_for_a_line_expected() {
+    let s = Rules::default().spacing;
+    let expect =
+        |at: f64, until: Option<f64>| marker(at, "expected", until, Some("gameplay 100 combo"));
+    let milestone = |at: f64| Moment {
+        line: Some("gameplay 100 combo".into()),
+        ..m(at, "milestone")
+    };
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            expect(0.0, Some(50.0)),
+            m(48.0, "comment_good"),
+            milestone(50.0),
+        ],
+    );
+    assert!(matches!(
+        r.trace[1].steps[0],
+        Step::Held {
+            why: Hold::Ahead { at: 50.0, .. },
+            ..
+        }
+    ));
+    assert_eq!(said_at(&r, 2), Some(50.0));
+    assert_eq!(said_at(&r, 1), Some(50.0 + 1.5 + s.after_line));
+    // Far enough ahead: said at once.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[expect(0.0, Some(60.0)), m(48.0, "comment_good")],
+    );
+    assert_eq!(said_at(&r, 1), Some(48.0));
+    // The combo broke at 49: no longer expected, said then.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            expect(0.0, Some(50.0)),
+            m(48.0, "comment_good"),
+            expect(49.0, None),
+        ],
+    );
+    assert_eq!(said_at(&r, 1), Some(49.0));
+}
+
+/// Round S2d: a remark about failing keeps its own numbers: its own
+/// start and space after any line; never held back by another state's
+/// remark or a line expected; the same state's space between remarks.
+#[test]
+fn danger_keeps_its_own_spacing() {
+    let s = Rules::default().spacing;
+    let mut p = pack(false);
+    p.lines.push(line("gameplay comment danger", 1.9, 1.4));
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            marker(0.0, "danger_open", Some(8.0), None),
+            marker(0.0, "expected", Some(31.0), Some("gameplay 100 combo")),
+            m(9.0, "danger"),
+            m(25.0, "comment_good"),
+            m(29.0, "danger"),
+            m(40.0, "danger"),
+        ],
+    );
+    assert_eq!(said_at(&r, 3), Some(9.0));
+    assert_eq!(said_at(&r, 4), Some(25.0));
+    // Another state's remark 4 s before, a line expected in 2 s: its own
+    // space after the good comment's voice alone.
+    assert_eq!(said_at(&r, 5), Some(29.0));
+    assert!(1.3 + s.danger.after_line < 4.0);
+    // Danger again: the same state's space between remarks.
+    assert_eq!(said_at(&r, 6), Some(29.0 + s.between));
 }
 
 #[test]

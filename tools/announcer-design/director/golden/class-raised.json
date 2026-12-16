@@ -163,10 +163,7 @@
             
           ],
           "cooldowns": [
-            {
-              "family": "remarks",
-              "until": 30.0
-            }
+            
           ],
           "retort": {
             "used": 0,
@@ -196,10 +193,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 30.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -229,10 +223,6 @@
           {
             "family": "life_lost",
             "until": 22.3
-          },
-          {
-            "family": "remarks",
-            "until": 30.0
           }
         ],
         "retort": {
@@ -268,10 +258,6 @@
           {
             "family": "life_lost",
             "until": 22.3
-          },
-          {
-            "family": "remarks",
-            "until": 30.0
           }
         ],
         "retort": {
@@ -290,10 +276,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 30.0
-          }
+          
         ],
         "retort": {
           "used": 0,

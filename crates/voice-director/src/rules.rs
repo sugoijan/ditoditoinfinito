@@ -202,6 +202,99 @@ pub enum Tag {
     /// broken combo, the play's end lines) that would still speak at it
     /// are dropped (today's `battle-voice-v1`, kept by round S2a).
     Due,
+    /// A remark (round S2d): the periodic comments today, the evaluation
+    /// later (step 4), never a milestone. Spaced by [`Rules::spacing`]:
+    /// held, not dropped, until the rules let it start.
+    Spaced,
+    /// About failing (`comment danger`, round S2d): spaced by
+    /// [`Spacing::danger`]'s own numbers, never held back for a remark of
+    /// another state or for a line expected ahead.
+    Failing,
+    /// A line expected ahead (round S2d): a marker, never said, the
+    /// moment's [`crate::Moment::until`] the time it is expected (the
+    /// next milestone the pack has a sound for, if the combo holds; the
+    /// play's end line), its line the moment's; one for each
+    /// [`crate::Moment::subject`], a newer in its place, one without a
+    /// time taking it away. A remark is not started where its voice and
+    /// [`Spacing::ahead`] would reach it.
+    Expected,
+    /// When remarks may begin (round S2d): a marker, never said, the
+    /// moment's [`crate::Moment::until`] the time [`Spacing::start`]'s
+    /// notes have come by ([`crate::opens`]); with [`Tag::Failing`], the
+    /// time [`Spacing::danger`]'s have, for the remarks about failing.
+    Opens,
+}
+
+/// How far apart the remarks are (round S2d, the maintainer's of
+/// 2026-12-16: "space out the lines a little better, both statically
+/// and dynamically"). Every number PROPOSED, to be tuned by ear; the
+/// study shows and changes them. Only kinds tagged [`Tag::Spaced`] are
+/// spaced: milestones, events, urgent lines and battle lines keep their
+/// own rules. A remark these hold back is held, not dropped: looked at
+/// again when its time comes, or at once where what holds it changes
+/// (a newer remark takes its place: the state of then).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spacing {
+    /// No remark before this much running time of notes since the first
+    /// judged note, and this many notes judged.
+    pub start: Start,
+    /// No remark until this long after the voiced end of the last line
+    /// said, of any kind (a line cut: its cut's end).
+    pub after_line: f64,
+    /// Seconds from a remark's start to the next's, of the same state.
+    pub between: f64,
+    /// Seconds from a remark's start to the next's where the state
+    /// changed (another kind: hot, good, danger).
+    pub between_changed: f64,
+    /// A remark is not started where its take's voiced end and this much
+    /// more reaches a line expected ([`Tag::Expected`]).
+    pub ahead: f64,
+    /// How long after its time a line expected may still come (the frame
+    /// that raises it) before a remark held for it stops waiting for it.
+    pub late: f64,
+    /// A remark about failing ([`Tag::Failing`]): its own start and its
+    /// own space after any line; neither a remark of another state nor a
+    /// line expected holds it back.
+    pub danger: Danger,
+}
+
+/// When remarks may begin: running time since the first judged note (a
+/// gap between two notes longer than the comeback's `break_after` does
+/// not count, as for the comeback) and notes judged, both reached.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Start {
+    pub seconds: f64,
+    pub notes: u32,
+}
+
+/// [`Spacing::danger`]'s numbers.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Danger {
+    pub start: Start,
+    pub after_line: f64,
+}
+
+impl Default for Spacing {
+    fn default() -> Spacing {
+        Spacing {
+            start: Start {
+                seconds: 15.0,
+                notes: 40,
+            },
+            after_line: 5.0,
+            between: 20.0,
+            between_changed: 10.0,
+            ahead: 3.0,
+            late: 0.5,
+            danger: Danger {
+                start: Start {
+                    seconds: 5.0,
+                    notes: 10,
+                },
+                after_line: 2.0,
+            },
+        }
+    }
 }
 
 /// D2's part that was open (O17): how a results line raised while the
@@ -556,6 +649,9 @@ pub struct Rules {
     /// The comeback's rule (O12), for whoever raises the moment.
     #[serde(default)]
     pub comeback: Comeback,
+    /// How far apart the remarks are (round S2d).
+    #[serde(default)]
+    pub spacing: Spacing,
     /// What each place tells.
     pub places: Vec<PlaceRule>,
     pub kinds: Vec<Kind>,
@@ -757,7 +853,10 @@ fn kinds() -> Vec<Kind> {
             &[],
         )
     };
+    // Spaced (round S2d, `Rules::spacing`).
     let remark = |id: &str, origin, sense, line: &str, tags: &[Tag]| {
+        let mut tags = tags.to_vec();
+        tags.push(Tag::Spaced);
         kind(
             id,
             Play,
@@ -768,9 +867,11 @@ fn kinds() -> Vec<Kind> {
             Some("remarks"),
             Some(2.0),
             Some(line),
-            tags,
+            &tags,
         )
     };
+    let marker =
+        |id: &str, tags: &[Tag]| kind(id, Play, Draft, Event, Neutral, 0, None, None, None, tags);
     let battle = |id: &str, class, sense, order, line: &str, worth| {
         kind(
             id,
@@ -904,7 +1005,13 @@ fn kinds() -> Vec<Kind> {
             Some("gameplay last life"),
             &[],
         ),
-        remark("danger", Today, BadNews, "gameplay comment danger", &[]),
+        remark(
+            "danger",
+            Today,
+            BadNews,
+            "gameplay comment danger",
+            &[Tag::Failing],
+        ),
         remark("oni", Today, Neutral, "gameplay comment oni", &[]),
         // Under DDI the evaluation takes these over (O14); in a battle
         // stage they are left out with it (O15, decided 2026-12-15).
@@ -1437,6 +1544,12 @@ fn kinds() -> Vec<Kind> {
             None,
             &[Tag::Due],
         ),
+        // Round S2d's markers for the remarks' spacing (`Spacing`): a line
+        // expected ahead, and when the remarks may begin (those about
+        // failing apart).
+        marker("expected", &[Tag::Expected]),
+        marker("remarks_open", &[Tag::Opens]),
+        marker("danger_open", &[Tag::Opens, Tag::Failing]),
     ]);
     // The lines that say how a stage ended for the player (today's
     // priority of `battle eliminated` and above, `battle-voice-v2`; the
@@ -1493,7 +1606,6 @@ impl Default for Rules {
             cooldowns: [
                 ("combo_broken", 2.0),
                 ("life_lost", 2.0),
-                ("remarks", 10.0),
                 ("attack_incoming", 6.0),
             ]
             .into_iter()
@@ -1523,6 +1635,7 @@ impl Default for Rules {
                 absolute_end: default_absolute_end(),
             },
             comeback: Comeback::default(),
+            spacing: Spacing::default(),
             places: places(),
             kinds: kinds(),
         }

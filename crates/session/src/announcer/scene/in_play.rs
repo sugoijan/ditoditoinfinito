@@ -22,7 +22,7 @@ use ddi_ui::Mark;
 use ddi_ui::screens::stage::Caption;
 use ddi_ui::state::settings::Settings;
 
-use crate::announcer::{COMBO_GAP, COMBO_STOPPED_AT, COMMENT_GAP, GO_BEFORE};
+use crate::announcer::{COMBO_STOPPED_AT, GO_BEFORE};
 use crate::play::START_LOOKAHEAD;
 use crate::play::staging::{self, Staging, Touch};
 
@@ -368,7 +368,7 @@ pub fn stage(
                 let due = from + LEAD;
                 let mut s = Staging {
                     from,
-                    since: COMMENT_GAP - LEAD,
+                    remarks: Some(due),
                     until: Some(due + len(line) + TAIL),
                     ..Staging::default()
                 };
@@ -383,6 +383,7 @@ pub fn stage(
                                     let due = from + LEAD;
                                     let s = Staging {
                                         from,
+                                        remarks: Some(due),
                                         until: Some(due + len(line) + TAIL),
                                         ..s.clone()
                                     };
@@ -446,7 +447,6 @@ pub fn stage(
                         from,
                         touches,
                         combo: n - rises,
-                        since: COMBO_GAP,
                         until: Some(at + len(line) + TAIL),
                         ..Staging::default()
                     },
@@ -464,7 +464,6 @@ pub fn stage(
                     Staging {
                         from,
                         combo: COMBO_STOPPED_AT + 10,
-                        since: COMBO_GAP,
                         touches: vec![Touch::miss(missed - 0.01, missed + 0.01)],
                         until: Some(missed + len(line) + TAIL),
                         ..Staging::default()
@@ -487,7 +486,6 @@ pub fn stage(
                 scene(
                     Staging {
                         from,
-                        since: COMBO_GAP,
                         touches,
                         until: Some(missed + len(line) + TAIL),
                         ..Staging::default()

@@ -1057,6 +1057,23 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
         inputs.begin(capture, &layout, config.reverse, config.place);
 
+        // The chart ahead, for the announcer's spacing (round S2d): a play
+        // of one's own with an announcer (not a stage, calibration, a
+        // studio's scene or a watched stage; a play staged for a test,
+        // with no example, is one's own).
+        let ahead = (settings.announcer.is_some()
+            && config.opponents.is_none()
+            && config.calibration.is_none()
+            && staging.as_ref().is_none_or(|s| s.example.is_none()))
+        .then(|| {
+            crate::announcer::ahead::Ahead::of(
+                song,
+                chart_index,
+                &ruleset,
+                &options,
+                crate::announcer::rules(),
+            )
+        });
         let mut player = Player::new(song, chart_index, ruleset, options);
         // A stage whose zero life steps down: its ladder, the player's
         // rungs (a watcher has none of its own to play).
@@ -1289,6 +1306,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             staging.as_ref(),
             auto_play,
             told,
+            ahead,
         );
         // Nothing may cue the player in calibration; a watcher has no notes
         // of their own to clap or step on.
@@ -3170,6 +3188,7 @@ fn stage_battle(
 /// for a replay or an autoplayed play. What a play that may be kept sees
 /// and says is kept for its announcer log; a replay says its kept play's
 /// `told` log.
+#[allow(clippy::too_many_arguments)]
 fn announcer_for<B>(
     config: &SessionConfig,
     timing: Timing,
@@ -3178,6 +3197,7 @@ fn announcer_for<B>(
     staging: Option<&Staging>,
     auto_play: bool,
     told: Option<AnnouncerLog>,
+    ahead: Option<crate::announcer::ahead::Ahead>,
 ) -> Announcer<B> {
     let song_offset = timing.offset;
     // The announcer, on the music's timeline: its first note is the
@@ -3203,6 +3223,10 @@ fn announcer_for<B>(
     } else {
         announcer
     };
+    let announcer = match ahead {
+        Some(a) => announcer.with_ahead(a),
+        None => announcer,
+    };
     // A play that may be kept (`Purpose::keeps`, and autoplayed ones,
     // kept as such), or a kept play's replay.
     let announcer = match told {
@@ -3224,7 +3248,7 @@ fn announcer_for<B>(
         None => announcer,
     };
     // A staged play has danced already where a note came before its
-    // start (no ready, no here we go), its combo and comment gap given.
+    // start (no ready, no here we go), its combo given.
     match staging {
         Some(s) => {
             let danced = player
@@ -3232,9 +3256,13 @@ fn announcer_for<B>(
                 .notes()
                 .iter()
                 .any(|n| n.judgeable && n.seconds < song_offset);
-            announcer
-                .staged(danced, player.combo(), s.since)
-                .for_example(s.example)
+            let announcer = announcer.staged(danced, player.combo());
+            // A studio's scene: its remarks when it says.
+            let announcer = match s.example {
+                Some(_) => announcer.with_ahead(crate::announcer::ahead::Ahead::opening(s.remarks)),
+                None => announcer,
+            };
+            announcer.for_example(s.example)
         }
         None => announcer,
     }

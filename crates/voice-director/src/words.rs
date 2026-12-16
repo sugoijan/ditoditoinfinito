@@ -2,7 +2,7 @@
 //! study page shows these as they are; it writes no reason of its own.
 
 use crate::rules::{Class, Sense, Shape};
-use crate::{CutRule, Entry, Place, Reason, Step};
+use crate::{CutRule, Entry, Hold, Place, Reason, Step};
 
 fn name(trace: &[Entry], id: usize) -> String {
     match trace.get(id) {
@@ -73,6 +73,30 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     name(trace, *behind),
                     class(trace, *behind)
                 )
+            }
+            Step::Held { at, why, until } => {
+                let because = match why {
+                    Hold::Start { from } => format!(
+                        "the play's remarks begin at {from:.2}, once enough notes have come (the spacing's start)"
+                    ),
+                    Hold::AfterLine { by, end } => format!(
+                        "the last line said, {}, ended its voice at {end:.2} (the spacing's space after any line)",
+                        name(trace, *by)
+                    ),
+                    Hold::Between { by, at, changed } => format!(
+                        "the last remark, {}, started at {at:.2}{} (the spacing between remarks)",
+                        name(trace, *by),
+                        if *changed {
+                            " in another state"
+                        } else {
+                            " in the same state"
+                        }
+                    ),
+                    Hold::Ahead { line, at } => format!(
+                        "{line:?} is expected at {at:.2}, and its voice would end too close to it (the spacing ahead of a line expected)"
+                    ),
+                };
+                format!("At {at:.2} held back: {because}; looked at again at {until:.2}.")
             }
             Step::Said {
                 at,
@@ -240,6 +264,14 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 Reason::OutcomeTold { by: None } => format!(
                     "Dropped at {t:.2}: the stage's results will say how it ended for the player."
                 ),
+                Reason::Replaced { by } => format!(
+                    "Dropped at {t:.2}: held back by the spacing, it gave its place to {}, the state then.",
+                    name(trace, *by)
+                ),
+                Reason::HeldAtEnd { by } => format!(
+                    "Dropped at {t:.2}: still held back by the spacing as the play ended ({}).",
+                    name(trace, *by)
+                ),
             },
             Step::Noted { at: t } => {
                 if e.kind == "stop" {
@@ -267,6 +299,25 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                         "At {t:.2} a step's line became due at {}: the stage's play lines are kept from speaking over it.",
                         e.until.map_or("a time ahead".to_string(), |u| format!("{u:.2}"))
                     )
+                } else if e.kind == "expected" {
+                    match (&e.line, e.until) {
+                        (Some(line), Some(u)) => format!(
+                            "At {t:.2} {line:?} became expected at {u:.2}: no remark is started whose voice would end too close to it."
+                        ),
+                        _ => format!("At {t:.2} a line expected ahead is no longer expected."),
+                    }
+                } else if e.kind == "remarks_open" || e.kind == "danger_open" {
+                    let which = if e.kind == "danger_open" {
+                        "the remarks about failing"
+                    } else {
+                        "the play's remarks"
+                    };
+                    match e.until {
+                        Some(u) => format!(
+                            "At {t:.2}: {which} begin at {u:.2}, once enough notes have come."
+                        ),
+                        None => format!("At {t:.2}: {which} begin at once."),
+                    }
                 } else if e.kind == "covered" {
                     format!(
                         "At {t:.2} Settings opened over the results (D4): the line speaking fades, everything waiting is dropped, nothing more is said there."

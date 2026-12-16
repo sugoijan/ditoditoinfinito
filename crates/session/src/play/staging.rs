@@ -2,8 +2,8 @@
 //! step 4): the real play, autoplayed, from a few seconds before the
 //! moment a line is said for. What came before is given ([`Staging`]):
 //! the notes before its start judged at once as the autoplayer would
-//! have pressed them (`Player::start_staged`), a combo on top, where the
-//! announcer's comment gap stands; chosen notes are missed or pressed
+//! have pressed them (`Player::start_staged`), a combo on top, when the
+//! announcer's remarks may begin; chosen notes are missed or pressed
 //! into a lower window ([`Touch`]). Presentation only: such a play is
 //! never kept.
 
@@ -22,10 +22,12 @@ pub struct Staging {
     /// The combo at the start: at least this (the notes before it may
     /// make more), given where they make less.
     pub combo: u32,
-    /// Seconds since the announcer's last gated line at the start: its
-    /// periodic comment comes once [`crate::announcer::COMMENT_GAP`] has
-    /// passed (a combo's line once [`crate::announcer::COMBO_GAP`] has).
-    pub since: f64,
+    /// A studio's scene's (one with an [`Staging::example`]): the song
+    /// second the announcer's remarks (its comments) may begin at in it,
+    /// the director's spacing standing for the rest; `None`, none in it
+    /// (a scene for another line). A play staged with no example (a
+    /// test's) spaces its remarks as a play of one's own.
+    pub remarks: Option<f64>,
     /// The song second the scene is over at (`SessionEvent::SceneOver`):
     /// `None` plays on to the end, into the results.
     pub until: Option<f64>,

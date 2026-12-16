@@ -4,6 +4,18 @@
   ],
   "moments": [
     {
+      "at": 4.0,
+      "kind": "remarks_open",
+      "until": 19.0,
+      "source": 0
+    },
+    {
+      "at": 4.0,
+      "kind": "danger_open",
+      "until": 9.0,
+      "source": 0
+    },
+    {
       "at": 15.0,
       "kind": "danger",
       "source": 4
@@ -107,7 +119,7 @@
       {
         "do": "start",
         "sound": 0,
-        "entry": 0,
+        "entry": 2,
         "at": 15.0,
         "line": "gameplay comment danger",
         "take": 0,
@@ -119,9 +131,89 @@
     "trace": [
       {
         "id": 0,
+        "at": 4.0,
+        "kind": "remarks_open",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": 19.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 4.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 4.00: the play's remarks begin at 19.00, once enough notes have come."
+        ],
+        "state": {
+          "at": 4.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 4.0,
+        "kind": "danger_open",
+        "moment": 1,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": 9.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 4.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 4.00: the remarks about failing begin at 9.00, once enough notes have come."
+        ],
+        "state": {
+          "at": 4.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
         "at": 15.0,
         "kind": "danger",
-        "moment": 0,
+        "moment": 2,
         "source": 4,
         "class": "remark",
         "sense": "bad_news",
@@ -164,9 +256,27 @@
     ],
     "states": [
       {
+        "at": 4.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
         "at": 15.0,
         "speaking": {
-          "entry": 0,
+          "entry": 2,
           "kind": "danger",
           "line": "gameplay comment danger",
           "class": "remark",
@@ -179,10 +289,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 25.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -196,7 +303,7 @@
       {
         "at": 15.96,
         "speaking": {
-          "entry": 0,
+          "entry": 2,
           "kind": "danger",
           "line": "gameplay comment danger",
           "class": "remark",
@@ -209,10 +316,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 25.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -230,10 +334,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 25.0
-          }
+          
         ],
         "retort": {
           "used": 0,

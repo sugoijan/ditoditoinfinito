@@ -2564,8 +2564,10 @@ cut by urgent lines and outcome lines (a 60 ms straight fade, the new
 line starting as the fade starts), and by a quit or a restart (a 60 ms
 straight fade). Its text should make sense cut short.
 
-**How often**: Under the draft's director: once said, no other line of
-its family (remarks) for 10 s.
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and 40 notes; 5 s after the last line's voice; 20 s
+after the last remark's start (10 s where its state was another); its
+voice ending 3 s before a milestone or the play's end line expected.
 
 **Where**: Told in a play, a replay, and a playtest.
 
@@ -2615,8 +2617,10 @@ cut by urgent lines and outcome lines (a 60 ms straight fade, the new
 line starting as the fade starts), and by a quit or a restart (a 60 ms
 straight fade). Its text should make sense cut short.
 
-**How often**: Under the draft's director: once said, no other line of
-its family (remarks) for 10 s.
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and 40 notes; 5 s after the last line's voice; 20 s
+after the last remark's start (10 s where its state was another); its
+voice ending 3 s before a milestone or the play's end line expected.
 
 **Where**: Told in a play, a replay, and a playtest.
 
@@ -2668,8 +2672,10 @@ lands while it is said (a 60 ms straight fade, the new line starting as
 the fade starts), and by a quit or a restart (a 60 ms straight fade).
 Its text should make sense cut short.
 
-**How often**: Under the draft's director: once said, no other line of
-its family (remarks) for 10 s.
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and 40 notes; 5 s after the last line's voice; 20 s
+after the last remark's start (10 s where its state was another); its
+voice ending 3 s before a milestone or the play's end line expected.
 
 **Where**: Told in a play, a replay, and a playtest.
 
@@ -2721,8 +2727,10 @@ lands while it is said (a 60 ms straight fade, the new line starting as
 the fade starts), and by a quit or a restart (a 60 ms straight fade).
 Its text should make sense cut short.
 
-**How often**: Under the draft's director: once said, no other line of
-its family (remarks) for 10 s.
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and 40 notes; 5 s after the last line's voice; 20 s
+after the last remark's start (10 s where its state was another); its
+voice ending 3 s before a milestone or the play's end line expected.
 
 **Where**: Told in a play, a replay, and a playtest.
 

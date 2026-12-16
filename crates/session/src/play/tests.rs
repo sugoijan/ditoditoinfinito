@@ -2673,6 +2673,7 @@ fn cpu_timestamps_do_not_pick_up_slewed_clock_drift() {
     assert_eq!(results.late_edges, 0);
 }
 
+mod ahead;
 mod announcer_log;
 mod stage;
 

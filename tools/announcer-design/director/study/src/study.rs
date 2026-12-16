@@ -574,7 +574,7 @@ pub fn revealed(h: &Happening) -> Option<Shown> {
 /// (which read only O20, O21 and Absolute Dito's end here, for plays told
 /// from facts).
 pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
-    let mut out = Vec::new();
+    let mut out = spacing_markers(s, rules);
     let waits = end_waits(s, rules);
     let mut end_full_combo = false;
     // Under the lamp at the play's end, the end's lines are read from the
@@ -814,20 +814,119 @@ pub struct GaugeView {
     pub above: f64,
 }
 
-/// The scenario's gauge read by the comeback's rule, where it has life.
-pub fn gauge(s: &Scenario, rules: &Rules) -> Option<GaugeView> {
-    let mut life: Vec<(f64, f64)> = Vec::new();
+/// The notes of the scenario's `notes` happenings, in order.
+fn notes_of(s: &Scenario) -> Vec<f64> {
     let mut notes = Vec::new();
     for h in &s.happenings {
-        match h {
-            Happening::Life { at, life: l } => life.push((*at, *l)),
-            Happening::Notes { at, to, every } if *every > 0.0 => {
-                let n = ((to - at) / every + 1e-9).floor().max(0.0) as usize;
-                notes.extend((0..=n.min(100_000)).map(|k| at + k as f64 * every));
+        if let Happening::Notes { at, to, every } = h
+            && *every > 0.0
+        {
+            let n = ((to - at) / every + 1e-9).floor().max(0.0) as usize;
+            notes.extend((0..=n.min(100_000)).map(|k| at + k as f64 * every));
+        }
+    }
+    notes
+}
+
+/// The spacing's markers (round S2d) as the game raises them, for a play
+/// with remarks (comments, evaluations): at its first happening, when its
+/// remarks may begin, those about failing too (from its `notes`
+/// happenings; none without them), and the play's end expected (its
+/// first `play_end`); the next milestone expected, the next hundred the
+/// combo comes to with no miss before it, at the first happening, each
+/// milestone and each miss (none: no longer one expected). The game
+/// expects the next count its pack has a sound for; the study's model
+/// raises the hundreds alone.
+fn spacing_markers(s: &Scenario, rules: &Rules) -> Vec<Moment> {
+    let remarks = s
+        .happenings
+        .iter()
+        .any(|h| matches!(h, Happening::Comment { .. } | Happening::Evaluation { .. }));
+    if s.place != Place::Play || !remarks {
+        return Vec::new();
+    }
+    let Some((first, t0)) = s
+        .happenings
+        .iter()
+        .enumerate()
+        .map(|(i, h)| (i, h.at()))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+    else {
+        return Vec::new();
+    };
+    let marker = |at: f64, kind: &str, source: usize, until: Option<f64>| Moment {
+        until,
+        subject: (kind == "expected").then_some(0),
+        ..moment(at, kind, source)
+    };
+    let mut out = Vec::new();
+    let notes = notes_of(s);
+    let space = &rules.spacing;
+    let break_after = rules.comeback.break_after;
+    for (kind, start) in [
+        ("remarks_open", &space.start),
+        ("danger_open", &space.danger.start),
+    ] {
+        if !notes.is_empty() {
+            let open = ddi_voice_director::opens(start, break_after, &notes);
+            // Never (too few notes): past the scenario's end.
+            let never = s.happenings.iter().map(Happening::at).fold(t0, f64::max) + 86_400.0;
+            out.push(marker(t0, kind, first, Some(open.unwrap_or(never))));
+        }
+    }
+    if let Some((i, at)) = s.happenings.iter().enumerate().find_map(|(i, h)| match h {
+        Happening::PlayEnd { at, .. } => Some((i, *at)),
+        _ => None,
+    }) {
+        out.push(Moment {
+            subject: Some(1),
+            line: Some("gameplay cleared".into()),
+            ..marker(t0, "expected", i, Some(at))
+        });
+    }
+    // The next milestone from happening `from` on: none past a miss.
+    let next = |from: usize| -> Option<(f64, u32)> {
+        s.happenings[from..].iter().find_map(|h| match h {
+            Happening::Miss { .. } => Some(None),
+            Happening::Hit { at, combo } if *combo > 0 && combo.is_multiple_of(100) => {
+                Some(Some((*at, *combo)))
             }
+            _ => None,
+        })?
+    };
+    let mut last = None;
+    let mut expect = |out: &mut Vec<Moment>, at: f64, source: usize, from: usize| {
+        let n = next(from);
+        if n != last {
+            last = n;
+            out.push(Moment {
+                line: n.map(|(_, c)| format!("gameplay {c} combo")),
+                ..marker(at, "expected", source, n.map(|(at, _)| at))
+            });
+        }
+    };
+    expect(&mut out, t0, first, 0);
+    for (i, h) in s.happenings.iter().enumerate() {
+        match h {
+            Happening::Hit { at, combo } if *combo > 0 && combo.is_multiple_of(100) => {
+                expect(&mut out, *at, i, i + 1)
+            }
+            Happening::Miss { at, .. } => expect(&mut out, *at, i, i + 1),
             _ => {}
         }
     }
+    out
+}
+
+/// The scenario's gauge read by the comeback's rule, where it has life.
+pub fn gauge(s: &Scenario, rules: &Rules) -> Option<GaugeView> {
+    let mut life: Vec<(f64, f64)> = Vec::new();
+    for h in &s.happenings {
+        if let Happening::Life { at, life: l } = h {
+            life.push((*at, *l));
+        }
+    }
+    let notes = notes_of(s);
     if life.is_empty() {
         return None;
     }

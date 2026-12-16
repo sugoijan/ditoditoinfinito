@@ -5,6 +5,14 @@
   "moments": [
     {
       "at": 0.0,
+      "kind": "expected",
+      "line": "gameplay cleared",
+      "subject": 1,
+      "until": 44.0,
+      "source": 7
+    },
+    {
+      "at": 0.0,
       "kind": "ready",
       "source": 0
     },
@@ -74,7 +82,7 @@
       {
         "do": "start",
         "sound": 1,
-        "entry": 1,
+        "entry": 2,
         "at": 2.4,
         "line": "gameplay here we go normal",
         "take": 0,
@@ -85,7 +93,7 @@
       {
         "do": "start",
         "sound": 2,
-        "entry": 2,
+        "entry": 3,
         "at": 14.0,
         "line": "gameplay comment good",
         "take": 0,
@@ -96,7 +104,7 @@
       {
         "do": "start",
         "sound": 3,
-        "entry": 3,
+        "entry": 4,
         "at": 26.0,
         "line": "gameplay comment hot",
         "take": 0,
@@ -107,7 +115,7 @@
       {
         "do": "start",
         "sound": 4,
-        "entry": 4,
+        "entry": 5,
         "at": 36.0,
         "line": "gameplay comment danger",
         "take": 0,
@@ -118,7 +126,7 @@
       {
         "do": "start",
         "sound": 5,
-        "entry": 5,
+        "entry": 6,
         "at": 44.0,
         "line": "gameplay failed",
         "take": 0,
@@ -132,7 +140,7 @@
         "id": 0,
         "at": 0.0,
         "kind": "ready",
-        "moment": 0,
+        "moment": 1,
         "source": 0,
         "class": "opening",
         "sense": "neutral",
@@ -174,9 +182,58 @@
       },
       {
         "id": 1,
+        "at": 0.0,
+        "kind": "expected",
+        "moment": 0,
+        "source": 7,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay cleared",
+        "until": 44.0,
+        "subject": 1,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 0.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 0.00 \"gameplay cleared\" became expected at 44.00: no remark is started whose voice would end too close to it."
+        ],
+        "state": {
+          "at": 0.0,
+          "speaking": {
+            "entry": 0,
+            "kind": "ready",
+            "line": "gameplay ready",
+            "class": "opening",
+            "sense": "neutral",
+            "start": 0.0,
+            "voiced_end": 0.914,
+            "sound_end": 0.914
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
         "at": 2.4,
         "kind": "here_we_go",
-        "moment": 1,
+        "moment": 2,
         "source": 1,
         "class": "opening",
         "sense": "neutral",
@@ -217,10 +274,10 @@
         }
       },
       {
-        "id": 2,
+        "id": 3,
         "at": 14.0,
         "kind": "comment_good",
-        "moment": 2,
+        "moment": 3,
         "source": 3,
         "class": "remark",
         "sense": "neutral",
@@ -261,10 +318,10 @@
         }
       },
       {
-        "id": 3,
+        "id": 4,
         "at": 26.0,
         "kind": "comment_hot",
-        "moment": 3,
+        "moment": 4,
         "source": 4,
         "class": "remark",
         "sense": "praise",
@@ -305,10 +362,10 @@
         }
       },
       {
-        "id": 4,
+        "id": 5,
         "at": 36.0,
         "kind": "danger",
-        "moment": 4,
+        "moment": 5,
         "source": 6,
         "class": "remark",
         "sense": "bad_news",
@@ -349,10 +406,10 @@
         }
       },
       {
-        "id": 5,
+        "id": 6,
         "at": 44.0,
         "kind": "failed",
-        "moment": 5,
+        "moment": 6,
         "source": 7,
         "class": "outcome",
         "sense": "bad_news",
@@ -380,10 +437,7 @@
             
           ],
           "cooldowns": [
-            {
-              "family": "remarks",
-              "until": 46.0
-            }
+            
           ],
           "retort": {
             "used": 0,
@@ -445,7 +499,7 @@
       {
         "at": 2.4,
         "speaking": {
-          "entry": 1,
+          "entry": 2,
           "kind": "here_we_go",
           "line": "gameplay here we go normal",
           "class": "opening",
@@ -490,7 +544,7 @@
       {
         "at": 14.0,
         "speaking": {
-          "entry": 2,
+          "entry": 3,
           "kind": "comment_good",
           "line": "gameplay comment good",
           "class": "remark",
@@ -503,10 +557,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -520,7 +571,7 @@
       {
         "at": 15.26,
         "speaking": {
-          "entry": 2,
+          "entry": 3,
           "kind": "comment_good",
           "line": "gameplay comment good",
           "class": "remark",
@@ -533,10 +584,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -554,10 +602,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -571,7 +616,7 @@
       {
         "at": 26.0,
         "speaking": {
-          "entry": 3,
+          "entry": 4,
           "kind": "comment_hot",
           "line": "gameplay comment hot",
           "class": "remark",
@@ -584,10 +629,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 36.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -601,7 +643,7 @@
       {
         "at": 26.68,
         "speaking": {
-          "entry": 3,
+          "entry": 4,
           "kind": "comment_hot",
           "line": "gameplay comment hot",
           "class": "remark",
@@ -614,10 +656,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 36.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -635,10 +674,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 36.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -652,7 +688,7 @@
       {
         "at": 36.0,
         "speaking": {
-          "entry": 4,
+          "entry": 5,
           "kind": "danger",
           "line": "gameplay comment danger",
           "class": "remark",
@@ -665,10 +701,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 46.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -682,7 +715,7 @@
       {
         "at": 36.96,
         "speaking": {
-          "entry": 4,
+          "entry": 5,
           "kind": "danger",
           "line": "gameplay comment danger",
           "class": "remark",
@@ -695,10 +728,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 46.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -716,10 +746,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 46.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -733,7 +760,7 @@
       {
         "at": 44.0,
         "speaking": {
-          "entry": 5,
+          "entry": 6,
           "kind": "failed",
           "line": "gameplay failed",
           "class": "outcome",
@@ -746,10 +773,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 46.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -763,7 +787,7 @@
       {
         "at": 45.08,
         "speaking": {
-          "entry": 5,
+          "entry": 6,
           "kind": "failed",
           "line": "gameplay failed",
           "class": "outcome",
@@ -776,10 +800,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 46.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -797,10 +818,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 46.0
-          }
+          
         ],
         "retort": {
           "used": 0,

@@ -4,6 +4,14 @@
   ],
   "moments": [
     {
+      "at": 4.0,
+      "kind": "expected",
+      "line": "gameplay cleared",
+      "subject": 1,
+      "until": 36.0,
+      "source": 5
+    },
+    {
       "at": 14.0,
       "kind": "oni",
       "source": 1
@@ -58,7 +66,7 @@
       {
         "do": "start",
         "sound": 0,
-        "entry": 0,
+        "entry": 1,
         "at": 14.0,
         "line": "gameplay comment oni",
         "take": 0,
@@ -69,7 +77,7 @@
       {
         "do": "start",
         "sound": 1,
-        "entry": 1,
+        "entry": 2,
         "at": 18.0,
         "line": "gameplay life lost",
         "take": 0,
@@ -80,7 +88,7 @@
       {
         "do": "start",
         "sound": 2,
-        "entry": 2,
+        "entry": 3,
         "at": 24.0,
         "line": "gameplay life lost",
         "take": 1,
@@ -91,7 +99,7 @@
       {
         "do": "start",
         "sound": 3,
-        "entry": 3,
+        "entry": 4,
         "at": 30.0,
         "line": "gameplay last life",
         "take": 0,
@@ -102,7 +110,7 @@
       {
         "do": "start",
         "sound": 4,
-        "entry": 4,
+        "entry": 5,
         "at": 36.0,
         "line": "gameplay failed",
         "take": 0,
@@ -114,9 +122,49 @@
     "trace": [
       {
         "id": 0,
+        "at": 4.0,
+        "kind": "expected",
+        "moment": 0,
+        "source": 5,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay cleared",
+        "until": 36.0,
+        "subject": 1,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 4.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 4.00 \"gameplay cleared\" became expected at 36.00: no remark is started whose voice would end too close to it."
+        ],
+        "state": {
+          "at": 4.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
         "at": 14.0,
         "kind": "oni",
-        "moment": 0,
+        "moment": 1,
         "source": 1,
         "class": "remark",
         "sense": "neutral",
@@ -157,10 +205,10 @@
         }
       },
       {
-        "id": 1,
+        "id": 2,
         "at": 18.0,
         "kind": "life_lost",
-        "moment": 1,
+        "moment": 2,
         "source": 2,
         "class": "event",
         "sense": "bad_news",
@@ -188,10 +236,7 @@
             
           ],
           "cooldowns": [
-            {
-              "family": "remarks",
-              "until": 24.0
-            }
+            
           ],
           "retort": {
             "used": 0,
@@ -204,10 +249,10 @@
         }
       },
       {
-        "id": 2,
+        "id": 3,
         "at": 24.0,
         "kind": "life_lost",
-        "moment": 2,
+        "moment": 3,
         "source": 3,
         "class": "event",
         "sense": "bad_news",
@@ -248,10 +293,10 @@
         }
       },
       {
-        "id": 3,
+        "id": 4,
         "at": 30.0,
         "kind": "last_life",
-        "moment": 3,
+        "moment": 4,
         "source": 4,
         "class": "urgent",
         "sense": "bad_news",
@@ -292,10 +337,10 @@
         }
       },
       {
-        "id": 4,
+        "id": 5,
         "at": 36.0,
         "kind": "failed",
-        "moment": 4,
+        "moment": 5,
         "source": 5,
         "class": "outcome",
         "sense": "bad_news",
@@ -338,9 +383,27 @@
     ],
     "states": [
       {
+        "at": 4.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
         "at": 14.0,
         "speaking": {
-          "entry": 0,
+          "entry": 1,
           "kind": "oni",
           "line": "gameplay comment oni",
           "class": "remark",
@@ -353,10 +416,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -370,7 +430,7 @@
       {
         "at": 15.9,
         "speaking": {
-          "entry": 0,
+          "entry": 1,
           "kind": "oni",
           "line": "gameplay comment oni",
           "class": "remark",
@@ -383,10 +443,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -404,10 +461,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -421,7 +475,7 @@
       {
         "at": 18.0,
         "speaking": {
-          "entry": 1,
+          "entry": 2,
           "kind": "life_lost",
           "line": "gameplay life lost",
           "class": "event",
@@ -437,10 +491,6 @@
           {
             "family": "life_lost",
             "until": 20.0
-          },
-          {
-            "family": "remarks",
-            "until": 24.0
           }
         ],
         "retort": {
@@ -455,7 +505,7 @@
       {
         "at": 19.91,
         "speaking": {
-          "entry": 1,
+          "entry": 2,
           "kind": "life_lost",
           "line": "gameplay life lost",
           "class": "event",
@@ -471,10 +521,6 @@
           {
             "family": "life_lost",
             "until": 20.0
-          },
-          {
-            "family": "remarks",
-            "until": 24.0
           }
         ],
         "retort": {
@@ -493,10 +539,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -510,7 +553,7 @@
       {
         "at": 24.0,
         "speaking": {
-          "entry": 2,
+          "entry": 3,
           "kind": "life_lost",
           "line": "gameplay life lost",
           "class": "event",
@@ -540,7 +583,7 @@
       {
         "at": 24.94,
         "speaking": {
-          "entry": 2,
+          "entry": 3,
           "kind": "life_lost",
           "line": "gameplay life lost",
           "class": "event",
@@ -591,7 +634,7 @@
       {
         "at": 30.0,
         "speaking": {
-          "entry": 3,
+          "entry": 4,
           "kind": "last_life",
           "line": "gameplay last life",
           "class": "urgent",
@@ -618,7 +661,7 @@
       {
         "at": 31.7,
         "speaking": {
-          "entry": 3,
+          "entry": 4,
           "kind": "last_life",
           "line": "gameplay last life",
           "class": "urgent",
@@ -663,7 +706,7 @@
       {
         "at": 36.0,
         "speaking": {
-          "entry": 4,
+          "entry": 5,
           "kind": "failed",
           "line": "gameplay failed",
           "class": "outcome",
@@ -690,7 +733,7 @@
       {
         "at": 37.08,
         "speaking": {
-          "entry": 4,
+          "entry": 5,
           "kind": "failed",
           "line": "gameplay failed",
           "class": "outcome",

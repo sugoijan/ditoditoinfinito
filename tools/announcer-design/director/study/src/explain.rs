@@ -327,11 +327,49 @@ pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
         title: "Beyond the classes".into(),
         sentences: s,
     });
+    out.push(spacing(rules));
     out.push(new_moments(rules));
     out.push(decisions(rules));
     out.push(end_and_results(rules));
     out.push(stage_end(rules));
     out
+}
+
+/// How far apart the remarks come (round S2d), from the rules' spacing:
+/// its numbers proposed, to be tuned by ear.
+fn spacing(rules: &Rules) -> Paragraph {
+    let p = &rules.spacing;
+    let d = &p.danger;
+    let s = vec![
+        format!(
+            "The remarks (the periodic comments, the evaluation's remarks; never a milestone) begin only once {} of notes have come since the first, a break of more than {} between two notes not counting, and {} notes have been judged.",
+            seconds(p.start.seconds),
+            seconds(rules.comeback.break_after),
+            p.start.notes
+        ),
+        format!(
+            "No remark starts until {} after the voice of the last line said, of any kind, has ended; {} after the last remark started, or {} where its state (hot, good, danger) is another.",
+            seconds(p.after_line),
+            seconds(p.between),
+            seconds(p.between_changed)
+        ),
+        format!(
+            "Nor where its voice and {} more would reach a line expected: the next combo milestone the pack has a sound for, when its note comes if the combo holds, or the play's end line. Held back, not dropped: looked at again {} after that line is due, or at once where the combo breaks, and then it says the state of then (a newer remark of another state takes its place).",
+            seconds(p.ahead),
+            seconds(p.late)
+        ),
+        format!(
+            "The danger comment, about failing, keeps numbers of its own: it begins once {} of notes and {} notes have come, comes {} after the last line's voice, and neither a remark of another state nor a line expected holds it back.",
+            seconds(d.start.seconds),
+            d.start.notes,
+            seconds(d.after_line)
+        ),
+        "Milestones, events, urgent lines and battle lines keep their rules. These numbers are proposed, to be tuned by ear (round S2d).".to_string(),
+    ];
+    Paragraph {
+        title: "How far apart the remarks come".into(),
+        sentences: s,
+    }
 }
 
 /// The two moments the decisions of 2026-12-15 added: the warning before

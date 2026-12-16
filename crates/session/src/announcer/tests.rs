@@ -345,51 +345,174 @@ fn ready_and_here_we_go_fit_the_lead_in_or_give_way() {
     assert_eq!(spoken(&a), ["gameplay ready", "gameplay here we go normal"]);
 }
 
+/// The chart ahead of a play: a note every `every` seconds from song
+/// second `first`, `n` of them, each adding one to the combo.
+fn ahead_of(first: f64, every: f64, n: u32) -> ahead::Ahead {
+    let notes: Vec<f64> = (0..n).map(|i| first + every * f64::from(i)).collect();
+    let steps: Vec<(f64, u32)> = notes.iter().map(|&t| (t, 1)).collect();
+    ahead::Ahead::from_steps(&steps, &notes, notes.last().copied(), rules())
+}
+
+/// The comments by the life, spaced by the director's spacing (round
+/// S2d): none before 15 s of notes and 40 of them; each 5 s after the
+/// last line's voice at least, 20 s after the last remark (10 s in
+/// another state); a remark about failing by its own numbers.
 #[test]
-fn comments_come_every_ten_seconds_by_the_life() {
+fn comments_are_spaced_by_the_life() {
+    let s = rules().spacing.clone();
     let lines = [
         (Line::CommentHot, 1.0),
         (Line::CommentGood, 1.0),
         (Line::CommentDanger, 1.0),
     ];
     let mut audio = Fake::default();
-    let mut a = announcer(&lines, 2.0, None);
-    // Ten seconds from the play's start (5.1 counts the lead-in), none
-    // before the first note; then one each ten seconds.
-    run(&mut a, &mut audio, 0.0, 12.5, |_| {});
+    let mut a = announcer(&lines, 2.0, None).with_ahead(ahead_of(2.0, 0.25, 400));
+    let said = |a: &Announcer<f64>| -> Vec<f64> {
+        a.trace
+            .spoken()
+            .iter()
+            .map(|(_, at)| at - TIMING.start)
+            .collect()
+    };
+    run(&mut a, &mut audio, 0.0, 16.9, |_| {});
+    assert!(spoken(&a).is_empty());
+    run(&mut a, &mut audio, 16.9, 17.5, |_| {});
     assert_eq!(spoken(&a), ["gameplay comment good"]);
-    let first = a.trace.spoken()[0].1;
-    assert!((first - TIMING.at(10.0)).abs() < 0.05, "{first}");
-    run(&mut a, &mut audio, 12.5, 22.5, |m| m.life = 1.0);
-    run(&mut a, &mut audio, 22.5, 32.5, |m| {
+    // At full life from 17.5: hot, another state, 10 s after good began.
+    run(&mut a, &mut audio, 17.5, 30.0, |m| m.life = 1.0);
+    // In danger: at once (its own space after the voice, 2 s).
+    run(&mut a, &mut audio, 30.0, 39.0, |m| {
         m.life = 0.1;
         m.danger = true;
     });
-    // In danger without failing (fail off): good.
-    run(&mut a, &mut audio, 32.5, 42.5, |m| m.life = 0.1);
+    // In danger without failing (fail off): good, 10 s after danger.
+    run(&mut a, &mut audio, 39.0, 41.0, |m| m.life = 0.1);
+    // Danger again: its own space after good's voice (a remark of
+    // another state does not hold it back).
+    run(&mut a, &mut audio, 41.0, 51.0, |m| {
+        m.life = 0.1;
+        m.danger = true;
+    });
     assert_eq!(
         spoken(&a),
         [
             "gameplay comment good",
             "gameplay comment hot",
             "gameplay comment danger",
-            "gameplay comment good"
+            "gameplay comment good",
+            "gameplay comment danger",
         ]
     );
-    // A lead-in past ten seconds: the first comment as the first note
-    // comes, none before.
-    let mut a = announcer(&lines, 15.0, None);
-    run(&mut a, &mut audio, 0.0, 14.9, |_| {});
+    let at = said(&a);
+    let want = [
+        17.0 + LEAD,
+        17.0 + LEAD + s.between_changed,
+        30.0 + LEAD,
+        30.0 + LEAD + s.between_changed,
+        30.0 + 2.0 * LEAD + s.between_changed + 1.0 + s.danger.after_line,
+    ];
+    for (at, want) in at.iter().zip(want) {
+        assert!((at - want).abs() < 0.05, "{at} {want}");
+    }
+    // A chart too short for the start's notes: no comment at all.
+    let mut a = announcer(&lines, 2.0, None).with_ahead(ahead_of(2.0, 0.5, 30));
+    run(&mut a, &mut audio, 0.0, 20.0, |_| {});
     assert!(spoken(&a).is_empty());
-    run(&mut a, &mut audio, 14.9, 15.2, |_| {});
-    assert_eq!(spoken(&a), ["gameplay comment good"]);
     // On a battery gauge: `oni`, else the life's line.
-    let mut a = announcer(&[(Line::CommentOni, 1.0)], 0.0, None);
-    run(&mut a, &mut audio, 0.0, 10.5, |m| m.lives = Some(3));
+    let mut a =
+        announcer(&[(Line::CommentOni, 1.0)], 0.0, None).with_ahead(ahead_of(0.0, 0.25, 400));
+    run(&mut a, &mut audio, 0.0, 15.5, |m| m.lives = Some(3));
     assert_eq!(spoken(&a), ["gameplay comment oni"]);
-    let mut a = announcer(&lines, 0.0, None);
-    run(&mut a, &mut audio, 0.0, 10.5, |m| m.lives = Some(3));
+    let mut a = announcer(&lines, 0.0, None).with_ahead(ahead_of(0.0, 0.25, 400));
+    run(&mut a, &mut audio, 0.0, 15.5, |m| m.lives = Some(3));
     assert_eq!(spoken(&a), ["gameplay comment good"]);
+}
+
+/// A comment held back by the spacing (a milestone expected ahead:
+/// 200, the 200th note at 16.915) says the state of when it is said:
+/// the life changed while it waited, the newer line takes its place,
+/// said after the milestone and the space after it; the combo broken,
+/// the milestone no longer expected, it is said at once; a play that
+/// ends with it still held says none.
+#[test]
+fn a_held_comment_says_the_state_of_then() {
+    let s = rules().spacing.clone();
+    let lines = [
+        (Line::CommentHot, 1.0),
+        (Line::CommentGood, 1.0),
+        (Line::Combo(200), 1.0),
+    ];
+    let every = 0.085;
+    let combo = |t: f64| (t / every).floor() as u32 + 1;
+    // Whether the good comment has a step `which` says.
+    let good = |a: &Announcer<f64>, which: fn(&DStep) -> bool| {
+        a.director
+            .entries_from(0)
+            .any(|e| e.kind == "comment_good" && e.steps.iter().any(which))
+    };
+    let ahead_held = |s: &DStep| {
+        matches!(
+            s,
+            DStep::Held {
+                why: ddi_voice_director::Hold::Ahead { .. },
+                ..
+            }
+        )
+    };
+    let replaced = |s: &DStep| {
+        matches!(
+            s,
+            DStep::Dropped {
+                reason: Reason::Replaced { .. },
+                ..
+            }
+        )
+    };
+    let at_end = |s: &DStep| {
+        matches!(
+            s,
+            DStep::Dropped {
+                reason: Reason::HeldAtEnd { .. },
+                ..
+            }
+        )
+    };
+    let mut audio = Fake::default();
+    let mut a = announcer(&lines, 0.0, None).with_ahead(ahead_of(0.0, every, 400));
+    run(&mut a, &mut audio, 0.0, 16.0, |m| {
+        m.combo = combo(m.song_time)
+    });
+    assert!(spoken(&a).is_empty());
+    assert!(good(&a, ahead_held));
+    run(&mut a, &mut audio, 16.0, 30.0, |m| {
+        m.combo = combo(m.song_time);
+        m.life = 1.0;
+    });
+    assert_eq!(spoken(&a), ["gameplay 200 combo", "gameplay comment hot"]);
+    assert!(good(&a, replaced));
+    let said = a.trace.spoken();
+    let want = said[0].1 + 1.0 + s.after_line;
+    assert!((said[1].1 - want).abs() < 1e-6, "{said:?}");
+    // The combo broken at 16: said at once.
+    let mut a = announcer(&lines, 0.0, None).with_ahead(ahead_of(0.0, every, 400));
+    run(&mut a, &mut audio, 0.0, 16.0, |m| {
+        m.combo = combo(m.song_time)
+    });
+    run(&mut a, &mut audio, 16.0, 16.5, |m| m.combo = 0);
+    assert_eq!(spoken(&a), ["gameplay comment good"]);
+    let said = a.trace.spoken()[0].1;
+    assert!((said - TIMING.at(16.0 + LEAD)).abs() < 0.02, "{said}");
+    // The play ends at 16.5, the comment still held.
+    let mut a = announcer(&lines, 0.0, None).with_ahead(ahead_of(0.0, every, 400));
+    run(&mut a, &mut audio, 0.0, 16.5, |m| {
+        m.combo = combo(m.song_time)
+    });
+    run(&mut a, &mut audio, 16.5, 20.0, |m| {
+        m.combo = combo(m.song_time);
+        m.ended = true;
+    });
+    assert!(spoken(&a).iter().all(|l| !l.contains("comment")));
+    assert!(good(&a, at_end));
 }
 
 #[test]
@@ -397,25 +520,26 @@ fn a_comment_not_decoded_when_due_is_said_once_it_is() {
     let mut audio = Fake::default();
     let v = voice(&[]);
     v.borrow_mut().expect([Line::CommentGood]);
-    let mut a = Announcer::new(true, 1.0, None, TIMING, Some(0.0));
+    let mut a =
+        Announcer::new(true, 1.0, None, TIMING, Some(0.0)).with_ahead(ahead_of(0.0, 0.25, 400));
     a.set_voice(v.clone());
-    // Due from ten seconds, its sound not there yet: missing.
-    run(&mut a, &mut audio, 0.0, 11.0, |m| m.life = 0.5);
+    // Due from fifteen seconds, its sound not there yet: missing.
+    run(&mut a, &mut audio, 0.0, 16.0, |m| m.life = 0.5);
     assert!(spoken(&a).is_empty());
     assert_eq!(a.trace.missing(), ["gameplay comment good"]);
     // Decoded: said at the next frame.
     v.borrow_mut().add(Line::CommentGood, 1.0);
-    run(&mut a, &mut audio, 11.0, 11.05, |m| m.life = 0.5);
+    run(&mut a, &mut audio, 16.0, 16.05, |m| m.life = 0.5);
     assert_eq!(spoken(&a), ["gameplay comment good"]);
     let said = a.trace.spoken()[0].1;
-    assert!((said - TIMING.at(11.0)).abs() < 0.05, "{said}");
+    assert!((said - TIMING.at(16.0)).abs() < 0.05, "{said}");
 }
 
 /// The director in place of 5.1's shared gap (round S2a, plan
 /// `announcer-revamp`, section 2.3): a milestone due while another speaks
 /// waits for its voice within its window; a combo broken from 50 or more
 /// says `combo stopped`, cutting a milestone (urgent over remark); the
-/// comments come from ten seconds into the play whatever the combo said.
+/// comments come by the spacing whatever the combo said (round S2d).
 #[test]
 fn combos_wait_for_the_voice_and_a_break_cuts_them() {
     let lines = [
@@ -426,7 +550,7 @@ fn combos_wait_for_the_voice_and_a_break_cuts_them() {
         (Line::CommentGood, 1.0),
     ];
     let mut audio = Fake::default();
-    let mut a = announcer(&lines, 0.0, None);
+    let mut a = announcer(&lines, 0.0, None).with_ahead(ahead_of(0.0, 0.25, 400));
     run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = 99);
     run(&mut a, &mut audio, 3.0, 3.1, |m| m.combo = 100);
     // 200 while 100 speaks: at its end.
@@ -446,14 +570,17 @@ fn combos_wait_for_the_voice_and_a_break_cuts_them() {
     assert!((said[1].1 - (said[0].1 + 1.0)).abs() < 1e-9, "{said:?}");
     let cut = a.trace.entries().find(|e| e.kind == "gameplay 200 combo");
     assert_eq!(cut.map(|e| e.fate), Some(trace::Fate::SaidThenCut));
-    // The comment ten seconds into the play.
-    run(&mut a, &mut audio, 4.6, 9.9, |m| m.combo = 0);
+    // The comment fifteen seconds into the notes.
+    run(&mut a, &mut audio, 4.6, 14.9, |m| m.combo = 0);
     assert_eq!(spoken(&a).len(), 3);
-    run(&mut a, &mut audio, 9.9, 10.5, |m| m.combo = 0);
+    run(&mut a, &mut audio, 14.9, 15.5, |m| m.combo = 0);
+    // Raised once the play's start lets it.
     assert_eq!(spoken(&a)[3], "gameplay comment good");
+    let said = a.trace.spoken()[3].1;
+    assert!((said - TIMING.at(15.0 + LEAD)).abs() < 0.02, "{said}");
     // Past 1000: the pack's hundred, else the overflow (the play
     // staged at 1050: no count reached before it).
-    let mut a = announcer(&lines, 0.0, None).staged(false, 1050, 0.0);
+    let mut a = announcer(&lines, 0.0, None).staged(false, 1050);
     run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = 1050);
     run(&mut a, &mut audio, 3.0, 3.1, |m| m.combo = 1100);
     assert_eq!(spoken(&a), ["gameplay combo overflow"]);
@@ -1110,12 +1237,12 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     };
     // A play of one's own.
     let mut audio = Fake::default();
-    let mut a = announcer(&lines, 5.0, None);
+    let mut a = announcer(&lines, 5.0, None).with_ahead(ahead_of(5.0, 0.25, 400));
     run(&mut a, &mut audio, -0.8, 5.0, |_| {});
     run(&mut a, &mut audio, 5.0, 8.0, |m| m.combo = 100);
     run(&mut a, &mut audio, 8.0, 9.0, |m| m.combo = 0);
-    run(&mut a, &mut audio, 9.0, 16.0, |m| m.combo = 30);
-    run(&mut a, &mut audio, 16.0, 16.1, |m| {
+    run(&mut a, &mut audio, 9.0, 21.0, |m| m.combo = 30);
+    run(&mut a, &mut audio, 21.0, 21.1, |m| {
         m.combo = 30;
         m.ended = true;
         m.full_combo = FullCombo::FC;
@@ -1544,10 +1671,20 @@ fn frame_cost() {
         Rc::new(RefCell::new(v))
     };
     for round in 0..3 {
-        let mut before = announcer(&lines, 2.0, None);
+        // The chart ahead: a note every quarter second from 2 s.
+        let ahead = || ahead_of(2.0, 0.25, 2392);
+        let began = std::time::Instant::now();
+        let _ = ahead();
+        println!(
+            "{round}: the chart ahead read: {:.1} µs",
+            began.elapsed().as_nanos() as f64 / 1000.0
+        );
+        let mut before = announcer(&lines, 2.0, None).with_ahead(ahead());
         let (ns, said) = ten_minutes(&mut before);
         println!("{round}: as before: {ns:.0} ns a frame, {said} lines");
-        let mut logged = Announcer::new(true, 0.5, None, TIMING, Some(2.0)).logged();
+        let mut logged = Announcer::new(true, 0.5, None, TIMING, Some(2.0))
+            .logged()
+            .with_ahead(ahead());
         logged.set_voice(made(Made::Play {
             id: "voice".into(),
             choice: "en".into(),

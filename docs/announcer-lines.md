@@ -255,9 +255,9 @@ silence.
 | `gameplay ready` | As the play begins, if the lead-in has room for it and `here we go` | nothing | SM |
 | `gameplay restart` | In place of `ready`, when the play was restarted at once (R or `\` held or pressed twice) | `gameplay ready` | ours |
 | `gameplay here we go normal` | Ending half a second before the first note. If the lead-in has room for only one line, this one; if none, neither | nothing | SM |
-| `gameplay comment hot` | Every 10 s (counted from the play's start, as StepMania does), from the first note on, at full life | nothing | SM |
+| `gameplay comment hot` | Now and then during the play (spaced as below), at full life | nothing | SM |
 | `gameplay comment good` | The same, otherwise | nothing | SM |
-| `gameplay comment danger` | The same, while the gauge is in danger (never with failing off) | nothing | SM |
+| `gameplay comment danger` | The same, while the gauge is in danger (never with failing off), spaced by numbers of its own | nothing | SM |
 | `gameplay comment oni` | The same, on a gauge of lives (StepMania's battery, DDR's LIFE4 and RISKY) | the life's comment above | SM |
 | `gameplay 100 combo` … `gameplay 1000 combo` | The combo reaching each hundred | nothing | SM |
 | `gameplay 1100 combo`, `gameplay 1200 combo` … | Each hundred past 1000 | `gameplay combo overflow` | ours |
@@ -283,8 +283,20 @@ none for a hundred, nothing is said for it, but past 1000 `combo
 overflow` is, as in StepMania (which says only the hundreds to 1000 and
 the overflow, and passes over the other counts' folders).
 
-The first comment comes 10 s into the play, the next 10 s after the
-last one said (StepMania's gap); `combo stopped` and `life lost` are
+The comments are spaced out (since round S2d; the numbers are
+proposed, to be tuned by ear). StepMania says one every 10 s from the
+play's start; here the first comes once 15 s of notes have come since
+the first (a break of more than 2 s between two notes not counting)
+and 40 notes have been judged. After that, none until 5 s after the
+voice of the last line said (of any kind) has ended, and 20 s after the
+last comment started (10 s where the life is in another state: full,
+otherwise, in danger). Nor is one started where its voice and 3 s more
+would reach a line the game expects: the next combo count the pack has
+a folder for (the time its step comes, if the combo holds) or the
+play's end line; it waits for that line instead, and says the life as
+it is then. `comment danger` comes sooner: from 5 s of notes and 10
+notes, 2 s after the last line's voice, and neither another comment
+nor a line expected holds it back. `combo stopped` and `life lost` are
 each not said again within 2 s of the last. Beyond that there is no
 shared gap: what happens when two lines meet is below. A quit or a
 restart stops what is speaking; a fail does not, so `gameplay failed`

@@ -2057,6 +2057,28 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             seconds(*c)
         ));
     }
+    if kind.has(Tag::Spaced) {
+        let p = &rules.spacing;
+        often.push(if kind.has(Tag::Failing) {
+            format!(
+                "Under the director's spacing (round S2d, proposed): not before {} of notes and {} notes; {} after the last line's voice; {} after the last remark where that was danger too.",
+                seconds(p.danger.start.seconds),
+                p.danger.start.notes,
+                seconds(p.danger.after_line),
+                seconds(p.between)
+            )
+        } else {
+            format!(
+                "Under the director's spacing (round S2d, proposed): not before {} of notes and {} notes; {} after the last line's voice; {} after the last remark's start ({} where its state was another); its voice ending {} before a milestone or the play's end line expected.",
+                seconds(p.start.seconds),
+                p.start.notes,
+                seconds(p.after_line),
+                seconds(p.between),
+                seconds(p.between_changed),
+                seconds(p.ahead)
+            )
+        });
+    }
     if kind.has(Tag::Retort) {
         let r = &rules.retort;
         often.push(format!(

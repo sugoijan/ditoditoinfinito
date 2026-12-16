@@ -25,10 +25,10 @@ pub const MAX_ANNOUNCERS: usize = 50;
 /// `Announcers` folder, where one is enough).
 const MIN_LINES: usize = 3;
 
-/// Seconds between the periodic comments (`SecondsBetweenComments`;
-/// `ddi_session::announcer` raises none sooner into a play, the
-/// director's family `remarks` cooling as long; the studio's notes
-/// measure takes against them).
+/// Seconds 5.1 left between its periodic comments
+/// (`SecondsBetweenComments`): the studio's notes measure takes against
+/// them. The game spaces its remarks by the announcer director's
+/// spacing since round S2d (plan `announcer-revamp`).
 pub const COMMENT_GAP: f64 = 10.0;
 /// Seconds 5.1 left between its gated lines (a combo line, a life lost):
 /// the studio's notes measure such takes against it. The game's own

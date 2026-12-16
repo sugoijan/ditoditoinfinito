@@ -148,17 +148,22 @@ fn golden() -> String {
     }
 
     // Sections 1.3.2, 1.6 and 1.7: the combo's milestones and its break.
-    // The play starts ten seconds before the first note, so the first
-    // comment is due at it (1.3.2: 10 s into the play) and is said at
-    // 10. The combo climbs 60 a second from there: 100 at 11.67, said
-    // (no shared gap: 1.3.2's flaw gone, the comment's voice over); 200
-    // at 13.33, said. The combo breaks at 14 from 240: `combo stopped`
+    // The first note at 10, a note every 60th of a second from it: no
+    // comment (round S2d: none before 15 s of notes, the remarks'
+    // start noted at the first frame), each milestone the voice has a
+    // sound for noted as expected when the combo would reach it. The
+    // combo climbs 60 a second from 10: 100 at 11.67, said (no shared
+    // gap: 1.3.2's flaw gone); 200 at 13.33, said. The combo breaks at 14 from 240: `combo stopped`
     // CUTS the 200 line (1.7's flaw: the break was dropped; urgent over
     // remark, O1). It climbs again: 100 at 15.67, said; 200 at 17.35,
     // said; broken at 18, cutting it again.
     {
         let mut audio = Fake::default();
-        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0));
+        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0)).with_ahead(ahead_of(
+            10.0,
+            1.0 / 60.0,
+            600,
+        ));
         a.set_voice(tailed_voice(&[
             (Line::Ready, 1.0, 0.0),
             (Line::HereWeGo, 1.0, 0.0),
@@ -258,23 +263,26 @@ fn golden() -> String {
 
     // Section 1.2, "Decoding" (and 1.3.7): a line due before its sound is
     // decoded is not said (missing), the comment tried again once the
-    // voice holds more; a line the pack lacks is not said (absent).
+    // voice holds more; a line the pack lacks is not said (absent). The
+    // first note at 1, a note every quarter second: the comment due from
+    // 16 (round S2d: 15 s of notes and 40 of them).
     {
         let mut audio = Fake::default();
         let v = tailed_voice(&[(Line::Ready, 1.0, 0.0)]);
         v.borrow_mut().expect([Line::CommentGood]);
-        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(1.0));
+        let mut a =
+            Announcer::new(true, 0.5, None, TIMING, Some(1.0)).with_ahead(ahead_of(1.0, 0.25, 200));
         a.set_voice(v.clone());
-        play(&mut a, &mut audio, 0.0, 10.5, |_, _| {});
+        play(&mut a, &mut audio, 0.0, 16.5, |_, _| {});
         v.borrow_mut().add(Line::CommentGood, 1.5);
-        play(&mut a, &mut audio, 10.5, 11.0, |t, m| {
-            m.ended = t >= 10.9;
+        play(&mut a, &mut audio, 16.5, 17.0, |t, m| {
+            m.ended = t >= 16.9;
         });
         written(
             &mut out,
             "1.2 a line not decoded yet, then said; one the pack lacks",
             &a,
-            &[110.6],
+            &[116.6],
         );
     }
 

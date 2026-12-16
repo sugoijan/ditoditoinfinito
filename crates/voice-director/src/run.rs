@@ -6,7 +6,7 @@ use crate::rules::{
     Tag,
 };
 use crate::{
-    Command, Cooldown, CutRule, Entry, Fading, Fate, MIN_FADE, Moment, Pack, PackLine, Place,
+    Command, Cooldown, CutRule, Entry, Fading, Fate, Hold, MIN_FADE, Moment, Pack, PackLine, Place,
     Reason, RetortState, Run, Speaking, State, Step, Waiting,
 };
 use std::collections::{BTreeMap, VecDeque};
@@ -246,6 +246,31 @@ pub struct Director<'a> {
     /// The line that said how the stage ended for the player
     /// ([`Tag::Settles`]).
     settled: Option<usize>,
+    /// Round S2d's spacing ([`crate::Spacing`]): when the remarks may
+    /// begin, those about failing second ([`Tag::Opens`]).
+    opens: [Option<f64>; 2],
+    /// The voiced end of the last line said (a cut one's cut), and its
+    /// entry.
+    last_end: Option<(f64, usize)>,
+    /// The last remark started: when, its entry and its kind.
+    last_remark: Option<(f64, usize, String)>,
+    /// The lines expected ahead ([`Tag::Expected`]): each subject's
+    /// time and line.
+    expected: Vec<(u32, f64, String)>,
+    /// A remark the spacing holds back.
+    held: Option<Held>,
+    /// A marker changed the spacing in this frame: a remark held is
+    /// looked at again once the frame's moments are decided.
+    respaced: bool,
+}
+
+/// A remark held back by the spacing: its entry, why, and when it is
+/// looked at again.
+#[derive(Clone, Debug)]
+struct Held {
+    entry: usize,
+    why: Hold,
+    until: f64,
 }
 
 /// What a queued or speaking entry needs to start.
@@ -281,6 +306,12 @@ impl<'a> Director<'a> {
             landing: (f64::NAN, 0),
             dues: Vec::new(),
             settled: None,
+            opens: [None; 2],
+            last_end: None,
+            last_remark: None,
+            expected: Vec::new(),
+            held: None,
+            respaced: false,
         }
     }
 
@@ -322,6 +353,7 @@ impl<'a> Director<'a> {
             .into_iter()
             .chain(self.waiting.iter().map(|w| w.entry))
             .chain(self.skipped.map(|(id, _, _)| id))
+            .chain(self.held.as_ref().map(|h| h.entry))
             .min()
             .unwrap_or(self.trace.len())
             .min(self.trace.len())
@@ -395,9 +427,29 @@ impl<'a> Director<'a> {
         !self.waiting.is_empty()
     }
 
-    /// Whether entry `id` waits to be said.
+    /// Whether entry `id` waits to be said (queued, or a remark the
+    /// spacing holds back).
     pub fn is_waiting(&self, id: usize) -> bool {
         self.waiting.iter().any(|w| w.entry == id)
+            || self.held.as_ref().is_some_and(|h| h.entry == id)
+    }
+
+    /// The remark the spacing holds back (round S2d): its entry and its
+    /// kind.
+    pub fn held(&self) -> Option<(usize, &str)> {
+        let h = self.held.as_ref()?;
+        Some((h.entry, self.trace.get(h.entry)?.kind.as_str()))
+    }
+
+    /// The earliest a remark of kind `kind` could start by the spacing's
+    /// rules that do not depend on its take (round S2d: the start, the
+    /// last line's end, the last remark): a lower bound, for a caller
+    /// that would raise one (a line expected ahead may hold it longer).
+    pub fn remarks_from(&self, kind: &str) -> f64 {
+        self.rules
+            .kind(kind)
+            .and_then(|k| self.spaced(k, f64::NEG_INFINITY))
+            .map_or(f64::NEG_INFINITY, |(_, until)| until)
     }
 
     /// The moments of instant `t` (no earlier than the last), decided as
@@ -497,6 +549,7 @@ impl<'a> Director<'a> {
                 at <= to
             })
             || self.dues.iter().any(|&d| d < to - 1e-9)
+            || self.held.as_ref().is_some_and(|h| h.until <= to)
     }
 
     /// Runs the time on to `to`: waiting moments whose window closes,
@@ -519,7 +572,8 @@ impl<'a> Director<'a> {
                 .filter(|&u| free.is_none_or(|f| u < f))
                 .min_by(f64::total_cmp);
             let quiet = self.now.as_ref().filter(|n| n.freed).map(|n| n.sound_end);
-            let next = [expiry, free, quiet]
+            let release = self.held.as_ref().map(|h| h.until);
+            let next = [expiry, free, quiet, release]
                 .into_iter()
                 .flatten()
                 .filter(|&x| x <= to)
@@ -552,8 +606,10 @@ impl<'a> Director<'a> {
                     n.freed = true;
                 }
                 self.start_waiting(t, lines);
-            } else {
+            } else if quiet == Some(t) {
                 self.now = None;
+            } else {
+                self.look_again(t, lines);
             }
             self.snapshot(t);
         }
@@ -582,6 +638,15 @@ impl<'a> Director<'a> {
             }
             if let Some(due) = self.due_over(&p.kind, &p.line, t, lines) {
                 self.drop_entry(w.entry, t, Reason::DueOver { due });
+                continue;
+            }
+            if p.kind.has(Tag::Spaced)
+                && let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, lines)
+            {
+                if let Some(h) = self.held.take() {
+                    self.drop_entry(h.entry, t, Reason::Replaced { by: w.entry });
+                }
+                self.hold(w.entry, t, why, until);
                 continue;
             }
             self.start(w.entry, t, true, lines);
@@ -640,8 +705,14 @@ impl<'a> Director<'a> {
             .iter()
             .map(|&i| (numbered.then_some(i), moments[i].clone()))
             .collect();
-        // The voice gone on to another place: decided there from now on.
+        // The voice gone on to another place: decided there from now on
+        // (a remark held back is not said there).
         if let Some(p) = frame.iter().find_map(|(_, m)| m.place) {
+            if p != self.place
+                && let Some(h) = self.held.take()
+            {
+                self.drop_entry(h.entry, t, Reason::NotHere);
+            }
             self.place = p;
         }
         // One mistake, one line: a mistake landing inside praise draws
@@ -701,6 +772,12 @@ impl<'a> Director<'a> {
                 continue;
             }
             self.decide(id, &m, t, lines);
+        }
+        // A marker changed the spacing: the remark held looked at again,
+        // after the frame's lines (a milestone raised with the next one's
+        // marker speaks first).
+        if std::mem::take(&mut self.respaced) {
+            self.look_again(t, lines);
         }
         self.snapshot(t);
     }
@@ -806,6 +883,16 @@ impl<'a> Director<'a> {
             self.trace[id].fate = Fate::Noted;
             return;
         }
+        // Round S2d's markers: a line expected ahead, when the remarks
+        // may begin; noted.
+        if kind.has(Tag::Expected) || kind.has(Tag::Opens) {
+            self.mark(&kind, m);
+            self.trace[id].until = m.until;
+            self.trace[id].line = m.line.clone();
+            self.trace[id].steps.push(Step::Noted { at: t });
+            self.trace[id].fate = Fate::Noted;
+            return;
+        }
         // D4: nothing more where Settings covered the results.
         if let Some((by, at)) = self.silenced
             && at == self.place
@@ -851,6 +938,12 @@ impl<'a> Director<'a> {
         if kind.has(Tag::Stop) {
             self.stop(id, t);
             return;
+        }
+        // The play's end: a remark still held back is not said.
+        if kind.has(Tag::End)
+            && let Some(h) = self.held.take()
+        {
+            self.drop_entry(h.entry, t, Reason::HeldAtEnd { by: id });
         }
         let Some(wanted) = m.line.clone().or_else(|| kind.line.clone()) else {
             self.trace[id].steps.push(Step::Noted { at: t });
@@ -943,6 +1036,36 @@ impl<'a> Director<'a> {
             self.drop_entry(id, t, Reason::Cooldown { family, until });
             return;
         }
+        // Round S2d: a remark spaced; a newer one takes the place of one
+        // held back (the state of then), and is held back itself where the
+        // spacing says.
+        if kind.has(Tag::Spaced) {
+            if let Some(h) = self.held.take() {
+                self.drop_entry(h.entry, t, Reason::Replaced { by: id });
+            }
+            if let Some((why, until)) = self.spacing_hold(&kind, &line, t, lines) {
+                self.pending.insert(id, Pending { kind, line, class });
+                self.hold(id, t, why, until);
+                return;
+            }
+        }
+        self.place_entry(id, kind, line, class, until, t, lines);
+    }
+
+    /// Entry `id`, of `kind`, said with `line` in `class` within `until`,
+    /// placed at `t`: started, queued, cut in or dropped as the line
+    /// speaking and the table say.
+    #[allow(clippy::too_many_arguments)]
+    fn place_entry(
+        &mut self,
+        id: usize,
+        kind: Kind,
+        line: String,
+        class: Class,
+        until: Option<f64>,
+        t: f64,
+        lines: &mut dyn Lines,
+    ) {
         // The stage's outcome for the player already said: the play's own
         // is not said after it.
         if self.place == Place::Stage
@@ -1070,6 +1193,137 @@ impl<'a> Director<'a> {
         }
     }
 
+    /// A marker of round S2d's spacing ([`Tag::Expected`],
+    /// [`Tag::Opens`]) taken in.
+    fn mark(&mut self, kind: &Kind, m: &Moment) {
+        if kind.has(Tag::Opens) {
+            self.opens[usize::from(kind.has(Tag::Failing))] = m.until;
+        } else {
+            let subject = m.subject.unwrap_or(0);
+            self.expected.retain(|e| e.0 != subject);
+            if let Some(at) = m.until {
+                let line = m.line.clone().unwrap_or_default();
+                self.expected.push((subject, at, line));
+            }
+        }
+        self.respaced = true;
+    }
+
+    /// Entry `id` held back by the spacing from `t`, for `why`, until
+    /// `until`.
+    fn hold(&mut self, id: usize, t: f64, why: Hold, until: f64) {
+        self.trace[id].steps.push(Step::Held {
+            at: t,
+            why: why.clone(),
+            until,
+        });
+        self.held = Some(Held {
+            entry: id,
+            why,
+            until,
+        });
+    }
+
+    /// The remark held back looked at again at `t`: held on (a new step
+    /// where why or until changed), else placed as a moment of `t`, its
+    /// window from then.
+    fn look_again(&mut self, t: f64, lines: &mut dyn Lines) {
+        let Some(h) = self.held.take() else { return };
+        let Some(p) = self.pending.get(&h.entry).cloned() else {
+            return;
+        };
+        if let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, lines) {
+            if why != h.why || until != h.until {
+                self.hold(h.entry, t, why, until);
+            } else {
+                self.held = Some(h);
+            }
+            return;
+        }
+        let until = p.kind.worth.map(|w| t + w);
+        self.trace[h.entry].until = until;
+        self.place_entry(h.entry, p.kind, p.line, p.class, until, t, lines);
+    }
+
+    /// What of the spacing that does not depend on the take holds a
+    /// remark of `kind` back at `t` (the start, the last line's end, the
+    /// last remark), and until when: the latest of them.
+    fn spaced(&self, kind: &Kind, t: f64) -> Option<(Hold, f64)> {
+        let s = &self.rules.spacing;
+        let failing = kind.has(Tag::Failing);
+        let mut hold: Option<(Hold, f64)> = None;
+        let mut later = |why: Hold, until: f64| {
+            if until > t && hold.as_ref().is_none_or(|(_, u)| until > *u) {
+                hold = Some((why, until));
+            }
+        };
+        if let Some(from) = self.opens[usize::from(failing)] {
+            later(Hold::Start { from }, from);
+        }
+        if let Some((end, by)) = self.last_end {
+            let after = if failing {
+                s.danger.after_line
+            } else {
+                s.after_line
+            };
+            later(Hold::AfterLine { by, end }, end + after);
+        }
+        if let Some((at, by, last)) = &self.last_remark {
+            let changed = *last != kind.id;
+            // About failing: never held back for another state's remark.
+            if !(failing && changed) {
+                let gap = if changed {
+                    s.between_changed
+                } else {
+                    s.between
+                };
+                later(
+                    Hold::Between {
+                        by: *by,
+                        at: *at,
+                        changed,
+                    },
+                    at + gap,
+                );
+            }
+        }
+        hold
+    }
+
+    /// What of the spacing holds a remark of `kind` said with `line` back
+    /// at `t`, and until when ([`Director::spaced`]; then a line expected
+    /// that its voice and [`crate::Spacing::ahead`] would reach, the
+    /// earliest, held until it is due and [`crate::Spacing::late`] more).
+    fn spacing_hold(
+        &self,
+        kind: &Kind,
+        line: &str,
+        t: f64,
+        lines: &dyn Lines,
+    ) -> Option<(Hold, f64)> {
+        if let Some(h) = self.spaced(kind, t) {
+            return Some(h);
+        }
+        if kind.has(Tag::Failing) || self.expected.is_empty() {
+            return None;
+        }
+        let s = &self.rules.spacing;
+        let reach = t + self.next_voiced(line, lines) + s.ahead;
+        self.expected
+            .iter()
+            .filter(|e| e.1 >= t && e.1 < reach)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|e| {
+                (
+                    Hold::Ahead {
+                        line: e.2.clone(),
+                        at: e.1,
+                    },
+                    e.1 + s.late.max(0.0) + 1e-9,
+                )
+            })
+    }
+
     fn queue(&mut self, id: usize, class: Class, order: u8, until: Option<f64>, t: f64) {
         let behind = self.now.as_ref().map_or(id, |n| n.entry);
         self.trace[id].steps.push(Step::Waited {
@@ -1124,6 +1378,12 @@ impl<'a> Director<'a> {
         };
         let Some(n) = self.now.take() else { return t };
         self.fades.retain(|f| f.until > t);
+        // A line cut ends with its fade.
+        if let Some((end, by)) = self.last_end
+            && by == n.entry
+        {
+            self.last_end = Some((end.min(t + fade), by));
+        }
         // Only a sound still playing is faded.
         if n.sound_end > t {
             self.issued += 1;
@@ -1166,7 +1426,13 @@ impl<'a> Director<'a> {
     /// (D4).
     fn stop_with(&mut self, id: usize, t: f64, rule: CutRule) {
         self.cut(t, id, rule);
-        for w in std::mem::take(&mut self.waiting) {
+        let held = self.held.take().map(|h| Queued {
+            entry: h.entry,
+            class: Class::Remark,
+            order: 0,
+            until: None,
+        });
+        for w in std::mem::take(&mut self.waiting).into_iter().chain(held) {
             let reason = match rule {
                 CutRule::Skip => Reason::Skipped { by: id },
                 CutRule::Covered => Reason::Silenced { by: id },
@@ -1269,6 +1535,12 @@ impl<'a> Director<'a> {
         if self.place == Place::Stage && p.kind.has(Tag::Settles) {
             self.settled = Some(id);
         }
+        if self.last_end.is_none_or(|(end, _)| voiced_end >= end) {
+            self.last_end = Some((voiced_end, id));
+        }
+        if p.kind.has(Tag::Spaced) {
+            self.last_remark = Some((t, id, p.kind.id.clone()));
+        }
         let own = p.kind.sense;
         let (sense, of_take) = self.sense_of(own, tk.sense, line_sense);
         let e = &mut self.trace[id];
@@ -1361,6 +1633,12 @@ impl<'a> Director<'a> {
                 last: self.last_retort,
             },
             fading: self.fades.iter().filter(|f| f.until > t).cloned().collect(),
+            held: self.held.as_ref().map(|h| Waiting {
+                entry: h.entry,
+                kind: self.trace[h.entry].kind.clone(),
+                class: self.trace[h.entry].class.unwrap_or(Class::Remark),
+                until: Some(h.until),
+            }),
         }
     }
 

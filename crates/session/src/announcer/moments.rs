@@ -135,6 +135,33 @@ pub fn step_due(at: f64, due: f64) -> Raised {
     }
 }
 
+/// Whether `kind` is one of the spacing's markers ([`marker`]).
+pub fn is_marker(kind: &str) -> bool {
+    matches!(kind, "expected" | "remarks_open" | "danger_open")
+}
+
+/// A marker of the spacing (round S2d) raised at `at`: `kind`
+/// (`expected`, `remarks_open`, `danger_open`) with its time `until`
+/// (none: no longer expected), the `line` expected and its `subject` (the
+/// next milestone 0, the play's end 1).
+pub fn marker(
+    kind: &str,
+    at: f64,
+    until: Option<f64>,
+    line: Option<Line>,
+    subject: Option<u32>,
+) -> Raised {
+    Raised {
+        at,
+        kind: kind.into(),
+        line: line.map(Line::folder),
+        subject,
+        until,
+        source: None,
+        place: None,
+    }
+}
+
 /// A press that landed the results' grade at once (D3), or Settings
 /// opened over them (D4), at `at`, where the voice goes on to `place`.
 pub fn landing(kind: &str, at: f64, place: Place) -> Raised {
@@ -338,6 +365,9 @@ mod tests {
             assert!(rules.kind(kind(line)).is_some(), "{line:?}");
         }
         assert!(rules.kind("step_due").is_some());
+        for marker in ["expected", "remarks_open", "danger_open"] {
+            assert!(rules.kind(marker).is_some(), "{marker}");
+        }
         assert!(rules.kind("skip").is_some() && rules.kind("covered").is_some());
     }
 

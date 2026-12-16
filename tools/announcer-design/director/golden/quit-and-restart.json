@@ -5,6 +5,20 @@
   "moments": [
     {
       "at": 0.5,
+      "kind": "expected",
+      "line": "gameplay 100 combo",
+      "subject": 0,
+      "until": 6.0,
+      "source": 0
+    },
+    {
+      "at": 6.0,
+      "kind": "expected",
+      "subject": 0,
+      "source": 3
+    },
+    {
+      "at": 0.5,
       "kind": "ready",
       "source": 0
     },
@@ -102,7 +116,7 @@
       {
         "do": "start",
         "sound": 1,
-        "entry": 1,
+        "entry": 2,
         "at": 1.6,
         "line": "gameplay here we go normal",
         "take": 0,
@@ -113,7 +127,7 @@
       {
         "do": "start",
         "sound": 2,
-        "entry": 2,
+        "entry": 4,
         "at": 6.0,
         "line": "gameplay 100 combo",
         "take": 0,
@@ -124,7 +138,7 @@
       {
         "do": "fade",
         "sound": 2,
-        "entry": 2,
+        "entry": 4,
         "at": 6.4,
         "seconds": 0.06,
         "shape": "linear"
@@ -132,7 +146,7 @@
       {
         "do": "start",
         "sound": 4,
-        "entry": 3,
+        "entry": 5,
         "at": 6.4,
         "line": "gameplay combo stopped",
         "take": 0,
@@ -143,7 +157,7 @@
       {
         "do": "fade",
         "sound": 4,
-        "entry": 3,
+        "entry": 5,
         "at": 6.8,
         "seconds": 0.06,
         "shape": "linear"
@@ -151,7 +165,7 @@
       {
         "do": "start",
         "sound": 6,
-        "entry": 6,
+        "entry": 8,
         "at": 6.8,
         "line": "gameplay restart",
         "take": 0,
@@ -162,7 +176,7 @@
       {
         "do": "start",
         "sound": 7,
-        "entry": 7,
+        "entry": 9,
         "at": 8.0,
         "line": "gameplay here we go normal",
         "take": 1,
@@ -173,7 +187,7 @@
       {
         "do": "start",
         "sound": 8,
-        "entry": 8,
+        "entry": 10,
         "at": 14.0,
         "line": "gameplay comment good",
         "take": 0,
@@ -184,7 +198,7 @@
       {
         "do": "fade",
         "sound": 8,
-        "entry": 8,
+        "entry": 10,
         "at": 14.5,
         "seconds": 0.06,
         "shape": "linear"
@@ -195,7 +209,7 @@
         "id": 0,
         "at": 0.5,
         "kind": "ready",
-        "moment": 0,
+        "moment": 2,
         "source": 0,
         "class": "opening",
         "sense": "neutral",
@@ -237,9 +251,58 @@
       },
       {
         "id": 1,
+        "at": 0.5,
+        "kind": "expected",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay 100 combo",
+        "until": 6.0,
+        "subject": 0,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 0.5
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 0.50 \"gameplay 100 combo\" became expected at 6.00: no remark is started whose voice would end too close to it."
+        ],
+        "state": {
+          "at": 0.5,
+          "speaking": {
+            "entry": 0,
+            "kind": "ready",
+            "line": "gameplay ready",
+            "class": "opening",
+            "sense": "neutral",
+            "start": 0.5,
+            "voiced_end": 1.4140000000000001,
+            "sound_end": 1.4140000000000001
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
         "at": 1.6,
         "kind": "here_we_go",
-        "moment": 1,
+        "moment": 3,
         "source": 1,
         "class": "opening",
         "sense": "neutral",
@@ -280,39 +343,25 @@
         }
       },
       {
-        "id": 2,
+        "id": 3,
         "at": 6.0,
-        "kind": "milestone",
-        "moment": 2,
+        "kind": "expected",
+        "moment": 1,
         "source": 3,
-        "class": "remark",
-        "sense": "praise",
-        "line": "gameplay 100 combo",
-        "until": 7.0,
-        "subject": null,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": 0,
         "steps": [
           {
-            "step": "said",
-            "at": 6.0,
-            "take": 0,
-            "voiced_end": 7.38,
-            "sound_end": 8.064,
-            "sound": 2
-          },
-          {
-            "step": "cut",
-            "at": 6.4,
-            "by": 3,
-            "fade": 0.06,
-            "shape": "linear",
-            "rule": "table",
-            "next": 6.4
+            "step": "noted",
+            "at": 6.0
           }
         ],
-        "fate": "said_then_cut",
+        "fate": "noted",
         "words": [
-          "Said at 6.00 (take 1): its voice to 7.38, its sound to 8.06.",
-          "Cut at 6.40 by #3 combo_broken: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 6.400, over the fade's last 60 ms."
+          "At 6.00 a line expected ahead is no longer expected."
         ],
         "state": {
           "at": 6.0,
@@ -334,10 +383,64 @@
         }
       },
       {
-        "id": 3,
+        "id": 4,
+        "at": 6.0,
+        "kind": "milestone",
+        "moment": 4,
+        "source": 3,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 100 combo",
+        "until": 7.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 6.0,
+            "take": 0,
+            "voiced_end": 7.38,
+            "sound_end": 8.064,
+            "sound": 2
+          },
+          {
+            "step": "cut",
+            "at": 6.4,
+            "by": 5,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "table",
+            "next": 6.4
+          }
+        ],
+        "fate": "said_then_cut",
+        "words": [
+          "Said at 6.00 (take 1): its voice to 7.38, its sound to 8.06.",
+          "Cut at 6.40 by #5 combo_broken: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 6.400, over the fade's last 60 ms."
+        ],
+        "state": {
+          "at": 6.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 5,
         "at": 6.4,
         "kind": "combo_broken",
-        "moment": 3,
+        "moment": 5,
         "source": 4,
         "class": "urgent",
         "sense": "bad_news",
@@ -356,7 +459,7 @@
           {
             "step": "cut",
             "at": 6.8,
-            "by": 5,
+            "by": 7,
             "fade": 0.06,
             "shape": "linear",
             "rule": "stop",
@@ -366,12 +469,12 @@
         "fate": "said_then_cut",
         "words": [
           "Said at 6.40 (take 1): its voice to 7.53, its sound to 8.20.",
-          "Cut at 6.80 by #5 stop: the play was quit or restarted; faded over 60 ms (linear)."
+          "Cut at 6.80 by #7 stop: the play was quit or restarted; faded over 60 ms (linear)."
         ],
         "state": {
           "at": 6.4,
           "speaking": {
-            "entry": 2,
+            "entry": 4,
             "kind": "milestone",
             "line": "gameplay 100 combo",
             "class": "remark",
@@ -397,10 +500,10 @@
         }
       },
       {
-        "id": 4,
+        "id": 6,
         "at": 6.4,
         "kind": "mistake",
-        "moment": 4,
+        "moment": 6,
         "source": 4,
         "class": "event",
         "sense": "bad_news",
@@ -420,7 +523,7 @@
         "state": {
           "at": 6.4,
           "speaking": {
-            "entry": 3,
+            "entry": 5,
             "kind": "combo_broken",
             "line": "gameplay combo stopped",
             "class": "urgent",
@@ -445,7 +548,7 @@
           },
           "fading": [
             {
-              "entry": 2,
+              "entry": 4,
               "line": "gameplay 100 combo",
               "from": 6.4,
               "until": 6.46
@@ -454,10 +557,10 @@
         }
       },
       {
-        "id": 5,
+        "id": 7,
         "at": 6.8,
         "kind": "stop",
-        "moment": 5,
+        "moment": 7,
         "source": 5,
         "class": "opening",
         "sense": "neutral",
@@ -477,7 +580,7 @@
         "state": {
           "at": 6.8,
           "speaking": {
-            "entry": 3,
+            "entry": 5,
             "kind": "combo_broken",
             "line": "gameplay combo stopped",
             "class": "urgent",
@@ -506,10 +609,10 @@
         }
       },
       {
-        "id": 6,
+        "id": 8,
         "at": 6.8,
         "kind": "restart",
-        "moment": 6,
+        "moment": 8,
         "source": 5,
         "class": "opening",
         "sense": "neutral",
@@ -549,7 +652,7 @@
           },
           "fading": [
             {
-              "entry": 3,
+              "entry": 5,
               "line": "gameplay combo stopped",
               "from": 6.8,
               "until": 6.859999999999999
@@ -558,10 +661,10 @@
         }
       },
       {
-        "id": 7,
+        "id": 9,
         "at": 8.0,
         "kind": "here_we_go",
-        "moment": 7,
+        "moment": 9,
         "source": 6,
         "class": "opening",
         "sense": "neutral",
@@ -605,10 +708,10 @@
         }
       },
       {
-        "id": 8,
+        "id": 10,
         "at": 14.0,
         "kind": "comment_good",
-        "moment": 8,
+        "moment": 10,
         "source": 8,
         "class": "remark",
         "sense": "neutral",
@@ -627,7 +730,7 @@
           {
             "step": "cut",
             "at": 14.5,
-            "by": 9,
+            "by": 11,
             "fade": 0.06,
             "shape": "linear",
             "rule": "stop",
@@ -637,7 +740,7 @@
         "fate": "said_then_cut",
         "words": [
           "Said at 14.00 (take 1): its voice to 15.26, its sound to 15.93.",
-          "Cut at 14.50 by #9 stop: the play was quit or restarted; faded over 60 ms (linear)."
+          "Cut at 14.50 by #11 stop: the play was quit or restarted; faded over 60 ms (linear)."
         ],
         "state": {
           "at": 14.0,
@@ -659,10 +762,10 @@
         }
       },
       {
-        "id": 9,
+        "id": 11,
         "at": 14.5,
         "kind": "stop",
-        "moment": 9,
+        "moment": 11,
         "source": 9,
         "class": "opening",
         "sense": "neutral",
@@ -682,7 +785,7 @@
         "state": {
           "at": 14.5,
           "speaking": {
-            "entry": 8,
+            "entry": 10,
             "kind": "comment_good",
             "line": "gameplay comment good",
             "class": "remark",
@@ -695,10 +798,7 @@
             
           ],
           "cooldowns": [
-            {
-              "family": "remarks",
-              "until": 24.0
-            }
+            
           ],
           "retort": {
             "used": 0,
@@ -760,7 +860,7 @@
       {
         "at": 1.6,
         "speaking": {
-          "entry": 1,
+          "entry": 2,
           "kind": "here_we_go",
           "line": "gameplay here we go normal",
           "class": "opening",
@@ -805,7 +905,7 @@
       {
         "at": 6.0,
         "speaking": {
-          "entry": 2,
+          "entry": 4,
           "kind": "milestone",
           "line": "gameplay 100 combo",
           "class": "remark",
@@ -832,7 +932,7 @@
       {
         "at": 6.4,
         "speaking": {
-          "entry": 3,
+          "entry": 5,
           "kind": "combo_broken",
           "line": "gameplay combo stopped",
           "class": "urgent",
@@ -857,7 +957,7 @@
         },
         "fading": [
           {
-            "entry": 2,
+            "entry": 4,
             "line": "gameplay 100 combo",
             "from": 6.4,
             "until": 6.46
@@ -867,7 +967,7 @@
       {
         "at": 6.8,
         "speaking": {
-          "entry": 6,
+          "entry": 8,
           "kind": "restart",
           "line": "gameplay restart",
           "class": "opening",
@@ -892,7 +992,7 @@
         },
         "fading": [
           {
-            "entry": 3,
+            "entry": 5,
             "line": "gameplay combo stopped",
             "from": 6.8,
             "until": 6.859999999999999
@@ -923,7 +1023,7 @@
       {
         "at": 8.0,
         "speaking": {
-          "entry": 7,
+          "entry": 9,
           "kind": "here_we_go",
           "line": "gameplay here we go normal",
           "class": "opening",
@@ -971,7 +1071,7 @@
       {
         "at": 14.0,
         "speaking": {
-          "entry": 8,
+          "entry": 10,
           "kind": "comment_good",
           "line": "gameplay comment good",
           "class": "remark",
@@ -984,10 +1084,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -1005,10 +1102,7 @@
           
         ],
         "cooldowns": [
-          {
-            "family": "remarks",
-            "until": 24.0
-          }
+          
         ],
         "retort": {
           "used": 0,
@@ -1017,7 +1111,7 @@
         },
         "fading": [
           {
-            "entry": 8,
+            "entry": 10,
             "line": "gameplay comment good",
             "from": 14.5,
             "until": 14.56

@@ -584,7 +584,7 @@ fn spacing_table() {
             .and_then(|f| f.strip_suffix(".mp3"))
             .and_then(|n| n.parse().ok())
             .unwrap_or(0);
-        let tail = if i % 3 == 0 { 0.25 } else { 0.0 };
+        let tail = if i.is_multiple_of(3) { 0.25 } else { 0.0 };
         (0.6 + 0.0125 * i as f64, tail)
     };
     println!(
