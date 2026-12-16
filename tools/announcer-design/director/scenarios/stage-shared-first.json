@@ -1,0 +1,67 @@
+{
+  "id": "stage-shared-first",
+  "title": "A stage's end: first place shared, the final stage",
+  "place": "stage",
+  "from": 28.0,
+  "to": 40.0,
+  "about": "A battle stage's end as the maintainer decided on 2026-12-16: at the play's end the lamp's line as in a play of one's own (cleared at a plain Clear); on the results, in a queue, the grade's line as it lands (new in battles), the player's place in the stage as the stage's points come in (0.3 s after the grade has landed and the room has confirmed the stage, the later), and as the rows slide (1.35 s after it) the change in the standings, or on the final stage the place in the match. The new lines are assumed at 1.6 s (1.0 s voiced) where the pack lacks them; the grade's lines fall back to Clank's letters. The final stage, first place in the stage shared with another, and first in the match shared too: said as first, by the shared first's own line where the pack has it (assumed here; else first's, then today's drawn).",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "place": "stage",
+      "facts": {
+        "lamp": "clear"
+      },
+      "standing": {
+        "place": 1,
+        "shared": true,
+        "before": 1,
+        "after": 1,
+        "after_shared": true,
+        "final_stage": true,
+        "confirmed": 0.4
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "battle stage first shared",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "battle match first shared",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

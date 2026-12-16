@@ -11,7 +11,7 @@
     },
     {
       "at": 30.0,
-      "kind": "end_silent",
+      "kind": "cleared",
       "source": 2
     },
     {
@@ -193,6 +193,17 @@
       {
         "do": "start",
         "sound": 1,
+        "entry": 1,
+        "at": 30.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 31.18,
+        "sound_end": 31.881
+      },
+      {
+        "do": "start",
+        "sound": 2,
         "entry": 2,
         "at": 36.0,
         "line": "evaluation aaaa",
@@ -203,7 +214,7 @@
       },
       {
         "do": "start",
-        "sound": 2,
+        "sound": 3,
         "entry": 3,
         "at": 36.95,
         "line": "evaluation new record",
@@ -214,7 +225,7 @@
       },
       {
         "do": "start",
-        "sound": 3,
+        "sound": 4,
         "entry": 4,
         "at": 37.940000000000005,
         "line": "evaluation cheer",
@@ -272,23 +283,27 @@
       {
         "id": 1,
         "at": 30.0,
-        "kind": "end_silent",
+        "kind": "cleared",
         "moment": 1,
         "source": 2,
         "class": "outcome",
-        "sense": "neutral",
-        "line": null,
+        "sense": "praise",
+        "line": "gameplay cleared",
         "until": null,
         "subject": null,
         "steps": [
           {
-            "step": "noted",
-            "at": 30.0
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.18,
+            "sound_end": 31.881,
+            "sound": 1
           }
         ],
-        "fate": "noted",
+        "fate": "said",
         "words": [
-          "At 30.00 the play came to Absolute Dito: nothing is said at its end, not even cleared; the grade's line as it lands is the first word of it (assumed: the end's silence, `absolute_end`)."
+          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
         ],
         "state": {
           "at": 30.0,
@@ -333,7 +348,7 @@
             "take": 0,
             "voiced_end": 36.95,
             "sound_end": 37.646,
-            "sound": 1
+            "sound": 2
           }
         ],
         "fate": "said",
@@ -385,7 +400,7 @@
             "take": 0,
             "voiced_end": 37.940000000000005,
             "sound_end": 38.7,
-            "sound": 2
+            "sound": 3
           }
         ],
         "fate": "waited_then_said",
@@ -446,7 +461,7 @@
             "take": 0,
             "voiced_end": 38.67,
             "sound_end": 39.324000000000005,
-            "sound": 3
+            "sound": 4
           }
         ],
         "fate": "waited_then_said",
@@ -563,6 +578,60 @@
       },
       {
         "at": 30.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.18,
+        "speaking": {
+          "entry": 1,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.881,
         "speaking": null,
         "waiting": [
           

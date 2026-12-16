@@ -1,0 +1,71 @@
+{
+  "id": "end-faded",
+  "title": "Song ending: a faded end (a Full Combo, the music faded over 3 s)",
+  "place": "play",
+  "from": 28,
+  "to": 46,
+  "about": "The maintainer's decision of 2026-12-16 (Song ending, not built yet): the play ends after the last note by default, the music cut there or faded over 1, 2, 3, 5 or 10 s, or when the music ends (Enter or Start skips); the end moment is the fade's end, never before the last note's own time, and the lamp's line is said there, the results opening 1 s later. Battles always end after the last note. Here the last note is judged at 30 and the player set a 3 s fade: the end moment is 33, the Full Combo's line alone then (assumed at the provisional takes' lengths), the results open at 34 and the A lands 3.11 s later, its line, then how near the S was. The bound of section 2.12 (3.16 s) counts from the end moment.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 300
+    },
+    {
+      "what": "play_end",
+      "at": 33.0,
+      "outcome": "full_combo",
+      "line": "gameplay full combo w3"
+    },
+    {
+      "what": "play_end",
+      "at": 33.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 34.0,
+      "grade": "A",
+      "facts": {
+        "lamp": "full_combo",
+        "near_next": true
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay lamp full combo",
+      "takes": [
+        {
+          "length": 1.776,
+          "voiced": 1.1
+        },
+        {
+          "length": 2.691,
+          "voiced": 2.04
+        }
+      ]
+    },
+    {
+      "id": "evaluation near next",
+      "takes": [
+        {
+          "length": 2.377,
+          "voiced": 1.71
+        },
+        {
+          "length": 2.586,
+          "voiced": 1.89
+        },
+        {
+          "length": 3.474,
+          "voiced": 2.83
+        }
+      ]
+    }
+  ]
+}

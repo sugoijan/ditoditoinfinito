@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "evaluation lamp amazing full combo"
+    "gameplay lamp amazing full combo"
   ],
   "moments": [
     {
@@ -12,12 +12,7 @@
     {
       "at": 30.0,
       "kind": "end_lamp",
-      "line": "evaluation lamp amazing full combo",
-      "source": 2
-    },
-    {
-      "at": 30.0,
-      "kind": "cleared",
+      "line": "gameplay lamp amazing full combo",
       "source": 2
     },
     {
@@ -134,34 +129,23 @@
         "sound": 1,
         "entry": 1,
         "at": 30.0,
-        "line": "evaluation lamp amazing full combo",
+        "line": "gameplay lamp amazing full combo",
         "take": 0,
         "voiced_end": 31.65,
         "sound_end": 32.325
       },
       {
-        "do": "start",
-        "sound": 2,
-        "entry": 2,
-        "at": 31.65,
-        "line": "gameplay cleared",
-        "take": 0,
-        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
-        "voiced_end": 32.83,
-        "sound_end": 33.531
-      },
-      {
         "do": "fade",
-        "sound": 2,
-        "entry": 2,
+        "sound": 1,
+        "entry": 1,
         "at": 31.7,
         "seconds": 0.06,
         "shape": "linear"
       },
       {
         "do": "start",
-        "sound": 4,
-        "entry": 4,
+        "sound": 3,
+        "entry": 3,
         "at": 31.7,
         "line": "evaluation aaa",
         "take": 0,
@@ -223,7 +207,7 @@
         "source": 2,
         "class": "outcome",
         "sense": "praise",
-        "line": "evaluation lamp amazing full combo",
+        "line": "gameplay lamp amazing full combo",
         "until": null,
         "subject": null,
         "steps": [
@@ -261,52 +245,32 @@
       },
       {
         "id": 2,
-        "at": 30.0,
-        "kind": "cleared",
+        "at": 31.7,
+        "kind": "skip",
         "moment": 2,
-        "source": 2,
-        "class": "outcome",
-        "sense": "praise",
-        "line": "gameplay cleared",
+        "source": 4,
+        "class": "opening",
+        "sense": "neutral",
+        "line": null,
         "until": null,
         "subject": null,
+        "place": "results",
         "steps": [
           {
-            "step": "waited",
-            "at": 30.0,
-            "behind": 1,
-            "until": null
-          },
-          {
-            "step": "said",
-            "at": 31.65,
-            "take": 0,
-            "voiced_end": 32.83,
-            "sound_end": 33.531,
-            "sound": 2
-          },
-          {
-            "step": "cut",
-            "at": 31.7,
-            "by": 3,
-            "fade": 0.06,
-            "shape": "linear",
-            "rule": "skip",
-            "next": 31.7
+            "step": "noted",
+            "at": 31.7
           }
         ],
-        "fate": "said_then_cut",
+        "fate": "noted",
         "words": [
-          "At 30.00, #1 end_lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 31.65 (take 1): its voice to 32.83, its sound to 33.53.",
-          "Cut at 31.70 by #3 skip: a press skipped the results' reveal (D3); faded over 60 ms (linear)."
+          "At 31.70 a press skipped the results' reveal (D3): the line speaking fades, everything waiting is dropped; the grade lands now."
         ],
         "state": {
-          "at": 30.0,
+          "at": 31.7,
           "speaking": {
             "entry": 1,
             "kind": "end_lamp",
-            "line": "evaluation lamp amazing full combo",
+            "line": "gameplay lamp amazing full combo",
             "class": "outcome",
             "sense": "praise",
             "start": 30.0,
@@ -332,58 +296,8 @@
       {
         "id": 3,
         "at": 31.7,
-        "kind": "skip",
-        "moment": 3,
-        "source": 4,
-        "class": "opening",
-        "sense": "neutral",
-        "line": null,
-        "until": null,
-        "subject": null,
-        "place": "results",
-        "steps": [
-          {
-            "step": "noted",
-            "at": 31.7
-          }
-        ],
-        "fate": "noted",
-        "words": [
-          "At 31.70 a press skipped the results' reveal (D3): the line speaking fades, everything waiting is dropped; the grade lands now."
-        ],
-        "state": {
-          "at": 31.7,
-          "speaking": {
-            "entry": 2,
-            "kind": "cleared",
-            "line": "gameplay cleared",
-            "class": "outcome",
-            "sense": "praise",
-            "start": 31.65,
-            "voiced_end": 32.83,
-            "sound_end": 33.531
-          },
-          "waiting": [
-            
-          ],
-          "cooldowns": [
-            
-          ],
-          "retort": {
-            "used": 0,
-            "limit": 2,
-            "last": null
-          },
-          "fading": [
-            
-          ]
-        }
-      },
-      {
-        "id": 4,
-        "at": 31.7,
         "kind": "grade",
-        "moment": 4,
+        "moment": 3,
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
@@ -403,7 +317,7 @@
             "take": 0,
             "voiced_end": 33.08,
             "sound_end": 33.738,
-            "sound": 4
+            "sound": 3
           }
         ],
         "fate": "said",
@@ -427,8 +341,67 @@
           },
           "fading": [
             {
-              "entry": 2,
-              "line": "gameplay cleared",
+              "entry": 1,
+              "line": "gameplay lamp amazing full combo",
+              "from": 31.7,
+              "until": 31.759999999999998
+            }
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 31.7,
+        "kind": "new_record",
+        "moment": 4,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "place": "results",
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 31.7,
+            "reason": {
+              "why": "skipped",
+              "by": 2
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 31.70: #2 skip skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip."
+        ],
+        "state": {
+          "at": 31.7,
+          "speaking": {
+            "entry": 3,
+            "kind": "grade",
+            "line": "evaluation aaa",
+            "class": "outcome",
+            "sense": "neutral",
+            "start": 31.7,
+            "voiced_end": 33.08,
+            "sound_end": 33.738
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            {
+              "entry": 1,
+              "line": "gameplay lamp amazing full combo",
               "from": 31.7,
               "until": 31.759999999999998
             }
@@ -438,7 +411,7 @@
       {
         "id": 5,
         "at": 31.7,
-        "kind": "new_record",
+        "kind": "cheer",
         "moment": 5,
         "source": 4,
         "class": "outcome",
@@ -453,18 +426,18 @@
             "at": 31.7,
             "reason": {
               "why": "skipped",
-              "by": 3
+              "by": 2
             }
           }
         ],
         "fate": "dropped",
         "words": [
-          "Dropped at 31.70: #3 skip skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip."
+          "Dropped at 31.70: #2 skip skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip."
         ],
         "state": {
           "at": 31.7,
           "speaking": {
-            "entry": 4,
+            "entry": 3,
             "kind": "grade",
             "line": "evaluation aaa",
             "class": "outcome",
@@ -486,67 +459,8 @@
           },
           "fading": [
             {
-              "entry": 2,
-              "line": "gameplay cleared",
-              "from": 31.7,
-              "until": 31.759999999999998
-            }
-          ]
-        }
-      },
-      {
-        "id": 6,
-        "at": 31.7,
-        "kind": "cheer",
-        "moment": 6,
-        "source": 4,
-        "class": "outcome",
-        "sense": "praise",
-        "line": null,
-        "until": null,
-        "subject": null,
-        "place": "results",
-        "steps": [
-          {
-            "step": "dropped",
-            "at": 31.7,
-            "reason": {
-              "why": "skipped",
-              "by": 3
-            }
-          }
-        ],
-        "fate": "dropped",
-        "words": [
-          "Dropped at 31.70: #3 skip skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip."
-        ],
-        "state": {
-          "at": 31.7,
-          "speaking": {
-            "entry": 4,
-            "kind": "grade",
-            "line": "evaluation aaa",
-            "class": "outcome",
-            "sense": "neutral",
-            "start": 31.7,
-            "voiced_end": 33.08,
-            "sound_end": 33.738
-          },
-          "waiting": [
-            
-          ],
-          "cooldowns": [
-            
-          ],
-          "retort": {
-            "used": 0,
-            "limit": 2,
-            "last": null
-          },
-          "fading": [
-            {
-              "entry": 2,
-              "line": "gameplay cleared",
+              "entry": 1,
+              "line": "gameplay lamp amazing full combo",
               "from": 31.7,
               "until": 31.759999999999998
             }
@@ -632,7 +546,7 @@
         "speaking": {
           "entry": 1,
           "kind": "end_lamp",
-          "line": "evaluation lamp amazing full combo",
+          "line": "gameplay lamp amazing full combo",
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
@@ -640,12 +554,7 @@
           "sound_end": 32.325
         },
         "waiting": [
-          {
-            "entry": 2,
-            "kind": "cleared",
-            "class": "outcome",
-            "until": null
-          }
+          
         ],
         "cooldowns": [
           
@@ -662,14 +571,14 @@
       {
         "at": 31.65,
         "speaking": {
-          "entry": 2,
-          "kind": "cleared",
-          "line": "gameplay cleared",
+          "entry": 1,
+          "kind": "end_lamp",
+          "line": "gameplay lamp amazing full combo",
           "class": "outcome",
           "sense": "praise",
-          "start": 31.65,
-          "voiced_end": 32.83,
-          "sound_end": 33.531
+          "start": 30.0,
+          "voiced_end": 31.65,
+          "sound_end": 32.325
         },
         "waiting": [
           
@@ -689,7 +598,7 @@
       {
         "at": 31.7,
         "speaking": {
-          "entry": 4,
+          "entry": 3,
           "kind": "grade",
           "line": "evaluation aaa",
           "class": "outcome",
@@ -711,8 +620,8 @@
         },
         "fading": [
           {
-            "entry": 2,
-            "line": "gameplay cleared",
+            "entry": 1,
+            "line": "gameplay lamp amazing full combo",
             "from": 31.7,
             "until": 31.759999999999998
           }
@@ -721,7 +630,7 @@
       {
         "at": 33.08,
         "speaking": {
-          "entry": 4,
+          "entry": 3,
           "kind": "grade",
           "line": "evaluation aaa",
           "class": "outcome",

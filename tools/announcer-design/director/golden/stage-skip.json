@@ -1,0 +1,792 @@
+{
+  "assumed": [
+    "battle stage first",
+    "battle standings lead"
+  ],
+  "moments": [
+    {
+      "at": 1.0,
+      "kind": "stage_begin",
+      "source": 0
+    },
+    {
+      "at": 20.0,
+      "kind": "milestone",
+      "line": "gameplay 200 combo",
+      "source": 2
+    },
+    {
+      "at": 30.0,
+      "kind": "cleared",
+      "source": 3
+    },
+    {
+      "at": 32.2,
+      "kind": "skip",
+      "source": 4,
+      "place": "stage"
+    },
+    {
+      "at": 32.2,
+      "kind": "stage_grade",
+      "line": "evaluation grade a",
+      "source": 4
+    },
+    {
+      "at": 32.2,
+      "kind": "stage_first",
+      "source": 4
+    },
+    {
+      "at": 32.2,
+      "kind": "standings_lead",
+      "source": 4
+    }
+  ],
+  "phases": [
+    {
+      "at": 28.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 30.0,
+      "region": "play",
+      "phase": "cleared"
+    },
+    {
+      "at": 31.0,
+      "region": "results",
+      "phase": "reveal"
+    },
+    {
+      "at": 31.0,
+      "region": "wheel",
+      "phase": "wait"
+    },
+    {
+      "at": 31.3,
+      "region": "wheel",
+      "phase": "laps"
+    },
+    {
+      "at": 32.2,
+      "region": "wheel",
+      "phase": "pressed: at rest"
+    },
+    {
+      "at": 32.2,
+      "region": "results",
+      "phase": "landed"
+    },
+    {
+      "at": 32.2,
+      "region": "standings",
+      "phase": "at rest at once"
+    }
+  ],
+  "reveals": [
+    [
+      4,
+      {
+        "opened": 31.0,
+        "landed": 32.2,
+        "natural": 34.10940705599453,
+        "skipped": true,
+        "swallowed": false,
+        "none_because": null,
+        "reduced": false,
+        "covered": null,
+        "wheel": [
+          [
+            31.0,
+            "wait"
+          ],
+          [
+            31.3,
+            "laps"
+          ],
+          [
+            32.2,
+            "pressed: at rest"
+          ]
+        ]
+      }
+    ]
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "stage",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 1.0,
+        "line": "battle stage begin",
+        "take": 0,
+        "file": "Clank/en/battle stage begin/here-comes-the-next-stage.mp3",
+        "voiced_end": 2.65,
+        "sound_end": 3.299
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 1,
+        "at": 20.0,
+        "line": "gameplay 200 combo",
+        "take": 0,
+        "file": "Clank/en/gameplay 200 combo/two-hundred-combo.mp3",
+        "voiced_end": 21.28,
+        "sound_end": 21.959
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 2,
+        "at": 30.0,
+        "line": "gameplay cleared",
+        "take": 0,
+        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
+        "voiced_end": 31.18,
+        "sound_end": 31.881
+      },
+      {
+        "do": "start",
+        "sound": 3,
+        "entry": 4,
+        "at": 32.2,
+        "line": "evaluation b",
+        "take": 0,
+        "file": "Clank/en/evaluation b/good-effort.mp3",
+        "voiced_end": 33.0,
+        "sound_end": 33.663000000000004
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 1.0,
+        "kind": "stage_begin",
+        "moment": 0,
+        "source": 0,
+        "class": "event",
+        "sense": "neutral",
+        "line": "battle stage begin",
+        "until": 2.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 1.0,
+            "take": 0,
+            "voiced_end": 2.65,
+            "sound_end": 3.299,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 1.00 (take 1): its voice to 2.65, its sound to 3.30."
+        ],
+        "state": {
+          "at": 1.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 20.0,
+        "kind": "milestone",
+        "moment": 1,
+        "source": 2,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay 200 combo",
+        "until": 21.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 21.28,
+            "sound_end": 21.959,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 21.28, its sound to 21.96."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 30.0,
+        "kind": "cleared",
+        "moment": 2,
+        "source": 3,
+        "class": "outcome",
+        "sense": "praise",
+        "line": "gameplay cleared",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 0,
+            "voiced_end": 31.18,
+            "sound_end": 31.881,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 30.00 (take 1): its voice to 31.18, its sound to 31.88."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 32.2,
+        "kind": "skip",
+        "moment": 3,
+        "source": 4,
+        "class": "opening",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 32.2
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 32.20 a press skipped the results' reveal (D3): the line speaking fades, everything waiting is dropped; the grade lands now."
+        ],
+        "state": {
+          "at": 32.2,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 32.2,
+        "kind": "stage_grade",
+        "moment": 4,
+        "source": 4,
+        "class": "outcome",
+        "sense": "neutral",
+        "line": "evaluation b",
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "evaluation grade a",
+            "said": "evaluation b"
+          },
+          {
+            "step": "said",
+            "at": 32.2,
+            "take": 0,
+            "voiced_end": 33.0,
+            "sound_end": 33.663000000000004,
+            "sound": 3
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "The pack has no \"evaluation grade a\"; its fallback \"evaluation b\" is said instead.",
+          "Said at 32.20 (take 1): its voice to 33.00, its sound to 33.66."
+        ],
+        "state": {
+          "at": 32.2,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "at": 32.2,
+        "kind": "stage_first",
+        "moment": 5,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 32.2,
+            "reason": {
+              "why": "skipped",
+              "by": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 32.20: #3 skip skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip."
+        ],
+        "state": {
+          "at": 32.2,
+          "speaking": {
+            "entry": 4,
+            "kind": "stage_grade",
+            "line": "evaluation b",
+            "class": "outcome",
+            "sense": "neutral",
+            "start": 32.2,
+            "voiced_end": 33.0,
+            "sound_end": 33.663000000000004
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "at": 32.2,
+        "kind": "standings_lead",
+        "moment": 6,
+        "source": 4,
+        "class": "outcome",
+        "sense": "praise",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 32.2,
+            "reason": {
+              "why": "skipped",
+              "by": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 32.20: #3 skip skipped the reveal (D3); it was waiting, or the landing raised it and O18 leaves it out after a skip."
+        ],
+        "state": {
+          "at": 32.2,
+          "speaking": {
+            "entry": 4,
+            "kind": "stage_grade",
+            "line": "evaluation b",
+            "class": "outcome",
+            "sense": "neutral",
+            "start": 32.2,
+            "voiced_end": 33.0,
+            "sound_end": 33.663000000000004
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 1.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 2.65,
+        "speaking": {
+          "entry": 0,
+          "kind": "stage_begin",
+          "line": "battle stage begin",
+          "class": "event",
+          "sense": "neutral",
+          "start": 1.0,
+          "voiced_end": 2.65,
+          "sound_end": 3.299
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 3.299,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 200 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.28,
+          "sound_end": 21.959
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.28,
+        "speaking": {
+          "entry": 1,
+          "kind": "milestone",
+          "line": "gameplay 200 combo",
+          "class": "remark",
+          "sense": "praise",
+          "start": 20.0,
+          "voiced_end": 21.28,
+          "sound_end": 21.959
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.959,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.18,
+        "speaking": {
+          "entry": 2,
+          "kind": "cleared",
+          "line": "gameplay cleared",
+          "class": "outcome",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 31.18,
+          "sound_end": 31.881
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.881,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 32.2,
+        "speaking": {
+          "entry": 4,
+          "kind": "stage_grade",
+          "line": "evaluation b",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 32.2,
+          "voiced_end": 33.0,
+          "sound_end": 33.663000000000004
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 33.0,
+        "speaking": {
+          "entry": 4,
+          "kind": "stage_grade",
+          "line": "evaluation b",
+          "class": "outcome",
+          "sense": "neutral",
+          "start": 32.2,
+          "voiced_end": 33.0,
+          "sound_end": 33.663000000000004
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 33.663000000000004,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

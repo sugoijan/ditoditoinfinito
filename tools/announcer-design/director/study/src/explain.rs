@@ -47,6 +47,12 @@ pub fn kind_name(id: &str) -> String {
         "song_finished" => "song finished".into(),
         "stage_won" | "stage_not_won" | "stage_drawn" => "a stage's outcome".into(),
         "match_won" | "match_not_won" | "match_drawn" => "a match's outcome".into(),
+        "last_one_standing" => "last one standing".into(),
+        "end_mark" => "a stage's mark at the play's end".into(),
+        "stage_grade" => "a stage's grade line".into(),
+        k if k.starts_with("stage_") => "the place in the stage".into(),
+        k if k.starts_with("standings_") => "the change in the standings".into(),
+        k if k.starts_with("match_") => "the place in the match".into(),
         "first_clear" | "new_record" | "full_combo_result" | "grade" | "cheer" | "quit" => {
             "the results' lines".into()
         }
@@ -324,6 +330,7 @@ pub fn sentences(rules: &Rules) -> Vec<Paragraph> {
     out.push(new_moments(rules));
     out.push(decisions(rules));
     out.push(end_and_results(rules));
+    out.push(stage_end(rules));
     out
 }
 
@@ -403,7 +410,9 @@ fn decisions(rules: &Rules) -> Paragraph {
 
 /// The play's end into its results (round AV5: D1 to D4, decided
 /// 2026-12-14; O17, O18, O19 and O21 decided 2026-12-15, O20 fallen away
-/// with them; Absolute Dito's silent end assumed).
+/// with them; the follow-ups of 2026-12-16: the lamp's line alone,
+/// Absolute Dito's end cleared, the landing's order, a battle stage's
+/// end, the marks, Song ending).
 fn end_and_results(rules: &Rules) -> Paragraph {
     let c = &rules.choices;
     let bound = seconds(c.end_line_bound);
@@ -420,12 +429,18 @@ fn end_and_results(rules: &Rules) -> Paragraph {
     let o21 = decided(c.results_shape == d.results_shape);
     match c.results_shape {
         ResultsShape::LampAtEnd => {
-            s.push(format!("Under DDI, the play's end says the lamp's line in place of today's full combo line, cleared after it: Break Flag, Full Combo, Great Flag, Glorious Full Combo, Glorious Flag or Amazing Full Combo, read from the play's own lamp, so a stray press that makes the lamp a Break Flag makes the end's line the Break Flag's too. A plain Clear says cleared and a fail failed, as today. A lamp line the pack lacks falls back to the full combo below it, then to StepMania's results folder for that full combo, and at last to cleared alone (O21: the lamp at the play's end, {o21})."));
+            s.push(format!("Under DDI, the play's end says the lamp's line in place of today's full combo line, and nothing after it: Break Flag, Full Combo, Great Flag, Glorious Full Combo, Glorious Flag or Amazing Full Combo, read from the play's own lamp, so a stray press that makes the lamp a Break Flag makes the end's line the Break Flag's too. A plain Clear says cleared and a fail failed, as today (O21: the lamp at the play's end, {o21}; the lamp's line alone, decided 2026-12-16)."));
+            s.push("A lamp line the pack lacks falls back, for a flag, to the lamp's line of the full combo below it; then to StepMania's play lines for that full combo's kind (gameplay full combo w1, w2 or w3, then gameplay full combo), then to its results folder (evaluation full combo w1, w2 or w3), and at last to cleared; a Break Flag, no full combo, straight to cleared (decided 2026-12-16). So a StepMania-family pack says at the end what it says today, without the cleared after it.".to_string());
+            let ab = if c.absolute_end == d.absolute_end {
+                "decided by the maintainer on 2026-12-16"
+            } else {
+                "changed from his decision of 2026-12-16"
+            };
             s.push(match c.absolute_end {
-                AbsoluteEnd::Silent => "Absolute Dito has no lamp line at the play's end, and the end says nothing at all, cleared neither: the grade's own line as it lands, 5 s after the results open, is the first word of it (assumed: the maintainer was told so and did not object, but did not confirm it in words).".to_string(),
-                AbsoluteEnd::Cleared => "Absolute Dito has no lamp line at the play's end: the end says cleared alone, and the grade's own line says the rest as it lands (changed from the assumed silent end).".to_string(),
+                AbsoluteEnd::Silent => format!("Absolute Dito has no lamp line at the play's end, and the end says nothing at all, cleared neither: the grade's own line as it lands, 5 s after the results open, is the first word of it (the earlier assumption, {ab})."),
+                AbsoluteEnd::Cleared => format!("Absolute Dito has no lamp line at the play's end: the end says cleared, as for a plain Clear, and the grade's own line says the rest as it lands ({ab}: \"B makes sense now\")."),
             });
-            s.push(format!("As the grade lands: the grade's line (Absolute Dito's own), then at most one of first clear, new record or near the next letter, then the cheer from SS up. No lamp line on the results, so a full combo is never said twice ({o21})."));
+            s.push(format!("As the grade lands: the grade's line (Absolute Dito's own), then first clear or new record, then near the next letter where it applies, then the cheer from SS up: every line that applies, no longer at most one of the three (decided 2026-12-16). No lamp line on the results, so a full combo is never said twice ({o21})."));
         }
         ResultsShape::LampThenGrade => {
             s.push("Under DDI, as the grade lands: the lamp's line first where the play earned a lamp above Clear (Break Flag, Full Combo, Great Flag, Glorious Full Combo, Glorious Flag, Amazing Full Combo), then the grade's line (Absolute Dito, the top lamp and the top grade at once, one line), then at most one of first clear, new record or near the next letter, then the cheer from SS up (O21 set to round AV6's earlier proposal, lamp then grade).".to_string());
@@ -446,7 +461,7 @@ fn end_and_results(rules: &Rules) -> Paragraph {
     let cut_at = seconds(reach_s + c.end_line_bound);
     s.push(match c.end_line {
         EndLine::Queue => format!("A results line raised while the end line is still being said waits for it, however long it has left (O17: queue, {o17})."),
-        EndLine::Cut => format!("A results line raised while the end line is still being said waits for it where it has {bound} or less left to say (with any end line queued behind it, cleared after the lamp's); past that, it cuts the end line with the cut's short fade and is said at once (O17: cut, {o17}). With no press the grade lands no earlier than {reach} after the last note (a D), so only an end line of more than {cut_at} is ever cut there; the studio is to warn of an end line whose voice reaches {reach} at all, which makes the grade's line wait (not built yet)."),
+        EndLine::Cut => format!("A results line raised while the end line is still being said waits for it where it has {bound} or less left to say (with any end line queued behind it); past that, it cuts the end line with the cut's short fade and is said at once (O17: cut, {o17}). With no press the grade lands no earlier than {reach} after the end moment (a D), so only an end line of more than {cut_at} is ever cut there; the studio is to warn of an end line whose voice reaches {reach} at all, which makes the grade's line wait (not built yet). The end moment is the last note's judgment today; with Song ending (decided 2026-12-16, not built yet) it is when the play ends, after the last note, a fade, or the music, and the results open 1 s after it, so the bound holds from there."),
         EndLine::Drop => format!("A results line raised while the end line is still being said waits for it where it has {bound} or less left to say; past that, the results line is dropped (O17: drop, {o17})."),
     });
     let o18 = decided(c.after_skip == d.after_skip);
@@ -466,8 +481,47 @@ fn end_and_results(rules: &Rules) -> Paragraph {
     });
     s.push("Settings opened over the results fades whatever is being said, drops everything waiting, and nothing more is said there, coming back included (D4, decided 2026-12-14).".to_string());
     s.push("Under reduced motion the grade lands after the same waits as with the wheel, so the lines come at the same moments (D1, decided 2026-12-14, built in round RM).".to_string());
+    s.push("When the play ends (Song ending, decided 2026-12-16, not built yet): after the last note by default, the music cut there or faded over 1, 2, 3, 5 or 10 s, the end moment the fade's end; or when the music ends, Enter or Start skipping to it. Battles always end after the last note. The end line is said at the end moment, never before the last note's own time, so a stray press after it cannot contradict the line, and the results open 1 s after it. The study's scenarios put the play's end at that moment.".to_string());
     Paragraph {
         title: "From the play's end to its results".into(),
+        sentences: s,
+    }
+}
+
+/// A battle stage's end and results (decided 2026-12-16): told from the
+/// rules where they say it.
+fn stage_end(rules: &Rules) -> Paragraph {
+    use crate::reveal::STANDING;
+    let line = |k: &str| {
+        rules
+            .kind(k)
+            .and_then(|k| k.line.clone())
+            .unwrap_or_default()
+    };
+    let s = vec![
+        "At the play's end, the lamp's line as in a play of one's own (cleared at a plain Clear or an Absolute Dito); where there is no lamp to tell, the play's highest mark (a battle feat shown beside the lamp: every shock received dodged...) in place of cleared, falling back to cleared. Outlasting everyone before the song ends says last one standing in place of stage won.".to_string(),
+        format!(
+            "On the stage's results, in a queue, a line at most for each: the grade's line as it lands (new in battles); the player's place in the stage as the stage's points come in, {} after the grade has landed and the room has confirmed the stage, the later ({}, {}, {}, {} for the rest; a shared place said as that place, a shared first by {} where the pack has it); as the rows slide, {} after that same moment, the change in the standings ({} where they take first place, {} otherwise up, {} down; nothing where unchanged or on the match's first stage), or on its final stage the place in the match instead ({}, {}, {}, {}).",
+            seconds(STANDING.points()),
+            line("stage_first"),
+            line("stage_second"),
+            line("stage_third"),
+            line("stage_placed"),
+            line("stage_first_shared"),
+            seconds(STANDING.rows()),
+            line("standings_lead"),
+            line("standings_up"),
+            line("standings_down"),
+            line("match_first"),
+            line("match_second"),
+            line("match_third"),
+            line("match_placed"),
+        ),
+        "Until a pack has these lines: first falls back to today's stage won (match won), a shared first to drawn, every other place to not won; the change in the standings is not said.".to_string(),
+        "An online stage whose places are known only once the room confirms it: its place and standings lines wait for the confirmation, as the reorder does, and the grade's line is said as it lands. A press, or reduced motion, puts the reorder at its end at once: the lines due then are raised at that instant, and after a press only the first of them is said (O18). About three lines in five seconds.".to_string(),
+    ];
+    Paragraph {
+        title: "A battle stage's end and results (decided 2026-12-16)".into(),
         sentences: s,
     }
 }
@@ -645,34 +699,36 @@ pub fn choices() -> Vec<Choice> {
             decided: Some("Decided by the maintainer on 2026-12-15: A."),
             id: "O19",
             question: "How many results lines does a landing that was not skipped say, the cheer apart?",
-            a: "Every one that applies, in a queue: no cap. Under the lamp at the play's end that is the grade's and at most one of first clear, new record or near the next letter.",
+            a: "Every one that applies, in a queue: no cap. Under the lamp at the play's end that is the grade's, first clear or new record, and near the next letter where it applies (2026-12-16).",
             b: "At most two, in the order they are raised (round AV5's proposal).",
             path: &["choices", "results_at_most"],
             value: json!(2),
             show: "stress-results",
-            watch: "Today's order (first clear, new record, full combo, the grade): under B the full combo and the grade are dropped. Under the decided order no landing raises more than two besides the cheer, so the cap changes nothing there.",
+            watch: "Today's order (first clear, new record, full combo, the grade): under B the full combo and the grade are dropped. Under the decided order a landing raises up to three besides the cheer (the grade's, a record, near next: record-near-next), where the cap would drop near next.",
         },
         Choice {
             decided: Some("Decided by the maintainer on 2026-12-15: A."),
             id: "O21",
             question: "Under DDI, where is the lamp (Break Flag, the full combos and their flags) said, and in what order do the results' lines come?",
-            a: "At the play's end, in place of today's full combo line, cleared after it (Absolute Dito: nothing there); as the grade lands, the grade's line, then at most one of first clear, new record or near the next letter, then the cheer. No lamp line on the results.",
+            a: "At the play's end, in place of today's full combo line, alone (2026-12-16: cleared only its last fallback; Absolute Dito: cleared there); as the grade lands, the grade's line, then first clear or new record, then near the next letter where it applies, then the cheer. No lamp line on the results.",
             b: "On the results, as the grade lands: the lamp's line, then the grade's (round AV6's proposal, with O20). (A third answer, round AV5's: the grade's line first, the full combo left to the end line as today.)",
             path: &["choices", "results_shape"],
             value: json!("lamp_then_grade"),
             show: "lamp-glorious-flag-ss",
-            watch: "At 30: the Glorious Flag's line then cleared under A; cleared alone under B (the full combo waiting, O20). As the SS lands: the SS's line under A; the Glorious Flag's, then the SS's under B.",
+            watch: "At 30: the Glorious Flag's line alone under A; cleared alone under B (the full combo waiting, O20). As the SS lands: the SS's line under A; the Glorious Flag's, then the SS's under B.",
         },
         Choice {
-            decided: Some("Assumed, not confirmed in words (plan section 2.14): A."),
+            decided: Some(
+                "Decided by the maintainer on 2026-12-16 (plan section 2.14): A, cleared (\"B makes sense now\": B was cleared then).",
+            ),
             id: "2.14",
-            question: "Under the lamp at the play's end, Absolute Dito has no lamp line there (the maintainer: \"maybe it's good to build that suspense\"): is the end then silent, or does it say cleared?",
-            a: "Silent: nothing at the play's end; the grade's own line as it lands, 5 s after the results open, is the first word of it.",
-            b: "Cleared alone, as for a plain Clear.",
+            question: "Under the lamp at the play's end, Absolute Dito has no lamp line there (the maintainer: \"maybe it's good to build that suspense\"): does the end say cleared, or is it silent?",
+            a: "Cleared, as for a plain Clear (in a battle stage the play's highest mark where it has one); the grade's own line says the rest as it lands.",
+            b: "Silent: nothing at the play's end; the grade's own line as it lands, 5 s after the results open, is the first word of it (assumed from 2026-12-15 until his decision).",
             path: &["choices", "absolute_end"],
-            value: json!("cleared"),
+            value: json!("silent"),
             show: "lamp-absolute",
-            watch: "At 30: nothing said under A (a marker); cleared under B. Absolute Dito's line as it lands, either way.",
+            watch: "At 30: cleared under A; nothing said under B (a marker). Absolute Dito's line as it lands, either way.",
         },
         Choice {
             decided: Some(

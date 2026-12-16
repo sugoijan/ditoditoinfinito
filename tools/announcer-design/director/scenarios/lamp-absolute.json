@@ -1,10 +1,10 @@
 {
   "id": "lamp-absolute",
-  "title": "The lamp at the play's end: Absolute Dito, a silent end",
+  "title": "The lamp at the play's end: Absolute Dito, cleared at the end",
   "place": "play",
   "from": 28,
   "to": 44,
-  "about": "The maintainer's decision of 2026-12-15 (O21): under DDI the play's end says the lamp's line in place of today's full combo line, cleared after it, read from what the play came to; as the grade lands, the grade's line, then at most one of first clear, new record or near the next letter, then the cheer from SS up; no lamp line on the results, so a full combo is said once. Switch O21 in the Rules tab to compare the earlier proposals (round AV6's lamp then grade, round AV5's grade first); the scenario's play_end happenings are today's end, which those keep. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. Every tap Absolute, a new record. Absolute Dito has no lamp line at the play's end, and the end is silent, cleared neither (assumed, not confirmed in words: the switch beside O21, set to cleared, says cleared alone). Nothing is said until Absolute Dito lands, 5 s after the results open: its own line, one line for the top lamp and the top grade, then the new record, then the cheer.",
+  "about": "The maintainer's decisions of 2026-12-15 (O21) and 2026-12-16: under DDI the play's end says the lamp's line alone in place of today's full combo line, read from what the play came to (cleared only where the pack has no line for the lamp, its last fallback; a plain Clear and Absolute Dito say cleared); as the grade lands, the grade's line, then first clear or new record, then near the next letter where it applies, then the cheer from SS up; no lamp line on the results, so a full combo is said once. Switch O21 in the Rules tab to compare the earlier proposals (round AV6's lamp then grade, round AV5's grade first); the scenario's play_end happenings are today's end, which those keep. The lamp lines are assumed where the pack lacks them, at the provisional takes' lengths. Every tap Absolute, a new record. Absolute Dito has no lamp line at the play's end: the end says cleared, as for a plain Clear (decided 2026-12-16, \"B makes sense now\"; the switch beside O21, set to silent, shows the earlier assumption, cleared neither). Absolute Dito lands 5 s after the results open: its own line, one line for the top lamp and the top grade, then the new record, then the cheer.",
   "happenings": [
     {
       "what": "first_note",

@@ -986,28 +986,64 @@ fn every_branch_names_a_kind_and_a_phase_of_its_play() {
     }
 }
 
+/// The lamp's line's fallbacks (decided 2026-12-16): the lamp's line of
+/// the full combo below a flag, then StepMania's play lines for the full
+/// combo's kind, then its results folder, then cleared; a Break Flag
+/// straight to cleared.
 #[test]
-fn a_lamp_line_falls_back_to_the_full_combo_it_is_and_a_break_flag_to_nothing() {
-    let mut p = pack(false);
-    p.lines.push(line("evaluation full combo w2", 2.0, 1.4));
+fn a_lamp_line_falls_back_to_the_play_s_full_combo_then_the_results_then_cleared() {
     let lamp = |at: f64, l: &str| Moment {
-        line: Some(format!("evaluation lamp {l}")),
-        ..m(at, "lamp")
+        line: Some(format!("gameplay lamp {l}")),
+        ..m(at, "end_lamp")
     };
+    let said = |p: &Pack, l: &str| {
+        run(&Rules::default(), p, Place::Play, &[lamp(5.0, l)]).trace[0]
+            .line
+            .clone()
+    };
+    // The test pack has cleared alone of these.
+    let mut p = pack(false);
+    assert_eq!(
+        said(&p, "glorious flag").as_deref(),
+        Some("gameplay cleared")
+    );
+    assert_eq!(said(&p, "break flag").as_deref(), Some("gameplay cleared"));
+    // StepMania's results folder before cleared.
+    p.lines.push(line("evaluation full combo w2", 2.0, 1.4));
+    assert_eq!(
+        said(&p, "glorious flag").as_deref(),
+        Some("evaluation full combo w2")
+    );
+    // The play's own full combo lines before the results' folder.
+    p.lines.push(line("gameplay full combo", 2.0, 1.4));
+    assert_eq!(
+        said(&p, "glorious flag").as_deref(),
+        Some("gameplay full combo")
+    );
+    p.lines.push(line("gameplay full combo w2", 2.0, 1.4));
+    assert_eq!(
+        said(&p, "glorious flag").as_deref(),
+        Some("gameplay full combo w2")
+    );
+    // The full combo below the flag before them all.
+    p.lines
+        .push(line("gameplay lamp glorious full combo", 2.0, 1.4));
+    assert_eq!(
+        said(&p, "glorious flag").as_deref(),
+        Some("gameplay lamp glorious full combo")
+    );
+    // A Break Flag is no full combo: cleared, whatever full combo lines.
+    assert_eq!(said(&p, "break flag").as_deref(), Some("gameplay cleared"));
     let r = run(
         &Rules::default(),
         &p,
-        Place::Results,
-        &[lamp(5.0, "glorious flag"), lamp(20.0, "break flag")],
+        Place::Play,
+        &[lamp(5.0, "break flag")],
     );
-    // A Glorious Flag is a glorious full combo: StepMania's w2 folder.
-    assert_eq!(r.trace[0].line.as_deref(), Some("evaluation full combo w2"));
     assert!(matches!(
-        r.trace[1].steps.last(),
-        Some(Step::Dropped {
-            reason: Reason::NoLine { tried },
-            ..
-        }) if tried == &["evaluation lamp break flag".to_string()]
+        &r.trace[0].steps[0],
+        Step::FellBack { wanted, said }
+            if wanted == "gameplay lamp break flag" && said == "gameplay cleared"
     ));
 }
 
@@ -1035,7 +1071,7 @@ fn o20s_markers_are_noted_and_never_said() {
 
 /// The maintainer's decisions of 2026-12-15 are the defaults: O17 cut
 /// past 3 s, O18 the first line, O19 no cap, O21 the lamp at the play's
-/// end; Absolute Dito's silent end is assumed.
+/// end; and of 2026-12-16, Absolute Dito's end says cleared.
 #[test]
 fn the_results_decisions_are_the_defaults() {
     let c = Rules::default().choices;
@@ -1044,20 +1080,22 @@ fn the_results_decisions_are_the_defaults() {
     assert_eq!(c.after_skip, AfterSkip::First);
     assert_eq!(c.results_at_most, None);
     assert_eq!(c.results_shape, ResultsShape::LampAtEnd);
-    assert_eq!(c.absolute_end, AbsoluteEnd::Silent);
+    assert_eq!(c.absolute_end, AbsoluteEnd::Cleared);
 }
 
-/// The lamp's line at the play's end is an end line: cleared follows it,
-/// and a results line waits behind both within O17's bound and cuts them
-/// past it.
+/// The lamp's line at the play's end is an end line: a results line
+/// waits behind it within O17's bound and cuts it past it, with any end
+/// line waiting behind it (cleared after it, round AV8's way: since
+/// 2026-12-16 the lamp's line stands alone, but the director takes what
+/// it is told).
 #[test]
 fn the_lamps_line_at_the_end_is_an_end_line() {
     let mut p = pack(false);
-    p.lines.push(line("evaluation lamp great flag", 2.0, 1.5));
+    p.lines.push(line("gameplay lamp great flag", 2.0, 1.5));
     let end = |at: f64| {
         [
             Moment {
-                line: Some("evaluation lamp great flag".into()),
+                line: Some("gameplay lamp great flag".into()),
                 ..m(at, "end_lamp")
             },
             m(at, "cleared"),
@@ -1096,7 +1134,7 @@ fn the_lamps_line_at_the_end_is_an_end_line() {
     let l = p
         .lines
         .iter_mut()
-        .find(|l| l.id == "evaluation lamp great flag")
+        .find(|l| l.id == "gameplay lamp great flag")
         .unwrap();
     l.takes[0].length = 3.5;
     l.takes[0].voiced = 3.0;
@@ -1135,5 +1173,98 @@ fn absolute_ditos_silent_end_is_noted_and_never_said() {
         ]
     );
     assert_eq!(r.commands.len(), 1, "only the grade's line is said");
-    assert!(r.trace[0].words.iter().any(|w| w.contains("assumed")));
+    assert!(r.trace[0].words.iter().any(|w| w.contains("2026-12-16")));
+}
+
+/// A battle stage's results (decided 2026-12-16) are told in the stage's
+/// place, as results: never over the play's end line (D2), a queue among
+/// themselves, and after a skip only the first raised at its instant
+/// (O18); the place falls back to today's outcome lines.
+#[test]
+fn a_stage_s_results_are_told_in_the_stage_as_results() {
+    let mut p = pack(false);
+    p.lines.push(line("battle stage not won", 1.8, 1.2));
+    p.lines.push(line("battle standings up", 1.5, 1.0));
+    let grade = |at: f64| Moment {
+        line: Some("evaluation aaa".into()),
+        ..m(at, "stage_grade")
+    };
+    // The end's cleared at 30 (voiced to 31.4); the grade lands at 31.0,
+    // the place at 31.3, the rows at 32.35.
+    let moments = [
+        m(30.0, "cleared"),
+        grade(31.0),
+        m(31.3, "stage_second"),
+        m(32.35, "standings_up"),
+    ];
+    let r = run(&Rules::default(), &p, Place::Stage, &moments);
+    use Fate::*;
+    assert_eq!(
+        fates(&r),
+        [
+            ("cleared".into(), Said),
+            ("stage_grade".into(), WaitedThenSaid),
+            ("stage_second".into(), WaitedThenSaid),
+            ("standings_up".into(), WaitedThenSaid),
+        ]
+    );
+    assert_eq!(said_at(&r, 1), Some(31.4));
+    assert_eq!(said_at(&r, 2), Some(32.4));
+    assert_eq!(r.trace[2].line.as_deref(), Some("battle stage not won"));
+    // Not told on a play's results, nor in a watched stage.
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Watched,
+        &[m(1.0, "stage_second")],
+    );
+    assert_eq!(r.trace[0].fate, Dropped);
+    // A press that skipped the reveal: the stage's lines raised at its
+    // instant, the first alone.
+    let skipped = [
+        m(30.0, "cleared"),
+        m(30.5, "skip"),
+        grade(30.5),
+        m(30.5, "stage_second"),
+        m(30.5, "standings_up"),
+    ];
+    let r = run(&Rules::default(), &p, Place::Stage, &skipped);
+    assert_eq!(
+        fates(&r),
+        [
+            ("cleared".into(), SaidThenCut),
+            ("skip".into(), Noted),
+            ("stage_grade".into(), Said),
+            ("stage_second".into(), Dropped),
+            ("standings_up".into(), Dropped),
+        ]
+    );
+}
+
+/// A battle stage's mark, in place of cleared (decided 2026-12-16), is an
+/// end line of the stage, falling back to cleared.
+#[test]
+fn a_mark_is_an_end_line_of_the_stage_falling_back_to_cleared() {
+    let mark = Moment {
+        line: Some("battle mark every shock dodged".into()),
+        ..m(30.0, "end_mark")
+    };
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Stage,
+        std::slice::from_ref(&mark),
+    );
+    assert_eq!(r.trace[0].line.as_deref(), Some("gameplay cleared"));
+    assert_eq!(r.trace[0].fate, Fate::Said);
+    // Not in a play of one's own, nor in a watched stage.
+    for place in [Place::Play, Place::Watched] {
+        let r = run(
+            &Rules::default(),
+            &pack(false),
+            place,
+            std::slice::from_ref(&mark),
+        );
+        assert_eq!(r.trace[0].fate, Fate::Dropped, "{place:?}");
+    }
 }

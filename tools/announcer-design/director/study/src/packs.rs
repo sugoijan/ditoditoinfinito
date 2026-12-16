@@ -142,7 +142,9 @@ pub fn lines() -> Vec<LineInfo> {
             spoken: match kind.group {
                 ddi_voice_director::Group::Select => "menu",
                 ddi_voice_director::Group::Results => "results",
-                ddi_voice_director::Group::Battle => "battle",
+                ddi_voice_director::Group::Battle | ddi_voice_director::Group::StageResults => {
+                    "battle"
+                }
                 ddi_voice_director::Group::Play => "play",
             },
             origin: "draft",

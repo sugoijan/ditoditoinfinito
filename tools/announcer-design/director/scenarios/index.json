@@ -241,7 +241,7 @@
   },
   {
     "id": "lamp-absolute",
-    "title": "The lamp at the play's end: Absolute Dito, a silent end",
+    "title": "The lamp at the play's end: Absolute Dito, cleared at the end",
     "draft": false
   },
   {
@@ -308,5 +308,75 @@
     "id": "sense-against-event",
     "title": "O3 decided: a pack makes a praise take bad news",
     "draft": true
+  },
+  {
+    "id": "lamp-alone-fallback",
+    "title": "The lamp alone: a pack without the lamp's lines (a Great Flag, an S)",
+    "draft": false
+  },
+  {
+    "id": "record-near-next",
+    "title": "The landing's order: a new record, then near the next letter (an A)",
+    "draft": false
+  },
+  {
+    "id": "end-faded",
+    "title": "Song ending: a faded end (a Full Combo, the music faded over 3 s)",
+    "draft": false
+  },
+  {
+    "id": "stage-middle-up",
+    "title": "A stage's end: a middle stage, up in the match",
+    "draft": false
+  },
+  {
+    "id": "stage-unchanged",
+    "title": "A stage's end: a middle stage, the standings unchanged",
+    "draft": false
+  },
+  {
+    "id": "stage-first-stage",
+    "title": "A stage's end: the match's first stage",
+    "draft": false
+  },
+  {
+    "id": "stage-final",
+    "title": "A stage's end: the final stage, the match won",
+    "draft": false
+  },
+  {
+    "id": "stage-shared-first",
+    "title": "A stage's end: first place shared, the final stage",
+    "draft": false
+  },
+  {
+    "id": "stage-no-lines",
+    "title": "A stage's end: a pack without the new lines (the final stage, fourth)",
+    "draft": false
+  },
+  {
+    "id": "stage-skip",
+    "title": "A stage's end: a press during the reveal",
+    "draft": false
+  },
+  {
+    "id": "stage-confirmed-late",
+    "title": "A stage's end: an online stage confirmed late",
+    "draft": false
+  },
+  {
+    "id": "stage-reduced",
+    "title": "A stage's end: under reduced motion (the final stage, third)",
+    "draft": false
+  },
+  {
+    "id": "stage-mark",
+    "title": "A stage's end: a mark in place of cleared (every shock dodged)",
+    "draft": false
+  },
+  {
+    "id": "stage-last-one-standing",
+    "title": "A stage's end: the last one standing",
+    "draft": false
   }
 ]

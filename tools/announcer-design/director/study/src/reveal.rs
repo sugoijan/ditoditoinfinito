@@ -54,6 +54,43 @@ pub const THEME: Timing = Timing {
 /// activation is let go (`ddi_ui::screens::results::SETTLE`).
 pub const SETTLE: f64 = 0.6;
 
+/// A battle stage's standings reordered on its results (round SR,
+/// `ddi_ui::screens::results_reorder::ReorderTiming`, the theme's
+/// `Standing.*`), seconds: from the grade landed and the room's
+/// confirmation, the later, the stage's points come in after `delay`,
+/// the rows slide from `delay + max(count, award) + pause` for `slide`.
+/// The stage's lines (decided 2026-12-16) are raised as the points come
+/// in and as the rows begin to slide.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Standing {
+    pub delay: f64,
+    pub award: f64,
+    pub count: f64,
+    pub pause: f64,
+    pub slide: f64,
+}
+
+impl Standing {
+    /// When the stage's points come in, after the reorder begins.
+    pub fn points(&self) -> f64 {
+        self.delay
+    }
+
+    /// When the rows begin to slide, after the reorder begins.
+    pub fn rows(&self) -> f64 {
+        self.delay + self.count.max(self.award) + self.pause
+    }
+}
+
+/// The theme's values today (`infinito.toml`).
+pub const STANDING: Standing = Standing {
+    delay: 0.3,
+    award: 0.3,
+    count: 0.9,
+    pause: 0.15,
+    slide: 0.8,
+};
+
 /// After a play's last note's end, before the play finishes and its
 /// results open (`ddi_engine`'s `END_MARGIN`; later while a hold's or a
 /// shock's outcome still shows).
@@ -347,11 +384,13 @@ pub fn ddi_landings() -> Vec<(&'static str, f64)> {
 
 /// How long after the last note's end DDI's grade lands at the earliest,
 /// with no press: the results open [`END_MARGIN`] after it and the lowest
-/// grade (a D) lands first. The play's end lines begin as the last note
-/// is judged, so an end line (with cleared after the lamp's) whose voice
-/// lasts this long still speaks as the grade lands, and the grade's line
-/// waits for it or cuts it (O17): the studio's warning's bound (plan
-/// `announcer-revamp`, section 2.12).
+/// grade (a D) lands first. The play's end line begins as the last note
+/// is judged (decided 2026-12-16 with Song ending: at the end moment, the
+/// results opening [`END_MARGIN`] after it, so the same bound counted
+/// from the end moment), so an end line whose voice lasts this long
+/// still speaks as the grade lands, and the grade's line waits for it or
+/// cuts it (O17): the studio's warning's bound (plan `announcer-revamp`,
+/// section 2.12).
 pub fn earliest_landing_after_last_note() -> f64 {
     let first = ddi_landings().first().map_or(f64::INFINITY, |&(_, at)| at);
     END_MARGIN + first

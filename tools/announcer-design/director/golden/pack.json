@@ -1435,18 +1435,56 @@
       "battle stage begin",
       "gameplay ready"
     ],
+    "battle last one standing": [
+      "battle stage won"
+    ],
     "battle life critical": [
       "gameplay comment danger"
+    ],
+    "battle mark every shock dodged": [
+      "gameplay cleared"
     ],
     "battle match begin": [
       "battle stage begin",
       "gameplay ready"
+    ],
+    "battle match first": [
+      "battle match won"
+    ],
+    "battle match first shared": [
+      "battle match first",
+      "battle match drawn"
+    ],
+    "battle match placed": [
+      "battle match not won"
+    ],
+    "battle match second": [
+      "battle match not won"
+    ],
+    "battle match third": [
+      "battle match not won"
     ],
     "battle song finished": [
       "gameplay cleared"
     ],
     "battle stage begin": [
       "gameplay ready"
+    ],
+    "battle stage first": [
+      "battle stage won"
+    ],
+    "battle stage first shared": [
+      "battle stage first",
+      "battle stage drawn"
+    ],
+    "battle stage placed": [
+      "battle stage not won"
+    ],
+    "battle stage second": [
+      "battle stage not won"
+    ],
+    "battle stage third": [
+      "battle stage not won"
     ],
     "evaluation aaaaa": [
       "evaluation aaaa"
@@ -1481,23 +1519,6 @@
     ],
     "evaluation grade sss": [
       "evaluation aaa"
-    ],
-    "evaluation lamp amazing full combo": [
-      "evaluation full combo w1"
-    ],
-    "evaluation lamp full combo": [
-      "evaluation full combo w3"
-    ],
-    "evaluation lamp glorious flag": [
-      "evaluation lamp glorious full combo",
-      "evaluation full combo w2"
-    ],
-    "evaluation lamp glorious full combo": [
-      "evaluation full combo w2"
-    ],
-    "evaluation lamp great flag": [
-      "evaluation lamp full combo",
-      "evaluation full combo w3"
     ],
     "gameplay 1100 combo": [
       "gameplay combo overflow"
@@ -1567,6 +1588,41 @@
     ],
     "gameplay full combo w3": [
       "gameplay full combo"
+    ],
+    "gameplay lamp amazing full combo": [
+      "gameplay full combo w1",
+      "gameplay full combo",
+      "evaluation full combo w1",
+      "gameplay cleared"
+    ],
+    "gameplay lamp break flag": [
+      "gameplay cleared"
+    ],
+    "gameplay lamp full combo": [
+      "gameplay full combo w3",
+      "gameplay full combo",
+      "evaluation full combo w3",
+      "gameplay cleared"
+    ],
+    "gameplay lamp glorious flag": [
+      "gameplay lamp glorious full combo",
+      "gameplay full combo w2",
+      "gameplay full combo",
+      "evaluation full combo w2",
+      "gameplay cleared"
+    ],
+    "gameplay lamp glorious full combo": [
+      "gameplay full combo w2",
+      "gameplay full combo",
+      "evaluation full combo w2",
+      "gameplay cleared"
+    ],
+    "gameplay lamp great flag": [
+      "gameplay lamp full combo",
+      "gameplay full combo w3",
+      "gameplay full combo",
+      "evaluation full combo w3",
+      "gameplay cleared"
     ],
     "gameplay remark even": [
       "gameplay comment good"

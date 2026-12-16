@@ -279,7 +279,7 @@ fn play_branches(evaluated: bool) -> Vec<Branch> {
         branch(
             &["cleared"],
             "cleared",
-            "the play ends with life left",
+            "the play ends with life left (under DDI, decided: a plain Clear, Absolute Dito, or a lamp line the pack lacks)",
             false,
         ),
         branch(
@@ -291,13 +291,13 @@ fn play_branches(evaluated: bool) -> Vec<Branch> {
         branch(
             &["cleared"],
             "end_lamp",
-            "under DDI, the play's lamp above Clear, Absolute Dito apart: its line, then cleared (decided 2026-12-15)",
+            "under DDI, the play's lamp above Clear, Absolute Dito apart: its line alone, cleared its last fallback (decided 2026-12-15 and 2026-12-16)",
             true,
         ),
         branch(
             &["cleared"],
             "end_silent",
-            "under DDI, Absolute Dito: nothing said at the end, cleared neither (assumed)",
+            "under DDI, Absolute Dito with its end set silent (the earlier assumption; decided 2026-12-16: cleared, the cleared branch)",
             true,
         ),
         branch(&["failed"], "failed", "life runs out", false),
@@ -387,8 +387,14 @@ fn battle_branches() -> Vec<Branch> {
         branch(
             &["decided"],
             "stage_won",
-            "the stage is decided: the player won",
+            "the stage is decided: the player won (decided 2026-12-16: at the results the place's fallback, during the play last one standing's)",
             false,
+        ),
+        branch(
+            DANCING,
+            "last_one_standing",
+            "everyone else is out before the song ends, in place of stage won (decided 2026-12-16)",
+            true,
         ),
         branch(
             &["decided"],
@@ -421,6 +427,131 @@ fn battle_branches() -> Vec<Branch> {
             false,
         ),
     ]
+}
+
+/// A battle stage's own end and results (decided 2026-12-16).
+fn stage_end_branches() -> Vec<Branch> {
+    vec![
+        branch(
+            &["cleared"],
+            "end_mark",
+            "under DDI, a plain Clear or Absolute Dito with a mark: the highest mark's line in place of cleared",
+            true,
+        ),
+        branch(
+            &["grade_landed"],
+            "stage_grade",
+            "the stage's grade lands: the grade's line, as on a play's results",
+            true,
+        ),
+        branch(
+            &["points"],
+            "stage_first",
+            "the player alone first in the stage",
+            true,
+        ),
+        branch(
+            &["points"],
+            "stage_first_shared",
+            "the player first with others: said as first",
+            true,
+        ),
+        branch(&["points"], "stage_second", "second in the stage", true),
+        branch(&["points"], "stage_third", "third in the stage", true),
+        branch(
+            &["points"],
+            "stage_placed",
+            "fourth or lower in the stage",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "standings_lead",
+            "not on the match's first or final stage: the player takes first place in the match",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "standings_up",
+            "not on the first or final stage: up in the match, not to first",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "standings_down",
+            "not on the first or final stage: down in the match",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "match_first",
+            "the final stage: the match won alone",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "match_first_shared",
+            "the final stage: the match's first place shared, said as first",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "match_second",
+            "the final stage: second in the match",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "match_third",
+            "the final stage: third in the match",
+            true,
+        ),
+        branch(
+            &["rows"],
+            "match_placed",
+            "the final stage: fourth or lower in the match",
+            true,
+        ),
+    ]
+}
+
+/// A battle stage's results, beside its course (decided 2026-12-16).
+fn stage_results() -> (Vec<Phase>, Vec<Edge>) {
+    let phases = vec![
+        phase(
+            "grade_landed",
+            "The stage's grade landed",
+            "stage results",
+            true,
+        ),
+        phase(
+            "points",
+            "The stage's points come in",
+            "stage results",
+            true,
+        ),
+        phase(
+            "rows",
+            "The rows slide to the match's order",
+            "stage results",
+            true,
+        ),
+    ];
+    let edges = vec![
+        edge(
+            "grade_landed",
+            "points",
+            "0.3 s after the grade landed and the room confirmed the stage, the later",
+            true,
+        ),
+        edge(
+            "points",
+            "rows",
+            "1.05 s later (at once where a press skipped or under reduced motion)",
+            true,
+        ),
+    ];
+    (phases, edges)
 }
 
 fn stage_course() -> (Vec<Phase>, Vec<Edge>) {
@@ -496,12 +627,16 @@ pub fn plays() -> Vec<PlayType> {
     let (ep, ee) = evaluation();
     sp.extend(ep);
     se.extend(ee);
+    let (rp, re) = stage_results();
+    sp.extend(rp);
+    se.extend(re);
     let mut stage_branches = play_branches(true);
     stage_branches.extend(battle_branches());
+    stage_branches.extend(stage_end_branches());
     let stage = PlayType {
         place: Place::Stage,
         title: "A battle stage".into(),
-        about: "A play with the battle's lines beside it; the evaluation's remarks only where O15 says so.".into(),
+        about: "A play with the battle's lines beside it; the evaluation's remarks only where O15 says so. Its results (decided 2026-12-16): the grade's line, the place in the stage, the change in the standings or on the final stage the place in the match.".into(),
         phases: sp.clone(),
         edges: se,
         branches: stage_branches,

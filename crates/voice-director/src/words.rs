@@ -229,7 +229,7 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     )
                 } else if e.kind == "end_silent" {
                     format!(
-                        "At {t:.2} the play came to Absolute Dito: nothing is said at its end, not even cleared; the grade's line as it lands is the first word of it (assumed: the end's silence, `absolute_end`)."
+                        "At {t:.2} the play came to Absolute Dito: nothing is said at its end, not even cleared; the grade's line as it lands is the first word of it (`absolute_end` silent, the earlier assumption; decided 2026-12-16: cleared)."
                     )
                 } else if e.kind == "lamp_told" {
                     format!(

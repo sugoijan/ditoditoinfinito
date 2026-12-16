@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "evaluation lamp full combo"
+    "gameplay lamp full combo"
   ],
   "moments": [
     {
@@ -12,12 +12,7 @@
     {
       "at": 30.0,
       "kind": "end_lamp",
-      "line": "evaluation lamp full combo",
-      "source": 2
-    },
-    {
-      "at": 30.0,
-      "kind": "cleared",
+      "line": "gameplay lamp full combo",
       "source": 2
     },
     {
@@ -155,26 +150,15 @@
         "sound": 1,
         "entry": 1,
         "at": 30.0,
-        "line": "evaluation lamp full combo",
+        "line": "gameplay lamp full combo",
         "take": 0,
-        "voiced_end": 35.521953469578634,
-        "sound_end": 36.1
+        "voiced_end": 36.70195346957863,
+        "sound_end": 37.3
       },
       {
         "do": "start",
         "sound": 2,
         "entry": 2,
-        "at": 35.521953469578634,
-        "line": "gameplay cleared",
-        "take": 0,
-        "file": "Clank/en/gameplay cleared/and-that-s-a-clear.mp3",
-        "voiced_end": 36.70195346957863,
-        "sound_end": 37.402953469578634
-      },
-      {
-        "do": "start",
-        "sound": 3,
-        "entry": 3,
         "at": 36.70195346957863,
         "line": "evaluation c",
         "take": 0,
@@ -236,7 +220,7 @@
         "source": 2,
         "class": "outcome",
         "sense": "praise",
-        "line": "evaluation lamp full combo",
+        "line": "gameplay lamp full combo",
         "until": null,
         "subject": null,
         "steps": [
@@ -244,14 +228,14 @@
             "step": "said",
             "at": 30.0,
             "take": 0,
-            "voiced_end": 35.521953469578634,
-            "sound_end": 36.1,
+            "voiced_end": 36.70195346957863,
+            "sound_end": 37.3,
             "sound": 1
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 30.00 (take 1): its voice to 35.52, its sound to 36.10."
+          "Said at 30.00 (take 1): its voice to 36.70, its sound to 37.30."
         ],
         "state": {
           "at": 30.0,
@@ -274,69 +258,9 @@
       },
       {
         "id": 2,
-        "at": 30.0,
-        "kind": "cleared",
-        "moment": 2,
-        "source": 2,
-        "class": "outcome",
-        "sense": "praise",
-        "line": "gameplay cleared",
-        "until": null,
-        "subject": null,
-        "steps": [
-          {
-            "step": "waited",
-            "at": 30.0,
-            "behind": 1,
-            "until": null
-          },
-          {
-            "step": "said",
-            "at": 35.521953469578634,
-            "take": 0,
-            "voiced_end": 36.70195346957863,
-            "sound_end": 37.402953469578634,
-            "sound": 2
-          }
-        ],
-        "fate": "waited_then_said",
-        "words": [
-          "At 30.00, #1 end_lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 35.52 (take 1): its voice to 36.70, its sound to 37.40."
-        ],
-        "state": {
-          "at": 30.0,
-          "speaking": {
-            "entry": 1,
-            "kind": "end_lamp",
-            "line": "evaluation lamp full combo",
-            "class": "outcome",
-            "sense": "praise",
-            "start": 30.0,
-            "voiced_end": 35.521953469578634,
-            "sound_end": 36.1
-          },
-          "waiting": [
-            
-          ],
-          "cooldowns": [
-            
-          ],
-          "retort": {
-            "used": 0,
-            "limit": 2,
-            "last": null
-          },
-          "fading": [
-            
-          ]
-        }
-      },
-      {
-        "id": 3,
         "at": 33.70195346957863,
         "kind": "grade",
-        "moment": 3,
+        "moment": 2,
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
@@ -362,7 +286,7 @@
             "take": 0,
             "voiced_end": 37.53195346957863,
             "sound_end": 38.24295346957863,
-            "sound": 3
+            "sound": 2
           }
         ],
         "fate": "waited_then_said",
@@ -376,20 +300,15 @@
           "speaking": {
             "entry": 1,
             "kind": "end_lamp",
-            "line": "evaluation lamp full combo",
+            "line": "gameplay lamp full combo",
             "class": "outcome",
             "sense": "praise",
             "start": 30.0,
-            "voiced_end": 35.521953469578634,
-            "sound_end": 36.1
+            "voiced_end": 36.70195346957863,
+            "sound_end": 37.3
           },
           "waiting": [
-            {
-              "entry": 2,
-              "kind": "cleared",
-              "class": "outcome",
-              "until": null
-            }
+            
           ],
           "cooldowns": [
             
@@ -483,20 +402,15 @@
         "speaking": {
           "entry": 1,
           "kind": "end_lamp",
-          "line": "evaluation lamp full combo",
+          "line": "gameplay lamp full combo",
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 35.521953469578634,
-          "sound_end": 36.1
+          "voiced_end": 36.70195346957863,
+          "sound_end": 37.3
         },
         "waiting": [
-          {
-            "entry": 2,
-            "kind": "cleared",
-            "class": "outcome",
-            "until": null
-          }
+          
         ],
         "cooldowns": [
           
@@ -515,54 +429,16 @@
         "speaking": {
           "entry": 1,
           "kind": "end_lamp",
-          "line": "evaluation lamp full combo",
+          "line": "gameplay lamp full combo",
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 35.521953469578634,
-          "sound_end": 36.1
+          "voiced_end": 36.70195346957863,
+          "sound_end": 37.3
         },
         "waiting": [
           {
             "entry": 2,
-            "kind": "cleared",
-            "class": "outcome",
-            "until": null
-          },
-          {
-            "entry": 3,
-            "kind": "grade",
-            "class": "outcome",
-            "until": null
-          }
-        ],
-        "cooldowns": [
-          
-        ],
-        "retort": {
-          "used": 0,
-          "limit": 2,
-          "last": null
-        },
-        "fading": [
-          
-        ]
-      },
-      {
-        "at": 35.521953469578634,
-        "speaking": {
-          "entry": 2,
-          "kind": "cleared",
-          "line": "gameplay cleared",
-          "class": "outcome",
-          "sense": "praise",
-          "start": 35.521953469578634,
-          "voiced_end": 36.70195346957863,
-          "sound_end": 37.402953469578634
-        },
-        "waiting": [
-          {
-            "entry": 3,
             "kind": "grade",
             "class": "outcome",
             "until": null
@@ -583,7 +459,7 @@
       {
         "at": 36.70195346957863,
         "speaking": {
-          "entry": 3,
+          "entry": 2,
           "kind": "grade",
           "line": "evaluation c",
           "class": "outcome",
@@ -610,7 +486,7 @@
       {
         "at": 37.53195346957863,
         "speaking": {
-          "entry": 3,
+          "entry": 2,
           "kind": "grade",
           "line": "evaluation c",
           "class": "outcome",

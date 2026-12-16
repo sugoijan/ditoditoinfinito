@@ -1,0 +1,65 @@
+{
+  "id": "stage-confirmed-late",
+  "title": "A stage's end: an online stage confirmed late",
+  "place": "stage",
+  "from": 28.0,
+  "to": 40.0,
+  "about": "A battle stage's end as the maintainer decided on 2026-12-16: at the play's end the lamp's line as in a play of one's own (cleared at a plain Clear); on the results, in a queue, the grade's line as it lands (new in battles), the player's place in the stage as the stage's points come in (0.3 s after the grade has landed and the room has confirmed the stage, the later), and as the rows slide (1.35 s after it) the change in the standings, or on the final stage the place in the match. The new lines are assumed at 1.6 s (1.0 s voiced) where the pack lacks them; the grade's lines fall back to Clank's letters. An online final stage whose places are known only once the room confirms it, 6 s after the results open (others still played): the B lands at 33.70 and its line is said; the stage's points come in and its lines are raised from the confirmation (37.3 and 38.35): second in the stage, then second in the match.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "B",
+      "place": "stage",
+      "facts": {
+        "lamp": "clear"
+      },
+      "standing": {
+        "place": 2,
+        "before": 2,
+        "after": 2,
+        "final_stage": true,
+        "confirmed": 6.0
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "battle stage second",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "battle match second",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

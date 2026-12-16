@@ -3,8 +3,11 @@
 //! studies these with the study page. Decided so far: how the play's end
 //! and its results keep apart (D1 to D4, 2026-12-14), the results' lines
 //! under DDI (O17, O18, O19 and O21, 2026-12-15; O20 fell away with
-//! them) and the draft's open choices O1 to O16 (2026-12-15). Every
-//! number is still provisional: the draft's, to be tuned by ear.
+//! them), the draft's open choices O1 to O16 (2026-12-15), and the
+//! results' follow-ups of 2026-12-16 (the lamp's line alone, Absolute
+//! Dito's end, the lamp lines' folders and fallbacks, the landing's
+//! order, a battle stage's end). Every number is still provisional: the
+//! draft's, to be tuned by ear.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -108,6 +111,20 @@ pub enum Group {
     Battle,
     Results,
     Select,
+    /// A battle stage's results (decided 2026-12-16): its grade's line,
+    /// the player's place in the stage, the change in the standings, the
+    /// place in the match. Told in the stage's place, which stands for
+    /// its results (the core has no place of their own for them); the
+    /// results' rules (D2, D3, O17 to O19) apply to them as to the
+    /// results' own.
+    StageResults,
+}
+
+impl Group {
+    /// Said on results: a play's, or a battle stage's.
+    pub fn at_results(self) -> bool {
+        matches!(self, Group::Results | Group::StageResults)
+    }
 }
 
 /// Whether a kind is a moment of today's announcer or of the draft.
@@ -141,8 +158,9 @@ pub enum Tag {
     /// out where there are none to read (a replay, a playtest).
     Prior,
     /// A play's end line (cleared, failed, the full combo's, and under
-    /// DDI the lamp's): the results' lines never speak over it (D2,
-    /// decided 2026-12-14; how, [`Choices::end_line`]).
+    /// DDI the lamp's, or a battle stage's mark): the results' lines
+    /// never speak over it (D2, decided 2026-12-14; how,
+    /// [`Choices::end_line`]).
     End,
     /// A press that lands the results' grade at once (D3, decided
     /// 2026-12-14): the line being said fades, everything waiting is
@@ -166,7 +184,8 @@ pub enum Tag {
     /// A lamp's line: what the play's judgments came to (DDI's
     /// `ddi::Lamp`: Break Flag, Full Combo...). Decided on 2026-12-15:
     /// said at the play's end in place of today's full combo line
-    /// ([`ResultsShape::LampAtEnd`]); round AV6's proposal said it on the
+    /// ([`ResultsShape::LampAtEnd`]), and on 2026-12-16 alone, cleared
+    /// only its last fallback; round AV6's proposal said it on the
     /// results as the grade lands, before the grade's line.
     Lamp,
 }
@@ -211,10 +230,12 @@ pub enum AfterSkip {
 #[serde(rename_all = "snake_case")]
 pub enum ResultsShape {
     /// The maintainer's decision of 2026-12-15: the lamp's line at the
-    /// play's end, in place of today's full combo line, cleared after it
-    /// (Absolute Dito as [`Choices::absolute_end`] says); as the grade
-    /// lands, the grade's line (Absolute Dito's own), then at most one of
-    /// first clear, new record or near the next letter, then the cheer.
+    /// play's end, in place of today's full combo line, alone (2026-12-16:
+    /// cleared only where the pack has no line for the lamp, as its last
+    /// fallback; Absolute Dito as [`Choices::absolute_end`] says); as the
+    /// grade lands, the grade's line (Absolute Dito's own), then first
+    /// clear or new record, then near the next letter where it applies
+    /// (2026-12-16: no longer at most one of the three), then the cheer.
     /// No lamp line on the results.
     LampAtEnd,
     /// An earlier proposal (round AV5): the grade's line by our own
@@ -252,15 +273,18 @@ pub enum EndFullCombo {
 /// Under [`ResultsShape::LampAtEnd`], what the play's end says for
 /// Absolute Dito, which has no lamp line there (the maintainer,
 /// 2026-12-15: "maybe it's good to build that suspense"). Read by whoever
-/// raises the end's lines, not by the director.
+/// raises the end's lines, not by the director. Decided on 2026-12-16:
+/// [`AbsoluteEnd::Cleared`] ("B makes sense now").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AbsoluteEnd {
     /// Nothing: cleared is not said either, and the landing's grade line
-    /// is the first word of it. ASSUMED, not confirmed in words: the
-    /// maintainer was told the end would be silent and did not object.
+    /// is the first word of it. Assumed from 2026-12-15 until the
+    /// maintainer's decision of 2026-12-16; kept for comparing.
     Silent,
-    /// Cleared alone, as for a plain Clear.
+    /// Cleared, as for a plain Clear (decided 2026-12-16), or in a battle
+    /// stage the play's highest mark where it has one; the grade's own
+    /// line says the rest as it lands.
     Cleared,
 }
 
@@ -344,7 +368,7 @@ fn default_results_shape() -> ResultsShape {
 }
 
 fn default_absolute_end() -> AbsoluteEnd {
-    AbsoluteEnd::Silent
+    AbsoluteEnd::Cleared
 }
 
 fn default_end_full_combo() -> EndFullCombo {
@@ -427,8 +451,8 @@ pub struct Retort {
 
 /// The draft's choices that change what the director does, each the
 /// maintainer's decision where he made one (O3, O4, O5, O13, O15 and O16
-/// among these, and O17, O18, O19 and O21, all on 2026-12-15), else the
-/// draft's recommendation.
+/// among these, and O17, O18, O19 and O21, all on 2026-12-15; Absolute
+/// Dito's end on 2026-12-16), else the draft's recommendation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
     /// O13 (decided 2026-12-15: no): in a stage, a battle line cuts a
@@ -469,8 +493,8 @@ pub struct Choices {
     /// [`ResultsShape::LampThenGrade`] alone.
     #[serde(default = "default_end_full_combo")]
     pub end_full_combo: EndFullCombo,
-    /// Under [`ResultsShape::LampAtEnd`], Absolute Dito's end (assumed
-    /// silent), for the caller.
+    /// Under [`ResultsShape::LampAtEnd`], Absolute Dito's end (decided
+    /// 2026-12-16: cleared), for the caller.
     #[serde(default = "default_absolute_end")]
     pub absolute_end: AbsoluteEnd,
 }
@@ -564,33 +588,91 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
             &["evaluation aaaaa", "evaluation aaaa"],
         ),
         // The lamp's line (round AV6, the maintainer's idea; said at the
-        // play's end since his decision of 2026-12-15), each falling back
-        // to the full combo's kind it is (a flag is one judgment short of
-        // the full combo above it, so it is the full combo below), then to
-        // StepMania's results folder for that kind. A Break Flag is no
-        // full combo: nothing after it. Where the chain finds nothing, the
-        // end says cleared alone (its own moment, which follows).
-        ("evaluation lamp break flag", &[][..]),
-        ("evaluation lamp full combo", &["evaluation full combo w3"]),
+        // play's end since his decision of 2026-12-15, alone since
+        // 2026-12-16, named `gameplay lamp …` since then). A flag falls
+        // back first to the lamp's line of the full combo below it (round
+        // AV6: one judgment short of the full combo above it, so it is
+        // that one), then, as decided on 2026-12-16, to StepMania's play
+        // lines for that full combo's kind (`gameplay full combo w1` to
+        // `w3`, then `gameplay full combo`), then its results folder
+        // (`evaluation full combo w1` to `w3`), and at last to cleared. A
+        // Break Flag is no full combo: cleared.
+        ("gameplay lamp break flag", &["gameplay cleared"][..]),
         (
-            "evaluation lamp great flag",
-            &["evaluation lamp full combo", "evaluation full combo w3"],
-        ),
-        (
-            "evaluation lamp glorious full combo",
-            &["evaluation full combo w2"],
-        ),
-        (
-            "evaluation lamp glorious flag",
+            "gameplay lamp full combo",
             &[
-                "evaluation lamp glorious full combo",
-                "evaluation full combo w2",
+                "gameplay full combo w3",
+                "gameplay full combo",
+                "evaluation full combo w3",
+                "gameplay cleared",
             ],
         ),
         (
-            "evaluation lamp amazing full combo",
-            &["evaluation full combo w1"],
+            "gameplay lamp great flag",
+            &[
+                "gameplay lamp full combo",
+                "gameplay full combo w3",
+                "gameplay full combo",
+                "evaluation full combo w3",
+                "gameplay cleared",
+            ],
         ),
+        (
+            "gameplay lamp glorious full combo",
+            &[
+                "gameplay full combo w2",
+                "gameplay full combo",
+                "evaluation full combo w2",
+                "gameplay cleared",
+            ],
+        ),
+        (
+            "gameplay lamp glorious flag",
+            &[
+                "gameplay lamp glorious full combo",
+                "gameplay full combo w2",
+                "gameplay full combo",
+                "evaluation full combo w2",
+                "gameplay cleared",
+            ],
+        ),
+        (
+            "gameplay lamp amazing full combo",
+            &[
+                "gameplay full combo w1",
+                "gameplay full combo",
+                "evaluation full combo w1",
+                "gameplay cleared",
+            ],
+        ),
+        // A battle stage's end (decided 2026-12-16): until a pack has the
+        // places' lines, first falls back to today's won, a shared first
+        // to its first's line, then today's drawn, every other place to
+        // today's not won, in the stage and in the match. Outlasting
+        // everyone says last one standing in place of today's stage won,
+        // which it falls back to. The change in the standings has no
+        // fallback: silent where a pack has no line.
+        ("battle stage first", &["battle stage won"]),
+        (
+            "battle stage first shared",
+            &["battle stage first", "battle stage drawn"],
+        ),
+        ("battle stage second", &["battle stage not won"]),
+        ("battle stage third", &["battle stage not won"]),
+        ("battle stage placed", &["battle stage not won"]),
+        ("battle last one standing", &["battle stage won"]),
+        ("battle match first", &["battle match won"]),
+        (
+            "battle match first shared",
+            &["battle match first", "battle match drawn"],
+        ),
+        ("battle match second", &["battle match not won"]),
+        ("battle match third", &["battle match not won"]),
+        ("battle match placed", &["battle match not won"]),
+        // A battle stage's mark (decided 2026-12-16, the marks a design of
+        // their own), said at the play's end in place of cleared: where a
+        // pack has no line for it, cleared.
+        ("battle mark every shock dodged", &["gameplay cleared"]),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect()))
@@ -682,6 +764,20 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some(line),
+            &[],
+        )
+    };
+    let stage_result = |id: &str, sense, line: Option<&str>| {
+        kind(
+            id,
+            StageResults,
+            Draft,
+            Outcome,
+            sense,
+            0,
+            None,
+            None,
+            line,
             &[],
         )
     };
@@ -913,8 +1009,9 @@ fn kinds() -> Vec<Kind> {
             &[Tag::End],
         ),
         // Decided 2026-12-15 (O21, the lamp at the play's end): under DDI,
-        // the lamp's line in place of today's full combo line, cleared
-        // after it; its line given by the moment (`evaluation lamp …`).
+        // the lamp's line in place of today's full combo line; alone since
+        // 2026-12-16, cleared its last fallback; its line given by the
+        // moment (`gameplay lamp …`).
         kind(
             "end_lamp",
             Play,
@@ -928,7 +1025,8 @@ fn kinds() -> Vec<Kind> {
             &[Tag::End, Tag::Lamp],
         ),
         // Absolute Dito's end under the lamp at the play's end, silent
-        // (`Choices::absolute_end`, assumed): a marker, never said.
+        // (`Choices::absolute_end`: assumed until 2026-12-16, when the
+        // maintainer decided on cleared): a marker, never said.
         kind(
             "end_silent",
             Play,
@@ -1062,6 +1160,68 @@ fn kinds() -> Vec<Kind> {
             "battle match drawn",
             None,
         ),
+        // Decided 2026-12-16: outlasting everyone before the song ends
+        // says last one standing in place of today's stage won.
+        kind(
+            "last_one_standing",
+            Battle,
+            Draft,
+            Outcome,
+            Praise,
+            40,
+            None,
+            None,
+            Some("battle last one standing"),
+            &[],
+        ),
+        // Decided 2026-12-16: a battle stage's mark (a feat shown beside
+        // the lamp: every shock received dodged...), the highest the play
+        // has, said at the play's end where there is no lamp to tell (a
+        // plain Clear, or Absolute Dito, which says cleared there too), in
+        // place of cleared; its line given by the moment (`battle mark
+        // …`). The marks are a design of their own (plan section 2.23).
+        kind(
+            "end_mark",
+            Battle,
+            Draft,
+            Outcome,
+            Praise,
+            0,
+            None,
+            None,
+            None,
+            &[Tag::End],
+        ),
+        // A battle stage's results (decided 2026-12-16), each in a queue
+        // as the results' own lines are: the grade's line as the grade
+        // lands (its line given by the moment, the results' grade lines);
+        // as the stage's points come in, the player's place in the stage;
+        // as the rows slide, the change in the standings (none where
+        // unchanged or on the match's first stage), or on its final stage
+        // the place in the match instead. A shared place is said as that
+        // place. Classes, senses and windows proposed (plan section 2.21).
+        stage_result("stage_grade", Neutral, None),
+        stage_result("stage_first", Praise, Some("battle stage first")),
+        stage_result(
+            "stage_first_shared",
+            Praise,
+            Some("battle stage first shared"),
+        ),
+        stage_result("stage_second", Neutral, Some("battle stage second")),
+        stage_result("stage_third", Neutral, Some("battle stage third")),
+        stage_result("stage_placed", Neutral, Some("battle stage placed")),
+        stage_result("standings_lead", Praise, Some("battle standings lead")),
+        stage_result("standings_up", Praise, Some("battle standings up")),
+        stage_result("standings_down", BadNews, Some("battle standings down")),
+        stage_result("match_first", Praise, Some("battle match first")),
+        stage_result(
+            "match_first_shared",
+            Praise,
+            Some("battle match first shared"),
+        ),
+        stage_result("match_second", Neutral, Some("battle match second")),
+        stage_result("match_third", Neutral, Some("battle match third")),
+        stage_result("match_placed", Neutral, Some("battle match placed")),
         kind(
             "first_clear",
             Results,
@@ -1116,7 +1276,7 @@ fn kinds() -> Vec<Kind> {
         ),
         // An earlier proposal (round AV6, under lamp then grade): the
         // lamp's line on the results; its line given by the moment
-        // (`evaluation lamp …`).
+        // (`gameplay lamp …` since 2026-12-16).
         kind(
             "lamp",
             Results,
@@ -1315,9 +1475,11 @@ fn places() -> Vec<PlaceRule> {
     vec![
         rule(Place::Play, &[Group::Play], &[]),
         // The comeback is not told in a battle stage for now (O12).
+        // A stage's results are told in its place (decided 2026-12-16:
+        // the grade, the place, the standings, the match).
         rule(
             Place::Stage,
-            &[Group::Play, Group::Battle],
+            &[Group::Play, Group::Battle, Group::StageResults],
             &[Tag::Comeback],
         ),
         rule(Place::Results, &[Group::Results], &[]),
@@ -1326,8 +1488,10 @@ fn places() -> Vec<PlaceRule> {
         // earlier plays (`Prior` is none).
         rule(Place::Replay, &[Group::Play], &[Tag::Prior]),
         rule(Place::Playtest, &[Group::Play], &[Tag::Prior]),
-        // A watched stage: the battle's lines only, as today.
-        rule(Place::Watched, &[Group::Battle], &[]),
+        // A watched stage: the battle's lines only, as today; not a
+        // stage's mark at the play's end (decided 2026-12-16), the
+        // watching player's own play's.
+        rule(Place::Watched, &[Group::Battle], &[Tag::End]),
         // Calibration speaks nothing (`Announcer::on` false).
         rule(Place::Calibration, &[], &[]),
     ]

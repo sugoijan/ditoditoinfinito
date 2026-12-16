@@ -1,0 +1,53 @@
+{
+  "id": "record-near-next",
+  "title": "The landing's order: a new record, then near the next letter (an A)",
+  "place": "play",
+  "from": 28,
+  "to": 44,
+  "about": "The maintainer's decision of 2026-12-16: as the grade lands, the grade's line, then first clear or new record, then near the next letter too where it applies, then the cheer: no longer at most one of the three. A plain Clear: cleared at 30. As the A lands, 3.11 s after the results open: the A's line, the new record's, then how near the S was, in a queue (no cheer below SS). Under the earlier proposals (O21's B) the landing says at most one of the three, as they were proposed.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "miss",
+      "at": 20.0,
+      "combo": 180
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "facts": {
+        "lamp": "clear",
+        "new_record": true,
+        "near_next": true
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "evaluation near next",
+      "takes": [
+        {
+          "length": 2.377,
+          "voiced": 1.71
+        },
+        {
+          "length": 2.586,
+          "voiced": 1.89
+        },
+        {
+          "length": 3.474,
+          "voiced": 2.83
+        }
+      ]
+    }
+  ]
+}

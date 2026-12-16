@@ -152,10 +152,16 @@ pub enum Happening {
         /// O20; `says` is left empty.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         facts: Option<Facts>,
-        /// A room's stage's battle line: raised as the grade lands, or
-        /// once the room confirms the stage where that is later.
+        /// A room's stage's battle line, today's: raised as the grade
+        /// lands, or once the room confirms the stage where that is later.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stage: Option<StageSay>,
+        /// A room's stage's standing, for its results' lines as decided on
+        /// 2026-12-16 (in place of `stage`): the grade's line as it lands,
+        /// the place as the points come in, the change in the standings
+        /// (or the place in the match) as the rows slide.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        standing: Option<Standing>,
         /// The place the voice goes on to: the results (a stage's results
         /// stay in the stage's place: the core has no place for them).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,6 +241,82 @@ pub struct Facts {
     /// The next letter one change away (`next-hint-v1`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub near_next: bool,
+    /// A battle stage's marks (decided 2026-12-16, a design of their own:
+    /// plan section 2.23), the highest first: `every_shock_dodged`...
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<String>,
+}
+
+/// A battle stage's standing at its results (decided 2026-12-16).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Standing {
+    /// The player's place in the stage, from 1.
+    pub place: u16,
+    /// That place shared with another: said as that place.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shared: bool,
+    /// Their place in the match before the stage; none on its first stage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<u16>,
+    /// Their place in the match after it.
+    pub after: u16,
+    /// That place shared.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub after_shared: bool,
+    /// The match's final stage: the place in the match in place of the
+    /// change in the standings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub final_stage: bool,
+    /// When the room confirmed the stage, seconds after the results
+    /// opened: its places are known only then (an online stage whose
+    /// others are still playing).
+    #[serde(default)]
+    pub confirmed: f64,
+}
+
+/// The stage's place's kind (a shared place said as that place, a shared
+/// first with a line of its own that falls back to first's).
+pub fn stage_place_kind(place: u16, shared: bool) -> &'static str {
+    match (place, shared) {
+        (1, true) => "stage_first_shared",
+        (1, false) => "stage_first",
+        (2, _) => "stage_second",
+        (3, _) => "stage_third",
+        _ => "stage_placed",
+    }
+}
+
+/// The match's place's kind, on its final stage.
+pub fn match_place_kind(place: u16, shared: bool) -> &'static str {
+    match (place, shared) {
+        (1, true) => "match_first_shared",
+        (1, false) => "match_first",
+        (2, _) => "match_second",
+        (3, _) => "match_third",
+        _ => "match_placed",
+    }
+}
+
+/// The change in the standings' kind, where there is one: none on the
+/// match's first stage (no place before it) or where unchanged.
+pub fn standings_kind(before: Option<u16>, after: u16) -> Option<&'static str> {
+    let b = before?;
+    if after < b {
+        Some(if after == 1 {
+            "standings_lead"
+        } else {
+            "standings_up"
+        })
+    } else if after > b {
+        Some("standings_down")
+    } else {
+        None
+    }
+}
+
+/// A mark's line (`every_shock_dodged`: `battle mark every shock dodged`).
+pub fn mark_line(mark: &str) -> String {
+    format!("battle mark {}", mark.replace('_', " "))
 }
 
 /// The lamp's own line, where the lamp has one: Failed and Clear none
@@ -250,7 +332,7 @@ pub fn lamp_line(lamp: &str) -> Option<String> {
         "amazing_full_combo" => "amazing full combo",
         _ => return None,
     };
-    Some(format!("evaluation lamp {words}"))
+    Some(format!("gameplay lamp {words}"))
 }
 
 /// Whether a lamp is a full combo (Absolute Dito too): the play's end
@@ -284,8 +366,10 @@ pub fn grade_line(grade: Option<&str>, lamp: &str) -> Option<String> {
 /// The results' lines a landing raises from a play's facts, in order,
 /// under O21 and O20; `end_full_combo`: whether the play's end raised a
 /// full combo's line. Under the lamp at the play's end (decided
-/// 2026-12-15) no lamp line: the grade's, then at most one of first
-/// clear, new record or near the next letter, then the cheer.
+/// 2026-12-15) no lamp line: the grade's, then first clear or new record,
+/// then near the next letter where it applies (decided 2026-12-16: no
+/// longer at most one of the three), then the cheer. The earlier
+/// proposals keep at most one of the three, as they were proposed.
 pub fn says_of(
     facts: &Facts,
     grade: Option<&str>,
@@ -313,12 +397,18 @@ pub fn says_of(
     if facts.lamp == "failed" {
         return out;
     }
-    // At most one of today's lines, the first that applies.
     if facts.first_clear {
         out.push(say("first_clear", None));
     } else if facts.new_record {
         out.push(say("new_record", None));
     } else if facts.near_next {
+        out.push(say("near_next", None));
+    }
+    // Decided 2026-12-16: near next follows the record line too.
+    if c.results_shape == ResultsShape::LampAtEnd
+        && facts.near_next
+        && (facts.first_clear || facts.new_record)
+    {
         out.push(say("near_next", None));
     }
     // The cheer from SS up (today's: aa or better).
@@ -328,26 +418,29 @@ pub fn says_of(
     out
 }
 
-/// The play's end lines read from its lamp, under the lamp at the play's
+/// The play's end line read from its lamp, under the lamp at the play's
 /// end (O21, decided 2026-12-15), as kinds and their lines: failed; the
-/// lamp's line, then cleared; cleared alone for a plain Clear; for
-/// Absolute Dito a marker (silent, assumed) or cleared, as
-/// [`ddi_voice_director::Choices::absolute_end`] says.
-pub fn end_of(facts: &Facts, rules: &Rules) -> Vec<(&'static str, Option<String>)> {
+/// lamp's line alone (decided 2026-12-16; cleared its last fallback);
+/// cleared for a plain Clear; for Absolute Dito cleared (decided
+/// 2026-12-16) or a marker (silent, the earlier assumption), as
+/// [`ddi_voice_director::Choices::absolute_end`] says. In a battle stage
+/// (`stage`), the play's highest mark in place of cleared where it has
+/// one (decided 2026-12-16).
+pub fn end_of(facts: &Facts, rules: &Rules, stage: bool) -> Vec<(&'static str, Option<String>)> {
+    let plain = || match facts.marks.first() {
+        Some(m) if stage => ("end_mark", Some(mark_line(m))),
+        _ => ("cleared", None),
+    };
     match facts.lamp.as_str() {
         "failed" => vec![("failed", None)],
         "absolute_dito" => match rules.choices.absolute_end {
             AbsoluteEnd::Silent => vec![("end_silent", None)],
-            AbsoluteEnd::Cleared => vec![("cleared", None)],
+            AbsoluteEnd::Cleared => vec![plain()],
         },
-        lamp => {
-            let mut out = Vec::new();
-            if let Some(l) = lamp_line(lamp) {
-                out.push(("end_lamp", Some(l)));
-            }
-            out.push(("cleared", None));
-            out
-        }
+        lamp => vec![match lamp_line(lamp) {
+            Some(l) => ("end_lamp", Some(l)),
+            None => plain(),
+        }],
     }
 }
 
@@ -434,6 +527,21 @@ fn moment(at: f64, kind: &str, source: usize) -> Moment {
         until: None,
         source: Some(source),
         place: None,
+    }
+}
+
+/// When a stage's points come in and its rows begin to slide, by its
+/// reorder (`ddi_ui::screens::results_reorder`): once the grade has landed
+/// and the room has confirmed the stage, the later, then the theme's
+/// `Standing.*` times; at its end at once where a press skipped the
+/// reveal, under reduced motion, or where nothing was revealed.
+pub fn reorder(shown: &Shown, st: &Standing) -> (f64, f64) {
+    use crate::reveal::STANDING;
+    let from = shown.landed.max(shown.opened + st.confirmed.max(0.0));
+    if shown.skipped || shown.reduced || shown.none_because.is_some() {
+        (from, from)
+    } else {
+        (from + STANDING.points(), from + STANDING.rows())
     }
 }
 
@@ -539,7 +647,7 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
             Happening::PlayEnd { at, outcome, line } => {
                 if let Some(f) = lamp_end {
                     if !std::mem::replace(&mut ended, true) {
-                        for (kind, line) in end_of(f, rules) {
+                        for (kind, line) in end_of(f, rules, s.place == Place::Stage) {
                             out.push(Moment {
                                 line,
                                 ..moment(*at, kind, i)
@@ -576,21 +684,42 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
             Happening::ResultsOpen {
                 says,
                 stage,
+                standing,
                 place,
                 facts,
                 grade,
                 ..
             } => {
                 let derived;
-                let says = match facts {
-                    Some(f) => {
+                let says = match (facts, standing) {
+                    // A battle stage's (decided 2026-12-16): the grade's
+                    // line alone as it lands; its place and the standings
+                    // follow as the reorder shows them.
+                    (_, Some(_)) => {
+                        let lamp = facts.as_ref().map_or("clear", |f| f.lamp.as_str());
+                        derived = grade_line(grade.as_deref(), lamp)
+                            .map(|l| Say {
+                                kind: "stage_grade".into(),
+                                line: Some(l),
+                            })
+                            .into_iter()
+                            .collect::<Vec<_>>();
+                        &derived
+                    }
+                    (Some(f), None) => {
                         derived = says_of(f, grade.as_deref(), rules, end_full_combo);
                         &derived
                     }
-                    None => says,
+                    (None, None) => says,
                 };
                 let Some(shown) = revealed(h) else { continue };
-                let to = Some(place.unwrap_or(Place::Results));
+                // A stage's results stay in the stage's place (with a
+                // standing, decided 2026-12-16), else the results'.
+                let to = Some(place.unwrap_or(if standing.is_some() {
+                    Place::Stage
+                } else {
+                    Place::Results
+                }));
                 // The voice goes on to the results as the grade lands,
                 // with the first of the lines raised then.
                 let mut first = true;
@@ -624,6 +753,24 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
                         place: place_once(),
                         ..moment(at, &st.event, i)
                     });
+                }
+                if let Some(st) = standing {
+                    let (points, rows) = reorder(&shown, st);
+                    out.push(Moment {
+                        place: place_once(),
+                        ..moment(points, stage_place_kind(st.place, st.shared), i)
+                    });
+                    let change = if st.final_stage {
+                        Some(match_place_kind(st.after, st.after_shared))
+                    } else {
+                        standings_kind(st.before, st.after)
+                    };
+                    if let Some(k) = change {
+                        out.push(Moment {
+                            place: place_once(),
+                            ..moment(rows, k, i)
+                        });
+                    }
                 }
                 if let Some(c) = shown.covered.filter(|&c| c > shown.landed) {
                     out.push(Moment {
@@ -833,6 +980,32 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
                         region: "results",
                         phase: "landed".into(),
                     });
+                    if let Happening::ResultsOpen {
+                        standing: Some(st), ..
+                    } = h
+                    {
+                        let (points, rows) = reorder(&shown, st);
+                        if points == rows {
+                            more.push(PhaseAt {
+                                at: points,
+                                region: "standings",
+                                phase: "at rest at once".into(),
+                            });
+                        } else {
+                            let rest = rows + crate::reveal::STANDING.slide;
+                            for (at, phase) in [
+                                (points, "points come in"),
+                                (rows, "rows slide"),
+                                (rest, "at rest"),
+                            ] {
+                                more.push(PhaseAt {
+                                    at,
+                                    region: "standings",
+                                    phase: phase.into(),
+                                });
+                            }
+                        }
+                    }
                     for p in more {
                         push(&mut out, p);
                     }

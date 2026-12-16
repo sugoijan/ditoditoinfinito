@@ -426,7 +426,7 @@ impl<'a> Director<'a> {
             return;
         }
         // O18: what the landing raises after a skip, at its instant.
-        if kind.group == Group::Results
+        if kind.group.at_results()
             && let Some((by, at, passed)) = self.skipped
             && at == t
         {
@@ -495,14 +495,14 @@ impl<'a> Director<'a> {
         }
         self.trace[id].class = Some(class);
         self.trace[id].line = Some(line.clone());
-        if kind.group == Group::Results
+        if kind.group.at_results()
             && let Some((_, at, passed)) = &mut self.skipped
             && *at == t
         {
             *passed = true;
         }
         // O19: at most so many results lines of one landing.
-        if kind.group == Group::Results && !kind.has(Tag::Cheer) {
+        if kind.group.at_results() && !kind.has(Tag::Cheer) {
             if self.landing.0 != t {
                 self.landing = (t, 0);
             }
@@ -576,7 +576,7 @@ impl<'a> Director<'a> {
         }
         // D2 and O17: a results line against the play's end line, never
         // over it.
-        if n.end && kind.group == Group::Results && !kind.has(Tag::End) {
+        if n.end && kind.group.at_results() && !kind.has(Tag::End) {
             let left = self.end_left(&n, t);
             let past = left > choices.end_line_bound;
             match choices.end_line {

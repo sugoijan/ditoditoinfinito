@@ -118,3 +118,32 @@ fn the_landings_by_grade() {
     assert_eq!(all[6].1, all[7].1);
     assert!(all[..7].windows(2).all(|w| w[1].1 > w[0].1));
 }
+
+/// The stage's reorder as the study times its lines (decided 2026-12-16)
+/// against the game's: the theme's `Standing.*` values, and when the
+/// points come in and the rows begin to slide.
+#[test]
+fn the_study_times_a_stage_s_reorder_as_the_game_does() {
+    use ddi_ui::screens::results_reorder::{Moment, ReorderTiming};
+    let m = theme_metrics();
+    let game = ReorderTiming {
+        delay: metric(&m, "Standing.Delay"),
+        award: metric(&m, "Standing.Award"),
+        count: metric(&m, "Standing.Count"),
+        pause: metric(&m, "Standing.Pause"),
+        slide: metric(&m, "Standing.Slide"),
+    };
+    let s = reveal::STANDING;
+    assert_eq!(
+        (s.delay, s.award, s.count, s.pause, s.slide),
+        (game.delay, game.award, game.count, game.pause, game.slide)
+    );
+    assert_eq!(s.rows(), game.slide_from());
+    assert_eq!(s.rows() + s.slide, game.end());
+    // The awards begin to come in at the points' time, and the rows to
+    // move at the rows' time, not before.
+    assert_eq!(Moment::at(s.points(), &game).awards, 0.0);
+    assert!(Moment::at(s.points() + 0.01, &game).awards > 0.0);
+    assert_eq!(Moment::at(s.rows(), &game).slide, 0.0);
+    assert!(Moment::at(s.rows() + 0.01, &game).slide > 0.0);
+}

@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "evaluation lamp full combo"
+    "gameplay lamp full combo"
   ],
   "moments": [
     {
@@ -12,12 +12,7 @@
     {
       "at": 30.0,
       "kind": "end_lamp",
-      "line": "evaluation lamp full combo",
-      "source": 2
-    },
-    {
-      "at": 30.0,
-      "kind": "cleared",
+      "line": "gameplay lamp full combo",
       "source": 2
     },
     {
@@ -155,10 +150,10 @@
         "sound": 1,
         "entry": 1,
         "at": 30.0,
-        "line": "evaluation lamp full combo",
+        "line": "gameplay lamp full combo",
         "take": 0,
-        "voiced_end": 36.5,
-        "sound_end": 37.1
+        "voiced_end": 37.5,
+        "sound_end": 38.1
       },
       {
         "do": "fade",
@@ -171,7 +166,7 @@
       {
         "do": "start",
         "sound": 3,
-        "entry": 3,
+        "entry": 2,
         "at": 33.70195346957863,
         "line": "evaluation c",
         "take": 0,
@@ -233,7 +228,7 @@
         "source": 2,
         "class": "outcome",
         "sense": "praise",
-        "line": "evaluation lamp full combo",
+        "line": "gameplay lamp full combo",
         "until": null,
         "subject": null,
         "steps": [
@@ -241,14 +236,14 @@
             "step": "said",
             "at": 30.0,
             "take": 0,
-            "voiced_end": 36.5,
-            "sound_end": 37.1,
+            "voiced_end": 37.5,
+            "sound_end": 38.1,
             "sound": 1
           },
           {
             "step": "cut",
             "at": 33.70195346957863,
-            "by": 3,
+            "by": 2,
             "fade": 0.06,
             "shape": "linear",
             "rule": "end_line",
@@ -257,8 +252,8 @@
         ],
         "fate": "said_then_cut",
         "words": [
-          "Said at 30.00 (take 1): its voice to 36.50, its sound to 37.10.",
-          "Cut at 33.70 by #3 grade: a results line came while the play's end line had more than O17's bound left to say (O17: cut); faded over 60 ms (linear); the next line starts at 33.702, over the fade's last 60 ms."
+          "Said at 30.00 (take 1): its voice to 37.50, its sound to 38.10.",
+          "Cut at 33.70 by #2 grade: a results line came while the play's end line had more than O17's bound left to say (O17: cut); faded over 60 ms (linear); the next line starts at 33.702, over the fade's last 60 ms."
         ],
         "state": {
           "at": 30.0,
@@ -281,69 +276,9 @@
       },
       {
         "id": 2,
-        "at": 30.0,
-        "kind": "cleared",
-        "moment": 2,
-        "source": 2,
-        "class": "outcome",
-        "sense": "praise",
-        "line": "gameplay cleared",
-        "until": null,
-        "subject": null,
-        "steps": [
-          {
-            "step": "waited",
-            "at": 30.0,
-            "behind": 1,
-            "until": null
-          },
-          {
-            "step": "dropped",
-            "at": 33.70195346957863,
-            "reason": {
-              "why": "end_line_cut",
-              "by": 3
-            }
-          }
-        ],
-        "fate": "dropped",
-        "words": [
-          "At 30.00, #1 end_lamp (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Dropped at 33.70: #3 grade cut the play's end line, and this end line waiting behind it went with it (O17: cut)."
-        ],
-        "state": {
-          "at": 30.0,
-          "speaking": {
-            "entry": 1,
-            "kind": "end_lamp",
-            "line": "evaluation lamp full combo",
-            "class": "outcome",
-            "sense": "praise",
-            "start": 30.0,
-            "voiced_end": 36.5,
-            "sound_end": 37.1
-          },
-          "waiting": [
-            
-          ],
-          "cooldowns": [
-            
-          ],
-          "retort": {
-            "used": 0,
-            "limit": 2,
-            "last": null
-          },
-          "fading": [
-            
-          ]
-        }
-      },
-      {
-        "id": 3,
         "at": 33.70195346957863,
         "kind": "grade",
-        "moment": 3,
+        "moment": 2,
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
@@ -376,20 +311,15 @@
           "speaking": {
             "entry": 1,
             "kind": "end_lamp",
-            "line": "evaluation lamp full combo",
+            "line": "gameplay lamp full combo",
             "class": "outcome",
             "sense": "praise",
             "start": 30.0,
-            "voiced_end": 36.5,
-            "sound_end": 37.1
+            "voiced_end": 37.5,
+            "sound_end": 38.1
           },
           "waiting": [
-            {
-              "entry": 2,
-              "kind": "cleared",
-              "class": "outcome",
-              "until": null
-            }
+            
           ],
           "cooldowns": [
             
@@ -483,20 +413,15 @@
         "speaking": {
           "entry": 1,
           "kind": "end_lamp",
-          "line": "evaluation lamp full combo",
+          "line": "gameplay lamp full combo",
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 36.5,
-          "sound_end": 37.1
+          "voiced_end": 37.5,
+          "sound_end": 38.1
         },
         "waiting": [
-          {
-            "entry": 2,
-            "kind": "cleared",
-            "class": "outcome",
-            "until": null
-          }
+          
         ],
         "cooldowns": [
           
@@ -513,7 +438,7 @@
       {
         "at": 33.70195346957863,
         "speaking": {
-          "entry": 3,
+          "entry": 2,
           "kind": "grade",
           "line": "evaluation c",
           "class": "outcome",
@@ -536,7 +461,7 @@
         "fading": [
           {
             "entry": 1,
-            "line": "evaluation lamp full combo",
+            "line": "gameplay lamp full combo",
             "from": 33.70195346957863,
             "until": 33.761953469578636
           }
@@ -545,7 +470,7 @@
       {
         "at": 34.53195346957863,
         "speaking": {
-          "entry": 3,
+          "entry": 2,
           "kind": "grade",
           "line": "evaluation c",
           "class": "outcome",

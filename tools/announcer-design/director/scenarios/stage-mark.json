@@ -1,0 +1,86 @@
+{
+  "id": "stage-mark",
+  "title": "A stage's end: a mark in place of cleared (every shock dodged)",
+  "place": "stage",
+  "from": 28.0,
+  "to": 40.0,
+  "about": "A battle stage's end as the maintainer decided on 2026-12-16: at the play's end the lamp's line as in a play of one's own (cleared at a plain Clear); on the results, in a queue, the grade's line as it lands (new in battles), the player's place in the stage as the stage's points come in (0.3 s after the grade has landed and the room has confirmed the stage, the later), and as the rows slide (1.35 s after it) the change in the standings, or on the final stage the place in the match. The new lines are assumed at 1.6 s (1.0 s voiced) where the pack lacks them; the grade's lines fall back to Clank's letters. The marks (decided 2026-12-16, a design of their own): battle feats shown beside the lamp. A plain Clear in a stage where every shock sent was dodged: at 30 the mark's line in place of cleared (assumed; a pack without it says cleared). On the results: the grade's line, fourth in the stage, then down in the match, from second to third.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "battle",
+      "at": 18.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "B",
+      "place": "stage",
+      "facts": {
+        "lamp": "clear",
+        "marks": [
+          "every_shock_dodged"
+        ]
+      },
+      "standing": {
+        "place": 4,
+        "before": 2,
+        "after": 3,
+        "confirmed": 0.4
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "battle mark every shock dodged",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "battle stage placed",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "battle standings down",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

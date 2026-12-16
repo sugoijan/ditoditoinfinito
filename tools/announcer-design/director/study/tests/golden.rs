@@ -138,9 +138,10 @@ fn the_draft_cases_come_out_as_the_draft_says() {
     assert_eq!(f[0], ("intro".into(), "said_then_cut".into()));
 }
 
-/// The maintainer's decisions of 2026-12-15 on the results' lines, as the
-/// golden traces show them under the defaults (plan `announcer-revamp`,
-/// sections 2.13 and 2.21).
+/// The maintainer's decisions of 2026-12-15 on the results' lines, with
+/// his follow-ups of 2026-12-16 (the lamp's line alone, Absolute Dito's
+/// end cleared), as the golden traces show them under the defaults (plan
+/// `announcer-revamp`, sections 2.13 and 2.21).
 #[test]
 fn the_results_decisions_come_out_as_decided() {
     let dir = dir();
@@ -165,24 +166,24 @@ fn the_results_decisions_come_out_as_decided() {
         trace(id).into_iter().map(|(k, f, _)| (k, f)).collect()
     };
     let p = |k: &str, f: &str| (k.to_string(), f.to_string());
-    // O21: the lamp's line at the play's end, cleared after it; as the
-    // grade lands, the grade's line, then the one line of today's; no
-    // lamp line on the results.
+    // O21: the lamp's line at the play's end, alone (2026-12-16); as the
+    // grade lands, the grade's line, then today's lines; no lamp line on
+    // the results.
     for (id, lamp) in [
-        ("lamp-break-flag-b", "evaluation lamp break flag"),
-        ("lamp-full-combo-a", "evaluation lamp full combo"),
-        ("lamp-great-flag-s", "evaluation lamp great flag"),
+        ("lamp-break-flag-b", "gameplay lamp break flag"),
+        ("lamp-full-combo-a", "gameplay lamp full combo"),
+        ("lamp-great-flag-s", "gameplay lamp great flag"),
         (
             "lamp-glorious-full-combo-sss",
-            "evaluation lamp glorious full combo",
+            "gameplay lamp glorious full combo",
         ),
-        ("lamp-glorious-flag-ss", "evaluation lamp glorious flag"),
+        ("lamp-glorious-flag-ss", "gameplay lamp glorious flag"),
         (
             "lamp-amazing-full-combo-sss",
-            "evaluation lamp amazing full combo",
+            "gameplay lamp amazing full combo",
         ),
         // A stray press made the lamp a Break Flag: the end reads it.
-        ("lamp-stray-press", "evaluation lamp break flag"),
+        ("lamp-stray-press", "gameplay lamp break flag"),
     ] {
         let t = trace(id);
         assert_eq!(
@@ -190,8 +191,7 @@ fn the_results_decisions_come_out_as_decided() {
             ("end_lamp", Some(lamp)),
             "{id}: {t:?}"
         );
-        assert_eq!(t[1].0, "cleared", "{id}: {t:?}");
-        assert_eq!(t[2].0, "grade", "{id}: {t:?}");
+        assert_eq!(t[1].0, "grade", "{id}: {t:?}");
         assert!(
             t.iter()
                 .all(|(k, _, _)| k != "lamp" && k != "full_combo" && k != "full_combo_waits"),
@@ -204,32 +204,28 @@ fn the_results_decisions_come_out_as_decided() {
         kinds("lamp-failed"),
         [p("failed", "said"), p("grade", "said")]
     );
-    // Absolute Dito: a silent end (assumed), its own line as it lands.
+    // Absolute Dito: cleared at the end (decided 2026-12-16), its own
+    // line as it lands.
     assert_eq!(
         kinds("lamp-absolute"),
         [
-            p("end_silent", "noted"),
+            p("cleared", "said"),
             p("grade", "said"),
             p("new_record", "waited_then_said"),
             p("cheer", "waited_then_said"),
         ]
     );
     // O17: 3 s left, the grade's line waits; more, it cuts the end.
-    assert_eq!(kinds("end-long-waits")[2], p("grade", "waited_then_said"));
+    assert_eq!(kinds("end-long-waits")[1], p("grade", "waited_then_said"));
     assert_eq!(
         kinds("end-long-cut"),
-        [
-            p("end_lamp", "said_then_cut"),
-            p("cleared", "dropped"),
-            p("grade", "said"),
-        ]
+        [p("end_lamp", "said_then_cut"), p("grade", "said")]
     );
     // O18: a skip while the end still talks: the grade's line alone.
     assert_eq!(
         kinds("lamp-skip"),
         [
             p("end_lamp", "said"),
-            p("cleared", "said_then_cut"),
             p("skip", "noted"),
             p("grade", "said"),
             p("new_record", "dropped"),
@@ -347,4 +343,176 @@ fn the_decisions_of_round_av9_come_out_as_decided() {
     ));
     assert!(f.contains(&p("retort", "said")), "{f:?}");
     assert!(f.contains(&p("milestone", "said_then_cut")), "{f:?}");
+}
+
+/// The maintainer's follow-ups of 2026-12-16 (round AV10), as the new
+/// scenarios show them under the defaults: the lamp's line alone and its
+/// fallbacks, the landing's order, a battle stage's end, a mark in place
+/// of cleared, a faded end; and Absolute Dito's earlier silent end, still
+/// selectable.
+#[test]
+fn the_decisions_of_2026_12_16_come_out_as_decided() {
+    let dir = dir();
+    let pack: serde_json::Value =
+        serde_json::from_str(&read(&dir.join("golden/pack.json"))).unwrap();
+    let run = |id: &str, set: Option<(&str, serde_json::Value)>| -> serde_json::Value {
+        let scenario: serde_json::Value =
+            serde_json::from_str(&read(&dir.join(format!("scenarios/{id}.json")))).unwrap();
+        let mut rules = serde_json::to_value(ddi_voice_director::Rules::default()).unwrap();
+        if let Some((name, value)) = set {
+            rules["choices"][name] = value;
+        }
+        let input = serde_json::json!({ "rules": rules, "pack": pack, "scenario": scenario });
+        serde_json::from_str(&ddi_director_study::run_json(&input.to_string())).unwrap()
+    };
+    // (kind, fate, line, when said), the milestones and the stage's
+    // opening left out.
+    type Said = (String, String, Option<String>, Option<f64>);
+    let trace = |v: &serde_json::Value| -> Vec<Said> {
+        v["run"]["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| {
+                !["milestone", "stage_begin", "attack_incoming"]
+                    .contains(&e["kind"].as_str().unwrap())
+            })
+            .map(|e| {
+                let at = e["steps"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|s| s["step"] == "said")
+                    .and_then(|s| s["at"].as_f64());
+                (
+                    e["kind"].as_str().unwrap().into(),
+                    e["fate"].as_str().unwrap().into(),
+                    e["line"].as_str().map(String::from),
+                    at.map(|t| (t * 100.0).round() / 100.0),
+                )
+            })
+            .collect()
+    };
+    let kinds = |v: &serde_json::Value| -> Vec<(String, String)> {
+        trace(v).into_iter().map(|(k, f, _, _)| (k, f)).collect()
+    };
+    let p = |k: &str, f: &str| (k.to_string(), f.to_string());
+    let line = |v: &serde_json::Value, kind: &str| -> Option<String> {
+        trace(v).into_iter().find(|t| t.0 == kind).and_then(|t| t.2)
+    };
+    // The lamp alone: a pack without the lamp's lines says StepMania's
+    // play line for the full combo, then nothing more at the end.
+    let v = run("lamp-alone-fallback", None);
+    assert_eq!(kinds(&v), [p("end_lamp", "said"), p("grade", "said")]);
+    assert_eq!(
+        line(&v, "end_lamp").as_deref(),
+        Some("gameplay full combo w3")
+    );
+    // The landing: the grade's, the record's, then near next.
+    let v = run("record-near-next", None);
+    assert_eq!(
+        kinds(&v)[2..],
+        [
+            p("cleared", "said"),
+            p("grade", "said"),
+            p("new_record", "waited_then_said"),
+            p("near_next", "waited_then_said"),
+        ]
+    );
+    // A faded end: the lamp's line at the end moment.
+    let v = run("end-faded", None);
+    assert_eq!(trace(&v)[0].3, Some(33.0));
+    assert_eq!(trace(&v)[0].0, "end_lamp");
+    // A battle stage's end: the grade's line, the place, then the change
+    // in the standings or the place in the match, each in its queue.
+    for (id, want) in [
+        (
+            "stage-middle-up",
+            &["stage_grade", "stage_second", "standings_up"][..],
+        ),
+        ("stage-unchanged", &["stage_grade", "stage_first"]),
+        ("stage-first-stage", &["stage_grade", "stage_third"]),
+        (
+            "stage-final",
+            &["stage_grade", "stage_first", "match_first"],
+        ),
+        (
+            "stage-shared-first",
+            &["stage_grade", "stage_first_shared", "match_first_shared"],
+        ),
+        (
+            "stage-no-lines",
+            &["stage_grade", "stage_placed", "match_placed"],
+        ),
+        (
+            "stage-confirmed-late",
+            &["stage_grade", "stage_second", "match_second"],
+        ),
+        (
+            "stage-reduced",
+            &["stage_grade", "stage_third", "match_third"],
+        ),
+        (
+            "stage-mark",
+            &["stage_grade", "stage_placed", "standings_down"],
+        ),
+        (
+            "stage-last-one-standing",
+            &["stage_grade", "stage_first", "standings_lead"],
+        ),
+    ] {
+        let t = trace(&run(id, None));
+        let results: Vec<&str> = t
+            .iter()
+            .filter(|e| {
+                e.0.starts_with("stage_")
+                    || e.0.starts_with("standings_")
+                    || e.0.starts_with("match_")
+            })
+            .map(|e| e.0.as_str())
+            .collect();
+        assert_eq!(results, want, "{id}: {t:?}");
+        assert!(
+            t.iter().all(|e| e.1 == "said" || e.1 == "waited_then_said"),
+            "{id}: {t:?}"
+        );
+    }
+    // The points 0.3 s and the rows 1.35 s after the grade landed and the
+    // room confirmed, the later: confirmed 6 s in, at 37.3 and 38.35.
+    let t = trace(&run("stage-confirmed-late", None));
+    assert_eq!((t[2].3, t[3].3), (Some(37.3), Some(38.35)));
+    // A pack without the new lines: today's not won, in the stage and the
+    // match.
+    let v = run("stage-no-lines", None);
+    assert_eq!(
+        line(&v, "stage_placed").as_deref(),
+        Some("battle stage not won")
+    );
+    assert_eq!(
+        line(&v, "match_placed").as_deref(),
+        Some("battle match not won")
+    );
+    // A press: the grade's line alone (O18).
+    assert_eq!(
+        kinds(&run("stage-skip", None)),
+        [
+            p("cleared", "said"),
+            p("skip", "noted"),
+            p("stage_grade", "said"),
+            p("stage_first", "dropped"),
+            p("standings_lead", "dropped"),
+        ]
+    );
+    // A mark in place of cleared.
+    let v = run("stage-mark", None);
+    assert_eq!(trace(&v)[0].0, "end_mark");
+    assert!(kinds(&v).iter().all(|(k, _)| k != "cleared"));
+    // Absolute Dito's earlier silent end, still a switch.
+    assert_eq!(
+        kinds(&run(
+            "lamp-absolute",
+            Some(("absolute_end", "silent".into()))
+        ))[0],
+        p("end_silent", "noted")
+    );
 }
