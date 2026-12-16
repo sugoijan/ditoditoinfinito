@@ -1,14 +1,20 @@
 fn main() {
     let result = (|| {
-        let executable = std::env::current_exe()?;
-        let runtime = ddi_danoni_importer::runtime_path(&executable)?;
         match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
-            [] => ddi_danoni_importer::serve(std::io::stdin(), std::io::stdout(), runtime),
+            // As the game's plugin host starts a plugin: from its folder,
+            // the runtime beside the program's `bin/`.
+            [] => ddi_source_sdk::main(ddi_danoni_importer::plugin::Plugin::new(
+                ddi_danoni_importer::plugin::runtime_here()?,
+            )),
             [arg] if arg == "--stdio" => {
+                let runtime = ddi_danoni_importer::runtime_path(&std::env::current_exe()?)?;
                 ddi_danoni_importer::serve(std::io::stdin(), std::io::stdout(), runtime)
             }
-            [arg] if arg == "--check-bundle" => ddi_danoni_importer::check_runtime(&runtime)
-                .map_err(|e| std::io::Error::other(format!("{}: {}", e.code, e.message))),
+            [arg] if arg == "--check-bundle" => {
+                let runtime = ddi_danoni_importer::runtime_path(&std::env::current_exe()?)?;
+                ddi_danoni_importer::check_runtime(&runtime)
+                    .map_err(|e| std::io::Error::other(format!("{}: {}", e.code, e.message)))
+            }
             _ => Err(std::io::Error::other(
                 "Usage: ddi-danoni-importer [--stdio|--check-bundle]",
             )),

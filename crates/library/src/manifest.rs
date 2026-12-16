@@ -214,6 +214,29 @@ pub fn with_chart_variants(entry: &ManifestEntry, song: &Song) -> ManifestEntry 
     entry
 }
 
+/// The entry a store kept outside the library's folders admitted (the
+/// DanOni importer's, its `.ssc` text `ssc`), as the game lists it: the
+/// admitted charts each still the chart they were, none of them a derived
+/// version, and the chart variants added after them
+/// ([`with_chart_variants`]). Why not, in English for the log.
+pub fn admitted_entry(entry: &ManifestEntry, ssc: &str) -> Result<ManifestEntry, String> {
+    let parsed = crate::scan::parse_simfile(ssc, "ssc")
+        .map_err(|e| format!("Cannot parse managed chart: {e}"))?;
+    if entry.charts.iter().any(|chart| {
+        parsed
+            .charts
+            .get(chart.index)
+            .is_none_or(|c| c.derivation.is_some())
+    }) {
+        return Err("Managed SSC is missing an admitted source chart".into());
+    }
+    let listed = with_chart_variants(entry, &parsed);
+    if !listed.charts.starts_with(&entry.charts) {
+        return Err("Chart variants changed admitted source metadata".into());
+    }
+    Ok(listed)
+}
+
 pub(crate) fn chart_variants_version(song: &Song) -> u32 {
     let relevant = song.source.format == SourceFormat::Danoni
         || song
@@ -381,7 +404,9 @@ impl ChartEstimate {
         }
         let e: Estimate = serde_json::from_str(json).ok()?;
         let hundredth = |x: f64| ((x * 100.0).round() / 100.0) as f32;
-        let studied = e.within_matched_profile_domain.unwrap_or(e.within_studied_domain);
+        let studied = e
+            .within_matched_profile_domain
+            .unwrap_or(e.within_studied_domain);
         let masks = e.matched_spokes.or(studied.then_some(SpokeMasks {
             numeric: u8::MAX,
             inactive: 0,
@@ -735,8 +760,14 @@ mod tests {
         profile[1] = Inactive;
         profile[2] = Unavailable;
         let json = serde_json::to_string(&profile).unwrap();
-        assert_eq!(json, r#"[0.0,"inactive","unavailable",3.0,4.0,5.0,6.0,7.0]"#);
-        assert_eq!(serde_json::from_str::<[ProfileSpoke; 8]>(&json).unwrap(), profile);
+        assert_eq!(
+            json,
+            r#"[0.0,"inactive","unavailable",3.0,4.0,5.0,6.0,7.0]"#
+        );
+        assert_eq!(
+            serde_json::from_str::<[ProfileSpoke; 8]>(&json).unwrap(),
+            profile
+        );
     }
 
     #[test]

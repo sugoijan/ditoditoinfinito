@@ -2921,6 +2921,7 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         Some(Step::Reading),
         Some(Step::Converting),
         Some(Step::Checking),
+        Some(Step::Saving),
     ] {
         views.push(FindView {
             busy: Some(Busy::Fetching {

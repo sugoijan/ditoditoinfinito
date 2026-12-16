@@ -33,6 +33,9 @@ impl Pipe {
         let start = |e: std::io::Error| Problem::Start(SystemError::from(e));
         let child = crate::os::spawn(
             Command::new(executable)
+                // The importer's own protocol (with no arguments it is a
+                // song source plugin: round DN3).
+                .arg("--stdio")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped()),

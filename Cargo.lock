@@ -1183,6 +1183,9 @@ version = "0.1.0"
 dependencies = [
  "ddi-danoni-export",
  "ddi-importer-protocol",
+ "ddi-library",
+ "ddi-source-host",
+ "ddi-source-sdk",
  "serde_json",
  "url",
 ]

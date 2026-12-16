@@ -289,7 +289,7 @@ def compiler_identity(target):
 def fingerprint(target):
     digest = hashlib.sha256(compiler_identity(target))
     paths = ['Cargo.toml', 'Cargo.lock', 'crates/chart', 'crates/engine', 'crates/library', 'crates/platform', 'crates/importer-protocol',
-             'tools/danoni-importer', 'tools/danoni-dump/rust', 'tools/danoni-dump/ruffle', 'LICENSES', 'REUSE.toml', 'credits/THIRD_PARTY.toml', 'credits/CREDITS.md']
+             'crates/source-protocol', 'tools/source-sdk', 'tools/danoni-importer', 'tools/danoni-dump/rust', 'tools/danoni-dump/ruffle', 'LICENSES', 'REUSE.toml', 'credits/THIRD_PARTY.toml', 'credits/CREDITS.md']
     for relative in paths:
         path = ROOT / relative
         files = [path] if path.is_file() else sorted(path.rglob('*'))
@@ -457,8 +457,81 @@ def prepare(target, stage):
         os.utime(destination)
         prune_staged(destination.parent, manifest['id'])
         prune(cache, manifest['id'], worker_key)
-        print(manifest['id'])
-        print(digest)
+        return destination, manifest['id'], digest
+
+
+# The importer as a song source plugin (round DN3): the folder the player
+# puts in the game's plugins folder. Its id is the one the game gives the
+# store the importer kept before (`data/danoni`, its cache `cache/danoni`).
+PLUGIN_ID = 'danoni'
+PLUGIN_EXECUTABLE = 'ddi-danoni-importer'
+
+
+def plugin_platform(target):
+    """The game's name for a target's folder under the plugin's `bin/`
+    (`ddi_source_host::installed::platform`: Rust's ARCH-OS)."""
+    arch = target.split('-')[0]
+    if target.endswith('-apple-darwin'):
+        return f'{arch}-macos'
+    if target.endswith('-unknown-linux-gnu'):
+        return f'{arch}-linux'
+    raise ValueError(f'No plugin for target {target}')
+
+
+def plugin_version():
+    import tomllib
+    return tomllib.loads((ROOT / 'tools/danoni-importer/Cargo.toml').read_text())['package']['version']
+
+
+def plugin_manifest(version):
+    """plugin.toml: what the program says of itself in its Hello, and the
+    store it keeps (`reach = "keep"`)."""
+    if not re.fullmatch(r'[0-9A-Za-z.+-]{1,64}', version):
+        raise ValueError('Invalid plugin version')
+    return (f'id = "{PLUGIN_ID}"\n'
+            'name = { en = "Dancing☆Onigiri works", ja = "Dancing☆Onigiri の作品" }\n'
+            'publisher = "Dito Dito Infinito"\n'
+            f'version = "{version}"\n'
+            'protocol = [1]\n'
+            f'executable = "{PLUGIN_EXECUTABLE}"\n'
+            'capabilities = ["input", "fetch", "managed"]\n'
+            'inputs = ["url"]\n'
+            'reach = "keep"\n')
+
+
+def plugin_folder(bundle, output, target, version):
+    """`<output>/danoni/` from a prepared bundle: plugin.toml, the program
+    in bin/<platform>/, the runtime (its notices in runtime/notices/), and
+    the bundle's manifest as bundle.json. Never over an existing folder."""
+    manifest, _ = verify(bundle)
+    if manifest['target'] != target:
+        raise ValueError('The bundle was prepared for another target')
+    output.mkdir(parents=True, exist_ok=True)
+    destination = output / PLUGIN_ID
+    if destination.exists() or destination.is_symlink():
+        raise ValueError(f'{destination} exists: remove it first')
+    work = Path(tempfile.mkdtemp(prefix='.plugin-', dir=output))
+    try:
+        folder = work / PLUGIN_ID
+        binaries = folder / 'bin' / plugin_platform(target)
+        binaries.mkdir(parents=True)
+        shutil.copy2(bundle / manifest['executable'], binaries / PLUGIN_EXECUTABLE)
+        shutil.copytree(bundle / 'runtime', folder / 'runtime', symlinks=True)
+        shutil.copy2(bundle / 'manifest.json', folder / 'bundle.json')
+        (folder / 'plugin.toml').write_text(plugin_manifest(version), encoding='utf-8')
+        inventory(folder)
+        folder.rename(destination)
+    finally:
+        shutil.rmtree(work)
+    return destination
+
+
+def plugin(target, output):
+    """Prepares the bundle as `prepare` does (staged under the output's
+    `.stage/`), then lays out the plugin's folder beside it."""
+    output = output.resolve()
+    bundle, _, _ = prepare(target, output / '.stage')
+    return plugin_folder(bundle, output, target, plugin_version())
 
 
 def package(app, output):
@@ -479,9 +552,16 @@ def main():
     p.add_argument('--app', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
     sub.add_parser('prune', help='keep the build cache small now, as every prepare does')
+    p = sub.add_parser('plugin', help="the folder danoni/ to put in the game's plugins folder")
+    p.add_argument('--target', required=True)
+    p.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     if args.command == 'prepare':
-        prepare(args.target, args.stage)
+        _, name, digest = prepare(args.target, args.stage)
+        print(name)
+        print(digest)
+    elif args.command == 'plugin':
+        print(plugin(args.target, args.output))
     elif args.command == 'prune':
         cache = cache_dir()
         with (cache / 'build.lock').open('w') as lock:

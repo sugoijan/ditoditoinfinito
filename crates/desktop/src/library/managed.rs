@@ -41,20 +41,7 @@ pub fn songs(snapshot: PlaybackSnapshot) -> Result<Vec<LibSong>, String> {
                 .ok_or_else(|| "Invalid managed chart path".to_string())?;
             let text = std::fs::read_to_string(chart)
                 .map_err(|e| format!("Cannot read managed chart: {e}"))?;
-            let parsed = ddi_library::scan::parse_simfile(&text, "ssc")
-                .map_err(|e| format!("Cannot parse managed chart: {e}"))?;
-            if song.entry.charts.iter().any(|chart| {
-                parsed
-                    .charts
-                    .get(chart.index)
-                    .is_none_or(|c| c.derivation.is_some())
-            }) {
-                return Err("Managed SSC is missing an admitted source chart".into());
-            }
-            let entry = ddi_library::manifest::with_chart_variants(&song.entry, &parsed);
-            if !entry.charts.starts_with(&song.entry.charts) {
-                return Err("Chart variants changed admitted source metadata".into());
-            }
+            let entry = ddi_library::manifest::admitted_entry(&song.entry, &text)?;
             Ok(LibSong {
                 root: song.directory,
                 zip: false,

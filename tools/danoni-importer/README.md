@@ -15,8 +15,9 @@ fonts, notices and independently confined worker. The outer application bundle
 also binds the helper's actual lock graph and notices; the shared root lock
 alone does not attest the helper executable or approve redistribution.
 
-Run with `--stdio` (or no arguments) using anonymous stdin/stdout pipes.
-**Stdout contains only framed protocol events.** Human-readable startup errors
+Run with `--stdio` using anonymous stdin/stdout pipes (the game's built-in
+client of this protocol does). With no arguments it is a song source plugin
+instead (`src/plugin.rs`, below). **Stdout contains only framed protocol events.** Human-readable startup errors
 and panic diagnostics go to stderr. `--check-bundle` validates the relative SDK
 runtime and exits without network requests, user storage or imported works;
 outer manifest/inventory verification belongs to the application/packager.
@@ -42,6 +43,29 @@ See the distribution guide (plan `danoni-importer`) for platform
 prerequisites, video compliance payload, exact notices and build-only cache
 inputs. `DDI_IMPORTER_TEST_ONLY=1` skips preparation only for debug IPC checks;
 those unbound binaries cannot pass packaging.
+
+## As a song source plugin
+
+With no arguments the helper speaks the game's song source plugin protocol
+(`ddi-source-protocol`, through `ddi-source-sdk`) as the plugin `danoni`:
+`input.url` (a work's address opens as a scope the game fetches), `fetch`
+(the same import as `--stdio`'s: the same request, runtime, worker sandbox,
+network limits and checks) and `managed` (the store's catalog as snapshots,
+folders relative to the store the game gives it). The game gives the plugin
+`danoni` the store the built-in client keeps (its data folder's `danoni/`,
+`library/` inside it; its cache folder's `danoni/`), and never runs both on
+it. The plugin finds its runtime in `runtime/` of the folder the game starts
+it in (its plugin folder: the game runs a copy of the program from its cache).
+
+```
+python3 tools/danoni-importer/build.py plugin --target aarch64-apple-darwin --output /tmp/ddi-plugin
+```
+
+prepares the bundle as `prepare` does (staged under the output's `.stage/`)
+and lays out `danoni/` beside it: `plugin.toml`, the program in
+`bin/<arch>-<os>/`, the runtime with its notices in `runtime/`, and the
+bundle's manifest as `bundle.json`. Put `danoni/` in the game's plugins
+folder and switch it on at Settings' Plugins page.
 
 ## Protocol and ownership
 
@@ -91,7 +115,10 @@ unconfined fallback is introduced.
 
 Use `cargo clippy --locked -p ddi-danoni-importer
 --all-targets -- -D warnings` and `cargo test --locked -p ddi-danoni-importer`, plus root `cargo test -p ddi-importer-protocol`.
-Tests include real executable anonymous pipes, handshake/EOF/truncation, explicit
+`tests/plugin.rs` runs the program as the game's plugin host runs a plugin,
+over a store made in a temporary folder by the SDK's own fixtures, and holds
+the songs it lists to the built-in client's (ids, packs, chart digests);
+`tests/test_plugin.py` the plugin's folder. Tests include real executable anonymous pipes, handshake/EOF/truncation, explicit
 origin allow/deny/cancel, snapshot framing and unchanged original metadata. They
 use no live URLs or installed third-party songs. Agent runs use a scratch
 `DDI_HOME`, the repository watchdog and two compiler jobs.

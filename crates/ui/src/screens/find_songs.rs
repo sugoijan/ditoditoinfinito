@@ -123,6 +123,9 @@ pub enum Step {
     Reading,
     Converting,
     Checking,
+    /// Adding what was fetched to the player's library (a source that
+    /// keeps its songs in a store of its own).
+    Saving,
 }
 
 /// What runs now.
@@ -137,7 +140,9 @@ pub enum Busy {
         total: Option<u64>,
     },
     /// A fetched result written into the library.
-    Importing { title: String },
+    Importing {
+        title: String,
+    },
 }
 
 /// Why something failed, worded by the page (a source's own words go in
@@ -316,10 +321,16 @@ pub enum FindPress {
     AddToRoom(String),
     /// A song played before (a row of the chosen source's section, its
     /// item and which of its songs) fetched again and played.
-    Played { item: String, song: u32 },
+    Played {
+        item: String,
+        song: u32,
+    },
     /// A song played before added to the online room the page was opened
     /// from (fetched again first where the library does not have it).
-    PlayedToRoom { item: String, song: u32 },
+    PlayedToRoom {
+        item: String,
+        song: u32,
+    },
     Cancel,
 }
 
@@ -389,6 +400,7 @@ fn step_text(step: Option<Step>) -> UiText {
         Some(Step::Reading) => m::step_reading(),
         Some(Step::Converting) => m::step_converting(),
         Some(Step::Checking) => m::step_checking(),
+        Some(Step::Saving) => m::step_saving(),
     }
 }
 
@@ -451,9 +463,7 @@ pub fn doc(view: &FindView) -> PageDoc {
         value: view.query.clone(),
         hint: m::search_hint().into(),
     });
-    blocks.push(Block::Actions(vec![
-        Action::new("search", m::search()),
-    ]));
+    blocks.push(Block::Actions(vec![Action::new("search", m::search())]));
     // What runs, and Cancel.
     if let Some(busy) = &view.busy {
         let line: UiText = match busy {
@@ -554,8 +564,9 @@ pub fn doc(view: &FindView) -> PageDoc {
                 None
             };
             // Import only where it may be kept.
-            let import = (r.reach == Reach::Keep)
-                .then(|| Action::new(format!("import:{}", r.id), m::import()).off(busy || r.in_library));
+            let import = (r.reach == Reach::Keep).then(|| {
+                Action::new(format!("import:{}", r.id), m::import()).off(busy || r.in_library)
+            });
             blocks.push(Block::Entry {
                 text: UiText::data(&r.title).into(),
                 detail: (!tags.is_empty()).then(|| tags.join(" · ")),
@@ -622,8 +633,11 @@ fn played_blocks(section: &PlayedSection, busy: bool, room: bool, blocks: &mut V
             ready.then(|| Action::new(format!("played:{}:{}", r.song, r.item), m::play()).off(busy))
         } else {
             (ready && r.room == RoomOffer::Add && r.reach >= Reach::Rooms).then(|| {
-                Action::new(format!("played-add:{}:{}", r.song, r.item), m::add_to_room())
-                    .off(busy)
+                Action::new(
+                    format!("played-add:{}:{}", r.song, r.item),
+                    m::add_to_room(),
+                )
+                .off(busy)
             })
         };
         Block::Entry {
@@ -900,7 +914,10 @@ mod tests {
         let e = entries(&doc(&v));
         assert_eq!(
             e[0],
-            (vec!["play:keep".into(), "import:keep".into()], String::new())
+            (
+                vec!["play:keep".into(), "import:keep".into()],
+                String::new()
+            )
         );
         assert_eq!(
             e[1],
@@ -911,7 +928,10 @@ mod tests {
         );
         assert_eq!(
             e[2],
-            (vec!["play:play".into()], m::result_play_only().as_str().into())
+            (
+                vec!["play:play".into()],
+                m::result_play_only().as_str().into()
+            )
         );
         // From a room: Add to room from `rooms` up, the same words.
         v.room = true;
@@ -957,7 +977,16 @@ mod tests {
                 source: SourceName::ThisComputer,
                 chosen: true,
                 rows: (0..PLAYED_SHOWN + 2)
-                    .map(|n| row(n, if n == 1 { PlayedState::Gone } else { PlayedState::Ready }))
+                    .map(|n| {
+                        row(
+                            n,
+                            if n == 1 {
+                                PlayedState::Gone
+                            } else {
+                                PlayedState::Ready
+                            },
+                        )
+                    })
                     .collect(),
                 unlisted: 4,
             },
@@ -1004,9 +1033,21 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(details.iter().any(|t| t.contains(m::played_gone().as_str())));
-        assert!(details.iter().any(|t| t.contains(m::played_source_off().as_str())));
-        assert!(d.blocks.iter().any(|b| matches!(b, Block::Muted(t) if t == m::played_unlisted(4.0).as_str())));
+        assert!(
+            details
+                .iter()
+                .any(|t| t.contains(m::played_gone().as_str()))
+        );
+        assert!(
+            details
+                .iter()
+                .any(|t| t.contains(m::played_source_off().as_str()))
+        );
+        assert!(
+            d.blocks
+                .iter()
+                .any(|b| matches!(b, Block::Muted(t) if t == m::played_unlisted(4.0).as_str()))
+        );
         // From a room: Add to room in Play's place, as a result's: only
         // where it may go to rooms and the room does not list it; the line
         // says which; a source not on still has none.
@@ -1033,7 +1074,10 @@ mod tests {
         let d = doc(&v);
         let ids = ids_of(&d);
         assert!(!ids.iter().any(|i| i.starts_with("played:")), "{ids:?}");
-        let adds: Vec<&String> = ids.iter().filter(|i| i.starts_with("played-add:")).collect();
+        let adds: Vec<&String> = ids
+            .iter()
+            .filter(|i| i.starts_with("played-add:"))
+            .collect();
         assert_eq!(adds, ["played-add:1:song:0"], "{ids:?}");
         assert_eq!(
             press_of("played-add:1:song:0"),
@@ -1050,9 +1094,18 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(details[1].contains(m::result_in_room().as_str()), "{details:?}");
-        assert!(details[2].contains(m::result_play_only().as_str()), "{details:?}");
-        assert!(details[3].contains(m::played_gone().as_str()), "{details:?}");
+        assert!(
+            details[1].contains(m::result_in_room().as_str()),
+            "{details:?}"
+        );
+        assert!(
+            details[2].contains(m::result_play_only().as_str()),
+            "{details:?}"
+        );
+        assert!(
+            details[3].contains(m::played_gone().as_str()),
+            "{details:?}"
+        );
     }
 
     #[test]

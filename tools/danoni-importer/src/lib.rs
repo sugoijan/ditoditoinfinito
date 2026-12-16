@@ -1,6 +1,12 @@
 //! Native importer service. The application talks to an owned child over bounded
 //! anonymous pipes; only the SDK owns durable evidence/catalog files.
+//!
+//! Two protocols over the same import: the game's song source plugin
+//! protocol ([`plugin`], started with no arguments, as the game's plugin
+//! host starts a plugin), and the importer's own ([`serve`], `--stdio`),
+//! which the game's built-in client speaks until round DN4 removes it.
 mod job;
+pub mod plugin;
 use ddi_danoni_export::{network::NetworkCancel, runtime::Installation};
 use ddi_importer_protocol::{
     Capabilities, Counts, Event, Failure, Outcome, Paths, Request, VERSION,

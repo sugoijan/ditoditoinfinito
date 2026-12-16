@@ -473,9 +473,12 @@ impl Finder {
             );
         }
         let room = room.borrow();
-        let listed = keys
-            .into_iter()
-            .any(|k| room.state().songs.by_key(&ddi_room::SongKey::new(k)).is_some());
+        let listed = keys.into_iter().any(|k| {
+            room.state()
+                .songs
+                .by_key(&ddi_room::SongKey::new(k))
+                .is_some()
+        });
         if listed {
             RoomOffer::InRoom
         } else {
@@ -551,22 +554,29 @@ impl Finder {
             .iter()
             .filter(|e| {
                 let styles = originals(e);
-                room.borrow().styles_refusal(styles.iter().map(String::as_str)).is_none()
+                room.borrow()
+                    .styles_refusal(styles.iter().map(String::as_str))
+                    .is_none()
                     && !styles.is_empty()
             })
             .cloned()
             .collect();
         if playable.is_empty() {
             let styles: Vec<String> = entries.iter().flat_map(originals).collect();
-            let why = room.borrow().styles_refusal(styles.iter().map(String::as_str)).unwrap_or(
-                Refusal::Chart(Unsupported::NoDigest),
-            );
+            let why = room
+                .borrow()
+                .styles_refusal(styles.iter().map(String::as_str))
+                .unwrap_or(Refusal::Chart(Unsupported::NoDigest));
             NoticeDialog::show_refusal(self.env.clone(), room, &why, cx);
             return;
         }
         let fresh: Vec<SongEntry> = {
             let r = room.borrow();
-            playable.iter().filter(|e| r.listed(e).is_none()).cloned().collect()
+            playable
+                .iter()
+                .filter(|e| r.listed(e).is_none())
+                .cloned()
+                .collect()
         };
         let added = if playable.len() == 1 {
             room.borrow_mut().add_song(&playable[0]).map(|_| 1)
@@ -731,7 +741,8 @@ impl Finder {
             let key = ItemKey::of(&source, &item.id, item.revision.as_deref());
             let songs = super::fetched::store().and_then(|st| {
                 let mut st = st.lock().ok()?;
-                st.contains(key).then(|| st.songs(key).map(<[FetchedSong]>::to_vec))?
+                st.contains(key)
+                    .then(|| st.songs(key).map(<[FetchedSong]>::to_vec))?
             });
             if let Some(songs) = songs.filter(|s| !s.is_empty()) {
                 self.add = Some(songs);
@@ -805,7 +816,10 @@ impl Finder {
         let Some(row) = self.played_row(&source, item, song) else {
             return;
         };
-        if self.gone.contains(&(source.clone(), row.origin.item.clone())) {
+        if self
+            .gone
+            .contains(&(source.clone(), row.origin.item.clone()))
+        {
             return;
         }
         self.clear_said();
@@ -826,7 +840,10 @@ impl Finder {
         let Some(row) = self.played_row(&source, item, song) else {
             return;
         };
-        if self.gone.contains(&(source.clone(), row.origin.item.clone())) {
+        if self
+            .gone
+            .contains(&(source.clone(), row.origin.item.clone()))
+        {
             return;
         }
         self.clear_said();
@@ -947,11 +964,15 @@ impl Finder {
         };
         match found {
             Some(this_computer::InPlace::Add(path)) => {
-                self.note = Some(Note::AddedFolder { folder: name(&path) });
+                self.note = Some(Note::AddedFolder {
+                    folder: name(&path),
+                });
                 self.songs.add_folders(vec![path]);
             }
             Some(this_computer::InPlace::Covered(path)) => {
-                self.note = Some(Note::InFolders { folder: name(&path) });
+                self.note = Some(Note::InFolders {
+                    folder: name(&path),
+                });
             }
             Some(this_computer::InPlace::Searched(_)) => {
                 self.problem = Some(Problem::InSearchedFolder);
@@ -1050,7 +1071,9 @@ impl Finder {
                 HostFailure::Crashed => Problem::Crashed,
                 HostFailure::Misbehaved(_) => Problem::Misbehaved,
                 HostFailure::Incompatible { plugin_newer: true } => Problem::NeedsNewerGame,
-                HostFailure::Incompatible { plugin_newer: false } => Problem::TooOld,
+                HostFailure::Incompatible {
+                    plugin_newer: false,
+                } => Problem::TooOld,
                 HostFailure::TooLarge => Problem::TooLarge,
                 HostFailure::Unreadable(_) => Problem::Unreadable,
                 HostFailure::Stopped => Problem::Stopped,
@@ -1219,6 +1242,7 @@ impl Finder {
                         HostStep::Reading => Step::Reading,
                         HostStep::Converting => Step::Converting,
                         HostStep::Checking => Step::Checking,
+                        HostStep::Saving => Step::Saving,
                     });
                     f.done = done;
                     f.total = total;
@@ -1251,11 +1275,15 @@ impl Finder {
                 }
                 self.changed();
             }
-            Event::Stopped { plugin, why, off, .. } => {
+            Event::Stopped {
+                plugin, why, off, ..
+            } => {
                 if off {
                     let p = match why {
                         Stop::Incompatible { plugin_newer: true } => Problem::NeedsNewerGame,
-                        Stop::Incompatible { plugin_newer: false } => Problem::TooOld,
+                        Stop::Incompatible {
+                            plugin_newer: false,
+                        } => Problem::TooOld,
                         Stop::InvalidHello(_) => Problem::Misbehaved,
                         Stop::ProgramChanged => Problem::ProgramChanged,
                         _ => Problem::OffForTheRun,
@@ -1351,7 +1379,13 @@ impl Finder {
         }
         let chart = ddi_room::ChartKey::new(digest.to_string());
         let room = room.borrow();
-        if room.state().songs.entries.iter().any(|e| e.chart(&chart).is_some()) {
+        if room
+            .state()
+            .songs
+            .entries
+            .iter()
+            .any(|e| e.chart(&chart).is_some())
+        {
             RoomOffer::InRoom
         } else {
             RoomOffer::Add
@@ -1539,8 +1573,7 @@ impl FindModel for Finder {
     fn press(&mut self, press: FindPress, cx: &mut Cx) {
         match press {
             FindPress::Source(id) => {
-                if self.chosen.as_ref() != Some(&id)
-                    && self.offered().iter().any(|(i, _)| *i == id)
+                if self.chosen.as_ref() != Some(&id) && self.offered().iter().any(|(i, _)| *i == id)
                 {
                     self.chosen = Some(id);
                     self.note = None;
@@ -1615,13 +1648,8 @@ impl FindModel for Finder {
         }
         if let Some((source, songs)) = self.show.take() {
             let ids: Vec<String> = songs.iter().map(|s| s.id.clone()).collect();
-            let screen = crate::songs::found_screen(
-                &self.env,
-                &self.songs,
-                self.sound.clone(),
-                source,
-                ids,
-            );
+            let screen =
+                crate::songs::found_screen(&self.env, &self.songs, self.sound.clone(), source, ids);
             cx.push(screen);
         }
     }
@@ -1636,7 +1664,10 @@ impl FindModel for Finder {
 fn tags(r: &ItemMeta) -> Vec<String> {
     use ddi_l10n::UiText;
     let mut out: Vec<String> = Vec::new();
-    for t in [r.artist.as_deref(), r.pack.as_deref()].into_iter().flatten() {
+    for t in [r.artist.as_deref(), r.pack.as_deref()]
+        .into_iter()
+        .flatten()
+    {
         if !t.is_empty() {
             out.push(UiText::data(t).into());
         }
@@ -1678,6 +1709,11 @@ pub fn screen(
     sound: Option<SharedPlayer>,
     room: Option<SharedRoom>,
 ) -> ddi_ui::screens::find_songs::FindScreen {
-    let model = Rc::new(RefCell::new(Finder::new(env.clone(), songs.clone(), sound, room)));
+    let model = Rc::new(RefCell::new(Finder::new(
+        env.clone(),
+        songs.clone(),
+        sound,
+        room,
+    )));
     ddi_ui::screens::find_songs::screen(env.clone(), model)
 }

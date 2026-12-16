@@ -29,7 +29,7 @@ fn ipc(error: io::Error) -> Failure {
     failure("ipc-closed", error)
 }
 
-fn directory(path: &Path) -> Result<(), Failure> {
+pub(crate) fn directory(path: &Path) -> Result<(), Failure> {
     if !path.is_absolute()
         || path
             .components()
@@ -280,10 +280,10 @@ fn wait_origin(
     result
 }
 
-type ProgressView = (Stage, Option<(u64, u64)>);
+pub(crate) type ProgressView = (Stage, Option<(u64, u64)>);
 
 /// The import's step, a value the app words, and its counts when known.
-fn progress_view(progress: &import_job::Progress) -> ProgressView {
+pub(crate) fn progress_view(progress: &import_job::Progress) -> ProgressView {
     use ddi_danoni_export::{preparation, prepared_import};
     let counted = |stage: Stage, done: usize, total: usize| {
         (
