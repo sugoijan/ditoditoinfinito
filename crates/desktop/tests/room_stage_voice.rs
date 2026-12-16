@@ -212,11 +212,12 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
 /// What `battle-voice-v3` promises of the player's attack moments,
 /// whichever take of each line was said: each attack the player launched
 /// told once and each against them at most once (one right behind
-/// another is not told again), by its line or in the status line; a
-/// launch told in the frame an attack against the player was said (a
-/// line that matters more) shown; a launch where no battle line was said
-/// for [`QUIET`] seconds said; and the stage ([`SEED`]) has such a quiet
-/// launch.
+/// another is not told again), by its line or in the status line; no
+/// line said over another's voice (since round S2a a launch told in the
+/// frame an attack against the player was said waits for that line, the
+/// urgent one, and is said after it within its second, else shown); a
+/// launch where no battle line was said for [`QUIET`] seconds said; and
+/// the stage ([`SEED`]) has such a quiet launch.
 fn quiet_launches_are_said(key: &str, heard: &Heard) {
     let launches: Vec<&Told> = heard
         .attacks
@@ -236,15 +237,16 @@ fn quiet_launches_are_said(key: &str, heard: &Heard) {
         heard.against,
         heard.attacks
     );
+    for pair in heard.ends.windows(2) {
+        assert!(
+            pair[1].0 >= pair[0].1 - 1e-6,
+            "{key}: a line said over another's voice: {:?} {:?}",
+            heard.ends,
+            heard.attacks
+        );
+    }
     let mut quiet = 0;
     for launch in &launches {
-        if incoming().any(|t| t.said && t.at == launch.at) {
-            assert!(
-                !launch.said,
-                "{key}: said over an attack against the player: {:?}",
-                heard.attacks
-            );
-        }
         let speaking = heard
             .attacks
             .iter()

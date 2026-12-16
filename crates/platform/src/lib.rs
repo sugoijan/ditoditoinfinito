@@ -70,6 +70,14 @@ pub trait AudioBackend {
     /// click; nothing for a sound that ended. A play's music when the
     /// player changes its volume: nothing about when it is heard changes.
     fn set_volume(&mut self, id: SoundId, volume: f32, seconds: f64);
+    /// Fades playing (or scheduled) sound `id` out over `seconds` from
+    /// now, then stops it: the announcer's cut (plan `announcer-revamp`,
+    /// section 2.3), never a click. Nothing for a sound that ended. The
+    /// default only fades it (its sound runs on silent to its end); the
+    /// shells free it at the fade's end.
+    fn stop(&mut self, id: SoundId, seconds: f64) {
+        self.set_volume(id, 0.0, seconds);
+    }
     /// Stops every sound playing or scheduled.
     fn stop_all(&mut self);
     /// Stops every sound but the voice's ([`Self::play_voice`]): a

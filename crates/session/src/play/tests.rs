@@ -112,6 +112,9 @@ impl AudioBackend for FakeAudio {
         self.volumes.push((id, volume, seconds));
         self.call(format!("set_volume {id} to {volume:?} over {seconds:?}"));
     }
+    fn stop(&mut self, id: SoundId, seconds: f64) {
+        self.call(format!("stop {id} over {seconds:?}"));
+    }
     fn stop_all(&mut self) {
         self.stopped += 1;
         self.call("stop_all".into());

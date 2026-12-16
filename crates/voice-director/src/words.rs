@@ -213,6 +213,30 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     "Dropped at {t:.2}: {} cut the play's end line, and this end line waiting behind it went with it (O17: cut).",
                     name(trace, *by)
                 ),
+                Reason::NotDecoded { tried } => format!(
+                    "Dropped at {t:.2}: the pack has {}, its sounds not decoded yet.",
+                    tried
+                        .iter()
+                        .map(|l| format!("{l:?}"))
+                        .collect::<Vec<_>>()
+                        .join(" or ")
+                ),
+                Reason::Late { until } => format!(
+                    "Dropped at {t:.2}: its latest start, {until:.2}, had already passed (never said late)."
+                ),
+                Reason::NoRoom { start, by } => format!(
+                    "Dropped at {t:.2}: no room before the first note: from {start:.2} it could not end by {by:.2}."
+                ),
+                Reason::DueOver { due } => format!(
+                    "Dropped at {t:.2}: a battle line is due at {due:.2}, while it would still speak (a stage's play lines never speak over a step's line)."
+                ),
+                Reason::OutcomeTold { by: Some(by) } => format!(
+                    "Dropped at {t:.2}: {} already said how the stage ended for the player.",
+                    name(trace, *by)
+                ),
+                Reason::OutcomeTold { by: None } => format!(
+                    "Dropped at {t:.2}: the stage's results will say how it ended for the player."
+                ),
             },
             Step::Noted { at: t } => {
                 if e.kind == "stop" {
@@ -234,6 +258,11 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 } else if e.kind == "lamp_told" {
                     format!(
                         "At {t:.2} the lamp's line is left out: the play's end line told the full combo (O20: the results leave it)."
+                    )
+                } else if e.kind == "step_due" {
+                    format!(
+                        "At {t:.2} a step's line became due at {}: the stage's play lines are kept from speaking over it.",
+                        e.until.map_or("a time ahead".to_string(), |u| format!("{u:.2}"))
                     )
                 } else if e.kind == "covered" {
                     format!(

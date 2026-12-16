@@ -12,7 +12,7 @@ use ddi_ui::testing::Harness;
 use ddi_ui::{Mark, Screen, TextMode};
 
 use super::super::tests::Fake;
-use super::super::{Announcer, CHEER_DELAY, Timing, Voice, cheers, results_lines as tried_lines};
+use super::super::{Announcer, Timing, Voice, cheers, results_lines as tried_lines};
 use super::*;
 
 fn env() -> Env {
@@ -190,7 +190,8 @@ fn the_cheer_follows_a_grade_the_draft_has() {
     let said = said(&scene, &[Line::Grade(Grade::Aaa), Line::Cheer]);
     assert_eq!(said[0].0, "evaluation aaa");
     assert_eq!(said[1].0, "evaluation cheer");
-    assert!((said[1].1 - said[0].1 - CHEER_DELAY).abs() < 1e-9);
+    // Once the line's voice ends (the director's results queue).
+    assert!(said[1].1 > said[0].1, "{said:?}");
 }
 
 #[test]

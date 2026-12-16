@@ -257,7 +257,7 @@ silence.
 | `gameplay 1100 combo`, `gameplay 1200 combo` … | Each hundred past 1000 | `gameplay combo overflow` | ours |
 | `gameplay 64 combo`, `gameplay 222 combo` … (any count) | The combo reaching that count, for a pack that counts its own way (64, 128, 256…) | nothing | ours |
 | `gameplay combo overflow` | Each hundred past 1000 | nothing | SM |
-| `gameplay combo stopped` | A combo above 50 broken | nothing | SM |
+| `gameplay combo stopped` | A combo of 50 or more broken (StepMania: above 50) | nothing | SM |
 | `gameplay life lost` | A life lost on a gauge of lives | nothing | ours |
 | `gameplay last life` | One life left | nothing | ours |
 | `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on) | `gameplay full combo` | ours |
@@ -271,16 +271,57 @@ none for a hundred, nothing is said for it, but past 1000 `combo
 overflow` is, as in StepMania (which says only the hundreds to 1000 and
 the overflow, and passes over the other counts' folders).
 
-The comments, the combos and `life lost` share one gap: each waits 2 s
-after the last of them (10 s for a comment), and one that comes sooner
-is dropped, not delayed, as in StepMania. `last life` speaks whatever
-the gap, and starts the gap again as the others do. Lines may overlap. A quit or a restart stops what is speaking;
-a fail does not, so `gameplay failed` carries into the results.
+The first comment comes 10 s into the play, the next 10 s after the
+last one said (StepMania's gap); `combo stopped` and `life lost` are
+each not said again within 2 s of the last. Beyond that there is no
+shared gap: what happens when two lines meet is below. A quit or a
+restart stops what is speaking; a fail does not, so `gameplay failed`
+carries into the results.
+
+### When two lines meet (since 2026-12-16)
+
+One line speaks at a time. Each moment has a class:
+
+- **Opening**: `ready`, `restart`, `here we go` (placed by the play's
+  start as above, never cut).
+- **Urgent**: `combo stopped`, `last life`, and in a battle `attack
+  incoming`, `life critical` and `eliminated`.
+- **Outcome**: the play's end (`full combo`, `cleared`, `failed`), the
+  results' lines, a battle's stage and match outcomes and `song
+  finished`.
+- **Event**: `life lost`; in a battle the steps, `survivors`, `attack
+  launched` and the openings of a match or a stage; song select's
+  comments.
+- **Remark**: the combo counts and the comments; song select's intro.
+
+A moment that comes while another line is being said:
+
+| The new line's class | over an opening | over urgent | over an outcome | over an event | over a remark |
+|---|---|---|---|---|---|
+| Opening | waits | waits | waits | waits | waits |
+| Urgent | waits | waits (a battle's urgent line cuts one that matters less: `eliminated` over `attack incoming` over `life critical` over `combo stopped` and `last life`) | waits | cuts | cuts |
+| Outcome | waits | waits | waits | waits | cuts |
+| Event | waits | waits | waits | waits | waits |
+| Remark | waits | not said | not said | waits | waits |
+
+A line that waits is said as the other's voice ends, if that is soon
+enough: a combo count, `life lost`, `last life` and a battle's urgent
+lines and events within 1 s of their moment, `combo stopped` within
+0.6 s, a comment within 2 s, song select's lines within 1.5 s; the
+outcomes wait as long as it takes. Otherwise it is not said. An attack
+against you is said before its first shock comes into view or not at
+all. A line that is cut fades out over 60 ms, the new line starting as the
+fade begins.
 
 ### On the results
 
 Exactly one of these, the first in this order that applies and that the
-pack has; then `evaluation cheer`.
+pack has; then `evaluation cheer`, once its voice ends. They are said as
+the grade lands. The play's last line (`cleared`, `failed`) is let
+finish first, unless more than 3 s of it are left, when it fades out. A
+press that skips the grade's reveal fades out what is speaking, says
+the line at once, and leaves the cheer out; with Settings opened over
+the results before the grade lands, nothing is said.
 
 | Folder | When | Who |
 |---|---|---|
@@ -292,7 +333,7 @@ pack has; then `evaluation cheer`.
 | `evaluation aaaaa` | Never yet: Etterna's top Wife grade, which no rules here give | Etterna |
 | `evaluation e` | A failed play (falls back to `evaluation f`) | SM |
 | `evaluation f` | A failed play, Etterna's name (falls back to `evaluation e`) | Etterna |
-| `evaluation cheer` | 2.5 s after the line above, for AA or better | SM |
+| `evaluation cheer` | After the line above (as its voice ends), for AA or better | SM |
 
 Where a pack lacks the full combo's line, the grade speaks (StepMania
 says nothing then). Grades become StepMania's seven by letter for
@@ -313,6 +354,9 @@ the studio's scenes, the CPU player and a battle stage say neither
 | `select music comment hard` | A chart started of meter 10 or more | SM |
 | `select music comment general` | Any other chart started | SM |
 
+A comment cuts the intro (it fades out); a line asked for while another
+speaks waits for it up to 1.5 s.
+
 ### In battle
 
 Ours, heard only in multiplayer battles (for now the CPU practice of
@@ -325,15 +369,13 @@ grades, records and cheer): the battle's lines speak instead, and a pack
 without them is quiet but for its fallbacks (our own announcers have
 them all). The combo lines stay (`gameplay <N> combo`,
 `gameplay combo overflow`, `gameplay combo stopped`; since 2026-11-15),
-below every battle line: one is said only where nothing else is
-speaking or about to (a step's line due), at most a second after the
-combo reached its count, else not at all. So do the lines of your own
-play's end (since 2026-11-15 too): `gameplay full combo` (and `w1` to
-`w3`) as your last note is judged and `gameplay cleared` after it, or
-`gameplay failed`, as in a play of your own but below every battle line:
-said only where nothing else is speaking or about to, waiting at most a
-second for a line being said, else not at all; a battle line due while
-one speaks starts at its end (the results' outcome too). `cleared` and
+and so do the lines of your own play's end (since 2026-11-15 too):
+`gameplay full combo` (and `w1` to `w3`) as your last note is judged and
+`gameplay cleared` after it, or `gameplay failed`. They meet the
+battle's lines as above (since 2026-12-16): an attack against you cuts
+a combo count, a combo count is not said over an urgent line, and so
+on. None of them begins where a step's line is due before it would
+end. `cleared` and
 `failed` are not said once a line has told you the stage's outcome (you
 are out, with `battle eliminated` or `failed` in its place; you won
 before the song's end): that line stands, so a chart's clear is never
@@ -371,16 +413,10 @@ A stage opens with one line, never two: the match's beginning on its
 first stage (a one-stage match's too), the final stage's on its last
 (an open match's song marked as its last included), else the stage's.
 
-`here we go` still ends half a second before the first note. One battle
-line speaks at a time: one due while another is still speaking speaks
-only if it matters more (an outcome over an attack against you, that
-over your life, your life over a step of yours, a step over who is
-left, who is left over an attack of your own, and the openings last),
-else it is passed over, never delayed; a step's line alone waits for
-the line being said to end, up to a second; a battle line due while a
-combo line or a line of your play's end speaks starts at its end; a line about a moment that has
-passed is never said late (an attack against you is said before its
-first shock comes into view, or shown). On a match's last stage the match's
+`here we go` still ends half a second before the first note. One line
+speaks at a time, as "When two lines meet" says; a line about a moment
+that has passed is never said late (an attack against you is said
+before its first shock comes into view, or shown). On a match's last stage the match's
 line takes the place of the stage's (where the pack has it). The game
 never needs these lines: where a pack has no line for a moment in play
 (or the announcer is off), the moment shows quietly beside the field

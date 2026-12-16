@@ -98,7 +98,7 @@ impl SceneHost for Host {
         scene: &ResultsScene,
         voice: Voice<Sound>,
     ) -> Option<(Vec<(String, f64)>, f64)> {
-        let mut audio = Fake { voiced: Vec::new() };
+        let mut audio = Fake::default();
         let now = self.now_ms() / 1000.0;
         Some((say_results(&mut audio, now, scene, voice, 1.0), now))
     }

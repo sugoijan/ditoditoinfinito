@@ -945,6 +945,23 @@ impl AudioBackend for WebAudio {
         }
     }
 
+    /// The announcer's cut: the sound's gain ramped to silence over
+    /// `seconds` from now, its source stopped at the ramp's end (its
+    /// `onended` then frees it); one scheduled to start later never
+    /// sounds.
+    fn stop(&mut self, id: SoundId, seconds: f64) {
+        if let Some(voice) = self.voices.borrow().live.get(&id) {
+            let gain = voice.gain.gain();
+            let now = self.ctx.current_time();
+            let end = now + seconds.max(0.005);
+            let _ = gain.cancel_scheduled_values(now);
+            let _ = gain.set_value_at_time(gain.value(), now);
+            let _ = gain.linear_ramp_to_value_at_time(0.0, end);
+            let scheduled: &AudioScheduledSourceNode = voice.source.as_ref();
+            let _ = scheduled.stop_with_when(end);
+        }
+    }
+
     fn stop_all(&mut self) {
         WebAudio::stop_all(self);
     }

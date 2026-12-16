@@ -513,6 +513,7 @@ impl HeldLine {
         audio: &mut A,
         now: f64,
         grades: &ddi_engine::rules::GradeTable,
+        landed: crate::announcer::Landed,
     ) {
         let ending = Ending {
             quit: self.quit,
@@ -521,7 +522,7 @@ impl HeldLine {
             full_combo: self.full_combo,
             score: self.score,
         };
-        announcer.results(audio, now, &ending, grades, self.combo_w4);
+        announcer.results_landed(audio, now, &ending, grades, self.combo_w4, landed);
     }
 
     /// The stage's battle line where the room confirmed it: the line said
@@ -546,12 +547,23 @@ pub struct ResultsLine<B> {
 }
 
 impl<B> ResultsLine<B> {
-    /// Says it now on `audio` (the play's sound): the lines said (their
-    /// folders).
-    pub fn say<A: AudioBackend<Buffer = B>>(mut self, audio: &mut A) -> Vec<String> {
+    /// Says it now on `audio` (the play's sound), the grade having
+    /// landed at the reveal's end: the lines said (their folders).
+    pub fn say<A: AudioBackend<Buffer = B>>(self, audio: &mut A) -> Vec<String> {
+        self.say_landed(audio, crate::announcer::Landed::Revealed)
+    }
+
+    /// [`ResultsLine::say`], the grade having `landed` so (D3, D4): the
+    /// lines said (their folders).
+    pub fn say_landed<A: AudioBackend<Buffer = B>>(
+        mut self,
+        audio: &mut A,
+        landed: crate::announcer::Landed,
+    ) -> Vec<String> {
         let now = audio.now().context_time;
         let before = self.announcer.trace.next_id();
-        self.held.say(&mut self.announcer, audio, now, &self.grades);
+        self.held
+            .say(&mut self.announcer, audio, now, &self.grades, landed);
         self.held.say_stage(&mut self.announcer, audio, now);
         self.announcer
             .trace
@@ -693,6 +705,10 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// chart's notes begin): its line said or not, the status line's cue
     /// where it was not.
     steps_told: Vec<StepTold>,
+    /// Battle moments told whose line waits to be said: where each was
+    /// told, and its entry in the announcer's trace (round S2a: a line
+    /// may wait, then be said or dropped).
+    told_waiting: Vec<(ToldAt, usize)>,
     /// What the play's records in the log say of it (`records`): the
     /// song's library id, the chart, the host second it started at, and
     /// how often the audio clock jumped since.
@@ -720,6 +736,16 @@ pub struct StepTold {
     pub said: Option<ddi_library::announcer::Line>,
     /// The host second it was told at.
     pub at: f64,
+}
+
+/// Where a battle moment whose line waits was told
+/// ([`PlaySession::settle_told`]): in the battle's moments, the attack
+/// moments, or the steps (in the battle's moments too).
+#[derive(Clone, Copy, Debug)]
+enum ToldAt {
+    Battle(usize),
+    Attack(usize),
+    Step(usize, usize),
 }
 
 /// How a play ended ([`PlaySession::ended`]): left (a quit, a watcher
@@ -1350,6 +1376,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             over: false,
             steps_seen: 0,
             steps_told: Vec::new(),
+            told_waiting: Vec::new(),
             song_id: config.song_id,
             chart_index,
             started_host: sample.host_time.0,
@@ -1794,11 +1821,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 let t = self.player.judge_time(HostTime(judge_now));
                 self.tell_steps(t, now, host_now.0);
             }
-            // The lines of the player's own play's end, below what the
-            // battle just said (`battle-voice-v2`; cleared and failed
+            // The lines of the player's own play's end, after what the
+            // battle just told (`battle-voice-v2`; cleared and failed
             // giving way to the outcome's line the results will say,
             // `battle-voice-v3`).
             self.announcer.stage_play_end(&mut *self.audio, now);
+            self.settle_told();
         }
 
         // An immediate fail: the engine has stopped judging and the field is
@@ -1944,7 +1972,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             self.audio.stop_all();
             Some(SessionEvent::Restart)
         } else if over {
-            // The voice says its last line out; the music stops.
+            // The voice says its last line out (those waiting too); the
+            // music stops.
+            self.announcer.flush(&mut *self.audio);
             self.audio.stop_music();
             Some(SessionEvent::SceneOver)
         } else if self.inputs.interrupted()
@@ -2168,42 +2198,96 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
         let policy = BATTLE_VOICE_V3;
         let mut due: Vec<_> = moments.into_iter().map(|e| (e, None)).collect();
-        due.extend(attacks.into_iter().map(|(m, first)| (m.event(), Some((m, first)))));
-        due.sort_by_key(|(e, _)| std::cmp::Reverse(policy.priority(*e)));
-        for (event, attack) in due {
-            let Some((moment, first)) = attack else {
-                let said = self.announcer.battle(&mut *self.audio, event, now);
-                self.told.push(Told {
-                    event,
-                    said,
-                    at: host,
-                });
-                continue;
+        due.extend(
+            attacks
+                .into_iter()
+                .map(|(m, first)| (m.event(), Some((m, first)))),
+        );
+        // An incoming attack within `incoming_again` of the one told
+        // before it is not told again.
+        due.retain(|(_, attack)| {
+            let Some((moment, _)) = attack else {
+                return true;
             };
-            let incoming = moment == AttackMoment::Incoming;
-            let again = incoming
+            let incoming = *moment == AttackMoment::Incoming;
+            !(incoming
                 && self
                     .attack_told
                     .iter()
                     .rev()
                     .find(|t| t.moment == AttackMoment::Incoming)
-                    .is_some_and(|t| host - t.at < policy.incoming_again);
-            if again {
-                continue;
+                    .is_some_and(|t| host - t.at < policy.incoming_again))
+        });
+        // An attack against the player: its line's deadline is its first
+        // shock coming into view.
+        let events: Vec<(ddi_library::announcer::Battle, Option<f64>)> = due
+            .iter()
+            .map(|(event, attack)| {
+                let by = attack.and_then(|(moment, first)| {
+                    (moment == AttackMoment::Incoming)
+                        .then(|| self.timing.at(first - self.player.reading_horizon()))
+                });
+                (*event, by)
+            })
+            .collect();
+        let entries = self.announcer.tell(&mut *self.audio, now, &events);
+        for ((event, attack), id) in due.into_iter().zip(entries) {
+            let said = self.announcer.said_or_waiting(id);
+            let at = match attack {
+                None => {
+                    self.told.push(Told {
+                        event,
+                        said,
+                        at: host,
+                    });
+                    ToldAt::Battle(self.told.len() - 1)
+                }
+                Some((moment, _)) => {
+                    self.attack_told.push(AttackTold {
+                        moment,
+                        said,
+                        at: host,
+                    });
+                    ToldAt::Attack(self.attack_told.len() - 1)
+                }
+            };
+            if let Some(id) = id {
+                self.told_waiting.push((at, id));
             }
-            // An attack against the player: its line's deadline is its
-            // first shock coming into view.
-            let by = incoming
-                .then(|| self.timing.at(first - self.player.reading_horizon()));
-            let said = self
-                .announcer
-                .battle_by(&mut *self.audio, event, now, by);
-            self.attack_told.push(AttackTold {
-                moment,
-                said,
-                at: host,
-            });
         }
+    }
+
+    /// The battle moments told whose line was waiting: what came of each
+    /// once the director decided it (said, or not after all).
+    fn settle_told(&mut self) {
+        let announcer = &self.announcer;
+        let (told, attacks, steps) = (&mut self.told, &mut self.attack_told, &mut self.steps_told);
+        self.told_waiting.retain(|&(at, id)| {
+            let Some(said) = announcer.told(id) else {
+                return true;
+            };
+            match at {
+                ToldAt::Battle(i) => {
+                    if let Some(t) = told.get_mut(i) {
+                        t.said = said;
+                    }
+                }
+                ToldAt::Attack(i) => {
+                    if let Some(t) = attacks.get_mut(i) {
+                        t.said = said;
+                    }
+                }
+                ToldAt::Step(i, j) => {
+                    if let Some(t) = told.get_mut(i) {
+                        t.said = said;
+                    }
+                    if let Some(t) = steps.get_mut(j) {
+                        t.said = said;
+                    }
+                }
+            }
+            false
+        });
     }
 
     /// The local player's attack moments told so far (tests, the debug
@@ -2260,8 +2344,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             if st.boundary > t {
                 break;
             }
-            let event = if st.up { Event::StepUp } else { Event::StepDown };
-            let said = self.announcer.battle_patient(&mut *self.audio, event, now);
+            let event = if st.up {
+                Event::StepUp
+            } else {
+                Event::StepDown
+            };
+            let id = self.announcer.tell(&mut *self.audio, now, &[(event, None)])[0];
+            let said = self.announcer.said_or_waiting(id);
             self.told.push(Told {
                 event,
                 said,
@@ -2274,6 +2363,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 said,
                 at: host,
             });
+            if let Some(id) = id {
+                self.told_waiting.push((
+                    ToldAt::Step(self.told.len() - 1, self.steps_told.len() - 1),
+                    id,
+                ));
+            }
         }
     }
 
@@ -2461,6 +2556,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// The play's end as its event: its results (their line announced)
     /// and the facts it is kept with.
     fn ended(&mut self, end: Ended) -> SessionEvent {
+        // No frame runs the announcer on from here: the lines waiting
+        // start as the voice comes free (round S2a).
+        self.announcer.flush(&mut *self.audio);
         let results = self.player.results();
         self.announce_results(&results);
         let (results, facts) = (Box::new(results), Box::new(self.facts()));
@@ -2549,12 +2647,24 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             return;
         }
         let now = self.audio.now().context_time;
-        held.say(&mut self.announcer, &mut *self.audio, now, &rules.grades);
+        held.say(
+            &mut self.announcer,
+            &mut *self.audio,
+            now,
+            &rules.grades,
+            crate::announcer::Landed::Revealed,
+        );
     }
 
     /// The results' grade has landed: their line said now, where it waits
     /// for it (once; nothing where it was said as the play ended).
     pub fn say_results_line(&mut self) {
+        self.say_results_line_landed(crate::announcer::Landed::Revealed);
+    }
+
+    /// [`PlaySession::say_results_line`], the grade having `landed` so
+    /// (D3: a press skipped the reveal; D4: Settings over the results).
+    pub fn say_results_line_landed(&mut self, landed: crate::announcer::Landed) {
         let Some(held) = self.held_line.take() else {
             return;
         };
@@ -2562,7 +2672,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             return;
         };
         let now = audio.now().context_time;
-        held.say(&mut self.announcer, audio, now, &self.player.ruleset().grades);
+        held.say(
+            &mut self.announcer,
+            audio,
+            now,
+            &self.player.ruleset().grades,
+            landed,
+        );
         // A stage's battle line after it (round SR).
         if let Some(ending) = held.stage {
             let said = held.say_stage(&mut self.announcer, audio, now);

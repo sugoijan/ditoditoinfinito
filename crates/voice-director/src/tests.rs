@@ -1268,3 +1268,50 @@ fn a_mark_is_an_end_line_of_the_stage_falling_back_to_cleared() {
         assert_eq!(r.trace[0].fate, Fate::Dropped, "{place:?}");
     }
 }
+
+/// A frame that raises nothing may skip [`Director::advance`] where
+/// [`Director::changes_by`] says nothing comes due: stepping a busy
+/// timeline a sixtieth of a second at a time, advance never changes
+/// anything where it said so, and the run decides as the study's.
+#[test]
+fn changes_by_never_misses_what_advance_does() {
+    let rules = Rules::default();
+    let p = pack(false);
+    let milestone = |at: f64, n: u32| Moment {
+        line: Some(format!("gameplay {n} combo")),
+        ..m(at, "milestone")
+    };
+    let moments = [
+        m(10.0, "comment_hot"),
+        m(10.5, "life_lost"),
+        milestone(12.0, 100),
+        m(13.0, "combo_broken"),
+        milestone(14.0, 200),
+        m(16.0, "comment_good"),
+        m(20.0, "cleared"),
+    ];
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    let mut i = 0;
+    for f in 0..(25 * 60) {
+        let t = f64::from(f) / 60.0;
+        let mut now = Vec::new();
+        while i < moments.len() && moments[i].at <= t {
+            now.push(Moment {
+                at: t,
+                ..moments[i].clone()
+            });
+            i += 1;
+        }
+        if now.is_empty() {
+            let quiet = !d.changes_by(t);
+            let changed = d.advance(t, &mut lines);
+            assert!(!(quiet && changed), "at {t}");
+        } else {
+            d.frame(t, &now, &mut lines);
+        }
+    }
+    let fates: Vec<Fate> = d.entries_from(0).map(|e| e.fate).collect();
+    assert!(fates.contains(&Fate::WaitedThenSaid), "{fates:?}");
+    assert!(fates.contains(&Fate::SaidThenCut), "{fates:?}");
+}

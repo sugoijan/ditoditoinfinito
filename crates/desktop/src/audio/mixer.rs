@@ -390,6 +390,26 @@ pub enum Command {
     },
 }
 
+/// What ends voice `id` without a click (the announcer's cut,
+/// [`ddi_platform::AudioBackend::stop`]): its gain held at output frame
+/// `from` (what was scheduled from then cancelled), ramped to silence by
+/// frame `end`, and the voice ended there, freed.
+pub fn stop_commands(id: SoundId, from: u64, end: u64) -> [Command; 4] {
+    let end = end.max(from + 1);
+    [
+        Command::CancelGain { id, from },
+        Command::Gain {
+            id,
+            event: Event::Hold { at: from },
+        },
+        Command::Gain {
+            id,
+            event: Event::Ramp { end, value: 0.0 },
+        },
+        Command::Stop { id, at: Some(end) },
+    ]
+}
+
 /// The mixer: its voices and the master gain.
 pub struct Mixer {
     rate: u32,
@@ -612,6 +632,93 @@ mod tests {
     fn play(m: &mut Mixer, id: SoundId, sound: Sound, start: u64, offset: f64, gain: f32) {
         let v = Voice::new(id, sound, start, offset, gain, m.rate());
         m.apply(Command::Play(Box::new(v)), 0, &mut |_| panic!("refused"));
+    }
+
+    /// The largest step between two neighboring samples.
+    fn largest_step(out: &[f32]) -> f32 {
+        out.windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max)
+    }
+
+    /// The announcer's cut (`stop_commands`, round S2a): a voice faded to
+    /// silence over 60 ms, freed at the fade's end, with no jump in the
+    /// samples anywhere across it; a stop with no fade at all jumps.
+    #[test]
+    fn a_cut_fades_a_voice_out_without_a_jump_and_frees_it() {
+        let fade = (0.06 * f64::from(RATE)) as u64;
+        // A steady level: the worst case for a click.
+        let mut m = Mixer::new(RATE, 1.0);
+        play(&mut m, 1, dc(20_000, 0.5), 0, 0.0, 1.0);
+        let (from, block) = (4_810u64, 64usize);
+        let blocks = 200;
+        let mut out = Vec::new();
+        let mut ended = Vec::new();
+        let mut buf = vec![0.0; block * 2];
+        for b in 0..blocks {
+            let first = (b * block) as u64;
+            // Asked mid-block, as the main thread does.
+            if first <= from && from < first + block as u64 {
+                for c in stop_commands(1, from, from + fade) {
+                    m.apply(c, first, &mut |v| ended.push(v.id));
+                }
+            }
+            m.render(&mut buf, first, &mut |v| ended.push(v.id));
+            out.extend(buf.as_chunks::<2>().0.iter().map(|p| p[0]));
+        }
+        let step = largest_step(&out);
+        assert!(step < 0.5 / fade as f32 * 1.5, "a step of {step}");
+        // Full until the cut, silent from the fade's end, freed there.
+        assert!((out[from as usize - 1] - 0.5).abs() < 1e-6);
+        assert!(out[(from + fade) as usize..].iter().all(|&s| s == 0.0));
+        assert_eq!(ended, [1]);
+        assert_eq!(m.voices(), 0);
+
+        // A tone: no step larger than the tone's own.
+        let tone: Vec<f32> = (0..20_000)
+            .map(|i| (i as f32 * 20.0 * std::f32::consts::TAU / RATE as f32).sin() * 0.8)
+            .collect();
+        let own = largest_step(&tone);
+        let mut m = Mixer::new(RATE, 1.0);
+        let sound = Arc::new(Pcm {
+            rate: RATE,
+            channels: 1,
+            data: tone,
+        });
+        play(&mut m, 2, sound, 0, 0.0, 1.0);
+        for c in stop_commands(2, 4_000, 4_000 + fade) {
+            m.apply(c, 3_968, &mut |_| {});
+        }
+        let (out, ended) = run(&mut m, 200, 64);
+        assert!(largest_step(&out) <= own + 1e-4);
+        assert_eq!(ended, [2]);
+
+        // Without a fade: the jump the cut is there to avoid.
+        let mut m = Mixer::new(RATE, 1.0);
+        play(&mut m, 3, dc(20_000, 0.5), 0, 0.0, 1.0);
+        m.apply(
+            Command::Stop {
+                id: 3,
+                at: Some(4_810),
+            },
+            0,
+            &mut |_| {},
+        );
+        let (out, _) = run(&mut m, 200, 64);
+        assert!(largest_step(&out) >= 0.5 - 1e-6);
+    }
+
+    /// A cut asked before its sound has begun: never heard, freed.
+    #[test]
+    fn a_cut_before_a_voice_begins_leaves_it_unheard() {
+        let mut m = Mixer::new(RATE, 1.0);
+        play(&mut m, 1, dc(20_000, 0.5), 9_000, 0.0, 1.0);
+        for c in stop_commands(1, 1_000, 1_000 + 2_880) {
+            m.apply(c, 1_000, &mut |_| {});
+        }
+        let (out, ended) = run(&mut m, 200, 64);
+        assert!(out.iter().all(|&s| s == 0.0));
+        assert_eq!(ended, [1]);
     }
 
     #[test]

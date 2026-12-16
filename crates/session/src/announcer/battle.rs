@@ -13,36 +13,24 @@
 //!
 //! [`Announcer::battle_by`]: super::Announcer::battle_by
 //!
-//! The policy is [`BATTLE_VOICE_V3`] (`battle-voice-v3`), PROVISIONAL: its numbers are
-//! nobody's tuning yet, and are kept here alone. A battle line never
-//! waits behind another battle line: one due while a line that matters as
-//! much or more is still speaking is passed over (shown, not said late),
-//! and nothing is queued (a canceled start, a state that ended, leave
-//! nothing behind). The voice bus cannot cut a sound short, so a line that
-//! matters more starts over the end of one that matters less. Two
-//! exceptions, each scheduled on the audio clock rather than queued: a
-//! step's line (`battle step up`, `battle step down`) never talks over a
-//! line being said, starting at its end where that is within
-//! [`VoicePolicy::step_window`] of the step's moment, else passed over;
-//! and a battle line due while a combo line speaks starts at the combo
-//! line's end (they are short). The combo lines ([`Line::is_combo`]) came
-//! back into a stage with `battle-voice-v1` (feedback round J), below
-//! every battle line: said only where nothing speaks or is due over them,
-//! up to [`VoicePolicy::combo_window`] late, else dropped. The lines of
-//! the player's own play's end ([`end_line`]: the full combo's, then
-//! cleared; failed) came back with `battle-voice-v2` (decisions round D2,
-//! the maintainer, 2026-11-15), below every battle line as the combo
-//! lines are: decided once the frame's battle moments are told, said
-//! where nothing speaks or is due over them, up to
-//! [`VoicePolicy::end_window`] late, else dropped; cleared and failed not
-//! at all where a line already said the stage's outcome for the player
-//! (out of it, the win: that line wins, and the routine one is not said
-//! after it), nor, since `battle-voice-v3` (decisions round D4, the
-//! maintainer, 2026-11-15: "Skip 'Cleared' when an outcome follows"),
-//! where the voice has the lines that the stage's results will say of
-//! its outcome for the player, whichever way it goes
-//! ([`Announcer::stage_play_end`]): the full combo's line is said either
-//! way. Judging, the clock and the music
+//! What is said when two moments meet is the director's since round S2a
+//! (`ddi_voice_director`, plan `announcer-revamp`, section 2.3): each
+//! moment's class (an attack against the player, the player out, life
+//! critical: urgent; the stage's and the match's outcomes: outcome; a
+//! step, who is left, an attack of the player's own, the opening: event;
+//! the combo lines: remark) and the class table decide whether a line
+//! waits behind another, cuts it or is dropped, each with its window; a
+//! step's line due ahead keeps a play line from beginning over it
+//! (`step_due`); cleared and failed are not said once a line said the
+//! stage's outcome for the player (out of it, the win). Kept from the
+//! policy of `battle-voice-v3` (decisions round D4, the maintainer,
+//! 2026-11-15: "Skip 'Cleared' when an outcome follows"): cleared and
+//! failed are not said where the voice has the lines the stage's results
+//! will say of its outcome for the player, whichever way it goes
+//! ([`Announcer::stage_play_end`]); the full combo's line is said either
+//! way. The policy ([`BATTLE_VOICE_V3`]) keeps what the screen shows:
+//! which moments show in the status line where their line was not said,
+//! for how long, and in what order. Judging, the clock and the music
 //! never wait for any of it.
 //!
 //! [`Announcer::stage_play_end`]: super::Announcer::stage_play_end
@@ -53,8 +41,8 @@ use ddi_library::path::RelPathBuf;
 use super::{Bags, speaks, take};
 use crate::battle::AttackMoment;
 
-/// How a stage's voice is played: which of the play's own lines it keeps,
-/// how the battle's moments rank and how long a moment shows on screen.
+/// What a stage shows of its battle's moments where their lines were not
+/// said: how they rank in the status line and how long each shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VoicePolicy {
     /// Its name, for the progress note and the debug state.
@@ -67,60 +55,28 @@ pub struct VoicePolicy {
     /// told again, by line or by cue (a chained attack right behind the
     /// first: the warning by the receptors says it).
     pub incoming_again: f64,
-    /// Seconds after a step's moment (its new chart's notes beginning)
-    /// within which its line may still start, after a line being said;
-    /// later it is passed over (and shown).
-    pub step_window: f64,
-    /// Seconds after the combo reaches its count (or breaks) within which
-    /// its line may still start, after a line being said; later, or where
-    /// a battle line is due while it would speak, it is dropped.
-    pub combo_window: f64,
-    /// Seconds after the player's own play ends (failed, or its last
-    /// note judged) within which its end lines may still start, after a
-    /// line being said; later, or where a battle line is due while they
-    /// would speak, they are dropped.
-    pub end_window: f64,
 }
 
-/// What a combo line speaking counts as among the battle's priorities,
-/// and a line of the play's end ([`end_line`]): below every battle line
-/// ([`VoicePolicy::priority`] gives none under 5).
-pub const COMBO_PRIORITY: u8 = 0;
-
 /// The battle voice of the prototype (`battle-voice-v3`, decisions round
-/// D4, 2026-11-15: cleared and failed are not said where the results'
-/// outcome line follows; it replaced `battle-voice-v2` of round D2, which
-/// said them before it, which replaced `battle-voice-v1`, which left the
-/// play's end lines out, as `battle-voice-v0` before it left the combo
-/// lines out and had no step lines): one battle line at a time, outcomes over an
-/// attack against the player over the player's own life over a step of
-/// the player's own (up or down) over who is left over an attack of the
-/// player's own over the stage's opening and the winner's finished song;
-/// a step's line never over a line being said, at most a second late; the
-/// combo lines and the lines of the player's own play's end (the full
-/// combo's, cleared, failed: [`end_line`]) below them all, said only in a
-/// quiet moment, at most a second late, never over a battle line nor one
-/// due, cleared and failed never after a line that said the stage's
-/// outcome nor before one the results will say; the rest of a play's routine lines left out of a stage (the
-/// comments, a life lost, the results' own lines); moments shown 2.5 s.
+/// D4, 2026-11-15; its lines' timing the director's since round S2a):
+/// in the status line, outcomes over an attack against the player over
+/// the player's own life over a step of the player's own over who is
+/// left over an attack of the player's own over the stage's opening and
+/// the winner's finished song; moments shown 2.5 s; a second attack
+/// against the player within 6 s not told again.
 pub const BATTLE_VOICE_V3: VoicePolicy = VoicePolicy {
     id: "battle-voice-v3",
     cue_seconds: 2.5,
     cue_fade: 0.25,
     incoming_again: 6.0,
-    step_window: 1.0,
-    combo_window: 1.0,
-    end_window: 1.0,
 };
 
 impl VoicePolicy {
-    /// How much `event` matters when two meet: the higher speaks, the
-    /// other is passed over. The design's order: terminal local states
-    /// and confirmed outcomes, then an attack against the player, then
-    /// critical life, then a step of the player's own, then milestones,
-    /// then feedback (an attack of the player's own just under the
-    /// milestones). The combo lines are under all of them
-    /// ([`COMBO_PRIORITY`]).
+    /// How much `event` matters in the status line: the higher shows.
+    /// The design's order: terminal local states and confirmed outcomes,
+    /// then an attack against the player, then critical life, then a step
+    /// of the player's own, then milestones, then feedback (an attack of
+    /// the player's own just under the milestones).
     pub fn priority(&self, event: Event) -> u8 {
         match event {
             Event::Eliminated
@@ -286,81 +242,6 @@ pub enum StageCue {
     Stay { rung: u8 },
 }
 
-/// A stage's voice: the policy, the line speaking and until when (audio
-/// clock), how much it matters (a combo line [`COMBO_PRIORITY`]), the
-/// battle lines known to be due (a step's, decided ahead of its
-/// boundary: audio clock), and the results' line kept until the room has
-/// confirmed the stage.
-#[derive(Clone, Debug)]
-pub(super) struct StageVoice {
-    pub policy: VoicePolicy,
-    pub busy: Option<(f64, u8)>,
-    pub due: Vec<f64>,
-    pub end: Option<Event>,
-    /// The line the opening was said with, once it was (`Some(None)`:
-    /// nothing was).
-    pub opened: Option<Option<Line>>,
-    /// The player's own play ended this frame (`failed`, the full combo
-    /// kept): its end lines wait for the frame's battle moments
-    /// ([`super::Announcer::stage_play_end`]).
-    pub ending: Option<(bool, ddi_engine::rules::FullCombo)>,
-    /// A line said the stage's outcome for the player (out of it, the
-    /// win): cleared and failed are not said after it.
-    pub outcome_said: bool,
-    /// What the stage's results will say of its outcome
-    /// ([`super::Announcer::results_say`]): the stage's own end for a
-    /// player still in at the song's end, and on the match's last stage
-    /// the match's, over the stage's.
-    pub ranked: bool,
-    pub last: bool,
-}
-
-impl StageVoice {
-    pub fn new(policy: VoicePolicy) -> StageVoice {
-        StageVoice {
-            policy,
-            busy: None,
-            due: Vec::new(),
-            end: None,
-            opened: None,
-            ending: None,
-            outcome_said: false,
-            ranked: false,
-            last: false,
-        }
-    }
-
-    /// When `event` due at `at` may start: at once where nothing speaks
-    /// or it matters more than what does, at the end of a combo line or
-    /// a line of the play's end speaking (never over it), else never
-    /// (`None`).
-    pub fn start(&self, event: Event, at: f64) -> Option<f64> {
-        match self.busy {
-            Some((until, COMBO_PRIORITY)) if at < until => Some(until),
-            Some((until, p)) if at < until => (self.policy.priority(event) > p).then_some(at),
-            _ => Some(at),
-        }
-    }
-
-    /// When a line that never talks over another, due at `at`, may start:
-    /// at once, or at the end of the line being said.
-    pub fn after_busy(&self, at: f64) -> f64 {
-        match self.busy {
-            Some((until, _)) if at < until => until,
-            _ => at,
-        }
-    }
-
-    /// The first battle line due within `from..to` (audio clock), if any.
-    pub fn first_due(&self, from: f64, to: f64) -> Option<f64> {
-        self.due
-            .iter()
-            .copied()
-            .filter(|&d| d >= from - 1e-9 && d < to)
-            .reduce(f64::min)
-    }
-}
-
 /// How a match ended for the local player, as the room confirmed it: its
 /// line on the match's last stage's results.
 pub fn match_event(end: ddi_ui::state::room::MatchEnd) -> Event {
@@ -403,9 +284,6 @@ mod tests {
             assert!(p.priority(Event::StageWon) > p.priority(step));
             assert!(p.priority(step) > p.priority(Event::Survivors(2)));
             assert!(p.priority(step) > p.priority(Event::AttackLaunched));
-        }
-        for e in Event::ALL {
-            assert!(p.priority(e) > COMBO_PRIORITY, "{e:?}");
         }
         assert_eq!(p.id, "battle-voice-v3");
         for m in [AttackMoment::Incoming, AttackMoment::Launched] {
@@ -546,11 +424,15 @@ mod tests {
         a
     }
 
-    /// One battle line at a time: a moment that matters less than the
-    /// line speaking is passed over, never queued; one that matters more
-    /// speaks at once; once a line is over, anything speaks.
+    /// One line at a time, by the class table (plan `announcer-revamp`,
+    /// section 2.3; the director in place of `battle-voice-v3`'s
+    /// priorities, round S2a): an event due while an urgent line speaks
+    /// waits for its voice within its window, else is dropped; an urgent
+    /// line due then waits too, and goes first as the voice comes free;
+    /// an urgent line due while an event speaks cuts it; once a line is
+    /// over, anything speaks at once.
     #[test]
-    fn a_battle_line_speaks_over_less_and_never_waits() {
+    fn a_battle_line_waits_cuts_or_is_dropped_by_its_class() {
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(
             &[
@@ -565,20 +447,36 @@ mod tests {
             a.battle(&mut audio, Event::LifeCritical, 120.0),
             Some(critical)
         );
-        // Two left, while life critical speaks: passed over.
-        assert_eq!(a.battle(&mut audio, Event::Survivors(2), 121.0), None);
-        assert_eq!(a.trace.dropped(), 1);
-        // Out, while it speaks: an outcome over the player's life.
+        // Two left, while life critical speaks: it waits (a line said or
+        // waiting to be).
+        let two = Line::Battle(Event::Survivors(2));
+        assert_eq!(a.battle(&mut audio, Event::Survivors(2), 121.0), Some(two));
+        // Out, while it speaks: an urgent line of a higher order cuts it
+        // (the rules' `higher_order_cuts`).
         let out = Line::Battle(Event::Eliminated);
         assert_eq!(a.battle(&mut audio, Event::Eliminated, 121.5), Some(out));
-        // Its end over, a milestone speaks again.
+        a.flush(&mut audio);
+        let said = spoken(&a);
+        assert_eq!(said.len(), 2, "{}", words(&a));
+        assert_eq!(said[1].0, "battle eliminated");
+        assert!((said[1].1 - 121.53).abs() < 1e-9, "{}", words(&a));
+        assert_eq!(audio.stopped, [(1, super::super::CUT_FADE)]);
+        // Two left's window passed while it spoke.
+        assert_eq!(a.trace.dropped(), 1, "{}", words(&a));
+        // Over, anything speaks at once; an urgent line cuts an event.
+        assert_eq!(a.battle(&mut audio, Event::Survivors(2), 125.0), Some(two));
         assert_eq!(
-            a.battle(&mut audio, Event::Survivors(2), 124.0),
-            Some(Line::Battle(Event::Survivors(2)))
+            a.battle(&mut audio, Event::LifeCritical, 125.5),
+            Some(critical)
         );
-        let at: Vec<f64> = audio.voiced.iter().map(|v| v.1).collect();
-        assert_eq!(at.len(), 3);
-        assert!((at[0] - 120.03).abs() < 1e-9 && (at[1] - 121.53).abs() < 1e-9);
+        let said = spoken(&a);
+        assert!((said[3].1 - 125.53).abs() < 1e-9, "{}", words(&a));
+        let cut = a
+            .trace
+            .entries()
+            .filter(|e| e.fate == super::super::trace::Fate::SaidThenCut);
+        assert_eq!(cut.count(), 2, "{}", words(&a));
+        assert_eq!(audio.stopped.len(), 2);
     }
 
     /// A stage's play `moments` frames of half a second from song second
@@ -606,6 +504,8 @@ mod tests {
             a.tick(audio, &m);
             a.stage_play_end(audio, m.now);
         }
+        // The play's end: what waits starts as the voice comes free.
+        a.flush(audio);
     }
 
     /// A stage's play as the session runs a frame (the play's own lines,
@@ -637,6 +537,17 @@ mod tests {
             tell(i, a, audio);
             a.stage_play_end(audio, m.now);
         }
+        // The play's end: what waits starts as the voice comes free.
+        a.flush(audio);
+    }
+
+    /// The trace's words, for a failure's message.
+    fn words(a: &super::super::Announcer<f64>) -> String {
+        a.trace
+            .entries()
+            .map(|e| e.words())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn spoken(a: &super::super::Announcer<f64>) -> Vec<(&str, f64)> {
@@ -864,17 +775,15 @@ mod tests {
         }
     }
 
-    /// Below every battle line, as the combo lines are: the end's lines
-    /// wait for a battle line being said where it ends within the end
-    /// window, else they are dropped, never said late; dropped where a
-    /// battle line is due before they would be over; and a battle line
-    /// due while one speaks (a milestone, the results' outcome) starts at
-    /// its end. Never two voices at once, none cut off.
+    /// The lines of the play's end are outcomes (plan `announcer-revamp`,
+    /// section 2.3): they wait for a battle line being said, however long
+    /// (an outcome has no window); dropped where a step's line is due
+    /// before they would be over (round S2a: `step_due`); a battle line
+    /// due while one speaks waits for its end (an event, within its
+    /// window), as the results' outcome does. Never two voices at once.
     #[test]
-    fn the_end_lines_never_talk_over_a_battle_line_nor_wait_long_for_one() {
+    fn the_end_lines_wait_for_a_battle_line_and_never_talk_over_one() {
         use ddi_engine::rules::FullCombo;
-        let p = BATTLE_VOICE_V3;
-        assert_eq!(p.end_window, 1.0);
         // Held: a milestone of 0.8 s told half a second before the end.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["battle survivors 2", "gameplay cleared"], 0.8);
@@ -888,33 +797,61 @@ mod tests {
         assert_eq!(said[1].0, "gameplay cleared");
         assert!((said[1].1 - (119.03 + 0.8)).abs() < 1e-9, "at its end: {said:?}");
         one_at_a_time(&audio, 0.8);
-        // Dropped: the battle line goes on past the end window.
+        // Held however long the battle line goes on: no window.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(
-            &["battle survivors 2", "gameplay full combo", "gameplay cleared"],
-            p.end_window + 1.0,
+            &[
+                "battle survivors 2",
+                "gameplay full combo",
+                "gameplay cleared",
+            ],
+            2.0,
         );
-        play_out(&mut a, &mut audio, 20, (false, FullCombo::FC), |i, a, audio| {
-            if i == 19 {
-                a.battle(audio, Event::Survivors(2), 119.5);
-            }
-        });
-        assert_eq!(spoken(&a), [("battle survivors 2", 119.53)], "never said late");
-        assert_eq!(a.trace.dropped(), 2);
+        play_out(
+            &mut a,
+            &mut audio,
+            20,
+            (false, FullCombo::FC),
+            |i, a, audio| {
+                if i == 19 {
+                    a.battle(audio, Event::Survivors(2), 119.5);
+                }
+            },
+        );
+        let said = spoken(&a);
+        assert_eq!(
+            said.iter().map(|s| s.0).collect::<Vec<_>>(),
+            [
+                "battle survivors 2",
+                "gameplay full combo",
+                "gameplay cleared"
+            ],
+            "{}",
+            words(&a)
+        );
+        assert!((said[1].1 - 121.53).abs() < 1e-9 && (said[2].1 - 123.53).abs() < 1e-9);
+        one_at_a_time(&audio, 2.0);
         // Dropped: a step's line due while it would speak.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["battle step up", "gameplay cleared"], 0.8);
         a.battle_due(120.0);
-        play_out(&mut a, &mut audio, 20, (false, FullCombo::None), |_, _, _| {});
-        assert!(a.trace.spoken().is_empty(), "{:?}", a.trace.spoken());
+        play_out(
+            &mut a,
+            &mut audio,
+            20,
+            (false, FullCombo::None),
+            |_, _, _| {},
+        );
+        assert!(a.trace.spoken().is_empty(), "{}", words(&a));
         // A milestone told while cleared speaks: at its end.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["battle survivors 2", "gameplay cleared"], 0.8);
         play_out(&mut a, &mut audio, 20, (false, FullCombo::None), |_, _, _| {});
         a.battle(&mut audio, Event::Survivors(2), 119.9);
+        a.flush(&mut audio);
         let said = spoken(&a);
         assert_eq!(said[0], ("gameplay cleared", 119.53));
-        assert_eq!(said[1].0, "battle survivors 2");
+        assert_eq!(said[1].0, "battle survivors 2", "{}", words(&a));
         assert!((said[1].1 - (119.53 + 0.8)).abs() < 1e-9, "{said:?}");
         one_at_a_time(&audio, 0.8);
         // The results' outcome, the room confirming the stage while
@@ -981,103 +918,163 @@ mod tests {
         one_at_a_time(&audio, 0.5);
     }
 
-    /// A combo line is held back while a battle line speaks and said at
-    /// its end where that is within the combo window; dropped where its
-    /// moment has passed, or where a battle line is due before it would
-    /// be over; a battle line due while a combo line speaks starts at its
-    /// end. Never two voices at once.
+    /// A combo line is a remark (plan `announcer-revamp`, section 2.3):
+    /// held while an event line speaks and said at its end within its
+    /// window; dropped while an urgent line speaks; cut by an urgent line
+    /// due while it speaks, the new line starting at the cut; dropped
+    /// where a battle line is due before it would be over; an event due
+    /// while it speaks waits for its end. Never two voices at once but
+    /// for a cut's fade.
     #[test]
-    fn a_combo_line_waits_a_moment_for_a_battle_line_or_is_dropped() {
-        let p = BATTLE_VOICE_V3;
-        // Held: an attack line of 0.8 s at 119.6, the combo at 120.
+    fn a_combo_line_waits_for_an_event_and_gives_way_to_an_urgent_line() {
+        // Held: two left, 0.8 s at 119.53, the combo at 120.
         let mut audio = super::super::tests::Fake::default();
-        let mut a = stage(&["gameplay 100 combo", "battle attack incoming"], 0.8);
-        run(&mut a, &mut audio, 30, |i| i * 5, |i, a, audio| {
-            if i == 19 {
-                a.battle_by(audio, Event::AttackIncoming, 119.5, Some(130.0));
-            }
-        });
-        let spoken = a.trace.spoken();
-        let said: Vec<(&str, f64)> = spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect();
-        assert_eq!(said[0].0, "battle attack incoming");
+        let mut a = stage(&["gameplay 100 combo", "battle survivors 2"], 0.8);
+        run(
+            &mut a,
+            &mut audio,
+            30,
+            |i| i * 5,
+            |i, a, audio| {
+                if i == 19 {
+                    a.battle(audio, Event::Survivors(2), 119.5);
+                }
+            },
+        );
+        let said = spoken(&a);
+        assert_eq!(said.len(), 2, "{}", words(&a));
         assert_eq!(said[1].0, "gameplay 100 combo");
         assert!((said[1].1 - (119.53 + 0.8)).abs() < 1e-9, "at its end: {said:?}");
         one_at_a_time(&audio, 0.8);
-        // Dropped: the battle line longer than the combo's window.
+        // Dropped: the event line longer than the combo's window.
         let mut audio = super::super::tests::Fake::default();
-        let mut a = stage(&["gameplay 100 combo", "battle attack incoming"], p.combo_window + 1.0);
-        run(&mut a, &mut audio, 30, |i| i * 5, |i, a, audio| {
-            if i == 19 {
-                a.battle_by(audio, Event::AttackIncoming, 119.5, Some(130.0));
-            }
-        });
-        let spoken = a.trace.spoken();
-        let said: Vec<&str> = spoken.iter().map(|(f, _)| f.as_str()).collect();
-        assert_eq!(said, ["battle attack incoming"], "its moment passed");
-        assert!(a.trace.dropped() >= 1);
+        let mut a = stage(&["gameplay 100 combo", "battle survivors 2"], 2.0);
+        run(
+            &mut a,
+            &mut audio,
+            30,
+            |i| i * 5,
+            |i, a, audio| {
+                if i == 19 {
+                    a.battle(audio, Event::Survivors(2), 119.5);
+                }
+            },
+        );
+        let said: Vec<&str> = spoken(&a).iter().map(|s| s.0).collect();
+        assert_eq!(said, ["battle survivors 2"], "its moment passed");
+        assert_eq!(a.trace.dropped(), 1);
+        // Dropped: an urgent line speaking (an attack against the player).
+        let mut audio = super::super::tests::Fake::default();
+        let mut a = stage(&["gameplay 100 combo", "battle attack incoming"], 0.8);
+        run(
+            &mut a,
+            &mut audio,
+            30,
+            |i| i * 5,
+            |i, a, audio| {
+                if i == 19 {
+                    a.battle_by(audio, Event::AttackIncoming, 119.5, Some(130.0));
+                }
+            },
+        );
+        let said: Vec<&str> = spoken(&a).iter().map(|s| s.0).collect();
+        assert_eq!(said, ["battle attack incoming"], "{}", words(&a));
+        // Cut: the attack due while the combo line speaks.
+        let mut audio = super::super::tests::Fake::default();
+        let mut a = stage(&["gameplay 100 combo", "battle attack incoming"], 0.8);
+        run(
+            &mut a,
+            &mut audio,
+            30,
+            |i| i * 5,
+            |i, a, audio| {
+                if i == 21 {
+                    a.battle_by(audio, Event::AttackIncoming, 120.5, Some(130.0));
+                }
+            },
+        );
+        let said = spoken(&a);
+        assert_eq!(said[0], ("gameplay 100 combo", 120.03), "{}", words(&a));
+        assert_eq!(said[1].0, "battle attack incoming");
+        assert!(
+            (said[1].1 - 120.53).abs() < 1e-9,
+            "at the cut: {}",
+            words(&a)
+        );
+        assert_eq!(audio.stopped, [(1, super::super::CUT_FADE)]);
         // Dropped: a step's line due while it would speak.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["gameplay 100 combo", "battle step up"], 0.8);
         a.battle_due(120.4);
         run(&mut a, &mut audio, 30, |i| i * 5, |_, _, _| {});
-        assert!(a.trace.spoken().is_empty(), "{:?}", a.trace.spoken());
+        assert!(a.trace.spoken().is_empty(), "{}", words(&a));
         // A battle line due while a combo line speaks: at its end.
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(&["gameplay 100 combo", "battle survivors 2"], 0.8);
-        run(&mut a, &mut audio, 30, |i| i * 5, |i, a, audio| {
-            if i == 21 {
-                a.battle(audio, Event::Survivors(2), 120.5);
-            }
-        });
-        let spoken = a.trace.spoken();
-        let said: Vec<(&str, f64)> = spoken.iter().map(|(f, t)| (f.as_str(), *t)).collect();
+        run(
+            &mut a,
+            &mut audio,
+            30,
+            |i| i * 5,
+            |i, a, audio| {
+                if i == 21 {
+                    a.battle(audio, Event::Survivors(2), 120.5);
+                }
+            },
+        );
+        let said = spoken(&a);
         assert_eq!(said[0].0, "gameplay 100 combo");
         assert_eq!(said[1].0, "battle survivors 2");
         assert!((said[1].1 - (120.03 + 0.8)).abs() < 1e-9, "{said:?}");
         one_at_a_time(&audio, 0.8);
     }
 
-    /// A step's line never talks over a line being said: said at once,
-    /// or at the end of the line speaking where that is within the step
-    /// window, else passed over. A pack without it says nothing for it
-    /// (no fallback).
+    /// A step's line is an event: it never talks over a line being said,
+    /// said at once, or at the end of the line speaking where that is
+    /// within its window, else passed over. A pack without it says
+    /// nothing for it (no fallback).
     #[test]
     fn a_step_line_waits_up_to_a_second_never_over_a_line() {
-        let p = BATTLE_VOICE_V3;
         let up = Line::Battle(Event::StepUp);
         let mut audio = super::super::tests::Fake::default();
-        let mut a = stage(&["battle step up", "battle step down", "battle life critical"], 0.8);
-        assert_eq!(a.battle_patient(&mut audio, Event::StepUp, 120.0), Some(up));
-        // Life critical (it matters more) speaks over it, as v0 had it.
+        let mut a = stage(
+            &["battle step up", "battle step down", "battle life critical"],
+            0.8,
+        );
+        assert_eq!(a.battle(&mut audio, Event::StepUp, 120.0), Some(up));
+        // Life critical (urgent) cuts it.
         assert!(a.battle(&mut audio, Event::LifeCritical, 120.2).is_some());
         // A step down while life critical speaks (until 121.03): at its end.
         assert_eq!(
-            a.battle_patient(&mut audio, Event::StepDown, 120.5),
+            a.battle(&mut audio, Event::StepDown, 120.5),
             Some(Line::Battle(Event::StepDown))
         );
+        a.flush(&mut audio);
         let spoken = a.trace.spoken();
         let last = spoken.last().unwrap();
+        assert_eq!(last.0, "battle step down", "{}", words(&a));
         assert!((last.1 - 121.03).abs() < 1e-9, "{last:?}");
         // A line of two seconds: a step more than a second behind it is
         // passed over.
         let mut long = stage(&["battle step up", "battle life critical"], 2.0);
         long.battle(&mut audio, Event::LifeCritical, 130.0);
-        assert_eq!(long.battle_patient(&mut audio, Event::StepUp, 130.2), None);
-        assert_eq!(long.trace.dropped(), 1);
-        assert!(130.03 + 2.0 > 130.23 + p.step_window);
+        long.battle(&mut audio, Event::StepUp, 130.2);
+        long.flush(&mut audio);
+        assert_eq!(long.trace.dropped(), 1, "{}", words(&long));
         // A pack without the step lines: nothing in their place.
         let mut plain = stage(&["gameplay ready", "battle attack launched"], 1.0);
-        assert_eq!(plain.battle_patient(&mut audio, Event::StepUp, 150.0), None);
+        assert_eq!(plain.battle(&mut audio, Event::StepUp, 150.0), None);
         assert_eq!(plain.trace.absent(), ["battle step up"]);
     }
 
-    /// An attack against the player speaks over their life running low
-    /// and under an outcome, and only before its deadline (its shocks
+    /// An attack against the player is urgent: it waits for another
+    /// urgent line (their life running low, their going out) and cuts an
+    /// event or a remark, and starts only before its deadline (its shocks
     /// coming into view): past it nothing is said late. One of their own
-    /// speaks when nothing that matters as much does, else is passed
-    /// over, never queued. Neither falls back on another line.
+    /// is an event: it waits within its window. Neither falls back on
+    /// another line.
     #[test]
-    fn the_attack_lines_speak_by_their_priority_and_deadline() {
+    fn the_attack_lines_speak_by_their_class_and_deadline() {
         let mut audio = super::super::tests::Fake::default();
         let mut a = stage(
             &[
@@ -1091,55 +1088,38 @@ mod tests {
         );
         let incoming = Line::Battle(Event::AttackIncoming);
         let launched = Line::Battle(Event::AttackLaunched);
-        // Their life low, then an attack against them: over it, at once.
+        // Their life low, then an attack against them: it cuts it (a
+        // higher order among the urgent lines).
         a.battle(&mut audio, Event::LifeCritical, 120.0);
         assert_eq!(
             a.battle_by(&mut audio, Event::AttackIncoming, 120.5, Some(124.0)),
             Some(incoming)
         );
-        // Their own attack while that speaks: passed over.
-        assert_eq!(a.battle(&mut audio, Event::AttackLaunched, 121.0), None);
-        assert_eq!(a.trace.dropped(), 1);
-        // Once it is over, their own speaks; two left speaks over it.
+        // Their own attack while that speaks: at its end, in its window.
         assert_eq!(
-            a.battle(&mut audio, Event::AttackLaunched, 122.0),
+            a.battle(&mut audio, Event::AttackLaunched, 121.0),
             Some(launched)
         );
-        assert_eq!(
-            a.battle(&mut audio, Event::Survivors(2), 122.5),
-            Some(Line::Battle(Event::Survivors(2)))
-        );
-        // While two left speaks, their own again: passed over.
-        assert_eq!(a.battle(&mut audio, Event::AttackLaunched, 123.0), None);
-        // Out, then an attack against them: an outcome matters more.
-        a.battle(&mut audio, Event::Eliminated, 130.0);
-        assert_eq!(
-            a.battle_by(&mut audio, Event::AttackIncoming, 130.5, Some(134.0)),
-            None
-        );
-        assert_eq!(a.trace.dropped(), 3);
+        a.flush(&mut audio);
+        let said = spoken(&a);
+        assert_eq!(said[1], ("battle attack incoming", 120.53), "{}", words(&a));
+        assert!((said[2].1 - 121.73).abs() < 1e-9, "{}", words(&a));
+        assert_eq!(a.trace.dropped(), 0, "{}", words(&a));
+        // Two left, then an attack against them: it cuts two left.
+        a.battle(&mut audio, Event::Survivors(2), 130.0);
+        a.battle_by(&mut audio, Event::AttackIncoming, 130.5, Some(134.0));
+        let said = spoken(&a);
+        assert_eq!(said[4], ("battle attack incoming", 130.53), "{}", words(&a));
+        assert_eq!(audio.stopped.len(), 2);
         // Past its deadline (its shocks in view already): never late.
         assert_eq!(
             a.battle_by(&mut audio, Event::AttackIncoming, 140.0, Some(140.0)),
             None
         );
-        assert_eq!(a.trace.dropped(), 4);
+        assert_eq!(a.trace.dropped(), 1);
         assert_eq!(
             a.battle_by(&mut audio, Event::AttackIncoming, 140.0, Some(140.5)),
             Some(incoming)
-        );
-        let spoken = a.trace.spoken();
-        let said: Vec<&str> = spoken.iter().map(|(f, _)| f.as_str()).collect();
-        assert_eq!(
-            said,
-            [
-                "battle life critical",
-                "battle attack incoming",
-                "battle attack launched",
-                "battle survivors 2",
-                "battle eliminated",
-                "battle attack incoming",
-            ]
         );
         // A pack without them stays silent for them: nothing in their
         // place, though it has the play's lines.
@@ -1200,11 +1180,10 @@ mod tests {
     /// `voice-tail-v0`: a line counts as said until its voice ends, its
     /// reverb's tail not. A sound made here (1.4 s of voice, then a tail
     /// falling from 26 dB under it for 0.6 s) measures its tail from its
-    /// samples; a line that matters less, due during the first line's
-    /// voice, is passed over as before; due during its tail, it is said
-    /// at once, over the tail, which plays on under it to the sound's end
-    /// (the voice's report: the first's voice ended before the second
-    /// began, its sound after).
+    /// samples; a line due during the first line's voice waits for its
+    /// end; due during its tail, it is said at once, over the tail, which
+    /// plays on under it to the sound's end (the voice's report: the
+    /// first's voice ended before the second began, its sound after).
     #[test]
     fn a_line_due_over_another_s_tail_is_said_over_it() {
         let sound = super::super::tests::tailed_sound(1.4, 0.6);
@@ -1218,10 +1197,19 @@ mod tests {
             Some(incoming)
         );
         let voiced = 119.03 + sound.0 - sound.1;
-        // During its voice: passed over.
-        assert_eq!(a.battle(&mut audio, Event::AttackLaunched, voiced - 0.1), None);
-        assert_eq!(a.trace.dropped(), 1);
+        // During its voice: at its voice's end.
+        assert_eq!(
+            a.battle(&mut audio, Event::AttackLaunched, voiced - 0.1),
+            Some(launched)
+        );
+        a.flush(&mut audio);
+        let said = spoken(&a);
+        assert_eq!(said[1].0, "battle attack launched");
+        assert!((said[1].1 - voiced).abs() < 1e-9, "{said:?}");
         // During its tail: said at once.
+        let mut audio = super::super::tests::Fake::default();
+        let mut a = stage_tailed(&["battle attack incoming", "battle attack launched"], sound);
+        a.battle_by(&mut audio, Event::AttackIncoming, 119.0, Some(130.0));
         assert_eq!(
             a.battle(&mut audio, Event::AttackLaunched, voiced + 0.05),
             Some(launched)
@@ -1236,20 +1224,23 @@ mod tests {
         assert!(first_at + first_len > audio.voiced[1].1, "{:?}", audio.voiced);
         let ends = &a.trace.ends();
         assert!((ends[0].0 - voiced).abs() < 1e-9 && (ends[0].1 - (119.03 + sound.0)).abs() < 1e-9);
-        // Untailed, the same moment is passed over: the whole sound is
-        // said (as every StepMania pack's is).
+        // Untailed, the same moment waits for the whole sound (as every
+        // StepMania pack's is said).
         let mut audio = super::super::tests::Fake::default();
         let lines = ["battle attack incoming", "battle attack launched"];
         let mut a = stage_tailed(&lines, (sound.0, 0.0));
         a.battle_by(&mut audio, Event::AttackIncoming, 119.0, Some(130.0));
-        assert_eq!(a.battle(&mut audio, Event::AttackLaunched, voiced + 0.05), None);
+        a.battle(&mut audio, Event::AttackLaunched, voiced + 0.05);
+        a.flush(&mut audio);
+        let said = spoken(&a);
+        assert!((said[1].1 - (119.03 + sound.0)).abs() < 1e-9, "{said:?}");
         assert_eq!(a.trace.ends()[0].0, a.trace.ends()[0].1);
     }
 
     /// The lines that wait for quiet wait for a voice's end, not its
-    /// tail's: a step's line ([`super::super::Announcer::battle_patient`])
+    /// tail's: a step's line ([`super::super::Announcer::battle`])
     /// due during a battle line's tail is said at once, during its voice
-    /// at its voice's end; a combo line held for a battle line at that
+    /// at its voice's end; a combo line held for an event line at that
     /// line's voice's end; the results' outcome at the end of cleared's
     /// voice.
     #[test]
@@ -1263,20 +1254,27 @@ mod tests {
             let mut a = stage_tailed(&["battle attack incoming", "battle step up"], sound);
             a.battle_by(&mut audio, Event::AttackIncoming, 119.0, Some(130.0));
             assert_eq!(
-                a.battle_patient(&mut audio, Event::StepUp, at),
+                a.battle(&mut audio, Event::StepUp, at),
                 Some(Line::Battle(Event::StepUp))
             );
-            assert!((spoken(&a)[1].1 - want).abs() < 1e-9, "{:?}", spoken(&a));
+            a.flush(&mut audio);
+            assert!((spoken(&a)[1].1 - want).abs() < 1e-9, "{}", words(&a));
         }
-        // A combo line held for an attack line said at 119.53: at the end
+        // A combo line held for an event line said at 119.53: at the end
         // of its voice (120.93), not its sound (121.53).
         let mut audio = super::super::tests::Fake::default();
-        let mut a = stage_tailed(&["gameplay 100 combo", "battle attack incoming"], sound);
-        run(&mut a, &mut audio, 30, |i| i * 5, |i, a, audio| {
-            if i == 19 {
-                a.battle_by(audio, Event::AttackIncoming, 119.5, Some(130.0));
-            }
-        });
+        let mut a = stage_tailed(&["gameplay 100 combo", "battle survivors 2"], sound);
+        run(
+            &mut a,
+            &mut audio,
+            30,
+            |i| i * 5,
+            |i, a, audio| {
+                if i == 19 {
+                    a.battle(audio, Event::Survivors(2), 119.5);
+                }
+            },
+        );
         let said = spoken(&a);
         assert_eq!(said[1].0, "gameplay 100 combo");
         assert!((said[1].1 - 120.93).abs() < 1e-9, "{said:?}");

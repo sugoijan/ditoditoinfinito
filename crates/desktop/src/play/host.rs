@@ -341,9 +341,10 @@ pub struct Host {
     /// works its stale plays out first, `Songs::chart_loaded`).
     pub chart_loaded: Option<ChartLoadedFn>,
     after: Rc<Cell<Option<After>>>,
-    /// The results' grade landed (`ResultsActions::landed`): their line
+    /// The results' grade landed (`ResultsActions::landed`), and how (a
+    /// press skipped the reveal, Settings over the results): their line
     /// is said at the next step.
-    landed: Rc<Cell<bool>>,
+    landed: Rc<Cell<Option<ddi_session::announcer::Landed>>>,
     /// What the prompt's buttons chose, for the next poll.
     choice: Rc<RefCell<Option<PromptChoice>>>,
     /// The devices as the prompt's Start sees them (new ones are offered
@@ -1362,11 +1363,11 @@ impl Host {
             }
             Stage::Results(mut r) => {
                 // Their grade landed: their line, on the play's sound.
-                if self.landed.take()
+                if let Some(landed) = self.landed.take()
                     && let Some(line) = r.results_line.take()
                     && let Some(sound) = r.lingering.as_mut()
                 {
-                    let said = line.say(sound);
+                    let said = line.say_landed(sound, landed);
                     ddi_log::debug!(
                         target: "ddi::announcer",
                         lines = %ddi_session::said::lines(said.iter().map(String::as_str)),
@@ -2804,9 +2805,9 @@ impl Host {
         };
         let song_list = results_action(&self.after, || After::Leave, true);
         // The grade landed: their line (round AN).
-        self.landed.set(false);
+        self.landed.set(None);
         let landed = self.landed.clone();
-        let landed: ActionFn = Rc::new(move |_, _| landed.set(true));
+        let landed: ActionFn = Rc::new(move |env, _| landed.set(Some(env.state.borrow().landed)));
         let mut data = plan.data;
         // A scene's results show their grade at once (its line is said on
         // the scene's clock).

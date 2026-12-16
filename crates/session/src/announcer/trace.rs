@@ -1,38 +1,31 @@
 //! The announcer's trace and what is speaking (plan `announcer-revamp`,
-//! sections 2.9 and 2.11, built as step 1 of section 2.16): every moment
-//! the announcer decided about leaves an entry, raised at, what it asked
-//! for and what came of it (said, with its take, its sound and when its
-//! voice and its sound end; waited behind a line, until when; dropped,
-//! and why). One record: what the announcer's report said
+//! sections 2.9 and 2.11, built as step 1 of section 2.16 and taken over
+//! by the director in step 2, round S2a): every moment the director
+//! decided about leaves an entry, raised at, what it asked for and what
+//! came of it (said, with its take, its sound and when its voice and its
+//! sound end; waited behind a line, until when; cut by another, and how;
+//! dropped, and why). One record: what the announcer's report said
 //! ([`Trace::spoken`], [`Trace::ends`], [`Trace::dropped`],
 //! [`Trace::missing`], [`Trace::absent`]) is read off it. It decides
-//! nothing: the rules of what is said are `super`'s, unchanged.
+//! nothing: the director does (`ddi_voice_director`, `super::Announcer`).
 //!
-//! The entry's form is the director core's where today's announcer knows
-//! the same thing (`ddi_voice_director`: its [`Class`], [`Sense`] and
-//! [`Fate`] as they are; the steps and the reasons under the core's names
-//! and fields), so step 2 keeps the record's shape. Where the core's
-//! types do not fit today's announcer they are this module's own, and
-//! step 2 converts them: a battle stage ranks by a priority, not a class
-//! ([`Reason::Outranked`]); a waited line may have no line ahead of it in
-//! the trace ([`Step::Waited`], [`Reason::WindowPassed`]); a line not
-//! decoded yet, no room before the first note, a battle line due over a
-//! line and the stage's outcome told elsewhere are reasons the core does
-//! not have. Today's moments have no class or
-//! sense (`None`) and no subject, and are named by the line they ask for.
+//! The entry is the director core's ([`ddi_voice_director::Entry`])
+//! as the game keeps it: its [`Class`], [`Sense`], [`Fate`] and
+//! [`Reason`] as they are; its steps those the game's voice has (a pack's
+//! own class or sense is the study's), a line said naming the shell's
+//! sound ([`ddi_platform::SoundId`]) in place of the core's number; its
+//! times on the audio clock (`at` when the moment was raised, the rest
+//! when a line starts, is cut or is dropped); its `kind` the line the
+//! moment asked for, by folder, as before.
 
 use std::collections::VecDeque;
 
 use ddi_platform::SoundId;
-pub use ddi_voice_director::{Class, Fate, Sense};
+pub use ddi_voice_director::{Class, CutRule, Fate, Reason, Sense, Shape};
 use serde::Serialize;
 
 /// How many entries a voice keeps: the last ones.
 pub const TRACE_ENTRIES: usize = 256;
-
-/// The name the shared gap between gated lines goes by in a
-/// [`Reason::Cooldown`] (`COMBO_GAP`, `COMMENT_GAP`: one clock).
-pub const SHARED_GAP: &str = "shared gap";
 
 /// One moment's record.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -41,21 +34,17 @@ pub struct Entry {
     pub id: usize,
     /// When it was raised (the audio clock's now as it was decided).
     pub at: f64,
-    /// What it asked for: the first line it tried, by folder (today's
-    /// moments are named by their line).
+    /// What it asked for: the line, by folder.
     pub kind: String,
-    /// Its class and sense: none today (the announcer has neither).
+    /// Its class and sense, the core's (the sense the one it was said
+    /// with).
     pub class: Option<Class>,
     pub sense: Option<Sense>,
-    /// Its battle priority in a stage
-    /// (`super::battle::VoicePolicy::priority`; the combo and end lines'
-    /// `COMBO_PRIORITY`), where today's announcer ranks it.
-    pub priority: Option<u8>,
     /// The line said for it, after fallbacks, by folder.
     pub line: Option<String>,
     /// The latest it may start, where it has a deadline or a window.
     pub until: Option<f64>,
-    /// What it is about (a judgment): none today.
+    /// What it is about (a judgment): none in the game yet.
     pub subject: Option<u32>,
     pub steps: Vec<Step>,
     pub fate: Fate,
@@ -65,17 +54,16 @@ pub struct Entry {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum Step {
-    /// The line it asked for had no sound; said with a later one (a
-    /// fallback, or the next of the results' lines in their order).
+    /// The line it asked for had no sound; said with a fallback.
     FellBack {
         wanted: String,
         said: String,
     },
-    /// Queued behind entry `behind` (`None`: a line the trace no longer
-    /// holds, or none), from `at`, its window or deadline `until`.
+    /// Queued behind entry `behind` from `at`, its window or deadline
+    /// `until`.
     Waited {
         at: f64,
-        behind: Option<usize>,
+        behind: usize,
         until: Option<f64>,
     },
     /// Started (or scheduled) at `at`: take `take` of its line (its place
@@ -88,60 +76,36 @@ pub enum Step {
         sound_end: f64,
         sound: SoundId,
     },
+    /// Cut at `at` by entry `by` under `rule`: faded out over `fade`
+    /// seconds along `shape` ([`ddi_platform::AudioBackend::stop`]), the
+    /// next line starting at `next`.
+    Cut {
+        at: f64,
+        by: usize,
+        fade: f64,
+        shape: Shape,
+        rule: CutRule,
+        next: f64,
+    },
     Dropped {
         at: f64,
         reason: Reason,
     },
-}
-
-/// Why a moment was not said. Those today's announcer never gives
-/// ([`Reason::NotHere`], [`Reason::ToldBy`]) are kept for the director.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(tag = "why", rename_all = "snake_case")]
-pub enum Reason {
-    /// The shared gap since the last gated line ([`SHARED_GAP`]) runs
-    /// until `until` (counted as the gap is: the frames' host seconds,
-    /// each at most a quarter second, from the moment on).
-    Cooldown { family: String, until: f64 },
-    /// In a stage, a line speaking (entry `by`) of this priority or more.
-    Outranked { by: Option<usize>, priority: u8 },
-    /// It could not start before `until` (its deadline or window): the
-    /// voice was free at `free_at`, behind entry `behind`.
-    WindowPassed {
-        until: f64,
-        free_at: f64,
-        behind: Option<usize>,
+    /// Known to the director, never said itself (a press that skipped
+    /// the results' reveal, a step's line due).
+    Noted {
+        at: f64,
     },
-    /// In a stage, a battle line due at `due` (a step's) while it would
-    /// speak.
-    DueOver { due: f64 },
-    /// In a stage, the outcome for the player said by entry `by`, or
-    /// (`None`) to be said by the stage's results.
-    OutcomeTold { by: Option<usize> },
-    /// No room before the first note: it would have to start before
-    /// `start` to end by `by`, or after the line before it.
-    NoRoom { start: f64, by: f64 },
-    /// No sound of any of `tried` (and their fallbacks) in the pack.
-    NoLine { tried: Vec<String> },
-    /// Its sound was being decoded and was not yet.
-    NotDecoded { tried: Vec<String> },
-    /// Not for this purpose (a replay's, a stage's).
-    NotHere,
-    /// The same moment was told by entry `by`.
-    ToldBy { by: usize },
 }
 
-impl Reason {
-    /// Whether the announcer's report counted it among the lines passed
-    /// over (the old `Report::dropped`, now [`Trace::dropped`]): all but
-    /// the pack's lack, a sound not decoded and no room before the first
-    /// note.
-    fn passed_over(&self) -> bool {
-        !matches!(
-            self,
-            Reason::NoLine { .. } | Reason::NotDecoded { .. } | Reason::NoRoom { .. }
-        )
-    }
+/// Whether the announcer's report counted it among the lines passed over
+/// (the old `Report::dropped`, now [`Trace::dropped`]): all but the
+/// pack's lack, a sound not decoded and no room before the first note.
+fn passed_over(r: &Reason) -> bool {
+    !matches!(
+        r,
+        Reason::NoLine { .. } | Reason::NotDecoded { .. } | Reason::NoRoom { .. }
+    )
 }
 
 /// The line last started or scheduled, or the one speaking at a time.
@@ -207,6 +171,15 @@ impl Trace {
         self.entries.iter().filter(move |e| e.id >= id)
     }
 
+    /// What entry `id` asked for, while it is held.
+    pub fn kind_of(&self, id: usize) -> Option<String> {
+        self.entries
+            .iter()
+            .rev()
+            .find(|e| e.id == id)
+            .map(|e| e.kind.clone())
+    }
+
     /// The last decision: the newest entry.
     pub fn last_decision(&self) -> Option<&Entry> {
         self.entries.back()
@@ -257,7 +230,7 @@ impl Trace {
             + self
                 .entries
                 .iter()
-                .filter(|e| e.dropped().is_some_and(Reason::passed_over))
+                .filter(|e| e.dropped().is_some_and(passed_over))
                 .count() as u32
     }
 
@@ -288,23 +261,39 @@ impl Trace {
     /// Keeps `entry` (numbered here), the oldest let go past
     /// [`TRACE_ENTRIES`] (what it counted kept), and a debug record of it
     /// (`ddi::announcer`). Its number.
+    #[cfg(test)]
     pub(super) fn push(&mut self, mut entry: Entry) -> usize {
-        let id = self.next;
-        entry.id = id;
-        self.next += 1;
-        if let Some(s) = entry.speaking() {
-            self.last = Some(s);
+        entry.id = self.next;
+        let id = entry.id;
+        self.keep(entry);
+        id
+    }
+
+    /// Entry `entry.id` as the director has it now: kept anew, or in place
+    /// of what was kept of it where that changed (a debug record each
+    /// time, `ddi::announcer`). One the ring let go is not kept again.
+    pub(super) fn keep(&mut self, entry: Entry) {
+        if entry.id < self.next {
+            let Some(old) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
+                return;
+            };
+            if *old == entry {
+                return;
+            }
+            *old = entry;
+            let e = old.clone();
+            self.noted(&e);
+            self.started(&e);
+            return;
         }
-        ddi_log::debug!(
-            target: "ddi::announcer",
-            entry = %crate::said::trace_entry(&entry),
-            "an announcer's moment"
-        );
+        self.next = entry.id + 1;
+        self.started(&entry);
+        self.noted(&entry);
         if self.entries.len() == TRACE_ENTRIES
             && let Some(old) = self.entries.pop_front()
             && let Some(r) = old.dropped()
         {
-            if r.passed_over() {
+            if passed_over(r) {
                 self.left.dropped += 1;
             }
             let list = match r {
@@ -319,21 +308,41 @@ impl Trace {
             }
         }
         self.entries.push_back(entry);
-        id
+    }
+
+    /// The line last started follows `entry` where it started it (or is
+    /// it, cut since).
+    fn started(&mut self, entry: &Entry) {
+        if let Some(s) = entry.speaking()
+            && self
+                .last
+                .as_ref()
+                .is_none_or(|l| l.entry == s.entry || s.start >= l.start)
+        {
+            self.last = Some(s);
+        }
+    }
+
+    /// A debug record of `entry` as it is now.
+    fn noted(&self, entry: &Entry) {
+        ddi_log::debug!(
+            target: "ddi::announcer",
+            entry = %crate::said::trace_entry(entry),
+            "an announcer's moment"
+        );
     }
 }
 
 impl Entry {
     /// A moment raised at `at` asking for `kind` (a line's folder), its
     /// outcome still to come.
-    pub(super) fn raised(at: f64, kind: String) -> Entry {
+    pub fn raised(at: f64, kind: String) -> Entry {
         Entry {
             id: 0,
             at,
             kind,
             class: None,
             sense: None,
-            priority: None,
             line: None,
             until: None,
             subject: None,
@@ -342,8 +351,14 @@ impl Entry {
         }
     }
 
-    /// Its line, where it was said: as [`Speaking`].
+    /// Its line, where it was said: as [`Speaking`], its voice and its
+    /// sound ending at its cut where one came (the cut's fade the sound's
+    /// last).
     pub fn speaking(&self) -> Option<Speaking> {
+        let cut = self.steps.iter().find_map(|s| match *s {
+            Step::Cut { at, fade, .. } => Some((at, fade)),
+            _ => None,
+        });
         self.steps.iter().find_map(|s| match *s {
             Step::Said {
                 at,
@@ -358,8 +373,8 @@ impl Entry {
                 take,
                 sound,
                 start: at,
-                voiced_end,
-                sound_end,
+                voiced_end: cut.map_or(voiced_end, |(c, _)| voiced_end.min(c.max(at))),
+                sound_end: cut.map_or(sound_end, |(c, f)| sound_end.min(c.max(at) + f)),
             }),
             _ => None,
         })
@@ -378,16 +393,17 @@ impl Entry {
     /// line asked for, then each step. Lines by folder (as
     /// `ddi_ui::said::line` names them), times in context seconds.
     pub fn words(&self) -> String {
-        let line = |f: &str| ddi_ui::said::line(f).as_str().to_string();
-        let lines = |fs: &[String]| fs.iter().map(|f| line(f)).collect::<Vec<_>>().join(", ");
-        let entry = |by: &Option<usize>| match by {
-            Some(id) => format!("#{id}"),
-            None => "a line".into(),
+        // A folder by its line; a moment of the director's own with no
+        // line (a battle line due ahead) by its kind's name.
+        let line = |f: &str| {
+            if super::rules().kind(f).is_some() {
+                f.to_string()
+            } else {
+                ddi_ui::said::line(f).as_str().to_string()
+            }
         };
+        let lines = |fs: &[String]| fs.iter().map(|f| line(f)).collect::<Vec<_>>().join(", ");
         let mut out = format!("#{} at {:.3} {}", self.id, self.at, line(&self.kind));
-        if let Some(p) = self.priority {
-            out.push_str(&format!(" (priority {p})"));
-        }
         if let Some(until) = self.until {
             out.push_str(&format!(" (until {until:.3})"));
         }
@@ -398,8 +414,7 @@ impl Entry {
                     format!("{} not there, {} instead", line(wanted), line(said))
                 }
                 Step::Waited { at, behind, until } => format!(
-                    "waited from {at:.3} behind {}{}",
-                    entry(behind),
+                    "waited from {at:.3} behind #{behind}{}",
                     until.map_or(String::new(), |u| format!(" until {u:.3} at most"))
                 ),
                 Step::Said {
@@ -411,22 +426,33 @@ impl Entry {
                 } => format!(
                     "said at {at:.3} (take {take}, sound {sound}), voiced to {voiced_end:.3}, sound to {sound_end:.3}"
                 ),
+                Step::Cut {
+                    at,
+                    by,
+                    fade,
+                    rule,
+                    ..
+                } => format!(
+                    "cut at {at:.3} by #{by} ({}), faded over {:.0} ms",
+                    cut_rule(*rule),
+                    fade * 1000.0
+                ),
+                Step::Noted { at } => format!("noted at {at:.3}"),
                 Step::Dropped { at, reason } => format!(
                     "dropped at {at:.3}: {}",
                     match reason {
                         Reason::Cooldown { family, until } => {
                             format!("{family} until {until:.3}")
                         }
-                        Reason::Outranked { by, priority } => {
-                            format!("{} of priority {priority} speaking", entry(by))
+                        Reason::Outranked { by, class } => {
+                            format!("#{by}, {} line, speaking", class.name().to_lowercase())
                         }
                         Reason::WindowPassed {
                             until,
                             free_at,
                             behind,
                         } => format!(
-                            "the voice free at {free_at:.3} behind {}, past {until:.3}",
-                            entry(behind)
+                            "the voice free at {free_at:.3} behind #{behind}, past {until:.3}"
                         ),
                         Reason::DueOver { due } => {
                             format!("a battle line due at {due:.3} over it")
@@ -437,6 +463,9 @@ impl Entry {
                         Reason::OutcomeTold { by: None } => {
                             "the outcome to be told by the results".into()
                         }
+                        Reason::Late { until } => {
+                            format!("its latest start {until:.3} already past")
+                        }
                         Reason::NoRoom { start, by } => {
                             format!("no room from {start:.3} to end by {by:.3}")
                         }
@@ -446,11 +475,42 @@ impl Entry {
                         }
                         Reason::NotHere => "not for this purpose".into(),
                         Reason::ToldBy { by } => format!("told by #{by}"),
+                        Reason::UnknownKind => "a moment the rules do not know".into(),
+                        Reason::Stopped { by } => format!("stopped by #{by}"),
+                        Reason::Skipped { by } => format!("the reveal skipped by #{by}"),
+                        Reason::Silenced { by } => format!("Settings over the results, #{by}"),
+                        Reason::BehindEndLine { by, left } => {
+                            format!("#{by}, the play's end line, had {left:.3} s left")
+                        }
+                        Reason::EndLineCut { by } => {
+                            format!("the play's end line cut by #{by}")
+                        }
+                        Reason::ResultsFull { most } => {
+                            format!("{most} results lines already")
+                        }
+                        Reason::NoTime { by, voiced } => {
+                            format!("its {voiced:.3} s could not end by {by:.3}")
+                        }
                     }
                 ),
             });
         }
         out
+    }
+}
+
+/// A cut's rule, in a few words.
+fn cut_rule(rule: CutRule) -> &'static str {
+    match rule {
+        CutRule::Table => "the class table",
+        CutRule::HigherOrder => "a higher order",
+        CutRule::BattleOverMilestone => "a battle line over a milestone",
+        CutRule::CommentOverIntro => "the comment over the intro",
+        CutRule::Retort => "the retort",
+        CutRule::Stop => "a stop",
+        CutRule::Skip => "the reveal skipped",
+        CutRule::Covered => "Settings over the results",
+        CutRule::EndLine => "a results line over the end line",
     }
 }
 

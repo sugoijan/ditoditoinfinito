@@ -3,9 +3,10 @@
 //! the trace and "now speaking" change nothing a player hears). Every call
 //! the fake audio is given (`FakeAudio::calls`: the voice's sounds with
 //! their start and gain, the music's, every stop and ramp, each at the
-//! host second it came) is written for each play and compared with
-//! `heard.txt`, recorded from the announcer as it was before the trace
-//! replaced its report.
+//! host second it came, a cut's `stop` among them) is written for each
+//! play and compared with `heard.txt`: recorded before the trace replaced
+//! the announcer's report (step 1) and again where step 2's director
+//! changed what is heard on purpose (round S2a).
 //!
 //! - A call moved: the test fails saying which lines differ. Where the
 //!   change is meant (a rule of what is said changed on purpose), record
@@ -276,7 +277,13 @@ fn heard() -> String {
     // The results' line waiting for the grade: landed after the reveal,
     // landed at once (a press skipped it), and said on the play's sound
     // outliving the session (desktop's way).
-    for (name, after) in [("results revealed", 2.5), ("results skipped", 0.2)] {
+    // A press that skipped the reveal fades what speaks and leaves the
+    // cheer out (round S2a: D3 and O18).
+    use crate::announcer::Landed;
+    for (name, after, landed) in [
+        ("results revealed", 2.5, Landed::Revealed),
+        ("results skipped", 0.2, Landed::Skipped),
+    ] {
         own_play(
             &mut out,
             name,
@@ -286,11 +293,11 @@ fn heard() -> String {
             &[],
             heard_voice(&lines, &[]),
             |c| c.results_line_waits = true,
-            |clock, s| {
+            move |clock, s| {
                 *clock.borrow_mut() += after;
-                s.say_results_line();
+                s.say_results_line_landed(landed);
                 // Once.
-                s.say_results_line();
+                s.say_results_line_landed(landed);
             },
         );
     }

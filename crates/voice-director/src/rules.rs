@@ -188,6 +188,20 @@ pub enum Tag {
     /// only its last fallback; round AV6's proposal said it on the
     /// results as the grade lands, before the grade's line.
     Lamp,
+    /// Says how a battle stage ended for the player (out of it, won, not
+    /// won, drawn; the match's): once such a line has started in a stage,
+    /// the play's own outcome ([`Tag::PlayOutcome`]) is not said after it
+    /// (today's `battle-voice-v2`, kept by round S2a).
+    Settles,
+    /// The play's own outcome (cleared, failed): not said in a stage once
+    /// a line tagged [`Tag::Settles`] has started there.
+    PlayOutcome,
+    /// A battle line known to be due at a time ahead (a step decided
+    /// before its boundary; the moment's [`crate::Moment::until`]): noted,
+    /// never said itself; until then a stage's play lines (a milestone, a
+    /// broken combo, the play's end lines) that would still speak at it
+    /// are dropped (today's `battle-voice-v1`, kept by round S2a).
+    Due,
 }
 
 /// D2's part that was open (O17): how a results line raised while the
@@ -982,7 +996,7 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some("gameplay failed"),
-            &[Tag::End],
+            &[Tag::End, Tag::PlayOutcome],
         ),
         kind(
             "cleared",
@@ -994,7 +1008,7 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some("gameplay cleared"),
-            &[Tag::End],
+            &[Tag::End, Tag::PlayOutcome],
         ),
         kind(
             "full_combo",
@@ -1391,7 +1405,37 @@ fn kinds() -> Vec<Kind> {
             Neutral,
             "select music comment comfortable",
         ),
+        // A step decided ahead of its boundary (round S2a: the game's
+        // `battle_due`): noted, its line due at the moment's `until`.
+        kind(
+            "step_due",
+            Battle,
+            Today,
+            Event,
+            Neutral,
+            0,
+            None,
+            None,
+            None,
+            &[Tag::Due],
+        ),
     ]);
+    // The lines that say how a stage ended for the player (today's
+    // priority of `battle eliminated` and above, `battle-voice-v2`).
+    for kind in &mut k {
+        if matches!(
+            kind.id.as_str(),
+            "eliminated"
+                | "stage_won"
+                | "stage_not_won"
+                | "stage_drawn"
+                | "match_won"
+                | "match_not_won"
+                | "match_drawn"
+        ) {
+            kind.tags.push(Tag::Settles);
+        }
+    }
     k
 }
 

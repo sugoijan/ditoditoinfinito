@@ -539,11 +539,12 @@ impl GameLoop {
         }
     }
 
-    /// The results' grade landed: their line said, where it waited for
-    /// it (round AN).
-    pub(crate) fn say_results_line(&mut self) {
+    /// The results' grade landed, as `how` (round S2a: a press skipped
+    /// the reveal, Settings over the results): their line said, where it
+    /// waited for it (round AN).
+    pub(crate) fn say_results_line(&mut self, how: ddi_session::announcer::Landed) {
         if let Some(s) = self.session.as_mut() {
-            s.say_results_line();
+            s.say_results_line_landed(how);
         }
     }
 

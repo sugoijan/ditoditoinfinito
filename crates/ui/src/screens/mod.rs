@@ -342,6 +342,9 @@ pub struct ThemeState {
     pub stage: Option<results::StageView>,
     /// The results' grade is being revealed (round AN, `results_reveal.rs`).
     pub revealing: bool,
+    /// How the results' grade last landed (round S2a), as their landing's
+    /// action reads it ([`results::ResultsActions::landed`]).
+    pub landed: results::Landed,
     /// A chooser, while it is up (`chooser.rs`).
     pub chooser: Option<ChooserState>,
     /// A dial, while it is up (`dial.rs`, round ST4).

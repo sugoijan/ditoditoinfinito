@@ -3703,11 +3703,14 @@ impl GameCanvas {
         // with the session (round AN).
         let landed: ActionFn = {
             let game = self.game.clone();
-            Rc::new(move |_, _| {
+            Rc::new(move |env, _| {
+                // How it landed (a press skipped the reveal, Settings over
+                // the results), for the announcer.
+                let how = env.state.borrow().landed;
                 if let Ok(mut g) = game.try_borrow_mut()
                     && let Some(g) = g.as_mut()
                 {
-                    g.say_results_line();
+                    g.say_results_line(how);
                 }
             })
         };
@@ -3775,7 +3778,7 @@ impl GameCanvas {
                 // landing is said now (review 2).
                 self.results_failed = true;
                 if let Some(g) = self.game.borrow_mut().as_mut() {
-                    g.say_results_line();
+                    g.say_results_line(ddi_session::announcer::Landed::Revealed);
                 }
             }
         }

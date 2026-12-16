@@ -79,6 +79,20 @@ const SETTINGS: &str = "Results.Settings";
 /// The song offset set (seconds).
 pub type OffsetFn = Rc<dyn Fn(f64)>;
 
+/// How the grade landed (round S2a), for the shell's announcer (plan
+/// `announcer-revamp`, D3 and D4): the screen's state holds it as the
+/// landing's action runs ([`ResultsActions::landed`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Landed {
+    /// At the reveal's end, or at once where nothing is revealed.
+    #[default]
+    Revealed,
+    /// A press skipped the reveal.
+    Skipped,
+    /// Another screen (Settings) opened over the results.
+    Covered,
+}
+
 /// The shell's part of the screen.
 #[derive(Clone, Default)]
 pub struct ResultsActions {
@@ -89,8 +103,9 @@ pub struct ResultsActions {
     pub offset: Option<OffsetFn>,
     /// The grade has landed (round AN: at once where nothing is
     /// revealed; at the reveal's end, under reduced motion too, or the
-    /// press that skips it): the
-    /// shell's announcer says the results' line now. Called once.
+    /// press that skips it, or another screen over them; how, the
+    /// screen's state's `landed`): the shell's announcer says the
+    /// results' line now. Called once.
     pub landed: Option<ActionFn>,
 }
 
@@ -1901,7 +1916,7 @@ impl ResultsScreen {
             // Nothing revealed (or its end told already, or waiting for
             // its beat): the line now, or when the beat is over.
             if self.say_at.is_none_or(|at| self.age >= at) {
-                self.tell_landed(cx);
+                self.tell_landed(cx, Landed::Revealed);
             }
             return;
         };
@@ -1915,7 +1930,7 @@ impl ResultsScreen {
             if beat > 0.0 {
                 self.say_at = Some(self.age + beat);
             } else {
-                self.tell_landed(cx);
+                self.tell_landed(cx, Landed::Revealed);
             }
         }
     }
@@ -1970,10 +1985,10 @@ impl ResultsScreen {
 
     /// Everything shown as built, the shell told: the reveal's end, or a
     /// press that skipped it, or another screen over this one.
-    fn finish_reveal(&mut self, root: &mut Actor, cx: &mut Cx) {
+    fn finish_reveal(&mut self, root: &mut Actor, cx: &mut Cx, how: Landed) {
         self.show_all(root);
         self.say_at = None;
-        self.tell_landed(cx);
+        self.tell_landed(cx, how);
         // A stage's standings too: at their end (round SR).
         self.stage_skip(root);
     }
@@ -2003,11 +2018,12 @@ impl ResultsScreen {
         }
     }
 
-    /// The shell told, once, that the grade landed.
-    fn tell_landed(&mut self, cx: &mut Cx) {
+    /// The shell told, once, that the grade landed, and `how`.
+    fn tell_landed(&mut self, cx: &mut Cx, how: Landed) {
         if std::mem::replace(&mut self.landed, true) {
             return;
         }
+        self.env.state.borrow_mut().landed = how;
         if let Some(landed) = self.actions.landed.clone() {
             let env = self.env.clone();
             landed(&env, cx);
@@ -2225,7 +2241,7 @@ impl Screen for ResultsScreen {
     /// everything is there).
     fn shown(&mut self, shown: bool, root: &mut Actor, cx: &mut Cx) {
         if !shown {
-            self.finish_reveal(root, cx);
+            self.finish_reveal(root, cx, Landed::Covered);
         }
     }
 
@@ -2321,11 +2337,11 @@ impl Screen for ResultsScreen {
         // and does nothing else (round AN).
         if self.say_at.is_some() && self.reveal.is_none() {
             self.say_at = None;
-            self.tell_landed(cx);
+            self.tell_landed(cx, Landed::Revealed);
         }
         if let Some(pointer) = self.skips(input) {
             if self.reveal.is_some() {
-                self.finish_reveal(root, cx);
+                self.finish_reveal(root, cx, Landed::Skipped);
                 self.swallow = pointer;
                 self.env.state.borrow_mut().revealing = false;
             } else if self.stage_skip(root) {

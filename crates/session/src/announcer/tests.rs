@@ -4,10 +4,11 @@ use ddi_engine::rules::presets;
 use ddi_platform::{ClockSample, DeviceFingerprint, SoundId};
 
 /// Plays nothing: a buffer is its length in seconds; the voice's starts
-/// and gains are kept.
+/// and gains are kept, and its cuts (the sound and the fade's seconds).
 #[derive(Default)]
 pub(super) struct Fake {
     pub(super) voiced: Vec<(f64, f64, f32)>,
+    pub(super) stopped: Vec<(SoundId, f64)>,
 }
 
 impl AudioBackend for Fake {
@@ -42,6 +43,9 @@ impl AudioBackend for Fake {
         self.voiced.push((*b, at, volume));
         // Each sound its own handle, from 1.
         Ok(self.voiced.len() as SoundId)
+    }
+    fn stop(&mut self, id: SoundId, seconds: f64) {
+        self.stopped.push((id, seconds));
     }
 }
 
@@ -230,7 +234,13 @@ fn song_select_says_another_intro_each_entering() {
     }
     let mut menu_voice = MenuVoice::new("voice".into(), voice);
     let said: Vec<String> = (0..6)
-        .map(|k| menu_voice.ask(Line::SelectMusicIntro, f64::from(k)).unwrap().1)
+        .map(|k| {
+            menu_voice
+                .ask(Line::SelectMusicIntro, f64::from(k), |_| 1.0)
+                .say
+                .unwrap()
+                .1
+        })
         .collect();
     let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
     assert_eq!(distinct.len(), 6, "{said:?}");
@@ -368,8 +378,13 @@ fn a_comment_not_decoded_when_due_is_said_once_it_is() {
     assert!((said - TIMING.at(11.0)).abs() < 0.05, "{said}");
 }
 
+/// The director in place of 5.1's shared gap (round S2a, plan
+/// `announcer-revamp`, section 2.3): a milestone due while another speaks
+/// waits for its voice within its window; a combo broken from 50 or more
+/// says `combo stopped`, cutting a milestone (urgent over remark); the
+/// comments come from ten seconds into the play whatever the combo said.
 #[test]
-fn combos_speak_behind_the_shared_gate() {
+fn combos_wait_for_the_voice_and_a_break_cuts_them() {
     let lines = [
         (Line::Combo(100), 1.0),
         (Line::Combo(200), 1.0),
@@ -381,27 +396,42 @@ fn combos_speak_behind_the_shared_gate() {
     let mut a = announcer(&lines, 0.0, None);
     run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = 99);
     run(&mut a, &mut audio, 3.0, 3.1, |m| m.combo = 100);
-    // 200 within two seconds of it: dropped.
-    run(&mut a, &mut audio, 3.1, 6.0, |m| m.combo = 200);
-    // Broken from above 50: combo stopped, the gate open again.
-    run(&mut a, &mut audio, 6.0, 6.1, |m| m.combo = 0);
-    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
-    assert_eq!(a.trace.dropped(), 1);
-    // A comment ten seconds after the last gated line, not before.
-    run(&mut a, &mut audio, 6.1, 15.5, |m| m.combo = 0);
-    assert_eq!(spoken(&a).len(), 2);
-    run(&mut a, &mut audio, 15.5, 16.5, |m| m.combo = 0);
-    assert_eq!(spoken(&a)[2], "gameplay comment good");
-    // Past 1000: the pack's hundred, else the overflow.
-    let mut a = announcer(&lines, 0.0, None);
+    // 200 while 100 speaks: at its end.
+    run(&mut a, &mut audio, 3.1, 4.5, |m| m.combo = 200);
+    // Broken from above 50 while 200 speaks: combo stopped cuts it.
+    run(&mut a, &mut audio, 4.5, 4.6, |m| m.combo = 0);
+    assert_eq!(
+        spoken(&a),
+        [
+            "gameplay 100 combo",
+            "gameplay 200 combo",
+            "gameplay combo stopped"
+        ]
+    );
+    assert_eq!(a.trace.dropped(), 0);
+    let said = a.trace.spoken();
+    assert!((said[1].1 - (said[0].1 + 1.0)).abs() < 1e-9, "{said:?}");
+    let cut = a.trace.entries().find(|e| e.kind == "gameplay 200 combo");
+    assert_eq!(cut.map(|e| e.fate), Some(trace::Fate::SaidThenCut));
+    // The comment ten seconds into the play.
+    run(&mut a, &mut audio, 4.6, 9.9, |m| m.combo = 0);
+    assert_eq!(spoken(&a).len(), 3);
+    run(&mut a, &mut audio, 9.9, 10.5, |m| m.combo = 0);
+    assert_eq!(spoken(&a)[3], "gameplay comment good");
+    // Past 1000: the pack's hundred, else the overflow (the play
+    // staged at 1050: no count reached before it).
+    let mut a = announcer(&lines, 0.0, None).staged(false, 1050, 0.0);
     run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = 1050);
     run(&mut a, &mut audio, 3.0, 3.1, |m| m.combo = 1100);
     assert_eq!(spoken(&a), ["gameplay combo overflow"]);
-    // Broken from 40: nothing.
-    let mut a = announcer(&lines, 0.0, None);
-    run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = 40);
-    run(&mut a, &mut audio, 3.0, 3.1, |m| m.combo = 0);
-    assert!(spoken(&a).is_empty());
+    // Broken from 49: nothing; from 50, its line (decided: at least
+    // 50, plan `announcer-revamp`, section 2.3; 5.1 said it above 50).
+    for (from, said) in [(49, false), (50, true)] {
+        let mut a = announcer(&lines, 0.0, None);
+        run(&mut a, &mut audio, 0.0, 3.0, |m| m.combo = from);
+        run(&mut a, &mut audio, 3.0, 3.1, |m| m.combo = 0);
+        assert_eq!(!spoken(&a).is_empty(), said, "{from}");
+    }
 }
 
 #[test]
@@ -484,6 +514,8 @@ fn a_full_combo_is_said_as_the_last_note_is_judged_then_cleared() {
             m.ended = true;
             m.full_combo = full_combo;
         });
+        // The play's end: cleared waits for the full combo's voice.
+        a.flush(audio);
     };
     let mut audio = Fake::default();
     // Its kind's line, cleared once it is said.
@@ -650,7 +682,9 @@ fn the_results_say_one_line_by_precedence_and_cheer() {
         line(None, &ending("AA", FullCombo::None, 0.95), false),
         ["evaluation aa", "evaluation cheer"]
     );
-    // The cheer comes 2.5 s after the line.
+    // The cheer once the line's voice ends (the director's results
+    // queue, plan `announcer-revamp`, section 2.3), not 5.1's 2.5 s
+    // after it.
     let mut audio = Fake::default();
     let mut a = announcer(&all, 0.0, None);
     a.results(
@@ -660,7 +694,7 @@ fn the_results_say_one_line_by_precedence_and_cheer() {
         &sm5,
         false,
     );
-    assert!((a.trace.spoken()[1].1 - a.trace.spoken()[0].1 - CHEER_DELAY).abs() < 1e-9);
+    assert!((a.trace.spoken()[1].1 - a.trace.spoken()[0].1 - 1.0).abs() < 1e-9);
 }
 
 #[test]
@@ -784,34 +818,36 @@ fn what_is_not_there_is_reported_and_an_announcer_off_says_nothing() {
 fn a_menu_line_waits_for_its_sound_while_it_is_due() {
     let v: SharedVoice<f64> = Rc::new(RefCell::new(Voice::default()));
     let mut m = MenuVoice::new("bundled:x".into(), v.clone());
+    let len = |b: &f64| *b;
+    let said = |s: MenuSaid<f64>| s.say;
     // Not decoded yet: it waits.
-    assert_eq!(m.ask(Line::SelectMusicIntro, 10.0), None);
+    assert_eq!(said(m.ask(Line::SelectMusicIntro, 10.0, len)), None);
     assert!(m.waiting());
-    assert_eq!(m.poll(10.5), None);
+    assert_eq!(said(m.poll(10.5, len)), None);
     // Decoded while due: spoken once.
     v.borrow_mut().add(Line::SelectMusicIntro, 2.0);
-    assert_eq!(m.poll(11.0), Some((Line::SelectMusicIntro, 2.0)));
+    assert_eq!(said(m.poll(11.0, len)), Some((Line::SelectMusicIntro, 2.0)));
     assert!(!m.waiting());
-    assert_eq!(m.poll(11.1), None);
+    assert_eq!(said(m.poll(11.1, len)), None);
     // There at once: spoken, nothing waits.
     assert_eq!(
-        m.ask(Line::SelectMusicIntro, 20.0),
+        said(m.ask(Line::SelectMusicIntro, 20.0, len)),
         Some((Line::SelectMusicIntro, 2.0))
     );
     assert!(!m.waiting());
     // Decoded too late: dropped.
     let comment = Line::SelectMusic(ddi_library::announcer::Comment::New);
-    assert_eq!(m.ask(comment, 30.0), None);
+    assert_eq!(said(m.ask(comment, 30.0, len)), None);
     v.borrow_mut().add(comment, 1.0);
-    assert_eq!(m.poll(30.0 + MENU_WAIT + 0.01), None);
+    assert_eq!(said(m.poll(30.0 + MENU_WAIT + 0.01, len)), None);
     assert!(!m.waiting());
     // A line asked for replaces the one waiting.
     let hard = Line::SelectMusic(ddi_library::announcer::Comment::Hard);
-    assert_eq!(m.ask(hard, 40.0), None);
-    assert_eq!(m.ask(comment, 40.5), Some((comment, 1.0)));
+    assert_eq!(said(m.ask(hard, 40.0, len)), None);
+    assert_eq!(said(m.ask(comment, 40.5, len)), Some((comment, 1.0)));
     assert!(!m.waiting());
     v.borrow_mut().add(hard, 1.0);
-    assert_eq!(m.poll(41.0), None);
+    assert_eq!(said(m.poll(41.0, len)), None);
 }
 
 /// In a scene, the example is said at the voice's volume and what is
@@ -936,6 +972,7 @@ fn cleared_follows_the_full_combo_s_voice_not_its_tail() {
         m.ended = true;
         m.full_combo = FullCombo::MarvelousFC;
         a.tick(&mut audio, &m);
+        a.flush(&mut audio);
         assert_eq!(spoken(&a), ["gameplay full combo w1", "gameplay cleared"]);
         let starts: Vec<f64> = a.trace.spoken().iter().map(|(_, t)| *t).collect();
         assert!((starts[1] - starts[0] - after).abs() < 1e-9, "{starts:?}");
@@ -998,3 +1035,111 @@ fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
 }
 
 mod golden;
+
+/// The shells fade a cut line over the rules' fade (`AudioBackend::stop`
+/// asked for [`CUT_FADE`]).
+#[test]
+fn the_cut_fade_is_the_rules() {
+    assert_eq!(CUT_FADE, rules().cut.fade);
+    const { assert!(CUT_FADE >= ddi_voice_director::MIN_FADE) };
+}
+
+/// A pack with only StepMania's folders (round S2a: other packs never
+/// worse) speaks through each kind of play: a play's opening, combo
+/// lines, break, comment and end (cleared where it has no full combo
+/// line of ours); a quick restart opening with ready; a stage, opened
+/// with ready, its combo lines and cleared; the results' grade and
+/// cheer; song select's intro, cut by the start's comment.
+#[test]
+fn a_stepmania_pack_speaks_through_each_kind_of_play() {
+    use ddi_library::announcer::Origin;
+    let lines: Vec<(Line, f64)> = Line::all()
+        .into_iter()
+        .filter(|l| l.origin() == Origin::StepMania)
+        .map(|l| (l, 1.0))
+        .collect();
+    assert!(
+        lines
+            .iter()
+            .all(|(l, _)| !matches!(l, Line::FullCombo | Line::Restart))
+    );
+    let theirs = |said: &[String]| {
+        said.iter()
+            .all(|f| Line::parse(f).is_some_and(|l| l.origin() == Origin::StepMania))
+    };
+    // A play of one's own.
+    let mut audio = Fake::default();
+    let mut a = announcer(&lines, 5.0, None);
+    run(&mut a, &mut audio, -0.8, 5.0, |_| {});
+    run(&mut a, &mut audio, 5.0, 8.0, |m| m.combo = 100);
+    run(&mut a, &mut audio, 8.0, 9.0, |m| m.combo = 0);
+    run(&mut a, &mut audio, 9.0, 16.0, |m| m.combo = 30);
+    run(&mut a, &mut audio, 16.0, 16.1, |m| {
+        m.combo = 30;
+        m.ended = true;
+        m.full_combo = FullCombo::FC;
+    });
+    a.flush(&mut audio);
+    let said = spoken(&a);
+    assert_eq!(
+        said,
+        [
+            "gameplay ready",
+            "gameplay here we go normal",
+            "gameplay 100 combo",
+            "gameplay combo stopped",
+            "gameplay comment good",
+            "gameplay cleared"
+        ]
+    );
+    assert!(a.trace.missing().is_empty());
+    // A quick restart: ready in its place.
+    let mut a = announcer(&lines, 5.0, None).restarted();
+    a.tick(&mut audio, &at(-0.8, 0.0));
+    assert_eq!(spoken(&a)[0], "gameplay ready");
+    // A stage: ready for its opening, its combo lines, cleared.
+    let mut a = announcer(&lines, 5.0, None).in_stage(
+        ddi_library::announcer::Battle::StageBegin,
+        battle::BATTLE_VOICE_V3,
+    );
+    run(&mut a, &mut audio, -0.8, 5.0, |_| {});
+    run(&mut a, &mut audio, 5.0, 8.0, |m| m.combo = 100);
+    run(&mut a, &mut audio, 8.0, 8.1, |m| {
+        m.combo = 100;
+        m.ended = true;
+    });
+    a.stage_play_end(&mut audio, TIMING.at(8.1));
+    a.flush(&mut audio);
+    let said = spoken(&a);
+    assert_eq!(
+        said,
+        [
+            "gameplay ready",
+            "gameplay here we go normal",
+            "gameplay 100 combo",
+            "gameplay cleared"
+        ]
+    );
+    assert!(theirs(&said));
+    // The results.
+    let mut a = announcer(&lines, 0.0, None);
+    a.results(
+        &mut audio,
+        200.0,
+        &ending("AA", FullCombo::None, 0.95),
+        &presets::sm5().grades,
+        false,
+    );
+    assert_eq!(spoken(&a), ["evaluation aa", "evaluation cheer"]);
+    // Song select: the intro, cut by the start's comment.
+    let menu: SharedVoice<f64> = voice(&lines);
+    let mut m = MenuVoice::new("x".into(), menu);
+    let len = |b: &f64| *b;
+    let intro = m.ask(Line::SelectMusicIntro, 10.0, len);
+    assert_eq!(intro.say.map(|s| s.0), Some(Line::SelectMusicIntro));
+    m.started(7);
+    let general = Line::SelectMusic(ddi_library::announcer::Comment::General);
+    let comment = m.ask(general, 10.4, len);
+    assert_eq!(comment.cut, Some((7, CUT_FADE)));
+    assert_eq!(comment.say.map(|s| s.0), Some(general));
+}

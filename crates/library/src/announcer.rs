@@ -26,13 +26,20 @@ pub const MAX_ANNOUNCERS: usize = 50;
 const MIN_LINES: usize = 3;
 
 /// Seconds between the periodic comments (`SecondsBetweenComments`;
-/// `ddi_session::announcer` speaks them, the studio's notes measure takes
-/// against them).
+/// `ddi_session::announcer` raises none sooner into a play, the
+/// director's family `remarks` cooling as long; the studio's notes
+/// measure takes against them).
 pub const COMMENT_GAP: f64 = 10.0;
-/// Seconds a combo line waits after the last gated line (5.1's 2 s).
+/// Seconds 5.1 left between its gated lines (a combo line, a life lost):
+/// the studio's notes measure such takes against it. The game's own
+/// timing is the announcer director's since round S2a (plan
+/// `announcer-revamp`): no gap between them, a line waiting, cutting or
+/// dropped by its class.
 pub const COMBO_GAP: f64 = 2.0;
-/// `evaluation cheer` this long after the results' line
-/// (`CheerDelaySeconds`).
+/// 5.1's `evaluation cheer` this long after the results' line
+/// (`CheerDelaySeconds`): the studio's notes measure the line's takes
+/// against it. The game says the cheer once the line's voice ends (the
+/// director's results queue, round S2a).
 pub const CHEER_DELAY: f64 = 2.5;
 /// `here we go` ends this long before the first note.
 pub const GO_BEFORE: f64 = 0.5;

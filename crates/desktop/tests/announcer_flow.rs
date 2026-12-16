@@ -231,8 +231,11 @@ fn ours_speak_from_the_assets() {
             "{key}"
         );
         // Each entering of song select speaks its intro once (round D):
-        // six more enterings, six more lines on the mixer, never two.
+        // six more enterings, six more lines on the mixer, never two. Each
+        // once the line before is over (round S2a: one asked for while
+        // another speaks waits for it).
         for n in 1..=6 {
+            p.run_menu_clock(std::time::Duration::from_secs(10));
             p.announce_menu(Line::SelectMusicIntro);
             p.tick();
             assert_eq!(spoken().len(), 2 + n, "{key}: {:?}", spoken());

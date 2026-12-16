@@ -5,12 +5,16 @@
 //! The shells decode the sounds ([`wanted`]: the lines the play can
 //! speak, a few of each from the line's shuffle, [`Bags`]) into a
 //! [`Voice`] and hand it to the session; the [`Announcer`] plays them on
-//! the voice's bus ([`AudioBackend::play_voice`]). Presentation only: it
-//! never touches judging, the clock or a play's log, and a line not
-//! decoded when it is due is left out (Start never waits for it).
+//! the voice's bus ([`AudioBackend::play_voice`]), the director deciding
+//! what is said and when (`ddi_voice_director`, plan `announcer-revamp`,
+//! step 2 of section 2.16: round S2a) over the moments the play raises
+//! ([`moments`]), and cutting a line with a fade where its class lets
+//! another ([`AudioBackend::stop`]). Presentation only: it never touches
+//! judging, the clock or a play's log, and a line not decoded when it is
+//! due is left out (Start never waits for it).
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::rc::Rc;
 
 use ddi_engine::player::Results;
@@ -18,18 +22,23 @@ use ddi_engine::rules::{FullCombo, GradeTable};
 use ddi_engine::transform::SplitMix64;
 use ddi_library::announcer::{Battle, Grade, Kept, Line, Spoken};
 use ddi_library::path::RelPathBuf;
-use ddi_platform::AudioBackend;
+use ddi_platform::{AudioBackend, SoundId};
+use ddi_voice_director::{
+    Command, Director, Fate, Has, Lines, Moment as Raised, Place, Rules, Step as DStep, TakeInfo,
+};
 
 pub mod battle;
+pub mod moments;
 pub mod scene;
 pub mod trace;
 
 pub use trace::Trace;
-use trace::{Entry, Reason, SHARED_GAP, Step};
+use trace::{Entry, Reason, Step, TRACE_ENTRIES};
 
 pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, COMMENT_GAP, GO_BEFORE};
-/// A combo above this broken says `combo stopped` (`ComboStoppedAt`).
-pub const COMBO_STOPPED_AT: u32 = 50;
+/// A combo of at least this many broken says `combo stopped` (decided:
+/// plan `announcer-revamp`, section 2.3).
+pub const COMBO_STOPPED_AT: u32 = moments::COMBO_BROKEN_AT;
 /// A line starts this far ahead of now on the audio clock, so its start
 /// is never in the past by the time it is scheduled.
 const LEAD: f64 = 0.03;
@@ -400,10 +409,6 @@ impl<B> Voice<B> {
             .max()
     }
 
-    fn expects(&self, line: Line) -> bool {
-        line.chain().iter().any(|l| self.expected.contains(l))
-    }
-
     /// What it holds: the sounds decoded and the lines expected (a line
     /// it had nothing for may be there once either changes).
     fn held(&self) -> (usize, usize) {
@@ -485,13 +490,31 @@ pub const MENU_WAIT: f64 = 1.5;
 
 /// Song select's lines of the announcer chosen (step 5): its sounds as
 /// the shell decodes them, the first time a line is asked for, and the
-/// line asked for before its sound came, spoken if it comes while due.
-/// The times are seconds on any clock the shell keeps.
+/// line asked for before its sound came, spoken if it comes while due;
+/// the director of song select deciding them ([`Place::Select`]: plan
+/// `announcer-revamp`, section 2.8, the start's comment cuts the intro;
+/// an intro asked for while one speaks waits as long as it is worth
+/// saying). The times are seconds on any clock the shell keeps.
 pub struct MenuVoice<B> {
     key: String,
     pub voice: SharedVoice<B>,
     /// A line asked for before its sound was decoded, and when.
     pending: Option<(Line, f64)>,
+    director: Director<'static>,
+    /// The takes the voice chose for the starts to come.
+    taken: Vec<(Line, usize)>,
+    /// The director's sound said last, and the shell's for it once told
+    /// ([`MenuVoice::started`]).
+    playing: Option<(usize, Option<SoundId>)>,
+}
+
+/// What song select's voice asks of the shell now: a line to start (the
+/// line found and its sound; the shell tells the sound it played,
+/// [`MenuVoice::started`]), and a sound to fade out over so many seconds
+/// ([`AudioBackend::stop`]), first.
+pub struct MenuSaid<B> {
+    pub cut: Option<(SoundId, f64)>,
+    pub say: Option<(Line, B)>,
 }
 
 impl<B: Clone> MenuVoice<B> {
@@ -501,6 +524,9 @@ impl<B: Clone> MenuVoice<B> {
             key,
             voice,
             pending: None,
+            director: Director::new(rules(), Place::Select),
+            taken: Vec::new(),
+            playing: None,
         }
     }
 
@@ -509,40 +535,106 @@ impl<B: Clone> MenuVoice<B> {
         &self.key
     }
 
-    /// `line` asked for at `now`: the line found for it and its sound,
-    /// to speak now; else it waits for its sound ([`MenuVoice::poll`]),
-    /// in place of any line waiting.
-    pub fn ask(&mut self, line: Line, now: f64) -> Option<(Line, B)> {
-        let found = self.next(line);
-        self.pending = found.is_none().then_some((line, now));
-        found
+    /// `line` asked for at `now`, its sounds `duration` long: what to cut
+    /// and say now; a line whose sound is not there yet waits for it
+    /// ([`MenuVoice::poll`]), in place of any line waiting so.
+    pub fn ask(&mut self, line: Line, now: f64, duration: impl Fn(&B) -> f64) -> MenuSaid<B> {
+        let first = self.director.next_id();
+        let out = self.decide(now, Some(moments::of(line, now)), &duration);
+        let unsounded = self.director.entry(first).is_some_and(|e| {
+            e.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    DStep::Dropped {
+                        reason: Reason::NoLine { .. } | Reason::NotDecoded { .. },
+                        ..
+                    }
+                )
+            })
+        });
+        self.pending = unsounded.then_some((line, now));
+        out
     }
 
-    /// The line waiting, at `now`: its sound to speak once decoded, while
-    /// it is due ([`MENU_WAIT`]); dropped once it is not.
-    pub fn poll(&mut self, now: f64) -> Option<(Line, B)> {
-        let (line, at) = self.pending?;
-        if now - at > MENU_WAIT {
-            self.pending = None;
-            return None;
+    /// At `now`: the line waiting for its sound, once decoded, while it
+    /// is due ([`MENU_WAIT`]; dropped once it is not), and a line waiting
+    /// behind another starting.
+    pub fn poll(&mut self, now: f64, duration: impl Fn(&B) -> f64) -> MenuSaid<B> {
+        if let Some((line, at)) = self.pending {
+            if now - at > MENU_WAIT {
+                self.pending = None;
+            } else if self.voice.borrow().find(line).is_some() {
+                self.pending = None;
+                return self.decide(now, Some(moments::of(line, now)), &duration);
+            }
         }
-        let found = self.next(line);
-        if found.is_some() {
-            self.pending = None;
-        }
-        found
+        self.decide(now, None, &duration)
     }
 
-    /// A line waits for its sound.
+    /// The shell's sound for the line it was last given to say.
+    pub fn started(&mut self, id: SoundId) {
+        if let Some((_, sound @ None)) = &mut self.playing {
+            *sound = Some(id);
+        }
+    }
+
+    /// A line waits for its sound, or behind another.
     pub fn waiting(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.director.has_waiting()
     }
 
-    fn next(&self, line: Line) -> Option<(Line, B)> {
-        let mut voice = self.voice.borrow_mut();
-        voice.next(line).map(|(found, b)| (found, b.clone()))
+    fn decide(
+        &mut self,
+        now: f64,
+        moment: Option<Raised>,
+        duration: &dyn Fn(&B) -> f64,
+    ) -> MenuSaid<B> {
+        let voice = self.voice.clone();
+        let mut v = voice.borrow_mut();
+        {
+            let mut lines = VoiceLines {
+                voice: &mut v,
+                duration,
+                taken: &mut self.taken,
+            };
+            self.director.advance(now, &mut lines);
+            if let Some(m) = moment {
+                self.director.frame(now, &[m], &mut lines);
+            }
+        }
+        let mut out = MenuSaid {
+            cut: None,
+            say: None,
+        };
+        let commands: Vec<Command> = self.director.commands().collect();
+        for c in commands {
+            match c {
+                Command::Fade { sound, seconds, .. } => {
+                    if let Some((s, Some(id))) = self.playing
+                        && s == sound
+                    {
+                        out.cut = Some((id, seconds));
+                    }
+                }
+                Command::Start { sound, .. } => {
+                    if self.taken.is_empty() {
+                        continue;
+                    }
+                    let (line, slot) = self.taken.remove(0);
+                    if let Some(d) = v.lines.get(&line).and_then(|s| s.get(slot)) {
+                        out.say = Some((line, d.buffer.clone()));
+                        self.playing = Some((sound, None));
+                    }
+                }
+            }
+        }
+        self.director.trim(MENU_TRACE);
+        out
     }
 }
+
+/// How many entries song select's director keeps.
+const MENU_TRACE: usize = 16;
 
 /// What the history says of a chart (under the rules and the assist it
 /// is played with) before a play: the results' first clear and new
@@ -648,7 +740,125 @@ pub struct Moment {
     pub full_combo: FullCombo,
 }
 
-/// When each line speaks in a play and on its results.
+/// The rules the game's announcer runs: the director core's
+/// ([`ddi_voice_director::RULES`], its defaults as decided).
+pub fn rules() -> &'static Rules {
+    static RULES: std::sync::LazyLock<Rules> = std::sync::LazyLock::new(Rules::default);
+    &RULES
+}
+
+/// How long a cut fades out the line it ends, seconds (the rules' `cut`,
+/// plan `announcer-revamp`, section 2.3): the shells' `stop` is asked
+/// for this.
+pub const CUT_FADE: f64 = 0.06;
+
+/// A comment the director did not say (another line held the voice past
+/// its window, or outranked it) is not raised again for this long,
+/// seconds.
+pub const COMMENT_RETRY: f64 = 2.0;
+
+/// How many of the shell's sounds the announcer keeps by the director's
+/// number, for a cut: the last started.
+const SOUNDS: usize = 8;
+
+/// A voice's lines as the director asks after them
+/// ([`ddi_voice_director::Lines`]): the sounds decoded, the lines being
+/// decoded, each line's chain ([`Line::chain`]) its fallbacks, and the
+/// take said next the voice's own ([`Voice::pick`]: in turn, never the
+/// file just said twice).
+struct VoiceLines<'v, B> {
+    voice: &'v mut Voice<B>,
+    /// A sound's whole length, seconds.
+    duration: &'v dyn Fn(&B) -> f64,
+    /// The takes said, in order: the line and its place among the line's
+    /// sounds, for the commands that start them.
+    taken: &'v mut Vec<(Line, usize)>,
+}
+
+impl<B> VoiceLines<'_, B> {
+    fn info(&self, d: &Decoded<B>) -> TakeInfo {
+        let length = (self.duration)(&d.buffer);
+        TakeInfo {
+            take: d.rank,
+            file: None,
+            length,
+            voiced: voiced_length(length, d.tail),
+            sense: None,
+        }
+    }
+}
+
+impl<B> Lines for VoiceLines<'_, B> {
+    fn has(&self, line: &str) -> Has {
+        let Some(l) = Line::parse(line) else {
+            return Has::No;
+        };
+        if self.voice.lines.get(&l).is_some_and(|s| !s.is_empty()) {
+            Has::Yes
+        } else if self.voice.expected.contains(&l) {
+            Has::Decoding
+        } else {
+            Has::No
+        }
+    }
+
+    fn fallbacks(&self, line: &str) -> Vec<String> {
+        Line::parse(line).map_or_else(Vec::new, |l| {
+            l.chain().into_iter().skip(1).map(Line::folder).collect()
+        })
+    }
+
+    fn peek(&self, line: &str, _said: usize) -> Option<TakeInfo> {
+        let l = Line::parse(line)?;
+        let sounds = self.voice.lines.get(&l).filter(|s| !s.is_empty())?;
+        Some(self.info(&sounds[self.voice.pick(l) % sounds.len()]))
+    }
+
+    fn take(&mut self, line: &str, _said: usize) -> Option<TakeInfo> {
+        let l = Line::parse(line)?;
+        let n = self.voice.lines.get(&l).map_or(0, Vec::len);
+        if n == 0 {
+            return None;
+        }
+        let at = self.voice.pick(l);
+        self.voice.cursor.insert(l, at + 1);
+        self.voice.last = self.voice.lines[&l][at % n].file;
+        self.taken.push((l, at % n));
+        Some(self.info(&self.voice.lines[&l][at % n]))
+    }
+}
+
+/// How the results' grade landed (round S2a, D3 and D4): at the reveal's
+/// end (or at once where nothing is revealed), by a press that skipped
+/// it, or under another screen (Settings) opened over the results.
+pub use ddi_ui::screens::results::Landed;
+
+/// A multiplayer stage's voice beside the director: what its results
+/// will say (which the play's end looks ahead to), its opening, and the
+/// play's end and the stage's end kept until they are told.
+#[derive(Clone, Debug)]
+struct Stage {
+    /// The stage's results will say its own end (a player ranked on this
+    /// device), the match's (its last stage).
+    ranked: bool,
+    last: bool,
+    /// The opening's line, once the play has begun.
+    opened: Option<Option<Line>>,
+    /// The play's end, kept until the frame's battle moments are told.
+    ending: Option<(bool, FullCombo)>,
+    /// The stage's end as its results will tell it.
+    end: Option<Battle>,
+}
+
+/// A comment tried and not said for want of a sound: on a battery gauge
+/// or not, the life's line, and what the voice held then (not tried
+/// again until one of them changes).
+type Tried = (bool, Line, (usize, usize));
+
+/// When each line speaks in a play and on its results: the director
+/// (`ddi_voice_director`, its rules [`rules`]) deciding the moments the
+/// play raises ([`moments`]), its starts and cuts carried out on the
+/// voice's bus, its trace kept ([`Trace`]).
 pub struct Announcer<B> {
     voice: Option<SharedVoice<B>>,
     /// The voice's gain ([`ddi_ui::state::settings::Settings::voice_volume`]).
@@ -667,38 +877,62 @@ pub struct Announcer<B> {
     /// What opens the play: `gameplay ready`, or after a quick restart
     /// `gameplay restart` (ours, ready where the pack lacks it).
     opening: Line,
-    /// Ready and here we go: decided at the first frame.
+    /// Ready and here we go: placed at the first frame, here we go ending
+    /// [`GO_BEFORE`] before the first note.
     opened: bool,
+    /// Here we go's entry and when it was placed (its moment raised for
+    /// its own start; the trace keeps the placing's time, as before).
+    go_raised: Option<(usize, f64)>,
     /// Here we go still to place (its sound not decoded at the first
     /// frame), and where it may not start before (ready's end).
     go_after: Option<f64>,
-    /// Seconds since the last gated line, counted from the play's start
-    /// until its end (5.1's `m_fTimeSinceLastDancingComment`, counted
-    /// from the dancing state, which begins as the music does); lines
-    /// speak only from the first note.
+    /// Seconds since the play began, counted from the play's start until
+    /// its end (5.1's start delay for its comments: none before
+    /// [`COMMENT_GAP`]); frames' host seconds, each at most a quarter.
     since: f64,
-    combo: u32,
-    /// The lives at the last frame, where the gauge counts them.
-    lives: Option<u32>,
-    /// `gameplay cleared` or `failed` said.
-    ended: bool,
+    /// What the last frame knew ([`moments::Play`]).
+    play: moments::Play,
+    /// The comment last raised, while it may still be said; and the
+    /// voice's time before which none is raised again.
+    comment: Option<usize>,
+    comment_retry: f64,
+    /// Until when the remarks cool down, as last read from the director
+    /// (never later than its own: a cooldown is only ever set later).
+    remarks_until: f64,
     /// The comment last due that had no sound (on a battery gauge, and
-    /// the life's line), and what the voice held then: not tried again
+    /// the life's line), and what the voice held then: not raised again
     /// each frame until one of them changes.
-    unsaid: Option<(bool, Line, (usize, usize))>,
-    /// A multiplayer stage's voice ([`battle`]): its opening is the
-    /// battle's, its routine lines left out, its battle lines one at a
-    /// time.
-    stage: Option<battle::StageVoice>,
-    /// The trace's entry of the line the stage's voice is busy with
-    /// (`battle::StageVoice::busy`), and of the line that said the
-    /// stage's outcome for the player.
-    busy_entry: Option<usize>,
-    outcome_entry: Option<usize>,
+    unsaid: Option<Tried>,
+    /// A multiplayer stage's ([`battle`]).
+    stage: Option<Stage>,
+    /// Battle lines due ahead, raised with the next frame.
+    dues: Vec<f64>,
+    director: Director<'static>,
+    /// The takes the voice chose for the starts to come.
+    taken: Vec<(Line, usize)>,
+    /// The director's sounds and the shell's, the last started.
+    sounds: VecDeque<(usize, SoundId)>,
+    /// The first entry the director may still change.
+    synced: usize,
+    /// A frame's moments, kept to be filled again.
+    batch: Vec<Raised>,
     /// What it did, for the record and the tests (`__DDI_DEBUG.announcer`,
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
     pub trace: Trace,
+}
+
+/// The combo line due as the combo goes from `old` to `new`: the highest
+/// count reached that `voice` has a line for (any count: `gameplay 64
+/// combo`), else the hundred crossed (StepMania's to 1000; past it,
+/// `combo overflow` where the pack has no line of its own, as in 5.1).
+fn combo_due<B>(voice: Option<&SharedVoice<B>>, old: u32, new: u32) -> Option<Line> {
+    if new <= old {
+        return None;
+    }
+    let own = voice.and_then(|v| v.borrow().combo_within(old, new));
+    own.or_else(|| (new / 100 > old / 100 && new >= 100).then_some(new / 100 * 100))
+        .map(Line::Combo)
 }
 
 impl<B> Announcer<B> {
@@ -722,23 +956,39 @@ impl<B> Announcer<B> {
             opening: Line::Ready,
             opened: false,
             go_after: None,
+            go_raised: None,
             since: 0.0,
-            combo: 0,
-            lives: None,
-            ended: false,
+            play: moments::Play::default(),
+            comment: None,
+            comment_retry: f64::NEG_INFINITY,
+            remarks_until: f64::NEG_INFINITY,
             unsaid: None,
             stage: None,
-            busy_entry: None,
-            outcome_entry: None,
+            dues: Vec::new(),
+            director: Director::new(rules(), Place::Play),
+            taken: Vec::new(),
+            sounds: VecDeque::with_capacity(SOUNDS),
+            synced: 0,
+            batch: Vec::new(),
             trace: Trace::default(),
         }
     }
 
     /// A multiplayer stage's (`crate::battle`): opened by `opening` in
-    /// place of ready, spoken under `policy` ([`battle`]).
-    pub fn in_stage(mut self, opening: Battle, policy: battle::VoicePolicy) -> Announcer<B> {
+    /// place of ready, its battle's moments told in its place
+    /// ([`Place::Stage`]). The `policy` is the status line's (the
+    /// session keeps it): since round S2a nothing in it decides what is
+    /// said.
+    pub fn in_stage(mut self, opening: Battle, _policy: battle::VoicePolicy) -> Announcer<B> {
         self.opening = Line::Battle(opening);
-        self.stage = Some(battle::StageVoice::new(policy));
+        self.stage = Some(Stage {
+            ranked: false,
+            last: false,
+            opened: None,
+            ending: None,
+            end: None,
+        });
+        self.director = Director::new(rules(), Place::Stage);
         self
     }
 
@@ -749,9 +999,9 @@ impl<B> Announcer<B> {
     /// this device; an online room's is the room's and is not told), and
     /// the match's (`last`: its last stage).
     pub fn results_say(mut self, stage: bool, last: bool) -> Announcer<B> {
-        if let Some(voice) = self.stage.as_mut() {
-            voice.ranked = stage;
-            voice.last = last;
+        if let Some(s) = self.stage.as_mut() {
+            s.ranked = stage;
+            s.last = last;
         }
         self
     }
@@ -775,10 +1025,10 @@ impl<B> Announcer<B> {
     /// A staged play's (the announcer studio's scenes): `danced`, a note
     /// came before its start (no ready, no here we go: they open a
     /// play), its combo `combo` at the start and `since` seconds since
-    /// the last gated line.
+    /// the play began (its comments come from [`COMMENT_GAP`] on).
     pub fn staged(mut self, danced: bool, combo: u32, since: f64) -> Announcer<B> {
         self.opened |= danced;
-        self.combo = combo;
+        self.play.combo = combo;
         self.since = since.max(0.0);
         self
     }
@@ -790,9 +1040,9 @@ impl<B> Announcer<B> {
         self
     }
 
-    /// The end's line was said (or due).
+    /// The end's line was raised (or is kept for a stage's).
     pub fn ended(&self) -> bool {
-        self.ended
+        self.play.ended
     }
 
     /// The voice's gain from now on (the music's volume changed during
@@ -812,6 +1062,208 @@ impl<B> Announcer<B> {
         self.on && self.voice.is_some()
     }
 
+    /// What is speaking at context time `t` ([`Trace::speaking_at`]).
+    pub fn speaking_at(&self, t: f64) -> Option<trace::Speaking> {
+        self.trace.speaking_at(t)
+    }
+
+    /// Decided in `place` from the start (the director study's
+    /// scenarios, compared with its run in `ddi-director-study`'s tests).
+    #[doc(hidden)]
+    pub fn director_in(mut self, place: Place) -> Announcer<B> {
+        self.director = Director::new(rules(), place);
+        self
+    }
+
+    /// The director's `moments` of the voice's instant `t`, raised as
+    /// they are (the director study's scenarios, compared with its run).
+    #[doc(hidden)]
+    pub fn raise<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        t: f64,
+        moments: &[Raised],
+    ) {
+        if self.speaking() {
+            self.decide(audio, t, moments);
+        }
+    }
+
+    /// A stage's battle line known to be due at audio time `at` (a step
+    /// decided ahead of its boundary): raised with the next frame, no
+    /// play line begun that would still speak then.
+    pub fn battle_due(&mut self, at: f64) {
+        if self.stage.is_some() {
+            self.dues.push(at);
+        }
+    }
+
+    /// A stage's end as its results will tell it (`crate::battle::Battle::
+    /// end_event`), kept until the room has confirmed it.
+    pub fn stage_end(&mut self, event: Option<Battle>) {
+        if let Some(stage) = self.stage.as_mut() {
+            stage.end = event;
+        }
+    }
+
+    /// What came of entry `id`: `None` while it waits; else the line it
+    /// was said with (`None`: it was not said).
+    pub fn told(&self, id: usize) -> Option<Option<Line>> {
+        if self.director.is_waiting(id) {
+            return None;
+        }
+        let said =
+            |fate: Fate| matches!(fate, Fate::Said | Fate::WaitedThenSaid | Fate::SaidThenCut);
+        if let Some(e) = self.director.entry(id) {
+            return Some(
+                said(e.fate)
+                    .then(|| e.line.as_deref().and_then(Line::parse))
+                    .flatten(),
+            );
+        }
+        let e = self.trace.entries().find(|e| e.id == id);
+        Some(
+            e.and_then(|e| e.speaking())
+                .and_then(|s| Line::parse(&s.line)),
+        )
+    }
+
+    /// The line entry `id` is said with, or waits to be said with
+    /// (`None`: dropped, or no entry).
+    pub fn said_or_waiting(&self, id: Option<usize>) -> Option<Line> {
+        let id = id?;
+        match self.told(id) {
+            Some(said) => said,
+            None => self
+                .director
+                .entry(id)
+                .and_then(|e| e.line.as_deref())
+                .and_then(Line::parse),
+        }
+    }
+
+    /// The entry of moment `i` among those raised from number `first`.
+    fn entry_of(&self, first: usize, i: usize) -> Option<usize> {
+        self.director
+            .entries_from(first)
+            .find(|e| e.moment == Some(i))
+            .map(|e| e.id)
+    }
+
+    /// The trace's entry `e` of the director's, `kind` the line its
+    /// moment asked for.
+    fn entry(&self, e: &ddi_voice_director::Entry, kind: String) -> Entry {
+        let sound = |n: usize| {
+            self.sounds
+                .iter()
+                .find(|(s, _)| *s == n)
+                .map_or(0, |(_, id)| *id)
+        };
+        let steps = e
+            .steps
+            .iter()
+            .filter_map(|s| {
+                Some(match s {
+                    DStep::FellBack { wanted, said } => Step::FellBack {
+                        wanted: wanted.clone(),
+                        said: said.clone(),
+                    },
+                    DStep::Waited { at, behind, until } => Step::Waited {
+                        at: *at,
+                        behind: *behind,
+                        until: *until,
+                    },
+                    DStep::Said {
+                        at,
+                        take,
+                        voiced_end,
+                        sound_end,
+                        sound: n,
+                    } => Step::Said {
+                        at: *at,
+                        take: *take,
+                        voiced_end: *voiced_end,
+                        sound_end: *sound_end,
+                        sound: sound(*n),
+                    },
+                    DStep::Cut {
+                        at,
+                        by,
+                        fade,
+                        shape,
+                        rule,
+                        next,
+                    } => Step::Cut {
+                        at: *at,
+                        by: *by,
+                        fade: *fade,
+                        shape: *shape,
+                        rule: *rule,
+                        next: *next,
+                    },
+                    // Raised at the voice's time, told at the audio
+                    // clock's (as the entry).
+                    DStep::Dropped { at, reason } => Step::Dropped {
+                        at: at - LEAD,
+                        reason: reason.clone(),
+                    },
+                    DStep::Noted { at } => Step::Noted { at: *at },
+                    // A pack's own class or sense: the study's.
+                    DStep::Raised { .. }
+                    | DStep::Lowered { .. }
+                    | DStep::ClassRaised { .. }
+                    | DStep::SenseSet { .. } => return None,
+                })
+            })
+            .collect();
+        let at = match self.go_raised {
+            Some((id, now)) if id == e.id => now,
+            _ => e.at - LEAD,
+        };
+        Entry {
+            id: e.id,
+            at,
+            kind,
+            class: e.class,
+            sense: e.sense,
+            line: e.line.clone(),
+            until: e.until,
+            subject: e.subject,
+            steps,
+            fate: e.fate,
+        }
+    }
+
+    /// The director's entries that may have changed since the last time
+    /// kept in the trace, those from number `first` raised from
+    /// `moments`.
+    fn sync(&mut self, first: usize, moments: &[Raised]) {
+        let mut kept = Vec::new();
+        for e in self.director.entries_from(self.synced) {
+            // A moment the game dropped itself is not numbered: the one
+            // moment given.
+            let asked = (e.id >= first)
+                .then(|| match e.moment {
+                    Some(i) => moments.get(i),
+                    None if moments.len() == 1 => moments.first(),
+                    None => None,
+                })
+                .flatten()
+                .and_then(|m| m.line.clone());
+            let kind = asked
+                .or_else(|| self.trace.kind_of(e.id))
+                .or_else(|| e.line.clone())
+                .unwrap_or_else(|| e.kind.clone());
+            kept.push(self.entry(e, kind));
+        }
+        for e in kept {
+            self.trace.keep(e);
+        }
+        self.synced = self.director.unsettled_from();
+    }
+}
+
+impl<B> Announcer<B> {
     /// How long `line`'s next sound is said, if decoded: until its voice
     /// ends ([`voiced_length`]), its tail going on under what follows.
     fn length<A: AudioBackend<Buffer = B>>(&self, audio: &A, line: Line) -> Option<f64> {
@@ -821,162 +1273,174 @@ impl<B> Announcer<B> {
             .map(|(_, sound, tail)| voiced_length(audio.duration(sound), tail))
     }
 
-    /// Speaks the first of `lines` it has a sound for at `at`, for the
-    /// moment raised at `now`; whether one spoke. What it lacks is traced,
-    /// under the first line's name.
-    fn say<A: AudioBackend<Buffer = B>>(
+    /// Runs the director on to the voice's time `t` and decides the
+    /// moments of `t` (the battle lines due raised first): what it says
+    /// started on `audio`'s voice bus, what it cuts faded out
+    /// ([`AudioBackend::stop`]), its trace kept. The number of the first
+    /// of the moments' entries.
+    fn decide<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
-        lines: &[Line],
-        at: f64,
-        now: f64,
-    ) -> bool {
-        let entry = raised(now, lines);
-        self.say_found(audio, lines, at, entry).is_some()
-    }
-
-    /// [`Announcer::say`] for the moment `entry` (raised, with what came
-    /// before its saying), the line found and spoken (of the first's
-    /// chain, or a later one's). Its entry kept in the trace, said or
-    /// not (nothing where `lines` is empty).
-    fn say_found<A: AudioBackend<Buffer = B>>(
-        &mut self,
-        audio: &mut A,
-        lines: &[Line],
-        at: f64,
-        mut entry: Entry,
-    ) -> Option<Line> {
-        let voice = self.voice.clone()?;
-        let mut voice = voice.borrow_mut();
-        for &line in lines {
-            let Some((found, sound, tail, take)) = voice.next_take(line) else {
-                continue;
-            };
-            let volume = match self.example {
-                Some(example) => scene::example_volume(example, found, self.volume),
-                None => self.volume,
-            };
-            if let Ok(id) = audio.play_voice(sound, at, volume) {
-                let length = audio.duration(sound);
-                let wanted = lines[0];
-                if found != wanted {
-                    entry.steps.push(Step::FellBack {
-                        wanted: wanted.folder(),
-                        said: found.folder(),
-                    });
-                }
-                entry.fate = if entry.steps.iter().any(|s| matches!(s, Step::Waited { .. })) {
-                    trace::Fate::WaitedThenSaid
-                } else {
-                    trace::Fate::Said
-                };
-                entry.line = Some(found.folder());
-                entry.steps.push(Step::Said {
-                    at,
-                    take,
-                    voiced_end: at + voiced_length(length, tail),
-                    sound_end: at + length,
-                    sound: id,
-                });
-                self.trace.push(entry);
-                return Some(found);
-            }
+        t: f64,
+        moments: &[Raised],
+    ) -> usize {
+        // A frame that raises nothing while nothing comes due: no work.
+        if moments.is_empty() && self.dues.is_empty() && !self.director.changes_by(t) {
+            return self.director.next_id();
         }
-        if !lines.is_empty() {
-            let decoding = lines.iter().any(|&l| voice.expects(l));
-            drop(voice);
-            self.unsaid(entry, lines, decoding);
-        }
-        None
-    }
-
-    /// `entry`, due with no sound of any of `lines`: being decoded
-    /// (`decoding`) or not in the pack.
-    fn unsaid(&mut self, entry: Entry, lines: &[Line], decoding: bool) {
-        let mut tried: Vec<String> = Vec::new();
-        for l in lines.iter().flat_map(|l| l.chain()) {
-            let f = l.folder();
-            if !tried.contains(&f) {
-                tried.push(f);
-            }
-        }
-        let reason = if decoding {
-            Reason::NotDecoded { tried }
-        } else {
-            Reason::NoLine { tried }
+        let Some(voice) = self.voice.clone() else {
+            return self.director.next_id();
         };
-        self.drop_entry(entry, reason);
-    }
-
-    /// `entry` dropped for `reason`, as it was raised.
-    fn drop_entry(&mut self, mut entry: Entry, reason: Reason) {
-        entry.steps.push(Step::Dropped {
-            at: entry.at,
-            reason,
-        });
-        entry.fate = trace::Fate::Dropped;
-        self.trace.push(entry);
-    }
-
-    /// The entry of the line last said.
-    fn said_entry(&self) -> Option<usize> {
-        self.trace.now_speaking().map(|s| s.entry)
-    }
-
-    /// What is speaking at context time `t` ([`Trace::speaking_at`]).
-    pub fn speaking_at(&self, t: f64) -> Option<trace::Speaking> {
-        self.trace.speaking_at(t)
-    }
-
-    /// The combo line due as the combo goes from `old` to `new`: the
-    /// highest count reached that the voice has a line for (any count:
-    /// `gameplay 64 combo`), else the hundred crossed (StepMania's to
-    /// 1000; past it, `combo overflow` where the pack has no line of its
-    /// own, as in 5.1).
-    fn combo_due(&self, old: u32, new: u32) -> Option<Line> {
-        if new <= old {
-            return None;
+        let dues_first = self.director.next_id();
+        let mut changed = false;
+        let first;
+        {
+            let mut v = voice.borrow_mut();
+            let audio = &*audio;
+            let duration = |b: &B| audio.duration(b);
+            let mut lines = VoiceLines {
+                voice: &mut v,
+                duration: &duration,
+                taken: &mut self.taken,
+            };
+            if !self.dues.is_empty() {
+                let dues: Vec<Raised> = self
+                    .dues
+                    .drain(..)
+                    .map(|d| moments::step_due(t, d))
+                    .collect();
+                self.director.frame(t, &dues, &mut lines);
+                changed = true;
+            }
+            changed |= self.director.advance(t, &mut lines);
+            first = self.director.next_id();
+            if !moments.is_empty() {
+                self.director.frame(t, moments, &mut lines);
+                changed = true;
+            }
         }
-        let own = self
-            .voice
-            .as_ref()
-            .and_then(|v| v.borrow().combo_within(old, new));
-        own.or_else(|| (new / 100 > old / 100 && new >= 100).then_some(new / 100 * 100))
-            .map(Line::Combo)
+        if changed {
+            self.carry_out(audio, &voice);
+            if dues_first < first {
+                self.sync(first, &[]);
+            }
+            self.sync(first, moments);
+            self.director.trim(TRACE_ENTRIES);
+        }
+        first
     }
 
-    /// A gated line: spoken when `gap` seconds have passed since the last
-    /// one (which it then is), else dropped.
-    fn gated<A: AudioBackend<Buffer = B>>(
+    /// The director's commands carried out: a start, the take the voice
+    /// chose played at its time; a cut, its sound faded out.
+    fn carry_out<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, voice: &SharedVoice<B>) {
+        let commands: Vec<Command> = self.director.commands().collect();
+        for c in commands {
+            match c {
+                Command::Start { sound, at, .. } => {
+                    if self.taken.is_empty() {
+                        continue;
+                    }
+                    let (line, slot) = self.taken.remove(0);
+                    let v = voice.borrow();
+                    let Some(d) = v.lines.get(&line).and_then(|s| s.get(slot)) else {
+                        continue;
+                    };
+                    let volume = match self.example {
+                        Some(example) => scene::example_volume(example, line, self.volume),
+                        None => self.volume,
+                    };
+                    // Not played (the web's node refused): its entry says
+                    // it was, on sound 0.
+                    if let Ok(id) = audio.play_voice(&d.buffer, at, volume) {
+                        if self.sounds.len() == SOUNDS {
+                            self.sounds.pop_front();
+                        }
+                        self.sounds.push_back((sound, id));
+                    }
+                }
+                Command::Fade { sound, seconds, .. } => {
+                    if let Some(&(_, id)) = self.sounds.iter().find(|(s, _)| *s == sound) {
+                        audio.stop(id, seconds);
+                    }
+                }
+            }
+        }
+    }
+
+    /// No frame will run it on (the play's end, the results' lines told):
+    /// the lines waiting started as the voice comes free, for the times
+    /// ahead, or dropped as their windows pass ([`Director::flush`]).
+    pub fn flush<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) {
+        let Some(voice) = self.voice.clone() else {
+            return;
+        };
+        let changed = {
+            let mut v = voice.borrow_mut();
+            let audio = &*audio;
+            let duration = |b: &B| audio.duration(b);
+            let mut lines = VoiceLines {
+                voice: &mut v,
+                duration: &duration,
+                taken: &mut self.taken,
+            };
+            self.director.flush(&mut lines)
+        };
+        if changed {
+            self.carry_out(audio, &voice);
+            let first = self.director.next_id();
+            self.sync(first, &[]);
+            self.director.trim(TRACE_ENTRIES);
+        }
+    }
+
+    /// The first of `lines` said from `at` (tests: a moment of its own,
+    /// the line's chain after it): whether it was said or waits.
+    #[cfg(test)]
+    pub(crate) fn say<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
         lines: &[Line],
-        gap: f64,
-        now: f64,
-    ) {
-        if self.since < gap {
-            let until = now + (gap - self.since);
-            self.drop_entry(
-                raised(now, lines),
-                Reason::Cooldown {
-                    family: SHARED_GAP.into(),
-                    until,
-                },
-            );
-            return;
-        }
-        if self.say(audio, lines, now + LEAD, now) {
-            self.since = 0.0;
-        }
+        at: f64,
+        _now: f64,
+    ) -> bool {
+        let id = self.decide_one(audio, at, moments::of(lines[0], at));
+        self.said_or_waiting(id).is_some()
     }
 
-    /// `gameplay ready` (or `restart`) as the play begins and `here we
-    /// go` ending [`GO_BEFORE`] before the first note, where the lead-in
-    /// has room: for both, else for here we go alone, else for neither
-    /// (ready alone where the announcer has no here we go).
+    /// One moment decided at `t`: its entry.
+    fn decide_one<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        t: f64,
+        moment: Raised,
+    ) -> Option<usize> {
+        let first = self.decide(audio, t, std::slice::from_ref(&moment));
+        self.entry_of(first, 0)
+    }
+
+    /// A moment the announcer itself does not say at `t` (no room before
+    /// the first note, the outcome told by the results), for `reason`.
+    fn drop_moment<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        moment: Raised,
+        reason: ddi_voice_director::Reason,
+    ) {
+        let t = moment.at;
+        self.decide(audio, t, &[]);
+        let id = self.director.dropped(t, &moment, reason);
+        self.sync(id, std::slice::from_ref(&moment));
+    }
+
+    /// `gameplay ready` (or `restart`, a stage's opening) as the play
+    /// begins and `here we go` ending [`GO_BEFORE`] before the first
+    /// note, where the lead-in has room: for both, else for here we go
+    /// alone, else for neither (ready alone where the announcer has no
+    /// here we go). Placed as today (plan section 2.3: the opening lines
+    /// stand outside the classes, placed by the play's start, never
+    /// cut); here we go raised as its time comes.
     fn open<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
         self.opened = true;
-        // What the opening was said with, and until when (a stage's).
         let mut said = None;
         if let Some(first) = self.first_note {
             let start = now + LEAD;
@@ -985,204 +1449,329 @@ impl<B> Announcer<B> {
             let ready_length = self.length(audio, ready);
             let go = Line::HereWeGo;
             // Ready not said for want of room (`by`: where it would have
-            // to end); without its sound it was not tried (no entry, as a
-            // line not tried never had one).
-            let unready = |a: &mut Self, by: f64| {
+            // to end); without its sound it was not tried (no entry).
+            let unready = |a: &mut Self, audio: &mut A, by: f64| {
                 if ready_length.is_some() {
-                    a.drop_entry(raised(now, &[ready]), Reason::NoRoom { start, by });
+                    a.drop_moment(
+                        audio,
+                        moments::of(ready, start),
+                        Reason::NoRoom { start, by },
+                    );
                 }
             };
             match (ready_length, self.length(audio, go)) {
                 (Some(r), Some(g)) if start + r <= by - g => {
-                    said = self
-                        .say_found(audio, &[ready], start, raised(now, &[ready]))
-                        .map(|l| (l, start + r, self.said_entry()));
-                    self.say(audio, &[go], by - g, now);
+                    said = self.say_opening(audio, ready, start);
+                    self.say_go(audio, by - g, now);
                 }
                 (_, Some(g)) if by - g >= start => {
-                    unready(self, by - g);
-                    self.say(audio, &[go], by - g, now);
+                    unready(self, audio, by - g);
+                    self.say_go(audio, by - g, now);
                 }
                 // No room for here we go: nothing.
                 (_, Some(g)) => {
-                    unready(self, by - g);
-                    self.drop_entry(raised(now, &[go]), Reason::NoRoom { start, by });
+                    unready(self, audio, by - g);
+                    self.drop_moment(audio, moments::of(go, start), Reason::NoRoom { start, by });
                 }
                 (Some(r), None) if start + r <= by => {
-                    said = self
-                        .say_found(audio, &[ready], start, raised(now, &[ready]))
-                        .map(|l| (l, start + r, self.said_entry()));
+                    said = self.say_opening(audio, ready, start);
                     // Here we go may be decoded yet, and fit after it.
                     self.go_after = Some(start + r);
                 }
                 (Some(_), None) => {
-                    unready(self, by);
+                    unready(self, audio, by);
                     self.go_after = Some(start);
                 }
                 (None, None) => {
                     // Ready due and not there (traced); here we go may
                     // come.
-                    self.say(audio, &[ready], start, now);
+                    self.say_opening(audio, ready, start);
                     self.go_after = Some(start);
                 }
             }
         }
-        if let (Some(stage), Line::Battle(opening)) = (self.stage.as_mut(), self.opening) {
-            stage.opened = Some(said.map(|(l, _, _)| l));
-            if let Some((_, until, entry)) = said {
-                stage.busy = Some((until, stage.policy.priority(opening)));
-                self.busy_entry = entry;
-            }
+        if let (Some(stage), Line::Battle(_)) = (self.stage.as_mut(), self.opening) {
+            stage.opened = Some(said);
         }
     }
 
-    /// One frame of the play.
+    /// Here we go, decided now for its start `at` ahead (nothing else is
+    /// raised before the first note but a stage's battle moments, which
+    /// wait behind it as behind any opening line).
+    fn say_go<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, at: f64, now: f64) {
+        let first = self.director.next_id();
+        self.go_raised = Some((first, now));
+        self.decide(audio, at, &[moments::of(Line::HereWeGo, at)]);
+    }
+
+    /// The opening's `line` at `start`: the line it was said with.
+    fn say_opening<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        line: Line,
+        start: f64,
+    ) -> Option<Line> {
+        let id = self.decide_one(audio, start, moments::of(line, start))?;
+        self.told(id).flatten()
+    }
+
+    /// Here we go, decoded since the first frame: placed where it still
+    /// fits after ready.
+    fn place_go<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
+        let (Some(after), Some(first)) = (self.go_after, self.first_note) else {
+            return;
+        };
+        let by = self.timing.at(first) - GO_BEFORE;
+        let go = Line::HereWeGo;
+        match self.length(audio, go) {
+            Some(g) => {
+                let at = by - g;
+                let start = after.max(now + LEAD);
+                if at >= start {
+                    self.say_go(audio, at, now);
+                } else {
+                    self.drop_moment(
+                        audio,
+                        moments::of(go, now + LEAD),
+                        Reason::NoRoom { start, by },
+                    );
+                }
+                self.go_after = None;
+            }
+            // Never decoded in time: not tried (no entry).
+            None if now + LEAD >= by => self.go_after = None,
+            None => {}
+        }
+    }
+
+    /// One frame of the play: its moments ([`moments::Play`]: a life
+    /// lost, a milestone or a combo broken, a comment, the play's end)
+    /// raised for the voice's time now, the director deciding them and
+    /// running on (a line waiting starting, its window passing, a cut).
+    /// A stage leaves a play's lives and comments out (its battle's
+    /// moments speak instead, [`Announcer::tell`]) and keeps the play's
+    /// end until the frame's battle moments are told
+    /// ([`Announcer::stage_play_end`]).
     pub fn tick<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, m: &Moment) {
         if !self.speaking() {
             return;
         }
+        let t = m.now + LEAD;
         if !self.opened {
             self.open(audio, m.now);
         }
-        // Here we go, decoded since: where it still fits after ready.
-        if let (Some(after), Some(first)) = (self.go_after, self.first_note) {
-            let by = self.timing.at(first) - GO_BEFORE;
-            let go = Line::HereWeGo;
-            match self.length(audio, go) {
-                Some(g) => {
-                    let at = by - g;
-                    let start = after.max(m.now + LEAD);
-                    if at >= start {
-                        self.say(audio, &[go], at, m.now);
-                    } else {
-                        self.drop_entry(raised(m.now, &[go]), Reason::NoRoom { start, by });
-                    }
-                    self.go_after = None;
-                }
-                // Never decoded in time: not tried (no entry).
-                None if m.now + LEAD >= by => self.go_after = None,
-                None => {}
-            }
-        }
-        // A stage leaves a play's routine lines out but its combo lines
-        // (`battle-voice-v1`, [`Announcer::stage_combo`]) and the lines
-        // of the play's end (`battle-voice-v2`, kept here until the
-        // frame's battle moments are told, [`Announcer::stage_play_end`]):
-        // its battle's moments speak instead ([`Announcer::battle`]).
-        if self.stage.is_some() {
-            if !self.ended {
-                self.since += m.dt.clamp(0.0, 0.25);
-            }
-            let dancing = !self.ended && self.first_note.is_some_and(|f| m.song_time >= f);
-            let (old, new) = (self.combo, m.combo);
-            if dancing {
-                let line = self.combo_due(old, new).or(
-                    (old > COMBO_STOPPED_AT && new < COMBO_STOPPED_AT).then_some(Line::ComboStopped),
-                );
-                if let Some(line) = line {
-                    self.stage_combo(audio, line, m.now);
-                }
-            }
-            self.combo = m.combo;
-            self.lives = m.lives;
-            if m.ended
-                && !self.ended
-                && let Some(stage) = self.stage.as_mut()
-            {
-                stage.ending = Some((m.failed, m.full_combo));
-            }
-            self.ended |= m.ended;
-            return;
-        }
-        if !self.ended {
+        self.place_go(audio, m.now);
+        if !self.play.ended {
             self.since += m.dt.clamp(0.0, 0.25);
         }
-        let dancing = !self.ended && !m.outro && self.first_note.is_some_and(|f| m.song_time >= f);
-        if dancing {
-            // A battery gauge's life lost (ours): the last one left said
-            // whatever the gate (once a play, and the one that matters),
-            // the others behind it; the life that fails the play is the
-            // fail's line. It takes the frame from `combo stopped`.
-            let mut lost = false;
-            if let (Some(old), Some(new)) = (self.lives, m.lives)
-                && new < old
-                && new > 0
-            {
-                lost = true;
-                if new == 1 {
-                    if self.say(audio, &[Line::LastLife], m.now + LEAD, m.now) {
-                        self.since = 0.0;
-                    }
-                } else {
-                    self.gated(audio, &[Line::LifeLost], COMBO_GAP, m.now);
-                }
-            }
-            // The combo reaching a count the pack has a line for, or
-            // crossing a hundred, one line a frame; a combo of more than
-            // 50 broken.
-            let (old, new) = (self.combo, m.combo);
-            if lost {
-            } else if let Some(line) = self.combo_due(old, new) {
-                self.gated(audio, &[line], COMBO_GAP, m.now);
-            } else if old > COMBO_STOPPED_AT && new < COMBO_STOPPED_AT {
-                self.gated(audio, &[Line::ComboStopped], COMBO_GAP, m.now);
-            }
-            if self.since >= COMMENT_GAP && !m.ended {
-                let life = if m.life >= 1.0 {
-                    Line::CommentHot
-                } else if m.danger {
-                    Line::CommentDanger
-                } else {
-                    Line::CommentGood
-                };
-                // On a battery gauge `oni` (5.1's in courses), else the
-                // life's line.
-                let both = [Line::CommentOni, life];
-                let oni = m.lives.is_some();
-                let lines = if oni { &both[..] } else { &both[1..] };
-                let held = self.voice.as_ref().map(|v| v.borrow().held());
-                let tried = held.map(|h| (oni, life, h));
-                if tried != self.unsaid {
-                    if self.say(audio, lines, m.now + LEAD, m.now) {
-                        self.since = 0.0;
-                        self.unsaid = None;
-                    } else {
-                        self.unsaid = tried;
-                    }
-                }
+        let in_stage = self.stage.is_some();
+        let dancing = !self.play.ended
+            && (in_stage || !m.outro)
+            && self.first_note.is_some_and(|f| m.song_time >= f);
+        let voice = &self.voice;
+        let f = self.play.frame(
+            m.combo,
+            m.lives,
+            dancing,
+            m.ended,
+            m.failed,
+            m.full_combo,
+            !in_stage,
+            |old, new| combo_due(voice.as_ref(), old, new),
+        );
+        // A frame that raises nothing while nothing comes due: no work
+        // (the comment's cheap checks first, [`Announcer::comment`]).
+        let may_comment = !in_stage
+            && dancing
+            && !m.ended
+            && self.since >= COMMENT_GAP
+            && t >= self.remarks_until
+            && t >= self.comment_retry;
+        if f.life.is_none()
+            && f.combo.is_none()
+            && f.ended.is_none()
+            && !may_comment
+            && self.dues.is_empty()
+            && !self.director.changes_by(t)
+        {
+            return;
+        }
+        let mut batch = std::mem::take(&mut self.batch);
+        batch.clear();
+        batch.extend(f.life.map(|l| moments::of(l, t)));
+        batch.extend(f.combo.map(|l| moments::of(l, t)));
+        let comment = if may_comment {
+            self.comment(audio, &mut batch, t, m)
+        } else {
+            None
+        };
+        if let Some((failed, full)) = f.ended {
+            match self.stage.as_mut() {
+                Some(stage) => stage.ending = Some((failed, full)),
+                None => batch.extend(
+                    moments::end_lines(failed, full)
+                        .into_iter()
+                        .map(|l| moments::of(l, t)),
+                ),
             }
         }
-        self.combo = m.combo;
-        self.lives = m.lives;
-        if m.ended && !self.ended {
-            self.ended = true;
-            let at = m.now + LEAD;
-            if m.failed {
-                self.say(audio, &[Line::Failed], at, m.now);
-                return;
-            }
-            // The full combo kept as the last note is judged (ours, the
-            // moment DDR says it: its kind's line, else the plain one),
-            // then cleared once it has been said.
-            let full = full_combo_line(m.full_combo);
-            let mut cleared = at;
-            if let Some(line) = full {
-                let len = self.length(audio, line);
-                if self.say(audio, &[line], at, m.now) {
-                    cleared += len.unwrap_or(0.0);
-                }
-            }
-            self.say(audio, &[Line::Cleared], cleared, m.now);
+        let first = self.decide(audio, t, &batch);
+        if let Some((i, tried)) = comment {
+            self.comment = self.entry_of(first, i);
+            let missing = self
+                .comment
+                .and_then(|id| self.director.entry(id))
+                .is_some_and(|e| {
+                    e.steps.iter().any(|s| {
+                        matches!(
+                            s,
+                            DStep::Dropped {
+                                reason: Reason::NoLine { .. } | Reason::NotDecoded { .. },
+                                ..
+                            }
+                        )
+                    })
+                });
+            self.unsaid = missing.then_some(tried);
         }
+        self.batch = batch;
     }
 
-    /// The results' line as they open, by 5.1's precedence with ours in
-    /// it (a quit's own line alone; a first clear; a new record after an
-    /// earlier play; the full combo; the grade; a first play's record
-    /// only where nothing else speaks), and `evaluation cheer`
-    /// [`CHEER_DELAY`] later for AA or better. `combo_w4`: the ruleset
-    /// keeps the combo on the fourth judgment (a plain full combo is
-    /// then W4's).
+    /// The comment due at the voice's time `t`, if one is: from
+    /// [`COMMENT_GAP`] into the play, while the remarks do not cool down
+    /// (the director's family `remarks`), none waiting, the last one not
+    /// said at least [`COMMENT_RETRY`] ago. Pushed onto `batch`: its place
+    /// there and what was tried.
+    fn comment<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &A,
+        batch: &mut Vec<Raised>,
+        t: f64,
+        m: &Moment,
+    ) -> Option<(usize, Tried)> {
+        // The cheap checks first: a frame's work stays small.
+        if self.since < COMMENT_GAP || t < self.remarks_until || t < self.comment_retry {
+            return None;
+        }
+        if let Some(until) = self.director.cooled_until("remarks")
+            && until > t
+        {
+            self.remarks_until = until;
+            return None;
+        }
+        if let Some(id) = self.comment {
+            if self.director.is_waiting(id) {
+                return None;
+            }
+            self.comment = None;
+            // Not said (but for want of a sound, which waits on the
+            // voice): not again for a while.
+            if let Some(e) = self.director.entry(id)
+                && let Some(at) = e.steps.iter().find_map(|s| match s {
+                    DStep::Dropped { at, reason } => {
+                        (!matches!(reason, Reason::NoLine { .. } | Reason::NotDecoded { .. }))
+                            .then_some(*at)
+                    }
+                    _ => None,
+                })
+            {
+                self.comment_retry = at + COMMENT_RETRY;
+            }
+        }
+        if t < self.comment_retry {
+            return None;
+        }
+        let life = if m.life >= 1.0 {
+            Line::CommentHot
+        } else if m.danger {
+            Line::CommentDanger
+        } else {
+            Line::CommentGood
+        };
+        // On a battery gauge `oni` (5.1's in courses), else the life's
+        // line.
+        let oni = m.lives.is_some();
+        let held = self.voice.as_ref()?.borrow().held();
+        let tried = (oni, life, held);
+        if Some(tried) == self.unsaid {
+            return None;
+        }
+        // Oni where the voice has it, or where it lacks the life's line.
+        let line = if oni
+            && (self.length(audio, Line::CommentOni).is_some()
+                || self.length(audio, life).is_none())
+        {
+            Line::CommentOni
+        } else {
+            life
+        };
+        batch.push(moments::of(line, t));
+        Some((batch.len() - 1, tried))
+    }
+
+    /// The results' line as their grade lands ([`Landed`]), by 5.1's
+    /// precedence with ours in it ([`results_lines`]: the first the
+    /// voice has), and `evaluation cheer` after it for AA or better
+    /// ([`cheers`]): the director's results (plan section 2.3: one queue,
+    /// the cheer once the line's voice ends; D2 and O17 against the
+    /// play's end line still being said; D3, a press that skipped the
+    /// reveal, fading what speaks, the cheer left out after it, O18; D4,
+    /// Settings over the results, nothing said there). A stage's: a
+    /// quit's own line; the rest is the battle's, once the room has
+    /// confirmed the stage ([`Announcer::stage_results`]). `combo_w4`:
+    /// the ruleset keeps the combo on the fourth judgment (a plain full
+    /// combo is then W4's).
+    #[allow(clippy::too_many_arguments)]
+    pub fn results_landed<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        now: f64,
+        r: &Ending,
+        grades: &GradeTable,
+        combo_w4: bool,
+        landed: Landed,
+    ) {
+        if !self.speaking() {
+            return;
+        }
+        let t = now + LEAD;
+        let place = if self.stage.is_some() {
+            Place::Stage
+        } else {
+            Place::Results
+        };
+        let mut batch = Vec::new();
+        match landed {
+            Landed::Skipped => batch.push(moments::landing("skip", t, place)),
+            Landed::Covered => batch.push(moments::landing("covered", t, place)),
+            Landed::Revealed => {}
+        }
+        if self.stage.is_some() {
+            if r.quit {
+                batch.push(moments::at_place(Line::Quit, t, Place::Results));
+            }
+        } else {
+            let lines = results_lines(self.prior, r, grades, combo_w4);
+            if let Some(&wanted) = lines.first() {
+                let line = lines
+                    .iter()
+                    .copied()
+                    .find(|&l| self.length(audio, l).is_some())
+                    .unwrap_or(wanted);
+                batch.push(moments::at_place(line, t, place));
+                if cheers(r, grades) && self.length(audio, line).is_some() {
+                    batch.push(moments::at_place(Line::Cheer, t, place));
+                }
+            }
+        }
+        if !batch.is_empty() {
+            self.decide(audio, t, &batch);
+        }
+        // Nothing runs the results' voice on: the cheer after the line.
+        self.flush(audio);
+    }
+
+    /// [`Announcer::results_landed`] at the reveal's end.
     pub fn results<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
@@ -1191,33 +1780,40 @@ impl<B> Announcer<B> {
         grades: &GradeTable,
         combo_w4: bool,
     ) {
-        if !self.speaking() {
-            return;
-        }
-        let at = now + LEAD;
-        // A stage's results: a quit's own line; the rest is the battle's,
-        // once the room has confirmed the stage ([`Announcer::stage_results`]).
-        if self.stage.is_some() {
-            if r.quit {
-                self.say(audio, &[Line::Quit], at, now);
-            }
-            return;
-        }
-        let lines = results_lines(self.prior, r, grades, combo_w4);
-        if lines.is_empty() {
-            return;
-        }
-        let spoke = self.say(audio, &lines, at, now);
-        if spoke && cheers(r, grades) {
-            self.say(audio, &[Line::Cheer], at + CHEER_DELAY, now);
-        }
+        self.results_landed(audio, now, r, grades, combo_w4, Landed::Revealed);
     }
 }
 
 impl<B> Announcer<B> {
-    /// A stage's battle `event` at `now` (audio clock): its line (or what
-    /// speaks in its place) said at once where the policy lets it, else
-    /// passed over, never delayed. The line said, if one was.
+    /// A stage's battle moments of one instant `now` (audio clock), each
+    /// with the latest time it may start where it has one (an attack
+    /// against the player's: its first shock coming into view), decided
+    /// by the director as one frame (by class, then order: plan section
+    /// 2.3; a line waits behind another as long as it is worth saying,
+    /// cuts it, or is dropped, as the class table says). Each one's
+    /// entry (`None`: nothing speaks).
+    pub fn tell<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        now: f64,
+        events: &[(Battle, Option<f64>)],
+    ) -> Vec<Option<usize>> {
+        if !self.speaking() || self.stage.is_none() || events.is_empty() {
+            return vec![None; events.len()];
+        }
+        let t = now + LEAD;
+        let batch: Vec<Raised> = events
+            .iter()
+            .map(|&(e, by)| moments::until(Line::Battle(e), t, by))
+            .collect();
+        let first = self.decide(audio, t, &batch);
+        (0..events.len()).map(|i| self.entry_of(first, i)).collect()
+    }
+
+    /// A stage's battle `event` at `now` (audio clock), told alone
+    /// ([`Announcer::tell`]): the line said or waiting to be said for
+    /// it, if any. It may wait behind a line as long as its window lets
+    /// it (plan section 2.3), so a line returned may yet be dropped.
     pub fn battle<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
@@ -1238,299 +1834,72 @@ impl<B> Announcer<B> {
         now: f64,
         by: Option<f64>,
     ) -> Option<Line> {
-        if !self.speaking() {
-            return None;
-        }
-        let at = now + LEAD;
-        let stage = self.stage.as_ref()?;
-        let mut entry = raised(now, &[Line::Battle(event)]);
-        entry.priority = Some(stage.policy.priority(event));
-        entry.until = by;
-        let Some(start) = stage.start(event, at) else {
-            let priority = stage.busy.map_or(0, |(_, p)| p);
-            let by = self.busy_entry;
-            self.drop_entry(entry, Reason::Outranked { by, priority });
-            return None;
-        };
-        if let Some(by) = by.filter(|&by| start >= by) {
-            let behind = (start > at).then_some(self.busy_entry).flatten();
-            self.drop_entry(
-                entry,
-                Reason::WindowPassed {
-                    until: by,
-                    free_at: start,
-                    behind,
-                },
-            );
-            return None;
-        }
-        self.speak_battle(audio, event, at, start, entry)
+        let id = self.tell(audio, now, &[(event, by)])[0];
+        self.said_or_waiting(id)
     }
 
-    /// A stage's battle `event` that never talks over a line being said
-    /// (a step's, `battle-voice-v1`), its moment `now` (audio clock): said
-    /// at once, or at the end of the line being said where that is within
-    /// [`battle::VoicePolicy::step_window`] of it, else passed over. The
-    /// line said, if one was.
-    pub fn battle_patient<A: AudioBackend<Buffer = B>>(
-        &mut self,
-        audio: &mut A,
-        event: Battle,
-        now: f64,
-    ) -> Option<Line> {
-        if !self.speaking() {
-            return None;
-        }
-        let at = now + LEAD;
-        let stage = self.stage.as_mut()?;
-        // Its moment has come: no longer a line due over the combo lines.
-        stage.due.retain(|&d| d > now + stage.policy.step_window);
-        let start = stage.after_busy(at);
-        let until = at + stage.policy.step_window;
-        let mut entry = raised(now, &[Line::Battle(event)]);
-        entry.priority = Some(stage.policy.priority(event));
-        entry.until = Some(until);
-        if start > until {
-            let behind = self.busy_entry;
-            self.drop_entry(
-                entry,
-                Reason::WindowPassed {
-                    until,
-                    free_at: start,
-                    behind,
-                },
-            );
-            return None;
-        }
-        self.speak_battle(audio, event, at, start, entry)
-    }
-
-    /// Says `event`'s line at `start` (audio clock; due at `at`, waiting
-    /// behind the line being said until then), the voice busy with it
-    /// until its end; its moment `entry`.
-    fn speak_battle<A: AudioBackend<Buffer = B>>(
-        &mut self,
-        audio: &mut A,
-        event: Battle,
-        at: f64,
-        start: f64,
-        mut entry: Entry,
-    ) -> Option<Line> {
-        let stage = self.stage.as_ref()?;
-        let priority = stage.policy.priority(event);
-        let line = Line::Battle(event);
-        let length = self.length(audio, line).unwrap_or(0.0);
-        if start > at {
-            entry.steps.push(Step::Waited {
-                at,
-                behind: self.busy_entry,
-                until: entry.until,
-            });
-        }
-        let said = self.say_found(audio, &[line], start, entry)?;
-        let id = self.said_entry();
-        if let Some(stage) = self.stage.as_mut() {
-            stage.busy = Some((start + length, priority));
-            self.busy_entry = id;
-            // The stage's outcome for the player, said: cleared and
-            // failed do not follow it ([`Announcer::stage_play_end`]).
-            if priority >= stage.policy.priority(Battle::Eliminated) {
-                stage.outcome_said = true;
-                self.outcome_entry = id;
-            }
-        }
-        Some(said)
-    }
-
-    /// A stage's battle line known to be due at audio time `at` (a step
-    /// decided ahead of its boundary): no combo line is begun that would
-    /// still speak then.
-    pub fn battle_due(&mut self, at: f64) {
-        if let Some(stage) = self.stage.as_mut() {
-            stage.due.push(at);
-        }
-    }
-
-    /// A stage's combo `line` due at `now` (audio clock), under
-    /// `battle-voice-v1`: kept to 5.1's gap between combo lines
-    /// ([`COMBO_GAP`]); said at once where nothing speaks, else at the end
-    /// of what does where that is within
-    /// [`battle::VoicePolicy::combo_window`]; dropped where it would be
-    /// later, or where a battle line is due before it would be over.
-    fn stage_combo<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, line: Line, now: f64) {
-        let mut entry = raised(now, &[line]);
-        entry.priority = Some(battle::COMBO_PRIORITY);
-        if self.since < COMBO_GAP {
-            let until = now + (COMBO_GAP - self.since);
-            let family = SHARED_GAP.into();
-            self.drop_entry(entry, Reason::Cooldown { family, until });
-            return;
-        }
-        let at = now + LEAD;
-        let Some(stage) = self.stage.as_ref() else {
-            return;
-        };
-        let start = stage.after_busy(at);
-        let length = self.length(audio, line).unwrap_or(0.0);
-        let until = at + stage.policy.combo_window;
-        entry.until = Some(until);
-        if start > until {
-            let behind = self.busy_entry;
-            self.drop_entry(
-                entry,
-                Reason::WindowPassed {
-                    until,
-                    free_at: start,
-                    behind,
-                },
-            );
-            return;
-        }
-        if let Some(due) = stage.first_due(start, start + length) {
-            self.drop_entry(entry, Reason::DueOver { due });
-            return;
-        }
-        if start > at {
-            entry.steps.push(Step::Waited {
-                at,
-                behind: self.busy_entry,
-                until: Some(until),
-            });
-        }
-        if self.say_found(audio, &[line], start, entry).is_some() {
-            self.since = 0.0;
-            let id = self.said_entry();
-            if let Some(stage) = self.stage.as_mut() {
-                stage.busy = Some((start + length, battle::COMBO_PRIORITY));
-                self.busy_entry = id;
-            }
-        }
-    }
-
-    /// The lines of the player's own play's end in a stage, under
-    /// `battle-voice-v2`, at `now` (audio clock), once the frame's battle
-    /// moments are told ([`Announcer::battle`]): failed, or the full
-    /// combo's line and cleared after it, as a single play says them, but
-    /// below every battle line: said at once where nothing speaks, else
-    /// at the end of what does where that is within
-    /// [`battle::VoicePolicy::end_window`]; dropped where they would be
-    /// later, or where a battle line is due before they would be over
-    /// (cleared alone then goes: the full combo's is said where it fits
-    /// by itself). Cleared and failed are not said where a line already
-    /// said the stage's outcome for the player (out of it, with `battle
-    /// eliminated` or failed in its place; the win): that line wins. Nor
-    /// (`battle-voice-v3`) where the voice has a line the stage's results
-    /// will say of its outcome ([`Announcer::results_say`]). The outcome
-    /// is not known yet as the last note is judged, so the voice must
-    /// have a line for it whichever way it goes: the stage's own end for
-    /// a player still in (won, drawn, not won), or on the match's last
-    /// stage the match's; a voice with only some of them could have none
-    /// for this player, and keeps the routine line. The full combo's line
-    /// is said either way.
+    /// The lines of the player's own play's end in a stage, at `now`
+    /// (audio clock), once the frame's battle moments are told
+    /// ([`Announcer::tell`]): failed, or the full combo's line and
+    /// cleared after it, as a single play says them, the director
+    /// deciding them against the battle's lines (the class table; a play
+    /// line never begun over a step's line due, [`Announcer::battle_due`];
+    /// cleared and failed not said once a line said the stage's outcome
+    /// for the player, `eliminated` or the win). Nor (`battle-voice-v3`)
+    /// where the voice has a line the stage's results will say of its
+    /// outcome ([`Announcer::results_say`]): the outcome is not known yet
+    /// as the last note is judged, so the voice must have a line for it
+    /// whichever way it goes: the stage's own end for a player still in
+    /// (won, drawn, not won), or on the match's last stage the match's;
+    /// a voice with only some of them could have none for this player,
+    /// and keeps the routine line. The full combo's line is said either
+    /// way.
     pub fn stage_play_end<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
-        let Some((failed, full, outcome_said, ranked, last)) =
-            self.stage.as_mut().and_then(|stage| {
-                let (failed, full) = stage.ending.take()?;
-                Some((failed, full, stage.outcome_said, stage.ranked, stage.last))
-            })
-        else {
+        let Some((failed, full, ranked, last)) = self.stage.as_mut().and_then(|stage| {
+            let (failed, full) = stage.ending.take()?;
+            Some((failed, full, stage.ranked, stage.last))
+        }) else {
             return;
         };
         if !self.speaking() {
             return;
         }
-        let has = |events: [Battle; 3]| {
+        let has = |a: &Self, events: [Battle; 3]| {
             events
                 .into_iter()
-                .all(|e| self.length(audio, Line::Battle(e)).is_some())
+                .all(|e| a.length(audio, Line::Battle(e)).is_some())
         };
-        let outcome_follows = (last
-            && has([Battle::MatchWon, Battle::MatchDrawn, Battle::MatchNotWon]))
+        let follows = (last
+            && has(
+                self,
+                [Battle::MatchWon, Battle::MatchDrawn, Battle::MatchNotWon],
+            ))
             || (ranked
                 && !failed
-                && has([Battle::StageWon, Battle::StageDrawn, Battle::StageNotWon]));
-        let outcome_said = outcome_said || outcome_follows;
-        let mut lines = Vec::new();
-        if failed {
-            lines.push(Line::Failed);
-        } else {
-            lines.extend(full_combo_line(full));
-            lines.push(Line::Cleared);
-        }
-        let at = now + LEAD;
-        let (mut start, until) = match self.stage.as_ref() {
-            Some(stage) => (stage.after_busy(at), at + stage.policy.end_window),
-            None => return,
-        };
-        // Late by how long the line being said goes on (cleared after
-        // the full combo's line is not late for it).
-        let late = start > until;
-        let (free_at, behind) = (start, self.busy_entry);
-        // The outcome told: by the line that said it, else (it follows)
-        // by the results.
-        let told = self.outcome_entry;
-        for line in lines {
-            let routine_end = matches!(line, Line::Cleared | Line::Failed);
-            let length = self.length(audio, line).unwrap_or(0.0);
-            let Some(stage) = self.stage.as_ref() else {
-                return;
-            };
-            let mut entry = raised(now, &[line]);
-            entry.priority = Some(battle::COMBO_PRIORITY);
-            entry.until = Some(until);
-            let due = stage.first_due(start, start + length);
-            if (routine_end && outcome_said) || late || due.is_some() {
-                // What the pack has no sound for is no line passed over
-                // (nor tried: no entry).
-                if self.length(audio, line).is_none() {
-                    continue;
-                }
-                let reason = if routine_end && outcome_said {
-                    Reason::OutcomeTold { by: told }
-                } else if late {
-                    Reason::WindowPassed {
-                        until,
-                        free_at,
-                        behind,
-                    }
-                } else {
-                    Reason::DueOver {
-                        due: due.unwrap_or(start),
-                    }
-                };
-                self.drop_entry(entry, reason);
-                continue;
+                && has(
+                    self,
+                    [Battle::StageWon, Battle::StageDrawn, Battle::StageNotWon],
+                ));
+        let t = now + LEAD;
+        let (told, said): (Vec<Line>, Vec<Line>) = moments::end_lines(failed, full)
+            .into_iter()
+            .partition(|l| follows && matches!(l, Line::Cleared | Line::Failed));
+        let batch: Vec<Raised> = said.into_iter().map(|l| moments::of(l, t)).collect();
+        self.decide(audio, t, &batch);
+        for line in told {
+            // What the pack has no sound for is no line passed over (nor
+            // tried: no entry).
+            if self.length(audio, line).is_some() {
+                let reason = Reason::OutcomeTold { by: None };
+                self.drop_moment(audio, moments::of(line, t), reason);
             }
-            if start > at {
-                entry.steps.push(Step::Waited {
-                    at,
-                    behind: self.busy_entry,
-                    until: Some(until),
-                });
-            }
-            if self.say_found(audio, &[line], start, entry).is_some() {
-                start += length;
-                let id = self.said_entry();
-                if let Some(stage) = self.stage.as_mut() {
-                    stage.busy = Some((start, battle::COMBO_PRIORITY));
-                    self.busy_entry = id;
-                }
-            }
-        }
-    }
-
-    /// A stage's end as its results will tell it (`crate::battle::Battle::
-    /// end_event`), kept until the room has confirmed it.
-    pub fn stage_end(&mut self, event: Option<Battle>) {
-        if let Some(stage) = self.stage.as_mut() {
-            stage.end = event;
         }
     }
 
     /// The stage's results' line once the room has confirmed it, at `now`
     /// (audio clock): on a match's last stage the match's `ending` (where
     /// the pack has it: one outcome, never two stacked), else the stage's
-    /// end kept. The line said, if one was.
+    /// end kept. The line said, or waiting to be said, if one is.
     pub fn stage_results<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
@@ -1541,48 +1910,17 @@ impl<B> Announcer<B> {
         if !self.speaking() {
             return None;
         }
-        let lines: Vec<Line> = ending.into_iter().chain(end).map(Line::Battle).collect();
-        if lines.is_empty() {
-            return None;
-        }
-        // Never over a line of the play's end still being said (its
-        // cleared): at its end, as a battle line after a combo line.
-        let at = now + LEAD;
-        let start = match self.stage.as_ref().and_then(|s| s.busy) {
-            Some((until, battle::COMBO_PRIORITY)) if at < until => until,
-            _ => at,
-        };
-        let mut entry = raised(now, &lines);
-        entry.priority = self.stage.as_ref().map(|s| match lines[0] {
-            Line::Battle(e) => s.policy.priority(e),
-            _ => battle::COMBO_PRIORITY,
-        });
-        if start > at {
-            entry.steps.push(Step::Waited {
-                at,
-                behind: self.busy_entry,
-                until: None,
-            });
-        }
-        self.say_found(audio, &lines, start, entry)
-    }
-}
-
-/// A moment raised at `now` (audio clock) for `lines`, by the first's
-/// folder (none: an empty name).
-fn raised(now: f64, lines: &[Line]) -> Entry {
-    Entry::raised(now, lines.first().map(|l| l.folder()).unwrap_or_default())
-}
-
-/// The line of the full combo kept as a play's last note is judged: its
-/// kind's (which falls back to the plain one), none without one.
-fn full_combo_line(full: FullCombo) -> Option<Line> {
-    match full {
-        FullCombo::MarvelousFC => Some(Line::FullComboW(1)),
-        FullCombo::PerfectFC => Some(Line::FullComboW(2)),
-        FullCombo::GreatFC => Some(Line::FullComboW(3)),
-        FullCombo::FC => Some(Line::FullCombo),
-        FullCombo::None => None,
+        let events: Vec<Battle> = ending.into_iter().chain(end).collect();
+        let &wanted = events.first()?;
+        let chosen = events
+            .iter()
+            .copied()
+            .find(|&e| self.length(audio, Line::Battle(e)).is_some())
+            .unwrap_or(wanted);
+        let t = now + LEAD;
+        let id = self.decide_one(audio, t, moments::of(Line::Battle(chosen), t));
+        self.flush(audio);
+        self.said_or_waiting(id)
     }
 }
 

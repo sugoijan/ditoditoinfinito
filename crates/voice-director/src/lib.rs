@@ -4,11 +4,12 @@
 //! that sound from t) and a trace (every moment's fate and why, with the
 //! state it was decided in) out. No clock, no audio, no I/O, no logging.
 //!
-//! PROVISIONAL, and a study: nothing in the game calls it. The announcer
-//! a player hears is still `ddi_session::announcer`'s. The study page
-//! (`tools/announcer-design/director/`) runs this crate compiled to wasm,
-//! so that what it shows is what this code decides, never a second copy
-//! of the rules.
+//! PROVISIONAL. The game's announcer runs it (round S2a: a play, a battle
+//! stage, the results and song select, `ddi_session::announcer`), one
+//! moment at a time through [`Director`]; the study page
+//! (`tools/announcer-design/director/`) runs this crate compiled to wasm
+//! over a whole scenario ([`run`], the same [`Director`]), so that what it
+//! shows is what the game decides, never a second copy of the rules.
 //!
 //! Every number and every open choice of the draft that changes what the
 //! director does is data in [`Rules`], each defaulting to the draft's
@@ -34,7 +35,7 @@ pub use rules::{
     Group, Kind, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort, Rules, Sense,
     Shape, Tag, draft_fallbacks,
 };
-pub use run::run;
+pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -366,6 +367,26 @@ pub enum Reason {
     /// tagged [`Tag::Ahead`] must have ended (O7: the warning before a
     /// trouble spot ends before the spot).
     NoTime { by: f64, voiced: f64 },
+    /// Its line (or a fallback) is the pack's but its sound was not
+    /// decoded yet (the game's: a shell decodes a pack's sounds as a play
+    /// opens).
+    NotDecoded { tried: Vec<String> },
+    /// No room before the first note (the game's opening, placed as
+    /// today: ready from `start`, here we go ending
+    /// `ddi_library::announcer::GO_BEFORE` before the first note): it
+    /// would have to end by `by`.
+    NoRoom { start: f64, by: f64 },
+    /// In a stage, a battle line due at `due` ([`Tag::Due`]) while it
+    /// would speak.
+    DueOver { due: f64 },
+    /// Its latest start (a deadline the game gave it: an attack against
+    /// the player before its first shock comes into view) already past
+    /// as it was raised: never said late.
+    Late { until: f64 },
+    /// In a stage, the outcome for the player said by entry `by` (a line
+    /// tagged [`Tag::Settles`]), or (`None`) to be said by the stage's
+    /// results (the game knows which lines its pack has for them).
+    OutcomeTold { by: Option<usize> },
 }
 
 /// A moment's end, in one word.
@@ -381,7 +402,7 @@ pub enum Fate {
 }
 
 /// The director's state at an instant.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct State {
     pub at: f64,
     /// The line said last, until its sound ends (in its tail after its
@@ -429,7 +450,7 @@ pub struct Cooldown {
     pub until: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RetortState {
     pub used: u32,
     pub limit: u32,

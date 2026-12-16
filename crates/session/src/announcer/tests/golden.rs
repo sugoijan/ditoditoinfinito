@@ -1,8 +1,8 @@
 //! Golden traces of the worked timelines of plan `announcer-revamp`,
-//! part 1 (round AV7, step 1 of section 2.16): today's announcer, flaws
-//! included, as its trace tells it. Each timeline's comment names the
-//! section it is from and the flaw it shows, where part 1 names one; step
-//! 2 changes these on purpose.
+//! part 1 (round AV7, step 1 of section 2.16), as the director decides
+//! them since round S2a (step 2). Each timeline's comment names the
+//! section it is from, the flaw part 1 named in it and what the director
+//! does instead.
 //!
 //! The whole text is compared with `golden.txt` beside this file. Where a
 //! change is meant, write it again with `DDI_TRACE_WRITE=1 cargo test -p
@@ -149,16 +149,13 @@ fn golden() -> String {
 
     // Sections 1.3.2, 1.6 and 1.7: the combo's milestones and its break.
     // The play starts ten seconds before the first note, so the first
-    // comment is due at it (1.3.2: `since` counts from the play's start)
-    // and is said at 10. The combo climbs 60 a second from there: 100 at
-    // 11.67, DROPPED inside the shared gap of the comment's start (1.3.2:
-    // "a comment said 1 s before the combo reaches 100 drops the 100
-    // combo line"); 200 at 13.33, said. The combo breaks at 14 from 240:
-    // inside the gap of the 200 line's start, `combo stopped` is DROPPED
-    // (1.7: a break inside a milestone's voice is dropped; nothing ties
-    // it to the line being said). It climbs again: 100 at 15.67, said;
-    // 200 at 17.35, DROPPED inside that line's gap; broken at 18 from 240,
-    // past the gap, said.
+    // comment is due at it (1.3.2: 10 s into the play) and is said at
+    // 10. The combo climbs 60 a second from there: 100 at 11.67, said
+    // (no shared gap: 1.3.2's flaw gone, the comment's voice over); 200
+    // at 13.33, said. The combo breaks at 14 from 240: `combo stopped`
+    // CUTS the 200 line (1.7's flaw: the break was dropped; urgent over
+    // remark, O1). It climbs again: 100 at 15.67, said; 200 at 17.35,
+    // said; broken at 18, cutting it again.
     {
         let mut audio = Fake::default();
         let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0));
@@ -190,11 +187,12 @@ fn golden() -> String {
         );
     }
 
-    // Section 1.9, item 2: `last life` is said whatever the gap and
-    // resets it. On a battery of three lives: one lost at 12 (said, the
-    // gap open), the last left at 12.5 (said over it: both play), and the
-    // combo of 60 broken at 13: DROPPED, inside the gap `last life`
-    // reset.
+    // Section 1.9, item 2 (`last life` said whatever the gap, and
+    // resetting it): on a battery of three lives, one lost at 12 (said),
+    // the last left at 12.5 CUTTING it (urgent over event, where both
+    // played before), and the combo of 60 broken at 13: it WAITS for
+    // `last life`'s voice and is said (urgent behind urgent, within its
+    // 0.6 s), where the gap dropped it.
     {
         let mut audio = Fake::default();
         let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0));
@@ -223,11 +221,10 @@ fn golden() -> String {
 
     // Sections 1.3.2 and 1.3.4: the play's end and the results' line. The
     // last note keeps a W1 full combo: its line at once, cleared at its
-    // voice's end (over its tail). The results open 3 s later: their line
-    // (the full combo's, first of their order the voice has), and the
-    // cheer CHEER_DELAY after its START, whatever its length: over the
-    // results' line still being voiced (1.3.7: "Cheer: 2.5 s after the
-    // line's start; no check").
+    // voice's end (over its tail), waiting for it. The results open 3 s
+    // later: their line (the full combo's, first of their order the voice
+    // has), and the cheer once its voice ends (the results' queue; 1.3.7's
+    // flaw, the cheer 2.5 s after the line's start over its voice, gone).
     {
         let mut audio = Fake::default();
         let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0));
@@ -282,23 +279,23 @@ fn golden() -> String {
     }
 
     // Section 1.3.3: a battle stage's lines waiting and dropped.
-    // - The combo reaches 100 at 15 (said; a priority-0 line).
-    // - `battle survivors 2` (10) at 15.5: it WAITS for the combo line's
-    //   voiced end, with no window (1.9 item 3: the code delays a battle
-    //   line behind a combo line, its doc comment says never).
-    // - `battle attack incoming` (30) at 17.2, its first shock showing at
-    //   19: over `survivors 2` (strictly higher), both playing.
-    // - `battle life critical` (20) at 17.5: OUTRANKED by the attack
-    //   line speaking, dropped, never queued.
-    // - `battle step up` at 17.8: waits for the attack line's voice to
-    //   end, within its second (step_window).
-    // - The combo reaches 200 at 20, a step due at 20.5 (registered
-    //   ahead): dropped, a battle line due over it.
+    // - The combo reaches 100 at 15 (said; a remark).
+    // - `battle survivors 2` (an event) at 15.5: it waits for the combo
+    //   line's voiced end within its 1 s window, which passes first:
+    //   DROPPED (1.9 item 3's flaw, a battle line delayed without limit
+    //   behind a combo line, gone).
+    // - `battle attack incoming` (urgent) at 17.2, its first shock
+    //   showing at 19: said, the voice free.
+    // - `battle life critical` (urgent) at 17.5: WAITS for the attack
+    //   line's voice, then said (urgent behind urgent; it was outranked).
+    // - `battle step up` at 17.8: waits too; life critical goes first and
+    //   its window passes: dropped.
+    // - A step due at 20.5 is noted (`step_due`); the combo reaches 200
+    //   at 20: dropped, the battle line due over it.
     // - `battle step up` at 25.2, behind the 300 combo line (said at 25)
     //   ending more than a second later: dropped.
     // - `battle attack incoming` at 26 behind that line, its first shock
-    //   showing at 26.5: its deadline passes while it would wait,
-    //   dropped.
+    //   showing at 26.5: it CUTS the combo line (urgent over remark).
     {
         let mut audio = Fake::default();
         let mut a = stage(&[
@@ -336,13 +333,13 @@ fn golden() -> String {
                     a.battle(audio, Battle::LifeCritical, now);
                 }
                 if on(t, 17.8) {
-                    a.battle_patient(audio, Battle::StepUp, now);
+                    a.battle(audio, Battle::StepUp, now);
                 }
                 if on(t, 19.0) {
                     a.battle_due(TIMING.at(20.5));
                 }
                 if on(t, 25.2) {
-                    a.battle_patient(audio, Battle::StepUp, now);
+                    a.battle(audio, Battle::StepUp, now);
                 }
                 if on(t, 26.0) {
                     a.battle_by(audio, Battle::AttackIncoming, now, Some(TIMING.at(26.5)));
@@ -362,7 +359,7 @@ fn golden() -> String {
     // every line the stage's results will say of its outcome
     // (`battle-voice-v3`); the room confirms the stage half a second
     // later: `battle stage won`, which waits for the full combo's line to
-    // end (never over a priority-0 line).
+    // end (an outcome behind an outcome).
     {
         let mut audio = Fake::default();
         let mut a = stage(&[

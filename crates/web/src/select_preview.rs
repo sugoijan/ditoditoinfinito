@@ -18,13 +18,14 @@
 //! sound. A play opened from song select takes
 //! the context ([`hand_over`]), running, to ready its music before Start.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use gloo::timers::callback::Timeout;
 use web_sys::AudioBuffer;
 
 use crate::songs::{ManifestEntry, load_chart, load_preview_music};
 use crate::web::audio::WebAudio;
+use ddi_platform::SoundId;
 
 /// The rate a preview decodes at before there is a context (the usual
 /// output's, and Opus's own): a context at another rate resamples it as
@@ -224,22 +225,50 @@ pub(crate) fn make_buffer(channels: Vec<Vec<f32>>, rate: u32) -> Option<AudioBuf
 /// Speaks an announcer's `buffer` now at `share` of the music's volume
 /// `volume`: on song select's context where it runs (its master at the
 /// music's volume), else on the one a play took from it
-/// ([`hand_over`]; at full volume); whether it did.
-pub(crate) fn speak(buffer: &AudioBuffer, share: f32, volume: f32) -> bool {
+/// ([`hand_over`]; at full volume): its sound, where it was spoken.
+pub(crate) fn speak(buffer: &AudioBuffer, share: f32, volume: f32) -> Option<SoundId> {
     use ddi_platform::AudioBackend;
     let here = STATE.with(|s| {
         let mut s = s.borrow_mut();
         let a = s.audio.as_mut().filter(|a| a.running())?;
         let at = a.context().current_time() + 0.02;
-        Some(a.play_voice(buffer, at, share).is_ok())
+        Some(a.play_voice(buffer, at, share).ok().map(|id| (id, true)))
     });
-    here.or_else(|| {
+    let spoken = here.unwrap_or_else(|| {
         crate::web::audio::with_kept_for_play(|a| {
             let at = a.context().current_time() + 0.02;
-            a.play_voice(buffer, at, volume * share).is_ok()
+            a.play_voice(buffer, at, volume * share)
+                .ok()
+                .map(|id| (id, false))
         })
-    })
-    .unwrap_or(false)
+        .flatten()
+    });
+    SPOKEN_ON.with(|o| o.set(spoken));
+    spoken.map(|(id, _)| id)
+}
+
+thread_local! {
+    /// The context song select's last line was spoken on: its sound, and
+    /// whether it was song select's own (else the one kept for a play).
+    static SPOKEN_ON: Cell<Option<(SoundId, bool)>> = const { Cell::new(None) };
+}
+
+/// Song select's line `id` faded out over `seconds` (the start's comment
+/// cutting the intro, round S2a), on the context it was spoken on.
+pub(crate) fn cut(id: SoundId, seconds: f64) {
+    use ddi_platform::AudioBackend;
+    let Some((spoken, here)) = SPOKEN_ON.with(Cell::get).filter(|(s, _)| *s == id) else {
+        return;
+    };
+    if here {
+        STATE.with(|s| {
+            if let Some(a) = s.borrow_mut().audio.as_mut() {
+                a.stop(spoken, seconds);
+            }
+        });
+    } else {
+        crate::web::audio::with_kept_for_play(|a| a.stop(spoken, seconds));
+    }
 }
 
 /// A play opens: the page's context for it, running (made or resumed in

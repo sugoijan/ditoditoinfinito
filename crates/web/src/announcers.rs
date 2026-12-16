@@ -24,7 +24,8 @@ use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
 use ddi_session::announcer::scene::director::StagedVoice;
-use ddi_session::announcer::{Bags, For, MenuVoice, SharedVoice};
+use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice};
+use ddi_ui::state::settings::Values;
 use wasm_bindgen::JsValue;
 use web_sys::AudioBuffer;
 use web_sys::Blob;
@@ -489,23 +490,45 @@ pub(crate) fn announce(line: Line) {
         }
         load_voice(key, For::Menu, voice, alive);
     }
-    let found = MENU.with_borrow_mut(|m| m.as_mut()?.voice.ask(line, menu_now()));
-    speak_menu(found, &settings);
+    let said = MENU.with_borrow_mut(|m| {
+        Some(
+            m.as_mut()?
+                .voice
+                .ask(line, menu_now(), AudioBuffer::duration),
+        )
+    });
+    speak_menu(said, &settings);
 }
 
-/// Speaks song select's line found, if any.
-fn speak_menu(found: Option<(Line, AudioBuffer)>, settings: &crate::settings::Settings) {
-    let Some((found, buffer)) = found else {
+/// What song select's voice asks now ([`MenuSaid`]): the line it cuts
+/// faded out (the start's comment over the intro), the line found
+/// spoken; a line waiting behind another polled again as it may start.
+fn speak_menu(said: Option<MenuSaid<AudioBuffer>>, settings: &crate::settings::Settings) {
+    let Some(said) = said else {
         return;
     };
-    if crate::select_preview::speak(&buffer, settings.announcer_volume, settings.volume) {
+    if let Some((id, seconds)) = said.cut {
+        crate::select_preview::cut(id, seconds);
+    }
+    if let Some((found, buffer)) = said.say
+        && let Some(id) =
+            crate::select_preview::speak(&buffer, settings.announcer_volume, settings.volume)
+    {
         MENU.with_borrow_mut(|m| {
             if let Some(m) = m {
+                m.voice.started(id);
                 m.spoken.push(found.folder());
             }
         });
     }
+    // A line waiting behind another: polled again soon, while it waits.
+    if MENU.with_borrow(|m| m.as_ref().is_some_and(|m| m.voice.waiting())) {
+        gloo::timers::callback::Timeout::new(MENU_POLL_MS, speak_waiting).forget();
+    }
 }
+
+/// How often song select's line waiting is polled, milliseconds.
+const MENU_POLL_MS: u32 = 50;
 
 thread_local! {
     /// The voices loaded this session, the last few: for whom, with what
@@ -565,20 +588,21 @@ pub(crate) fn debug_into(obj: &js_sys::Object) {
 }
 
 /// Speaks song select's line waiting, if the chosen announcer's sound
-/// for it is in now and it is still due.
+/// for it is in now and it is still due, or the line it waits behind is
+/// over.
 fn speak_waiting() {
     let Some((_, voice_key)) = chosen_voice_key(&crate::settings::Settings::load()) else {
         return;
     };
-    let found = MENU.with_borrow_mut(|m| {
-        m.as_mut()
-            .filter(|m| m.voice.key() == voice_key)?
-            .voice
-            .poll(menu_now())
+    let said = MENU.with_borrow_mut(|m| {
+        Some(
+            m.as_mut()
+                .filter(|m| m.voice.key() == voice_key && m.voice.waiting())?
+                .voice
+                .poll(menu_now(), AudioBuffer::duration),
+        )
     });
-    if found.is_some() {
-        speak_menu(found, &crate::settings::Settings::load());
-    }
+    speak_menu(said, &crate::settings::Settings::load());
 }
 
 thread_local! {

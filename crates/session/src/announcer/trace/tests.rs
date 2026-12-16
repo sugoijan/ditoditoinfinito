@@ -29,7 +29,7 @@ fn dropped(at: f64, kind: &str, reason: Reason) -> Entry {
 fn the_ring_keeps_the_last_entries_and_the_views_whole() {
     let mut t = Trace::default();
     let gap = || Reason::Cooldown {
-        family: SHARED_GAP.into(),
+        family: "combo_broken".into(),
         until: 0.0,
     };
     t.push(dropped(
@@ -120,12 +120,12 @@ fn what_speaks_is_the_last_line_started_whose_sound_goes_on() {
 fn an_entry_is_a_plain_object() {
     let mut t = Trace::default();
     let mut e = said(10.0, "battle survivors 2", 1.0, 1.2, 3);
-    e.priority = Some(10);
+    e.class = Some(Class::Event);
     e.steps.insert(
         0,
         Step::Waited {
             at: 10.03,
-            behind: Some(0),
+            behind: 0,
             until: None,
         },
     );
@@ -133,25 +133,24 @@ fn an_entry_is_a_plain_object() {
     t.push(e);
     t.push(dropped(
         11.0,
-        "battle life critical",
+        "gameplay 100 combo",
         Reason::Outranked {
-            by: Some(0),
-            priority: 30,
+            by: 0,
+            class: Class::Urgent,
         },
     ));
     let json = serde_json::to_value(t.entries().collect::<Vec<_>>()).unwrap();
     assert_eq!(json[0]["id"], 0);
     assert_eq!(json[0]["kind"], "battle survivors 2");
     assert_eq!(json[0]["line"], "battle survivors 2");
-    assert_eq!(json[0]["class"], serde_json::Value::Null);
-    assert_eq!(json[0]["priority"], 10);
+    assert_eq!(json[0]["class"], "event");
     assert_eq!(json[0]["fate"], "waited_then_said");
     assert_eq!(json[0]["steps"][0]["step"], "waited");
     assert_eq!(json[0]["steps"][1]["step"], "said");
     assert_eq!(json[0]["steps"][1]["sound"], 3);
     assert_eq!(json[1]["fate"], "dropped");
     assert_eq!(json[1]["steps"][0]["reason"]["why"], "outranked");
-    assert_eq!(json[1]["steps"][0]["reason"]["priority"], 30);
+    assert_eq!(json[1]["steps"][0]["reason"]["class"], "urgent");
     let speaking = serde_json::to_value(t.now_speaking()).unwrap();
     assert_eq!(speaking["sound"], 3);
     assert_eq!(speaking["voiced_end"], 11.03);
@@ -168,7 +167,7 @@ fn each_entry_is_a_debug_record_of_its_words() {
         10.5,
         "gameplay combo stopped",
         Reason::Cooldown {
-            family: SHARED_GAP.into(),
+            family: "combo_broken".into(),
             until: 12.0,
         },
     ));
@@ -189,7 +188,7 @@ fn each_entry_is_a_debug_record_of_its_words() {
         words,
         [
             "#0 at 10.000 gameplay 100 combo: said at 10.030 (take 0, sound 8), voiced to 11.030, sound to 11.430",
-            "#1 at 10.500 gameplay combo stopped: dropped at 10.500: shared gap until 12.000",
+            "#1 at 10.500 gameplay combo stopped: dropped at 10.500: combo_broken until 12.000",
         ]
     );
 }

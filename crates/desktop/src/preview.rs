@@ -382,6 +382,15 @@ impl Player {
         }
     }
 
+    /// Song select's clock run on by `by` (tests: the lines said before
+    /// over at once, as if that time had passed).
+    #[doc(hidden)]
+    pub fn run_menu_clock(&mut self, by: Duration) {
+        if let Some(epoch) = self.epoch.checked_sub(by) {
+            self.epoch = epoch;
+        }
+    }
+
     /// Song select's `line` (`UiRequest::Announce`), where the announcer
     /// chosen has it: its sounds decoded the first time (the line spoken
     /// once decoded, if that is soon), at its share of the volume. The
@@ -422,21 +431,32 @@ impl Player {
             self.menu = Some((MenuVoice::new(voice_key, load.voice.clone()), load));
         }
         let now = self.epoch.elapsed().as_secs_f64();
-        let found = self.menu.as_mut().and_then(|(m, load)| {
+        let said = self.menu.as_mut().map(|(m, load)| {
             load.poll();
-            m.ask(line, now)
+            m.ask(line, now, |s: &Sound| s.duration())
         });
-        self.speak_menu(found, settings.announcer_volume);
+        self.speak_menu(said, settings.announcer_volume);
         None
     }
 
-    /// Speaks song select's line found, if any, at `share` of the volume.
-    fn speak_menu(&mut self, found: Option<(ddi_library::announcer::Line, Sound)>, share: f32) {
-        let Some((found, sound)) = found else {
+    /// What song select's voice asks now ([`ddi_session::announcer::
+    /// MenuSaid`]): the line it cuts faded out (the start's comment over
+    /// the intro), the line found spoken at `share` of the volume.
+    fn speak_menu(&mut self, said: Option<ddi_session::announcer::MenuSaid<Sound>>, share: f32) {
+        let Some(said) = said else {
+            return;
+        };
+        if let Some((id, seconds)) = said.cut {
+            ddi_platform::AudioBackend::stop(&mut self.audio, id, seconds);
+        }
+        let Some((found, sound)) = said.say else {
             return;
         };
         let at = self.audio.context_time() + LEAD;
-        self.audio.play_voice_sound(&sound, at, share);
+        let id = self.audio.play_voice_sound(&sound, at, share);
+        if let Some((m, _)) = self.menu.as_mut() {
+            m.started(id);
+        }
         said_in_menu(found);
     }
 
@@ -621,8 +641,10 @@ impl Player {
         // Song select's line waiting for its sound, while it is due.
         if let Some((m, load)) = self.menu.as_mut().filter(|(m, _)| m.waiting()) {
             load.poll();
-            let found = m.poll(now.duration_since(self.epoch).as_secs_f64());
-            self.speak_menu(found, Settings::cached().announcer_volume);
+            let said = m.poll(now.duration_since(self.epoch).as_secs_f64(), |s: &Sound| {
+                s.duration()
+            });
+            self.speak_menu(Some(said), Settings::cached().announcer_volume);
         }
         // While a line decodes, soon again.
         let waiting = self.voice.is_some() || self.menu.as_ref().is_some_and(|(m, _)| m.waiting());

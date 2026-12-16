@@ -781,6 +781,14 @@ impl AudioBackend for Audio {
         self.gain_to(id, volume, seconds);
     }
 
+    fn stop(&mut self, id: SoundId, seconds: f64) {
+        let now = self.context_time();
+        let (from, end) = (self.frame(now), self.frame(now + seconds.max(0.005)));
+        for c in mixer::stop_commands(id, from, end) {
+            self.send(c);
+        }
+    }
+
     fn stop_all(&mut self) {
         Audio::stop_all(self);
     }
