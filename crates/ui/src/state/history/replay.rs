@@ -41,6 +41,33 @@ pub struct Replaying {
     /// The record was kept as autoplayed: graded as a bot's
     /// (`ddi_engine::player::Player::set_bot`), as the play was.
     pub autoplayed: bool,
+    /// The play's announcer log as kept ([`PlayRecord::announcer`]),
+    /// where its lines may tell this replay ([`Replaying::told`]): none
+    /// for a play judged again under other rules.
+    pub announcer: Option<String>,
+    /// The play's timing as played, where an older judge judged it: its
+    /// log tells this replay only where today's judge judges it the same.
+    pub judged_before: Option<PlayTiming>,
+}
+
+impl Replaying {
+    /// The play's announcer log where it tells this replay (plan
+    /// `announcer-revamp`, section 2.22) on `played` (the song as played,
+    /// shifted by its song offset), chart `chart`: a play judged by today's
+    /// judge, or by an older one that judges it the same; none where the
+    /// judgments it told are no longer the play's (its lines are worked out
+    /// again from its inputs), or there is none.
+    pub fn told(&self, played: &Song, chart: usize) -> Option<&str> {
+        let log = self.announcer.as_deref()?;
+        let Some(kept) = &self.judged_before else {
+            return Some(log);
+        };
+        if chart >= played.charts.len() {
+            return None;
+        }
+        let now = replay(played, chart, &self.ruleset, &self.options, &self.log);
+        kept.agrees(&PlayTiming::from_results(&now)).then_some(log)
+    }
 }
 
 /// Why a kept play cannot be replayed, or its results shown
@@ -348,7 +375,25 @@ impl Replay {
             },
             ruleset: self.ruleset().clone(),
             autoplayed: self.record.autoplay.is_some(),
+            announcer: self
+                .record
+                .announcer
+                .clone()
+                .filter(|_| self.rejudged().is_none()),
+            judged_before: self
+                .timing
+                .clone()
+                .filter(|_| self.record.judge_version < JUDGE_VERSION),
         }
+    }
+
+    /// The play's announcer log where it tells a replay on `song` (as
+    /// stored): [`Replaying::told`].
+    pub fn announcer_log(&self, song: &Song) -> Option<String> {
+        let chart = self.chart(song).ok()?;
+        let played = self.played_song(song);
+        let replaying = self.replaying(None, ClockOptions::default());
+        replaying.told(&played, chart).map(str::to_string)
     }
 
     /// The settings a replay is drawn with: those the record kept (the
@@ -414,6 +459,12 @@ impl Replay {
         s.debug = current.debug;
         s.reduced_motion = current.reduced_motion;
         s.results_panels = current.results_panels.clone();
+        // The announcer off is off, whatever the play had (plan
+        // `announcer-revamp`, section 2.22); on, the play's own where it is
+        // installed (the shells look), else the viewer's.
+        if current.announcer.is_none() {
+            s.announcer = None;
+        }
         // How it ends is the viewer's (round SE): nothing of it is kept.
         s.song_ending = current.song_ending;
         s.song_end_fade = current.song_end_fade;

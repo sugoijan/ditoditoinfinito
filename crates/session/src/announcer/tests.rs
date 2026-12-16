@@ -1500,3 +1500,79 @@ fn a_stage_s_places_are_said_as_its_standings_show_them() {
     a.stage_standing(&mut audio, 300.0, Cue::AtOnce, &middle);
     assert_eq!(spoken(&a), ["battle stage not won"]);
 }
+
+/// A ten-minute play's frames (60 a second) on announcer `a`: the combo
+/// rising a note every quarter second and broken every forty seconds,
+/// the life wandering; the nanoseconds a frame, the lines said.
+fn ten_minutes(a: &mut Announcer<f64>) -> (f64, usize) {
+    let mut audio = Fake::default();
+    let frames = 600 * 60;
+    let started = std::time::Instant::now();
+    for k in 0..frames {
+        let t = k as f64 / 60.0;
+        let mut m = at(t, 1.0 / 60.0);
+        m.combo = ((t % 40.0) * 4.0) as u32;
+        m.life = 0.5 + 0.4 * (t / 37.0).sin() as f32;
+        m.danger = m.life < 0.2;
+        a.tick(&mut audio, &m);
+    }
+    let ns = started.elapsed().as_nanos() as f64 / frames as f64;
+    (ns, a.trace.spoken().len())
+}
+
+/// A frame's cost (round S2c: the announcer log), by hand, never
+/// asserted on: a play as before, one keeping its log, its replays
+/// saying the stored lines and telling the stored moments again.
+/// `cargo test -p ddi-session --lib frame_cost -- --ignored --nocapture`
+#[test]
+#[ignore = "a measurement, by hand"]
+fn frame_cost() {
+    let lines: Vec<(Line, f64)> = Line::all()
+        .into_iter()
+        .filter(|l| speaks(*l))
+        .enumerate()
+        .map(|(i, l)| (l, 0.6 + 0.01 * i as f64))
+        .collect();
+    let made = |made: Made| {
+        let mut v = Voice::default();
+        for (i, &(line, len)) in lines.iter().enumerate() {
+            v.expect([line]);
+            let path = format!("{}/{i}.ogg", line.folder());
+            v.add_take(line, TakeId::of(&path, path.as_bytes()), len, 0.0);
+        }
+        v.set_made(made);
+        Rc::new(RefCell::new(v))
+    };
+    for round in 0..3 {
+        let mut before = announcer(&lines, 2.0, None);
+        let (ns, said) = ten_minutes(&mut before);
+        println!("{round}: as before: {ns:.0} ns a frame, {said} lines");
+        let mut logged = Announcer::new(true, 0.5, None, TIMING, Some(2.0)).logged();
+        logged.set_voice(made(Made::Play {
+            id: "voice".into(),
+            choice: "en".into(),
+            seed: 1,
+        }));
+        let (ns, said) = ten_minutes(&mut logged);
+        let log = logged.log().unwrap();
+        println!(
+            "{round}: logged: {ns:.0} ns a frame, {said} lines; log {} moments, {} lines, {} bytes",
+            log.moments.len(),
+            log.lines.len(),
+            log.pack().len()
+        );
+        let began = std::time::Instant::now();
+        let text = log.to_text();
+        let read = AnnouncerLog::read(&text).unwrap();
+        println!(
+            "{round}: kept and read back: {:.1} µs",
+            began.elapsed().as_nanos() as f64 / 1000.0
+        );
+        for (name, m) in [("stored", Made::Stored), ("told again", Made::Seeded)] {
+            let mut r = Announcer::new(true, 0.5, None, TIMING, Some(2.0)).replaying(read.clone());
+            r.set_voice(made(m));
+            let (ns, said) = ten_minutes(&mut r);
+            println!("{round}: replay, {name}: {ns:.0} ns a frame, {said} lines");
+        }
+    }
+}

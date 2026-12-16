@@ -20,7 +20,7 @@ use ddi_ui::state::history::{
 use ddi_ui::state::settings::Settings;
 
 use crate::announcer::battle::{BATTLE_VOICE_V3, Told, VoicePolicy};
-use crate::announcer::{Announcer, Ending, Moment, Prior, SharedVoice, Timing};
+use crate::announcer::{Announcer, AnnouncerLog, Ending, Moment, Prior, SharedVoice, Timing};
 use crate::battle::{Battle, OpponentView, StageOutcome, StageSetup};
 use crate::calibration::{self, CalMode, Calibrator, Outcome};
 use crate::sounds::EventSounds;
@@ -817,6 +817,10 @@ pub struct PlayFacts {
     pub latency_min: f64,
     pub latency_max: f64,
     pub sample_rate: f64,
+    /// What its announcer saw and said, its announcer log (plan
+    /// `announcer-revamp`, section 2.22): none where it spoke with no
+    /// voice a play's own made (the announcer off).
+    pub announcer: Option<crate::announcer::AnnouncerLog>,
 }
 
 pub enum SessionEvent {
@@ -937,6 +941,19 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
 
     /// What the announcer did: its trace, and what it says now
     /// ([`crate::announcer::trace`]).
+    /// What the announcer's lines come of, in a word
+    /// ([`Announcer::how_told`]): a play's log kept, a replay's stored
+    /// lines said again, its stored moments told again, or worked out.
+    pub fn announcer_told(&self) -> &'static str {
+        self.announcer.how_told()
+    }
+
+    /// The song second heard at second `t` of the audio clock (the
+    /// announcer's lines' starts, in song time).
+    pub fn song_second_at(&self, t: f64) -> f64 {
+        self.timing.song_at(t)
+    }
+
     pub fn announcer_trace(&self) -> &crate::announcer::Trace {
         &self.announcer.trace
     }
@@ -1253,6 +1270,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 let music_ends = work_end.map_or(duration, |w| w.min(duration));
                 SongEnd::new(choice, chart_end, music_ends)
             });
+        // A kept play's announcer log, where it tells this replay (plan
+        // `announcer-revamp`, section 2.22).
+        let told = config
+            .replay
+            .as_ref()
+            .and_then(|r| r.told(song, chart_index))
+            .and_then(AnnouncerLog::read);
         let announcer = announcer_for(
             &config,
             timing,
@@ -1260,6 +1284,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             battle.as_ref(),
             staging.as_ref(),
             auto_play,
+            told,
         );
         // Nothing may cue the player in calibration; a watcher has no notes
         // of their own to clap or step on.
@@ -2537,6 +2562,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             latency_min: self.latency.map_or(0.0, |l| l.1),
             latency_max: self.latency.map_or(0.0, |l| l.2),
             sample_rate: self.audio.sample_rate(),
+            announcer: self.announcer.log(),
         }
     }
 
@@ -2561,8 +2587,11 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         // start as the voice comes free (round S2a).
         self.announcer.flush(&mut *self.audio);
         let results = self.player.results();
+        // Kept before the results' lines are said: they are not in its
+        // announcer log (plan `announcer-revamp`, section 2.22).
+        let facts = Box::new(self.facts());
         self.announce_results(&results);
-        let (results, facts) = (Box::new(results), Box::new(self.facts()));
+        let results = Box::new(results);
         match end {
             Ended::Aborted => SessionEvent::Aborted { results, facts },
             Ended::Finished | Ended::Played => SessionEvent::Finished {
@@ -3134,7 +3163,9 @@ fn stage_battle(
 /// The play's announcer on the music's `timing` (its first note the first
 /// judged one `player` reaches): a stage's voice where `battle` plays one,
 /// a staged play's where `staging` stages one, no player's past (`Prior`)
-/// for a replay or an autoplayed play.
+/// for a replay or an autoplayed play. What a play that may be kept sees
+/// and says is kept for its announcer log; a replay says its kept play's
+/// `told` log.
 fn announcer_for<B>(
     config: &SessionConfig,
     timing: Timing,
@@ -3142,6 +3173,7 @@ fn announcer_for<B>(
     battle: Option<&Battle>,
     staging: Option<&Staging>,
     auto_play: bool,
+    told: Option<AnnouncerLog>,
 ) -> Announcer<B> {
     let song_offset = timing.offset;
     // The announcer, on the music's timeline: its first note is the
@@ -3166,6 +3198,21 @@ fn announcer_for<B>(
         announcer.restarted()
     } else {
         announcer
+    };
+    // A play that may be kept (`Purpose::keeps`, and autoplayed ones,
+    // kept as such), or a kept play's replay.
+    let announcer = match told {
+        Some(log) => announcer.replaying(log),
+        None if config.replay.is_none()
+            && config.calibration.is_none()
+            && config.cpu.is_none()
+            && config.start.is_none()
+            && battle.is_none()
+            && staging.is_none() =>
+        {
+            announcer.logged()
+        }
+        None => announcer,
     };
     // A stage's voice: opened by the battle, its routine left out.
     let announcer = match battle {

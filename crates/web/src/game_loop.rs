@@ -548,7 +548,7 @@ impl GameLoop {
             // Said as the grade lands, the play's frames over: the
             // announcer's debug state written again with it.
             if let Some(d) = crate::web::debug_object() {
-                let report = crate::web::json(&announcer_debug(s.announcer_trace()));
+                let report = crate::web::json(&announcer_debug(s));
                 let _ = js_sys::Reflect::set(&d, &"announcer".into(), &report);
             }
         }
@@ -564,7 +564,7 @@ impl GameLoop {
         if let Some(s) = self.session.as_mut() {
             s.stage_standing(cue, standing);
             if let Some(d) = crate::web::debug_object() {
-                let report = crate::web::json(&announcer_debug(s.announcer_trace()));
+                let report = crate::web::json(&announcer_debug(s));
                 let _ = js_sys::Reflect::set(&d, &"announcer".into(), &report);
             }
         }
@@ -855,7 +855,7 @@ impl GameLoop {
             // The announcer's last word (the results' line) for the tests,
             // the frames stopping now.
             if let (Some(s), Some(d)) = (self.session.as_ref(), crate::web::debug_object()) {
-                let report = crate::web::json(&announcer_debug(s.announcer_trace()));
+                let report = crate::web::json(&announcer_debug(s));
                 let _ = js_sys::Reflect::set(&d, &"announcer".into(), &report);
             }
             self.on_event.emit(event);
@@ -1368,7 +1368,7 @@ impl GameLoop {
                             ])).collect::<Vec<_>>(),
                         })
                     }),
-                    "announcer": announcer_debug(s.announcer_trace()),
+                    "announcer": announcer_debug(s),
                     "drift": clock.drift().unwrap_or(0.0),
                     "output_latency": clock.output_latency(),
                     "mean_delta": r.mean_delta,
@@ -1848,12 +1848,20 @@ fn watch_debug(watch: Option<&ddi_shell::play_view::WatchDrawn>) -> Value {
 /// and those not in the pack (plan `announcers`); its trace, an entry a
 /// moment, newest last (`trace`), and the line last started or scheduled
 /// (`speaking`), plan `announcer-revamp`, section 2.11.
-fn announcer_debug(a: &ddi_session::announcer::Trace) -> Value {
+fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
+    s: &ddi_session::play::PlaySession<A, I>,
+) -> Value {
+    let a = s.announcer_trace();
     let spoken = a.spoken();
     let ends = a.ends();
     json!({
         "spoken": spoken.iter().map(|(f, _)| f).collect::<Vec<_>>(),
         "at": spoken.iter().map(|(_, t)| t).collect::<Vec<_>>(),
+        // Each line's start in song seconds, and what the lines come of
+        // (a kept play's log said again, told again, worked out: plan
+        // `announcer-revamp`, section 2.22).
+        "songAt": spoken.iter().map(|(_, t)| s.song_second_at(*t)).collect::<Vec<_>>(),
+        "told": s.announcer_told(),
         "voicedEnd": ends.iter().map(|(v, _)| v).collect::<Vec<_>>(),
         "soundEnd": ends.iter().map(|(_, e)| e).collect::<Vec<_>>(),
         "missing": a.missing(),

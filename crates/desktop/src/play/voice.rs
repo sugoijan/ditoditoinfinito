@@ -11,7 +11,8 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use ddi_library::announcer::Line;
-use ddi_session::announcer::{Bags, For, SharedVoice};
+use ddi_session::announcer::kept::{self, Takes};
+use ddi_session::announcer::{Bags, For, Made, SharedVoice, TakeId};
 
 use crate::audio::Sound;
 use crate::library::announcers::DiskAnnouncer;
@@ -41,11 +42,14 @@ pub fn seed_for_tests(seed: u64) {
 
 /// What the thread sends.
 enum Arrived {
+    /// How the voice was made ([`Takes`]).
+    Made(Made),
     /// The lines being decoded.
     Expect(Vec<Line>),
     /// A sound of a line, from its file (its path in the announcer), and
-    /// its tail (`ddi_library::announcer::tail`, measured on the thread).
-    Sound(Line, String, Sound, f64),
+    /// its tail (`ddi_library::announcer::tail`, measured on the thread);
+    /// its take where a play's log names it ([`Takes::named`]).
+    Sound(Line, String, Sound, f64, Option<TakeId>),
     /// A sound, or every one, not read: in a word or two (`not found`,
     /// `not opened`, `not read`, `not decoded`), for the log, never what
     /// was said of it (a file's path may be in it).
@@ -53,6 +57,45 @@ enum Arrived {
     /// Its script was stopped by the clock alone (round SF): not held
     /// against it; a voice kept for later is made again.
     Again,
+}
+
+/// A kept play's replay's voice, asked for ([`VoiceLoad::start`]).
+pub struct ReplayAsk {
+    /// Its announcer log, where it tells the replay
+    /// (`ddi_ui::state::history::Replay::announcer_log`).
+    pub log: Option<ddi_session::announcer::AnnouncerLog>,
+    /// The announcer its record's settings name (a play kept before the
+    /// log, or without one).
+    pub own: Option<String>,
+}
+
+impl ReplayAsk {
+    /// The announcer, its takes and its play's choices (its own
+    /// announcer's), the player's announcer `current`, `installed` saying
+    /// which are.
+    fn decide(
+        self,
+        current: String,
+        installed: impl Fn(&str) -> bool,
+    ) -> (String, Takes, Option<String>) {
+        let Some(voice) = kept::replay_voice(
+            self.log.as_ref(),
+            self.own.as_deref(),
+            Some(&current),
+            installed,
+        ) else {
+            return (current, Takes::Play, None);
+        };
+        let takes = Takes::of_replay(&voice, self.log.as_ref());
+        match voice {
+            kept::ReplayVoice::Stored { key, .. } => {
+                (key, takes, self.log.map(|l| l.announcer.choice))
+            }
+            kept::ReplayVoice::Seeded { key, .. } | kept::ReplayVoice::Fresh { key } => {
+                (key, takes, None)
+            }
+        }
+    }
 }
 
 /// The tail of an announcer's `sound` as decoded: the seconds after its
@@ -91,20 +134,28 @@ pub fn set_test_delay(ms: u64) {
 }
 
 impl VoiceLoad {
-    /// Announcer `key`'s sounds `of` a play or song select, decoded at
-    /// `rate` Hz; `wake` is called as each comes.
+    /// Announcer `key`'s sounds `of` a play or song select, drawn as
+    /// `takes` says, decoded at `rate` Hz; `wake` is called as each comes.
+    /// A kept play's `replay`: its own announcer where it is installed,
+    /// else `key` (the player's), its takes as its log has them
+    /// ([`kept::replay_voice`], decided on the thread, where the
+    /// announcers are looked for).
     pub fn start(
         key: String,
         folders: Vec<PathBuf>,
         of: For,
+        takes: Takes,
+        replay: Option<ReplayAsk>,
         rate: u32,
         wake: Option<Arc<dyn Fn() + Send + Sync>>,
     ) -> VoiceLoad {
         let (tx, rx) = mpsc::channel();
         let test_bags = TEST_BAGS.with_borrow(Clone::clone);
-        // The player's choices for it (its language), read here: the
-        // game's language is this thread's.
-        let values = ddi_ui::state::settings::Settings::cached().announcer_params(&key);
+        // The player's choices for each announcer (its language), read
+        // here: the game's language is this thread's.
+        let params = ddi_ui::state::settings::Settings::cached()
+            .announcer_params
+            .clone();
         let game = ddi_l10n::current().tag.to_string();
         let _ = std::thread::Builder::new()
             .name("ddi-announcer".into())
@@ -115,14 +166,26 @@ impl VoiceLoad {
                 }
                 // Ours without walking the song folders; the folders'
                 // as found since the library last scanned.
-                let found: Arc<[DiskAnnouncer]> = if ddi_library::announcer::is_bundled(&key) {
-                    crate::library::announcers::bundled().into()
-                } else {
-                    crate::library::announcers::found(&folders)
+                let find = |key: &str| -> Option<DiskAnnouncer> {
+                    let found: Arc<[DiskAnnouncer]> = if ddi_library::announcer::is_bundled(key) {
+                        crate::library::announcers::bundled().into()
+                    } else {
+                        crate::library::announcers::found(&folders)
+                    };
+                    found.iter().find(|a| a.key() == key).cloned()
                 };
-                let Some(a) = found.iter().find(|a| a.key() == key) else {
+                let (key, takes, choice) = match replay {
+                    Some(r) => r.decide(key, |k| find(k).is_some()),
+                    None => (key, takes, None),
+                };
+                let Some(a) = find(&key) else {
                     let _ = tx.send(Arrived::Failed("not found"));
                     return;
+                };
+                let values = params.get(&key).cloned().unwrap_or_default();
+                let values = match &choice {
+                    Some(c) => kept::values_for(c, &values),
+                    None => values,
                 };
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
                 // A thread of its own: the script's fuel decides, the
@@ -138,11 +201,6 @@ impl VoiceLoad {
                         let _ = tx.send(Arrived::Again);
                     }
                 }
-                let wanted = match bags.lock() {
-                    Ok(mut bags) => of.wanted(&kept, &mut bags),
-                    Err(_) => return,
-                };
-                let _ = tx.send(Arrived::Expect(wanted.iter().map(|(l, _)| *l).collect()));
                 let reader = match a.reader() {
                     Ok(r) => r,
                     Err(_) => {
@@ -150,24 +208,59 @@ impl VoiceLoad {
                         return;
                     }
                 };
+                let read =
+                    |file: &ddi_library::path::RelPath| reader.read(&a.name_in_reader(file)).ok();
+                // A replay's own announcer: its stored takes, where each
+                // reads as it was (plan `announcer-revamp`, section 2.22).
+                let mut stored_bytes = std::collections::BTreeMap::new();
+                let stored = match &takes {
+                    Takes::Replay {
+                        stored: Some(stored),
+                        seed,
+                    } => {
+                        let found = kept::takes_as_they_were(stored, |path| {
+                            let bytes = read(ddi_library::path::RelPath::new(path))?;
+                            stored_bytes.insert(path.to_string(), bytes.clone());
+                            Some(bytes)
+                        });
+                        found.then(|| kept::stored_wanted(stored, &kept, of, *seed))
+                    }
+                    _ => None,
+                };
+                let (made, wanted) = match stored {
+                    Some(wanted) => (Some(Made::Stored), wanted),
+                    None => {
+                        stored_bytes.clear();
+                        match bags.lock() {
+                            Ok(mut bags) => kept::draw(&takes, &key, &kept, of, &mut bags),
+                            Err(_) => return,
+                        }
+                    }
+                };
+                if let Some(made) = made {
+                    let _ = tx.send(Arrived::Made(made));
+                }
+                let _ = tx.send(Arrived::Expect(wanted.iter().map(|(l, _)| *l).collect()));
                 for (line, files) in wanted {
                     for file in files {
-                        let sound = reader
-                            .read(&a.name_in_reader(&file))
-                            .map_err(|_| "not read")
-                            .and_then(|bytes| {
-                                crate::audio::decoder::sound(
-                                    bytes,
-                                    file.extension(),
-                                    Default::default(),
-                                    rate,
-                                )
-                                .map_err(|_| "not decoded")
-                            });
+                        let bytes = stored_bytes.remove(file.as_str()).or_else(|| read(&file));
+                        let take = bytes
+                            .as_ref()
+                            .filter(|_| takes.named())
+                            .map(|b| TakeId::of(file.as_str(), b));
+                        let sound = bytes.ok_or("not read").and_then(|bytes| {
+                            crate::audio::decoder::sound(
+                                bytes,
+                                file.extension(),
+                                Default::default(),
+                                rate,
+                            )
+                            .map_err(|_| "not decoded")
+                        });
                         let sent = tx.send(match sound {
                             Ok(s) => {
                                 let tail = tail(&s);
-                                Arrived::Sound(line, file.to_string(), s, tail)
+                                Arrived::Sound(line, file.to_string(), s, tail, take)
                             }
                             Err(kind) => Arrived::Failed(kind),
                         });
@@ -194,10 +287,15 @@ impl VoiceLoad {
     pub fn poll(&mut self) {
         loop {
             match self.rx.try_recv() {
+                Ok(Arrived::Made(made)) => self.voice.borrow_mut().set_made(made),
                 Ok(Arrived::Expect(lines)) => self.voice.borrow_mut().expect(lines),
-                Ok(Arrived::Sound(line, file, sound, tail)) => {
+                Ok(Arrived::Sound(line, file, sound, tail, take)) => {
                     self.sounds += 1;
-                    self.voice.borrow_mut().add_from(line, &file, sound, tail)
+                    let mut voice = self.voice.borrow_mut();
+                    match take {
+                        Some(take) => voice.add_take(line, take, sound, tail),
+                        None => voice.add_from(line, &file, sound, tail),
+                    }
                 }
                 Ok(Arrived::Failed(kind)) => {
                     ddi_log::warn!(target: "ddi::announcer", kind, "the announcer's sounds were not read")
@@ -278,6 +376,8 @@ mod tests {
                 notes: 100,
                 ddi: true,
             },
+            ddi_session::announcer::kept::Takes::Play,
+            None,
             48_000,
             None,
         );

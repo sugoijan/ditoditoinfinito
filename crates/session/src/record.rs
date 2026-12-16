@@ -11,6 +11,7 @@ use ddi_ui::state::history::{
 };
 use ddi_ui::state::settings::{OffsetProfile, Settings};
 
+use crate::announcer::AnnouncerLog;
 use crate::play::PlayFacts;
 
 /// What a shell knows of a play beyond the session's facts.
@@ -125,5 +126,6 @@ pub fn play_record(p: &Played, results: &Results, facts: &PlayFacts) -> Option<P
         app_version: p.app_version.to_string(),
         judge_version: ddi_engine::JUDGE_VERSION,
         origin: None,
+        announcer: facts.announcer.as_ref().map(AnnouncerLog::to_text),
     })
 }

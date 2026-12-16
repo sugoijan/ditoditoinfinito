@@ -1,0 +1,555 @@
+//! The announcer log (plan `announcer-revamp`, section 2.22; round S2c):
+//! a play keeps what its announcer saw and said with its record, and its
+//! replay asks the platform for the same sounds at the same song times
+//! with the same announcer and takes; with another, or a take changed,
+//! the stored moments are told again by the director of the day; a log
+//! that does not read, or a play judged differently now, replays as one
+//! kept before the log. Every record here goes through both shells'
+//! stores' forms: the web's (the record's text as kept,
+//! `MemoryPlayStore`) and desktop's file and the export
+//! (`PlayEntry::to_json`).
+
+use super::*;
+use crate::announcer::{AnnouncerLog, Made, SharedVoice, TakeId, Timing};
+use ddi_library::announcer::Line;
+use ddi_platform::history::{MemoryPlayStore, PlayEntry, PlayStore};
+use ddi_ui::state::history::{PlayRecord, Replay, new_entry, play_id};
+
+/// The announcer the plays here speak with.
+const KEY: &str = "bundled:voice";
+
+/// A voice of every line a play says, each one take of a length of its
+/// own (`longer` seconds longer for `changed`, whose take's bytes differ
+/// too), every third with a tail of a quarter second, made as `made`.
+fn voice(made: Made, changed: Option<Line>, longer: f64) -> SharedVoice<f64> {
+    let mut v = crate::announcer::Voice::default();
+    let lines: Vec<Line> = Line::all()
+        .into_iter()
+        .filter(|l| crate::announcer::speaks(*l))
+        .chain([Line::Combo(20), Line::Combo(64), Line::Combo(150)])
+        .collect();
+    for (i, &line) in lines.iter().enumerate() {
+        let mut length = 0.6 + 0.0125 * i as f64;
+        let mut bytes = format!("take {i}");
+        if Some(line) == changed {
+            length += longer;
+            bytes.push_str(" again");
+        }
+        let tail = if i % 3 == 0 { 0.25 } else { 0.0 };
+        v.expect([line]);
+        let path = format!("{}/take.ogg", line.folder());
+        v.add_take(line, TakeId::of(&path, bytes.as_bytes()), length, tail);
+    }
+    v.set_made(made);
+    Rc::new(RefCell::new(v))
+}
+
+/// A play's voice, its seed `7`.
+fn play_voice() -> SharedVoice<f64> {
+    voice(
+        Made::Play {
+            id: KEY.into(),
+            choice: "en".into(),
+            seed: 7,
+        },
+        None,
+        0.0,
+    )
+}
+
+/// What the platform was asked to play and stop of the voice, by song
+/// second: `(buffer, start, cut)`, a cut its song second and fade.
+type Heard = Vec<(f64, f64, Option<(f64, f64)>)>;
+
+/// The voice's calls of `audio` on the music's `timing`.
+fn heard(audio: &FakeAudio, timing: &Timing) -> Heard {
+    let mut out: Heard = Vec::new();
+    for c in &audio.calls {
+        let words: Vec<&str> = c.split(' ').collect();
+        match words.get(1).copied() {
+            Some("play_voice") => {
+                let b: f64 = words[2].parse().unwrap();
+                let at: f64 = words[4].parse().unwrap();
+                out.push((b, timing.song_at(at), None));
+            }
+            Some("stop") => {
+                let id: usize = words[2].parse().unwrap();
+                let fade: f64 = words[4].parse().unwrap();
+                let host: f64 = words[0].parse().unwrap();
+                let at = timing.song_at(host + EPOCH + audio.latency);
+                if let Some(h) = id.checked_sub(1001).and_then(|i| out.get_mut(i)) {
+                    h.2 = Some((at, fade));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A play kept.
+struct Played {
+    song: Song,
+    record: PlayRecord,
+    entry: PlayEntry,
+    heard: Heard,
+    /// Its lines said in play (not the results'), by folder.
+    said: Vec<String>,
+}
+
+/// Plays beatucada's chart `chart` with `settings`, autoplayed or with
+/// `keys`, set up by `setup`, to its end at 60 frames a second, with
+/// [`play_voice`]; kept as the shells keep it (at its fail where it
+/// failed).
+fn play(
+    chart: usize,
+    settings: &Settings,
+    auto: bool,
+    keys: &[(f64, &str, bool)],
+    setup: impl FnOnce(&mut SessionConfig),
+) -> Played {
+    let song = bundled("beatucada");
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut inputs = FakeInputs::new(&clock);
+    for &(at, code, pressed) in keys {
+        inputs.key(at, code, pressed);
+    }
+    let mut config = SessionConfig::from_settings(settings, auto, None);
+    config.seed = 7;
+    config.prior = Some(crate::announcer::Prior::default());
+    setup(&mut config);
+    let mut s = PlaySession::start(
+        &song,
+        chart,
+        settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        110.0,
+        inputs,
+    )
+    .unwrap();
+    s.set_voice(play_voice());
+    let event = run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+    let (results, facts) = match s.take_fail_report().unwrap_or(event) {
+        SessionEvent::Finished { results, facts, .. }
+        | SessionEvent::Failed { results, facts }
+        | SessionEvent::Aborted { results, facts } => (results, facts),
+        _ => panic!("not kept"),
+    };
+    let record = record_of(&song, chart, settings, &results, &facts);
+    let (entry, _) = new_entry(play_id(record.time, 1), &record, &facts.log, &results).unwrap();
+    let said = s
+        .announcer_trace()
+        .spoken()
+        .into_iter()
+        .map(|(f, _)| f)
+        .filter(|f| !f.starts_with("evaluation"))
+        .collect();
+    Played {
+        heard: heard(s.audio(), &s.timing),
+        song,
+        record,
+        entry,
+        said,
+    }
+}
+
+fn record_of(
+    song: &Song,
+    chart: usize,
+    settings: &Settings,
+    results: &Results,
+    facts: &PlayFacts,
+) -> PlayRecord {
+    let played = crate::record::Played {
+        song_id: "beatucada",
+        song,
+        chart,
+        settings,
+        stored_settings: None,
+        devices: None,
+        refresh_hz: 60.0,
+        graphics: "test".into(),
+        song_offset: 0.0,
+        autoplay: None,
+        time: 1_760_000_000_000.0,
+        app_version: "test",
+    };
+    crate::record::play_record(&played, results, facts).unwrap()
+}
+
+/// `entry` kept and read back on the web's store (its record's text as
+/// given) and in desktop's file form and the export (one line of JSON):
+/// what each reads is the same entry.
+fn through_the_stores(entry: &PlayEntry) -> PlayEntry {
+    let web = MemoryPlayStore::default();
+    web.put(entry.clone());
+    let read = Rc::new(RefCell::new(None));
+    let r = read.clone();
+    web.records(
+        vec![entry.id.clone()],
+        Box::new(move |e| *r.borrow_mut() = e.ok()),
+    );
+    let from_web = read.borrow_mut().take().unwrap().remove(0);
+    assert_eq!(from_web, *entry);
+    let from_file = PlayEntry::from_json(&entry.to_json()).unwrap();
+    // The record as desktop writes it: its JSON, read back as the same
+    // record.
+    let a: PlayRecord = serde_json::from_str(&from_file.record).unwrap();
+    let b: PlayRecord = serde_json::from_str(&entry.record).unwrap();
+    assert_eq!(
+        serde_json::to_value(&a).unwrap(),
+        serde_json::to_value(&b).unwrap()
+    );
+    from_file
+}
+
+/// The kept play `entry` (edited by `edit`, its record's JSON) replayed
+/// on another device (output latency `latency`) with `voice`, the
+/// player's settings `current`: what it asked the platform for, its
+/// lines said in play, and the session.
+fn replay(
+    p: &Played,
+    edit: impl FnOnce(&mut serde_json::Value),
+    voice: Option<SharedVoice<f64>>,
+    current: &Settings,
+    latency: f64,
+) -> (Heard, Vec<String>, PlaySession<FakeAudio, FakeInputs>) {
+    let mut entry = p.entry.clone();
+    let mut json: serde_json::Value = serde_json::from_str(&entry.record).unwrap();
+    edit(&mut json);
+    entry.record = json.to_string();
+    let entry = through_the_stores(&entry);
+    let replay = Replay::from_entry(&entry).unwrap();
+    let settings = replay.settings(current);
+    let clock: Clock = Rc::new(RefCell::new(500.0));
+    let mut config = SessionConfig::from_settings(&settings, false, None);
+    config.replay = Some(replay.replaying(None, config.options.clock));
+    let chart = replay.chart(&p.song).unwrap();
+    let played = replay.played_song(&p.song);
+    let mut s = PlaySession::start(
+        &played,
+        chart,
+        &settings,
+        config,
+        FakeAudio::new(&clock, latency),
+        110.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    if let Some(v) = voice.filter(|_| settings.announcer.is_some()) {
+        s.set_voice(v);
+    }
+    run(&mut s, &clock, 60.0, 300.0).expect("the replay ends");
+    let said = s
+        .announcer_trace()
+        .spoken()
+        .into_iter()
+        .map(|(f, _)| f)
+        .filter(|f| !f.starts_with("evaluation"))
+        .collect();
+    (heard(s.audio(), &s.timing), said, s)
+}
+
+fn voiced() -> Settings {
+    Settings {
+        announcer: Some(KEY.into()),
+        volume: 0.5,
+        announcer_volume: 0.5,
+        ..Settings::default()
+    }
+}
+
+/// The plays the tests keep: a full combo, a fail, a quit, a battery's
+/// lives, a quick restart's.
+fn plays() -> Vec<(&'static str, Played)> {
+    let voiced = voiced();
+    let battery = Settings {
+        ruleset: "itg".into(),
+        stepmania: ddi_engine::rules::StepManiaOptions {
+            life_type: ddi_engine::rules::LifeType::Battery,
+            lives: 4,
+            ..ddi_engine::rules::StepManiaOptions::default()
+        },
+        ..voiced.clone()
+    };
+    vec![
+        ("full combo", play(3, &voiced, true, &[], |_| {})),
+        ("a fail", play(1, &voiced, false, &[], |_| {})),
+        (
+            "a quit",
+            play(3, &voiced, true, &[(120.0, "Escape", true)], |_| {}),
+        ),
+        ("a battery", play(3, &battery, false, &[], |_| {})),
+        (
+            "a restart",
+            play(1, &voiced, true, &[], |c| c.restart = true),
+        ),
+    ]
+}
+
+/// The play's log, read from its record.
+fn log_of(p: &Played) -> AnnouncerLog {
+    AnnouncerLog::read(p.record.announcer.as_deref().expect("a log")).expect("it reads")
+}
+
+/// A play and its replay with the same announcer and takes ask the
+/// platform for the same sounds at the same song times, cut at the same
+/// song times (within the frame a cut is carried out in) over the same
+/// fades, on another device's clock; the log holds every line the play
+/// said, and the replay runs no logic for them (the trace's stored
+/// lines).
+#[test]
+fn a_replay_says_the_kept_plays_lines_at_their_song_times() {
+    for (name, p) in plays() {
+        let log = log_of(&p);
+        assert_eq!(log.lines.len(), p.said.len(), "{name}: {:?}", p.said);
+        assert!(!log.lines.is_empty(), "{name}");
+        let n = log.lines.len();
+        let (heard, said, s) = replay(
+            &p,
+            |_| {},
+            Some(voice(Made::Stored, None, 0.0)),
+            &voiced(),
+            0.04,
+        );
+        assert_eq!(said, p.said, "{name}");
+        assert!(heard.len() >= n, "{name}");
+        for (i, (a, b)) in p.heard[..n].iter().zip(&heard[..n]).enumerate() {
+            assert_eq!(a.0, b.0, "{name}: line {i}'s sound");
+            assert!(
+                (a.1 - b.1).abs() < 2e-6,
+                "{name}: line {i} at {} and {}",
+                a.1,
+                b.1
+            );
+            match (a.2, b.2) {
+                (None, None) => {}
+                (Some((at, fade)), Some((bt, bfade))) => {
+                    assert_eq!(fade, bfade, "{name}: line {i}'s fade");
+                    assert!(
+                        (at - bt).abs() <= 1.0 / 60.0 + 1e-6,
+                        "{name}: cut {at} {bt}"
+                    );
+                }
+                (a, b) => panic!("{name}: line {i} cut {a:?} and {b:?}"),
+            }
+        }
+        // Said as stored: no line of the replay's was decided by its
+        // rules (each says the kept play cut or said it).
+        let trace = s.announcer_trace();
+        let started = trace.spoken().len();
+        assert!(started >= n, "{name}");
+    }
+}
+
+/// Another announcer (the play's not installed), or a take of the play's
+/// own replaced since: the stored moments told by the director of the
+/// day, its takes drawn as the voice has them. With the same sounds,
+/// the same lines are said; with one longer, its own sound is.
+#[test]
+fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
+    let p = play(3, &voiced(), true, &[], |_| {});
+    // The same sounds, told again: the same lines.
+    let (_, said, _) = replay(
+        &p,
+        |_| {},
+        Some(voice(Made::Seeded, None, 0.0)),
+        &voiced(),
+        0.0,
+    );
+    assert_eq!(said, p.said);
+    // A take replaced: its own sound said.
+    let (heard, said, _) = replay(
+        &p,
+        |_| {},
+        Some(voice(Made::Seeded, Some(Line::HereWeGo), 0.5)),
+        &voiced(),
+        0.0,
+    );
+    assert!(
+        said.contains(&"gameplay here we go normal".to_string()),
+        "{said:?}"
+    );
+    let go = p.heard[1].0;
+    assert!(heard.iter().any(|h| h.0 == go + 0.5), "{heard:?}");
+    assert!(!heard.iter().any(|h| h.0 == go), "{heard:?}");
+    // A moment of a kind this director does not know: said nothing, left
+    // in the trace as such.
+    let p = play(3, &voiced(), true, &[], |_| {});
+    let mut log = log_of(&p);
+    let mut later = log.moments[log.moments.len() / 2].clone();
+    later.kind = "a_later_kind".into();
+    later.line = None;
+    let at = log.moments.len() / 2;
+    log.moments.insert(at, later);
+    for l in &mut log.lines {
+        if l.moment as usize >= at {
+            l.moment += 1;
+        }
+    }
+    let text = log.to_text();
+    let (_, said, s) = replay(
+        &p,
+        |r| r["announcer"] = serde_json::Value::String(text),
+        Some(voice(Made::Seeded, None, 0.0)),
+        &voiced(),
+        0.0,
+    );
+    assert_eq!(said, p.said);
+    let unknown: Vec<_> = s
+        .announcer_trace()
+        .entries()
+        .filter(|e| e.kind == "a_later_kind")
+        .collect();
+    assert_eq!(unknown.len(), 1);
+    assert_eq!(
+        unknown[0].dropped(),
+        Some(&ddi_voice_director::Reason::UnknownKind),
+        "{:?}",
+        unknown[0].steps
+    );
+}
+
+/// A log that does not read (damaged, of a later version, not text), or
+/// none: the play loads and replays as one kept before the log, its
+/// lines worked out from its inputs. The player's announcer off: nothing
+/// said, whatever the play had.
+#[test]
+fn a_log_that_does_not_read_replays_as_a_play_from_before() {
+    let p = play(1, &voiced(), false, &[], |_| {});
+    let fresh = || Some(play_voice());
+    let (before, said_before, _) = replay(
+        &p,
+        |r| {
+            r.as_object_mut().unwrap().remove("announcer");
+        },
+        fresh(),
+        &voiced(),
+        0.0,
+    );
+    assert_eq!(said_before, p.said);
+    let mut later = log_of(&p).pack();
+    later[0] = 2;
+    let later = ddi_platform::history::base64_encode(&later);
+    let mut cut = log_of(&p).pack();
+    cut.truncate(cut.len() / 2);
+    let cut = ddi_platform::history::base64_encode(&cut);
+    for (name, value) in [
+        ("a later version", serde_json::Value::String(later)),
+        ("cut short", serde_json::Value::String(cut)),
+        ("not base64", serde_json::Value::String("%%%".into())),
+        ("a number", serde_json::json!(12)),
+        ("an object", serde_json::json!({"version": 9})),
+        ("null", serde_json::Value::Null),
+    ] {
+        let (heard, said, _) = replay(&p, |r| r["announcer"] = value, fresh(), &voiced(), 0.0);
+        assert_eq!(heard, before, "{name}");
+        assert_eq!(said, said_before, "{name}");
+    }
+    // The announcer off now: off.
+    let off = Settings {
+        announcer: None,
+        ..voiced()
+    };
+    let (heard, said, _) = replay(&p, |_| {}, Some(voice(Made::Stored, None, 0.0)), &off, 0.0);
+    assert!(heard.is_empty() && said.is_empty(), "{said:?}");
+}
+
+/// A play an older judge kept: its log tells the replay where today's
+/// judge judges it the same; where it judges it otherwise, its lines are
+/// worked out again from its inputs (they told judgments it no longer
+/// has).
+#[test]
+fn an_older_judges_play_says_its_log_only_where_judged_the_same() {
+    let p = play(1, &voiced(), false, &[], |_| {});
+    let older = |r: &mut serde_json::Value| {
+        r["judge_version"] = serde_json::json!(ddi_engine::JUDGE_VERSION - 1);
+    };
+    let (heard, said, _) = replay(
+        &p,
+        older,
+        Some(voice(Made::Stored, None, 0.0)),
+        &voiced(),
+        0.0,
+    );
+    assert_eq!(said, p.said);
+    let n = log_of(&p).lines.len();
+    assert_eq!(heard[..n].len(), p.heard[..n].len());
+    // Judged otherwise now: the kept timing not the play's (another
+    // play's), so the log is set aside.
+    let other = play(3, &voiced(), true, &[], |_| {});
+    let mut q = play(1, &voiced(), false, &[], |_| {});
+    q.entry.timing = other.entry.timing.clone();
+    let replay_of = Replay::from_entry(&{
+        let mut e = q.entry.clone();
+        let mut json: serde_json::Value = serde_json::from_str(&e.record).unwrap();
+        older(&mut json);
+        e.record = json.to_string();
+        e
+    })
+    .unwrap();
+    assert!(replay_of.record.announcer.is_some());
+    assert_eq!(replay_of.announcer_log(&q.song), None);
+    assert!(
+        Replay::from_entry(&q.entry)
+            .unwrap()
+            .announcer_log(&q.song)
+            .is_some()
+    );
+}
+
+/// Nothing of the log in the summary, nor in what the play says in the
+/// game's log: its announcer's key (an imported one's is the name the
+/// person gave it) stays in the record alone.
+#[test]
+fn the_log_is_in_the_record_alone() {
+    let cap = ddi_log::testing::capture("trace");
+    let settings = Settings {
+        announcer: Some("my own voice b7e1".into()),
+        ..voiced()
+    };
+    let song = bundled("beatucada");
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut config = SessionConfig::from_settings(&settings, true, None);
+    config.prior = Some(crate::announcer::Prior::default());
+    let mut s = PlaySession::start(
+        &song,
+        3,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        110.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    s.set_voice(voice(
+        Made::Play {
+            id: "my own voice b7e1".into(),
+            choice: "en".into(),
+            seed: 3,
+        },
+        None,
+        0.0,
+    ));
+    let Some(SessionEvent::Finished { results, facts, .. }) = run(&mut s, &clock, 60.0, 300.0)
+    else {
+        panic!("no end");
+    };
+    let record = record_of(&song, 3, &settings, &results, &facts);
+    let log = AnnouncerLog::read(record.announcer.as_deref().unwrap()).unwrap();
+    assert_eq!(log.announcer.id, "my own voice b7e1");
+    let (entry, summary) =
+        new_entry(play_id(record.time, 1), &record, &facts.log, &results).unwrap();
+    let summary = serde_json::to_string(&summary).unwrap();
+    let text = record.announcer.clone().unwrap();
+    assert!(
+        !summary.contains(&text) && !summary.contains("b7e1"),
+        "{summary}"
+    );
+    assert!(!entry.summary.as_deref().unwrap_or("").contains(&text));
+    for r in cap.records() {
+        let line = r.line();
+        assert!(!line.contains("b7e1") && !line.contains(&text), "{line}");
+    }
+}

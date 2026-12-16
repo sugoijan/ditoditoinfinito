@@ -218,10 +218,32 @@ pub struct PlayRecord {
         skip_serializing_if = "Option::is_none"
     )]
     pub origin: Option<PlayOrigin>,
+    /// What its announcer saw and said, its announcer log (plan
+    /// `announcer-revamp`, section 2.22: `ddi_session::announcer::log`,
+    /// packed, in base64), so that its replay says the same lines. Left
+    /// out where there is none (the announcer off, a play kept before
+    /// there was one), so every other record is written as before and an
+    /// older reader passes it over; one that is not text reads as none.
+    /// Never in the summary.
+    #[serde(
+        default,
+        deserialize_with = "lenient_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub announcer: Option<String>,
 }
 
 fn first_judge() -> u32 {
     1
+}
+
+/// A text field that is not text (a later version's, a damaged record)
+/// is none.
+fn lenient_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(s) => Some(s),
+        _ => None,
+    })
 }
 
 /// The lamp a play earns: failed, cleared, or a full combo's kind,

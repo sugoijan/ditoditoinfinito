@@ -1,0 +1,174 @@
+use super::*;
+
+fn take(path: &str, n: u8) -> TakeId {
+    TakeId::of(path, &[n; 32])
+}
+
+/// A log with something in each of its fields.
+fn sample() -> AnnouncerLog {
+    let mut log = AnnouncerLog::new(
+        0x0123_4567_89ab_cdef,
+        "voice-director-v0",
+        LogAnnouncer {
+            id: "bundled:clank".into(),
+            choice: "en+ja -rude".into(),
+        },
+    );
+    log.moments = vec![
+        LogMoment {
+            at: -2.5,
+            kind: "ready".into(),
+            class: Some(Class::Opening),
+            sense: Some(Sense::Neutral),
+            until: Some(-1.25),
+            subject: None,
+            line: None,
+        },
+        LogMoment {
+            at: 12.000_001,
+            kind: "combo".into(),
+            class: Some(Class::Remark),
+            sense: Some(Sense::Praise),
+            until: None,
+            subject: None,
+            line: Some("Combo100".into()),
+        },
+        LogMoment {
+            at: 12.000_001,
+            kind: "mistake".into(),
+            class: None,
+            sense: None,
+            until: None,
+            subject: Some(3),
+            line: None,
+        },
+    ];
+    log.lines = vec![
+        LogLine {
+            moment: 0,
+            line: "Ready".into(),
+            take: take("ready/1.ogg", 1),
+            start: -2.4,
+            cut: None,
+        },
+        LogLine {
+            moment: 1,
+            line: "Combo100".into(),
+            take: take("combo/100.ogg", 2),
+            start: 12.03,
+            cut: Some(LogCut {
+                at: 12.5,
+                fade: 0.06,
+            }),
+        },
+        LogLine {
+            moment: 1,
+            line: "Combo100".into(),
+            take: take("combo/100.ogg", 2),
+            start: 30.0,
+            cut: None,
+        },
+    ];
+    log
+}
+
+#[test]
+fn a_log_reads_back_as_it_was_packed() {
+    let log = sample();
+    assert_eq!(AnnouncerLog::unpack(&log.pack()), Some(log.clone()));
+    assert_eq!(AnnouncerLog::read(&log.to_text()), Some(log.clone()));
+    // An empty one too.
+    let empty = AnnouncerLog::new(0, "", LogAnnouncer::default());
+    assert_eq!(AnnouncerLog::unpack(&empty.pack()), Some(empty));
+}
+
+#[test]
+fn its_packed_form_holds_each_string_and_take_once() {
+    let log = sample();
+    let packed = log.pack();
+    let count = |needle: &[u8]| {
+        packed
+            .windows(needle.len())
+            .filter(|w| *w == needle)
+            .count()
+    };
+    assert_eq!(count(b"Combo100"), 1);
+    assert_eq!(count(b"combo/100.ogg"), 1);
+    assert_eq!(count(&log.lines[1].take.hash.to_le_bytes()), 1);
+    // Its version first, then its seed.
+    assert_eq!(packed[0], LOG_VERSION as u8);
+    assert_eq!(packed[1..9], 0x0123_4567_89ab_cdef_u64.to_le_bytes());
+}
+
+#[test]
+fn a_log_of_another_version_is_none() {
+    let mut packed = sample().pack();
+    packed[0] = 2;
+    assert_eq!(AnnouncerLog::unpack(&packed), None);
+    packed[0] = 0;
+    assert_eq!(AnnouncerLog::unpack(&packed), None);
+    // A version of more than one byte.
+    let mut later = vec![0x80, 0x01];
+    later.extend_from_slice(&sample().pack()[1..]);
+    assert_eq!(AnnouncerLog::unpack(&later), None);
+}
+
+#[test]
+fn a_damaged_log_is_none_never_a_panic() {
+    let packed = sample().pack();
+    // Cut short anywhere.
+    for n in 0..packed.len() {
+        assert_eq!(AnnouncerLog::unpack(&packed[..n]), None, "{n} bytes");
+    }
+    // A byte left over.
+    let mut longer = packed.clone();
+    longer.push(0);
+    assert_eq!(AnnouncerLog::unpack(&longer), None);
+    // Every byte changed every way: whatever it reads as, never a panic,
+    // and what reads packs again to the same bytes or reads the same.
+    for i in 0..packed.len() {
+        for b in 0..=255u8 {
+            let mut d = packed.clone();
+            d[i] = b;
+            if let Some(log) = AnnouncerLog::unpack(&d) {
+                assert_eq!(AnnouncerLog::unpack(&log.pack()), Some(log));
+            }
+        }
+    }
+    // Not base64, not a log at all, a huge count.
+    for text in ["", "!!!", "not a log", "AAAA", "Af////////////////8P"] {
+        assert_eq!(AnnouncerLog::read(text), None, "{text}");
+    }
+    let mut huge = vec![1u8];
+    huge.extend_from_slice(&[0; 8]);
+    huge.extend_from_slice(&[0xff, 0xff, 0xff, 0xff, 0x0f]);
+    assert_eq!(AnnouncerLog::unpack(&huge), None);
+}
+
+#[test]
+fn a_class_or_sense_a_later_version_names_is_none() {
+    // A log whose string table names a class this build does not know.
+    let mut log = sample();
+    log.moments[1].class = Some(Class::Urgent);
+    let packed = log.pack();
+    let at = packed
+        .windows(6)
+        .position(|w| w == b"urgent")
+        .expect("named");
+    let mut d = packed.clone();
+    d[at..at + 6].copy_from_slice(b"urgenz");
+    let read = AnnouncerLog::unpack(&d).expect("reads");
+    assert_eq!(read.moments[1].class, None);
+    assert_eq!(read.moments[1].kind, "combo");
+}
+
+#[test]
+fn times_are_kept_to_the_microsecond() {
+    assert_eq!(to_us(1.234_567_4), 1.234_567);
+    assert_eq!(to_us(-0.000_000_6), -0.000_001);
+    assert_eq!(to_us(f64::NAN), 0.0);
+    let mut log = sample();
+    log.lines[0].start = 1.000_000_4;
+    let read = AnnouncerLog::unpack(&log.pack()).unwrap();
+    assert_eq!(read.lines[0].start, 1.0);
+}

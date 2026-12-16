@@ -30,8 +30,14 @@ Announcers/
   `.opus` and `.flac`. StepMania reads the first four with Vorbis inside,
   and passes over the rest. Other files are passed over.
 - **Several sounds in one folder** are variants of the line. The game
-  takes them in a shuffle, as StepMania 5.1 does: none comes again
-  until each has played, over a whole run of the game.
+  takes them in a shuffle, as StepMania 5.1 does. On song select and in
+  a battle's stages none comes again until each has played, over a
+  whole run of the game; a play of one's own shuffles from a seed of
+  its own, kept with the play with the sounds it said (each by its
+  path in the pack and its bytes), so that its replay says the same
+  sounds at the same moments. A sound replaced or removed since, or the
+  pack gone, and the replay tells the play's moments again with the
+  sounds there are.
 - **Names** are matched without regard to case. The announcer's name is
   its folder's.
 - **A folder with no sound in it is no line.** StepMania treats a folder

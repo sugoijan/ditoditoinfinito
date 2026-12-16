@@ -141,6 +141,7 @@ fn keep_plays(plays: &Rc<Plays>, of: &[(usize, f64, &str)]) {
             app_version: "0.1.0".into(),
             judge_version: JUDGE_VERSION,
             origin: None,
+            announcer: None,
         };
         let id = play_id(record.time, 0xab + i as u32);
         plays

@@ -22,15 +22,40 @@ use ddi_library::announcer::Line;
 /// A voice of `lines`, each one sound of a length of its own (its place
 /// in `lines`), every third with a tail of a quarter second; and `late`,
 /// expected but never decoded (due, it is missing).
+///
+/// Made as a play's, each sound a take of its own (a file of its line's
+/// folder), so that each play's announcer log is kept whole and measured
+/// ([`logs_are_as_recorded`]); nothing of it changes what is heard.
 fn heard_voice(lines: &[Line], late: &[Line]) -> crate::announcer::SharedVoice<f64> {
     let mut v = crate::announcer::Voice::default();
     for (i, &line) in lines.iter().enumerate() {
         v.expect([line]);
         let tail = if i % 3 == 0 { 0.25 } else { 0.0 };
-        v.add_tailed(line, 0.6 + 0.0125 * i as f64, tail);
+        let take = crate::announcer::TakeId::of(
+            &format!("en/{}/{i:03}.mp3", line.folder()),
+            &(i as u64).to_le_bytes(),
+        );
+        v.add_take(line, take, 0.6 + 0.0125 * i as f64, tail);
     }
     v.expect(late.iter().copied());
+    v.set_made(crate::announcer::Made::Play {
+        id: "bundled:clank".into(),
+        choice: "en".into(),
+        seed: 0x5eed,
+    });
     Rc::new(RefCell::new(v))
+}
+
+thread_local! {
+    /// Each play's announcer log, by its heading in `heard.txt`, as
+    /// [`heard`] plays them.
+    static LOGS: RefCell<Vec<(String, Option<crate::announcer::AnnouncerLog>)>> =
+        const { RefCell::new(Vec::new()) };
+}
+
+/// The announcer log of `s`'s play so far, kept under `name`.
+fn keep_log(name: &str, s: &PlaySession<FakeAudio, FakeInputs>) {
+    LOGS.with_borrow_mut(|l| l.push((name.to_string(), s.announcer.log())));
 }
 
 /// Every line a play of one's own and its results say, and a few combo
@@ -145,7 +170,9 @@ fn own_play(
     )
     .unwrap();
     s.set_voice(voice);
+    s.announcer.keep_log();
     run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+    keep_log(name, &s);
     results(&clock, &mut s);
     written(out, name, &s.audio().calls);
 }
@@ -180,7 +207,9 @@ fn stage_play(
     )
     .unwrap();
     s.set_voice(voice);
+    s.announcer.keep_log();
     run(&mut s, &clock, 60.0, 300.0).expect("the stage ends");
+    keep_log(name, &s);
     let o = s.take_stage_outcome().expect("its outcome");
     room.report_stage(o.stage, o.ranking, o.confirmed_early)
         .unwrap();
@@ -363,7 +392,9 @@ fn heard() -> String {
         )
         .unwrap();
         s.set_voice(heard_voice(&lines, &[]));
+        s.announcer.keep_log();
         run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+        keep_log("results on the play's sound", &s);
         *clock.borrow_mut() += 2.5;
         let (mut sound, line) = s.into_sound_and_line();
         line.expect("the line waits").say(&mut sound);
@@ -463,4 +494,54 @@ fn heard_calls_are_as_recorded() {
         }
     }
     panic!("what is heard moved (above, the first lines that differ): see this module's header");
+}
+
+/// The announcer logs of [`heard`]'s fourteen plays (plan
+/// `announcer-revamp`, section 2.22, "How big"; round S2c): for each, its
+/// moments and lines, its packed size, as the record keeps it (base64)
+/// and as readable JSON, against `logs.txt` (written again with
+/// `DDI_HEARD_WRITE=1`). Each reads back as it was packed, and none
+/// comes near a record's few kilobytes.
+#[test]
+fn logs_are_as_recorded() {
+    use std::fmt::Write;
+    LOGS.with_borrow_mut(Vec::clear);
+    let _ = heard();
+    let logs = LOGS.with_borrow_mut(std::mem::take);
+    assert_eq!(logs.len(), 14);
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "# play: moments, lines, packed bytes, in the record (base64), readable JSON"
+    );
+    for (name, log) in &logs {
+        let log = log.as_ref().expect("a log");
+        let packed = log.pack();
+        assert_eq!(
+            crate::announcer::AnnouncerLog::unpack(&packed).as_ref(),
+            Some(log)
+        );
+        let json = serde_json::to_string(log).unwrap();
+        assert!(packed.len() < 2048, "{name}: {} bytes", packed.len());
+        let _ = writeln!(
+            out,
+            "{name}: {} moments, {} lines, {} bytes ({} in the record), {} JSON",
+            log.moments.len(),
+            log.lines.len(),
+            packed.len(),
+            log.to_text().len(),
+            json.len(),
+        );
+    }
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/play/tests/stage/logs.txt");
+    if std::env::var_os("DDI_HEARD_WRITE").is_some() {
+        std::fs::write(&path, &out).unwrap();
+        return;
+    }
+    let kept = std::fs::read_to_string(&path).unwrap_or_default();
+    assert_eq!(
+        out, kept,
+        "the logs' sizes moved: DDI_HEARD_WRITE=1 writes them"
+    );
 }

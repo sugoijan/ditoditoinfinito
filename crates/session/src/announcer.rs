@@ -29,10 +29,13 @@ use ddi_voice_director::{
 };
 
 pub mod battle;
+pub mod kept;
+pub mod log;
 pub mod moments;
 pub mod scene;
 pub mod trace;
 
+pub use log::{AnnouncerLog, TakeId};
 pub use trace::Trace;
 use trace::{Entry, Reason, Step, TRACE_ENTRIES};
 
@@ -81,6 +84,17 @@ impl Bags {
             bags: HashMap::new(),
             seed,
         }
+    }
+
+    /// A play's own seed for its takes, drawn from these (plan
+    /// `announcer-revamp`, section 2.22: the play's bags are made from it,
+    /// [`kept::draw`], so its draws do not depend on what was said before
+    /// it in the run, and its log keeps it).
+    pub fn play_seed(&mut self) -> u64 {
+        let mut rng = SplitMix64(self.seed);
+        let seed = rng.next_u64();
+        self.seed = rng.0;
+        seed
     }
 
     /// The next `count` (at most `n`) of the `n` sounds of announcer
@@ -289,8 +303,44 @@ pub fn file_id(path: &str) -> u64 {
 struct Decoded<B> {
     rank: usize,
     file: Option<u64>,
+    /// Its file's path and content hash, where the shell told them (the
+    /// announcer log's take, [`Voice::add_take`]).
+    take: Option<TakeId>,
     tail: f64,
     buffer: B,
+}
+
+/// How a replay says its kept play's log ([`Made`], without its data).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReplayMode {
+    /// The voice has not said how it was made yet.
+    Waiting,
+    Stored,
+    Seeded,
+    /// Made as a play's: the replay's lines worked out as before the log.
+    Fresh,
+}
+
+/// What a voice was made of, as the shell made it (plan
+/// `announcer-revamp`, section 2.22): the announcer log reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Made {
+    /// A play's: announcer `id` resolved with `choice`
+    /// (`ddi_library::announcer::Kept::choice`), its takes drawn from bags
+    /// made from the play's own `seed` ([`For::Play`]); the play's log
+    /// names them.
+    Play {
+        id: String,
+        choice: String,
+        seed: u64,
+    },
+    /// A replay's: the kept play's own takes, each found as it was: its
+    /// lines said again as it said them.
+    Stored,
+    /// A replay's: takes drawn from bags made from the kept play's seed,
+    /// its moments told by the director of the day (another announcer, or
+    /// a take gone or changed).
+    Seeded,
 }
 
 /// The announcer's sounds as decoded, by line.
@@ -307,6 +357,8 @@ pub struct Voice<B> {
     expected: BTreeSet<Line>,
     /// The next of each line's sounds.
     cursor: BTreeMap<Line, usize>,
+    /// What the shell made it of (`None`: not said, or not yet).
+    made: Option<Made>,
 }
 
 impl<B> Default for Voice<B> {
@@ -316,6 +368,7 @@ impl<B> Default for Voice<B> {
             last: None,
             expected: BTreeSet::new(),
             cursor: BTreeMap::new(),
+            made: None,
         }
     }
 }
@@ -326,9 +379,42 @@ impl<B> Voice<B> {
         self.expected.extend(lines);
     }
 
+    /// What the shell made it of ([`Made`]), once known.
+    pub fn set_made(&mut self, made: Made) {
+        self.made = Some(made);
+    }
+
+    /// What the shell made it of, if it said.
+    pub fn made(&self) -> Option<&Made> {
+        self.made.as_ref()
+    }
+
     /// A sound of `line`, decoded (its tail unmeasured: none).
     pub fn add(&mut self, line: Line, buffer: B) {
         self.add_file(line, None, buffer, 0.0);
+    }
+
+    /// A sound of `line`, its file `take` (its path and content hash, as
+    /// the announcer log keeps them), decoded with its `tail`, after the
+    /// line's others.
+    pub fn add_take(&mut self, line: Line, take: TakeId, buffer: B, tail: f64) {
+        let rank = self.lines.get(&line).map_or(0, Vec::len);
+        self.add_ranked_take(line, rank, take, buffer, tail);
+    }
+
+    /// [`Voice::add_take`], the `rank`th of the line's sounds asked for
+    /// ([`Voice::add_ranked`]).
+    pub fn add_ranked_take(&mut self, line: Line, rank: usize, take: TakeId, buffer: B, tail: f64) {
+        let file = Some(file_id(&take.path));
+        self.insert(line, rank, file, Some(take), buffer, tail);
+    }
+
+    /// The place among `line`'s sounds of take `take`, decoded.
+    fn slot_of(&self, line: Line, take: &TakeId) -> Option<usize> {
+        self.lines
+            .get(&line)?
+            .iter()
+            .position(|d| d.take.as_ref() == Some(take))
     }
 
     /// A sound of `line` with a `tail` of that many seconds after its
@@ -349,6 +435,7 @@ impl<B> Voice<B> {
         sounds.push(Decoded {
             rank,
             file,
+            take: None,
             tail: tail.max(0.0),
             buffer,
         });
@@ -375,6 +462,18 @@ impl<B> Voice<B> {
         buffer: B,
         tail: f64,
     ) {
+        self.insert(line, rank, file, None, buffer, tail);
+    }
+
+    fn insert(
+        &mut self,
+        line: Line,
+        rank: usize,
+        file: Option<u64>,
+        take: Option<TakeId>,
+        buffer: B,
+        tail: f64,
+    ) {
         let sounds = self.lines.entry(line).or_default();
         let at = sounds.partition_point(|d| d.rank < rank);
         sounds.insert(
@@ -382,6 +481,7 @@ impl<B> Voice<B> {
             Decoded {
                 rank,
                 file,
+                take,
                 tail: tail.max(0.0),
                 buffer,
             },
@@ -763,6 +863,12 @@ impl Timing {
     pub fn at(&self, t: f64) -> f64 {
         self.start + (t - self.offset) / self.rate.max(1e-6)
     }
+
+    /// The song second that falls at `t` on the audio clock
+    /// ([`Timing::at`]'s inverse).
+    pub fn song_at(&self, t: f64) -> f64 {
+        self.offset + (t - self.start) * self.rate.max(1e-6)
+    }
 }
 
 /// The play as the announcer reads it, each frame.
@@ -971,6 +1077,12 @@ pub struct Announcer<B> {
     /// The press that skipped the results' reveal, its entry (a stage's
     /// places known then are skipped with it).
     skipped_by: Option<usize>,
+    /// What it sees and says, kept for the play's announcer log (a play
+    /// that may be kept, [`Announcer::logged`]).
+    recorder: Option<kept::Recorder>,
+    /// A kept play's announcer log said again: its replay's
+    /// ([`Announcer::replaying`]).
+    replayed: Option<kept::Replayed>,
     /// What it did, for the record and the tests (`__DDI_DEBUG.announcer`,
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
@@ -1026,8 +1138,77 @@ impl<B> Announcer<B> {
             synced: 0,
             batch: Vec::new(),
             skipped_by: None,
+            recorder: None,
+            replayed: None,
             trace: Trace::default(),
         }
+    }
+
+    /// A play that may be kept: what it sees and says is kept for its
+    /// announcer log ([`Announcer::log`]).
+    pub fn logged(mut self) -> Announcer<B> {
+        self.recorder = Some(kept::Recorder::new());
+        self
+    }
+
+    /// Tests: what it sees and says kept for a log whatever the play
+    /// (a stage's, a staged one's: their sizes measured, `heard.rs`).
+    #[cfg(test)]
+    pub(crate) fn keep_log(&mut self) {
+        if self.recorder.is_none() && self.replayed.is_none() {
+            self.recorder = Some(kept::Recorder::new());
+        }
+    }
+
+    /// A kept play's replay with its announcer `log` (plan
+    /// `announcer-revamp`, section 2.22): as its voice was made
+    /// ([`Made`]), the stored lines said again at their times, or the
+    /// stored moments told by the director of the day; a voice made as a
+    /// play's says the replay's own as before the log.
+    pub fn replaying(mut self, log: AnnouncerLog) -> Announcer<B> {
+        let r = kept::Replayed::new(log);
+        if r.restarted() {
+            self.opening = Line::Restart;
+        }
+        self.replayed = Some(r);
+        self
+    }
+
+    /// The play's announcer log so far: what its announcer saw and said,
+    /// where it was kept ([`Announcer::logged`]) and its voice was made as
+    /// a play's ([`Made::Play`]).
+    pub fn log(&self) -> Option<AnnouncerLog> {
+        let voice = self.voice.as_ref()?.borrow();
+        self.recorder.as_ref()?.log(voice.made())
+    }
+
+    /// What its lines come of, in a word, for the records and the
+    /// debug state: `logged` (a play that may be kept: its log kept),
+    /// `stored` (a replay saying its kept play's lines), `told again` (a
+    /// replay's stored moments told by the director of the day), `worked
+    /// out` (a replay without a log that tells it, or before its voice
+    /// said how it was made), else `live`.
+    pub fn how_told(&self) -> &'static str {
+        match self.replay_mode() {
+            Some(ReplayMode::Stored) => "stored",
+            Some(ReplayMode::Seeded) => "told again",
+            Some(ReplayMode::Waiting | ReplayMode::Fresh) => "worked out",
+            None if self.recorder.is_some() => "logged",
+            None => "live",
+        }
+    }
+
+    /// How a replay says a kept play's log, as its voice was made (none:
+    /// not a replay with a log that tells it).
+    fn replay_mode(&self) -> Option<ReplayMode> {
+        self.replayed.as_ref()?;
+        let voice = self.voice.as_ref().map(|v| v.borrow());
+        Some(match voice.as_ref().and_then(|v| v.made()) {
+            None => ReplayMode::Waiting,
+            Some(Made::Stored) => ReplayMode::Stored,
+            Some(Made::Seeded) => ReplayMode::Seeded,
+            Some(Made::Play { .. }) => ReplayMode::Fresh,
+        })
     }
 
     /// A multiplayer stage's (`crate::battle`): opened by `opening` in
@@ -1350,6 +1531,15 @@ impl<B> Announcer<B> {
                 changed = true;
             }
         }
+        if let Some(r) = self.recorder.as_mut()
+            && !moments.is_empty()
+        {
+            for e in self.director.entries_from(first) {
+                if let Some(m) = e.moment.and_then(|i| moments.get(i)) {
+                    r.moment(e.id, m, &self.timing);
+                }
+            }
+        }
         if changed {
             self.carry_out(audio, &voice);
             if dues_first < first {
@@ -1367,7 +1557,9 @@ impl<B> Announcer<B> {
         let commands: Vec<Command> = self.director.commands().collect();
         for c in commands {
             match c {
-                Command::Start { sound, at, .. } => {
+                Command::Start {
+                    sound, at, entry, ..
+                } => {
                     if self.taken.is_empty() {
                         continue;
                     }
@@ -1376,6 +1568,16 @@ impl<B> Announcer<B> {
                     let Some(d) = v.lines.get(&line).and_then(|s| s.get(slot)) else {
                         continue;
                     };
+                    if let Some(r) = self.recorder.as_mut() {
+                        r.start(
+                            entry,
+                            sound,
+                            &line.folder(),
+                            d.take.as_ref(),
+                            at,
+                            &self.timing,
+                        );
+                    }
                     let volume = match self.example {
                         Some(example) => scene::example_volume(example, line, self.volume),
                         None => self.volume,
@@ -1389,9 +1591,14 @@ impl<B> Announcer<B> {
                         self.sounds.push_back((sound, id));
                     }
                 }
-                Command::Fade { sound, seconds, .. } => {
+                Command::Fade {
+                    sound, seconds, at, ..
+                } => {
                     if let Some(&(_, id)) = self.sounds.iter().find(|(s, _)| *s == sound) {
                         audio.stop(id, seconds);
+                    }
+                    if let Some(r) = self.recorder.as_mut() {
+                        r.cut(sound, at, seconds, &self.timing);
                     }
                 }
             }
@@ -1460,6 +1667,9 @@ impl<B> Announcer<B> {
         let t = moment.at;
         self.decide(audio, t, &[]);
         let id = self.director.dropped(t, &moment, reason);
+        if let Some(r) = self.recorder.as_mut() {
+            r.moment(id, &moment, &self.timing);
+        }
         self.sync(id, std::slice::from_ref(&moment));
     }
 
@@ -1588,10 +1798,24 @@ impl<B> Announcer<B> {
             return;
         }
         let t = m.now + LEAD;
-        if !self.opened {
+        // A replay saying a kept play's log: as its voice was made (none
+        // said yet: nothing until it is).
+        let replay = self.replay_mode().filter(|m| *m != ReplayMode::Fresh);
+        if let Some(mode @ (ReplayMode::Stored | ReplayMode::Seeded)) = replay {
+            if let Some(r) = self.replayed.as_mut() {
+                r.begin(m.now, &self.timing);
+            }
+            // The stored lines open it as they opened the play.
+            self.opened |= mode == ReplayMode::Stored;
+        }
+        // Not known yet: nothing opens it before it is.
+        let waits = replay == Some(ReplayMode::Waiting);
+        if !self.opened && !waits {
             self.open(audio, m.now);
         }
-        self.place_go(audio, m.now);
+        if !waits {
+            self.place_go(audio, m.now);
+        }
         if !self.play.ended {
             self.since += m.dt.clamp(0.0, 0.25);
         }
@@ -1610,6 +1834,12 @@ impl<B> Announcer<B> {
             !in_stage,
             |old, new| combo_due(voice.as_ref(), old, new),
         );
+        match replay {
+            Some(ReplayMode::Stored) => return self.replay_stored(audio, t),
+            Some(ReplayMode::Seeded) => return self.replay_moments(audio, t),
+            Some(_) => return,
+            None => {}
+        }
         // A frame that raises nothing while nothing comes due: no work
         // (the comment's cheap checks first, [`Announcer::comment`]).
         let may_comment = !in_stage
@@ -1666,6 +1896,135 @@ impl<B> Announcer<B> {
             self.unsaid = missing.then_some(tried);
         }
         self.batch = batch;
+    }
+
+    /// A replay's stored lines due by the voice's time `t` said again as
+    /// the kept play said them ([`Made::Stored`]): each started at its
+    /// time with its take, cut where it was cut; a take not decoded by
+    /// then left out. Time run on to `t` (the results' lines after them
+    /// decided as after any line).
+    fn replay_stored<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, t: f64) {
+        let (Some(mut r), Some(voice)) = (self.replayed.take(), self.voice.clone()) else {
+            return;
+        };
+        while let Some(&(at, ref step)) = r.steps.get(r.next_step) {
+            let at = self.timing.at(at);
+            if at > t {
+                break;
+            }
+            r.next_step += 1;
+            let first = self.director.next_id();
+            match *step {
+                kept::Step::Cut(i) => {
+                    let speaking = self.director.speaking().map(|s| s.entry);
+                    let Some(cut) = r.log.lines[i].cut else {
+                        continue;
+                    };
+                    if speaking.is_none() || speaking != r.entries[i] {
+                        continue;
+                    }
+                    self.run_to(audio, &voice, at);
+                    self.director.replayed_cut(at, cut.fade);
+                }
+                kept::Step::Start(i) => {
+                    let l = &r.log.lines[i];
+                    let moment = kept::raised(&r.log.moments[l.moment as usize], at, &self.timing);
+                    self.run_to(audio, &voice, at);
+                    let found = Line::parse(&l.line).and_then(|line| {
+                        let v = voice.borrow();
+                        let slot = v.slot_of(line, &l.take)?;
+                        let d = &v.lines[&line][slot];
+                        let length = audio.duration(&d.buffer);
+                        Some((
+                            line,
+                            slot,
+                            TakeInfo {
+                                take: d.rank,
+                                file: None,
+                                length,
+                                voiced: voiced_length(length, d.tail),
+                                sense: None,
+                            },
+                        ))
+                    });
+                    match found {
+                        Some((line, slot, take)) => {
+                            self.taken.push((line, slot));
+                            r.entries[i] = Some(self.director.replayed(at, &moment, &l.line, take));
+                        }
+                        None => {
+                            let tried = vec![l.line.clone()];
+                            self.director
+                                .dropped(at, &moment, Reason::NotDecoded { tried });
+                        }
+                    }
+                }
+            }
+            self.carry_out(audio, &voice);
+            self.sync(first, &[]);
+            self.director.trim(TRACE_ENTRIES);
+        }
+        self.replayed = Some(r);
+        self.decide(audio, t, &[]);
+    }
+
+    /// The director run on to `at` (a line waiting started, a window
+    /// passing) and what it said carried out.
+    fn run_to<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        voice: &SharedVoice<B>,
+        at: f64,
+    ) {
+        if !self.director.changes_by(at) {
+            return;
+        }
+        let first = self.director.next_id();
+        {
+            let mut v = voice.borrow_mut();
+            let a = &*audio;
+            let duration = |b: &B| a.duration(b);
+            let mut lines = VoiceLines {
+                voice: &mut v,
+                duration: &duration,
+                taken: &mut self.taken,
+            };
+            self.director.advance(at, &mut lines);
+        }
+        self.carry_out(audio, voice);
+        self.sync(first, &[]);
+    }
+
+    /// A replay's stored moments due by the voice's time `t` told by the
+    /// director of the day ([`Made::Seeded`]): each instant's together, as
+    /// the play raised them, at its time on this play's clock; the
+    /// opening placed by the replay's own start (its lengths this
+    /// announcer's).
+    fn replay_moments<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, t: f64) {
+        let Some(mut r) = self.replayed.take() else {
+            return;
+        };
+        let mut batch = std::mem::take(&mut self.batch);
+        while let Some(m) = r.log.moments.get(r.next_moment) {
+            let song = m.at;
+            let at = self.timing.at(song);
+            if at > t {
+                break;
+            }
+            batch.clear();
+            while let Some(m) = r.log.moments.get(r.next_moment).filter(|m| m.at == song) {
+                r.next_moment += 1;
+                if !kept::opening(&m.kind) {
+                    batch.push(kept::raised(m, at, &self.timing));
+                }
+            }
+            if !batch.is_empty() {
+                self.decide(audio, at, &batch);
+            }
+        }
+        self.batch = batch;
+        self.replayed = Some(r);
+        self.decide(audio, t, &[]);
     }
 
     /// The comment due at the voice's time `t`, if one is: from

@@ -425,6 +425,8 @@ impl Player {
                 key,
                 crate::library::all_folders(),
                 ddi_session::announcer::For::Menu,
+                ddi_session::announcer::kept::Takes::Run,
+                None,
                 self.audio.sample_rate(),
                 None,
             );

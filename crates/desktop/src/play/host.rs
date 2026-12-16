@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use ddi_library::backgrounds::BgImage;
 use ddi_platform::{DeviceFingerprint, DeviceProfile, HostTime};
 use ddi_render::RenderOptions;
+use ddi_session::announcer::kept::Takes;
 use ddi_session::announcer::scene::director::{Heard, SaidWords};
 use ddi_session::announcer::scene::in_play::{self, PlayScene};
 use ddi_ui::Ui;
@@ -1589,15 +1590,35 @@ impl Host {
                             .is_some_and(|c| ddi_session::announcer::plays_ddi(&r.settings(), c));
                         // A practice stage's: the battle's lines, not a
                         // play's routine.
-                        let of = if r.request.stage.is_some() {
-                            ddi_session::announcer::For::Stage
+                        let (of, takes) = if r.request.stage.is_some() {
+                            (ddi_session::announcer::For::Stage, Takes::Run)
                         } else {
-                            ddi_session::announcer::For::Play { notes, ddi }
+                            (
+                                ddi_session::announcer::For::Play { notes, ddi },
+                                Takes::Play,
+                            )
+                        };
+                        // A replay's: its own announcer where it is
+                        // installed, as its log has it (plan
+                        // `announcer-revamp`, section 2.22), else the
+                        // player's.
+                        let replay = r.request.replay.as_ref().map(|rp| super::voice::ReplayAsk {
+                            log: rp
+                                .announcer_log(&loaded.song)
+                                .as_deref()
+                                .and_then(ddi_session::announcer::AnnouncerLog::read),
+                            own: Some(key.clone()),
+                        });
+                        let key = match &r.request.replay {
+                            Some(_) => Settings::cached().announcer.unwrap_or(key),
+                            None => key,
                         };
                         r.voice = Some(super::voice::VoiceLoad::start(
                             key,
                             crate::library::all_folders(),
                             of,
+                            takes,
+                            replay,
                             r.rate,
                             self.wake.clone(),
                         ));
@@ -2676,6 +2697,7 @@ impl Host {
         ddi_log::debug!(
             target: "ddi::announcer",
             said = a.spoken().len(),
+            told = play.session.announcer_told(),
             dropped = a.dropped(),
             not_decoded = %ddi_session::said::lines(missing.iter().map(String::as_str)),
             not_in_the_pack = %ddi_session::said::lines(absent.iter().map(String::as_str)),

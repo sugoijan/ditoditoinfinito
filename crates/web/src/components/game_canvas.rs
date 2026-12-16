@@ -54,6 +54,7 @@ use crate::web::gamepad::{Gamepads, PadNews};
 use crate::web::gfx::{BackendPreference, SurfaceMode};
 use crate::web::video::ModuleStatus;
 use ddi_library::backgrounds::{self, BgImage};
+use ddi_session::announcer::kept::Takes;
 use ddi_session::announcer::scene::in_play;
 use ddi_ui::screens::failures::LoadFailure;
 use ddi_ui::screens::prompt::{
@@ -1172,12 +1173,36 @@ impl GameCanvas {
                     let voice = ddi_session::announcer::SharedVoice::default();
                     // A practice stage's: the battle's lines, not a play's
                     // routine.
-                    let of = if ctx.props().room_stage.is_some() {
-                        ddi_session::announcer::For::Stage
+                    let (of, takes) = if ctx.props().room_stage.is_some() {
+                        (ddi_session::announcer::For::Stage, Takes::Run)
                     } else {
-                        ddi_session::announcer::For::Play { notes, ddi }
+                        (
+                            ddi_session::announcer::For::Play { notes, ddi },
+                            Takes::Play,
+                        )
                     };
-                    crate::announcers::load_voice(key, of, voice.clone(), self.alive.clone());
+                    // A replay's: its own announcer where it is installed,
+                    // as its log has it (plan `announcer-revamp`, section
+                    // 2.22), else the player's.
+                    let replay = self.kept().map(|r| crate::announcers::ReplayAsk {
+                        log: r
+                            .announcer_log(&song.song)
+                            .as_deref()
+                            .and_then(ddi_session::announcer::AnnouncerLog::read),
+                        own: Some(key.clone()),
+                    });
+                    let key = match &replay {
+                        Some(_) => crate::settings::Settings::load().announcer.unwrap_or(key),
+                        None => key,
+                    };
+                    crate::announcers::load_voice(
+                        key,
+                        of,
+                        takes,
+                        replay,
+                        voice.clone(),
+                        self.alive.clone(),
+                    );
                     self.voice = Some(voice);
                 }
                 self.song = Status::Ready(song);

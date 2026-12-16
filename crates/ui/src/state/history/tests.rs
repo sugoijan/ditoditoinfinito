@@ -114,6 +114,7 @@ pub(super) fn record(
         app_version: "0.1.0".into(),
         judge_version: JUDGE_VERSION,
         origin: None,
+        announcer: None,
     }
 }
 
@@ -2053,4 +2054,130 @@ fn a_first_clear_reads_assisted_clears_only_for_an_assisted_play() {
     let failed = history(vec![kept(false, Lamp::Failed)]);
     assert!(!failed.cleared_for_play(&song, 0, &normal));
     assert!(!failed.cleared_for_play(&song, 0, &assisted));
+}
+
+/// An announcer log as a record keeps it (plan `announcer-revamp`,
+/// section 2.22: `ddi_session::announcer::AnnouncerLog::to_text`, packed
+/// in base64): opaque here.
+const LOG_TEXT: &str = "Ae/Nq4lnRSMBDhF2b2ljZS1kaXJlY3Rvci12MA1idW5kbGVkOmNsYW5rC2VuK2phIC1ydWRlC3JlYWR5LzEub2dnDWNvbWJvLzEwMC5vZ2cFcmVhZHkHb3BlbmluZwduZXV0cmFsBWNvbWJvBnJlbWFyawZwcmFpc2UIQ29tYm8xMDAHbWlzdGFrZQVSZWFkeQABAgIDre/uklGHojhj+FyobsaDawSNw6FW5F4hkxI9QHiZH1CaA7+WsQIFBwYHoMuYAcKC6g0IEwkKCwAMCAMDAA0AwJoMAAELAd7UAwHgrzng1AMBCwH+oZURAA==";
+
+/// The fixtures' play: chart 0 under ITG, kept at 1000 s, with the
+/// announcer log `announcer`.
+fn fixture_entry(announcer: Option<&str>) -> PlayEntry {
+    let song = song();
+    let (log, results) = play(&song, 0, &itg(), Some(0.0));
+    let rec = PlayRecord {
+        announcer: announcer.map(str::to_string),
+        ..record(&song, 0, &itg(), 1_000.0, false)
+    };
+    new_entry(play_id(1_000.0, 7), &rec, &log, &results)
+        .unwrap()
+        .0
+}
+
+/// Records kept before the announcer log (`fixtures/*-before-log.*`,
+/// written by the build before it, 752d2cf3b) and with one
+/// (`fixtures/*-with-log.*`, this build's; read by the build before it
+/// too, round S2c): this build writes a record without a log byte for
+/// byte as before and reads both; the log rides in the record alone,
+/// through the export's line; one that is not text reads as none and
+/// the play still reads, replays and lists.
+#[test]
+fn records_with_and_without_an_announcer_log_are_as_kept() {
+    let before = include_str!("fixtures/record-before-log.json").trim_end();
+    let entry = fixture_entry(None);
+    assert_eq!(entry.record, before);
+    assert_eq!(
+        entry.to_json(),
+        include_str!("fixtures/entry-before-log.jsonl").trim_end()
+    );
+    let back: PlayRecord = serde_json::from_str(before).unwrap();
+    assert_eq!(back.announcer, None);
+    assert_eq!(serde_json::to_string(&back).unwrap(), before);
+
+    let with = fixture_entry(Some(LOG_TEXT));
+    if std::env::var_os("DDI_FIXTURE_WRITE").is_some() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/state/history/fixtures");
+        std::fs::write(
+            format!("{dir}/record-with-log.json"),
+            format!("{}\n", with.record),
+        )
+        .unwrap();
+        std::fs::write(
+            format!("{dir}/entry-with-log.jsonl"),
+            format!("{}\n", with.to_json()),
+        )
+        .unwrap();
+        return;
+    }
+    assert_eq!(
+        with.record,
+        include_str!("fixtures/record-with-log.json").trim_end()
+    );
+    assert_eq!(
+        with.to_json(),
+        include_str!("fixtures/entry-with-log.jsonl").trim_end()
+    );
+    // Only the record moved: the summary, the log and the timing as
+    // before.
+    assert_eq!(with.summary, entry.summary);
+    assert_eq!((&with.log, &with.timing), (&entry.log, &entry.timing));
+    let read = PlayEntry::from_json(&with.to_json()).unwrap();
+    let replay = Replay::from_entry(&read).unwrap();
+    assert_eq!(replay.record.announcer.as_deref(), Some(LOG_TEXT));
+    let song = song();
+    assert_eq!(replay.announcer_log(&song).as_deref(), Some(LOG_TEXT));
+    assert!(replay.results(&song).is_ok());
+
+    // Not text (a later version's, a damaged record): none, the play
+    // whole.
+    for value in [
+        serde_json::json!(7),
+        serde_json::json!({"version": 2}),
+        serde_json::json!([1, 2]),
+        serde_json::Value::Null,
+        serde_json::json!(true),
+    ] {
+        let mut v: serde_json::Value = serde_json::from_str(&with.record).unwrap();
+        v["announcer"] = value.clone();
+        let e = PlayEntry {
+            record: v.to_string(),
+            ..with.clone()
+        };
+        let replay = Replay::from_entry(&e).unwrap_or_else(|r| panic!("{value}: {r:?}"));
+        assert_eq!(replay.record.announcer, None, "{value}");
+        assert!(replay.results(&song).is_ok());
+        let store = Rc::new(MemoryPlayStore::default());
+        store.put(e.clone());
+        let plays = Plays::new(store);
+        plays.load(|r| r.unwrap());
+        assert_eq!(plays.history().len(), 1, "{value}");
+    }
+}
+
+/// The player's announcer off: a replay is off, whatever the play had
+/// (plan `announcer-revamp`, section 2.22); on, the play's own.
+#[test]
+fn a_replay_speaks_with_no_announcer_where_the_player_has_none() {
+    let song = song();
+    let (log, results) = play(&song, 0, &itg(), Some(0.0));
+    let rec = PlayRecord {
+        settings: serde_json::json!({ "announcer": "bundled:clank" }),
+        ..record(&song, 0, &itg(), 1_000.0, false)
+    };
+    let (entry, _) = new_entry(play_id(1_000.0, 7), &rec, &log, &results).unwrap();
+    let replay = Replay::from_entry(&entry).unwrap();
+    let off = crate::state::settings::Settings {
+        announcer: None,
+        ..crate::state::settings::Settings::default()
+    };
+    assert_eq!(replay.settings(&off).announcer, None);
+    let on = crate::state::settings::Settings {
+        announcer: Some("another".into()),
+        ..crate::state::settings::Settings::default()
+    };
+    assert_eq!(
+        replay.settings(&on).announcer.as_deref(),
+        Some("bundled:clank")
+    );
 }

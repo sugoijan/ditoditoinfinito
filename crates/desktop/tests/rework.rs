@@ -81,6 +81,7 @@ fn stale_plays_are_judged_again_off_the_event_loop() {
             app_version: "0.1.0".into(),
             judge_version: JUDGE_VERSION,
             origin: None,
+            announcer: None,
         };
         let (mut entry, mut summary) =
             new_entry(play_id(record.time, 7), &record, &log, &results).unwrap();

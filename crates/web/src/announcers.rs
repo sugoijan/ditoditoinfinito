@@ -23,8 +23,9 @@ use ddi_library::announcer::{Bundled, Index, Kept, Line, is_bundled};
 use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
+use ddi_session::announcer::kept::{self, Takes};
 use ddi_session::announcer::scene::director::StagedVoice;
-use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice};
+use ddi_session::announcer::{Bags, For, Made, MenuSaid, MenuVoice, SharedVoice, TakeId};
 use wasm_bindgen::JsValue;
 use web_sys::AudioBuffer;
 use web_sys::Blob;
@@ -280,15 +281,32 @@ const AT_ONCE: usize = 4;
 /// play's or song select's, resampled if need be): [`AT_ONCE`] at a
 /// time, those said first asked for first; stops once `alive` says the
 /// page went.
+///
+/// Drawn as `takes` says; a kept play's `replay`: its own announcer
+/// where it is installed, else `key` (the player's), its takes as its log
+/// has them ([`ReplayAsk`]).
 pub(crate) fn load_voice(
     key: String,
     of: For,
+    takes: Takes,
+    replay: Option<ReplayAsk>,
     voice: SharedVoice<AudioBuffer>,
     alive: Rc<Cell<bool>>,
 ) {
     wasm_bindgen_futures::spawn_local(async move {
+        let mut key = key;
         let started = async {
-            let (kept, source, clock) = open(&key).await.map_err(|_| "not opened")?;
+            let (key, takes, choice) = match replay {
+                Some(r) => r.decide(std::mem::take(&mut key)).await,
+                None => (std::mem::take(&mut key), takes, None),
+            };
+            let given = choice.map(|c| {
+                let here = crate::settings::Settings::load().announcer_params(&key);
+                kept::values_for(&c, &here)
+            });
+            let (kept, source, clock) = open_with(&key, given.as_ref())
+                .await
+                .map_err(|_| ("not opened", key.clone()))?;
             // Round SF: song select's voice made on a script the clock
             // alone stopped is made again at its next line.
             if clock && of == For::Menu {
@@ -298,14 +316,41 @@ pub(crate) fn load_voice(
                     }
                 });
             }
-            let wanted = BAGS.with_borrow_mut(|b| of.wanted(&kept, b));
+            // A replay's own announcer: its stored takes, where each reads
+            // as it was (plan `announcer-revamp`, section 2.22).
+            let mut stored_bytes = BTreeMap::new();
+            let mut stored = None;
+            if let Takes::Replay {
+                stored: Some(takes),
+                seed,
+            } = &takes
+            {
+                for (_, t) in takes {
+                    if let Ok(b) = sound(&source, &key, &t.path).await {
+                        stored_bytes.insert(t.path.clone(), b);
+                    }
+                }
+                stored = kept::takes_as_they_were(takes, |p| stored_bytes.get(p).cloned())
+                    .then(|| kept::stored_wanted(takes, &kept, of, *seed));
+            }
+            let (made, wanted) = match stored {
+                Some(wanted) => (Some(Made::Stored), wanted),
+                None => {
+                    stored_bytes.clear();
+                    BAGS.with_borrow_mut(|b| kept::draw(&takes, &key, &kept, of, b))
+                }
+            };
             loaded(&kept, of, &wanted);
-            voice
-                .borrow_mut()
-                .expect(wanted.iter().map(|(line, _)| *line));
+            {
+                let mut v = voice.borrow_mut();
+                if let Some(made) = made {
+                    v.set_made(made);
+                }
+                v.expect(wanted.iter().map(|(line, _)| *line));
+            }
             // (No offline decoder: this browser cannot decode sounds ahead.)
-            let decoder =
-                crate::web::audio::AudioDecoder::offline(48_000.0).ok_or("not decoded")?;
+            let decoder = crate::web::audio::AudioDecoder::offline(48_000.0)
+                .ok_or(("not decoded", key.clone()))?;
             let queue = wanted
                 .into_iter()
                 .flat_map(|(line, files)| {
@@ -315,33 +360,83 @@ pub(crate) fn load_voice(
                         .map(move |(rank, f)| (line, rank, f))
                 })
                 .collect();
-            Ok::<_, &'static str>((source, decoder, queue))
+            Ok::<_, (&'static str, String)>((
+                key,
+                takes.named(),
+                source,
+                decoder,
+                queue,
+                stored_bytes,
+            ))
         }
         .await;
         match started {
-            Ok((source, decoder, queue)) => {
+            Ok((key, named, source, decoder, queue, stored_bytes)) => {
                 let load = Rc::new(Load {
                     key,
                     of,
+                    named,
                     voice,
                     alive,
                     source,
                     decoder,
                     queue: RefCell::new(queue),
+                    stored: RefCell::new(stored_bytes),
                 });
                 for _ in 0..AT_ONCE {
                     wasm_bindgen_futures::spawn_local(load.clone().run());
                 }
             }
-            Err(kind) => ddi_session::announcer::not_read(&key, kind, None),
+            Err((kind, key)) => ddi_session::announcer::not_read(&key, kind, None),
         }
     });
+}
+
+/// A kept play's replay's voice, asked for ([`load_voice`]).
+pub(crate) struct ReplayAsk {
+    /// Its announcer log, where it tells the replay
+    /// (`ddi_ui::state::history::Replay::announcer_log`).
+    pub(crate) log: Option<ddi_session::announcer::AnnouncerLog>,
+    /// The announcer its record's settings name (a play kept before the
+    /// log, or without one).
+    pub(crate) own: Option<String>,
+}
+
+impl ReplayAsk {
+    /// The announcer, its takes and its play's choices (its own
+    /// announcer's), the player's announcer `current`: the play's own
+    /// where it is installed ([`choices`]).
+    async fn decide(self, current: String) -> (String, Takes, Option<String>) {
+        let installed: Vec<String> = choices()
+            .await
+            .map(|all| all.iter().map(Kept::key).collect())
+            .unwrap_or_default();
+        let Some(voice) = kept::replay_voice(
+            self.log.as_ref(),
+            self.own.as_deref(),
+            Some(&current),
+            |k| installed.iter().any(|i| i == k),
+        ) else {
+            return (current, Takes::Play, None);
+        };
+        let takes = Takes::of_replay(&voice, self.log.as_ref());
+        match voice {
+            kept::ReplayVoice::Stored { key, .. } => {
+                (key, takes, self.log.map(|l| l.announcer.choice))
+            }
+            kept::ReplayVoice::Seeded { key, .. } | kept::ReplayVoice::Fresh { key } => {
+                (key, takes, None)
+            }
+        }
+    }
 }
 
 /// An announcer's sounds being read and decoded ([`load_voice`]).
 struct Load {
     key: String,
     of: For,
+    /// Each sound's take is named ([`Takes::named`]).
+    named: bool,
     voice: SharedVoice<AudioBuffer>,
     alive: Rc<Cell<bool>>,
     source: Source,
@@ -349,6 +444,8 @@ struct Load {
     /// The sounds not asked for yet, in the order asked for, each with
     /// its rank among its line's: their decodes finish in any order.
     queue: RefCell<VecDeque<(Line, usize, RelPathBuf)>>,
+    /// A replay's stored takes' bytes, read already, by path.
+    stored: RefCell<BTreeMap<String, Vec<u8>>>,
 }
 
 impl Load {
@@ -362,20 +459,32 @@ impl Load {
             let path = file.to_string();
             // What failed in a word or two, never what was said of it,
             // which names an imported pack's file (round BT2).
-            let decoded = match sound(&self.source, &self.key, &path).await {
-                Ok(bytes) => self
-                    .decoder
-                    .decode(&bytes, Default::default())
-                    .await
-                    .map_err(|_| "not decoded"),
+            let stored = self.stored.borrow_mut().remove(&path);
+            let bytes = match stored {
+                Some(b) => Ok(b),
+                None => sound(&self.source, &self.key, &path).await,
+            };
+            let mut take = None;
+            let decoded = match bytes {
+                Ok(bytes) => {
+                    if self.named {
+                        take = Some(TakeId::of(&path, &bytes));
+                    }
+                    self.decoder
+                        .decode(&bytes, Default::default())
+                        .await
+                        .map_err(|_| "not decoded")
+                }
                 Err(_) => Err("not read"),
             };
             match decoded {
                 Ok(buffer) => {
                     let tail = tail(&buffer);
-                    self.voice
-                        .borrow_mut()
-                        .add_ranked_from(line, rank, &path, buffer, tail)
+                    let mut voice = self.voice.borrow_mut();
+                    match take {
+                        Some(take) => voice.add_ranked_take(line, rank, take, buffer, tail),
+                        None => voice.add_ranked_from(line, rank, &path, buffer, tail),
+                    }
                 }
                 Err(kind) => ddi_session::announcer::not_read(&self.key, kind, Some(&path)),
             }
@@ -487,7 +596,7 @@ pub(crate) fn announce(line: Line) {
         if let Some(old) = old {
             old.alive.set(false);
         }
-        load_voice(key, For::Menu, voice, alive);
+        load_voice(key, For::Menu, Takes::Run, None, voice, alive);
     }
     let said = MENU.with_borrow_mut(|m| {
         Some(
