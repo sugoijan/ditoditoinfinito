@@ -229,6 +229,22 @@ fn takes_drawn_but_not_said_move_nothing() {
     assert_eq!(next, [first[1], first[3]]);
 }
 
+/// Round S2d: a take heard before its line's turn was drawn (a replay's
+/// stored take, the run just begun) is never the next one's first.
+#[test]
+fn a_take_heard_before_any_draw_does_not_come_next() {
+    let files = takes(4);
+    for seed in 0..64 {
+        let mut fresh = Bags::new(seed);
+        let first = fresh.upcoming("voice", Line::Ready, &files, 1)[0];
+        let mut bags = Bags::new(seed);
+        bags.heard("voice", Line::Ready, file_id(files[first].as_str()));
+        let next = bags.upcoming("voice", Line::Ready, &files, 4);
+        assert_ne!(next[0], first, "{seed}");
+        assert_eq!(next.len(), 4);
+    }
+}
+
 /// Round S2d: the same seed, the same takes; the run's turns are
 /// shuffled apart for each announcer and line.
 #[test]

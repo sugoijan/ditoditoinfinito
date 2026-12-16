@@ -110,8 +110,9 @@ struct Turn {
     files: Vec<u64>,
     /// The rest of the round, in the order to say them.
     round: VecDeque<usize>,
-    /// The take last heard.
-    last: Option<usize>,
+    /// The file last heard ([`file_id`]; one of `files` or not: a take
+    /// heard before the line's turn was drawn, a replay's).
+    last: Option<u64>,
     /// Its shuffles' state ([`SplitMix64`]).
     rng: u64,
 }
@@ -135,7 +136,7 @@ impl Turn {
         let first: Vec<usize> = all
             .iter()
             .copied()
-            .filter(|&i| n < 2 || Some(i) != self.last)
+            .filter(|&i| n < 2 || Some(self.files[i]) != self.last)
             .collect();
         if let Some(&f) = first.get((rng.next_u64() % first.len().max(1) as u64) as usize) {
             all.retain(|&i| i != f);
@@ -152,7 +153,7 @@ impl Turn {
             self.plan();
         }
         let i = self.round.pop_front()?;
-        self.last = Some(i);
+        self.last = self.files.get(i).copied();
         Some(i)
     }
 
@@ -172,18 +173,17 @@ impl Turn {
     }
 
     /// Take `file` heard: out of its round (a new one drawn first where
-    /// the last was over), and the take last heard.
+    /// the last was over), and the file last heard.
     fn heard(&mut self, file: u64) {
-        let Some(i) = self.files.iter().position(|&f| f == file) else {
-            return;
-        };
-        if self.round.is_empty() {
-            self.plan();
+        if let Some(i) = self.files.iter().position(|&f| f == file) {
+            if self.round.is_empty() {
+                self.plan();
+            }
+            if let Some(at) = self.round.iter().position(|&j| j == i) {
+                self.round.remove(at);
+            }
         }
-        if let Some(at) = self.round.iter().position(|&j| j == i) {
-            self.round.remove(at);
-        }
-        self.last = Some(i);
+        self.last = Some(file);
     }
 }
 
@@ -206,26 +206,27 @@ impl Bags {
         seed
     }
 
-    /// Announcer `key`'s `line`'s turn, over `files`: begun anew where
-    /// they changed (the take last heard kept where it is still there).
-    fn turn(&mut self, key: &str, line: Line, files: &[RelPathBuf]) -> &mut Turn {
-        let ids: Vec<u64> = files.iter().map(|f| file_id(f.as_str())).collect();
+    /// Announcer `key`'s `line`'s turn (begun from the turns' seed, its
+    /// key's and line's, where there is none yet).
+    fn entry(&mut self, key: &str, line: Line) -> &mut Turn {
         let base = self.base;
-        let turn = self
-            .turns
+        self.turns
             .entry((key.to_string(), line))
             .or_insert_with(|| {
                 let own =
                     ddi_library::pack::fnv1a64(format!("{key}\n{}", line.folder()).as_bytes());
                 Turn::new(base ^ own, Vec::new())
-            });
+            })
+    }
+
+    /// Announcer `key`'s `line`'s turn, over `files`: begun anew where
+    /// they changed (the file last heard kept).
+    fn turn(&mut self, key: &str, line: Line, files: &[RelPathBuf]) -> &mut Turn {
+        let ids: Vec<u64> = files.iter().map(|f| file_id(f.as_str())).collect();
+        let turn = self.entry(key, line);
         if turn.files != ids {
-            let last = turn.last.and_then(|i| {
-                let id = turn.files.get(i)?;
-                ids.iter().position(|f| f == id)
-            });
             *turn = Turn {
-                last,
+                last: turn.last,
                 ..Turn::new(turn.rng, ids)
             };
         }
@@ -246,10 +247,11 @@ impl Bags {
 
     /// Announcer `key`'s `line`'s take from file `file` ([`file_id`])
     /// was heard (a line started): its turn moves on.
+    /// One heard before the line's turn was drawn (a replay's stored
+    /// take, the page or the game just opened) is the take its first
+    /// round's first is not.
     pub fn heard(&mut self, key: &str, line: Line, file: u64) {
-        if let Some(turn) = self.turns.get_mut(&(key.to_string(), line)) {
-            turn.heard(file);
-        }
+        self.entry(key, line).heard(file);
     }
 }
 
