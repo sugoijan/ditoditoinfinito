@@ -1186,8 +1186,10 @@ impl<B> Announcer<B> {
     /// debug state: `logged` (a play that may be kept: its log kept),
     /// `stored` (a replay saying its kept play's lines), `told again` (a
     /// replay's stored moments told by the director of the day), `worked
-    /// out` (a replay without a log that tells it, or before its voice
-    /// said how it was made), else `live`.
+    /// out` (a replay with a log its voice does not tell, made as a
+    /// play's, or before its voice said how it was made), else `live`
+    /// (`crate::play::PlaySession::announcer_told` says `worked out` of a
+    /// replay without a log too).
     pub fn how_told(&self) -> &'static str {
         match self.replay_mode() {
             Some(ReplayMode::Stored) => "stored",

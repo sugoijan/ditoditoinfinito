@@ -419,7 +419,7 @@ fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
 fn a_log_that_does_not_read_replays_as_a_play_from_before() {
     let p = play(1, &voiced(), false, &[], |_| {});
     let fresh = || Some(play_voice());
-    let (before, said_before, _) = replay(
+    let (before, said_before, s) = replay(
         &p,
         |r| {
             r.as_object_mut().unwrap().remove("announcer");
@@ -429,6 +429,7 @@ fn a_log_that_does_not_read_replays_as_a_play_from_before() {
         0.0,
     );
     assert_eq!(said_before, p.said);
+    assert_eq!(s.announcer_told(), "worked out");
     let mut later = log_of(&p).pack();
     later[0] = 2;
     let later = ddi_platform::history::base64_encode(&later);
@@ -443,9 +444,10 @@ fn a_log_that_does_not_read_replays_as_a_play_from_before() {
         ("an object", serde_json::json!({"version": 9})),
         ("null", serde_json::Value::Null),
     ] {
-        let (heard, said, _) = replay(&p, |r| r["announcer"] = value, fresh(), &voiced(), 0.0);
+        let (heard, said, s) = replay(&p, |r| r["announcer"] = value, fresh(), &voiced(), 0.0);
         assert_eq!(heard, before, "{name}");
         assert_eq!(said, said_before, "{name}");
+        assert_eq!(s.announcer_told(), "worked out", "{name}");
     }
     // The announcer off now: off.
     let off = Settings {

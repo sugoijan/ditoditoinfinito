@@ -939,13 +939,15 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         self.announcer.set_voice(voice);
     }
 
-    /// What the announcer did: its trace, and what it says now
-    /// ([`crate::announcer::trace`]).
     /// What the announcer's lines come of, in a word
     /// ([`Announcer::how_told`]): a play's log kept, a replay's stored
-    /// lines said again, its stored moments told again, or worked out.
+    /// lines said again, its stored moments told again, or worked out (a
+    /// replay without a log that tells it too).
     pub fn announcer_told(&self) -> &'static str {
-        self.announcer.how_told()
+        match self.announcer.how_told() {
+            "live" if self.replaying() => "worked out",
+            told => told,
+        }
     }
 
     /// The song second heard at second `t` of the audio clock (the
@@ -954,6 +956,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         self.timing.song_at(t)
     }
 
+    /// What the announcer did: its trace, and what it says now
+    /// ([`crate::announcer::trace`]).
     pub fn announcer_trace(&self) -> &crate::announcer::Trace {
         &self.announcer.trace
     }
