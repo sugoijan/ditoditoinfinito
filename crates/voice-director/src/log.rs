@@ -605,14 +605,21 @@ impl AnnouncerLog {
     /// The takes its lines said, each of each line once, in the order
     /// first said.
     pub fn takes(&self) -> Vec<(&str, &TakeId)> {
-        let mut out: Vec<(&str, &TakeId)> = Vec::new();
-        for l in &self.lines {
-            if !out.iter().any(|(line, t)| *line == l.line && **t == l.take) {
-                out.push((&l.line, &l.take));
-            }
-        }
-        out
+        first_of_each(self.lines.iter().map(|l| (l.line.as_str(), &l.take)))
     }
+}
+
+/// Each of `items` once, in the order first given: a set looked at once
+/// an item, so that a crafted log's many distinct takes cost as many
+/// looks, not their square.
+pub fn first_of_each<T: Eq + std::hash::Hash + Clone>(
+    items: impl IntoIterator<Item = T>,
+) -> Vec<T> {
+    let mut seen = std::collections::HashSet::new();
+    items
+        .into_iter()
+        .filter(|t| seen.insert(t.clone()))
+        .collect()
 }
 
 /// The base64 alphabet (RFC 4648, `ddi_platform::history`'s).

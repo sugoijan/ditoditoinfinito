@@ -246,3 +246,57 @@ fn a_log_made_to_fill_the_memory_or_leave_the_pack_is_none() {
     log.lines[0].take.path = "ja/gameplay ready/a..b (1).mp3".into();
     assert!(AnnouncerLog::unpack(&log.pack()).is_some());
 }
+
+/// Counts the comparisons made between [`Counted`]s.
+static COMPARED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A take's number, its comparisons counted.
+#[derive(Clone, Debug)]
+struct Counted(u32);
+
+impl std::hash::Hash for Counted {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.0.hash(h);
+    }
+}
+
+impl PartialEq for Counted {
+    fn eq(&self, other: &Counted) -> bool {
+        COMPARED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.0 == other.0
+    }
+}
+
+impl Eq for Counted {}
+
+/// A crafted log can hold some 130,000 distinct takes (round S3b): each
+/// kept once, in the order first said, at a cost of a look or so a take
+/// (comparisons counted, not time: a list searched would make some 8.5
+/// billion).
+#[test]
+fn many_distinct_takes_cost_a_look_each() {
+    const N: u32 = 130_000;
+    COMPARED.store(0, std::sync::atomic::Ordering::Relaxed);
+    let items = (0..N).chain(0..N).chain([7, 7]).map(Counted);
+    let kept = first_of_each(items);
+    assert_eq!(kept.len(), N as usize);
+    assert!(kept.iter().enumerate().all(|(i, c)| c.0 == i as u32));
+    let compared = COMPARED.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(compared <= 4 * N as usize, "{compared}");
+    // The log's own: every take of its lines, once each.
+    let mut log = sample();
+    let line = log.lines[0].clone();
+    log.lines = (0..N)
+        .chain(0..N)
+        .map(|n| LogLine {
+            take: TakeId {
+                path: format!("ready/{n}.ogg"),
+                hash: u128::from(n),
+            },
+            ..line.clone()
+        })
+        .collect();
+    let takes = log.takes();
+    assert_eq!(takes.len(), N as usize);
+    assert_eq!(takes[12_345].1.path, "ready/12345.ogg");
+}
