@@ -1,0 +1,580 @@
+//! The hidden evaluation (plan `announcer-revamp`, section 2.6, C5)
+//! against fixed bands alone (round S4a: built before the expectation
+//! and the best's pace of step 5, so that it compares with nothing yet).
+//! A pure function of the judgments: each one's points and the most it
+//! could have given, when it was judged and in which bar. The director is
+//! told what it says; it never reads judgments. Nothing in the game calls
+//! it yet: round S4a compares its remarks with today's comments in the
+//! session's tests, for the maintainer (O14).
+//!
+//! - **Accuracy so far**: the points over the most of the judgments so
+//!   far (DDI's accuracy divides by the whole chart's most and climbs from
+//!   zero; this does not).
+//! - **The trend**: the same over the last [`Evaluation::bars`] bars
+//!   (eight) that had judgments in them: a break's empty bars do not
+//!   count, so a break neither empties the trend nor ages it.
+//! - **The form** ([`Form`]): the trend's band ([`Bands`]), with
+//!   hysteresis: entered or left only once [`Evaluation::hold`] bars
+//!   (two) in a row ended on the same side of the form there is; the
+//!   band of the last of them then. None until that many bars have
+//!   ended: a chart of one bar has none.
+//!
+//! Every number PROPOSED (round S4a), named here, to be tuned:
+//! [`EVALUATION`]. A bar is four beats; the caller says which bar a
+//! judgment falls in (the bar of the time it was judged, so that bars
+//! come in order).
+
+use std::collections::VecDeque;
+
+use serde::{Deserialize, Serialize};
+
+/// The rule's name, for the record (PROPOSED, round S4a).
+pub const EVALUATION: &str = "evaluation-bands-v0";
+
+/// The evaluation's numbers (PROPOSED, round S4a).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Evaluation {
+    /// How many bars with judgments the trend reads (section 2.6: the
+    /// last eight).
+    pub bars: u32,
+    /// How many bars in a row must end on one side of the form for it to
+    /// move (section 2.6: two).
+    pub hold: u32,
+    pub bands: Bands,
+}
+
+impl Default for Evaluation {
+    fn default() -> Evaluation {
+        Evaluation {
+            bars: 8,
+            hold: 2,
+            bands: Bands::default(),
+        }
+    }
+}
+
+/// The fixed bands, as shares of the most points (section 2.6 gives
+/// Rough under 60% and On fire from 98% "with no expectation"; Even's and
+/// Strong's edges are PROPOSED, tied to DDI's grades: Even from B's 60%,
+/// Strong from S's 89%).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bands {
+    /// Even from here (below: Rough).
+    pub even: f64,
+    /// Strong from here.
+    pub strong: f64,
+    /// On fire from here.
+    pub on_fire: f64,
+}
+
+impl Default for Bands {
+    fn default() -> Bands {
+        Bands {
+            even: 0.60,
+            strong: 0.89,
+            on_fire: 0.98,
+        }
+    }
+}
+
+impl Bands {
+    /// The band of `share`.
+    pub fn of(&self, share: f64) -> Form {
+        if share >= self.on_fire {
+            Form::OnFire
+        } else if share >= self.strong {
+            Form::Strong
+        } else if share >= self.even {
+            Form::Even
+        } else {
+            Form::Rough
+        }
+    }
+}
+
+/// How the play is going, as the evaluation says it (section 2.6's
+/// states).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    Rough,
+    Even,
+    Strong,
+    OnFire,
+}
+
+impl Form {
+    pub const ALL: [Form; 4] = [Form::Rough, Form::Even, Form::Strong, Form::OnFire];
+
+    /// Its name in a sentence.
+    pub fn name(self) -> &'static str {
+        match self {
+            Form::Rough => "Rough",
+            Form::Even => "Even",
+            Form::Strong => "Strong",
+            Form::OnFire => "On fire",
+        }
+    }
+
+    /// The core's kind of its remark ([`crate::Rules::kinds`]).
+    pub fn kind(self) -> &'static str {
+        match self {
+            Form::Rough => "remark_rough",
+            Form::Even => "remark_even",
+            Form::Strong => "remark_strong",
+            Form::OnFire => "remark_on_fire",
+        }
+    }
+}
+
+/// One judgment.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Judged {
+    /// When it was judged, song seconds.
+    pub at: f64,
+    /// The bar (four beats) it was judged in: never before the last
+    /// judgment's (one that is is counted in the last judgment's bar).
+    pub bar: i64,
+    /// Its points (negative for a miss, a mine, a Boo).
+    pub points: i64,
+    /// The most it could have given (0 for a mine or a Boo).
+    pub most: i64,
+}
+
+/// The evaluation as a bar ended.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    /// When it was known: the first judgment past the bar, or the time
+    /// the caller closed it ([`Watch::close_before`]).
+    pub at: f64,
+    /// The bar that ended.
+    pub bar: i64,
+    /// The points over the most of every judgment so far.
+    pub accuracy: f64,
+    /// The same over the last [`Evaluation::bars`] bars with judgments.
+    pub trend: f64,
+    /// The form after it.
+    pub form: Option<Form>,
+}
+
+/// A bar's sums.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Bar {
+    bar: i64,
+    points: i64,
+    most: i64,
+}
+
+/// The evaluation as a play goes: fed each judgment, and a bar closed
+/// once its time has passed.
+#[derive(Clone, Debug)]
+pub struct Watch {
+    rule: Evaluation,
+    /// The bar judgments are coming in.
+    open: Option<Bar>,
+    /// The last bars ended with judgments in them, the newest last.
+    ended: VecDeque<Bar>,
+    /// Sums of every judgment so far.
+    points: i64,
+    most: i64,
+    /// The points of bars that ended with no most (a mine or a Boo in a
+    /// break), carried into the next bar.
+    carried: i64,
+    form: Option<Form>,
+    /// Bars ended in a row on one side of the form (none: above it, or
+    /// any where there is none), and the band of the last.
+    away: u32,
+    side: Option<bool>,
+    /// How many bars ended with judgments, of all.
+    count: u32,
+}
+
+impl Watch {
+    pub fn new(rule: &Evaluation) -> Watch {
+        Watch {
+            rule: rule.clone(),
+            open: None,
+            ended: VecDeque::with_capacity(rule.bars as usize + 1),
+            points: 0,
+            most: 0,
+            carried: 0,
+            form: None,
+            away: 0,
+            side: None,
+            count: 0,
+        }
+    }
+
+    /// A judgment, the bars before its own ended first (at its time): the
+    /// evaluation of the bar that ended, where one with judgments did.
+    pub fn judged(&mut self, j: &Judged) -> Option<Point> {
+        let ended = self.close_before(j.bar, j.at);
+        self.points += j.points;
+        self.most += j.most;
+        let open = self.open.get_or_insert(Bar {
+            bar: j.bar,
+            points: 0,
+            most: 0,
+        });
+        open.points += j.points;
+        open.most += j.most;
+        ended
+    }
+
+    /// The bar judgments are coming in ended, at `at`, if it is before
+    /// `bar` (a frame past its last beat): its evaluation, where it had
+    /// judgments.
+    pub fn close_before(&mut self, bar: i64, at: f64) -> Option<Point> {
+        let open = self.open.filter(|o| o.bar < bar)?;
+        self.open = None;
+        let mut ended = open;
+        ended.points += std::mem::take(&mut self.carried);
+        if ended.most <= 0 {
+            self.carried = ended.points;
+            return None;
+        }
+        self.ended.push_back(ended);
+        while self.ended.len() > self.rule.bars.max(1) as usize {
+            self.ended.pop_front();
+        }
+        self.count += 1;
+        let trend = self.trend().unwrap_or(0.0);
+        self.settle(self.rule.bands.of(trend));
+        Some(Point {
+            at,
+            bar: ended.bar,
+            accuracy: self.accuracy().unwrap_or(0.0),
+            trend,
+            form: self.form,
+        })
+    }
+
+    /// The form after a bar of band `band` ended.
+    fn settle(&mut self, band: Form) {
+        let side = match self.form {
+            Some(f) if f == band => {
+                self.away = 0;
+                self.side = None;
+                return;
+            }
+            Some(f) => Some(band > f),
+            None => None,
+        };
+        if self.away > 0 && self.side == side {
+            self.away += 1;
+        } else {
+            self.away = 1;
+            self.side = side;
+        }
+        if self.away >= self.rule.hold {
+            self.form = Some(band);
+            self.away = 0;
+            self.side = None;
+        }
+    }
+
+    /// The points over the most so far; none before a judgment that could
+    /// give any.
+    pub fn accuracy(&self) -> Option<f64> {
+        (self.most > 0).then(|| self.points as f64 / self.most as f64)
+    }
+
+    /// The points over the most of the last bars ended
+    /// ([`Evaluation::bars`]); none before one has.
+    pub fn trend(&self) -> Option<f64> {
+        let (points, most) = self
+            .ended
+            .iter()
+            .fold((0, 0), |(p, m), b| (p + b.points, m + b.most));
+        (most > 0).then(|| points as f64 / most as f64)
+    }
+
+    /// The form; none until [`Evaluation::hold`] bars with judgments
+    /// have ended.
+    pub fn form(&self) -> Option<Form> {
+        self.form
+    }
+
+    /// How many bars with judgments have ended.
+    pub fn bars_ended(&self) -> u32 {
+        self.count
+    }
+}
+
+/// The evaluation of a whole play: each bar with judgments as it ended
+/// (the last at the last judgment's time), `judged` in the order judged.
+pub fn evaluate(rule: &Evaluation, judged: &[Judged]) -> Vec<Point> {
+    let mut w = Watch::new(rule);
+    let mut out: Vec<Point> = judged.iter().filter_map(|j| w.judged(j)).collect();
+    if let Some(last) = judged.last() {
+        out.extend(w.close_before(i64::MAX, last.at));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `n` judgments a bar for each bar's share in `shares` (none: a bar
+    /// of the break), from bar 0, a second a bar: taps of 50, a share's
+    /// points spread over them.
+    fn bars(shares: &[Option<f64>], n: i64) -> Vec<Judged> {
+        let mut out = Vec::new();
+        for (bar, share) in shares.iter().enumerate() {
+            let Some(share) = share else { continue };
+            let total = (share * (50 * n) as f64).round() as i64;
+            for k in 0..n {
+                let points = total / n + i64::from(k < total % n);
+                out.push(Judged {
+                    at: bar as f64 + k as f64 / n as f64,
+                    bar: bar as i64,
+                    points,
+                    most: 50,
+                });
+            }
+        }
+        out
+    }
+
+    fn steady(share: f64, count: usize) -> Vec<Option<f64>> {
+        vec![Some(share); count]
+    }
+
+    fn forms(points: &[Point]) -> Vec<Option<Form>> {
+        points.iter().map(|p| p.form).collect()
+    }
+
+    /// Each band, held: its form from the second bar's end.
+    #[test]
+    fn each_band_held_is_its_form_from_the_second_bar() {
+        let rule = Evaluation::default();
+        for (share, form) in [
+            (0.995, Form::OnFire),
+            (0.98, Form::OnFire),
+            (0.93, Form::Strong),
+            (0.89, Form::Strong),
+            (0.75, Form::Even),
+            (0.60, Form::Even),
+            (0.45, Form::Rough),
+            (-0.4, Form::Rough),
+        ] {
+            let points = evaluate(&rule, &bars(&steady(share, 10), 8));
+            assert_eq!(points.len(), 10, "{share}");
+            assert_eq!(points[0].form, None, "{share}");
+            assert!(points[1..].iter().all(|p| p.form == Some(form)), "{share}");
+            for p in &points {
+                assert!((p.trend - share).abs() < 1e-9, "{share}: {p:?}");
+                assert!((p.accuracy - share).abs() < 1e-9, "{share}: {p:?}");
+            }
+        }
+    }
+
+    /// The trend reads the last eight bars; the accuracy every judgment.
+    #[test]
+    fn the_trend_reads_eight_bars_and_the_accuracy_all() {
+        let mut shares = steady(0.5, 8);
+        shares.extend(steady(1.0, 8));
+        let points = evaluate(&Evaluation::default(), &bars(&shares, 4));
+        let at = |bar: usize| points[bar];
+        assert!((at(7).trend - 0.5).abs() < 1e-9);
+        assert!((at(11).trend - 0.75).abs() < 1e-9);
+        assert!((at(15).trend - 1.0).abs() < 1e-9);
+        assert!((at(15).accuracy - 0.75).abs() < 1e-9);
+        // Rough, Even once two bars ended at or above 60%, Strong once two
+        // at or above 89%, On fire once two at 98% and up (the band of the
+        // last of the two each time).
+        let f = forms(&points);
+        assert_eq!(f[7], Some(Form::Rough));
+        let first = |form| f.iter().position(|&x| x == Some(form));
+        // Trend 0.5 + k/16: 0.5625, 0.625 (bar 9), 0.6875 (bar 10)...
+        assert_eq!(first(Form::Even), Some(10));
+        // 0.875, 0.9375 (bar 14), 1.0 (bar 15): two above Even, the last
+        // On fire's.
+        assert_eq!(first(Form::Strong), None);
+        assert_eq!(first(Form::OnFire), Some(15));
+    }
+
+    /// A trend going over and under a band's edge bar after bar never
+    /// moves the form; two bars on one side do.
+    #[test]
+    fn a_trend_at_a_band_s_edge_does_not_flap() {
+        // One bar read, so the trend is the bar's own share.
+        let rule = Evaluation {
+            bars: 1,
+            ..Evaluation::default()
+        };
+        let mut shares = steady(0.93, 3);
+        for k in 0..12 {
+            shares.push(Some(if k % 2 == 0 { 0.885 } else { 0.895 }));
+        }
+        let points = evaluate(&rule, &bars(&shares, 40));
+        assert!(
+            points[1..].iter().all(|p| p.form == Some(Form::Strong)),
+            "{:?}",
+            forms(&points)
+        );
+        // Two bars under it: Even; one back over, Even still.
+        shares.extend([Some(0.885), Some(0.88), Some(0.90), Some(0.88)]);
+        let points = evaluate(&rule, &bars(&shares, 40));
+        let f = forms(&points);
+        assert_eq!(
+            f[15..],
+            [
+                Some(Form::Strong),
+                Some(Form::Even),
+                Some(Form::Even),
+                Some(Form::Even)
+            ]
+        );
+        // A bar above and one below are not two on one side.
+        let mut shares = steady(0.93, 3);
+        shares.extend([Some(0.99), Some(0.70), Some(0.99), Some(0.70)]);
+        let f = forms(&evaluate(&rule, &bars(&shares, 40)));
+        assert!(f[1..].iter().all(|&x| x == Some(Form::Strong)), "{f:?}");
+        // Two below, of two bands: the last one's.
+        let mut shares = steady(0.93, 3);
+        shares.extend([Some(0.70), Some(0.40)]);
+        let f = forms(&evaluate(&rule, &bars(&shares, 40)));
+        assert_eq!(f[4], Some(Form::Rough));
+    }
+
+    /// With the eight bars, a trend going a little under Strong's edge
+    /// and back bar after bar: Strong still; two bars under it: Even.
+    #[test]
+    fn eight_bars_around_an_edge_move_the_form_once() {
+        let rule = Evaluation::default();
+        let mut shares = steady(0.8905, 8);
+        // Each bar 1.6 points under or over the window's: the trend 0.8885
+        // and 0.8905 by turns.
+        for k in 0..8 {
+            shares.push(Some(if k % 2 == 0 { 0.8745 } else { 0.9065 }));
+        }
+        let points = evaluate(&rule, &bars(&shares, 200));
+        let trends: Vec<f64> = points[8..].iter().map(|p| p.trend).collect();
+        for (k, t) in trends.iter().enumerate() {
+            let expect = if k % 2 == 0 { 0.8885 } else { 0.8905 };
+            assert!((t - expect).abs() < 1e-9, "{trends:?}");
+        }
+        assert!(
+            points[1..].iter().all(|p| p.form == Some(Form::Strong)),
+            "{:?}",
+            forms(&points)
+        );
+        // Bars of 0.8745 from there: the first takes the place of one
+        // (the trend 0.8905 still), the next two bring it under twice:
+        // Even at the second.
+        shares.extend([Some(0.8745); 3]);
+        let points = evaluate(&rule, &bars(&shares, 200));
+        assert!((points[17].trend - 0.8865).abs() < 1e-9);
+        assert_eq!(
+            forms(&points)[16..],
+            [Some(Form::Strong), Some(Form::Strong), Some(Form::Even)]
+        );
+    }
+
+    /// A break: its empty bars neither count for the trend nor for the
+    /// two bars, and do not empty the trend.
+    #[test]
+    fn a_break_s_empty_bars_do_not_count() {
+        let rule = Evaluation::default();
+        let mut shares = steady(0.5, 8);
+        shares.extend(vec![None; 16]);
+        shares.extend(steady(0.99, 8));
+        let points = evaluate(&rule, &bars(&shares, 6));
+        assert_eq!(points.len(), 16);
+        // The first bar after it reads seven bars before it and itself.
+        let after = points[8];
+        assert_eq!(after.bar, 24);
+        assert!((after.trend - (7.0 * 0.5 + 0.99) / 8.0).abs() < 1e-9);
+        assert_eq!(after.form, Some(Form::Rough));
+        // The bars before it and after it count as if in a row.
+        let mut joined = steady(0.5, 8);
+        joined.extend(steady(0.99, 8));
+        let plain = evaluate(&rule, &bars(&joined, 6));
+        assert_eq!(forms(&points), forms(&plain));
+        for (a, b) in points.iter().zip(&plain) {
+            assert!((a.trend - b.trend).abs() < 1e-9);
+        }
+        // A mine stepped on in the break is carried into the next bar.
+        let mut judged = bars(&shares, 6);
+        judged.insert(
+            48,
+            Judged {
+                at: 12.0,
+                bar: 12,
+                points: -50,
+                most: 0,
+            },
+        );
+        let mined = evaluate(&rule, &judged);
+        assert_eq!(mined.len(), 16);
+        let expect = (7.0 * 0.5 * 300.0 + 0.99 * 300.0 - 50.0) / 2400.0;
+        assert!((mined[8].trend - expect).abs() < 1e-3, "{:?}", mined[8]);
+    }
+
+    /// A short chart: no form before two bars have ended, none at all on
+    /// a chart of one bar.
+    #[test]
+    fn a_short_chart_has_a_form_only_after_two_bars() {
+        let rule = Evaluation::default();
+        let one = evaluate(&rule, &bars(&steady(0.99, 1), 30));
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].form, None);
+        let three = evaluate(&rule, &bars(&steady(0.95, 3), 4));
+        assert_eq!(
+            forms(&three),
+            [None, Some(Form::Strong), Some(Form::Strong)]
+        );
+        let mut w = Watch::new(&rule);
+        assert_eq!((w.accuracy(), w.trend(), w.form()), (None, None, None));
+        // A Boo alone gives no accuracy.
+        w.judged(&Judged {
+            at: 0.0,
+            bar: 0,
+            points: -5,
+            most: 0,
+        });
+        assert_eq!(w.accuracy(), None);
+    }
+
+    /// Bars closed by the frames as the play goes (a frame past each bar's
+    /// end) give what the whole play's evaluation gives, bar for bar.
+    #[test]
+    fn closed_by_frames_it_is_the_whole_play_s() {
+        let rule = Evaluation::default();
+        let mut shares = steady(0.97, 5);
+        shares.extend(vec![None; 3]);
+        shares.extend(steady(0.55, 6));
+        shares.extend(steady(0.99, 9));
+        let judged = bars(&shares, 7);
+        let whole = evaluate(&rule, &judged);
+        let mut w = Watch::new(&rule);
+        let mut live = Vec::new();
+        let mut next = judged.iter().peekable();
+        let mut t = 0.0;
+        while t < shares.len() as f64 + 1.0 {
+            while let Some(j) = next.next_if(|j| j.at <= t) {
+                live.extend(w.judged(j));
+            }
+            live.extend(w.close_before(t.floor() as i64, t));
+            t += 1.0 / 60.0;
+        }
+        assert_eq!(live.len(), whole.len());
+        for (a, b) in live.iter().zip(&whole) {
+            assert_eq!((a.bar, a.form), (b.bar, b.form));
+            assert!((a.trend - b.trend).abs() < 1e-12 && (a.accuracy - b.accuracy).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn every_form_is_a_remark_of_the_rules() {
+        let rules = crate::Rules::default();
+        for f in Form::ALL {
+            let kind = rules
+                .kind(f.kind())
+                .unwrap_or_else(|| panic!("{}", f.kind()));
+            assert!(kind.has(crate::Tag::Evaluation) && kind.has(crate::Tag::Spaced));
+        }
+    }
+}

@@ -23,9 +23,12 @@
 //! too, as a pure function, and as a play goes for whoever raises the
 //! moment ([`Watch`], round S3a); so is when a
 //! play's remarks may begin ([`opens`], round S2d). So is the announcer
-//! log's form ([`log`]), what a kept play's director saw and said.
+//! log's form ([`log`]), what a kept play's director saw and said. So is
+//! the hidden evaluation against fixed bands ([`evaluate`], [`Form`],
+//! round S4a), which nothing in the game calls yet.
 
 mod comeback;
+mod evaluation;
 pub mod log;
 mod plays;
 mod rules;
@@ -34,6 +37,10 @@ mod spacing;
 mod words;
 
 pub use comeback::{Comebacks, Gauge, Watch, comebacks};
+pub use evaluation::{
+    Bands, EVALUATION, Evaluation, Form, Judged, Point as EvaluationPoint,
+    Watch as EvaluationWatch, evaluate,
+};
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
     AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndFullCombo,
