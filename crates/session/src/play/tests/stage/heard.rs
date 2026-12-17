@@ -89,8 +89,9 @@ fn stage_lines() -> Vec<Line> {
 
 /// The lines `speaks` says (a stage's, `stage`), then `counts`, then those of step 2 (round
 /// S2b: the lamps, DDI's letters, near the next one, a stage's places
-/// and standings) and step 3 (round S3a: the comeback), each sound as
-/// long as before they came (a line is told apart by its length).
+/// and standings) and step 3 (rounds S3a and S3b: the comeback, the
+/// retort), each sound as long as before they came (a line is told
+/// apart by its length).
 fn lines_of(speaks: fn(Line) -> bool, stage: bool, counts: &[Line]) -> Vec<Line> {
     use ddi_library::announcer::Battle as B;
     let step_2 = |l: &Line| {
@@ -129,8 +130,8 @@ fn lines_of(speaks: fn(Line) -> bool, stage: bool, counts: &[Line]) -> Vec<Line>
             !step_2(l)
         }
     };
-    // Step 3's (round S3a), last.
-    let step_3 = |l: &Line| *l == Line::Comeback;
+    // Step 3's (rounds S3a and S3b), last.
+    let step_3 = |l: &Line| matches!(l, Line::Comeback | Line::Retort);
     let all: Vec<Line> = Line::all()
         .into_iter()
         .filter(|l| speaks(*l) && !step_3(l))

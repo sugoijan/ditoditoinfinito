@@ -775,6 +775,116 @@ fn combos_wait_for_the_voice_and_a_break_cuts_them() {
     }
 }
 
+/// The retort (plan `announcer-revamp`, section 2.9, round S3b): a
+/// mistake while praise is said cuts it, and the mistake is told once
+/// (combo stopped told by the retort); a pack without the line says
+/// combo stopped where it is due, else nothing; none in the play's first
+/// 10 s, nor within 60 s of the last one; a mistake breaking no combo
+/// said for (its marker) draws it too.
+#[test]
+fn a_mistake_under_praise_draws_the_retort_which_cuts_it() {
+    let with = [
+        (Line::Combo(20), 1.5),
+        (Line::Combo(100), 1.5),
+        (Line::Combo(200), 1.5),
+        (Line::ComboStopped, 1.0),
+        (Line::Retort, 1.0),
+    ];
+    let without = &with[..4];
+    // The combo reaching `n` at song second `at`, then a mistake `after`
+    // seconds later (the combo 0 from there), in a play from 0; each
+    // sound with a tail of 0.6 s after its voice, as our packs' have.
+    let play = |lines: &[(Line, f64)], plays: &[(f64, u32, f64)]| {
+        let mut audio = Fake::default();
+        let mut v = Voice::default();
+        for &(line, voiced) in lines {
+            v.expect([line]);
+            v.add_tailed(line, voiced + 0.6, 0.6);
+        }
+        let mut a =
+            Announcer::new(true, 0.5, None, TIMING, Some(0.0)).with_ahead(ahead_of(0.0, 0.25, 800));
+        a.set_voice(Rc::new(RefCell::new(v)));
+        let mut from = 0.0;
+        let mut before = 0;
+        for &(at, n, after) in plays {
+            run(&mut a, &mut audio, from, at, |m| m.combo = before);
+            run(&mut a, &mut audio, at, at + after, |m| m.combo = n);
+            let miss = at + after;
+            run(&mut a, &mut audio, miss, miss + 1.0 / 60.0, |m| {
+                m.combo = 0;
+                m.mistake = true;
+            });
+            from = miss + 1.0 / 60.0;
+            before = 0;
+        }
+        run(&mut a, &mut audio, from, from + 3.0, |m| m.combo = 0);
+        (a, audio)
+    };
+    let (a, audio) = play(&with, &[(20.0, 100, 0.5)]);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay retort"]);
+    let fate =
+        |a: &Announcer<f64>, kind: &str| a.trace.entries().find(|e| e.kind == kind).map(|e| e.fate);
+    assert_eq!(
+        fate(&a, "gameplay 100 combo"),
+        Some(trace::Fate::SaidThenCut)
+    );
+    assert_eq!(fate(&a, "gameplay combo stopped"), Some(trace::Fate::Told));
+    assert_eq!(audio.stopped, [(1, CUT_FADE)]);
+    // The retort starts as the cut does.
+    let said = a.trace.spoken();
+    assert!(
+        (said[1].1 - TIMING.at(20.5 + LEAD)).abs() < 0.02,
+        "{said:?}"
+    );
+    // Within 0.4 s after the praise's voice: still drawn; later, combo
+    // stopped alone.
+    let (a, _) = play(&with, &[(20.0, 100, 1.8)]);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay retort"]);
+    let (a, _) = play(&with, &[(20.0, 100, 2.2)]);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+    // A pack without it: combo stopped cuts the praise, as before.
+    let (a, _) = play(without, &[(20.0, 100, 0.5)]);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+    assert_eq!(
+        fate(&a, "gameplay 100 combo"),
+        Some(trace::Fate::SaidThenCut)
+    );
+    // In the play's first 10 s: combo stopped.
+    let (a, _) = play(&with, &[(5.0, 100, 0.5)]);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+    // Twice a play at most, 60 s apart.
+    let (a, _) = play(
+        &with,
+        &[
+            (20.0, 100, 0.5),
+            (40.0, 100, 0.5),
+            (90.0, 100, 0.5),
+            (160.0, 200, 0.5),
+        ],
+    );
+    assert_eq!(
+        spoken(&a),
+        [
+            "gameplay 100 combo",
+            "gameplay retort",
+            "gameplay 100 combo",
+            "gameplay combo stopped",
+            "gameplay 100 combo",
+            "gameplay retort",
+            "gameplay 200 combo",
+            "gameplay combo stopped",
+        ]
+    );
+    // A combo of 20 broken: no combo stopped, the mistake's marker draws
+    // it; without the line, nothing is said for it.
+    let (a, _) = play(&with, &[(20.0, 20, 0.5)]);
+    assert_eq!(spoken(&a), ["gameplay 20 combo", "gameplay retort"]);
+    let (a, _) = play(without, &[(20.0, 20, 0.5)]);
+    assert_eq!(spoken(&a), ["gameplay 20 combo"]);
+    let marker = a.trace.entries().find(|e| e.kind == "mistake");
+    assert_eq!(marker.map(|e| e.fate), Some(trace::Fate::Noted));
+}
+
 #[test]
 fn a_pack_counting_its_own_way_speaks_its_counts() {
     // Powers of two, and More combo.

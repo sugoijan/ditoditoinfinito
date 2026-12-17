@@ -96,6 +96,9 @@ pub enum Caption {
     /// The life nearly runs out, then comes back over half and holds
     /// there (the comeback, O12).
     Comeback,
+    /// The combo reaches a count, and a step is missed while it is said
+    /// (the retort, C6).
+    Retort,
     /// The song ends on a full combo, every note at `judgment` (`best`:
     /// the best one; else that one or better).
     EndsFullCombo { judgment: String, best: bool },
@@ -151,6 +154,7 @@ impl Caption {
             Caption::LifeLost => m::caption_life_lost(),
             Caption::LastLife => m::caption_last_life(),
             Caption::Comeback => m::caption_comeback(),
+            Caption::Retort => m::caption_retort(),
             Caption::EndsFullCombo {
                 judgment,
                 best: true,

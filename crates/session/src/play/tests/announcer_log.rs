@@ -129,6 +129,8 @@ fn play(
     )
     .unwrap();
     s.set_voice(play_voice());
+    // Kept whatever the play (a staged one's too: its misses placed).
+    s.announcer.keep_log();
     let event = run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
     let (results, facts) = match s.take_fail_report().unwrap_or(event) {
         SessionEvent::Finished { results, facts, .. }
@@ -409,6 +411,109 @@ fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
         "{:?}",
         unknown[0].steps
     );
+}
+
+/// The song second the combo first reaches 100 in beatucada's chart
+/// `chart` played with `settings`, every step pressed, and the first step
+/// after it.
+fn hundred_and_next(chart: usize, settings: &Settings) -> (f64, f64) {
+    use ddi_engine::autoplay;
+    let song = bundled("beatucada");
+    let config = SessionConfig::from_settings(settings, false, None);
+    let (rules, options) = config.player_spec(&song, chart, settings).unwrap();
+    let mut p = ddi_engine::player::Player::new(&song, chart, rules.fresh(), options);
+    let mut edges = autoplay::edges(autoplay::script(p.judge().notes(), 0.0));
+    autoplay::sort_edges(&mut edges);
+    p.start(0.0, 0.0);
+    let hundred = edges
+        .iter()
+        .find_map(|&(at, lane, pressed)| {
+            p.update_at(at);
+            p.input_at(lane, pressed, at);
+            (p.combo() >= 100).then_some(at)
+        })
+        .expect("a combo of 100");
+    let next = p
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable && n.note.kind.is_tap_like() && n.seconds > hundred + 0.05)
+        .map(|n| n.seconds)
+        .reduce(f64::min)
+        .expect("a step after it");
+    (hundred, next)
+}
+
+/// The retort (round S3b): a step missed as the combo's 100 is said
+/// draws it; the play's log keeps it (the director's own moment, with
+/// its line), its replay with the same announcer and takes says it as
+/// stored, and one told again by the director of the day raises it
+/// again from the stored mistake, once.
+#[test]
+fn a_retort_is_kept_in_the_log_and_said_again_by_the_replay() {
+    let (hundred, missed) = hundred_and_next(3, &voiced());
+    assert!(
+        hundred > 10.0 && missed - hundred < 0.8,
+        "{hundred} {missed}"
+    );
+    let p = play(3, &voiced(), true, &[], |c| {
+        c.staging = Some(Staging {
+            touches: vec![Touch::miss(missed - 0.01, missed + 0.01)],
+            ..Staging::default()
+        })
+    });
+    let retort = "gameplay retort".to_string();
+    assert_eq!(
+        p.said.iter().filter(|f| **f == retort).count(),
+        1,
+        "{:?}",
+        p.said
+    );
+    assert!(!p.said.contains(&"gameplay combo stopped".to_string()));
+    let log = log_of(&p);
+    assert_eq!(log.lines.len(), p.said.len());
+    assert_eq!(log.moments.iter().filter(|m| m.kind == "retort").count(), 1);
+    // The mistake's moment and the retort about it share their subject.
+    let subject = log
+        .moments
+        .iter()
+        .find(|m| m.kind == "retort")
+        .unwrap()
+        .subject;
+    assert!(subject.is_some());
+    assert!(
+        log.moments
+            .iter()
+            .any(|m| m.kind == "combo_broken" && m.subject == subject)
+    );
+    let n = log.lines.len();
+    let (heard, said, _) = replay(
+        &p,
+        |_| {},
+        Some(voice(Made::Stored, None, 0.0)),
+        &voiced(),
+        0.04,
+    );
+    assert_eq!(said, p.said);
+    for (i, (a, b)) in p.heard[..n].iter().zip(&heard[..n]).enumerate() {
+        assert_eq!(a.0, b.0, "line {i}'s sound");
+        assert!((a.1 - b.1).abs() < 2e-6, "line {i} at {} and {}", a.1, b.1);
+        assert_eq!(a.2.is_some(), b.2.is_some(), "line {i}'s cut");
+    }
+    let (_, said, s) = replay(
+        &p,
+        |_| {},
+        Some(voice(Made::Seeded, None, 0.0)),
+        &voiced(),
+        0.0,
+    );
+    assert_eq!(said, p.said);
+    let told: Vec<_> = s
+        .announcer_trace()
+        .entries()
+        .filter(|e| e.kind == retort)
+        .collect();
+    assert_eq!(told.len(), 1);
 }
 
 /// A log that does not read (damaged, of a later version, not text), or

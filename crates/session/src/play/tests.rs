@@ -2356,6 +2356,7 @@ fn each_play_lines_scene_says_it() {
         Line::LifeLost,
         Line::LastLife,
         Line::Comeback,
+        Line::Retort,
         Line::FullCombo,
         Line::Cleared,
         Line::Failed,
@@ -2448,9 +2449,14 @@ fn each_play_lines_scene_says_it() {
                 }
                 (Some(SessionEvent::SceneOver), None, false) => {
                     // Over soon after the start: a scene, not the song
-                    // (the comeback's as soon as the climb back allows).
+                    // (the comeback's as soon as the climb back allows, the
+                    // retort's past the play's first seconds without one).
                     let length = elapsed(&s) - scene.staging.from;
-                    let most = if line == Line::Comeback { 60.0 } else { 10.0 };
+                    let most = match line {
+                        Line::Comeback => 60.0,
+                        Line::Retort => 20.0,
+                        _ => 10.0,
+                    };
                     assert!(length < most, "{ruleset}: {line:?} {length}");
                 }
                 _ => panic!(

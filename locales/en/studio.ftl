@@ -393,6 +393,10 @@ studio-line-life-lost = Life lost
 # Back from nearly failing: the life came close to running out, then
 # climbed back and held.
 studio-line-comeback = Comeback
+
+# A mistake made just as the announcer praises the player: the announcer
+# cuts its praise short and answers the mistake.
+studio-line-retort = Retort
 studio-line-cleared = Cleared
 studio-line-failed = Failed
 studio-line-quit = Quit
@@ -519,6 +523,7 @@ studio-when-full-combo-w3 = As the last note is hit, every note at the third jud
 studio-when-last-life = When one life is left on a gauge of lives.
 studio-when-life-lost = When a life is lost on a gauge of lives.
 studio-when-comeback = When the life, after nearly running out, has climbed back above half and stayed there for a while, with notes coming. At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle.
+studio-when-retort = When a mistake, such as a missed step, comes while a line of praise is being said or just after it: the praise is cut short, and this is said in place of the broken combo's line. At most twice a play, a while apart, never just as a play begins.
 studio-when-cleared = As the last note is judged.
 
 # The play's end under DDI's rules, by the words the results show beside
@@ -1112,6 +1117,10 @@ studio-caption-last-life = One life is left on a battery gauge.
 # The comeback's scene: the life close to running out for a while, then
 # back above half and held there.
 studio-caption-comeback = The life nearly runs out, then climbs back above half and stays there.
+
+# The retort's scene: the combo reaches a count, and a step is missed
+# while the announcer is saying it.
+studio-caption-retort = The combo reaches a count, and a step is missed while it is being said.
 
 # The song's last note keeps a full combo with every note at the best judgment.
 # Variables:

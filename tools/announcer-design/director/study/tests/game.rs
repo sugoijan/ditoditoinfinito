@@ -45,6 +45,9 @@ const SCENARIOS: &[&str] = &[
     "stage-confirmed-late",
     "stage-no-lines",
     "stage-last-one-standing",
+    // Step 3's retort (round S3b): it cuts the milestone and tells the
+    // break.
+    "draft-retort",
 ];
 
 /// Plays nothing: a buffer is its length in seconds.

@@ -1865,7 +1865,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         // The announcer's lines due now (the moment read only for one
         // that speaks: it is off by default).
         if self.announcer.speaking() {
-            let moment = self.moment(now, frame_dt, HostTime(judge_now));
+            let mut moment = self.moment(now, frame_dt, HostTime(judge_now));
+            // A mistake among this frame's judgments may draw the retort
+            // (round S3b).
+            let rules = self.player.ruleset();
+            moment.mistake = events
+                .iter()
+                .any(|ev| crate::announcer::moments::mistake(rules, ev));
             self.announcer.tick(&mut *self.audio, &moment);
         }
         if self.battle.is_some() {

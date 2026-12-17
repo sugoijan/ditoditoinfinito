@@ -271,6 +271,7 @@ silence.
 | `gameplay life lost` | A life lost on a gauge of lives | nothing | ours |
 | `gameplay last life` | One life left | nothing | ours |
 | `gameplay comeback` | Back from nearly failing (since 2026-12-16): the life was below the gauge's danger line for 4 s within 15 s, then climbed above half and stayed there for 8 s, counting only while notes are coming (a gap of more than 2 s between two notes stops the counts). At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle | nothing | ours |
+| `gameplay retort` | A mistake while praise (a combo count, `comment hot`, `comeback`) is being said, or within 0.4 s after its voice ends (since 2026-12-17): a step missed or anything else that breaks the combo, and under DDI also a life lost of 10 or more. It cuts the praise and is said in place of `combo stopped` (one mistake, one line). At most twice a play, 60 s apart, never in a play's first 10 s; in a battle only against your own combo lines | nothing (`combo stopped` where it is due) | ours |
 | `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on); under rules other than DDI | `gameplay full combo` | ours |
 | `gameplay full combo` | As the last note is judged, a full combo kept; under rules other than DDI | nothing | ours |
 | `gameplay lamp break flag` | Under DDI, as the play ends: one break from a full combo | `gameplay cleared` | ours |
@@ -326,7 +327,7 @@ One line speaks at a time. Each moment has a class:
   `failed`), the results' lines, a battle's stage and match outcomes,
   `last one standing`, a stage's places and standings, and `song
   finished`.
-- **Event**: `life lost`, `comeback`; in a battle the steps, `survivors`, `attack
+- **Event**: `life lost`, `comeback`, `retort`; in a battle the steps, `survivors`, `attack
   launched` and the openings of a match or a stage; song select's
   comments.
 - **Remark**: the combo counts and the comments; song select's intro.
@@ -348,7 +349,8 @@ lines and events within 1 s of their moment, `combo stopped` within
 outcomes wait as long as it takes. Otherwise it is not said. An attack
 against you is said before its first shock comes into view or not at
 all. A line that is cut fades out over 60 ms, the new line starting as the
-fade begins.
+fade begins. `retort` meets the praise it answers otherwise (since
+2026-12-17): it cuts it, whatever their classes.
 
 ### On the results
 
@@ -422,7 +424,8 @@ grades, records and cheer): the battle's lines speak instead, and a pack
 without them is quiet but for its fallbacks (our own announcers have
 them all). The combo lines stay (`gameplay <N> combo`,
 `gameplay combo overflow`, `gameplay combo stopped`; since 2026-11-15),
-and so do the lines of your own play's end (since 2026-11-15 too), as
+and so do `gameplay retort` against them (since 2026-12-17) and the
+lines of your own play's end (since 2026-11-15 too), as
 a play of your own says them under DDI (since 2026-12-16): the lamp's
 line, or `gameplay cleared`, or `gameplay failed`. They meet the
 battle's lines as above (since 2026-12-16): an attack against you cuts

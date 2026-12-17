@@ -421,6 +421,9 @@ pub enum Line {
     /// `gameplay comeback` (ours): back from a near fail, by the life
     /// gauge (plan `announcer-revamp`, section 2.9, O12).
     Comeback,
+    /// `gameplay retort` (ours): a mistake as praise is said, which it
+    /// cuts (plan `announcer-revamp`, section 2.9, C6).
+    Retort,
     /// `gameplay cleared`: the last note judged.
     Cleared,
     /// `gameplay failed`.
@@ -508,6 +511,7 @@ impl Line {
             Line::LastLife,
             Line::LifeLost,
             Line::Comeback,
+            Line::Retort,
             Line::Cleared,
             Line::Failed,
             Line::Quit,
@@ -543,6 +547,7 @@ impl Line {
             Line::LastLife => "gameplay last life",
             Line::LifeLost => "gameplay life lost",
             Line::Comeback => "gameplay comeback",
+            Line::Retort => "gameplay retort",
             Line::Cleared => "gameplay cleared",
             Line::Failed => "gameplay failed",
             Line::Quit => "evaluation quit",
@@ -603,6 +608,7 @@ impl Line {
             | Line::LastLife
             | Line::LifeLost
             | Line::Comeback
+            | Line::Retort
             | Line::Quit
             | Line::FirstClear
             | Line::Lamp(_)
@@ -629,7 +635,9 @@ impl Line {
     /// director's draft has them (`ddi_voice_director::draft_fallbacks`,
     /// flat lists): a lamp's on the full combo lines of its kind, then
     /// cleared; a grade of DDI's letters on the folder today's game says
-    /// for it. The comeback (step 3, O12) on nothing: silence (O2).
+    /// for it. The comeback (step 3, O12) and the retort (step 3, C6) on
+    /// nothing: silence (O2; where the retort is not said, combo stopped
+    /// is, where it is due).
     pub fn chain(self) -> Vec<Line> {
         let mut chain = vec![self];
         match self {

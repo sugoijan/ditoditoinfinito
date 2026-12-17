@@ -113,6 +113,7 @@ pub fn pick(line: Line) -> Option<Pick> {
         | Line::Combo(_)
         | Line::ComboOverflow
         | Line::ComboStopped
+        | Line::Retort
         | Line::FullComboW(_)
         | Line::Cleared => {}
         Line::CommentOni | Line::LifeLost | Line::LastLife => p.battery = Some(4),
@@ -291,6 +292,7 @@ pub fn mark(line: Line) -> Option<Mark> {
         Line::Combo(_)
         | Line::ComboOverflow
         | Line::ComboStopped
+        | Line::Retort
         | Line::FullComboW(_)
         | Line::FullCombo
         | Line::Lamp(_) => Mark::Combo,
@@ -514,6 +516,44 @@ pub fn stage(
                         ..Staging::default()
                     },
                     Caption::ComboBroken,
+                )
+            }
+            // The retort (C6, round S3b): the combo reaching 100 once the
+            // play's first seconds without one are over, the step after
+            // it missed while the milestone is said.
+            Line::Retort => {
+                let n = 100;
+                let wait = crate::announcer::rules().retort.not_before + 1.0;
+                let from = before(steps.after(first + 4.0)?, 0.4);
+                let rises = (steps.rises(from, from + wait) + 1).min(n);
+                let at = steps
+                    .combos
+                    .iter()
+                    .copied()
+                    .filter(|&s| s >= from)
+                    .nth(rises as usize - 1)?;
+                let missed = steps.lone_after(at + 0.05)?;
+                // Missed inside the milestone's voice.
+                if missed - at > len(Line::Combo(n)) {
+                    return None;
+                }
+                let mut touches = vec![Touch::miss(missed - 0.01, missed + 0.01)];
+                // The steps before would make more: the last of them
+                // missed.
+                if steps.rises(0.0, from) > n - rises
+                    && let Some(last) = steps.combos.iter().copied().rfind(|&s| s < from)
+                {
+                    touches.push(Touch::miss(last - 0.01, last + 0.01));
+                }
+                scene(
+                    Staging {
+                        from,
+                        touches,
+                        combo: n - rises,
+                        until: Some(missed + len(line) + TAIL),
+                        ..Staging::default()
+                    },
+                    Caption::Retort,
                 )
             }
             // A battery's life lost by a step missed a while after the

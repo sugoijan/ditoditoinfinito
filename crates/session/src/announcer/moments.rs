@@ -7,8 +7,10 @@
 //! Nothing here decides what is said: the director does
 //! ([`super::Announcer`]).
 
+use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
 use ddi_engine::rules::FullCombo;
 use ddi_engine::rules::ddi::Lamp as DdiLamp;
+use ddi_engine::rules::{Judgement, Ruleset};
 use ddi_library::announcer::{Battle, Comment, Lamp, Line};
 use ddi_voice_director::{Moment as Raised, Place};
 
@@ -34,6 +36,7 @@ pub fn kind(line: Line) -> &'static str {
         Line::LastLife => "last_life",
         Line::LifeLost => "life_lost",
         Line::Comeback => "comeback",
+        Line::Retort => "retort",
         Line::Cleared => "cleared",
         Line::Failed => "failed",
         Line::Quit => "quit",
@@ -162,6 +165,63 @@ pub fn marker(
         place: None,
     }
 }
+
+/// A mistake's moment at `at` (plan `announcer-revamp`, section 2.9):
+/// `combo stopped` where the frame broke a combo it is said for (its
+/// line `line`), else the mistake's marker, which the director notes;
+/// `subject` the mistake, so that one mistake is told once (the retort,
+/// where it is due, telling it).
+pub fn mistake_of(line: Option<Line>, at: f64, subject: u32) -> Raised {
+    Raised {
+        subject: Some(subject),
+        ..match line {
+            Some(l) => of(l, at),
+            None => Raised {
+                at,
+                kind: "mistake".into(),
+                line: None,
+                subject: None,
+                until: None,
+                source: None,
+                place: None,
+            },
+        }
+    }
+}
+
+/// Whether judgment `ev` under `rules` is a mistake (plan
+/// `announcer-revamp`, section 2.9): what breaks the combo (a step
+/// missed, a hold let go where that breaks it, a mine where mines break
+/// it, a shock stepped on, a checkpoint missed), and under DDI also a
+/// life lost of 10 or more (a W5, a mine or a hold let go on Hard).
+pub fn mistake(rules: &Ruleset, ev: &JudgeEvent) -> bool {
+    use ddi_engine::rules::ddi;
+    let combo = &rules.combo;
+    let breaks = match ev.kind {
+        JudgeEventKind::Tap(j, _) => combo.neutral != Some(j) && j > combo.continue_min,
+        JudgeEventKind::LetGo => combo.let_go_breaks,
+        JudgeEventKind::HitMine => combo.mine_breaks,
+        JudgeEventKind::HitShock => true,
+        JudgeEventKind::Checkpoint { missed, .. } => missed > 0,
+        JudgeEventKind::Held | JudgeEventKind::AvoidShock | JudgeEventKind::Boo => false,
+    };
+    let Some(o) = rules.ddi.filter(|_| rules.is_ddi()) else {
+        return breaks;
+    };
+    let loss = match ev.kind {
+        JudgeEventKind::Tap(Judgement::W5, _) => ddi::LIFE_W5,
+        JudgeEventKind::Tap(Judgement::Miss, _) => ddi::LIFE_MISS,
+        JudgeEventKind::Boo => ddi::LIFE_BOO,
+        JudgeEventKind::HitMine | JudgeEventKind::HitShock => ddi::LIFE_MINE,
+        JudgeEventKind::LetGo => ddi::LIFE_DROPPED,
+        _ => 0.0,
+    };
+    breaks || loss * o.difficulty.loss_factor() >= MISTAKE_LIFE - 1e-9
+}
+
+/// Under DDI, a life lost of this much or more (of 100) is a mistake
+/// (plan `announcer-revamp`, section 2.9).
+pub const MISTAKE_LIFE: f64 = 10.0;
 
 /// A press that landed the results' grade at once (D3), or Settings
 /// opened over them (D4), at `at`, where the voice goes on to `place`.
@@ -417,6 +477,82 @@ mod tests {
         };
         let f = p.frame(0, None, true, false, false, FullCombo::None, true, none);
         assert_eq!(f.combo, None);
+    }
+
+    /// A mistake (plan section 2.9, round S3b): what breaks the combo
+    /// under the rules played, and under DDI a life lost of 10 or more.
+    #[test]
+    fn a_mistake_is_what_breaks_the_combo_or_under_ddi_costs_ten() {
+        use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty};
+        use ddi_engine::rules::presets;
+        let ev = |kind| JudgeEvent {
+            note_index: None,
+            lane: 0,
+            tick: ddi_chart::Tick::ZERO,
+            kind,
+            song_time: 0.0,
+        };
+        let tap = |j| JudgeEventKind::Tap(j, 0.0);
+        let itg = presets::itg();
+        for (kind, is) in [
+            (tap(Judgement::W1), false),
+            (tap(Judgement::W3), false),
+            (tap(Judgement::W4), true),
+            (tap(Judgement::Miss), true),
+            (JudgeEventKind::Held, false),
+            (JudgeEventKind::LetGo, itg.combo.let_go_breaks),
+            (JudgeEventKind::HitMine, itg.combo.mine_breaks),
+            (JudgeEventKind::HitShock, true),
+            (JudgeEventKind::Boo, false),
+            (
+                JudgeEventKind::Checkpoint {
+                    held: 1,
+                    missed: 1,
+                    lanes: 3,
+                },
+                true,
+            ),
+        ] {
+            assert_eq!(mistake(&itg, &ev(kind)), is, "itg {kind:?}");
+        }
+        // DDI breaks its combo below W3 and on a mine; a hold let go
+        // costs 5, 10 on Hard.
+        for (difficulty, let_go) in [
+            (Difficulty::Easy, false),
+            (Difficulty::Normal, false),
+            (Difficulty::Hard, true),
+        ] {
+            let rules = ddi::ruleset(&DdiOptions {
+                difficulty,
+                ..DdiOptions::default()
+            });
+            assert!(!rules.combo.let_go_breaks);
+            assert_eq!(
+                mistake(&rules, &ev(JudgeEventKind::LetGo)),
+                let_go,
+                "{difficulty:?}"
+            );
+            assert!(mistake(&rules, &ev(tap(Judgement::W4))));
+            assert!(mistake(&rules, &ev(tap(Judgement::Miss))));
+            assert!(mistake(&rules, &ev(JudgeEventKind::HitMine)));
+            assert!(!mistake(&rules, &ev(JudgeEventKind::Boo)));
+            assert!(!mistake(&rules, &ev(tap(Judgement::W2))));
+        }
+    }
+
+    #[test]
+    fn a_mistake_s_moment_is_combo_stopped_or_its_marker() {
+        let m = mistake_of(Some(Line::ComboStopped), 3.0, 7);
+        assert_eq!((m.kind.as_str(), m.subject), ("combo_broken", Some(7)));
+        assert_eq!(m.line.as_deref(), Some("gameplay combo stopped"));
+        let m = mistake_of(None, 3.0, 8);
+        assert_eq!(
+            (m.kind.as_str(), m.subject, m.line),
+            ("mistake", Some(8), None)
+        );
+        let rules = super::super::rules();
+        assert!(rules.kind("mistake").is_some() && rules.kind("retort").is_some());
+        assert_eq!(kind(Line::Retort), "retort");
     }
 
     #[test]

@@ -248,6 +248,13 @@
     "You pulled it back together!",
 ]
 
+# The retort (the announcer revamp's step 3): placeholders, to be
+# rewritten with the line.
+"gameplay retort" = [
+    "Right after I said it!",
+    "That'll teach me to cheer early!",
+]
+
 [ja]
 "gameplay {n} combo" = [
     "{n}コンボ突破！",
@@ -475,4 +482,8 @@
 "gameplay comeback" = [
     "あぶなかったけど、立て直した！",
     "しっかり立て直した！",
+]
+"gameplay retort" = [
+    "言ったそばから！",
+    "ほめたとたんにこれだ！",
 ]

@@ -55,8 +55,8 @@ pub fn speaks(line: Line) -> bool {
 
 /// How many of a line's sounds a play decodes (decision 8: at most
 /// four): the comments, the combo past 1000 and a battle's attacks speak
-/// again and again, a broken combo, the comeback and a stage's steps now
-/// and then, the rest once a play.
+/// again and again, a broken combo, the comeback, the retort and a
+/// stage's steps now and then, the rest once a play.
 pub fn variants(line: Line) -> usize {
     match line {
         Line::CommentHot
@@ -65,8 +65,12 @@ pub fn variants(line: Line) -> usize {
         | Line::CommentOni
         | Line::ComboOverflow
         | Line::Battle(Battle::AttackIncoming | Battle::AttackLaunched) => 4,
-        // The comeback at most twice a play (O12): a take for each.
-        Line::ComboStopped | Line::Comeback | Line::Battle(Battle::StepUp | Battle::StepDown) => 2,
+        // The comeback (O12) and the retort (C6) at most twice a play: a
+        // take for each.
+        Line::ComboStopped
+        | Line::Comeback
+        | Line::Retort
+        | Line::Battle(Battle::StepUp | Battle::StepDown) => 2,
         _ => 1,
     }
 }
@@ -1181,6 +1185,9 @@ pub struct Moment {
     /// Under DDI, the play's lamp, once the end is known (`Lamp::of`, as
     /// the results have it): the end says its line.
     pub lamp: Option<DdiLamp>,
+    /// A mistake was judged since the last frame ([`moments::mistake`]):
+    /// it may draw the retort (round S3b).
+    pub mistake: bool,
 }
 
 /// The comeback's watch for `player`'s play from song second `from`
@@ -1407,6 +1414,9 @@ pub struct Announcer<B> {
     /// that can have one (not a stage, nor calibration), fed the life
     /// each frame ([`Announcer::with_comeback`]).
     comeback: Option<ddi_voice_director::Watch>,
+    /// The play's mistakes so far, each one's number its moments' subject
+    /// (round S3b: one mistake, one line).
+    mistakes: u32,
     /// The comment last due that had no sound (on a battery gauge, and
     /// the life's line), and what the voice held then: not raised again
     /// each frame until one of them changes.
@@ -1437,6 +1447,15 @@ pub struct Announcer<B> {
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
     pub trace: Trace,
+}
+
+/// A director of `place` for a play on the music's `timing`: its play
+/// starts where the music's does (the retort's first seconds counted
+/// from there, round S3b).
+fn director(place: Place, timing: &Timing) -> Director<'static> {
+    let mut d = Director::new(rules(), place);
+    d.play_starts_at(timing.start);
+    d
 }
 
 /// The combo line due as the combo goes from `old` to `new`: the highest
@@ -1482,10 +1501,11 @@ impl<B> Announcer<B> {
             marked: false,
             expected: None,
             comeback: None,
+            mistakes: 0,
             unsaid: None,
             stage: None,
             dues: Vec::new(),
-            director: Director::new(rules(), Place::Play),
+            director: director(Place::Play, &timing),
             taken: Vec::new(),
             sounds: VecDeque::with_capacity(SOUNDS),
             synced: 0,
@@ -1686,7 +1706,7 @@ impl<B> Announcer<B> {
     /// scenarios, compared with its run in `ddi-director-study`'s tests).
     #[doc(hidden)]
     pub fn director_in(mut self, place: Place) -> Announcer<B> {
-        self.director = Director::new(rules(), place);
+        self.director = director(place, &self.timing);
         self
     }
 
@@ -1857,7 +1877,8 @@ impl<B> Announcer<B> {
             let asked = (e.id >= first)
                 .then(|| match e.moment {
                     Some(i) => moments.get(i),
-                    None if moments.len() == 1 => moments.first(),
+                    // (Not one the director raised itself: the retort.)
+                    None if moments.len() == 1 => moments.first().filter(|m| m.kind == e.kind),
                     None => None,
                 })
                 .flatten()
@@ -1943,6 +1964,11 @@ impl<B> Announcer<B> {
             for e in self.director.entries_from(first) {
                 if let Some(m) = e.moment.and_then(|i| moments.get(i)) {
                     r.moment(e.id, m, &self.timing);
+                } else if e.moment.is_none() && kept::by_director(&e.kind) {
+                    // The retort, raised by the director: kept as a
+                    // moment, so that its line is kept and a stored
+                    // replay says it (round S3b).
+                    r.moment(e.id, &kept::of_entry(e), &self.timing);
                 }
             }
         }
@@ -2258,6 +2284,13 @@ impl<B> Announcer<B> {
             .comeback
             .as_mut()
             .is_some_and(|w| !w.life(m.song_time, f64::from(m.life)).is_empty());
+        // A mistake judged by this frame (round S3b): numbered, the
+        // subject of its moments (combo stopped, else its marker), so that
+        // the director tells it once, by the retort where that is due.
+        let mistake = (dancing && m.mistake).then(|| {
+            self.mistakes += 1;
+            self.mistakes
+        });
         // A frame that raises nothing while nothing comes due: no work
         // (the comment's cheap checks first, [`Announcer::comment`]: the
         // spacing's earliest for the comment of the life now, or a comment
@@ -2294,6 +2327,7 @@ impl<B> Announcer<B> {
             && f.combo.is_none()
             && f.ended.is_none()
             && !comeback
+            && mistake.is_none()
             && !may_comment
             && !marks
             && self.dues.is_empty()
@@ -2307,7 +2341,16 @@ impl<B> Announcer<B> {
             self.markers(&mut batch, t, m);
         }
         batch.extend(f.life.map(|l| moments::of(l, t)));
-        batch.extend(f.combo.map(|l| moments::of(l, t)));
+        match (mistake, f.combo) {
+            (Some(n), Some(Line::ComboStopped)) => {
+                batch.push(moments::mistake_of(Some(Line::ComboStopped), t, n))
+            }
+            (Some(n), combo) => {
+                batch.extend(combo.map(|l| moments::of(l, t)));
+                batch.push(moments::mistake_of(None, t, n));
+            }
+            (None, combo) => batch.extend(combo.map(|l| moments::of(l, t))),
+        }
         if comeback {
             batch.push(moments::of(Line::Comeback, t));
         }
@@ -2464,7 +2507,9 @@ impl<B> Announcer<B> {
             batch.clear();
             while let Some(m) = r.log.moments.get(r.next_moment).filter(|m| m.at == song) {
                 r.next_moment += 1;
-                if !kept::opening(&m.kind) {
+                // The retort is the director's own, raised again by the
+                // stored mistakes where the day's director has it due.
+                if !kept::opening(&m.kind) && !kept::by_director(&m.kind) {
                     batch.push(kept::raised(m, at, &self.timing));
                 }
             }

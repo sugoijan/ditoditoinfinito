@@ -221,6 +221,29 @@ impl Replayed {
     }
 }
 
+/// The kinds the director raises itself (the retort, answering a
+/// mistake): kept in the log for their lines, never raised again by a
+/// replay that tells the stored moments.
+pub(super) fn by_director(kind: &str) -> bool {
+    super::rules()
+        .kind(kind)
+        .is_some_and(|k| k.has(ddi_voice_director::Tag::Retort))
+}
+
+/// The moment of an entry the director raised itself, as the log keeps
+/// it.
+pub(super) fn of_entry(e: &ddi_voice_director::Entry) -> Raised {
+    Raised {
+        at: e.at,
+        kind: e.kind.clone(),
+        line: None,
+        subject: e.subject,
+        until: None,
+        source: None,
+        place: None,
+    }
+}
+
 /// Stored moment `m` raised again at `at` on this play's audio clock.
 pub(super) fn raised(m: &LogMoment, at: f64, timing: &Timing) -> Raised {
     Raised {
@@ -277,16 +300,12 @@ pub fn replay_voice(
 /// as drawn (a log of version 2; [`stored_wanted`] draws a version 1
 /// log's).
 pub fn stored_takes(log: &AnnouncerLog) -> Vec<(Line, TakeId)> {
-    log.takes()
-        .into_iter()
-        .chain(log.results.iter().map(|r| (r.line.as_str(), &r.take)))
-        .filter_map(|(line, take)| Some((Line::parse(line)?, take.clone())))
-        .fold(Vec::new(), |mut out, t| {
-            if !out.contains(&t) {
-                out.push(t);
-            }
-            out
-        })
+    ddi_voice_director::log::first_of_each(
+        log.takes()
+            .into_iter()
+            .chain(log.results.iter().map(|r| (r.line.as_str(), &r.take)))
+            .filter_map(|(line, take)| Some((Line::parse(line)?, take.clone()))),
+    )
 }
 
 /// How a voice's takes are drawn (plan `announcer-revamp`, section 2.22).
