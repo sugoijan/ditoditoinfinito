@@ -2228,21 +2228,9 @@ texts = [
   "Back from the brink!",
 ]
 
-# --- Provisional: lines for moments the game does not raise yet -------------
-# PROVISIONAL placeholders for the announcer revamp's draft moments
-# (plan `announcer-revamp`, section 2.19), to be rewritten. Never
-# bundled: `kokoro.py pack` and `--bundle` skip [[provisional]] (the
-# game's catalog does not know these folders, and the built-in pack's
-# script would be refused whole for one it does not know). Only
-# `kokoro.py --out target/announcer-director/kokoro pack --provisional`
-# makes them, for the director's study (tools/announcer-design/director/).
-# The comment above each is its line's sheet, as the study shows it, made
-# by `cargo run -p ddi-director-study --bin sheets -- --write` (edit the
-# sheets in the study's src/sheets.rs; the texts here are kept).
-
-# The retort (proposed): PROVISIONAL texts, to be rewritten.
-# Said when: Proposed, not in the game yet: Raised by the director when a
-#   mistake (what breaks the combo; under DDI also a life loss of 10 or
+# The retort (decided): texts in the game since step 3, to be rewritten.
+# Said when: Decided, in the game since step 3: Raised by the director when
+#   a mistake (what breaks the combo; under DDI also a life loss of 10 or
 #   more) lands while a praise line is being said, or up to 0.4 s after its
 #   voice ends (O5, decided 2026-12-15). Where it is due and the pack has
 #   it, it is said instead of combo stopped (one mistake, one line). It cuts
@@ -2276,13 +2264,24 @@ texts = [
 # Class and sense: Event, neutral.
 # If a pack lacks it: gameplay retort: nothing in its place; silence.
 # Show me: the study's scenario draft-retort.
-[[provisional]]
-folder = "gameplay retort"  # provisional
+[[line]]
+folder = "gameplay retort"
 texts = [
   "Spoke too soon!",
   "Ah, I jinxed it!",
-  "Well, it was nice while it lasted.",
 ]
+
+# --- Provisional: lines for moments the game does not raise yet -------------
+# PROVISIONAL placeholders for the announcer revamp's draft moments
+# (plan `announcer-revamp`, section 2.19), to be rewritten. Never
+# bundled: `kokoro.py pack` and `--bundle` skip [[provisional]] (the
+# game's catalog does not know these folders, and the built-in pack's
+# script would be refused whole for one it does not know). Only
+# `kokoro.py --out target/announcer-director/kokoro pack --provisional`
+# makes them, for the director's study (tools/announcer-design/director/).
+# The comment above each is its line's sheet, as the study shows it, made
+# by `cargo run -p ddi-director-study --bin sheets -- --write` (edit the
+# sheets in the study's src/sheets.rs; the texts here are kept).
 
 # Trouble spot ended clean (proposed): PROVISIONAL texts, to be rewritten.
 # Said when: Proposed, not in the game yet: At the end of a trouble spot of

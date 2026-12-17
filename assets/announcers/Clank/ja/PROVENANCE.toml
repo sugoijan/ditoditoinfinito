@@ -10,7 +10,7 @@
 name = "ガキンさん"
 author = "すごいジャン"
 language = "Japanese"
-made = "2026-12-16"
+made = "2026-12-17"
 made_with = "Kokoro-82M (hexgrad, Apache-2.0), voice jm_kumo"
 
 [kokoro]
@@ -295,6 +295,8 @@ holders = ["テレビ西日本 (TV Nishinippon)"]
 "gameplay restart/mo-ikai.mp3" = "もういっかい！"
 "gameplay restart/saisho-kara.mp3" = "最初から！"
 "gameplay restart/shikyiryinaoshi.mp3" = "仕切り直し！"
+"gameplay retort/acha-iwa-nakya-jokata.mp3" = "あちゃー、言わなきゃよかった！"
+"gameplay retort/iu-noga-hajakata.mp3" = "言うのが早かった！"
 "select music comment general/i-ne-tanoshimyi.mp3" = "いいね、楽しみ！"
 "select music comment general/i-senkyoku.mp3" = "いい選曲！"
 "select music comment general/joshi-kore-de-iko.mp3" = "よし、これでいこう！"

@@ -200,6 +200,10 @@ folder = "gameplay comeback"
 texts = ["持ち直した！", "ピンチから戻ってきた！"]
 
 [[line]]
+folder = "gameplay retort"
+texts = ["言うのが早かった！", "あちゃー、言わなきゃよかった！"]
+
+[[line]]
 folder = "gameplay full combo w1"
 texts = ["完璧！一つのミスもない！", "文句なしの完璧！", "全ステップ完璧！"]
 

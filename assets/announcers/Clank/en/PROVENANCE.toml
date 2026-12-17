@@ -10,7 +10,7 @@
 name = "Mr. Clank"
 author = "すごいジャン"
 language = "British English"
-made = "2026-12-16"
+made = "2026-12-17"
 made_with = "Kokoro-82M (hexgrad, Apache-2.0), voice bm_george"
 
 [kokoro]
@@ -288,6 +288,8 @@ holders = ["すごいジャン"]
 "gameplay restart/let-s-try-that-again.mp3" = "Let's try that again."
 "gameplay restart/once-more.mp3" = "Once more!"
 "gameplay restart/take-two.mp3" = "Take two!"
+"gameplay retort/ah-i-jinxed-it.mp3" = "Ah, I jinxed it!"
+"gameplay retort/spoke-too-soon.mp3" = "Spoke too soon!"
 "select music comment general/good-choice.mp3" = "Good choice!"
 "select music comment general/let-s-do-it.mp3" = "Let's do it!"
 "select music comment general/nice-pick.mp3" = "Nice pick."

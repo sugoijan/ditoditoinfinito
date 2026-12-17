@@ -606,7 +606,7 @@ pub fn situations() -> Vec<Situation> {
         },
         Situation {
             id: "retort",
-            title: "The retort (proposed)",
+            title: "The retort (decided)",
             kind: "retort",
             lines: &["gameplay retort"],
             when_proposed: Some(
@@ -621,6 +621,7 @@ pub fn situations() -> Vec<Situation> {
             ],
             before: Some("Always a praise line, cut short or just ended."),
             show: "draft-retort",
+            decided: true,
             ..BLANK
         },
         // ------------------------------------------------------- results
@@ -1883,12 +1884,12 @@ pub fn built(s: &Situation) -> bool {
 }
 
 /// The step of plan `announcer-revamp` since which the game says a
-/// built situation's lines: the comeback's since step 3 (round S3a),
-/// the rest since step 2.
+/// built situation's lines: the comeback's (round S3a) and the
+/// retort's (round S3b) since step 3, the rest since step 2.
 pub fn since(s: &Situation) -> u8 {
     match s.id {
         _ if !built(s) => 0,
-        "comeback" => 3,
+        "comeback" | "retort" => 3,
         _ => 2,
     }
 }

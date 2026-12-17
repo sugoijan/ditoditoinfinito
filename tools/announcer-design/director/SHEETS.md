@@ -2312,11 +2312,11 @@ silence.
 
 **Show me**: the study's scenario `comeback`.
 
-#### The retort (proposed)
+#### The retort (decided)
 
 Line: `gameplay retort`.
 
-**Said when**: Proposed, not in the game yet: Raised by the director
+**Said when**: Decided, in the game since step 3: Raised by the director
 when a mistake (what breaks the combo; under DDI also a life loss of 10
 or more) lands while a praise line is being said, or up to 0.4 s after
 its voice ends (O5, decided 2026-12-15). Where it is due and the pack
@@ -2362,11 +2362,10 @@ first 10 s.
 
 **If a pack lacks it**: gameplay retort: nothing in its place; silence.
 
-**Provisional texts** (Mr. Clank, English, to be rewritten):
+**Texts** (Mr. Clank, English, in the game since step 3, to be rewritten):
 
 - "Spoke too soon!"
 - "Ah, I jinxed it!"
-- "Well, it was nice while it lasted."
 
 **Show me**: the study's scenario `draft-retort`.
 
