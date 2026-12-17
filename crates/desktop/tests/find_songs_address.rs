@@ -162,11 +162,14 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
     songs.start_importer();
     assert_eq!(
         songs.store_given_up(),
-        cfg!(any(
-            target_os = "macos",
-            all(target_os = "linux", target_arch = "x86_64")
+        cfg!(all(
+            feature = "danoni-importer",
+            any(
+                target_os = "macos",
+                all(target_os = "linux", target_arch = "x86_64")
+            )
         )),
-        "the built-in importer gave its store up"
+        "the built-in importer, where the build has it, gave its store up"
     );
     until_kept(&mut h, &songs, &["k-1", "k-2"]);
     let home = dir.join("home").canonicalize().unwrap();
