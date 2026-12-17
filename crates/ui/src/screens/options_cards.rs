@@ -349,10 +349,12 @@ impl OptionsScreen {
             ..Grid::default()
         };
         // The top of the line open now (cards placed on it), its column,
-        // its height and whether it has a heading row.
+        // its height, whether it has a heading row, and whether a lead runs
+        // the whole width between that row and its cards.
         let mut line_y: Option<f32> = None;
         let mut line_h = card_h;
         let mut line_head = false;
+        let mut line_lead = false;
         let mut col = 0usize;
         let mut line = 0usize;
         let mut y = 0.0;
@@ -360,10 +362,12 @@ impl OptionsScreen {
             let lead = self.band_lead(band, w);
             let has_head = band.heading.is_some();
             let n = band.rows.len();
-            // On the line before, where the whole band fits beside it.
+            // On the line before, where the whole band fits beside it (a
+            // lead over that line is where this one's heading would be).
             let inline = line_y.is_some()
                 && !band.strip
                 && lead.is_empty()
+                && !(line_lead && has_head)
                 && col > 0
                 && col + n <= cols
                 && has_head == line_head;
@@ -386,7 +390,8 @@ impl OptionsScreen {
                     g.heads.push((b, [0.0, y], w));
                     y += HEAD;
                 }
-                if !lead.is_empty() {
+                line_lead = !lead.is_empty();
+                if line_lead {
                     let h = lead.len() as f32 * LEAD_LINE + 8.0;
                     g.leads.push((b, y, lead));
                     y += h;

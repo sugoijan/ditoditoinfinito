@@ -519,6 +519,35 @@ fn the_counts_reset_switches_them_off_through_the_shell() {
     );
 }
 
+/// The heading after the plugins' paragraph is under it, not over its last
+/// line: a group with a heading does not share the line of cards a
+/// paragraph is above.
+#[test]
+fn no_heading_is_drawn_over_the_plugins_paragraph() {
+    for size in [[1280.0, 720.0], [1920.0, 1080.0], [1024.0, 640.0]] {
+        let mut r = rig(view(), Level::Advanced, size);
+        r.section(SONGS);
+        r.row(THIS_COMPUTER);
+        r.h.run(0.3);
+        let rows = r.env.state.borrow().option_rows.clone();
+        let folder = rows.iter().position(|o| o == FOLDER).unwrap();
+        let lines: Vec<[f32; 4]> = (0..)
+            .map_while(|l| r.h.ui.bounds(&format!("Lead{folder}.Line{l}")))
+            .collect();
+        assert!(!lines.is_empty(), "the paragraph");
+        let headings: Vec<[f32; 4]> = (0..rows.len())
+            .filter_map(|b| r.h.ui.bounds(&format!("Band{b}")))
+            .collect();
+        assert!(headings.len() > 2, "{headings:?}");
+        for h in &headings {
+            assert!(
+                lines.iter().all(|l| h[1] >= l[3] || h[3] <= l[1]),
+                "{size:?}: {h:?} over {lines:?}"
+            );
+        }
+    }
+}
+
 /// The seven sections fit the rail above the footer at 1280×720 at its
 /// pitch; a shell's own sections the tree does not place come after them,
 /// and many more scroll it, the chosen one kept in view, and a wheel
