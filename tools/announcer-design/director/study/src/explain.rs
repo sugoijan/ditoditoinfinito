@@ -382,9 +382,10 @@ fn new_moments(rules: &Rules) -> Paragraph {
     s.push("The warning before a trouble spot (O7, decided by the maintainer on 2026-12-15: supported, silent, later) is said only where its voice ends before the spot's first note: it may wait behind another line no later than the spot less its own voice, and is dropped past that. It has its own line and no fallback, so a pack without it is silent; none of the bundled packs has one. It needs the player's trouble spots, so it is built with them, or after.".to_string());
     if c.enabled {
         s.push(format!(
-            "The comeback (O12, decided by the maintainer on 2026-12-15, his own rule): once life has been below the gauge's danger line (20% on a life bar) for {} in all within the last {}, a near fail, it is raised when life is then held above {:.0}% for {}; falling to {:.0}% or under starts that count again, and the climb may take as long as it takes. An event line of praise; no danger line need have been said before it. One a near fail, at most {} a play.",
+            "The comeback (O12, decided by the maintainer on 2026-12-15, his own rule): once life has been below the gauge's danger line (20% on a life bar) for {} in all within the last {}, or has fallen below {:.0}% at any point, a near fail, it is raised when life is then held above {:.0}% for {}; falling to {:.0}% or under starts that count again, and the climb may take as long as it takes. An event line of praise; no danger line need have been said before it. One a near fail, at most {} a play.",
             seconds(c.near_fail),
             seconds(c.within),
+            c.brink * 100.0,
             c.above * 100.0,
             seconds(c.hold),
             c.above * 100.0,

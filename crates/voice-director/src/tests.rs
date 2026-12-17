@@ -881,6 +881,50 @@ fn same(a: &Comebacks, b: &Comebacks) -> bool {
     near(&a.near_fails, &b.near_fails) && near(&a.comebacks, &b.comebacks) && a.running == b.running
 }
 
+/// The maintainer, 2026-12-17: life falling below 10% at any point is a
+/// near fail at once, for however short a time, in a break too; the climb
+/// after it may take as long as it takes. At 10% it is none; a play that
+/// starts below it has not fallen there.
+#[test]
+fn a_fall_below_ten_percent_is_a_near_fail_at_once() {
+    let rule = Rules::default().comeback;
+    let gauge = Gauge::life_bar();
+    let n: Vec<f64> = (0..=400).map(|i| f64::from(i) * 0.5).collect();
+    // Below it for 0.2 s, then two minutes of climbing.
+    let life = [
+        (0.0, 0.5),
+        (10.0, 0.08),
+        (10.2, 0.25),
+        (130.0, 0.55),
+    ];
+    let c = comebacks(&rule, &gauge, &life, &n);
+    assert!(near(&c.near_fails, &[10.0]), "{c:?}");
+    assert!(near(&c.comebacks, &[138.0]), "{c:?}");
+    for life in [
+        [(0.0, 0.5), (10.0, 0.1), (10.2, 0.6)],
+        [(0.0, 0.05), (1.0, 0.3), (10.2, 0.6)],
+    ] {
+        let c = comebacks(&rule, &gauge, &life, &n);
+        assert!(c.near_fails.is_empty(), "{life:?}: {c:?}");
+    }
+    // In a break (no notes from 20 to 40): counted, the recovery's 8 s
+    // only once notes come again. Watched as it goes, the same.
+    let n: Vec<f64> = n
+        .into_iter()
+        .filter(|t| !(20.1..39.9).contains(t))
+        .collect();
+    let life = [(0.0, 0.6), (25.0, 0.05), (26.0, 0.6)];
+    let c = comebacks(&rule, &gauge, &life, &n);
+    assert!(near(&c.near_fails, &[25.0]), "{c:?}");
+    assert!(near(&c.comebacks, &[48.0]), "{c:?}");
+    let mut w = Watch::new(&rule, &gauge, &n);
+    for (t, l) in life {
+        w.life(t, l);
+    }
+    w.finish();
+    assert!(near(&w.found().near_fails, &c.near_fails) && near(&w.found().comebacks, &c.comebacks));
+}
+
 /// Round S3a: the comeback worked out as the play goes ([`Watch`]) is
 /// [`comebacks`] over the whole play, on the rule's own cases and on
 /// plays made up from a seed: gauges wandering about the danger line and

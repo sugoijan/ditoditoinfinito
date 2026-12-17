@@ -5,7 +5,8 @@
 //! The maintainer's rule, as recorded in plan `announcer-revamp`
 //! (section 2.9): a near fail is [`Comeback::near_fail`] seconds (4) below
 //! the gauge's danger line in all within the last [`Comeback::within`]
-//! seconds (15); the recovery is life above [`Comeback::above`] (50%)
+//! seconds (15), or life falling below [`Comeback::brink`] (10%) at any
+//! point, for however short a time (2026-12-17); the recovery is life above [`Comeback::above`] (50%)
 //! held for [`Comeback::hold`] seconds (8), a fall to it or under
 //! starting the count again, with no limit on how long the climb takes.
 //! Both counts run only while notes are coming: from one note to the
@@ -104,12 +105,18 @@ pub fn comebacks(rule: &Comeback, gauge: &Gauge, life: &[(f64, f64)], notes: &[f
     let pieces = pieces(&running, life);
     let below = merged(&pieces, |l| l < danger);
     let above = merged(&pieces, |l| l > rule.above);
+    let brinks = brinks(rule, &running, life);
     let mut floor = 0.0;
     while (out.comebacks.len() as u32) < rule.per_play {
-        let Some(armed) = near_fail(&below, floor, rule.within, rule.near_fail) else {
-            break;
+        let slow = near_fail(&below, floor, rule.within, rule.near_fail);
+        let fall = brinks.iter().copied().find(|&(_, r)| r >= floor);
+        let (at, armed) = match (slow, fall) {
+            (Some(s), Some((_, r))) if s <= r => (song_time(&pieces, s), s),
+            (_, Some(fall)) => fall,
+            (Some(s), None) => (song_time(&pieces, s), s),
+            (None, None) => break,
         };
-        out.near_fails.push(song_time(&pieces, armed));
+        out.near_fails.push(at);
         let held = above
             .iter()
             .filter(|&&(_, b)| b > armed)
@@ -123,6 +130,19 @@ pub fn comebacks(rule: &Comeback, gauge: &Gauge, life: &[(f64, f64)], notes: &[f
         floor = at;
     }
     out
+}
+
+/// Each fall of the life below the brink: when, and the running time
+/// there (a fall in a break: where the break began).
+fn brinks(rule: &Comeback, running: &[(f64, f64)], life: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    life.windows(2)
+        .filter(|w| w[0].1 >= rule.brink && w[1].1 < rule.brink)
+        .map(|w| {
+            let t = w[1].0;
+            let r = running.iter().map(|&(a, b)| (b.min(t) - a).max(0.0)).sum();
+            (t, r)
+        })
+        .collect()
 }
 
 /// The spans of song time in which notes are coming: from a note to the
@@ -323,6 +343,11 @@ impl Watch {
                 self.life = Some(life);
             }
             self.run_to(t);
+            let fell = self.life.is_some_and(|l| l >= self.rule.brink) && life < self.rule.brink;
+            if fell && self.on && self.armed.is_none() {
+                self.armed = Some(self.r);
+                self.found.near_fails.push(self.t);
+            }
             self.life = Some(life);
         }
         &self.found.comebacks[before..]

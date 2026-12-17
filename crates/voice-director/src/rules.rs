@@ -449,6 +449,11 @@ pub struct Comeback {
     /// ... within the last this many seconds of notes coming (and never
     /// counting from before the last comeback).
     pub within: f64,
+    /// Or at once: life falling below this share of the gauge at any
+    /// point, notes coming or not (the maintainer, 2026-12-17); 0 for
+    /// none.
+    #[serde(default)]
+    pub brink: f64,
     /// The recovery: life above this share of the gauge ...
     pub above: f64,
     /// ... held this long, seconds of notes coming; at or under it, the
@@ -468,6 +473,7 @@ impl Default for Comeback {
             enabled: true,
             near_fail: 4.0,
             within: 15.0,
+            brink: 0.1,
             above: 0.5,
             hold: 8.0,
             break_after: 2.0,

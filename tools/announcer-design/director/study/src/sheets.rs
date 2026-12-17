@@ -591,9 +591,9 @@ pub fn situations() -> Vec<Situation> {
             kind: "comeback",
             lines: &["gameplay comeback"],
             when_proposed: Some(
-                "The maintainer's rule (O12, decided 2026-12-15), read from the life gauge: after a near fail, life below the gauge's danger line (20%) for 4 s in all within the last 15 s, life held above 50% for 8 s; a fall to 50% or under starts that count again, and the climb may take as long as it takes. Both counts run only while notes are coming: a gap of more than 2 s between two notes stops them. One a near fail, at most two a play. Not where the play cannot fail, on a gauge with no danger line or a gauge of lives, nor in a battle stage for now. No danger line need have been said before it. 4, 15 and 8 s are to be tuned by ear, the 2 s gap too.",
+                "The maintainer's rule (O12, decided 2026-12-15), read from the life gauge: after a near fail, life below the gauge's danger line (20%) for 4 s in all within the last 15 s, or falling below 10% at any point (2026-12-17), life held above 50% for 8 s; a fall to 50% or under starts that count again, and the climb may take as long as it takes. Both counts run only while notes are coming: a gap of more than 2 s between two notes stops them. One a near fail, at most two a play. Not where the play cannot fail, on a gauge with no danger line or a gauge of lives, nor in a battle stage for now. No danger line need have been said before it. 4, 15 and 8 s are to be tuned by ear, the 2 s gap too.",
             ),
-            saw: "They nearly failed: their gauge sat near empty for a while. Then they found their pace again, and the gauge has stayed above half for the last several seconds.",
+            saw: "They nearly failed: their gauge sat near empty for a while, or all but ran out for a moment. Then they found their pace again, and the gauge has stayed above half for the last several seconds.",
             not_assume: &[
                 "That they will clear the chart: the gauge may fall again.",
                 "That a danger line was said before it (it may have been dropped, or the pack has none).",
