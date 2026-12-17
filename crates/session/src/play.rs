@@ -1872,6 +1872,10 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             moment.mistake = events
                 .iter()
                 .any(|ev| crate::announcer::moments::mistake(rules, ev));
+            // Round S4a's comparison, in tests alone.
+            #[cfg(test)]
+            self.announcer
+                .evaluate(&self.player, &events, moment.song_time);
             self.announcer.tick(&mut *self.audio, &moment);
         }
         if self.battle.is_some() {

@@ -30,6 +30,9 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# The built-in voice's takes decoded for their lengths and tails, for
+# round S4a's comparison of the comments (`play/tests/stage/compare.rs`).
+ddi-platform = { workspace = true, features = ["decode-all"] }
 # The planner the room's server runs, its rules read from a room's state
 # (`ddi_battle_plan::PlanRules::for_stage`) compared with the devices'.
 ddi-battle-plan.workspace = true

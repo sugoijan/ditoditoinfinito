@@ -1,0 +1,903 @@
+//! Today's comments and the evaluation's remarks, side by side on the
+//! same plays (plan `announcer-revamp`, section 2.6, O14: owed before
+//! step 4; round S4a). The game does not change: nothing a player can
+//! reach uses the evaluation.
+//!
+//! Each play is pressed from a generated script (a fixed seed, a profile
+//! of how well each note is hit) and run twice through the real session
+//! and director, the same presses each time: once as the game is, its
+//! comments read from the life (`comment hot` at full life, `comment good`
+//! below it, `comment danger` in danger), and once with the evaluation
+//! ([`ddi_voice_director::evaluate`], fixed bands) choosing the comment in
+//! the life's place ([`crate::announcer::Announcer::remarks`]): Strong and
+//! On fire say `comment hot`, Even `comment good`, danger is still the
+//! life's. Rough says nothing (its line is step 4's, and no pack has it
+//! yet): it is raised as a remark the voice lacks, `comment oni` (never
+//! said under DDI's life bar), so that, as a Rough remark of a pack
+//! without the line would, it takes the place of a remark held back and
+//! is dropped. The S2d spacing holds for both.
+//!
+//! [`the_evaluation_chooses_only_the_comment`] checks what the comparison
+//! rests on, on a short play with a made-up voice. The comparison itself,
+//! over nine plays with the built-in English voice's real takes, is
+//! written for the maintainer's page and listening files by
+//! [`compare_today_and_the_evaluation`] (ignored; `DDI_S4A_OUT=<file>
+//! cargo test -p ddi-session --lib compare_today -- --ignored`).
+
+use super::*;
+use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
+use ddi_engine::player::Player;
+use ddi_library::announcer::Line;
+use ddi_voice_director::{Evaluation, EvaluationPoint, EvaluationWatch, Form, Judged};
+
+/// The lanes' keys of a four-lane chart.
+const KEYS: [&str; 4] = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"];
+
+/// The comment the comparison raises for a form: Strong and On fire
+/// `comment hot`, Even `comment good`; Rough, or no form yet, the stand-in
+/// the voice lacks (the module's header).
+fn comment_of(form: Option<Form>) -> Line {
+    match form {
+        Some(Form::OnFire | Form::Strong) => Line::CommentHot,
+        Some(Form::Even) => Line::CommentGood,
+        Some(Form::Rough) | None => Line::CommentOni,
+    }
+}
+
+/// A judgment's DDI points and the most it could have given, as DDI's
+/// score counts them (`ddi_engine::rules::ddi`): a tap-like note's by its
+/// tier of 50, a hold's units of 50 earned of all its units (a hold whose
+/// head was missed is never held: its units are given nothing with the
+/// miss), a Boo's and a mine's with nothing to give.
+fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
+    use ddi_engine::rules::ddi::{
+        BOO_POINTS, MINE_POINTS, MOST_TAP_POINTS, TAP_POINTS, UNIT_POINTS, hold_units, units_earned,
+    };
+    let note = ev.note_index.and_then(|i| player.judge().note(i));
+    let units = |n: &ddi_engine::judge::JudgedNote| hold_units(n.end_seconds - n.seconds);
+    match ev.kind {
+        JudgeEventKind::Tap(j, _) => {
+            let unheld = match note {
+                Some(n) if j.is_miss() && n.note.kind.is_long() => {
+                    UNIT_POINTS * i64::from(units(n))
+                }
+                _ => 0,
+            };
+            (TAP_POINTS[j.index()], MOST_TAP_POINTS + unheld)
+        }
+        JudgeEventKind::Boo => (BOO_POINTS, 0),
+        JudgeEventKind::HitMine | JudgeEventKind::HitShock => (MINE_POINTS, 0),
+        JudgeEventKind::Held | JudgeEventKind::LetGo => {
+            let Some(n) = note else {
+                return (0, 0);
+            };
+            let all = units(n);
+            let earned = match ev.kind {
+                JudgeEventKind::LetGo => units_earned(n.seconds, n.end_seconds, Some(ev.song_time)),
+                _ => all,
+            };
+            (
+                UNIT_POINTS * i64::from(earned),
+                UNIT_POINTS * i64::from(all),
+            )
+        }
+        JudgeEventKind::AvoidShock | JudgeEventKind::Checkpoint { .. } => (0, 0),
+    }
+}
+
+/// The bar (four beats) song second `t` falls in.
+fn bar_at(player: &Player, t: f64) -> i64 {
+    (player.timing().beat_at(t) / 4.0).floor() as i64
+}
+
+/// One sample of the play for the page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Sample {
+    t: f64,
+    life: f64,
+    accuracy: Option<f64>,
+    trend: Option<f64>,
+    form: Option<Form>,
+}
+
+/// What the evaluation saw of a play: fed each frame's judgments by the
+/// announcer's hook, the comment it chose kept.
+#[derive(Debug)]
+struct Seen {
+    watch: EvaluationWatch,
+    points: Vec<EvaluationPoint>,
+    samples: Vec<Sample>,
+    next_sample: f64,
+    /// Every judgment's points and most, summed.
+    sums: (i64, i64),
+    /// The comment chosen at each frame it changed: song second, line.
+    chosen: Vec<(f64, Line)>,
+}
+
+impl Seen {
+    fn new() -> Seen {
+        Seen {
+            watch: EvaluationWatch::new(&Evaluation::default()),
+            points: Vec::new(),
+            samples: Vec::new(),
+            next_sample: f64::NEG_INFINITY,
+            sums: (0, 0),
+            chosen: Vec::new(),
+        }
+    }
+
+    /// A frame: its judgments, judged to song second `t`; the comment due.
+    fn frame(&mut self, player: &Player, events: &[JudgeEvent], t: f64) -> Line {
+        for ev in events {
+            let (points, most) = points_of(player, ev);
+            if points == 0 && most == 0 {
+                continue;
+            }
+            self.sums.0 += points;
+            self.sums.1 += most;
+            let j = Judged {
+                at: ev.song_time,
+                bar: bar_at(player, ev.song_time),
+                points,
+                most,
+            };
+            self.points.extend(self.watch.judged(&j));
+        }
+        self.points
+            .extend(self.watch.close_before(bar_at(player, t), t));
+        if t >= self.next_sample {
+            self.samples.push(Sample {
+                t,
+                life: f64::from(player.ruleset().gauge.life()),
+                accuracy: self.watch.accuracy(),
+                trend: self.watch.trend(),
+                form: self.watch.form(),
+            });
+            self.next_sample = (t / SAMPLE).floor() * SAMPLE + SAMPLE;
+        }
+        let line = comment_of(self.watch.form());
+        if self.chosen.last().is_none_or(|&(_, l)| l != line) {
+            self.chosen.push((t, line));
+        }
+        line
+    }
+}
+
+/// Seconds between the page's samples.
+const SAMPLE: f64 = 0.25;
+
+/// A deterministic generator (SplitMix64).
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    /// Uniform in [0, 1).
+    fn unit(&mut self) -> f64 {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// Normal, mean 0, deviation 1 (Box–Muller).
+    fn normal(&mut self) -> f64 {
+        let u = self.unit().max(1e-12);
+        let v = self.unit();
+        (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos()
+    }
+}
+
+/// How a note is hit: the press's deviation from the note (seconds, a
+/// normal's), the chance it is missed, the most a press is off (a full
+/// combo's player never strays past it), the chance a hold is let go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Hit {
+    deviation: f64,
+    miss: f64,
+    most: f64,
+    drop: f64,
+}
+
+impl Hit {
+    const fn new(deviation_ms: f64, miss: f64) -> Hit {
+        Hit {
+            deviation: deviation_ms / 1000.0,
+            miss,
+            most: f64::INFINITY,
+            drop: miss,
+        }
+    }
+}
+
+/// How a generated player plays a chart: the hit at `progress` (0 at the
+/// first note, 1 at the last) for a note in a dense stretch or not.
+type Profile = fn(progress: f64, dense: bool) -> Hit;
+
+/// One of the plays compared.
+struct Plan {
+    /// Its name on the page.
+    name: &'static str,
+    /// What it is meant to be, in plain words.
+    about: &'static str,
+    song: &'static str,
+    difficulty: ddi_chart::Difficulty,
+    seed: u64,
+    profile: Profile,
+}
+
+/// The plays (the brief's nine), on the four bundled songs.
+fn plans() -> Vec<Plan> {
+    use ddi_chart::Difficulty as D;
+    vec![
+        Plan {
+            name: "near-perfect",
+            about: "near perfect",
+            song: "beatucada",
+            difficulty: D::Hard,
+            seed: 0x5401,
+            profile: |_, _| Hit::new(6.0, 0.0),
+        },
+        Plan {
+            name: "steady-good",
+            about: "steady and good",
+            song: "into-my-dream",
+            difficulty: D::Medium,
+            seed: 0x5402,
+            profile: |_, _| Hit::new(20.0, 0.002),
+        },
+        Plan {
+            name: "steady-middling",
+            about: "steady and middling, with full life",
+            song: "some-things-must",
+            difficulty: D::Medium,
+            seed: 0x5403,
+            profile: |_, _| Hit::new(44.0, 0.004),
+        },
+        Plan {
+            name: "weak-surviving",
+            about: "weak but surviving",
+            song: "sweeteners",
+            difficulty: D::Medium,
+            seed: 0x5404,
+            profile: |_, _| Hit::new(60.0, 0.035),
+        },
+        Plan {
+            name: "bad-start-recovers",
+            about: "starts badly and recovers",
+            song: "into-my-dream",
+            difficulty: D::Hard,
+            seed: 0x5405,
+            profile: |p, _| {
+                if p < 0.35 {
+                    Hit::new(70.0, 0.06)
+                } else {
+                    Hit::new(14.0, 0.002)
+                }
+            },
+        },
+        Plan {
+            name: "good-start-falls-apart",
+            about: "starts well and falls apart",
+            song: "some-things-must",
+            difficulty: D::Hard,
+            seed: 0x5406,
+            profile: |p, _| {
+                if p < 0.5 {
+                    Hit::new(12.0, 0.001)
+                } else {
+                    Hit::new(65.0, 0.05)
+                }
+            },
+        },
+        Plan {
+            name: "uneven",
+            about: "uneven: good on the easy parts, bad on the dense ones",
+            song: "sweeteners",
+            difficulty: D::Hard,
+            seed: 0x5407,
+            profile: |_, dense| {
+                if dense {
+                    Hit::new(70.0, 0.07)
+                } else {
+                    Hit::new(12.0, 0.001)
+                }
+            },
+        },
+        Plan {
+            name: "full-combo-middling",
+            about: "a full combo at middling accuracy",
+            song: "beatucada",
+            difficulty: D::Medium,
+            seed: 0x5408,
+            profile: |_, _| Hit {
+                most: 0.085,
+                ..Hit::new(48.0, 0.0)
+            },
+        },
+        Plan {
+            name: "fail",
+            about: "a fail: steady for a while, then lost",
+            song: "into-my-dream",
+            difficulty: D::Challenge,
+            seed: 0x5409,
+            profile: |p, _| {
+                if p < 0.45 {
+                    Hit::new(35.0, 0.01)
+                } else {
+                    Hit::new(95.0, 0.3)
+                }
+            },
+        },
+    ]
+}
+
+/// One scripted press: song seconds down and up, its lane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Press {
+    down: f64,
+    up: f64,
+    lane: u8,
+}
+
+/// Presses for `player`'s notes by `profile` from `seed`: each tap-like
+/// note pressed off by the profile's deviation (or not at all), holds held
+/// to their end (or let go part-way), rolls tapped again every 0.12 s, a
+/// note's press never before the lane's last; every press let go before
+/// the lane's next press or mine, as the autoplayer does.
+fn script(player: &Player, profile: Profile, seed: u64) -> Vec<Press> {
+    use ddi_chart::NoteKind;
+    let notes = player.judge().notes();
+    let mut steps: Vec<&ddi_engine::judge::JudgedNote> = notes
+        .iter()
+        .filter(|n| n.judgeable && n.note.kind.is_tap_like())
+        .collect();
+    steps.sort_by(|a, b| a.seconds.total_cmp(&b.seconds));
+    let times: Vec<f64> = steps.iter().map(|n| n.seconds).collect();
+    let (first, last) = match (times.first(), times.last()) {
+        (Some(&a), Some(&b)) => (a, b),
+        _ => return Vec::new(),
+    };
+    // A note's stretch is dense where the notes within two seconds of it
+    // come at least 1.25 times as often as the chart's median stretch.
+    let around = |t: f64| {
+        let lo = times.partition_point(|&s| s < t - 2.0);
+        let hi = times.partition_point(|&s| s <= t + 2.0);
+        hi - lo
+    };
+    let mut counts: Vec<usize> = times.iter().map(|&t| around(t)).collect();
+    counts.sort_unstable();
+    let median = counts[counts.len() / 2] as f64;
+    let mines: Vec<(u8, f64)> = notes
+        .iter()
+        .filter(|n| n.judgeable && matches!(n.note.kind, NoteKind::Mine | NoteKind::Shock))
+        .map(|n| (n.note.lane, n.seconds))
+        .collect();
+    let mut rng = Rng(seed);
+    let mut out: Vec<Press> = Vec::new();
+    let mut last_down = [f64::NEG_INFINITY; 16];
+    for n in steps {
+        let t = n.seconds;
+        let lane = n.note.lane;
+        let progress = if last > first {
+            (t - first) / (last - first)
+        } else {
+            0.0
+        };
+        let hit = profile(progress, around(t) as f64 >= 1.25 * median);
+        // Drawn alike for every note, so that a profile's change at one
+        // note moves no other's draws.
+        let (missed, off, dropped, at) = (
+            rng.unit() < hit.miss,
+            (rng.normal() * hit.deviation).clamp(-hit.most, hit.most),
+            rng.unit() < hit.drop,
+            rng.unit(),
+        );
+        if missed {
+            continue;
+        }
+        let slot = &mut last_down[usize::from(lane) % 16];
+        let down = (t + off).max(*slot + 0.03);
+        *slot = down;
+        let mut push = |down: f64, up: f64| out.push(Press { down, up, lane });
+        match n.note.kind {
+            NoteKind::Lift => push(down - 0.05, down),
+            NoteKind::HoldHead { .. } => {
+                let end = if dropped {
+                    t + (n.end_seconds - t) * at
+                } else {
+                    n.end_seconds + 0.02
+                };
+                push(down, end.max(down + 0.04));
+            }
+            NoteKind::RollHead { .. } => {
+                push(down, down + 0.04);
+                let mut k = down + 0.12;
+                while k < n.end_seconds {
+                    push(k, k + 0.04);
+                    k += 0.12;
+                }
+            }
+            _ => push(down, down + 0.06),
+        }
+    }
+    out.sort_by(|a, b| a.down.total_cmp(&b.down));
+    for i in 0..out.len() {
+        let Press { down, lane, .. } = out[i];
+        let next_down = out[i + 1..]
+            .iter()
+            .find(|p| p.lane == lane)
+            .map_or(f64::INFINITY, |p| p.down);
+        let next_mine = mines
+            .iter()
+            .filter(|&&(l, m)| l == lane && m > down)
+            .map(|&(_, m)| m)
+            .fold(f64::INFINITY, f64::min);
+        let limit = next_down.min(next_mine);
+        let up = &mut out[i].up;
+        if *up > limit - 0.002 {
+            *up = (limit - 0.002).max(down + (limit - down) / 2.0);
+        }
+    }
+    out
+}
+
+/// A chart of `song` by layout and difficulty.
+fn chart_of(song: &Song, difficulty: ddi_chart::Difficulty) -> usize {
+    song.charts
+        .iter()
+        .position(|c| c.layout == "dance-single" && c.difficulty == difficulty)
+        .unwrap_or_else(|| panic!("no dance-single {difficulty:?}"))
+}
+
+/// The settings of every play: DDI as a new player has it, the voice on.
+fn settings() -> Settings {
+    Settings {
+        announcer: Some("bundled:clank".into()),
+        volume: 0.5,
+        announcer_volume: 1.0,
+        ..Settings::default()
+    }
+}
+
+/// One side of a play: the session at its end, what the evaluation saw
+/// (where it chose the comment), the presses' song seconds' host offset.
+struct Side {
+    session: PlaySession<FakeAudio, FakeInputs>,
+    seen: Option<Rc<RefCell<Seen>>>,
+    end: SessionEvent,
+    /// The host second less the song second (constant: rate 1).
+    lead: f64,
+    /// The music's position at song second 0, seconds.
+    music_zero: f64,
+}
+
+/// `song`'s chart `chart` pressed by `profile` from `seed`, with `voice`;
+/// the evaluation choosing the comment where `evaluated`.
+fn play_side(
+    song: &Song,
+    chart: usize,
+    profile: Profile,
+    seed: u64,
+    voice: crate::announcer::SharedVoice<f64>,
+    evaluated: bool,
+) -> Side {
+    let settings = settings();
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut config = SessionConfig::from_settings(&settings, false, None);
+    config.seed = 7;
+    let mut s = PlaySession::start(
+        song,
+        chart,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        1000.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    s.set_voice(voice);
+    s.announcer.keep_log();
+    let seen = evaluated.then(|| Rc::new(RefCell::new(Seen::new())));
+    if let Some(seen) = &seen {
+        let seen = seen.clone();
+        s.announcer.remarks = Some(Box::new(move |player, events, t| {
+            seen.borrow_mut().frame(player, events, t)
+        }));
+    }
+    let host = 200.0;
+    let lead = host - s.player.clock().song_time_at_host(HostTime(host));
+    for p in script(&s.player, profile, seed) {
+        let key = KEYS[usize::from(p.lane) % 4];
+        s.inputs.key(p.down + lead, key, true);
+        s.inputs.key(p.up + lead, key, false);
+    }
+    // The music's position at song second 0: it was asked to start at
+    // context second `at` from `offset`; a context second is the host's
+    // plus the fake's epoch.
+    let (at, offset, _) = s.audio().played[0];
+    let music_zero = offset + (lead + EPOCH) - at;
+    let end = run(&mut s, &clock, 60.0, 600.0).expect("the play ends");
+    Side {
+        session: s,
+        seen,
+        end,
+        lead,
+        music_zero,
+    }
+}
+
+/// A made-up voice: every line a play says, each two takes of lengths of
+/// their own, the stand-in for Rough left out (as in the built-in voice's
+/// for the comparison).
+fn made_up_voice() -> crate::announcer::SharedVoice<f64> {
+    let mut v = crate::announcer::Voice::default();
+    for (i, line) in Line::all()
+        .into_iter()
+        .filter(|l| crate::announcer::speaks(*l) && *l != Line::CommentOni)
+        .chain([Line::Combo(100), Line::Combo(200), Line::Combo(300)])
+        .enumerate()
+    {
+        v.expect([line]);
+        for k in 0..2 {
+            let path = format!("en/{}/{k}.mp3", line.folder());
+            let take = crate::announcer::TakeId::of(&path, &[i as u8, k]);
+            v.add_take(line, take, 0.8 + 0.01 * i as f64 + 0.1 * f64::from(k), 0.2);
+        }
+    }
+    v.set_made(crate::announcer::Made::Play {
+        id: "bundled:clank".into(),
+        choice: "en".into(),
+        seed: 0x54a,
+    });
+    Rc::new(RefCell::new(v))
+}
+
+/// A line said in play: its start, the moment's kind, its folder.
+fn said(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<(f64, String, String)> {
+    let log = s.announcer_log().expect("a log");
+    log.lines
+        .iter()
+        .map(|l| {
+            (
+                l.start,
+                log.moments[l.moment as usize].kind.clone(),
+                l.line.clone(),
+            )
+        })
+        .collect()
+}
+
+/// What the comparison rests on, on a middling play of beatucada's
+/// Medium chart: the same presses judge alike on both sides; the
+/// evaluation's points are DDI's; its comments follow its form (hot only
+/// while Strong or On fire, good only while Even, nothing while Rough or
+/// before a form) while today's follow the life; every other line's rules
+/// are the director's on both.
+#[test]
+fn the_evaluation_chooses_only_the_comment() {
+    let song = bundled("beatucada");
+    let chart = chart_of(&song, ddi_chart::Difficulty::Medium);
+    let profile: Profile = |p, _| {
+        if p < 0.5 {
+            Hit::new(10.0, 0.0)
+        } else {
+            Hit::new(55.0, 0.02)
+        }
+    };
+    let today = play_side(&song, chart, profile, 0x54a1, made_up_voice(), false);
+    let eval = play_side(&song, chart, profile, 0x54a1, made_up_voice(), true);
+    // The script is the seed's alone.
+    assert_eq!(
+        script(&today.session.player, profile, 0x54a1),
+        script(&eval.session.player, profile, 0x54a1)
+    );
+    let results = |e: &SessionEvent| match e {
+        SessionEvent::Finished { results, facts, .. } => {
+            (format!("{results:?}"), format!("{:?}", facts.log))
+        }
+        _ => panic!("not finished"),
+    };
+    let (a, b) = (results(&today.end), results(&eval.end));
+    assert_eq!(a, b, "the same presses judge alike");
+    let p = &eval.session.player;
+    let tally = p.tally();
+    assert!(
+        tally.taps[0] > 0 && tally.taps[2..].iter().any(|&n| n > 0),
+        "{tally:?}"
+    );
+    // The evaluation's sums are DDI's points and most.
+    let seen = eval.seen.as_ref().unwrap().borrow();
+    let ddi = p.results_brief().score.ddi.expect("DDI's score");
+    assert_eq!(seen.sums, (ddi.points, ddi.most));
+    // Its form moved: On fire or Strong at first, lower once it fell
+    // apart.
+    let forms: Vec<Option<Form>> = seen.points.iter().map(|q| q.form).collect();
+    assert!(forms.contains(&Some(Form::OnFire)) || forms.contains(&Some(Form::Strong)));
+    assert!(
+        forms
+            .iter()
+            .any(|f| matches!(f, Some(Form::Even | Form::Rough))),
+        "{forms:?}"
+    );
+    // Its comments are its form's at the frame they were raised.
+    let log = eval.session.announcer_log().unwrap();
+    let chosen_at = |t: f64| {
+        seen.chosen
+            .iter()
+            .take_while(|&&(at, _)| at <= t + 1e-9)
+            .last()
+            .map(|&(_, l)| l)
+    };
+    let mut comments = 0;
+    for m in &log.moments {
+        let line = match m.kind.as_str() {
+            "comment_hot" => Line::CommentHot,
+            "comment_good" => Line::CommentGood,
+            "oni" => Line::CommentOni,
+            _ => continue,
+        };
+        comments += 1;
+        // Raised a frame's look-ahead after the frame's song second.
+        assert!(
+            [m.at, m.at - 0.1]
+                .into_iter()
+                .any(|t| chosen_at(t) == Some(line)),
+            "{} at {:.2}: {:?}",
+            m.kind,
+            m.at,
+            seen.chosen
+        );
+    }
+    assert!(comments > 0);
+    // The stand-in for Rough is never said.
+    assert!(said(&eval.session).iter().all(|(_, kind, _)| kind != "oni"));
+    // Today's hot comments come at full life, as the game has them.
+    for (t, kind, _) in said(&today.session) {
+        if kind == "comment_hot" {
+            let life = today.session.player.life_at(t);
+            assert!(life >= 0.999, "hot at {t:.2} with life {life}");
+        }
+    }
+    // Every line other than a comment is raised alike on both sides
+    // (whether it is said may differ: a comment said holds the voice).
+    let raised = |s: &PlaySession<FakeAudio, FakeInputs>| {
+        let log = s.announcer_log().unwrap();
+        log.moments
+            .iter()
+            .filter(|m| !matches!(m.kind.as_str(), "comment_hot" | "comment_good" | "oni"))
+            .map(|m| (m.kind.clone(), m.line.clone(), (m.at * 1e3).round() as i64))
+            .collect::<Vec<_>>()
+    };
+    let (ra, rb) = (raised(&today.session), raised(&eval.session));
+    let marker = |k: &str| crate::announcer::moments::is_marker(k);
+    let plain = |r: &[(String, Option<String>, i64)]| {
+        r.iter()
+            .filter(|(k, ..)| !marker(k) && k != "retort" && k != "mistake")
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(plain(&ra), plain(&rb));
+    assert!(today.lead > 0.0 && today.music_zero.is_finite());
+}
+
+/// The built-in English voice for the comparison: each line's takes as a
+/// play decodes them (the first four of its folder by name, as round
+/// S3b's listening files had them), each its decoded length and its tail;
+/// the stand-in for Rough (`comment oni`) left out.
+fn clank() -> crate::announcer::SharedVoice<f64> {
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers/Clank/en");
+    let mut v = crate::announcer::Voice::default();
+    let mut folders: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    folders.sort();
+    for d in folders {
+        let folder = d.file_name().unwrap().to_string_lossy().into_owned();
+        let Some(line) = Line::parse(&folder).filter(|l| *l != Line::CommentOni) else {
+            continue;
+        };
+        v.expect([line]);
+        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "mp3"))
+            .collect();
+        files.sort();
+        for f in files.into_iter().take(4) {
+            let bytes = std::fs::read(&f).unwrap();
+            let name = f.file_name().unwrap().to_string_lossy().into_owned();
+            let take = crate::announcer::TakeId::of(&format!("en/{folder}/{name}"), &bytes);
+            let audio = ddi_platform::decode_all::decode(&bytes, Some("mp3")).unwrap();
+            let length = audio.frames() as f64 / f64::from(audio.sample_rate);
+            let tail = ddi_library::announcer::tail::tail(&audio.channels, audio.sample_rate);
+            v.add_take(line, take, length, tail);
+        }
+    }
+    v.set_made(crate::announcer::Made::Play {
+        id: "bundled:clank".into(),
+        choice: "en".into(),
+        seed: 0x54a,
+    });
+    Rc::new(RefCell::new(v))
+}
+
+/// The comments counted as contradicting how the play was going, on
+/// both sides alike: `comment hot` (praise) started while the accuracy
+/// over the last eight bars was under Strong's edge, `comment good`
+/// while it was under Even's (the proposed bands, [`ddi_voice_director::Bands`]).
+fn contradicts(kind: &str, trend: Option<f64>) -> bool {
+    let bands = ddi_voice_director::Bands::default();
+    match (kind, trend) {
+        ("comment_hot", Some(t)) => t < bands.strong,
+        ("comment_good", Some(t)) => t < bands.even,
+        _ => false,
+    }
+}
+
+/// The comparison, written as JSON to `DDI_S4A_OUT` for the maintainer's
+/// page and listening files: each play's chart and outcome, its samples
+/// (life, accuracy so far, the trend, the form), the evaluation at each
+/// bar, and for each side every line said in play (start, voiced end,
+/// cut, kind, folder, take) and every comment raised; the music's
+/// position at song second 0 for the listening files.
+#[test]
+#[ignore]
+fn compare_today_and_the_evaluation() {
+    use serde_json::json;
+    let out = std::env::var_os("DDI_S4A_OUT").expect("DDI_S4A_OUT: where to write");
+    let form_name = |f: Option<Form>| f.map(Form::name);
+    let mut plays = Vec::new();
+    for plan in plans() {
+        let song = bundled(plan.song);
+        let chart = chart_of(&song, plan.difficulty);
+        let today = play_side(&song, chart, plan.profile, plan.seed, clank(), false);
+        let eval = play_side(&song, chart, plan.profile, plan.seed, clank(), true);
+        let SessionEvent::Finished { results, facts, .. } = &eval.end else {
+            panic!("{}: not finished", plan.name);
+        };
+        let SessionEvent::Finished {
+            results: r2,
+            facts: f2,
+            ..
+        } = &today.end
+        else {
+            panic!("{}: not finished", plan.name);
+        };
+        assert_eq!(format!("{results:?}"), format!("{r2:?}"), "{}", plan.name);
+        assert_eq!(format!("{:?}", facts.log), format!("{:?}", f2.log));
+        let seen = eval.seen.as_ref().unwrap().borrow();
+        let p = &eval.session.player;
+        let ddi = results.score.ddi.expect("DDI's score");
+        if !results.failed {
+            assert_eq!(seen.sums, (ddi.points, ddi.most), "{}", plan.name);
+        }
+        let notes: Vec<f64> = p
+            .judge()
+            .notes()
+            .iter()
+            .filter(|n| n.judgeable && n.note.kind.is_tap_like())
+            .map(|n| n.seconds)
+            .collect();
+        let first = notes.iter().copied().fold(f64::INFINITY, f64::min);
+        let last = notes.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        // The accuracy so far at song second `t`: the last sample's; the
+        // trend and the form: the last bar's ended by then (they move
+        // only as a bar ends).
+        let at = |t: f64| {
+            let sample = seen.samples.iter().take_while(|s| s.t <= t + 1e-9).last();
+            let bar = seen.points.iter().take_while(|q| q.at <= t + 1e-9).last();
+            (
+                sample.and_then(|s| s.accuracy),
+                bar.map(|q| q.trend),
+                bar.and_then(|q| q.form),
+            )
+        };
+        let side = |s: &PlaySession<FakeAudio, FakeInputs>| {
+            let log = s.announcer_log().expect("a log");
+            let lines: Vec<serde_json::Value> = log
+                .lines
+                .iter()
+                .map(|l| {
+                    let kind = &log.moments[l.moment as usize].kind;
+                    let here = at(l.start);
+                    json!({
+                        "start": l.start,
+                        "end": l.end,
+                        "cut": l.cut.map(|c| c.at),
+                        "kind": kind,
+                        "line": l.line,
+                        "take": l.take.path,
+                        "trend": here.1,
+                        "accuracy": here.0,
+                        "form": form_name(here.2),
+                        "life": f64::from(s.player.life_at(l.start)),
+                        "contradicts": contradicts(kind, here.1),
+                    })
+                })
+                .collect();
+            let said: std::collections::BTreeSet<u32> =
+                log.lines.iter().map(|l| l.moment).collect();
+            let unsaid: Vec<serde_json::Value> = log
+                .moments
+                .iter()
+                .enumerate()
+                .filter(|(i, m)| {
+                    !said.contains(&(*i as u32))
+                        && matches!(
+                            m.kind.as_str(),
+                            "comment_hot" | "comment_good" | "danger" | "oni"
+                        )
+                })
+                .map(|(_, m)| json!({"at": m.at, "kind": m.kind}))
+                .collect();
+            json!({"lines": lines, "unsaid": unsaid})
+        };
+        let samples: Vec<serde_json::Value> = seen
+            .samples
+            .iter()
+            .map(|s| {
+                json!({
+                    "t": s.t, "life": s.life, "accuracy": s.accuracy,
+                    "trend": s.trend, "form": form_name(s.form),
+                })
+            })
+            .collect();
+        let bars: Vec<serde_json::Value> = seen
+            .points
+            .iter()
+            .map(|q| {
+                json!({
+                    "at": q.at, "bar": q.bar, "accuracy": q.accuracy,
+                    "trend": q.trend, "form": form_name(q.form),
+                })
+            })
+            .collect();
+        let c = &song.charts[chart];
+        plays.push(json!({
+            "name": plan.name,
+            "about": plan.about,
+            "song": song.title,
+            "song_id": plan.song,
+            "chart": format!("{:?} {}", c.difficulty, c.meter),
+            "seed": plan.seed,
+            "notes": notes.len(),
+            "first_note": first,
+            "last_note": last,
+            "end": eval.session.player.judge_time(HostTime(*eval.session.audio().clock.borrow())),
+            "music_zero": eval.music_zero,
+            "results": {
+                "accuracy": ddi.accuracy as f64 / 100.0,
+                "percent": ddi.percent as f64 / 100.0,
+                "grade": results.grade,
+                "lamp": results.ddi.as_ref().map(|d| format!("{:?}", d.lamp)),
+                "failed": results.failed,
+                "max_combo": results.max_combo,
+                "taps": results.tally.taps,
+                "let_go": results.tally.let_go,
+            },
+            "samples": samples,
+            "bars": bars,
+            "today": side(&today.session),
+            "evaluation": side(&eval.session),
+        }));
+        assert_eq!(today.lead, eval.lead);
+    }
+    let doc = json!({
+        "evaluation": ddi_voice_director::EVALUATION,
+        "rules": ddi_voice_director::RULES,
+        "bands": Evaluation::default().bands,
+        "bars": Evaluation::default().bars,
+        "hold": Evaluation::default().hold,
+        "plays": plays,
+    });
+    std::fs::write(&out, serde_json::to_string_pretty(&doc).unwrap()).unwrap();
+}

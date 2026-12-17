@@ -1447,7 +1447,23 @@ pub struct Announcer<B> {
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
     pub trace: Trace,
+    /// Round S4a's comparison, in tests alone (`play/tests/stage/
+    /// compare.rs`): the comment due each frame worked out from the
+    /// frame's judgments ([`Announcer::evaluate`]) in place of the
+    /// life's. Nothing a player can reach sets it.
+    #[cfg(test)]
+    pub(crate) remarks: Option<Remarks>,
+    /// What `remarks` last said.
+    #[cfg(test)]
+    evaluated: Option<Line>,
 }
+
+/// Round S4a's comparison (tests alone): the comment due after a frame's
+/// judgments (`player`'s, `events`, judged to song second `t`).
+#[cfg(test)]
+pub(crate) type Remarks = Box<
+    dyn FnMut(&ddi_engine::player::Player, &[ddi_engine::judge::JudgeEvent], f64) -> Line,
+>;
 
 /// A director of `place` for a play on the music's `timing`: its play
 /// starts where the music's does (the retort's first seconds counted
@@ -1514,6 +1530,10 @@ impl<B> Announcer<B> {
             recorder: None,
             replayed: None,
             trace: Trace::default(),
+            #[cfg(test)]
+            remarks: None,
+            #[cfg(test)]
+            evaluated: None,
         }
     }
 
@@ -1522,6 +1542,32 @@ impl<B> Announcer<B> {
     pub fn logged(mut self) -> Announcer<B> {
         self.recorder = Some(kept::Recorder::new());
         self
+    }
+
+    /// Round S4a's comparison (tests alone): the comment due after this
+    /// frame's judgments, from [`Announcer::remarks`] where a test set it.
+    #[cfg(test)]
+    pub(crate) fn evaluate(
+        &mut self,
+        player: &ddi_engine::player::Player,
+        events: &[ddi_engine::judge::JudgeEvent],
+        t: f64,
+    ) {
+        if let Some(remarks) = self.remarks.as_mut() {
+            self.evaluated = Some(remarks(player, events, t));
+        }
+    }
+
+    /// The comment due in `m`: the life's ([`life_line`]); in round S4a's
+    /// comparison (tests alone) the evaluation's, danger still the life's.
+    fn comment_line(&self, m: &Moment) -> Line {
+        #[cfg(test)]
+        if let Some(line) = self.evaluated
+            && !m.danger
+        {
+            return line;
+        }
+        life_line(m)
     }
 
     /// Tests: what it sees and says kept for a log whatever the play
@@ -2301,11 +2347,11 @@ impl<B> Announcer<B> {
             && self.ahead.is_some()
             && match self.director.held() {
                 Some((_, kind)) => {
-                    let now = moments::kind(life_line(m));
+                    let now = moments::kind(self.comment_line(m));
                     kind != now && !(m.lives.is_some() && kind == moments::kind(Line::CommentOni))
                 }
                 None => {
-                    let mut from = self.remarks_from[comment_index(life_line(m))];
+                    let mut from = self.remarks_from[comment_index(self.comment_line(m))];
                     if m.lives.is_some() {
                         from = from.min(self.remarks_from[comment_index(Line::CommentOni)]);
                     }
@@ -2620,7 +2666,7 @@ impl<B> Announcer<B> {
                 return None;
             }
         }
-        let life = life_line(m);
+        let life = self.comment_line(m);
         // On a battery gauge `oni` (5.1's in courses), else the life's
         // line.
         let oni = m.lives.is_some();
