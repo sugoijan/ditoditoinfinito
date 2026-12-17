@@ -573,7 +573,8 @@ pub struct Retort {
     pub cooldown: f64,
     /// Retorts a play at most.
     pub per_play: u32,
-    /// Never before this second of the voice's clock (a play's start).
+    /// Never in a play's first seconds: this many from its start (the
+    /// voice's clock from 0, or from [`crate::Director::play_starts_at`]).
     pub not_before: f64,
     /// In a battle stage, against the player's own praise (never a
     /// battle line).

@@ -217,12 +217,19 @@ pub struct Director<'a> {
     place: Place,
     started: Place,
     now: Option<Now>,
+    /// The line last said whole, once its sound is over: a mistake just
+    /// after its voice may still draw the retort (C6's window, for a
+    /// sound whose tail is shorter than it).
+    ended: Option<Now>,
     waiting: Vec<Queued>,
     cooldowns: BTreeMap<String, f64>,
     /// Takes said a line, for its rotation.
     said: BTreeMap<String, usize>,
     retorts: u32,
     last_retort: Option<f64>,
+    /// The voice's time its play started at: the retort's first seconds
+    /// count from it ([`Director::play_starts_at`]).
+    play_from: f64,
     commands: Vec<Command>,
     /// The commands given so far, drained or not: a started sound's
     /// number.
@@ -289,11 +296,13 @@ impl<'a> Director<'a> {
             place,
             started: place,
             now: None,
+            ended: None,
             waiting: Vec::new(),
             cooldowns: BTreeMap::new(),
             said: BTreeMap::new(),
             retorts: 0,
             last_retort: None,
+            play_from: 0.0,
             commands: Vec::new(),
             issued: 0,
             trace: Book::default(),
@@ -317,6 +326,13 @@ impl<'a> Director<'a> {
 
     pub fn rules(&self) -> &'a Rules {
         self.rules
+    }
+
+    /// The voice's time `t` its play starts at (the game's audio clock):
+    /// no retort in the play's first [`crate::Retort::not_before`]
+    /// seconds from it. 0 where not given, as the study's plays start.
+    pub fn play_starts_at(&mut self, t: f64) {
+        self.play_from = t;
     }
 
     /// Where it decides now.
@@ -497,6 +513,7 @@ impl<'a> Director<'a> {
         // Whatever spoke before it has had its say: the play started this
         // one here.
         self.now = None;
+        self.ended = None;
         let p = Pending {
             class: kind.class,
             kind,
@@ -607,7 +624,7 @@ impl<'a> Director<'a> {
                 }
                 self.start_waiting(t, lines);
             } else if quiet == Some(t) {
-                self.now = None;
+                self.ended = self.now.take();
             } else {
                 self.look_again(t, lines);
             }
@@ -816,13 +833,13 @@ impl<'a> Director<'a> {
     fn retort_for(&self, t: f64, lines: &dyn Lines) -> Option<(&'a Kind, usize)> {
         let r = &self.rules.retort;
         let kind = self.rules.kinds.iter().find(|k| k.has(Tag::Retort))?;
-        if !r.enabled || t < r.not_before || self.retorts >= r.per_play {
+        if !r.enabled || t - self.play_from < r.not_before || self.retorts >= r.per_play {
             return None;
         }
         if self.last_retort.is_some_and(|l| t - l < r.cooldown) {
             return None;
         }
-        let n = self.now.as_ref()?;
+        let n = self.now.as_ref().or(self.ended.as_ref())?;
         let allowed = match self.place {
             Place::Play => true,
             Place::Stage => r.in_stage && !n.battle,
@@ -1377,6 +1394,7 @@ impl<'a> Director<'a> {
             MIN_FADE
         };
         let Some(n) = self.now.take() else { return t };
+        self.ended = None;
         self.fades.retain(|f| f.until > t);
         // A line cut ends with its fade.
         if let Some((end, by)) = self.last_end

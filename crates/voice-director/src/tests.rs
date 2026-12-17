@@ -153,6 +153,59 @@ fn no_retort_before_its_first_second_nor_past_its_budget() {
     assert_eq!(r.trace.iter().filter(|e| e.kind == "retort").count(), 1);
 }
 
+/// The game's voice runs on the audio clock, its play starting anywhere
+/// on it (round S3b): the retort's first 10 s count from the play's
+/// start, as given ([`Director::play_starts_at`]).
+#[test]
+fn no_retort_in_a_play_s_first_seconds_wherever_it_starts() {
+    let rules = Rules::default();
+    let p = pack(true);
+    for (start, praise, retort) in [(1000.0, 1005.0, false), (1000.0, 1015.0, true)] {
+        let mut lines = PackLines::new(&p);
+        let mut d = Director::new(&rules, Place::Play);
+        d.play_starts_at(start);
+        d.frame(praise, &[m(praise, "milestone")], &mut lines);
+        d.advance(praise + 0.5, &mut lines);
+        d.frame(
+            praise + 0.5,
+            &[about(praise + 0.5, "combo_broken", 1)],
+            &mut lines,
+        );
+        let kinds: Vec<String> = d.entries_from(0).map(|e| e.kind.clone()).collect();
+        assert_eq!(
+            kinds.iter().any(|k| k == "retort"),
+            retort,
+            "{praise}: {kinds:?}"
+        );
+    }
+}
+
+/// A praise whose sound has no tail is over as its voice is: a mistake
+/// up to 0.4 s later still draws the retort (C6's window, round S3b),
+/// said at once, nothing left to cut; later, combo stopped.
+#[test]
+fn the_retort_s_window_outlasts_a_praise_without_a_tail() {
+    let rules = Rules::default();
+    let mut p = pack(true);
+    p.lines[0] = line("gameplay 100 combo", 1.5, 1.5);
+    for (after, retort) in [(0.3, true), (0.5, false)] {
+        let mut lines = PackLines::new(&p);
+        let mut d = Director::new(&rules, Place::Play);
+        d.frame(30.0, &[m(30.0, "milestone")], &mut lines);
+        let miss = 30.0 + 1.5 + after;
+        d.advance(miss, &mut lines);
+        d.frame(miss, &[about(miss, "combo_broken", 1)], &mut lines);
+        let fates: Vec<(String, Fate)> = d
+            .entries_from(0)
+            .map(|e| (e.kind.clone(), e.fate))
+            .collect();
+        let said = |k: &str| fates.contains(&(k.to_string(), Fate::Said));
+        assert_eq!(said("retort"), retort, "{after}: {fates:?}");
+        assert_eq!(said("combo_broken"), !retort, "{after}: {fates:?}");
+        assert!(said("milestone"), "{after}: {fates:?}");
+    }
+}
+
 #[test]
 fn a_milestone_waits_behind_a_remark_within_its_window() {
     let r = run(
