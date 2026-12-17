@@ -347,7 +347,7 @@ sources-plugins-section = Plugins
 # The section's lead, muted, wrapped over the rows' width above them: what
 # a plugin is, what switching one on means, how to add one, and that the
 # game never fetches one itself. Said once.
-sources-plugins-lead = A plugin is a program that finds songs for Find songs. It runs on this computer with your access to your files and the network, like any program you run, and the game cannot check what it does: switch on only plugins from people you trust. To add one, put its folder in the plugins folder, come back here, choose Look again and switch it on. The game never downloads, installs or updates plugins.
+sources-plugins-lead = A plugin is a program that finds songs for Find songs. It runs on this computer with your access to your files and the network, like any program you run, and the game cannot check what it does: enable only plugins from people you trust. To add one, put its folder in the plugins folder, come back here, choose Look again and enable it. The game never downloads, installs or updates plugins.
 
 # A row's label: the folder plugins are installed in.
 sources-plugins-folder = Plugins folder
@@ -397,17 +397,16 @@ sources-plugins-installed-heading = INSTALLED PLUGINS
 sources-plugins-none = No plugin is installed.
 sources-plugins-none-description = Put a plugin's folder in the plugins folder, then choose Look again.
 
-# Beside a plugin's switch, muted (about 40 letters, cut where longer):
-# what its folder says of it. The version and the publisher are the
-# plugin's own words; the digest is the first characters of its program's
-# SHA-256, for comparing with what its publisher lists.
+# On a plugin's card, muted (about 40 letters, cut where longer): whether
+# it is on, and what its folder says of it. The version and the publisher
+# are the plugin's own words.
 # Variables:
+#   $state (String) - On or Off (common-on, common-off)
 #   $version (String) - its version (data)
 #   $publisher (String) - its publisher as it names itself (data)
-#   $sha (String) - the start of its program's SHA-256 (data)
-sources-plugins-version-by = Version { $version } · { $publisher } · { $sha }
+sources-plugins-version-by = { $state } · Version { $version } · { $publisher }
 
-# Beside a plugin's switch in its version's place, where it cannot run now
+# On a plugin's card in that line's place, where it cannot run now
 # (about 40 letters, cut where longer): it failed three times this run;
 # it did not start as its plugin.toml says; it speaks a newer protocol
 # than this game; or an older one.
@@ -443,12 +442,12 @@ sources-plugins-now-program-changed = Its program changed after the game read th
 #   $state (String) - sources-plugins-now-on or sources-plugins-now-off
 sources-plugins-now-fresh = Its program was replaced, so it has a fresh start. { $state }
 
-# A row under each plugin's switch: its one button (about 16 letters),
-# opening a small window of the plugin's details, and the row's sentence.
+# The buttons on a plugin's card (about 10 letters each): switch it on
+# (asked first, sources-plugins-ask-title) where it is off, or off where it
+# is on; and open a small window of its details.
+sources-plugins-enable = Enable
+sources-plugins-disable = Disable
 sources-plugins-details = Details
-# Variables:
-#   $name (String) - the plugin's own name (data)
-sources-plugins-details-description = Shows what { $name } does, how far its songs may go, its page and the SHA-256 of its program.
 
 # The details window (its title is the plugin's own name): under what it
 # is now (sources-plugins-now-*), its version and publisher as it says,
@@ -528,12 +527,12 @@ sources-plugins-refused-program-description = It has no program for this compute
 # title, its text, and its two buttons (Keep it off chosen first).
 # Variables:
 #   $name (String) - the plugin's own name (data)
-sources-plugins-ask-title = Switch on { $name }?
+sources-plugins-ask-title = Enable { $name }?
 # Variables:
 #   $name (String) - the plugin's own name (data)
 #   $publisher (String) - its publisher as it names itself (data)
-sources-plugins-ask-body = { $name }, from { $publisher } as it says, is a program. Switched on, it runs on this computer whenever Find songs asks it for songs, with your access to your files and the network, like any program you run. The game cannot check what it does: switch it on only if you trust where it came from.
-sources-plugins-ask-yes = Switch on
+sources-plugins-ask-body = { $name }, from { $publisher } as it says, is a program. Once enabled, it runs on this computer whenever Find songs asks it for songs, with your access to your files and the network, like any program you run. The game cannot check what it does: enable it only if you trust where it came from.
+sources-plugins-ask-yes = Enable
 sources-plugins-ask-no = Keep it off
 
 # Options' notice once a switch changed, or the folder was read again.

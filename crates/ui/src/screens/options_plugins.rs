@@ -11,11 +11,11 @@
 //!   Look again (the folder read again).
 //! - **This computer**, the source built into the game: its switch, the
 //!   same setting `--sources` writes; its folders are chosen on Find songs.
-//! - **Each installed plugin**: its switch (switching one on asks first,
-//!   the shell's), beside it its version, publisher and digest as its
-//!   folder says or what keeps it from running now, its description what
-//!   it is now; under it a row whose Details opens [`dialog`]: what
-//!   it is now, its version and publisher, what it does, how far its
+//! - **Each installed plugin**: one card, with On or Off, its version and
+//!   publisher as its folder says, or what keeps it from running now; its
+//!   description what it is now; its buttons Enable or Disable (switching
+//!   one on asks first, the shell's) and Details, which opens [`dialog`]:
+//!   what it is now, its version and publisher, what it does, how far its
 //!   songs may go, its page (Open its page) and its program's whole
 //!   SHA-256 (Copy). A folder that is no plugin the game takes says why.
 //!
@@ -34,7 +34,6 @@ use ddi_l10n::msg::{common, sources as m};
 
 use super::data::{OptionDef, OptionKind, OptionSection};
 use super::find_songs::Reach;
-use crate::screen::Cx;
 
 /// The section's id (its English name).
 pub const SECTION: &str = "Plugins";
@@ -44,18 +43,12 @@ pub const FOLDER: &str = "plugins.folder";
 pub const THIS_COMPUTER: &str = "plugins.this-computer";
 /// The row saying no plugin is installed.
 pub const NONE: &str = "plugins.none";
-/// A plugin's switch, by its id after the prefix.
+/// A plugin's card, by its id after the prefix.
 pub const PLUGIN: &str = "plugins.plugin.";
-/// A plugin's Details row, by its id after the prefix.
-pub const DETAILS: &str = "plugins.details.";
 /// A plugin's details dialog among the layers.
 pub const DETAILS_DIALOG: &str = "plugin-details";
 /// A folder that is not a plugin the game takes, by its place in the list.
 pub const REFUSED: &str = "plugins.refused.";
-
-/// How many characters of a program's SHA-256 its row shows (the whole in
-/// its details).
-pub const SHORT_SHA: usize = 12;
 
 /// The most characters of what the shell read that a refused folder's
 /// description shows (the reader's words, a path), so that it stays a
@@ -208,7 +201,7 @@ pub fn section(view: &PluginsView) -> OptionSection {
         ));
     }
     for p in &view.plugins {
-        rows.extend(plugin_rows(p));
+        rows.push(plugin_row(p));
     }
     for (i, r) in view.refused.iter().enumerate() {
         rows.push(refused_row(i, r));
@@ -225,10 +218,9 @@ pub fn section(view: &PluginsView) -> OptionSection {
     }
 }
 
-/// A plugin's switch (or, where it cannot run here at all, its row
-/// saying why) and its Details row.
-fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
-    let name: String = UiText::data(&p.name).into();
+/// A plugin's card: what it is now, and its buttons, Enable or Disable
+/// (none where it cannot run here at all) and Details ([`press`]).
+fn plugin_row(p: &PluginView) -> OptionDef {
     let state: Option<UiText> = match p.state {
         State::Ready => None,
         State::StoppedWorking => Some(m::plugins_state_stopped()),
@@ -240,39 +232,63 @@ fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
         } => Some(m::plugins_state_older()),
         State::FreshStart => Some(m::plugins_state_fresh()),
     };
-    let note: String = state
-        .unwrap_or_else(|| {
-            let short: String = p.sha256.chars().take(SHORT_SHA).collect();
-            m::plugins_version_by(p.version.as_str(), p.publisher.as_str(), short)
-        })
-        .into();
-    let mut out = Vec::new();
-    let id = format!("{PLUGIN}{}", p.id);
-    let description: String = now(p).into();
-    if matches!(p.state, State::Incompatible { .. }) {
-        // Nothing to switch: it cannot run with this game.
-        out.push(row(
-            &id,
-            name,
-            OptionKind::Actions(Vec::new()),
-            0,
-            note,
-            description,
-        ));
+    let note = state.unwrap_or_else(|| {
+        let on = if p.on { common::on() } else { common::off() };
+        m::plugins_version_by(on, p.version.as_str(), p.publisher.as_str())
+    });
+    let switch = if p.on {
+        m::plugins_disable()
     } else {
-        out.push(switch(&id, name, p.on, note, description));
+        m::plugins_enable()
+    };
+    let switches = switches(p);
+    let mut buttons: Vec<String> = Vec::new();
+    if switches {
+        buttons.push(switch.into());
     }
-    // Its label the plugin's name, the description panel's title while
-    // the row is focused (the row under the switch says Details).
-    out.push(row(
-        &format!("{DETAILS}{}", p.id),
+    buttons.push(m::plugins_details().into());
+    let mut out = row(
+        &format!("{PLUGIN}{}", p.id),
         UiText::data(&p.name).into(),
-        OptionKind::Actions(vec![m::plugins_details().into()]),
+        OptionKind::Actions(buttons),
         0,
-        String::new(),
-        m::plugins_details_description(UiText::data(&p.name)).into(),
-    ));
+        note.into(),
+        now(p).into(),
+    );
+    // Off by default: counted at Basic where it is on, as a switch is.
+    if switches {
+        out.default = Some(0);
+        out.changes = Some(usize::from(p.on));
+    }
     out
+}
+
+/// Whether a plugin can be switched on or off (one that cannot run with
+/// this game cannot).
+fn switches(p: &PluginView) -> bool {
+    !matches!(p.state, State::Incompatible { .. })
+}
+
+/// What a button of a plugin's card does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Press<'a> {
+    /// Enable (`true`) or Disable: the shell's, which asks before it
+    /// switches one on.
+    Switch(&'a PluginView, bool),
+    /// Details: [`dialog`].
+    Details(&'a PluginView),
+}
+
+/// What button `button` of row `id` does, where the row is a plugin's as
+/// `view` has it.
+pub fn press<'a>(view: &'a PluginsView, id: &str, button: usize) -> Option<Press<'a>> {
+    let plugin = plugin_of(id)?;
+    let p = view.plugins.iter().find(|p| p.id == plugin)?;
+    match (switches(p), button) {
+        (true, 0) => Some(Press::Switch(p, !p.on)),
+        (true, 1) | (false, 0) => Some(Press::Details(p)),
+        _ => None,
+    }
 }
 
 /// What a plugin is now, a sentence.
@@ -349,24 +365,7 @@ pub fn details(p: &PluginView) -> Vec<(String, &'static str)> {
     ]
 }
 
-/// The plugin a row of the section is of, where `id` is a Details row
-/// (the dialog to open, as the shell knows it now).
-pub fn details_of<'a>(view: &'a PluginsView, id: &str) -> Option<&'a PluginView> {
-    let plugin = id.strip_prefix(DETAILS)?;
-    view.plugins.iter().find(|p| p.id == plugin)
-}
-
-/// The shell's part of a Details row's press: the dialog over Options,
-/// where `id` is one of `view`'s; whether it opened.
-pub fn open_details(env: &super::Env, view: &PluginsView, id: &str, cx: &mut Cx) -> bool {
-    let Some(p) = details_of(view, id) else {
-        return false;
-    };
-    cx.overlay(dialog(env.clone(), p.clone()), true);
-    true
-}
-
-/// A plugin's details over Options (its Details row): its name, what it
+/// A plugin's details over Options (its card's Details): its name, what it
 /// is now, its version and publisher as it says, what it does, how far
 /// its songs may go, its page and its program's SHA-256 ([`details`]: the
 /// digest's label and the digest one paragraph); Close (chosen first),
@@ -466,9 +465,9 @@ fn row(
     r
 }
 
-/// The plugin a switch's or a Details row is of.
+/// The plugin a card is of.
 pub fn plugin_of(id: &str) -> Option<&str> {
-    id.strip_prefix(PLUGIN).or_else(|| id.strip_prefix(DETAILS))
+    id.strip_prefix(PLUGIN)
 }
 
 /// A section in every state a row can be in (the tests' and the

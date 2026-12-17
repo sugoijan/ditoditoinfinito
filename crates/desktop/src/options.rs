@@ -179,10 +179,16 @@ impl Shared {
                     self.read_plugins(true);
                 }
             }
-            // A plugin's Details: its dialog (its page and its digest's copy
-            // asked of the shell from there).
-            OptionsCall::Action { id, .. } => {
-                section::open_details(&self.env, &self.plugins_view(), id, cx);
+            // A plugin's card: Enable or Disable, or its details' dialog (its
+            // page and its digest's copy asked of the shell from there).
+            OptionsCall::Action { id, button } => {
+                match section::press(&self.plugins_view(), id, *button) {
+                    Some(section::Press::Switch(p, on)) => self.switch_asking(&p.id, on, cx),
+                    Some(section::Press::Details(p)) => {
+                        cx.overlay(section::dialog(self.env.clone(), p.clone()), true);
+                    }
+                    None => {}
+                }
             }
             OptionsCall::Change { id, index } if id == section::THIS_COMPUTER => {
                 let on = *index == 1;
@@ -194,39 +200,10 @@ impl Shared {
                 }
                 .into();
             }
+            // The count's Reset at Basic, a plugin switched back off.
             OptionsCall::Change { id, index } => {
-                let Some(plugin) = section::plugin_of(id)
-                    .and_then(|p| self.installed().into_iter().find(|i| i.id() == p))
-                else {
-                    return;
-                };
-                let on = *index == 1;
-                let name = plugin
-                    .manifest
-                    .name
-                    .get(ddi_l10n::current().tag)
-                    .to_string();
-                if !on {
-                    self.switch(&plugin, false, &name);
-                } else if !plugins::switched_on().contains(plugin.id()) {
-                    // Asked once, Keep it off chosen first; the row stays
-                    // off meanwhile.
-                    let shared = self.clone();
-                    let (yes_name, publisher) = (name.clone(), plugin.manifest.publisher.clone());
-                    let dialog = ddi_ui::screens::dialog::ConfirmDialog::new(
-                        self.env.clone(),
-                        &msg::plugins_ask_title(name.as_str()),
-                        &msg::plugins_ask_body(name.as_str(), publisher.as_str()),
-                        &msg::plugins_ask_yes(),
-                        Rc::new(move |cx| {
-                            shared.switch(&plugin, true, &yes_name);
-                            shared.plugins_changed();
-                            shared.send(cx);
-                        }),
-                    )
-                    .with_no(&msg::plugins_ask_no())
-                    .named("plugin-switch-on");
-                    cx.overlay(dialog, true);
+                if let Some(plugin) = section::plugin_of(id) {
+                    self.switch_asking(plugin, *index == 1, cx);
                 }
             }
             OptionsCall::Leave
@@ -236,6 +213,43 @@ impl Shared {
             | OptionsCall::Tick => {}
         }
         self.plugins_changed();
+    }
+
+    /// The installed plugin `id` switched off, or on once the player says
+    /// so (Keep it off chosen first; it stays off meanwhile).
+    fn switch_asking(self: &Rc<Self>, id: &str, on: bool, cx: &mut Cx) {
+        use ddi_l10n::msg::sources as msg;
+        let Some(plugin) = self.installed().into_iter().find(|i| i.id() == id) else {
+            return;
+        };
+        let name = plugin
+            .manifest
+            .name
+            .get(ddi_l10n::current().tag)
+            .to_string();
+        if !on {
+            self.switch(&plugin, false, &name);
+            return;
+        }
+        if plugins::switched_on().contains(plugin.id()) {
+            return;
+        }
+        let shared = self.clone();
+        let (yes_name, publisher) = (name.clone(), plugin.manifest.publisher.clone());
+        let dialog = ddi_ui::screens::dialog::ConfirmDialog::new(
+            self.env.clone(),
+            &msg::plugins_ask_title(name.as_str()),
+            &msg::plugins_ask_body(name.as_str(), publisher.as_str()),
+            &msg::plugins_ask_yes(),
+            Rc::new(move |cx| {
+                shared.switch(&plugin, true, &yes_name);
+                shared.plugins_changed();
+                shared.send(cx);
+            }),
+        )
+        .with_no(&msg::plugins_ask_no())
+        .named("plugin-switch-on");
+        cx.overlay(dialog, true);
     }
 
     /// Plugin `p` switched as asked, and the notice says so.

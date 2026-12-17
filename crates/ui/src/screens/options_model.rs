@@ -1141,7 +1141,7 @@ impl OptionsModel {
             .iter()
             .filter(|s| s.id == id || super::options_tree::shell_home(&s.id) == Some(id))
             .flat_map(|s| &s.options)
-            .filter(|o| o.level == Level::Advanced && o.changed())
+            .filter(|o| o.level == Level::Advanced && o.changed_count() > 0)
             .filter_map(|o| Some((o.id.clone(), o.default?)))
             .collect()
     }

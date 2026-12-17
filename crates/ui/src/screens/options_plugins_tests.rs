@@ -73,37 +73,36 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
             FOLDER,
             THIS_COMPUTER,
             "plugins.plugin.good",
-            "plugins.details.good",
             "plugins.plugin.tired",
-            "plugins.details.tired",
             "plugins.plugin.future",
-            "plugins.details.future",
             "plugins.refused.0",
         ]
     );
     assert!(s.options.iter().all(|o| o.level == Level::Advanced));
-    // Switches, off by default.
-    for id in [THIS_COMPUTER, "plugins.plugin.good", "plugins.plugin.tired"] {
-        let o = s.options.iter().find(|o| o.id == id).unwrap();
-        assert!(
-            matches!(&o.kind, OptionKind::Choices(c) if c.len() == 2),
-            "{id}"
-        );
-        assert_eq!(o.default, Some(0), "{id}");
-    }
     let by = |id: &str| s.options.iter().find(|o| o.id == id).unwrap();
-    // Its version, publisher and the start of its digest beside it, what
-    // it is now its sentence; the whole digest, what it does, how far its
-    // songs go and its page in its details.
+    // This computer a switch; each plugin one card of two buttons; all off
+    // by default.
+    assert!(matches!(&by(THIS_COMPUTER).kind, OptionKind::Choices(c) if c.len() == 2));
+    for (id, first, on) in [
+        ("plugins.plugin.good", "Enable", 0),
+        ("plugins.plugin.tired", "Disable", 1),
+    ] {
+        assert!(matches!(by(id).kind, OptionKind::Actions(_)), "{id}");
+        assert_eq!(by(id).values(), [first, "Details"], "{id}");
+        assert_eq!(by(id).changed_count(), on, "{id}");
+    }
+    for id in [THIS_COMPUTER, "plugins.plugin.good", "plugins.plugin.tired"] {
+        assert_eq!(by(id).default, Some(0), "{id}");
+    }
+    // Off or on, its version and publisher on it, what it is now its
+    // sentence; its digest, what it does, how far its songs go and its
+    // page in its details.
     let good = by("plugins.plugin.good");
-    assert_eq!(good.index, 0);
-    assert!(
-        good.note.contains("1.0.0") && good.note.contains("Tests"),
-        "{}",
-        good.note
-    );
-    assert!(good.note.contains(&"ab".repeat(SHORT_SHA / 2)));
-    assert!(!good.note.contains(&"ab".repeat(32)));
+    assert_eq!(good.label, "Test good");
+    assert_eq!(good.note, "Off · Version 1.0.0 · Tests");
+    let mut on = view().plugins[0].clone();
+    on.on = true;
+    assert_eq!(plugin_row(&on).note, "On · Version 1.0.0 · Tests");
     assert_eq!(good.description, "Switched off: it does not run.");
     let details: Vec<String> = super::details(&view().plugins[0])
         .into_iter()
@@ -124,7 +123,6 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
     }
     // On, and stopped for the run.
     let tired = by("plugins.plugin.tired");
-    assert_eq!(tired.index, 1);
     assert_eq!(
         tired.note,
         "Stopped working: off until the game starts again"
@@ -136,15 +134,9 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
     );
     // A protocol it does not speak: nothing to switch.
     let future = by("plugins.plugin.future");
-    assert_eq!(future.kind, OptionKind::Actions(Vec::new()));
+    assert_eq!(future.values(), ["Details"]);
+    assert_eq!(future.changed_count(), 0);
     assert_eq!(future.note, "Needs a newer version of the game");
-    let details = by("plugins.details.good");
-    assert_eq!(details.values(), ["Details"]);
-    assert!(
-        details.description.contains("Test good"),
-        "{}",
-        details.description
-    );
     let broken = by("plugins.refused.0");
     assert_eq!(broken.label, "broken");
     assert_eq!(broken.note, "Not taken: its plugin.toml does not read");
@@ -158,20 +150,37 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
         by("plugins.plugin.good").heading.as_deref(),
         Some("INSTALLED PLUGINS")
     );
-    assert_eq!(plugin_of("plugins.details.good"), Some("good"));
-    assert_eq!(
-        details_of(&view(), "plugins.details.tired").map(|p| p.id.as_str()),
-        Some("tired")
-    );
-    assert!(details_of(&view(), "plugins.plugin.tired").is_none());
     assert_eq!(plugin_of("plugins.plugin.tired"), Some("tired"));
     assert_eq!(plugin_of(FOLDER), None);
+}
+
+/// Each button of a plugin's card does what it says; one that cannot run
+/// with this game has Details alone.
+#[test]
+fn a_cards_buttons_do_what_they_say() {
+    let v = view();
+    let [good, tired, future] = &v.plugins[..] else {
+        panic!("three plugins");
+    };
+    for (id, button, does) in [
+        ("plugins.plugin.good", 0, Some(Press::Switch(good, true))),
+        ("plugins.plugin.good", 1, Some(Press::Details(good))),
+        ("plugins.plugin.good", 2, None),
+        ("plugins.plugin.tired", 0, Some(Press::Switch(tired, false))),
+        ("plugins.plugin.tired", 1, Some(Press::Details(tired))),
+        ("plugins.plugin.future", 0, Some(Press::Details(future))),
+        ("plugins.plugin.future", 1, None),
+        ("plugins.plugin.gone", 0, None),
+        (FOLDER, 0, None),
+    ] {
+        assert_eq!(press(&v, id, button), does, "{id} {button}");
+    }
 }
 
 #[test]
 fn the_sample_has_a_row_of_each_state() {
     let s = section(&sample_view());
-    assert_eq!(s.options.len(), 2 + 8 * 2 + 4);
+    assert_eq!(s.options.len(), 2 + 8 + 4);
 }
 
 /// A plugin whose program changed after the folder was read (round RS):
@@ -206,8 +215,7 @@ fn a_fresh_start_is_said_on_its_row() {
         .iter()
         .find(|o| o.id == "plugins.plugin.tired")
         .unwrap();
-    assert!(matches!(&tired.kind, OptionKind::Choices(c) if c.len() == 2));
-    assert_eq!(tired.index, 1);
+    assert_eq!(tired.values(), ["Disable", "Details"]);
     assert_eq!(tired.note, "Program replaced: a fresh start");
     assert!(
         tired
@@ -333,8 +341,21 @@ impl OptionsPlatform for Fake {
     fn leave(&self, _to: Leave, _cx: &mut Cx) {}
     fn section_row(&self, call: &OptionsCall, cx: &mut Cx) {
         self.log.borrow_mut().push(format!("{call:?}"));
-        if let OptionsCall::Action { id, .. } = call {
-            open_details(&self.env, &self.view.borrow(), id, cx);
+        if let OptionsCall::Action { id, button } = call {
+            let mut v = self.view.borrow_mut();
+            let (id, on) = match press(&v, id, *button) {
+                Some(Press::Switch(p, on)) => (p.id.clone(), on),
+                Some(Press::Details(p)) => {
+                    cx.overlay(dialog(self.env.clone(), p.clone()), true);
+                    return;
+                }
+                None => Default::default(),
+            };
+            for p in &mut v.plugins {
+                if p.id == id {
+                    p.on = on;
+                }
+            }
         }
         if let OptionsCall::Change { id, index } = call {
             let mut v = self.view.borrow_mut();
@@ -445,9 +466,13 @@ fn a_switch_and_a_button_go_to_the_shell_and_the_model_keeps_none_of_them() {
     r.h.run(0.3);
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
+    // The first plugin's own: Enable lit, pressed from its panel; its card
+    // then says On and offers Disable.
     r.row("plugins.plugin.good");
-    r.h.key("NumpadAdd", "+");
-    r.h.run(0.1);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
     let log = r.fake.log.borrow().clone();
     assert_eq!(
         log,
@@ -461,14 +486,22 @@ fn a_switch_and_a_button_go_to_the_shell_and_the_model_keeps_none_of_them() {
             ),
             format!(
                 "{:?}",
-                OptionsCall::Change {
+                OptionsCall::Action {
                     id: "plugins.plugin.good".into(),
-                    index: 1
+                    button: 0
                 }
             ),
         ]
     );
-    assert_eq!(r.env.state.borrow().value, "On");
+    assert_eq!(r.env.state.borrow().option_id, "plugins.plugin.good");
+    assert_eq!(r.env.state.borrow().value, "Disable");
+    assert!(
+        r.h.texts()
+            .iter()
+            .any(|t| t == "On · Version 1.0.0 · Tests"),
+        "{:?}",
+        r.h.texts()
+    );
     // Nothing of it in the settings.
     assert_eq!(Settings::load(), r.model.borrow().settings);
     assert_eq!(Settings::load().level, Level::Advanced);
@@ -679,40 +712,21 @@ fn the_description_panel_keeps_its_height_with_plugins_installed() {
     assert!(ddi_l10n::set_language("en"));
 }
 
-/// A plugin's Details row opens its dialog, by keys, by a pad and by a
+/// A plugin's Details opens its dialog, by keys, by a pad and by a
 /// tap: its name, what it is now, its version and publisher, what it
 /// does, how far its songs may go, its page and its whole SHA-256 in
 /// groups; Close chosen first, Open its page and Copy handed to the shell
 /// as requests, Copy then saying Copied; Back or Close closing it.
-/// A Details row is labeled with its plugin's name, so that the
-/// description panel says whose details it opens while it is focused.
 #[test]
-fn a_details_row_is_named_after_its_plugin_in_the_description() {
-    let details = plugin_rows(&view().plugins[0])
-        .into_iter()
-        .find(|o| o.id == "plugins.details.good")
-        .expect("its row");
-    assert_eq!(details.label, "Test good");
+fn a_plugins_details_open_in_a_dialog_from_its_card() {
     let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
     r.section(SONGS);
-    r.row("plugins.details.good");
-    r.h.run(0.2);
-    let panel = r.h.actor("Description");
-    let title = crate::hit::find(panel, "Title")
-        .and_then(|path| crate::hit::actor_at(panel, &path))
-        .map(|a| match &a.kind {
-            ddi_actor::Kind::Text(t) => t.text().to_string(),
-            _ => String::new(),
-        });
-    assert_eq!(title.as_deref(), Some("Test good"));
-}
-
-#[test]
-fn a_plugins_details_open_in_a_dialog_from_its_row() {
-    let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
-    r.section(SONGS);
-    r.row("plugins.details.good");
+    r.row("plugins.plugin.good");
+    // Plus lights Details; Enter opens the card's buttons on it.
+    r.h.key("NumpadAdd", "+");
     assert_eq!(r.env.state.borrow().value, "Details");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     let top = |r: &Rig| {
@@ -767,32 +781,39 @@ fn a_plugins_details_open_in_a_dialog_from_its_row() {
     r.h.key("Escape", "Escape");
     r.h.run(0.3);
     assert_ne!(top(&r), DETAILS_DIALOG);
-    assert_eq!(r.env.state.borrow().option_id, "plugins.details.good");
-    // A pad: its confirm opens it, its Back closes it.
-    r.h.pad(crate::nav::MenuAction::Start, true);
-    r.h.pad(crate::nav::MenuAction::Start, false);
-    r.h.run(0.3);
+    assert_eq!(r.env.state.borrow().option_id, "plugins.plugin.good");
+    // A pad: its confirm opens the buttons (the first lit again), right
+    // to Details and its confirm opens it, its Back closes it.
+    for action in [
+        crate::nav::MenuAction::Start,
+        crate::nav::MenuAction::Right,
+        crate::nav::MenuAction::Start,
+    ] {
+        r.h.pad(action, true);
+        r.h.pad(action, false);
+        r.h.run(0.3);
+    }
     assert_eq!(top(&r), DETAILS_DIALOG);
     r.h.pad(crate::nav::MenuAction::Back, true);
     r.h.pad(crate::nav::MenuAction::Back, false);
     r.h.run(0.3);
     assert_ne!(top(&r), DETAILS_DIALOG);
-    // A tap on the row's button: a plugin with no page has no Open its
+    // A tap on the card's button: a plugin with no page has no Open its
     // page; Close by a tap.
     let mut v = view();
     v.plugins[0].homepage = None;
     let mut r = rig(v, Level::Advanced, [1280.0, 720.0]);
     r.section(SONGS);
-    r.row("plugins.details.good");
+    r.row("plugins.plugin.good");
     let i = r
         .env
         .state
         .borrow()
         .option_rows
         .iter()
-        .position(|o| o == "plugins.details.good")
+        .position(|o| o == "plugins.plugin.good")
         .unwrap();
-    r.h.tap(PointerKind::Mouse, &format!("Option{i}.Button0"));
+    r.h.tap(PointerKind::Mouse, &format!("Option{i}.Button1"));
     r.h.run(0.3);
     assert_eq!(top(&r), DETAILS_DIALOG);
     assert_eq!(r.env.state.borrow().page_items, ["Close", "Copy"]);

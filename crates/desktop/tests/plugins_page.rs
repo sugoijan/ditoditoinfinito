@@ -184,6 +184,20 @@ impl Rig {
         panic!("no row {id}: {:?}", self.state().option_rows);
     }
 
+    /// Card `id`'s button `button`, from the panel Enter opens on the one
+    /// lit (the first lit again, then plus to it).
+    fn press(&mut self, id: &str, button: usize) {
+        self.row(id);
+        self.h.key("NumpadSubtract", "-");
+        for _ in 0..button {
+            self.h.key("NumpadAdd", "+");
+        }
+        self.h.key("Enter", "Enter");
+        self.h.run(0.3);
+        self.h.key("Enter", "Enter");
+        self.h.run(0.3);
+    }
+
     fn looked(&mut self) {
         let looking: String = ddi_l10n::msg::sources::plugins_folder_looking().into();
         self.until("the plugins folder read", move |r| {
@@ -354,9 +368,7 @@ fn the_plugins_page_from_none_to_find_songs() {
             section::FOLDER,
             section::THIS_COMPUTER,
             "plugins.plugin.crashing",
-            "plugins.details.crashing",
             "plugins.plugin.example",
-            "plugins.details.example",
             "plugins.refused.0",
             "plugins.refused.1",
         ]
@@ -374,12 +386,8 @@ fn the_plugins_page_from_none_to_find_songs() {
         "Not taken: no program for this computer"
     );
     let example = r.option("plugins.plugin.example");
-    assert_eq!(example.index, 0, "off until switched on");
-    assert!(
-        example.note.starts_with("Version 1.0.0 · Tests · "),
-        "{}",
-        example.note
-    );
+    assert_eq!(example.values(), ["Enable", "Details"], "off until enabled");
+    assert_eq!(example.note, "Off · Version 1.0.0 · Tests");
     assert_eq!(example.description, "Switched off: it does not run.");
     // Opening the page started nothing.
     assert!(r.songs.sources.borrow().is_none());
@@ -389,10 +397,8 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.row("plugins.plugin.example");
     r.shot("page2-panel-en.png");
     assert!(with_plugins <= 80.0, "{with_plugins}");
-    // Its details: Enter on its Details row, the dialog; Escape closes it.
-    r.row("plugins.details.example");
-    r.h.key("Enter", "Enter");
-    r.h.run(0.3);
+    // Its details: its card's second button, the dialog; Escape closes it.
+    r.press("plugins.plugin.example", 1);
     assert!(r.top_is(section::DETAILS_DIALOG), "{}", r.top());
     let texts = r.h.texts().join(" | ");
     for words in [
@@ -405,7 +411,9 @@ fn the_plugins_page_from_none_to_find_songs() {
         assert!(texts.contains(words), "{words}: {texts}");
     }
     r.shot("page2-details-en.png");
-    let copied = r.h.tap(PointerKind::Mouse, "Copy");
+    // (A touch: a mouse left over the cards would focus the card under it
+    // once the dialog is gone.)
+    let copied = r.h.tap(PointerKind::Touch, "Copy");
     assert!(
         copied
             .iter()
@@ -431,26 +439,26 @@ fn the_plugins_page_from_none_to_find_songs() {
     );
 
     // Switched on: asked first, Keep it off chosen first.
-    r.row("plugins.plugin.example");
-    r.h.key("NumpadAdd", "+");
-    r.h.run(0.3);
+    r.press("plugins.plugin.example", 0);
     assert_eq!(r.top(), "plugin-switch-on");
     let texts = r.h.texts().join(" ");
-    assert!(texts.contains("Switch on Test example?"), "{texts}");
+    assert!(texts.contains("Enable Test example?"), "{texts}");
     assert!(texts.contains("your files and the network"), "{texts}");
     r.shot("page-ask-en.png");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     assert_ne!(r.top(), "plugin-switch-on");
-    assert_eq!(r.option("plugins.plugin.example").index, 0);
+    assert_eq!(r.option("plugins.plugin.example").value(), "Enable");
     assert!(ddi_desktop::sources::plugins::switched_on().is_empty());
     assert!(r.songs.sources.borrow().is_none());
     // Asked again, and switched on.
-    r.h.key("NumpadAdd", "+");
-    r.h.run(0.3);
+    r.press("plugins.plugin.example", 0);
     r.h.tap(PointerKind::Mouse, "Confirm");
     r.h.run(0.3);
-    assert_eq!(r.option("plugins.plugin.example").index, 1);
+    let example = r.option("plugins.plugin.example");
+    assert_eq!(example.values(), ["Disable", "Details"]);
+    assert_eq!(example.note, "On · Version 1.0.0 · Tests");
+    r.shot("page-on-en.png");
     assert!(ddi_desktop::sources::plugins::switched_on().contains("example"));
     assert_eq!(r.offered(), ["example"]);
     assert!(r.songs.finding());
@@ -478,9 +486,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.open_options();
     r.looked();
     r.section(SONGS);
-    r.row("plugins.plugin.crashing");
-    r.h.key("NumpadAdd", "+");
-    r.h.run(0.3);
+    r.press("plugins.plugin.crashing", 0);
     r.h.tap(PointerKind::Mouse, "Confirm");
     r.h.run(0.3);
     assert_eq!(r.offered(), ["crashing", "example"]);
@@ -515,7 +521,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.looked();
     assert_eq!(r.state().notice, "The plugins folder holds 2 plugins.");
     let crashing = r.option("plugins.plugin.crashing");
-    assert_eq!(crashing.index, 1);
+    assert_eq!(crashing.value(), "Disable");
     assert_eq!(
         crashing.note,
         "Stopped working: off until the game starts again"
@@ -572,7 +578,7 @@ fn the_plugins_page_from_none_to_find_songs() {
         r.h.run(0.3);
         r.looked();
         let crashing = r.option("plugins.plugin.crashing");
-        assert_eq!(crashing.index, 1);
+        assert_eq!(crashing.value(), "Disable");
         assert_eq!(crashing.note, "Program replaced: a fresh start");
         assert!(
             crashing
@@ -600,11 +606,7 @@ fn the_plugins_page_from_none_to_find_songs() {
         r.h.run(0.3);
         r.looked();
         let crashing = r.option("plugins.plugin.crashing");
-        assert!(
-            crashing.note.starts_with("Version 1.0.0 · Tests · "),
-            "{}",
-            crashing.note
-        );
+        assert_eq!(crashing.note, "On · Version 1.0.0 · Tests");
         r.row("plugins.plugin.crashing");
 
         // Its program changed again, without Look again: not run at its
@@ -670,11 +672,8 @@ fn the_plugins_page_from_none_to_find_songs() {
     }
 
     // Switched off: no question, stopped, gone from Find songs.
-    r.h.key("NumpadSubtract", "-");
-    r.h.run(0.2);
-    r.row("plugins.plugin.example");
-    r.h.key("NumpadSubtract", "-");
-    r.h.run(0.2);
+    r.press("plugins.plugin.crashing", 0);
+    r.press("plugins.plugin.example", 0);
     assert_ne!(r.top(), "plugin-switch-on");
     assert!(ddi_desktop::sources::plugins::switched_on().is_empty());
     assert!(r.offered().is_empty());
@@ -733,16 +732,12 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.row("plugins.plugin.example");
     r.shot("page-several-ja.png");
     r.shot("page2-panel-ja.png");
-    r.row("plugins.details.example");
-    r.h.key("Enter", "Enter");
-    r.h.run(0.3);
+    r.press("plugins.plugin.example", 1);
     assert!(r.top_is(section::DETAILS_DIALOG), "{}", r.top());
     r.shot("page2-details-ja.png");
     r.h.key("Escape", "Escape");
     r.h.run(0.3);
-    r.row("plugins.plugin.example");
-    r.h.key("NumpadAdd", "+");
-    r.h.run(0.3);
+    r.press("plugins.plugin.example", 0);
     assert_eq!(r.top(), "plugin-switch-on");
     r.shot("page-ask-ja.png");
     r.h.key("Enter", "Enter");
