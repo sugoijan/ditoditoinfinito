@@ -5192,6 +5192,101 @@ fn a_known_devices_dial_forgets_it() {
     assert!(r.state.borrow().option_rows.iter().any(|id| id == "profile.display.0"));
 }
 
+/// The sound output and the display in use say so on their cards, the
+/// output found as a play finds its offset (its latency a step away is
+/// still it, the same device at another latency is not); one with no
+/// offset of its own yet is said on the default's card, which it plays
+/// on; where the shell does not know, the one seen last says that.
+#[test]
+fn the_devices_in_use_are_marked_among_the_known() {
+    use crate::screens::calibration::{InUse, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    let known = |id: &str, calibrated: bool, last_seen: f64| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset: 0.012,
+        calibrated,
+        last_seen,
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            known("audio:CoreAudio:Speakers:48000:15", true, 3.0),
+            known("audio:CoreAudio:Speakers:48000:60", false, 2.0),
+            known("audio:CoreAudio:Headphones:48000:15", true, 1.0),
+        ],
+        display_profiles: vec![known("display:a", true, 1.0), known("display:b", false, 2.0)],
+        ..Settings::default()
+    };
+    let model = OptionsModel::new(settings, World::default());
+    let notes = |audio: Option<&str>, display: Option<&str>| {
+        set_in_use(InUse {
+            audio: audio.map(String::from),
+            display: display.map(String::from),
+        });
+        let data = model.data_at(Level::Advanced);
+        let row = |id: &str| {
+            let o = data
+                .sections
+                .iter()
+                .flat_map(|s| &s.options)
+                .find(|o| o.is_home(id))
+                .unwrap_or_else(|| panic!("no {id}"));
+            format!("{}{}", if o.current { "*" } else { "" }, o.note)
+        };
+        [
+            "audio_offset",
+            "profile.audio.0",
+            "profile.audio.1",
+            "profile.audio.2",
+            "visual_offset",
+            "profile.display.0",
+            "profile.display.1",
+        ]
+        .map(row)
+    };
+    // The same speakers at another latency: the second, not the first.
+    assert_eq!(
+        notes(Some("audio:CoreAudio:Speakers:48000:55"), Some("display:a")),
+        [
+            "",
+            "calibrated",
+            "*In use now · default",
+            "calibrated",
+            "",
+            "*In use now · calibrated",
+            "default"
+        ]
+    );
+    // Both new: the defaults' cards.
+    assert_eq!(
+        notes(Some("audio:CoreAudio:TV:48000:15"), Some("display:c")),
+        [
+            "*In use now (new output)",
+            "calibrated",
+            "default",
+            "calibrated",
+            "*In use now (new display)",
+            "calibrated",
+            "default"
+        ]
+    );
+    // Not known: the last used, not said to be in use.
+    assert_eq!(
+        notes(None, None),
+        [
+            "",
+            "Used last · calibrated",
+            "default",
+            "calibrated",
+            "",
+            "calibrated",
+            "Used last · default"
+        ]
+    );
+}
+
 /// A default offset's dial has Forget (round PX-J) where the game knows
 /// devices of its kind: every one of them forgotten, so that each plays
 /// on the default, the devices of the other kind and the defaults kept,

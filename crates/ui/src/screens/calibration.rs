@@ -106,9 +106,10 @@ thread_local! {
 
 /// The shell says which devices are in use now (desktop each time it
 /// looks at them; the web its screen and the sound output its last play
-/// probed): the menu built after it ([`stored_doc`]) says their delays.
-pub fn set_in_use(in_use: InUse) {
-    IN_USE.with_borrow_mut(|u| *u = in_use);
+/// probed): the menu built after it ([`stored_doc`]) says their delays,
+/// and Settings' Timing marks their cards. Whether they changed.
+pub fn set_in_use(in_use: InUse) -> bool {
+    IN_USE.with_borrow_mut(|u| std::mem::replace(u, in_use.clone()) != in_use)
 }
 
 /// The devices in use as the shell last said ([`set_in_use`]).

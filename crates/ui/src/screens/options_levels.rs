@@ -650,6 +650,7 @@ pub(crate) mod tests {
                     index: 0,
                     note: String::new(),
                     note_cut: None,
+                    current: false,
                     foot: String::new(),
                     description: String::new(),
                     heading: None,

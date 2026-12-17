@@ -1676,6 +1676,17 @@ impl OptionsModel {
 
     fn timing(&self) -> OptionSection {
         let s = &self.settings;
+        // The sound output and the display in use, as the shell says: their
+        // cards say so. One in use the game keeps no offset for yet plays
+        // on the default, whose card says it instead; where the shell does
+        // not know it (the web's sound output before a play), the card of
+        // the one seen last says that.
+        let in_use = super::calibration::in_use();
+        let audio = DeviceMark::of(&s.audio_profiles, in_use.audio.as_deref());
+        let display = DeviceMark::of(&s.display_profiles, in_use.display.as_deref());
+        let default_note = |mark: DeviceMark, note: UiText| -> String {
+            if mark == DeviceMark::New { note.into() } else { String::new() }
+        };
         let mut rows = vec![
             actions(
                 CALIBRATE,
@@ -1688,23 +1699,30 @@ impl OptionsModel {
                 "audio_offset",
                 m::audio_offset(),
                 s.audio_offset,
-                "",
+                default_note(audio, m::audio_offset_in_use()),
                 m::audio_offset_description(),
             ),
             offset(
                 "visual_offset",
                 m::visual_offset(),
                 s.visual_offset,
-                "",
+                default_note(display, m::visual_offset_in_use()),
                 m::visual_offset_description(),
             ),
         ];
-        for (kind, list) in [
-            ("audio", &s.audio_profiles),
-            ("display", &s.display_profiles),
+        rows[1].current = audio == DeviceMark::New;
+        rows[2].current = display == DeviceMark::New;
+        for (kind, list, mark) in [
+            ("audio", &s.audio_profiles, audio),
+            ("display", &s.display_profiles, display),
         ] {
             for (i, p) in list.iter().enumerate() {
-                rows.push(offset(
+                let kept = if p.calibrated {
+                    m::profile_calibrated()
+                } else {
+                    m::profile_default()
+                };
+                let mut row = offset(
                     &format!("profile.{kind}.{i}"),
                     if kind == "audio" {
                         m::profile_audio(device_name(p))
@@ -1712,13 +1730,15 @@ impl OptionsModel {
                         m::profile_display(device_name(p))
                     },
                     p.offset,
-                    if p.calibrated {
-                        m::profile_calibrated()
-                    } else {
-                        m::profile_default()
+                    match mark {
+                        DeviceMark::Now(n) if n == i => m::profile_in_use(kept),
+                        DeviceMark::Last(n) if n == i => m::profile_used_last(kept),
+                        _ => kept,
                     },
                     m::profile_description(),
-                ));
+                );
+                row.current = mark == DeviceMark::Now(i);
+                rows.push(row);
                 // Its Forget is in its dial (round PX-D: `forget.<kind>.<n>`
                 // pressed from there, `options_dials::forget_of`).
             }
@@ -4252,6 +4272,7 @@ pub(super) fn row(
         index,
         note: String::new(),
         note_cut: None,
+        current: false,
         foot: String::new(),
         description: description.into(),
         heading: None,
@@ -4448,6 +4469,36 @@ fn family_name(f: crate::controller_hints::Family) -> UiText {
     match f {
         crate::controller_hints::Family::Generic => m::pad_style_generic(),
         f => UiText::data(f.label()),
+    }
+}
+
+/// Which of the known sound outputs, or displays, is in use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeviceMark {
+    /// The one at this place in the list.
+    Now(usize),
+    /// One with no offset of its own yet: it plays on the default.
+    New,
+    /// The shell does not know: the one seen last.
+    Last(usize),
+    /// Nothing is known of any.
+    Unknown,
+}
+
+impl DeviceMark {
+    /// As a play picks its offset (`Settings::audio_profile`): device `id`
+    /// in use, as the shell says, among `profiles`.
+    fn of(profiles: &[crate::state::settings::OffsetProfile], id: Option<&str>) -> DeviceMark {
+        match id {
+            Some(id) => crate::state::settings::find_profile(profiles, id)
+                .map_or(DeviceMark::New, DeviceMark::Now),
+            None => profiles
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.last_seen > 0.0)
+                .max_by(|a, b| a.1.last_seen.total_cmp(&b.1.last_seen))
+                .map_or(DeviceMark::Unknown, |(i, _)| DeviceMark::Last(i)),
+        }
     }
 }
 

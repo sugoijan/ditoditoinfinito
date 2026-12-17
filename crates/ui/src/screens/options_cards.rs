@@ -1128,7 +1128,8 @@ impl OptionsScreen {
             }
         }
         if !foot.is_empty() && !matches!(o.kind, OptionKind::Actions(_)) {
-            let mut f = env.text(&format!("{name}.Foot"), &foot, 11.0, 400, "Faint");
+            let (weight, color) = if o.current { (700, "Accent") } else { (400, "Faint") };
+            let mut f = env.text(&format!("{name}.Foot"), &foot, 11.0, weight, color);
             look::ellipsized(&mut f, tw);
             // A slider's track runs along the foot: its note above it
             // (round PX-B: a volume's decibels were under its knob).

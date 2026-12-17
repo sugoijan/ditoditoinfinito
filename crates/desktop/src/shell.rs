@@ -2147,11 +2147,17 @@ impl Shell {
                 self.play.refresh_hint = refresh_rate(&s.window);
                 self.pacer.set_refresh_hint(self.play.refresh_hint);
             }
-            // Calibration's page says the delays of these (round SF).
-            ddi_ui::screens::calibration::set_in_use(ddi_ui::screens::calibration::InUse {
+            // Calibration's page says the delays of these (round SF), and
+            // Settings, where it is open, marks their cards.
+            let changed = ddi_ui::screens::calibration::set_in_use(ddi_ui::screens::calibration::InUse {
                 audio: audio.as_ref().map(|a| a.id.clone()),
                 display: display.as_ref().map(|d| d.id.clone()),
             });
+            if changed
+                && let Some(o) = self.songs.as_ref().and_then(|s| s.options.borrow().clone())
+            {
+                o.devices_changed();
+            }
             if self.play.watcher.probe(audio, display) && self.play.playing() {
                 self.play.feed.borrow_mut().device_changed = true;
             }

@@ -279,6 +279,12 @@ impl Shared {
         ui.broadcast(Message::new(OPTIONS_CHANGED));
     }
 
+    /// The sound output or the display in use changed: their cards say
+    /// so, the next frame.
+    pub fn devices_changed(&self) {
+        self.refresh();
+    }
+
     /// The song folders changed (or what the scan found): the rows say
     /// so, the next frame.
     pub fn set_folders(&self, folders: Vec<String>, note: String) {

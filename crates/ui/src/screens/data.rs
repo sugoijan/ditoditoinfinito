@@ -1255,6 +1255,9 @@ pub struct OptionDef {
     /// login), cut with its "…" and the note's words kept
     /// (`ddi_actor::Text::cut_in`).
     pub note_cut: Option<std::ops::Range<usize>>,
+    /// Its note says what is used now (Timing's sound output and display
+    /// in use): drawn in the accent, to be found among its neighbors.
+    pub current: bool,
     /// A quiet word at its card's foot, under its note (round PN:
     /// Sharing's Server, Default or Custom under its address; round R4: a
     /// field of its own, never a note's second line); empty for almost

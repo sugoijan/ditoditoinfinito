@@ -580,6 +580,12 @@ options-audio-offset-description = For audio without a profile. Positive: you he
 options-visual-offset = Default visual offset
 options-visual-offset-description = For displays without a profile. Positive: arrows are drawn as if the song were slightly ahead.
 
+# On the default audio offset's card, and on the default visual offset's
+# (about 28 letters): the sound output (the display) in use now has no
+# offset of its own yet, so it plays on this default.
+options-audio-offset-in-use = In use now (new output)
+options-visual-offset-in-use = In use now (new display)
+
 # A sound output the game has met, with its offset.
 # Variables:
 #   $device (String) - the output, as devices-audio* word it ("48 kHz · ~10 ms output latency")
@@ -595,6 +601,17 @@ options-profile-calibrated = calibrated
 
 # Beside a device's offset: the default, not measured.
 options-profile-default = default
+
+# The same place on the card of the sound output or the display in use now,
+# in a color that stands out among the other devices' cards (about 28
+# letters); and, where the game does not know which is in use, on the card
+# of the one it used last.
+# Variables:
+#   $kept (String) - options-profile-calibrated or options-profile-default
+options-profile-in-use = In use now · { $kept }
+# Variables:
+#   $kept (String) - options-profile-calibrated or options-profile-default
+options-profile-used-last = Used last · { $kept }
 options-profile-description = Offsets are kept per audio path and per display; the game picks the matching one when a song starts.
 
 # Button: forgets a device and its offset.

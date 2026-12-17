@@ -2065,7 +2065,7 @@ pub fn chart_excessive(chart: &ddi_chart::Chart) -> Option<bool> {
 /// output-latency bucket is within 10 ms on the same path (rate and base
 /// latency; host, device and rate), so jitter across a 5 ms bucket
 /// boundary, or a new buffer size, is the same device.
-fn find_profile(profiles: &[OffsetProfile], id: &str) -> Option<usize> {
+pub(crate) fn find_profile(profiles: &[OffsetProfile], id: &str) -> Option<usize> {
     if let Some(i) = profiles.iter().position(|p| p.id == id) {
         return Some(i);
     }
