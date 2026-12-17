@@ -435,7 +435,14 @@ def prepare(target, stage):
                 manifest['id'] = sha(encoded(manifest))
                 (package / 'manifest.json').write_bytes(encoded(manifest))
                 verify(package)
-                run([package / 'bin/ddi-danoni-importer', '--check-bundle'], env)
+                # Its answer is the whole runtime's inventory: kept off the
+                # terminal, shown where the check fails.
+                check = [str(package / 'bin/ddi-danoni-importer'), '--check-bundle']
+                print('+ ' + ' '.join(check), file=sys.stderr, flush=True)
+                answer = subprocess.run(check, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True, timeout=2400)
+                if answer.returncode:
+                    print(answer.stdout[-2000:], file=sys.stderr)
+                    answer.check_returncode()
                 bundle = cache / 'bundles' / manifest['id']
                 bundle.parent.mkdir(exist_ok=True)
                 if bundle.exists():
@@ -595,7 +602,10 @@ def main():
         print(name)
         print(digest)
     elif args.command == 'plugin':
-        print(plugin(args.target, args.output))
+        made = plugin(args.target, args.output)
+        print(f"The plugin is ready: {made}\n"
+              "Copy that folder into the game's plugins folder (Settings > Plugins > Open folder), "
+              'then choose Look again and switch it on.')
     elif args.command == 'prune':
         cache = cache_dir()
         with (cache / 'build.lock').open('w') as lock:
