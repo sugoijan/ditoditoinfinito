@@ -177,6 +177,10 @@ pub struct Watch {
     rule: Evaluation,
     /// The bar judgments are coming in.
     open: Option<Bar>,
+    /// The last bar closed: a judgment of it or one before, come late (an
+    /// input stamped before a bar's end, judged in the frame after the
+    /// one that closed it), is counted in the next (review 5, F5).
+    closed: Option<i64>,
     /// The last bars ended with judgments in them, the newest last.
     ended: VecDeque<Bar>,
     /// Sums of every judgment so far.
@@ -201,6 +205,7 @@ impl Watch {
         Watch {
             rule: rule.clone(),
             open: None,
+            closed: None,
             ended: VecDeque::with_capacity(rule.bars as usize + 1),
             points: 0,
             most: 0,
@@ -214,13 +219,16 @@ impl Watch {
     }
 
     /// A judgment, the bars before its own ended first (at its time): the
-    /// evaluation of the bar that ended, where one with judgments did.
+    /// evaluation of the bar that ended, where one with judgments did. One
+    /// of a bar already closed counts in the bar after it, as one of a bar
+    /// before the last judgment's counts in that one ([`Judged::bar`]).
     pub fn judged(&mut self, j: &Judged) -> Option<Point> {
-        let ended = self.close_before(j.bar, j.at);
+        let bar = self.closed.map_or(j.bar, |c| j.bar.max(c.saturating_add(1)));
+        let ended = self.close_before(bar, j.at);
         self.points += j.points;
         self.most += j.most;
         let open = self.open.get_or_insert(Bar {
-            bar: j.bar,
+            bar,
             points: 0,
             most: 0,
         });
@@ -235,6 +243,7 @@ impl Watch {
     pub fn close_before(&mut self, bar: i64, at: f64) -> Option<Point> {
         let open = self.open.filter(|o| o.bar < bar)?;
         self.open = None;
+        self.closed = Some(open.bar);
         let mut ended = open;
         ended.points += std::mem::take(&mut self.carried);
         if ended.most <= 0 {
@@ -668,5 +677,29 @@ mod tests {
                 .unwrap_or_else(|| panic!("{}", f.kind()));
             assert!(kind.has(crate::Tag::Evaluation) && kind.has(crate::Tag::Spaced));
         }
+    }
+
+    /// Review 5, F5: a judgment of a bar a frame already closed (an input
+    /// stamped before the bar's end, judged in the next frame) counts in the
+    /// next bar, as the doc of [`Judged::bar`] says: the play's watch ends as
+    /// many bars as the whole play's evaluation.
+    #[test]
+    fn a_judgment_of_a_bar_already_closed_is_no_bar_of_its_own() {
+        let rule = Evaluation::default();
+        let j = |at: f64, bar: i64| Judged { at, bar, points: 50, most: 50 };
+        let judged = [j(0.2, 0), j(0.6, 0), j(0.99, 0), j(1.2, 1), j(1.6, 1)];
+        // As the play goes: a frame at 1.001 closes bar 0 before the input at
+        // 0.99 (bar 0) reaches the evaluation in the next frame.
+        let mut w = Watch::new(&rule);
+        w.judged(&judged[0]);
+        w.judged(&judged[1]);
+        w.close_before(1, 1.001);
+        w.judged(&judged[2]);
+        w.close_before(1, 1.017);
+        w.judged(&judged[3]);
+        w.judged(&judged[4]);
+        w.close_before(2, 2.001);
+        let whole = evaluate(&rule, &judged);
+        assert_eq!(w.bars_ended() as usize, whole.len());
     }
 }
