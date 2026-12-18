@@ -595,3 +595,46 @@ fn a_stored_replay_says_its_lines_with_the_packs_class_and_sense() {
     assert!(last.is_some());
     assert_eq!(stored.borrow().last, last);
 }
+
+/// Review 5 (model-and-spots M2): an outlook made without the history
+/// (not loaded yet, its read failed, no store) knows nothing of the
+/// chart's plays, and a take on them is not said: "never played before"
+/// is not said of a chart whose plays are unknown.
+#[test]
+fn an_outlook_without_the_history_meets_no_condition_on_plays() {
+    use ddi_voice_director::when::Given;
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.5),
+        (Line::ComboStopped, "gameplay combo stopped/first.ogg", 1.0),
+    ];
+    let first = with_take(
+        Marks::default(),
+        Line::ComboStopped,
+        "gameplay combo stopped/first.ogg",
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("plays_below", Given::Number(1.0))])),
+        },
+    );
+    let said = |outlook: &Outlook| {
+        let mut audio = Fake::default();
+        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(0.0))
+            .with_ahead(ahead_of(0.0, 0.25, 800))
+            .knowing(outlook);
+        a.set_voice(marked(&takes, &first, None));
+        run(&mut a, &mut audio, 0.0, 20.0, |_| {});
+        run(&mut a, &mut audio, 20.0, 23.0, |m| m.combo = 120);
+        run(&mut a, &mut audio, 23.0, 25.0, |m| m.combo = 0);
+        spoken(&a)
+    };
+    assert_eq!(said(&Outlook::default()), ["gameplay 100 combo"]);
+    // Known never played: said.
+    let never = Outlook {
+        plays: Some(0),
+        ..Outlook::default()
+    };
+    assert_eq!(
+        said(&never),
+        ["gameplay 100 combo", "gameplay combo stopped"]
+    );
+}

@@ -215,8 +215,8 @@ The conditions (all must hold; a list means any one of them):
 
 Numbers are whole, from 0 to 1,000,000. The game knows these during a
 play and on its results. A condition on something it does not know at
-that moment (the life on the results, the stretch in a replay) is not
-met, so give every line at least one take without
+that moment (the life on the results, the stretch in a replay, the
+plays before the game has read the player's history) is not met, so give every line at least one take without
 conditions where you want it said always: a play gets ready the takes
 without conditions it would without any, and up to eight of the line's
 others beside them. On song select the game knows none of them yet, so

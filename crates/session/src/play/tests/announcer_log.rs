@@ -429,7 +429,13 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     base.autoplay = false;
     let mut h = History::default();
     let empty = Outlook::before(&h, true, &p.song, 3, &settings, false);
-    assert_eq!(empty, Outlook::default());
+    assert_eq!(
+        empty,
+        Outlook {
+            plays: Some(0),
+            ..Outlook::default()
+        }
+    );
     for (i, accuracy) in [9_000, 9_400, 8_000].into_iter().enumerate() {
         let mut s = base.clone();
         s.time += i as f64 * 1000.0;
@@ -444,10 +450,11 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     assert!(o.prior.played && o.prior.cleared);
     assert_eq!(
         (o.plays, o.stretch, o.favorite),
-        (3, Stretch::Comfortable, true)
+        (Some(3), Stretch::Comfortable, true)
     );
     assert!((o.expected.unwrap() - 0.90).abs() < 1e-12, "{o:?}");
-    // The history not loaded yet: the prior alone, as before.
+    // The history not loaded yet: the prior alone, as before; the plays
+    // unknown (review 5), not none.
     let unloaded = Outlook::before(&h, false, &p.song, 3, &settings, true);
     assert_eq!(
         unloaded,
@@ -459,7 +466,7 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     );
     // Another chart's plays say nothing of this one.
     let other = Outlook::before(&h, true, &p.song, 1, &settings, false);
-    assert_eq!((other.plays, other.expected), (0, None));
+    assert_eq!((other.plays, other.expected), (Some(0), None));
     // The chart's trouble spots (round S6b), where they were made for its
     // plays as they are now; none once a play has been kept since.
     use ddi_ui::state::history::spots;

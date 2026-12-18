@@ -1211,8 +1211,10 @@ pub struct Outlook {
     /// results' first clear, new record and near the next letter).
     pub prior: Prior,
     /// Counting plays of the chart of this kind (its rules, the assist),
-    /// fails among them.
-    pub plays: u32,
+    /// fails among them; none where the history does not know (not
+    /// loaded yet, its read failed, no store: review 5), which a pack's
+    /// `when` on them does not meet.
+    pub plays: Option<u32>,
     /// The accuracy expected of the play, a share of the most points (0
     /// to 1): the player model's ([`ddi_ui::state::history::model::KeyStats::expected`]);
     /// none where fewer than two plays of its kind finished. Under DDI the
@@ -1264,7 +1266,7 @@ impl Outlook {
             .unwrap_or_default();
         Outlook {
             prior,
-            plays: before.plays,
+            plays: key.as_ref().map(|_| before.plays),
             expected: before.expected.map(|p| p / 100.0),
             stretch: before.stretch,
             favorite,
@@ -1855,7 +1857,7 @@ impl<B> Announcer<B> {
                 Model::AStretch => Some(Stretch::Stretch),
                 Model::OutOfReach => Some(Stretch::OutOfReach),
             },
-            plays: Some(outlook.plays),
+            plays: outlook.plays,
             favorite: Some(outlook.favorite),
             ..Facts::default()
         };
