@@ -26,7 +26,7 @@
 
 use super::*;
 use crate::announcer::evaluation::{bar_at, points_of, remark_line};
-use ddi_engine::judge::JudgeEvent;
+use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
 use ddi_engine::player::Player;
 use ddi_library::announcer::{Line, Remark};
 use ddi_voice_director::{Evaluation, EvaluationPoint, EvaluationWatch, Form, Judged};
@@ -54,6 +54,8 @@ struct Seen {
     next_sample: f64,
     /// Every judgment's points and most, summed.
     sums: (i64, i64),
+    /// Each judgment's kind, points and most.
+    each: Vec<String>,
     /// The remark due at each frame it changed (none: it waits, or no
     /// form yet): song second, line.
     chosen: Vec<(f64, Option<Line>)>,
@@ -67,6 +69,7 @@ impl Seen {
             samples: Vec::new(),
             next_sample: f64::NEG_INFINITY,
             sums: (0, 0),
+            each: Vec::new(),
             chosen: Vec::new(),
         }
     }
@@ -75,6 +78,7 @@ impl Seen {
     fn frame(&mut self, player: &Player, events: &[JudgeEvent], t: f64) {
         for ev in events {
             let (points, most) = points_of(player, ev);
+            self.each.push(format!("{:?} {points} {most}", ev.kind));
             if points == 0 && most == 0 {
                 continue;
             }
@@ -586,6 +590,62 @@ fn the_evaluation_chooses_only_the_comment() {
     let seen = eval.seen.as_ref().unwrap().borrow();
     let ddi = p.results_brief().score.ddi.expect("DDI's score");
     assert_eq!(seen.sums, (ddi.points, ddi.most));
+    // Each judgment's points and most as pinned (cleanup 7: DDI's points
+    // asked of the engine).
+    let each = seen.each.join("\n");
+    let hash = ddi_voice_director::log::TakeId::of("", each.as_bytes()).hash;
+    assert_eq!(
+        (seen.each.len(), format!("{hash:032x}")),
+        (246, "3594d994ac9a0add7d9f67389d031fa4".to_string()),
+        "{each}"
+    );
+    // And every kind of judgment, of no note, of a tap and of a hold
+    // (its head missed, held, let go half way).
+    let notes = p.judge().notes();
+    let tap = notes.iter().position(|n| !n.note.kind.is_long());
+    let hold = notes.iter().position(|n| n.note.kind.is_long());
+    assert!(tap.is_some() && hold.is_some());
+    let mut kinds: Vec<JudgeEventKind> = ddi_engine::rules::Judgement::ALL
+        .into_iter()
+        .map(|j| JudgeEventKind::Tap(j, 0.0))
+        .collect();
+    kinds.extend([
+        JudgeEventKind::Held,
+        JudgeEventKind::LetGo,
+        JudgeEventKind::HitMine,
+        JudgeEventKind::AvoidShock,
+        JudgeEventKind::HitShock,
+        JudgeEventKind::Boo,
+        JudgeEventKind::Checkpoint {
+            held: 1,
+            missed: 1,
+            lanes: 3,
+        },
+    ]);
+    let mut every = Vec::new();
+    for note_index in [None, tap, hold] {
+        for &kind in &kinds {
+            let song_time = note_index.map_or(0.0, |i| {
+                let n = &notes[i];
+                (n.seconds + n.end_seconds) / 2.0
+            });
+            let ev = JudgeEvent {
+                note_index,
+                lane: 0,
+                tick: ddi_chart::Tick::ZERO,
+                kind,
+                song_time,
+            };
+            every.push(format!("{note_index:?} {kind:?} {:?}", points_of(p, &ev)));
+        }
+    }
+    let every = every.join("\n");
+    let hash = ddi_voice_director::log::TakeId::of("", every.as_bytes()).hash;
+    assert_eq!(
+        format!("{hash:032x}"),
+        "07010d75e439e1091024d873a5143a29",
+        "{every}"
+    );
     // Its form moved: On fire or Strong at first, lower once it fell
     // apart.
     let forms: Vec<Option<Form>> = seen.points.iter().map(|q| q.form).collect();
