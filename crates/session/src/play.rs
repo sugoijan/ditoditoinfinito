@@ -222,11 +222,12 @@ pub struct SessionConfig {
     /// a file's path or a title. Set by a shell.
     pub song_id: Option<String>,
     /// When the play ends (Settings → Gameplay, "Song ending"; round SE,
-    /// [`SongEnd`]): the player's choice, from the settings (a replay's
-    /// too: the viewer's own). `None`: exactly as before the setting,
-    /// end line included: the chart editor's playtest, which its shell
-    /// marks so; a room's stage, a watched one, calibration and a scene
-    /// are given none by the session whatever this says.
+    /// [`SongEnd`]): the player's choice, from the settings (a replay's:
+    /// its play's, as its record's settings kept it; review 5, M3).
+    /// `None`: exactly as before the setting, end line included: the
+    /// chart editor's playtest, which its shell marks so; a room's stage,
+    /// a watched one, calibration and a scene are given none by the
+    /// session whatever this says.
     pub song_ending: Option<SongEndChoice>,
 }
 

@@ -16,7 +16,7 @@ use super::{
     RECORD_VERSION, RulesetKey, Worked, find_chart, replay, score_text_as,
 };
 use crate::screens::data::PlayRow;
-use crate::state::settings::{BUNDLED, INFINITO, Settings};
+use crate::state::settings::{BUNDLED, INFINITO, Settings, SongEnding};
 
 /// A kept play, read back to be watched again or its results shown.
 #[derive(Clone, Debug, PartialEq)]
@@ -398,10 +398,9 @@ impl Replay {
 
     /// The settings a replay is drawn with: those the record kept (the
     /// skin, the colors, the filter, the background, the videos, the
-    /// lyrics, the timing-error display; the options as played), with
-    /// the viewer's "Song ending", this device's volume, bindings,
-    /// offsets' profiles, graphics and the rest of what is not the
-    /// play's from `current`.
+    /// lyrics, the timing-error display; the options as played; its "Song
+    /// ending"), with this device's volume, bindings, offsets' profiles,
+    /// graphics and the rest of what is not the play's from `current`.
     pub fn settings(&self, current: &Settings) -> Settings {
         let snapshot = Some(&self.record.settings)
             .filter(|v| v.is_object())
@@ -465,9 +464,14 @@ impl Replay {
         if current.announcer.is_none() {
             s.announcer = None;
         }
-        // How it ends is the viewer's (round SE): nothing of it is kept.
-        s.song_ending = current.song_ending;
-        s.song_end_fade = current.song_end_fade;
+        // How it ends is the play's (review 5, M3): as its snapshot kept
+        // it, so that the replay ends where the play did, its announcer
+        // log's end line with it; a snapshot that does not read, as plays
+        // ended before "Song ending" (round SE).
+        if !read {
+            s.song_ending = SongEnding::default();
+            s.song_end_fade = 0.0;
+        }
         s.ddi_score = current.ddi_score;
         s.audio_offset = current.audio_offset;
         s.visual_offset = current.visual_offset;

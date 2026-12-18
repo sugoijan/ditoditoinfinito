@@ -1379,6 +1379,46 @@ fn a_replay_is_drawn_as_played_on_this_devices_settings() {
     assert_eq!(other.log, r.log);
 }
 
+/// Review 5, M3: a replay ends where its play did, by the play's own
+/// "Song ending" as its settings' snapshot kept it, whatever the
+/// viewer's: kept "When the music ends", replayed by a viewer whose
+/// play ends after the last note, and the reverse (a fade too). A record
+/// whose snapshot does not read (or one older than the setting) ends
+/// as plays did before it: after the last note, no fade.
+#[test]
+fn a_replay_ends_where_its_play_did_whatever_the_viewers_song_ending() {
+    use crate::state::settings::{Settings, SongEnding};
+    let (_, entry, _) = kept_entry(0.0);
+    let mut r = Replay::from_entry(&entry).unwrap();
+    r.record.settings = serde_json::json!({ "song_ending": "MusicEnds" });
+    let s = r.settings(&Settings::default());
+    assert_eq!(s.song_ending, SongEnding::MusicEnds);
+    r.record.settings = serde_json::json!({ "song_end_fade": 3.0 });
+    let viewer = Settings {
+        song_ending: SongEnding::MusicEnds,
+        song_end_fade: 5.0,
+        ..Settings::default()
+    };
+    let s = r.settings(&viewer);
+    assert_eq!(
+        (s.song_ending, s.song_end_fade),
+        (SongEnding::AfterLastNote, 3.0)
+    );
+    // Kept before the setting: as plays ended then.
+    r.record.settings = serde_json::json!({ "speed": 2.0 });
+    let s = r.settings(&viewer);
+    assert_eq!(
+        (s.song_ending, s.song_end_fade),
+        (SongEnding::AfterLastNote, 0.0)
+    );
+    r.record.settings = serde_json::json!({ "speed": "fast" });
+    let s = r.settings(&viewer);
+    assert_eq!(
+        (s.song_ending, s.song_end_fade),
+        (SongEnding::AfterLastNote, 0.0)
+    );
+}
+
 #[test]
 fn an_unreadable_snapshot_falls_back_to_how_the_play_was_drawn() {
     use crate::state::settings::Settings;
