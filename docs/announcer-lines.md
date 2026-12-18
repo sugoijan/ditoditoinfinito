@@ -259,8 +259,12 @@ silence.
 | `gameplay ready` | As the play begins, if the lead-in has room for it and `here we go` | nothing | SM |
 | `gameplay restart` | In place of `ready`, when the play was restarted at once (R or `\` held or pressed twice) | `gameplay ready` | ours |
 | `gameplay here we go normal` | Ending half a second before the first note. If the lead-in has room for only one line, this one; if none, neither | nothing | SM |
-| `gameplay comment hot` | Now and then during the play (spaced as below), at full life | nothing | SM |
-| `gameplay comment good` | The same, otherwise | nothing | SM |
+| `gameplay comment hot` | Now and then during the play (spaced as below), at full life; under DDI (since 2026-12-18) only in place of `remark strong` and `remark on fire` | nothing | SM |
+| `gameplay comment good` | The same, otherwise; under DDI only in place of `remark even` | nothing | SM |
+| `gameplay remark even` | Under DDI (since 2026-12-18), in place of `comment good`: now and then while the recent steps are fair to good (below) | `gameplay comment good` | ours |
+| `gameplay remark strong` | Under DDI, the same while they are very good | `gameplay comment hot` | ours |
+| `gameplay remark on fire` | Under DDI, the same while nearly every one is spot on | `gameplay comment hot` | ours |
+| `gameplay remark rough` | Under DDI, the same while many are off or missed. Our own announcers have none: they say nothing then | nothing | ours |
 | `gameplay comment danger` | The same, while the gauge is in danger (never with failing off), spaced by numbers of its own | nothing | SM |
 | `gameplay comment oni` | The same, on a gauge of lives (StepMania's battery, DDR's LIFE4 and RISKY) | the life's comment above | SM |
 | `gameplay 100 combo` … `gameplay 1000 combo` | The combo reaching each hundred | nothing | SM |
@@ -309,6 +313,17 @@ shared gap: what happens when two lines meet is below. A quit or a
 restart stops what is speaking; a fail does not, so `gameplay failed`
 carries into the results.
 
+Under DDI, in a play of your own (since 2026-12-18; the numbers are
+provisional), the comments come from how the recent steps went instead
+of the life: the points of the last eight bars (four beats each) that
+had notes, against the most they could give. Under 60% is rough, from
+60% even, from 89% strong, from 98% on fire. The state moves only once
+two bars in a row have ended on the same side of it (into the second
+one's), and a remark is said only where the last bar ended agrees with
+the state; otherwise it waits, and says the state as it is when it
+agrees. `comment danger` and `comment oni` stay the life's, and a
+battle says none of the remarks.
+
 Under DDI (since 2026-12-16) the play's end says its lamp's line alone,
 as the end comes (the last note judged, or the song's end where the
 song plays on): one line, no `cleared` after it; `cleared` for a plain
@@ -330,7 +345,8 @@ One line speaks at a time. Each moment has a class:
 - **Event**: `life lost`, `comeback`, `retort`; in a battle the steps, `survivors`, `attack
   launched` and the openings of a match or a stage; song select's
   comments.
-- **Remark**: the combo counts and the comments; song select's intro.
+- **Remark**: the combo counts, the comments and the remarks; song
+  select's intro.
 
 A moment that comes while another line is being said:
 

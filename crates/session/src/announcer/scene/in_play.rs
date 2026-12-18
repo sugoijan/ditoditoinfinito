@@ -118,6 +118,8 @@ pub fn pick(line: Line) -> Option<Pick> {
         | Line::Cleared => {}
         Line::CommentOni | Line::LifeLost | Line::LastLife => p.battery = Some(4),
         Line::FullCombo => p.ruleset = Some("ddr-a"),
+        // The evaluation's remarks are DDI's alone (step 4, round S4b).
+        Line::Remark(_) => p.ruleset = Some(ddi_engine::rules::ddi::ID),
         // A play that can fail: in danger, and failed at once; back from
         // a near fail.
         Line::CommentDanger | Line::Failed | Line::Comeback => p.fail_at_once = true,
@@ -466,6 +468,55 @@ pub fn stage(
                         _ => Caption::Battery,
                     };
                 scene(s, caption)
+            }
+            // The evaluation's remark (step 4, round S4b): every step from
+            // a second before the start pressed as the form has it (On
+            // fire on time, Strong every fourth step a little off, Even
+            // every one, Rough further off), the remarks opening once
+            // four bars have ended after the start (the evaluation reads
+            // the steps played, not those judged at once before it: its
+            // form after two bars, the last ones agreeing).
+            Line::Remark(r) => {
+                use ddi_library::announcer::Remark;
+                let from = before(mid, 0.4);
+                let bar = |t: f64| crate::announcer::evaluation::bar_at(&probe, t);
+                let opens = bar(from) + 4;
+                let mut due = from + LEAD;
+                while bar(due) < opens {
+                    due += 0.05;
+                    if due > last {
+                        return None;
+                    }
+                }
+                let played = from - 1.0;
+                let mut touches = match r {
+                    Remark::OnFire => Vec::new(),
+                    Remark::Strong => steps
+                        .at
+                        .iter()
+                        .filter(|&&t| t >= played)
+                        .step_by(4)
+                        .map(|&t| Touch::off(t - 0.005, t + 0.005, 0.03))
+                        .collect(),
+                    Remark::Even => vec![Touch::off(played, f64::MAX, 0.03)],
+                    Remark::Rough => vec![Touch::off(played, f64::MAX, 0.1)],
+                };
+                // The combo from none at the start (the step before it
+                // missed, judged at once): no milestone said over the
+                // scene.
+                if let Some(last) = steps.at.iter().copied().rfind(|&t| t < played) {
+                    touches.insert(0, Touch::miss(last - 0.01, last + 0.01));
+                }
+                scene(
+                    Staging {
+                        from,
+                        touches,
+                        remarks: Some(due),
+                        until: Some(due + len(line) + TAIL),
+                        ..Staging::default()
+                    },
+                    Caption::Remark(r),
+                )
             }
             // The combo reaching its count a few steps after the start
             // (a count smaller than those steps: from none, sooner).

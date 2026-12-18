@@ -2361,6 +2361,7 @@ fn each_play_lines_scene_says_it() {
         Line::Cleared,
         Line::Failed,
     ];
+    lines.extend(ddi_library::announcer::Remark::ALL.map(Line::Remark));
     lines.extend((1..=10).map(|n| Line::Combo(n * 100)));
     // A pack's own counts: one sooner than the scene's lead-in, and two
     // not hundreds.
@@ -2455,6 +2456,7 @@ fn each_play_lines_scene_says_it() {
                     let most = match line {
                         Line::Comeback => 60.0,
                         Line::Retort => 20.0,
+                        Line::Remark(_) => 16.0,
                         _ => 10.0,
                     };
                     assert!(length < most, "{ruleset}: {line:?} {length}");

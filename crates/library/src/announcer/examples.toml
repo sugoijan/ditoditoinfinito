@@ -255,6 +255,25 @@
     "That'll teach me to cheer early!",
 ]
 
+# The evaluation's remarks (the announcer revamp's step 4): placeholders,
+# to be rewritten with the lines.
+"gameplay remark rough" = [
+    "Shake it off. Find the beat.",
+    "Hang in there!",
+]
+"gameplay remark even" = [
+    "Nice and steady.",
+    "Keeping pace!",
+]
+"gameplay remark strong" = [
+    "Looking sharp!",
+    "That's some fine stepping!",
+]
+"gameplay remark on fire" = [
+    "Every step on the beat!",
+    "Unstoppable!",
+]
+
 [ja]
 "gameplay {n} combo" = [
     "{n}コンボ突破！",
@@ -486,4 +505,20 @@
 "gameplay retort" = [
     "言ったそばから！",
     "ほめたとたんにこれだ！",
+]
+"gameplay remark rough" = [
+    "気にしない、リズムを取り戻そう！",
+    "がんばれ、まだまだ！",
+]
+"gameplay remark even" = [
+    "安定してるね！",
+    "いいペース！",
+]
+"gameplay remark strong" = [
+    "キレてる！",
+    "いいステップ！",
+]
+"gameplay remark on fire" = [
+    "全部ぴったり！",
+    "止まらない！",
 ]
