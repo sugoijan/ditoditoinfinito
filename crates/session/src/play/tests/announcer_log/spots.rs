@@ -533,7 +533,7 @@ fn a_spots_line_is_due_once_its_last_step_can_no_longer_be_missed() {
                 .iter()
                 .filter(|s| s.0 >= from && s.0 < to)
                 .map(|s| s.1)
-                .last()?;
+                .next_back()?;
             (timing.seconds_at(to) > last + miss + 0.5).then_some((to, last))
         })
         .next()
