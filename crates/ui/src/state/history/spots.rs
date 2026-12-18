@@ -46,7 +46,7 @@ use ddi_engine::judge::JudgeEventKind;
 use ddi_engine::rules::{GradeBasis, Judgement, RulesetKey, ddi};
 use ddi_platform::history::PlayEntry;
 
-use super::model::{self, Scale};
+use super::model::{self, Scale, median};
 use super::{BestKey, ChartDigest, History, JudgedBy, PlayLog, replay};
 
 /// The spots' name, raised whenever how they are made changes.
@@ -521,16 +521,6 @@ fn judge(
         },
         notes,
     ))
-}
-
-fn median(v: &mut [f64]) -> f64 {
-    v.sort_by(f64::total_cmp);
-    let n = v.len();
-    if n % 2 == 1 {
-        v[n / 2]
-    } else {
-        (v[n / 2 - 1] + v[n / 2]) / 2.0
-    }
 }
 
 /// The worst judgment still within [`FLOOR_SHARE`] of `plays`' tap-like

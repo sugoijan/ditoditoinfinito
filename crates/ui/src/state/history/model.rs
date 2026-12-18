@@ -239,7 +239,7 @@ fn gap(best: f64, table: &GradeTable) -> Option<f64> {
 }
 
 /// The median of `v` (not empty).
-fn median(v: &mut [f64]) -> f64 {
+pub(super) fn median(v: &mut [f64]) -> f64 {
     v.sort_by(f64::total_cmp);
     let n = v.len();
     if n % 2 == 1 {
