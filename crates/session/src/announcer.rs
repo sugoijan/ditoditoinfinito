@@ -42,7 +42,7 @@ pub mod trace;
 
 pub use log::{AnnouncerLog, TakeId};
 pub use trace::Trace;
-use trace::{Entry, Reason, Step, TRACE_ENTRIES};
+use trace::{Entry, Reason, TRACE_ENTRIES};
 
 pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, GO_BEFORE};
 /// A combo of at least this many broken says `combo stopped` (decided:
@@ -2203,74 +2203,27 @@ impl<B> Announcer<B> {
             .iter()
             .filter_map(|s| {
                 Some(match s {
-                    DStep::FellBack { wanted, said } => Step::FellBack {
-                        wanted: wanted.clone(),
-                        said: said.clone(),
-                    },
-                    DStep::Waited { at, behind, until } => Step::Waited {
-                        at: *at,
-                        behind: *behind,
-                        until: *until,
-                    },
-                    DStep::Held { at, why, until } => Step::Held {
-                        at: *at,
-                        why: why.clone(),
-                        until: *until,
-                    },
                     DStep::Said {
                         at,
                         take,
                         voiced_end,
                         sound_end,
                         sound: n,
-                    } => Step::Said {
+                    } => DStep::Said {
                         at: *at,
                         take: *take,
                         voiced_end: *voiced_end,
                         sound_end: *sound_end,
-                        sound: sound(*n),
-                    },
-                    DStep::Cut {
-                        at,
-                        by,
-                        fade,
-                        shape,
-                        rule,
-                        next,
-                    } => Step::Cut {
-                        at: *at,
-                        by: *by,
-                        fade: *fade,
-                        shape: *shape,
-                        rule: *rule,
-                        next: *next,
+                        sound: sound(*n) as usize,
                     },
                     // Raised at the voice's time, told at the audio
                     // clock's (as the entry).
-                    DStep::Dropped { at, reason } => Step::Dropped {
+                    DStep::Dropped { at, reason } => DStep::Dropped {
                         at: at - LEAD,
                         reason: reason.clone(),
                     },
-                    DStep::Noted { at } => Step::Noted { at: *at },
-                    DStep::Heard { at, until } => Step::Heard {
-                        at: *at,
-                        until: *until,
-                    },
-                    // A pack's own class or sense (round S7a).
-                    DStep::Lowered { from, to } => Step::Lowered {
-                        from: *from,
-                        to: *to,
-                    },
-                    DStep::ClassRaised { from, to } => Step::ClassRaised {
-                        from: *from,
-                        to: *to,
-                    },
-                    DStep::SenseSet { from, to, take } => Step::SenseSet {
-                        from: *from,
-                        to: *to,
-                        take: *take,
-                    },
                     DStep::Raised { .. } => return None,
+                    s => s.clone(),
                 })
             })
             .collect();

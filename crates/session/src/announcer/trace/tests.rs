@@ -11,7 +11,7 @@ fn said(at: f64, kind: &str, voiced: f64, length: f64, sound: SoundId) -> Entry 
         take: 0,
         voiced_end: at + 0.03 + voiced,
         sound_end: at + 0.03 + length,
-        sound,
+        sound: sound as usize,
     });
     e
 }

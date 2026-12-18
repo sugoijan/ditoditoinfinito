@@ -21,7 +21,7 @@
 use std::collections::VecDeque;
 
 use ddi_platform::SoundId;
-pub use ddi_voice_director::{Class, CutRule, Fate, Reason, Sense, Shape};
+pub use ddi_voice_director::{Class, CutRule, Fate, Reason, Sense, Shape, Step};
 use serde::Serialize;
 
 /// How many entries a voice keeps: the last ones.
@@ -46,87 +46,12 @@ pub struct Entry {
     pub until: Option<f64>,
     /// What it is about (a judgment): none in the game yet.
     pub subject: Option<u32>,
+    /// What happened to it, in order: the core's steps but
+    /// [`Step::Raised`], a line said naming the shell's sound
+    /// ([`SoundId`]) in place of the core's number, a drop at the audio
+    /// clock's time.
     pub steps: Vec<Step>,
     pub fate: Fate,
-}
-
-/// What happened to a moment, in order.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(tag = "step", rename_all = "snake_case")]
-pub enum Step {
-    /// The pack's class for its line, lower than its moment's, taken in
-    /// its place (`pack:line`, round S7a; O16).
-    Lowered {
-        from: Class,
-        to: Class,
-    },
-    /// The pack's class, higher than its moment's, taken in its place.
-    ClassRaised {
-        from: Class,
-        to: Class,
-    },
-    /// The take said has a sense of the pack's in place of the moment's
-    /// (round S7a; O3): `take` its own, else its line's.
-    SenseSet {
-        from: Sense,
-        to: Sense,
-        take: bool,
-    },
-    /// The line it asked for had no sound; said with a fallback.
-    FellBack {
-        wanted: String,
-        said: String,
-    },
-    /// Queued behind entry `behind` from `at`, its window or deadline
-    /// `until`.
-    Waited {
-        at: f64,
-        behind: usize,
-        until: Option<f64>,
-    },
-    /// A remark held back from `at` by the director's spacing (round
-    /// S2d): `why`, looked at again at `until`.
-    Held {
-        at: f64,
-        why: ddi_voice_director::Hold,
-        until: f64,
-    },
-    /// Started (or scheduled) at `at`: take `take` of its line (its place
-    /// among the sounds of the line asked for), the shell's `sound`, its
-    /// voice ending at `voiced_end`, its sound at `sound_end`.
-    Said {
-        at: f64,
-        take: usize,
-        voiced_end: f64,
-        sound_end: f64,
-        sound: SoundId,
-    },
-    /// Cut at `at` by entry `by` under `rule`: faded out over `fade`
-    /// seconds along `shape` ([`ddi_platform::AudioBackend::stop`]), the
-    /// next line starting at `next`.
-    Cut {
-        at: f64,
-        by: usize,
-        fade: f64,
-        shape: Shape,
-        rule: CutRule,
-        next: f64,
-    },
-    Dropped {
-        at: f64,
-        reason: Reason,
-    },
-    /// Known to the director, never said itself (a press that skipped
-    /// the results' reveal, a step's line due).
-    Noted {
-        at: f64,
-    },
-    /// A retort decided at `at` lets the praise be heard first (round
-    /// S3c): it cuts in at `until`.
-    Heard {
-        at: f64,
-        until: f64,
-    },
 }
 
 /// A sense in a sentence.
@@ -422,7 +347,7 @@ impl Entry {
                 kind: self.kind.clone(),
                 line: self.line.clone().unwrap_or_default(),
                 take,
-                sound,
+                sound: sound as SoundId,
                 start: at,
                 voiced_end: cut.map_or(voiced_end, |(c, _)| voiced_end.min(c.max(at))),
                 sound_end: cut.map_or(sound_end, |(c, f)| sound_end.min(c.max(at) + f)),
@@ -459,8 +384,9 @@ impl Entry {
             out.push_str(&format!(" (until {until:.3})"));
         }
         for step in &self.steps {
-            out.push_str(": ");
-            out.push_str(&match step {
+            let words = match step {
+                // Never kept (`super::Announcer::entry`).
+                Step::Raised { .. } => continue,
                 Step::Lowered { from, to } => format!(
                     "the pack's {} line, not {}",
                     to.name().to_lowercase(),
@@ -484,10 +410,9 @@ impl Entry {
                     "waited from {at:.3} behind #{behind}{}",
                     until.map_or(String::new(), |u| format!(" until {u:.3} at most"))
                 ),
-                Step::Held { at, why, until } => format!(
-                    "held from {at:.3} for {} until {until:.3}",
-                    held(why)
-                ),
+                Step::Held { at, why, until } => {
+                    format!("held from {at:.3} for {} until {until:.3}", held(why))
+                }
                 Step::Said {
                     at,
                     take,
@@ -498,11 +423,7 @@ impl Entry {
                     "said at {at:.3} (take {take}, sound {sound}), voiced to {voiced_end:.3}, sound to {sound_end:.3}"
                 ),
                 Step::Cut {
-                    at,
-                    by,
-                    fade,
-                    rule,
-                    ..
+                    at, by, fade, rule, ..
                 } => format!(
                     "cut at {at:.3} by #{by} ({}), faded over {:.0} ms",
                     cut_rule(*rule),
@@ -572,7 +493,9 @@ impl Entry {
                         }
                     }
                 ),
-            });
+            };
+            out.push_str(": ");
+            out.push_str(&words);
         }
         out
     }
