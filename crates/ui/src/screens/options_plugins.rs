@@ -490,7 +490,6 @@ pub(crate) fn sample_view() -> PluginsView {
             Can::Browse,
             Can::Describe,
             Can::Fetch,
-            Can::Keep,
             Can::Folder,
             Can::Url,
             Can::Link,
