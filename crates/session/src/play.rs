@@ -1291,6 +1291,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 let music_ends = work_end.map_or(duration, |w| w.min(duration));
                 SongEnd::new(choice, chart_end, music_ends)
             });
+        // The end line is expected at the end moment, where the play is
+        // held open to it.
+        let ahead = match (ahead, &song_end) {
+            (Some(a), Some(s)) => Some(a.ending(s.end_song())),
+            (a, _) => a,
+        };
         // A kept play's announcer log, where it tells this replay (plan
         // `announcer-revamp`, section 2.22).
         let told = config

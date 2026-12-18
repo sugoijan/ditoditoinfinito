@@ -2,7 +2,7 @@
 //! time the announcer expects the next milestone at, read once from a
 //! perfect play of the chart by its own rules, is the time a perfect play
 //! raises it, under DDI and a StepMania preset, at the song's rate and
-//! others; the play's end line as expected.
+//! others; the play's end line as expected, however the play ends.
 
 use super::*;
 use crate::announcer::{Made, SharedVoice, TakeId};
@@ -11,6 +11,11 @@ use ddi_library::announcer::Line;
 /// A voice of every line a play says and counts of its own (20, 64,
 /// 150), each a second long.
 fn voice() -> SharedVoice<f64> {
+    voice_of(1.0)
+}
+
+/// [`voice`], each line `length` seconds long.
+fn voice_of(length: f64) -> SharedVoice<f64> {
     let mut v = crate::announcer::Voice::default();
     for line in Line::all()
         .into_iter()
@@ -19,7 +24,7 @@ fn voice() -> SharedVoice<f64> {
     {
         v.expect([line]);
         let path = format!("{}/take.ogg", line.folder());
-        v.add_take(line, TakeId::of(&path, path.as_bytes()), 1.0, 0.0);
+        v.add_take(line, TakeId::of(&path, path.as_bytes()), length, 0.0);
     }
     v.set_made(Made::Play {
         id: "bundled:voice".into(),
@@ -110,6 +115,82 @@ fn a_milestone_comes_when_it_was_expected() {
             end >= end_expected - 1e-6 && end < end_expected + 4.0 * FRAME,
             "{ruleset} {rate}: the end line at {end}, expected at {end_expected}"
         );
+    }
+}
+
+/// A comment is never started where the play's end line will cut it,
+/// however the play ends (Song ending: after the last note, with each
+/// fade, or when the music ends): the end line comes when it was
+/// expected, and no comment is cut by it. Comments three seconds long,
+/// at rates that move where the last one falls before the end.
+#[test]
+fn no_comment_is_started_into_the_end_line_however_the_play_ends() {
+    use crate::announcer::trace::Step;
+    use ddi_ui::state::settings::{SONG_END_FADES, SongEnding};
+    let song = bundled("beatucada");
+    let endings = SONG_END_FADES
+        .iter()
+        .map(|&fade| (SongEnding::AfterLastNote, fade))
+        .chain([(SongEnding::MusicEnds, 0.0)]);
+    for (ending, fade) in endings {
+        for rate in [1.0, 1.07, 1.15, 1.23] {
+            let settings = Settings {
+                announcer: Some("voice".into()),
+                song_ending: ending,
+                song_end_fade: fade,
+                ..Settings::default()
+            };
+            let clock: Clock = Rc::new(RefCell::new(100.0));
+            let mut config = SessionConfig::from_settings(&settings, true, None);
+            config.seed = 7;
+            config.options.clock.rate = rate;
+            let mut s = PlaySession::start(
+                &song,
+                3,
+                &settings,
+                config,
+                FakeAudio::new(&clock, 0.0),
+                110.0,
+                FakeInputs::new(&clock),
+            )
+            .unwrap();
+            s.set_voice(voice_of(3.0));
+            run(&mut s, &clock, 60.0, 400.0).expect("the play ends");
+            let trace: Vec<_> = s.announcer_trace().entries().cloned().collect();
+            let said = |e: &crate::announcer::trace::Entry| {
+                e.steps.iter().any(|s| matches!(s, Step::Said { .. }))
+            };
+            let end = trace
+                .iter()
+                .find(|e| e.kind == "gameplay cleared" && said(e))
+                .expect("the end line");
+            let expected = trace
+                .iter()
+                .rfind(|e| e.kind == "expected" && e.subject == Some(1))
+                .and_then(|e| e.until)
+                .expect("the end line expected");
+            let what = format!("{ending:?}, fade {fade}, rate {rate}");
+            let at = end.at + crate::announcer::LEAD;
+            assert!(
+                at >= expected - 1e-6 && at < expected + 4.0 * FRAME,
+                "{what}: the end line at {at}, expected at {expected}"
+            );
+            // Comments were said in this play, and none was cut.
+            let comments: Vec<_> = trace
+                .iter()
+                .filter(|e| e.kind.starts_with("gameplay comment") && said(e))
+                .collect();
+            assert!(!comments.is_empty(), "{what}: no comment said");
+            for e in comments {
+                assert!(
+                    !e.steps.iter().any(|s| matches!(s, Step::Cut { .. })),
+                    "{what}: {} raised at {} was cut: {:?}",
+                    e.kind,
+                    e.at,
+                    e.steps
+                );
+            }
+        }
     }
 }
 

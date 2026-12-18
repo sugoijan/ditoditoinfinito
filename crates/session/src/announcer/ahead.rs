@@ -26,7 +26,9 @@ pub struct Ahead {
     gains: Vec<u32>,
     /// When the remarks may begin, and those about failing.
     opens: [Option<f64>; 2],
-    /// When the play's end line is due: the last note's end.
+    /// When the play's end line is due: the last note's end, or the
+    /// play's end moment where it is held open past it
+    /// ([`Ahead::ending`]).
     end: Option<f64>,
 }
 
@@ -127,6 +129,15 @@ impl Ahead {
             opens: [remarks; 2],
             ..Ahead::default()
         }
+    }
+
+    /// The play held open to song second `end` (Song ending's fade or
+    /// the music's end, `SongEnd::end_song`): its end line is due then,
+    /// never before the last note's end. A remark is kept clear of the
+    /// end line where it will be said, not of the last note.
+    pub fn ending(mut self, end: f64) -> Ahead {
+        self.end = self.end.map(|last| last.max(end));
+        self
     }
 
     /// When the remarks may begin (`failing`: those about failing).
