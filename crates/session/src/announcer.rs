@@ -26,7 +26,7 @@ use ddi_library::announcer::{Asked, Battle, Grade, Kept, Letter, Line, Remark, S
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
-    Class, Command, Director, Facts, Fate, Has, Lines, Moment as Raised, Place, Rules, Sense,
+    Class, Command, Director, Facts, Fate, Has, Lines, Moment as Raised, Place, Sense,
     Step as DStep, TakeInfo, When,
 };
 
@@ -1449,11 +1449,9 @@ pub fn comeback_notes(player: &ddi_engine::player::Player, from: f64) -> Vec<f64
 }
 
 /// The rules the game's announcer runs: the director core's
-/// ([`ddi_voice_director::RULES`], its defaults as decided).
-pub fn rules() -> &'static Rules {
-    static RULES: std::sync::LazyLock<Rules> = std::sync::LazyLock::new(Rules::default);
-    &RULES
-}
+/// ([`ddi_voice_director::RULES`], its defaults as decided), the same the
+/// library's studio warns by.
+pub use ddi_library::announcer::kinds::rules;
 
 /// How long a cut fades out the line it ends, seconds (the rules' `cut`,
 /// plan `announcer-revamp`, section 2.3): the shells' `stop` is asked
