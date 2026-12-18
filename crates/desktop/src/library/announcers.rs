@@ -494,9 +494,9 @@ mod tests {
             // the next one, step 3's comeback (round S3a) and retort
             // (round S3b), step 4's remarks but Rough's (round S4b),
             // step 5's comments of song select (round S5b), and step 6's
-            // spot clean and spot clean first (round S6b; spot ahead has
-            // no take, O7).
-            assert_eq!(kept.lines.len(), 108, "{lang}");
+            // spot clean and spot clean first (round S6b) and spot ahead
+            // (one of the main lines since round R5D, proposed).
+            assert_eq!(kept.lines.len(), 109, "{lang}");
             let step_2 = announcer::Lamp::ALL
                 .map(announcer::Line::Lamp)
                 .into_iter()
@@ -507,6 +507,7 @@ mod tests {
                     announcer::Line::Retort,
                     announcer::Line::SpotClean,
                     announcer::Line::SpotCleanFirst,
+                    announcer::Line::SpotAhead,
                 ])
                 .chain(
                     [
