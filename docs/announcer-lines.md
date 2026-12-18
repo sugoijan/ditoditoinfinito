@@ -168,9 +168,74 @@ return pack
 - Sounds outside line folders (`shared/` above) are kept for the script.
 - Limits: the sandboxed Lua 5.1 of noteskins without anything that
   reaches outside the pack, 1,000,000 fuel, 4 MiB, a 64 KB script, 8,000
-  takes, 16 tags. A script that stops, or names a file the pack lacks or
-  a line the game does not know, is refused whole: the pack's folders
-  speak instead, and Options says "Its script stopped".
+  takes, 16 tags, 256 lines given a class or sense. A script that
+  stops, or names a file the pack lacks or a line the game does not
+  know, is refused whole: the pack's folders speak instead, and Options
+  says "Its script stopped".
+
+### Conditions, classes and senses (since 2026-12-18)
+
+A script may say a little more about a take or a line. Each is plain
+data in the table given; the game checks it as the pack is chosen, and a
+wrong word or value refuses the script, naming the key, and Options
+says its script stopped.
+
+**`when`: say a take only under conditions.** The game checks them as
+the line's moment comes. A take whose conditions are not met is not said
+then; a line left with no take to say falls back as if the pack lacked
+it.
+
+```lua
+pack:take("en/gameplay combo stopped/ouch.ogg", { when = { broke_at_least = 200 } })
+pack:take("en/gameplay combo stopped/oops.ogg", { when = { broke_below = 200 } })
+```
+
+The conditions (all must hold; a list means any one of them):
+
+| Condition | Holds when |
+|---|---|
+| `combo_at_least = n`, `combo_below = n` | the combo is at least `n`, or below it (for a combo count, its count; for `combo stopped` and `retort`, the combo that broke) |
+| `broke_at_least = n`, `broke_below = n` | a combo broke from at least `n`, or from below it (`combo stopped`, `retort`) |
+| `life = "danger"` (or `"low"`, `"high"`, `"full"`, or a list) | the life is in danger, below half, at least half, or full |
+| `form = "rough"` (or `"even"`, `"strong"`, `"on_fire"`, or a list) | the play's form so far, where the game rates it (DDI, a play of your own) |
+| `stretch = "comfortable"` (or `"fair"`, `"stretch"`, `"out_of_reach"`, or a list) | how the chart compares with the player's other plays |
+| `plays_at_least = n`, `plays_below = n` | the player has played this chart at least `n` times before, or fewer |
+| `favorite = true` (or `false`) | the chart is (or is not) one of the player's favorites |
+
+Numbers are whole, from 0 to 1,000,000. The game knows these during a
+play and on its results. A condition on something it does not know at
+that moment (the life on the results, the stretch in a replay) is not
+met, so give every line at least one take without
+conditions where you want it said always. On song select the game knows
+none of them yet.
+
+**`sense` on a take, `class` and `sense` on a line.** Each moment has a
+class (see "When two lines meet") and a sense: praise, bad news or
+neutral. A praise line can be cut by `retort` when a mistake lands
+while it is said; bad news and neutral lines are not. A pack may change
+either:
+
+```lua
+-- This take of a combo count is matter-of-fact, not praise: no retort.
+pack:take("en/gameplay 100 combo/noted.ogg", { sense = "neutral" })
+-- Every take of combo stopped waits like an event instead of cutting.
+pack:line("gameplay combo stopped", { class = "event" })
+pack:line("gameplay life lost", { sense = "bad_news" })
+```
+
+- `sense` is `"praise"`, `"bad_news"` or `"neutral"`; a take's own comes
+  before its line's, which comes before the moment's.
+- `class` is `"urgent"`, `"outcome"`, `"event"` or `"remark"` (never
+  `"opening"`: that is the play's start's alone). A lower class waits
+  where the moment's would cut; a higher one may cut a line the moment's
+  would wait behind.
+
+The announcer studio warns of what these change, beside the line, and
+never refuses the pack for it: a class lower or higher than its
+moment's, a sense not its moment's (except a praise line's take made
+neutral), an urgent take whose voice is longer than 1.5 s, and an
+end-of-play line whose voice is still going when the results' grade
+could first land.
 
 ## Made in the studio
 
