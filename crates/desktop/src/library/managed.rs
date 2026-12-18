@@ -70,15 +70,43 @@ pub fn plugin_songs(
     kept: &[ddi_source_host::KeptSong],
     taken: &std::collections::HashSet<String>,
 ) -> Vec<LibSong> {
+    plugin_songs_read(plugin, kept, taken, |song| {
+        ddi_source_host::managed::read(song, &super::legacy_text)
+    })
+}
+
+/// [`plugin_songs`], each song read by `read`.
+fn plugin_songs_read(
+    plugin: &str,
+    kept: &[ddi_source_host::KeptSong],
+    taken: &std::collections::HashSet<String>,
+    mut read: impl FnMut(
+        &ddi_source_host::KeptSong,
+    ) -> Result<ddi_library::scan::Scanned, ddi_library::report::Finding>,
+) -> Vec<LibSong> {
     let mut out = Vec::with_capacity(kept.len());
     let mut bundled = 0usize;
     let mut unread = Vec::new();
+    // A folder read once for each pack it is listed in, however many
+    // songs name it (a snapshot may name one folder for each of its
+    // songs): the others take that read with their own ids.
+    type Read = Result<ddi_library::scan::Scanned, ddi_library::report::Finding>;
+    let mut reads: std::collections::HashMap<(&std::path::Path, &str), Read> =
+        std::collections::HashMap::new();
     for song in kept {
         if taken.contains(&song.id) {
             bundled += 1;
             continue;
         }
-        match ddi_source_host::managed::read(song, &super::legacy_text) {
+        let got = reads
+            .entry((song.folder.as_path(), song.pack.as_str()))
+            .or_insert_with(|| read(song))
+            .clone()
+            .map(|mut scanned| {
+                scanned.entry.id = song.id.clone();
+                scanned
+            });
+        match got {
             Ok(scanned) => out.push(LibSong {
                 root: song.folder.clone(),
                 zip: false,
@@ -126,10 +154,13 @@ mod plugin_tests {
             std::fs::write(root.join(dir).join("song.ogg"), b"OggS").unwrap();
         }
         std::fs::create_dir_all(root.join("b")).unwrap();
+        // The store as admitted: canonical.
+        let root = root.canonicalize().unwrap();
         let kept = |id: &str, dir: &str| ddi_source_host::KeptSong {
             id: id.into(),
             folder: root.join(dir),
             pack: "Kept".into(),
+            store: root.clone(),
         };
         let taken = std::collections::HashSet::from(["bundled-id".to_string()]);
         let songs = plugin_songs(
@@ -150,6 +181,55 @@ mod plugin_tests {
         assert_eq!(
             s.rooted(&s.entry.chart).to_path(&s.root),
             Some(root.join("a/song.ssc"))
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    /// Songs a plugin names in one folder (as many as a snapshot may
+    /// hold) have that folder read once: each listed with its own id and
+    /// pack (code review 5, plugins: a folder read once).
+    #[test]
+    fn a_folder_many_kept_songs_name_is_read_once() {
+        let root = std::env::temp_dir().join(format!("ddi-kept-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for dir in ["a", "b"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+            std::fs::write(root.join(dir).join("song.ssc"), SSC).unwrap();
+            std::fs::write(root.join(dir).join("song.ogg"), b"OggS").unwrap();
+        }
+        let root = root.canonicalize().unwrap();
+        let kept = |id: &str, dir: &str, pack: &str| ddi_source_host::KeptSong {
+            id: id.into(),
+            folder: root.join(dir),
+            pack: pack.into(),
+            store: root.clone(),
+        };
+        let songs = [
+            kept("k-1", "a", "Kept"),
+            kept("k-2", "a", "Kept"),
+            kept("k-3", "b", "Kept"),
+            kept("k-4", "a", "Kept"),
+            kept("k-5", "a", "Other"),
+        ];
+        let mut reads = 0;
+        let listed = plugin_songs_read("keeper", &songs, &Default::default(), |song| {
+            reads += 1;
+            ddi_source_host::managed::read(song, &crate::library::legacy_text)
+        });
+        assert_eq!(reads, 3, "a folder read once for each pack it is listed in");
+        let got: Vec<(&str, &str, &std::path::Path)> = listed
+            .iter()
+            .map(|s| (s.entry.id.as_str(), s.pack.as_str(), s.root.as_path()))
+            .collect();
+        let (a, b) = (root.join("a"), root.join("b"));
+        assert_eq!(
+            got,
+            [
+                ("k-1", "Kept", a.as_path()),
+                ("k-2", "Kept", a.as_path()),
+                ("k-3", "Kept", b.as_path()),
+                ("k-4", "Kept", a.as_path()),
+                ("k-5", "Other", a.as_path()),
+            ]
         );
         let _ = std::fs::remove_dir_all(&root);
     }

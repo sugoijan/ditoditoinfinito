@@ -39,6 +39,9 @@ pub struct KeptSong {
     pub folder: PathBuf,
     /// The pack it is listed in (the plugin's name where it named none).
     pub pack: String,
+    /// The store's folder it was admitted in (canonical then): where
+    /// [`read`] checks `folder` again.
+    pub store: PathBuf,
 }
 
 /// A plugin's store as last admitted.
@@ -192,6 +195,7 @@ pub(crate) fn admit(
                 id: song.id,
                 folder,
                 pack: song.pack.unwrap_or_else(|| fallback_pack.to_string()),
+                store: root.clone(),
             })
         })
         .collect()
@@ -218,11 +222,34 @@ fn inside(root: &Path, rel: &RelPath) -> Result<PathBuf, &'static str> {
     Ok(path)
 }
 
-/// A kept song read as the library reads a song folder: its files walked
-/// (links not followed, [`walk`]'s bounds), the song at the folder's top
-/// read by the library's scanner, its id the plugin's. Why not, where the
-/// folder holds no song the game plays.
+/// `song`'s folder still where it was admitted: its store's folder the
+/// same (no link put in its place), the folder inside it as [`inside`]
+/// takes it.
+fn still_inside(song: &KeptSong) -> Result<(), &'static str> {
+    let rel = song
+        .folder
+        .strip_prefix(&song.store)
+        .map_err(|_| "leaves the store")?;
+    let rel = rel.to_str().ok_or("leaves the store")?.replace('\\', "/");
+    let meta = std::fs::symlink_metadata(&song.store).map_err(|_| "is not there")?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err("leaves the store");
+    }
+    if song.store.canonicalize().ok().as_ref() != Some(&song.store) {
+        return Err("leaves the store");
+    }
+    inside(&song.store, RelPath::new(&rel)).map(|_| ())
+}
+
+/// A kept song read as the library reads a song folder: its folder
+/// checked again as at its admission (the store's folder where it was,
+/// and no part of the way a link: a plugin may have changed its store
+/// since, code review 5, plugins L3), its files walked (links not
+/// followed, [`walk`]'s bounds), the song at the folder's top read by the
+/// library's scanner, its id the plugin's. Why not, where the folder
+/// holds no song the game plays.
 pub fn read(song: &KeptSong, legacy: ddi_library::legacy::Decoder) -> Result<Scanned, Finding> {
+    still_inside(song).map_err(|why| Finding::Other(format!("its folder {why}")))?;
     let walked = walk(&song.folder, false).map_err(|e| Finding::Other(format!("{e:?}")))?;
     let files: BTreeMap<RelPathBuf, Stored> = walked
         .files
@@ -343,6 +370,44 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// A song's folder swapped for a link after it was admitted, or its
+    /// store's folder swapped, does not read: the folder is checked again
+    /// where it is read (code review 5, plugins L3).
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_swapped_for_a_link_after_its_admission_does_not_read() {
+        let root = scratch("swapped");
+        let store = root.join("store");
+        write_song(&store.join("songs/k-1"));
+        write_song(&store.join("songs/k-2"));
+        write_song(&root.join("elsewhere/k-9"));
+        let kept = admit(
+            &store,
+            vec![song("k-1", "songs/k-1"), song("k-2", "songs/k-2")],
+            "Keeper",
+        )
+        .unwrap();
+        assert!(read(&kept[0], &ddi_library::legacy::none).is_ok());
+        std::fs::remove_dir_all(store.join("songs/k-1")).unwrap();
+        std::os::unix::fs::symlink(root.join("elsewhere/k-9"), store.join("songs/k-1")).unwrap();
+        assert!(
+            read(&kept[0], &ddi_library::legacy::none).is_err(),
+            "the song's folder"
+        );
+        assert!(
+            read(&kept[1], &ddi_library::legacy::none).is_ok(),
+            "the other song"
+        );
+        // The store moved away and a link to it put in its place.
+        std::fs::rename(&store, root.join("moved")).unwrap();
+        std::os::unix::fs::symlink(root.join("moved"), &store).unwrap();
+        assert!(
+            read(&kept[1], &ddi_library::legacy::none).is_err(),
+            "the store's folder"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// A snapshot lists a song once, and at most its bound.
     #[test]
     fn a_snapshot_names_each_song_once() {
@@ -364,6 +429,7 @@ mod tests {
                 id: "k".into(),
                 folder: root.join(dir),
                 pack: "P".into(),
+                store: root.clone(),
             };
             assert!(read(&kept, &ddi_library::legacy::none).is_err(), "{dir}");
         }
