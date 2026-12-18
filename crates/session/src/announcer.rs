@@ -1063,6 +1063,75 @@ impl<B: Clone> MenuVoice<B> {
 /// How many entries song select's director keeps.
 const MENU_TRACE: usize = 16;
 
+/// What a play is handed before it starts (plan `announcer-revamp`,
+/// section 2.5, "The outlook"; round S5c, in place of [`Prior`], which it
+/// holds): made once by both shells for a play that is kept, never
+/// changed during it. A replay, a playtest, calibration, a stage, a CPU's
+/// play and the studio's scenes have none. What is not known is none:
+/// the history not loaded yet leaves the model's part out.
+///
+/// Not yet (step 6, plan section 2.16): the chart's trouble spots and the
+/// best's pace, which need the best play's record judged again off the
+/// frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Outlook {
+    /// What the history says of the chart, as before round S5c (the
+    /// results' first clear, new record and near the next letter).
+    pub prior: Prior,
+    /// Counting plays of the chart of this kind (its rules, the assist),
+    /// fails among them.
+    pub plays: u32,
+    /// The accuracy expected of the play, a share of the most points (0
+    /// to 1): the player model's ([`ddi_ui::state::history::model::KeyStats::expected`]);
+    /// none where fewer than two plays of its kind finished. Under DDI the
+    /// evaluation's bands are read against it.
+    pub expected: Option<f64>,
+    /// How much of a stretch the chart is for the player.
+    pub stretch: ddi_ui::state::history::model::Stretch,
+    /// The song is one of the player's favorites.
+    pub favorite: bool,
+}
+
+impl From<Prior> for Outlook {
+    fn from(prior: Prior) -> Outlook {
+        Outlook {
+            prior,
+            ..Outlook::default()
+        }
+    }
+}
+
+impl Outlook {
+    /// The outlook of `song`'s chart `chart` played under `settings`,
+    /// before the play to come: [`Prior::before`] from `history`, and
+    /// where it is `loaded`, what the player model says of the chart
+    /// ([`ddi_ui::state::history::model::PlayerModel::before`], the levels
+    /// of song select's model where it made one); `favorite`: the song is
+    /// a favorite.
+    pub fn before(
+        history: &ddi_ui::state::history::History,
+        loaded: bool,
+        song: &ddi_chart::Song,
+        chart: usize,
+        settings: &ddi_ui::state::settings::Settings,
+        favorite: bool,
+    ) -> Outlook {
+        use ddi_ui::state::history::{History, model};
+        let prior = Prior::before(history, song, chart, settings);
+        let before = History::key_of_play(song, chart, settings)
+            .filter(|_| loaded)
+            .map(|key| model::PlayerModel::before(history, &key, model::kept().as_deref()))
+            .unwrap_or_default();
+        Outlook {
+            prior,
+            plays: before.plays,
+            expected: before.expected.map(|p| p / 100.0),
+            stretch: before.stretch,
+            favorite,
+        }
+    }
+}
+
 /// What the history says of a chart (under the rules and the assist it
 /// is played with) before a play: the results' first clear and new
 /// record are told from it.

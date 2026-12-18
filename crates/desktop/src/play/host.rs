@@ -2155,18 +2155,28 @@ impl Host {
         if settings.ghost && purpose.has_ghost() {
             request.ghost = self.ghost(&loaded, &request, settings).map(Rc::new);
         }
-        // What the history says of the chart before this play, for the
-        // results' first clear and new record (every play that is kept: a
-        // fetched song's too, by its chart's content).
-        if purpose.has_prior() {
-            request.prior = Some(self.plays.as_ref().map_or_else(Default::default, |p| {
-                ddi_session::announcer::Prior::before(
-                    &p.history(),
-                    &loaded.song,
-                    request.chart,
-                    settings,
-                )
-            }));
+        // What the history and the player model say of the chart before
+        // this play, for the results' first clear and new record and the
+        // evaluation's expectation (every play that is kept: a fetched
+        // song's too, by its chart's content; round S5c).
+        if purpose.has_outlook() {
+            let favorite = ddi_ui::state::favorites::is_favorite(&request.song);
+            request.outlook = Some(self.plays.as_ref().map_or_else(
+                || ddi_session::announcer::Outlook {
+                    favorite,
+                    ..Default::default()
+                },
+                |p| {
+                    ddi_session::announcer::Outlook::before(
+                        &p.history(),
+                        p.loaded(),
+                        &loaded.song,
+                        request.chart,
+                        settings,
+                        favorite,
+                    )
+                },
+            ));
         }
         // Everything the play waits for is in.
         r.story.loaded(host_ms());

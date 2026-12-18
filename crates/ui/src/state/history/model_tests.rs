@@ -276,6 +276,107 @@ fn the_model_made_twice_is_equal_and_other_rules_stay_unknown() {
     assert!(a.key(&itg_key).unwrap().gap.is_some());
 }
 
+/// The accuracy expected of a chart (round S5c, proposed): the median of
+/// the finished ones among its last five plays of the kind, from two
+/// finished; a fail never averaged in; an assisted play another kind's.
+#[test]
+fn the_expected_accuracy_is_the_median_of_the_last_finished_plays() {
+    let expected = |plays: Vec<PlaySummary>, assist: bool| {
+        PlayerModel::before(&history(plays), &key(1, assist), None).expected
+    };
+    assert_eq!(expected(vec![], false), None);
+    // One finished play: none.
+    assert_eq!(expected(vec![ddi(1, 3.0, 90.0, false, false)], false), None);
+    // One finished and a fail: none still.
+    assert_eq!(
+        expected(
+            vec![
+                ddi(1, 3.0, 90.0, false, false),
+                ddi(1, 2.0, 40.0, true, false)
+            ],
+            false
+        ),
+        None
+    );
+    // Two finished: their median.
+    assert_eq!(
+        expected(
+            vec![
+                ddi(1, 3.0, 90.0, false, false),
+                ddi(1, 2.0, 40.0, true, false),
+                ddi(1, 1.0, 94.0, false, false),
+            ],
+            false
+        ),
+        Some(92.0)
+    );
+    // The last five plays alone: the oldest of six is left out.
+    let six: Vec<_> = [50.0, 91.0, 93.0, 95.0, 97.0, 99.0]
+        .iter()
+        .enumerate()
+        .map(|(i, p)| ddi(1, 10.0 - i as f64, *p, false, false))
+        .collect();
+    assert_eq!(expected(six.clone(), false), Some(95.0));
+    // Assisted plays are another kind's: none for them, and none of the
+    // unassisted plays read for an assisted key.
+    assert_eq!(expected(six.clone(), true), None);
+    let mut mixed = six;
+    mixed.extend([
+        ddi(1, 0.5, 70.0, false, true),
+        ddi(1, 0.4, 72.0, false, true),
+    ]);
+    assert_eq!(expected(mixed.clone(), false), Some(95.0));
+    assert_eq!(expected(mixed, true), Some(71.0));
+}
+
+/// Before a play: the chart's own plays counted (one just kept too: a
+/// quick restart's), the stretch from them, else from the levels of song
+/// select's model where it made one, else Unknown.
+#[test]
+fn before_a_play_the_chart_s_plays_and_the_kept_levels_are_read() {
+    let levels: HashMap<u128, f64> = (1..=6).map(|c| (c, c as f64)).collect();
+    let mut plays: Vec<_> = (1..=5).map(|c| ddi(c, 5.0, 95.0, false, false)).collect();
+    let made = Made {
+        model: PlayerModel::make(&history(plays.clone()), &meters(&levels)),
+        scales: levels
+            .iter()
+            .map(|(c, m)| (ChartDigest(*c), at_meter(*m)))
+            .collect(),
+    };
+    // Chart 6 never played: Unknown alone, placed by the kept levels.
+    let h = history(plays.clone());
+    let alone = PlayerModel::before(&h, &key(6, false), None);
+    assert_eq!(alone, Before::default());
+    let placed = PlayerModel::before(&h, &key(6, false), Some(&made));
+    assert_eq!(
+        (placed.plays, placed.expected, placed.stretch),
+        (0, None, Stretch::AStretch)
+    );
+    // Played twice since song select's model was made: read from the
+    // history now, not from the kept model.
+    plays.push(ddi(6, 0.2, 80.0, false, false));
+    plays.push(ddi(6, 0.1, 84.0, false, false));
+    let h = history(plays);
+    let now = PlayerModel::before(&h, &key(6, false), Some(&made));
+    assert_eq!(
+        (now.plays, now.expected, now.stretch),
+        (2, Some(82.0), Stretch::Fair)
+    );
+    // The same history, the same outlook.
+    assert_eq!(now, PlayerModel::before(&h, &key(6, false), Some(&made)));
+}
+
+/// The kept model is song select's last, on this thread.
+#[test]
+fn song_select_s_model_is_kept_for_the_play() {
+    let made = std::rc::Rc::new(Made::default());
+    keep(made.clone());
+    assert!(std::rc::Rc::ptr_eq(&kept().unwrap(), &made));
+    let again = std::rc::Rc::new(Made::default());
+    keep(again.clone());
+    assert!(std::rc::Rc::ptr_eq(&kept().unwrap(), &again));
+}
+
 /// What a pass over a large history costs: every summary visited once,
 /// counted (a bench that asserts nothing on time:
 /// `cargo test -p ddi-ui --lib player_model_pass -- --ignored --nocapture`).

@@ -20,7 +20,7 @@ use ddi_ui::state::history::{
 use ddi_ui::state::settings::Settings;
 
 use crate::announcer::battle::{BATTLE_VOICE_V3, Told, VoicePolicy};
-use crate::announcer::{Announcer, AnnouncerLog, Ending, Moment, Prior, SharedVoice, Timing};
+use crate::announcer::{Announcer, AnnouncerLog, Ending, Moment, Outlook, SharedVoice, Timing};
 use crate::battle::{Battle, OpponentView, StageOutcome, StageSetup};
 use crate::calibration::{self, CalMode, Calibrator, Outcome};
 use crate::sounds::EventSounds;
@@ -174,10 +174,11 @@ pub struct SessionConfig {
     /// The announcer's gain (`Settings::voice_volume`;
     /// plan `announcers`).
     pub voice_volume: f32,
-    /// What the history says of the chart before this play, for the
-    /// results' first clear and new record (`None`: nothing to tell them
-    /// from; never for autoplay or a replay).
-    pub prior: Option<Prior>,
+    /// What the play is handed before it starts (round S5c): what the
+    /// history says of the chart, for the results' first clear and new
+    /// record, and what the player model says of it (`None`: nothing to
+    /// tell them from; never for autoplay or a replay).
+    pub outlook: Option<Outlook>,
     /// A quick restart's play (decision 79): the announcer opens it with
     /// `gameplay restart`.
     pub restart: bool,
@@ -253,7 +254,7 @@ impl SessionConfig {
             ghost: None,
             start: None,
             voice_volume: settings.voice_volume(),
-            prior: None,
+            outlook: None,
             restart: false,
             staging: None,
             opponents: None,
@@ -3211,7 +3212,7 @@ fn stage_battle(
 
 /// The play's announcer on the music's `timing` (its first note the first
 /// judged one `player` reaches): a stage's voice where `battle` plays one,
-/// a staged play's where `staging` stages one, no player's past (`Prior`)
+/// a staged play's where `staging` stages one, no player's past (`Outlook`)
 /// for a replay or an autoplayed play. What a play that may be kept sees
 /// and says is kept for its announcer log; a replay says its kept play's
 /// `told` log.
@@ -3240,8 +3241,9 @@ fn announcer_for<B>(
         config.calibration.is_none(),
         config.voice_volume,
         config
-            .prior
-            .filter(|_| config.replay.is_none() && !auto_play),
+            .outlook
+            .filter(|_| config.replay.is_none() && !auto_play)
+            .map(|o| o.prior),
         timing,
         first_note,
     );

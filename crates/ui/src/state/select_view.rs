@@ -13,7 +13,7 @@ use ddi_library::manifest::{ChartInfo, ManifestEntry};
 
 use ddi_engine::rules::RulesetKey;
 
-use super::history::model::{PlayerModel, Scales};
+use super::history::model::{Made, PlayerModel, Scales};
 use super::history::{Best as HistoryBest, BestKey, ChartDigest, History, Played, score_text_as};
 use super::place::MenuPlace;
 use super::settings::{CenterVersions, Settings};
@@ -401,7 +401,8 @@ fn chart_name<'a>(entry: &'a ManifestEntry, c: &'a ChartInfo) -> &'a str {
 /// `player` (the history is loaded, and `songs` are the library's), each
 /// chart with what the player model says of it ([`PlayerModel`], made
 /// here from the history's summaries as the bests are, after the history
-/// is loaded and after each play kept); without, none (song select then
+/// is loaded and after each play kept, and kept for a play's outlook,
+/// [`super::history::model::kept`]); without, none (song select then
 /// says today's comments).
 pub fn select_data(
     songs: &[Listed<'_>],
@@ -421,11 +422,16 @@ pub fn select_data(
             .collect();
     let bests = history.bests();
     let played = history.played();
-    let scales = player.then(|| chart_scales(songs));
-    let model = scales
-        .as_ref()
-        .map(|s| PlayerModel::make(history, &|d| s.get(&d).copied().unwrap_or_default()));
-    let player = model.as_ref().zip(scales.as_ref());
+    let made = player.then(|| {
+        let scales = chart_scales(songs);
+        let model = PlayerModel::make(history, &|d| scales.get(&d).copied().unwrap_or_default());
+        std::rc::Rc::new(Made { model, scales })
+    });
+    // Kept for a play's outlook (its levels, round S5c).
+    if let Some(m) = &made {
+        super::history::model::keep(m.clone());
+    }
+    let player = made.as_deref().map(|m| (&m.model, &m.scales));
     let mut keys = BestKeys::new();
     let mut list = Vec::with_capacity(songs.len());
     let mut packs: Vec<PackEntry> = Vec::new();

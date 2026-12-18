@@ -248,7 +248,8 @@ fn heard() -> String {
         ..Settings::default()
     };
     let lines = play_lines();
-    let prior = |p: crate::announcer::Prior| move |c: &mut SessionConfig| c.prior = Some(p);
+    let prior =
+        |p: crate::announcer::Prior| move |c: &mut SessionConfig| c.outlook = Some(p.into());
     let first = crate::announcer::Prior::default();
     let played = crate::announcer::Prior {
         played: true,

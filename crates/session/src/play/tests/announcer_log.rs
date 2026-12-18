@@ -116,7 +116,7 @@ fn play(
     }
     let mut config = SessionConfig::from_settings(settings, auto, None);
     config.seed = 7;
-    config.prior = Some(crate::announcer::Prior::default());
+    config.outlook = Some(crate::announcer::Outlook::default());
     setup(&mut config);
     let mut s = PlaySession::start(
         &song,
@@ -413,6 +413,54 @@ fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
     );
 }
 
+/// The outlook (round S5c): its prior is [`crate::announcer::Prior::before`]'s,
+/// as before it; where the history is loaded, the player model's part
+/// (the chart's plays of the kind, the expected accuracy as a share of
+/// the most points, the stretch); the favorite as the shell says.
+#[test]
+fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
+    use crate::announcer::{Outlook, Prior};
+    use ddi_ui::state::history::model::Stretch;
+    use ddi_ui::state::history::{History, PlaySummary};
+    let settings = voiced();
+    let p = play(3, &settings, true, &[], |_| {});
+    let mut base: PlaySummary = serde_json::from_str(p.entry.summary.as_deref().unwrap()).unwrap();
+    base.autoplay = false;
+    let mut h = History::default();
+    let empty = Outlook::before(&h, true, &p.song, 3, &settings, false);
+    assert_eq!(empty, Outlook::default());
+    for (i, accuracy) in [9_000, 9_400, 8_000].into_iter().enumerate() {
+        let mut s = base.clone();
+        s.time += i as f64 * 1000.0;
+        let w = s.worked.as_mut().unwrap();
+        let view = ddi_engine::rules::ddi::DdiScoreView::of(accuracy, 10_000, 0);
+        w.score.ddi = Some(view);
+        w.score.percent = Some(view.fraction());
+        h.add(format!("p{i}"), s);
+    }
+    let o = Outlook::before(&h, true, &p.song, 3, &settings, true);
+    assert_eq!(o.prior, Prior::before(&h, &p.song, 3, &settings));
+    assert!(o.prior.played && o.prior.cleared);
+    assert_eq!(
+        (o.plays, o.stretch, o.favorite),
+        (3, Stretch::Comfortable, true)
+    );
+    assert!((o.expected.unwrap() - 0.90).abs() < 1e-12, "{o:?}");
+    // The history not loaded yet: the prior alone, as before.
+    let unloaded = Outlook::before(&h, false, &p.song, 3, &settings, true);
+    assert_eq!(
+        unloaded,
+        Outlook {
+            prior: o.prior,
+            favorite: true,
+            ..Outlook::default()
+        }
+    );
+    // Another chart's plays say nothing of this one.
+    let other = Outlook::before(&h, true, &p.song, 1, &settings, false);
+    assert_eq!((other.plays, other.expected), (0, None));
+}
+
 /// The song second the combo first reaches 100 in beatucada's chart
 /// `chart` played with `settings`, every step pressed, and the first step
 /// after it.
@@ -619,7 +667,7 @@ fn the_log_is_in_the_record_alone() {
     let song = bundled("beatucada");
     let clock: Clock = Rc::new(RefCell::new(100.0));
     let mut config = SessionConfig::from_settings(&settings, true, None);
-    config.prior = Some(crate::announcer::Prior::default());
+    config.outlook = Some(crate::announcer::Outlook::default());
     let mut s = PlaySession::start(
         &song,
         3,
@@ -913,7 +961,7 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     let clock: Clock = Rc::new(RefCell::new(100.0));
     let mut config = SessionConfig::from_settings(&settings, true, None);
     config.seed = 7;
-    config.prior = Some(crate::announcer::Prior::default());
+    config.outlook = Some(crate::announcer::Outlook::default());
     let mut s = PlaySession::start(
         &song,
         3,

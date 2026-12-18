@@ -14,13 +14,21 @@
 //! level), from which a chart's [`Stretch`] is read. Song select reads it
 //! through [`ChartFacts`], made with its data (`crate::state::select_view`).
 //!
-//! Every number is a named value below, each proposed (round S5a), none
-//! decided by the maintainer: [`CLOSE_GAP`], [`COMFORTABLE_LINE`],
-//! [`HARD_LINE`], [`RECENT_CHARTS`], [`MIN_CHARTS`], [`OUT_OF_REACH`],
-//! [`RECENT_PLAYS`], [`CHASE_PLAYS`], [`CHASE_DAYS`], [`CHASE_STALE`].
+//! Before a play (round S5c), what it says of the one chart to be played
+//! ([`PlayerModel::before`], [`Before`]): its plays, the accuracy expected
+//! of it ([`KeyStats::expected`]) and its stretch, for the play's outlook
+//! (`ddi_session::announcer::Outlook`).
+//!
+//! Every number is a named value below, each proposed (rounds S5a and
+//! S5c), none decided by the maintainer: [`CLOSE_GAP`],
+//! [`COMFORTABLE_LINE`], [`HARD_LINE`], [`RECENT_CHARTS`], [`MIN_CHARTS`],
+//! [`OUT_OF_REACH`], [`RECENT_PLAYS`], [`CHASE_PLAYS`], [`CHASE_DAYS`],
+//! [`CHASE_STALE`], [`EXPECTED_PLAYS`].
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
+use std::rc::Rc;
 
 use ddi_engine::rules::{GradeBasis, GradeTable, RulesetKey, ScoreView, ddi, presets};
 
@@ -54,6 +62,9 @@ pub const CHASE_PLAYS: usize = 3;
 pub const CHASE_DAYS: f64 = 30.0;
 /// ... and the best not improved in the last so many.
 pub const CHASE_STALE: u32 = 3;
+/// Proposed (round S5c): a chart's expected accuracy needs at least this
+/// many finished plays of its kind among its last [`RECENT_PLAYS`].
+pub const EXPECTED_PLAYS: usize = 2;
 
 const DAY_MS: f64 = 86_400_000.0;
 
@@ -134,6 +145,9 @@ pub struct Recent {
     pub time: f64,
     /// Its percent ([`percent`]); `None`: failed.
     pub percent: Option<f64>,
+    /// Its DDI accuracy (points over the most, as the results' Accuracy
+    /// line), points of percent; `None`: failed, or not under DDI.
+    pub accuracy: Option<f64>,
 }
 
 /// What the model holds of a comparable key.
@@ -297,11 +311,20 @@ impl PlayerModel {
     /// The model of `history`'s summaries, each played chart's levels on
     /// the scales at hand given by `scales` (by its content).
     pub fn make(history: &History, scales: &dyn Fn(ChartDigest) -> Scales) -> PlayerModel {
+        PlayerModel::make_where(history, scales, &|_| true)
+    }
+
+    /// [`PlayerModel::make`] of the summaries `keep` keeps.
+    fn make_where(
+        history: &History,
+        scales: &dyn Fn(ChartDigest) -> Scales,
+        keep: &dyn Fn(&super::PlaySummary) -> bool,
+    ) -> PlayerModel {
         let mut plays: Vec<(f64, &str, BestKey, &Worked)> = Vec::new();
         let mut visited = 0;
         for (id, s) in history.iter() {
             visited += 1;
-            if !s.counts() {
+            if !s.counts() || !keep(s) {
                 continue;
             }
             // As played, and under the rules it was judged again by.
@@ -348,6 +371,11 @@ impl PlayerModel {
                 Recent {
                     time,
                     percent: finished,
+                    accuracy: w
+                        .score
+                        .ddi
+                        .filter(|_| !w.failed)
+                        .map(|d| d.accuracy as f64 / 100.0),
                 },
             );
             k.recent.truncate(RECENT_PLAYS);
@@ -506,6 +534,80 @@ impl PlayerModel {
             stretch,
         }
     }
+    /// What the model says of `key`'s chart before a play of it (plan
+    /// section 2.5, "The outlook"; round S5c): its plays and its expected
+    /// accuracy made from `history`'s summaries of that chart alone (a
+    /// pass over the summaries as [`History::best`] makes, so a quick
+    /// restart's play counts the one before it), its stretch read with
+    /// the levels and the chart's scales of the model song select made
+    /// last (`song_select`, [`kept`]; without it, from the chart's own
+    /// plays alone, else Unknown).
+    pub fn before(history: &History, key: &BestKey, song_select: Option<&Made>) -> Before {
+        let mut own = PlayerModel::make_where(history, &|_| Scales::default(), &|s| {
+            s.chart.digest == key.digest
+        });
+        if let Some(m) = song_select {
+            own.levels = m.model.levels.clone();
+        }
+        let scales = song_select
+            .and_then(|m| m.scales.get(&key.digest).copied())
+            .unwrap_or_default();
+        let stats = own.keys.get(key);
+        Before {
+            plays: stats.map_or(0, |k| k.plays),
+            expected: stats.and_then(KeyStats::expected),
+            stretch: own.stretch(key, scales).0,
+        }
+    }
+}
+
+/// What the model says of one chart before a play of it
+/// ([`PlayerModel::before`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Before {
+    /// Counting plays of the key, fails among them.
+    pub plays: u32,
+    /// The accuracy expected of the play, points of percent
+    /// ([`KeyStats::expected`]).
+    pub expected: Option<f64>,
+    pub stretch: Stretch,
+}
+
+impl KeyStats {
+    /// The accuracy expected of the next play of the key (round S5c,
+    /// proposed): the median of the DDI accuracies of the finished plays
+    /// among its last [`RECENT_PLAYS`], where at least [`EXPECTED_PLAYS`]
+    /// finished; points of percent. A failed play is not averaged in (it
+    /// stopped early). The accuracy, not the percent: it is what the
+    /// play's evaluation measures (points over the most), with no share
+    /// of the combo in it.
+    pub fn expected(&self) -> Option<f64> {
+        let mut finished: Vec<f64> = self.recent.iter().filter_map(|r| r.accuracy).collect();
+        (finished.len() >= EXPECTED_PLAYS).then(|| median(&mut finished))
+    }
+}
+
+/// A player model as song select made it, with the charts' levels it was
+/// made with ([`kept`]).
+#[derive(Debug, Default)]
+pub struct Made {
+    pub model: PlayerModel,
+    pub scales: HashMap<ChartDigest, Scales>,
+}
+
+thread_local! {
+    static KEPT: RefCell<Option<Rc<Made>>> = const { RefCell::new(None) };
+}
+
+/// Keeps `made`, the model song select made last (where the history is
+/// loaded), for a play's outlook to read the player's levels from.
+pub fn keep(made: Rc<Made>) {
+    KEPT.with_borrow_mut(|k| *k = Some(made));
+}
+
+/// The model song select made last on this thread, if it made one.
+pub fn kept() -> Option<Rc<Made>> {
+    KEPT.with_borrow(|k| k.clone())
 }
 
 /// Why a chart's stretch is what it is ([`PlayerModel::stretch`]): the

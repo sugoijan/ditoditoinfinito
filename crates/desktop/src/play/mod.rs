@@ -80,9 +80,10 @@ pub struct Request {
     /// (`Settings::start_countdown`, plan `start-prompt`); not
     /// for `--play`, replays, playtests or calibration.
     pub countdown: bool,
-    /// What the history says of the chart before the play, for the
-    /// announcer's first clear and new record (set as the play begins).
-    pub prior: Option<ddi_session::announcer::Prior>,
+    /// The play's outlook: what the history and the player model say of
+    /// the chart before it, for the announcer's first clear and new record
+    /// and the evaluation's expectation (set as the play begins).
+    pub outlook: Option<ddi_session::announcer::Outlook>,
     /// A quick restart's play (the announcer opens it with `gameplay
     /// restart`; set as it begins again).
     pub restart: bool,
@@ -156,7 +157,7 @@ impl Request {
             edited: None,
             start: None,
             countdown: false,
-            prior: None,
+            outlook: None,
             restart: false,
             scene: None,
             staging: None,
@@ -231,7 +232,7 @@ impl Request {
         config.auto_bias = self.bias;
         config.seed = seed;
         config.start = self.start;
-        config.prior = self.prior;
+        config.outlook = self.outlook;
         config.restart = self.restart;
         config.staging = self.staging.clone();
         config.song_id = Some(self.song.clone());

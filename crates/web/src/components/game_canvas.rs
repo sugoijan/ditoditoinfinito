@@ -2636,16 +2636,20 @@ impl GameCanvas {
                     .showing_percent(self.settings.ddi_percent())
             });
         }
-        // What the history says of the chart before this play, for the
-        // announcer's first clear and new record (a play that is kept).
-        if let SongSource::Song { chart, .. } = &ctx.props().source
-            && purpose.has_prior()
+        // What the history and the player model say of the chart before
+        // this play, for the announcer's first clear and new record and
+        // the evaluation's expectation (a play that is kept; round S5c).
+        if let SongSource::Song { id, chart } = &ctx.props().source
+            && purpose.has_outlook()
         {
-            config.session.prior = Some(ddi_session::announcer::Prior::before(
-                &crate::history::plays().history(),
+            let plays = crate::history::plays();
+            config.session.outlook = Some(ddi_session::announcer::Outlook::before(
+                &plays.history(),
+                plays.loaded(),
                 &song.song,
                 *chart,
                 &self.settings,
+                ddi_ui::state::favorites::is_favorite(id),
             ));
         }
         // The results' line waits for their grade where they reveal it

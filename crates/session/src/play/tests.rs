@@ -1678,7 +1678,7 @@ fn the_results_line_waits_for_the_grade() {
     for kept in [false, true] {
         let clock: Clock = Rc::new(RefCell::new(100.0));
         let mut config = SessionConfig::from_settings(&settings, true, None);
-        config.prior = Some(crate::announcer::Prior::default());
+        config.outlook = Some(crate::announcer::Outlook::default());
         config.results_line_waits = true;
         let mut s = PlaySession::start(
             &song,
@@ -1748,7 +1748,7 @@ fn the_announcer_speaks_over_a_play_and_on_its_results() {
     let clock: Clock = Rc::new(RefCell::new(100.0));
     let mut config = SessionConfig::from_settings(&settings, true, None);
     // Autoplay: told nothing of the history.
-    config.prior = Some(crate::announcer::Prior::default());
+    config.outlook = Some(crate::announcer::Outlook::default());
     // The Hard chart: 283 notes.
     let mut s = PlaySession::start(
         &song,
@@ -1798,11 +1798,14 @@ fn the_announcer_speaks_over_a_play_and_on_its_results() {
         ..Settings::default()
     };
     let mut config = SessionConfig::from_settings(&settings, false, None);
-    config.prior = Some(crate::announcer::Prior {
-        played: true,
-        cleared: true,
-        best: 0.9,
-    });
+    config.outlook = Some(
+        crate::announcer::Prior {
+            played: true,
+            cleared: true,
+            best: 0.9,
+        }
+        .into(),
+    );
     let mut s = PlaySession::start(
         &song,
         1,

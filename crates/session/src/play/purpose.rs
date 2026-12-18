@@ -43,9 +43,11 @@ impl Purpose {
         self.ordinary()
     }
 
-    /// Given what the history says of the chart before it, for the
-    /// announcer's first clear and new record: a play that is kept.
-    pub fn has_prior(self) -> bool {
+    /// Given its outlook (`crate::announcer::Outlook`, round S5c): what
+    /// the history and the player model say of the chart before it, for
+    /// the announcer's first clear and new record and the evaluation's
+    /// expectation: a play that is kept.
+    pub fn has_outlook(self) -> bool {
         self.keeps()
     }
 
@@ -104,7 +106,7 @@ mod tests {
             assert_eq!(purpose.follows_song_ending(), ending, "{name} song ending");
             assert_eq!(purpose.keeps(), keeps, "{name} kept");
             assert_eq!(purpose.has_ghost(), ghost, "{name} ghost");
-            assert_eq!(purpose.has_prior(), prior, "{name} prior");
+            assert_eq!(purpose.has_outlook(), prior, "{name} prior");
             assert_eq!(purpose.shows_timing_hint(false), hint, "{name} timing hint");
             // Autoplayed, none says anything of the player's timing.
             assert!(!purpose.shows_timing_hint(true), "{name} autoplayed");

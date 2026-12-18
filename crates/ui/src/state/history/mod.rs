@@ -1085,6 +1085,21 @@ impl History {
         cleared(false) || (assist && cleared(true))
     }
 
+    /// The comparable key a play of `song`'s chart `chart` under
+    /// `settings` is kept by (its best's, the player model's).
+    pub fn key_of_play(
+        song: &Song,
+        chart: usize,
+        settings: &crate::state::settings::Settings,
+    ) -> Option<BestKey> {
+        let (digest, ruleset, assist) = Self::play_key(song, chart, settings)?;
+        Some(BestKey {
+            digest,
+            ruleset: ruleset.best_key(),
+            assist,
+        })
+    }
+
     /// The chart, the rules and the assist a play of `song`'s chart
     /// `chart` under `settings` keeps its best by.
     fn play_key(
