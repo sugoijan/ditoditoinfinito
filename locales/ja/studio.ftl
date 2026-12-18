@@ -465,6 +465,83 @@ studio-take-sense = { $sense ->
 
 studio-take-conditions = パックのスクリプトで決めた場面でだけ再生します。
 
+studio-choose-class = { $class ->
+    [urgent] 種類：緊急のセリフ
+    [outcome] 種類：結果のセリフ
+    [event] 種類：イベントのセリフ
+    [remark] 種類：一言
+   *[moment] 種類：本来どおり
+}
+
+studio-choose-sense = { $sense ->
+    [praise] 扱い：ほめ言葉
+    [bad_news] 扱い：悪い知らせ
+    [neutral] 扱い：ほめ言葉でも悪い知らせでもない
+   *[moment] 扱い：本来どおり
+}
+
+studio-class-title = { $line }：セリフの種類
+
+studio-class-note = { $class ->
+    [opening] 本来は開始のセリフです。選んだ内容はパックのスクリプトに書き込まれます。
+    [urgent] 本来は緊急のセリフです。選んだ内容はパックのスクリプトに書き込まれます。
+    [outcome] 本来は結果のセリフです。選んだ内容はパックのスクリプトに書き込まれます。
+    [event] 本来はイベントのセリフです。選んだ内容はパックのスクリプトに書き込まれます。
+   *[remark] 本来は一言です。選んだ内容はパックのスクリプトに書き込まれます。
+}
+
+studio-class-choice = { $class ->
+    [urgent] 緊急のセリフ
+    [outcome] 結果のセリフ
+    [event] イベントのセリフ
+    [remark] 一言
+   *[moment] 本来どおり
+}
+
+studio-class-choice-chosen = { $class ->
+    [urgent] ● 緊急のセリフ
+    [outcome] ● 結果のセリフ
+    [event] ● イベントのセリフ
+    [remark] ● 一言
+   *[moment] ● 本来どおり
+}
+
+studio-sense-title = { $line }：扱い
+
+studio-sense-note = { $sense ->
+    [praise] 本来はほめ言葉です。選んだ内容はパックのスクリプトに書き込まれます。
+    [bad_news] 本来は悪い知らせです。選んだ内容はパックのスクリプトに書き込まれます。
+   *[neutral] 本来はどちらでもありません。選んだ内容はパックのスクリプトに書き込まれます。
+}
+
+studio-sense-choice = { $sense ->
+    [praise] ほめ言葉
+    [bad_news] 悪い知らせ
+    [neutral] ほめ言葉でも悪い知らせでもない
+   *[moment] 本来どおり
+}
+
+studio-sense-choice-chosen = { $sense ->
+    [praise] ● ほめ言葉
+    [bad_news] ● 悪い知らせ
+    [neutral] ● ほめ言葉でも悪い知らせでもない
+   *[moment] ● 本来どおり
+}
+
+studio-take-sense-choice = { $sense ->
+    [praise] 扱い：ほめ言葉
+    [bad_news] 扱い：悪い知らせ
+    [neutral] 扱い：どちらでもない
+   *[line] 扱い：セリフどおり
+}
+
+studio-take-sense-choice-chosen = { $sense ->
+    [praise] ● 扱い：ほめ言葉
+    [bad_news] ● 扱い：悪い知らせ
+    [neutral] ● 扱い：どちらでもない
+   *[line] ● 扱い：セリフどおり
+}
+
 studio-warn-class-lower = 本来より優先度が低くなっています。割り込むはずの場面で待つことになり、再生されないこともあります。
 
 studio-warn-class-higher = 本来より優先度が高くなっています。待つはずのセリフを途中で止めます。遅すぎる場合は、やはり再生しません。

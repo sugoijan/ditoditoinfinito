@@ -360,3 +360,136 @@ fn a_scripted_pack_picked_goes_where_its_pool_puts_it() {
     // Not in its pool: by its folder, as before.
     assert_eq!(d.take(other).unwrap().line, Some(Line::Cheer));
 }
+
+/// Round S8: with the details on, a line's Kind… and Tone… open their
+/// choosers over the page and a take's Tags… its sense after its tags;
+/// what is chosen there is the draft's mark, kept (an export made before
+/// let go) and shown, by keys as a pad would.
+#[test]
+fn a_lines_class_and_a_takes_sense_are_chosen_over_the_page() {
+    use ddi_library::announcer::kinds::{Class, Sense};
+    ddi_l10n::set_language("en");
+    let host = Fake::new();
+    let take = host
+        .state
+        .draft
+        .borrow_mut()
+        .add("gameplay combo stopped.mp3", 1, MP3);
+    host.state.view.borrow_mut().details = true;
+    let shell: super::super::page::PageShell = {
+        let weak = Rc::downgrade(&host);
+        Rc::new(move |c, cx| call(&weak.upgrade()?, c, cx))
+    };
+    let feed: super::super::page::PageFeed = Rc::default();
+    let page = PageScreen::new(host.env.clone(), studio::NAME, doc_of(&*host))
+        .with_shell(shell, feed.clone());
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(page);
+    h.run(0.3);
+    let press = |h: &mut Harness, id: &str| {
+        let items = host.env.state.borrow().page_items.clone();
+        let at = items
+            .iter()
+            .position(|i| *i == format!("button:{id}"))
+            .unwrap_or_else(|| panic!("{id} not in {items:?}")) as i32;
+        // Far down the page: focused by keys, as a pad would.
+        for _ in 0..items.len() {
+            let focus = host.env.state.borrow().page_focus;
+            if focus == at {
+                break;
+            }
+            let key = if focus < at { "ArrowDown" } else { "ArrowUp" };
+            h.key(key, key);
+        }
+        assert_eq!(host.env.state.borrow().page_focus, at, "{id}");
+        h.key("Enter", "Enter");
+        h.run(0.3);
+    };
+    let again = |h: &mut Harness| {
+        *feed.borrow_mut() = Some(doc_of(&*host));
+        h.ui.broadcast(crate::message::Message::new(
+            super::super::page::PAGE_CHANGED,
+        ));
+        h.run(0.3);
+    };
+    // Kind…: as its moment first, then outcome (urgent is its moment's).
+    press(&mut h, "class:gameplay combo stopped");
+    assert_eq!(
+        h.ui.layers().last().map(|l| l.name.clone()).as_deref(),
+        Some("editor-actions")
+    );
+    h.key("ArrowDown", "ArrowDown");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    let mark = |host: &Fake| {
+        host.state
+            .draft
+            .borrow()
+            .line_marks
+            .get(&Line::ComboStopped)
+            .copied()
+    };
+    assert_eq!(mark(&host).and_then(|m| m.class), Some(Class::Outcome));
+    assert_eq!(host.asked(), ["forget", "save", "show"]);
+    // The same chosen again changes nothing: nothing kept.
+    again(&mut h);
+    press(&mut h, "class:gameplay combo stopped");
+    h.key("ArrowDown", "ArrowDown");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    assert!(host.asked().is_empty());
+    // Tone…: neutral (as its moment, praise, neutral).
+    again(&mut h);
+    press(&mut h, "sense:gameplay combo stopped");
+    h.key("ArrowDown", "ArrowDown");
+    h.key("ArrowDown", "ArrowDown");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    assert_eq!(mark(&host).and_then(|m| m.sense), Some(Sense::Neutral));
+    assert_eq!(host.asked(), ["forget", "save", "show"]);
+    // Kind… as its moment: the class cleared, the sense kept.
+    again(&mut h);
+    press(&mut h, "class:gameplay combo stopped");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    assert_eq!(
+        mark(&host).map(|m| (m.class, m.sense)),
+        Some((None, Some(Sense::Neutral)))
+    );
+    assert_eq!(host.asked(), ["forget", "save", "show"]);
+    // Tags…: after the four suggested tags and New tag…, the take's
+    // sense as its line, then praise (its line now neutral, so bad news).
+    again(&mut h);
+    press(&mut h, &format!("tags:{take}"));
+    let names: Vec<String> = host.env.state.borrow().page_items.clone();
+    assert!(
+        names.contains(&"Item.sense:praise".to_string()),
+        "{names:?}"
+    );
+    for _ in 0..6 {
+        h.key("ArrowDown", "ArrowDown");
+    }
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    assert_eq!(
+        host.state.draft.borrow().take(take).unwrap().sense,
+        Some(Sense::Praise)
+    );
+    assert_eq!(host.asked(), ["forget", "save", "show"]);
+    // With the details off, no chooser on the page and none in Tags….
+    host.state.view.borrow_mut().details = false;
+    again(&mut h);
+    let items = host.env.state.borrow().page_items.clone();
+    assert!(
+        !items
+            .iter()
+            .any(|i| i.starts_with("button:class:") || i.starts_with("button:sense:")),
+        "{items:?}"
+    );
+    press(&mut h, &format!("tags:{take}"));
+    let names: Vec<String> = host.env.state.borrow().page_items.clone();
+    assert!(
+        !names.iter().any(|n| n.starts_with("Item.sense:")),
+        "{names:?}"
+    );
+}

@@ -20,7 +20,7 @@ use ddi_library::announcer::{Bundled, Line, MAX_FILES};
 use super::Env;
 use super::data::Platform;
 use super::page::{PageCall, PageDoc};
-use super::studio::{self, Act, Applied, Example, View};
+use super::studio::{self, Act, Applied, Example, TagPick, View};
 use crate::screen::Cx;
 
 /// The draft and what the page shows beside it, shared by the shell's
@@ -305,19 +305,25 @@ pub fn call<H: StudioHost>(host: &Rc<H>, call: PageCall, cx: &mut Cx) -> Option<
         }
         Act::Tags(id) => {
             let weak = Rc::downgrade(host);
+            let details = host.state().view.borrow().details;
             let dialog = studio::tags_dialog(
                 host.env()?,
                 &host.state().draft.borrow(),
                 id,
-                Rc::new(move |tag, cx| {
+                details,
+                Rc::new(move |picked, cx| {
                     let Some(h) = weak.upgrade() else {
                         return;
                     };
-                    match tag {
-                        Some(tag) => {
+                    match picked {
+                        TagPick::Tag(tag) => {
                             toggle_tag(&*h, id, tag);
                         }
-                        None => {
+                        TagPick::Sense(sense) => {
+                            let changed = h.state().draft.borrow_mut().set_take_sense(id, sense);
+                            marked(&*h, changed);
+                        }
+                        TagPick::New => {
                             let Some(env) = h.env() else {
                                 return;
                             };
@@ -337,7 +343,49 @@ pub fn call<H: StudioHost>(host: &Rc<H>, call: PageCall, cx: &mut Cx) -> Option<
             cx.overlay(dialog, true);
             None
         }
+        Act::Class(line) => {
+            let weak = Rc::downgrade(host);
+            let dialog = studio::class_dialog(
+                host.env()?,
+                &host.state().draft.borrow(),
+                line,
+                Rc::new(move |class, _cx| {
+                    if let Some(h) = weak.upgrade() {
+                        let changed = h.state().draft.borrow_mut().set_line_class(line, class);
+                        marked(&*h, changed);
+                    }
+                }),
+            )?;
+            cx.overlay(dialog, true);
+            None
+        }
+        Act::Sense(line) => {
+            let weak = Rc::downgrade(host);
+            let dialog = studio::sense_dialog(
+                host.env()?,
+                &host.state().draft.borrow(),
+                line,
+                Rc::new(move |sense, _cx| {
+                    if let Some(h) = weak.upgrade() {
+                        let changed = h.state().draft.borrow_mut().set_line_sense(line, sense);
+                        marked(&*h, changed);
+                    }
+                }),
+            )?;
+            cx.overlay(dialog, true);
+            None
+        }
         a => act(host, a),
+    }
+}
+
+/// A class or a sense chosen (round S8): where the draft changed, kept,
+/// the export made before let go, and the page shown again with the
+/// warnings it now draws; its scenes hear the draft as it is.
+fn marked<H: StudioHost>(host: &H, changed: bool) {
+    if changed {
+        draft_changed(host);
+        host.show();
     }
 }
 
@@ -400,7 +448,13 @@ pub fn act<H: StudioHost>(host: &Rc<H>, act: Act) -> Option<PageDoc> {
         | Act::TagDefault(_)
         | Act::Unshare(..) => false,
         // (The dialogs': [`call`]'s.)
-        Act::Move(_) | Act::AddCombo | Act::AddLanguage | Act::Tags(_) | Act::Also(_) => false,
+        Act::Move(_)
+        | Act::AddCombo
+        | Act::AddLanguage
+        | Act::Tags(_)
+        | Act::Also(_)
+        | Act::Class(_)
+        | Act::Sense(_) => false,
         Act::Add(line) => {
             host.pick_recordings(line, None);
             false

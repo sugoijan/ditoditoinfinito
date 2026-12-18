@@ -855,6 +855,134 @@ studio-take-sense = { $sense ->
 # "when": a combo of so many, the life's level, a favorite song…).
 studio-take-conditions = It is said only at the moments your pack's script names.
 
+## With the details on (the Advanced fold's Details): choosing a line's
+## class and sense, and a recording's sense, which go in the pack's
+## script. The class and sense names are those of studio-line-class and
+## studio-line-sense above.
+
+# A button under a line's class and sense sentences: the class chosen for
+# the line, which opens a list to choose another ("moment": none chosen,
+# the line keeps its moment's class). Beside studio-choose-sense, about
+# 30 letters.
+# Variables:
+#   $class (String) - "moment", "urgent", "outcome", "event" or "remark"
+studio-choose-class = { $class ->
+    [urgent] Kind: urgent line
+    [outcome] Kind: outcome line
+    [event] Kind: event line
+    [remark] Kind: remark
+   *[moment] Kind: as its moment
+}
+
+# A button beside studio-choose-class: how the line is said (praise, bad
+# news or neither), which opens a list to choose another ("moment": none
+# chosen, as its moment says it). About 40 letters.
+# Variables:
+#   $sense (String) - "moment", "praise", "bad_news" or "neutral"
+studio-choose-sense = { $sense ->
+    [praise] Tone: praise
+    [bad_news] Tone: bad news
+    [neutral] Tone: neither praise nor bad news
+   *[moment] Tone: as its moment
+}
+
+# The title of the list of a line's classes.
+# Variables:
+#   $line (String) - the line's name (studio-line-…)
+studio-class-title = { $line }: kind of line
+
+# Under that title, one line (about 80 letters): the class the line has
+# when none is chosen.
+# Variables:
+#   $class (String) - the moment's class: "opening", "urgent", "outcome", "event" or "remark"
+studio-class-note = { $class ->
+    [opening] As its moment: an opening line. Your choice goes in your pack's script.
+    [urgent] As its moment: an urgent line. Your choice goes in your pack's script.
+    [outcome] As its moment: an outcome line. Your choice goes in your pack's script.
+    [event] As its moment: an event line. Your choice goes in your pack's script.
+   *[remark] As its moment: a remark. Your choice goes in your pack's script.
+}
+
+# A choice in that list (a button about 30 letters wide).
+# Variables:
+#   $class (String) - "moment" (as its moment), "urgent", "outcome", "event" or "remark"
+studio-class-choice = { $class ->
+    [urgent] Urgent line
+    [outcome] Outcome line
+    [event] Event line
+    [remark] Remark
+   *[moment] As its moment
+}
+
+# The same choice where it is the one chosen now (a dot before it, as
+# the tags' list marks a tag the recording has; keep the dot).
+# Variables:
+#   $class (String) - "moment", "urgent", "outcome", "event" or "remark"
+studio-class-choice-chosen = { $class ->
+    [urgent] ● Urgent line
+    [outcome] ● Outcome line
+    [event] ● Event line
+    [remark] ● Remark
+   *[moment] ● As its moment
+}
+
+# The title of the list of how a line is said.
+# Variables:
+#   $line (String) - the line's name (studio-line-…)
+studio-sense-title = { $line }: tone
+
+# Under that title, one line (about 80 letters): how the line is said
+# when nothing is chosen.
+# Variables:
+#   $sense (String) - the moment's: "praise", "bad_news" or "neutral"
+studio-sense-note = { $sense ->
+    [praise] As its moment: praise. Your choice goes in your pack's script.
+    [bad_news] As its moment: bad news. Your choice goes in your pack's script.
+   *[neutral] As its moment: neither. Your choice goes in your pack's script.
+}
+
+# A choice in that list (a button about 30 letters wide).
+# Variables:
+#   $sense (String) - "moment" (as its moment), "praise", "bad_news" or "neutral"
+studio-sense-choice = { $sense ->
+    [praise] Praise
+    [bad_news] Bad news
+    [neutral] Neither praise nor bad news
+   *[moment] As its moment
+}
+
+# The same choice where it is the one chosen now (keep the dot).
+# Variables:
+#   $sense (String) - "moment", "praise", "bad_news" or "neutral"
+studio-sense-choice-chosen = { $sense ->
+    [praise] ● Praise
+    [bad_news] ● Bad news
+    [neutral] ● Neither praise nor bad news
+   *[moment] ● As its moment
+}
+
+# In a recording's Tags list, after its tags: how this recording is said
+# ("line": as its line is said, nothing of its own). A button about 30
+# letters wide.
+# Variables:
+#   $sense (String) - "line", "praise", "bad_news" or "neutral"
+studio-take-sense-choice = { $sense ->
+    [praise] Tone: praise
+    [bad_news] Tone: bad news
+    [neutral] Tone: neither
+   *[line] Tone: as its line
+}
+
+# The same choice where it is the one chosen now (keep the dot).
+# Variables:
+#   $sense (String) - "line", "praise", "bad_news" or "neutral"
+studio-take-sense-choice-chosen = { $sense ->
+    [praise] ● Tone: praise
+    [bad_news] ● Tone: bad news
+    [neutral] ● Tone: neither
+   *[line] ● Tone: as its line
+}
+
 ## What a pack's script changes in a play, or a recording too long for
 ## its line, in the theme's gold beside the line or the recording (like
 ## the notes above). None stops the pack from being used or exported.

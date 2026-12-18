@@ -1376,6 +1376,64 @@ impl Draft {
         }
     }
 
+    /// `line` said with class `class` in a play, chosen in the studio
+    /// (round S8; plan `announcer-revamp`, section 2.12): the line's mark
+    /// a script writes as `pack:line(…, { class = … })`. `None`, or its
+    /// moment's own class: as its moment, the mark cleared. Never the
+    /// opening class, which a script cannot give; whether the draft
+    /// changed.
+    pub fn set_line_class(&mut self, line: Line, class: Option<Class>) -> bool {
+        let moment = super::kinds::moment(line).map(|(c, _)| c);
+        let class = class.filter(|c| Some(*c) != moment);
+        if class == Some(Class::Opening) {
+            return false;
+        }
+        self.set_line_mark(line, |m| m.class = class)
+    }
+
+    /// `line`'s takes said with sense `sense` in a play, chosen in the
+    /// studio (round S8): `None`, or its moment's own sense, as its
+    /// moment. Whether the draft changed.
+    pub fn set_line_sense(&mut self, line: Line, sense: Option<Sense>) -> bool {
+        let moment = super::kinds::moment(line).map(|(_, s)| s);
+        let sense = sense.filter(|s| Some(*s) != moment);
+        self.set_line_mark(line, |m| m.sense = sense)
+    }
+
+    /// `line`'s mark changed by `change`, kept only while it says
+    /// something; whether it changed.
+    fn set_line_mark(&mut self, line: Line, change: impl FnOnce(&mut LineMark)) -> bool {
+        let before = self.line_marks.get(&line).copied().unwrap_or_default();
+        let mut mark = before;
+        change(&mut mark);
+        if mark == LineMark::default() {
+            self.line_marks.remove(&line);
+        } else {
+            self.line_marks.insert(line, mark);
+        }
+        mark != before
+    }
+
+    /// The sense `line`'s takes are said with in a play: the pack's for
+    /// the line, else its moment's.
+    pub fn line_sense(&self, line: Line) -> Option<Sense> {
+        self.line_marks
+            .get(&line)
+            .and_then(|m| m.sense)
+            .or_else(|| super::kinds::moment(line).map(|(_, s)| s))
+    }
+
+    /// Take `id` said with sense `sense` (`None`: as its line), chosen in
+    /// its Tags dialog (round S8); whether it changed.
+    pub fn set_take_sense(&mut self, id: u64, sense: Option<Sense>) -> bool {
+        let Some(t) = self.take_mut(id) else {
+            return false;
+        };
+        let changed = t.sense != sense;
+        t.sense = sense;
+        changed
+    }
+
     /// The languages a take may be in, each (`None`: one, not named).
     fn each_language(&self) -> Vec<Option<&str>> {
         if self.languages.is_empty() {

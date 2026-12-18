@@ -2504,6 +2504,118 @@ fn each_play_lines_scene_says_it() {
     }
 }
 
+/// Round S8: a class chosen in the announcer studio is heard at once in
+/// its scenes, as the draft's mark goes into the scene's voice
+/// (`draft_voice`): in the retort's scene (the combo reaching 100, the
+/// step after it missed while the milestone is said), with no retort
+/// recorded, combo stopped (urgent) cuts the milestone in; made a remark
+/// in the studio, it no longer cuts: the milestone is said whole.
+#[test]
+fn a_class_chosen_in_the_studio_is_heard_in_its_scene() {
+    use crate::announcer::scene::director::draft_voice;
+    use crate::announcer::scene::in_play;
+    use ddi_library::announcer::Line;
+    use ddi_library::announcer::draft::Draft;
+    use ddi_voice_director::{Class, Step};
+    let milestone = 3.0;
+    let len = |l: Line| {
+        Some(if l == Line::Combo(100) {
+            milestone
+        } else {
+            0.8
+        })
+    };
+    let pick = in_play::pick(Line::Retort).unwrap();
+    let song = bundled(pick.song);
+    let chart = song
+        .charts
+        .iter()
+        .position(|c| c.layout == in_play::STYLE && c.difficulty == pick.difficulty)
+        .unwrap();
+    let settings = pick.settings(&Settings {
+        announcer: Some("voice".into()),
+        ..Settings::default()
+    });
+    let config = SessionConfig::from_settings(&settings, false, None);
+    let (rules, options) = config.player_spec(&song, chart, &settings).unwrap();
+    let scene = in_play::stage(Line::Retort, &song, chart, &rules, options, &len)
+        .expect("the retort's scene");
+    let mut draft = Draft::default();
+    let mut decoded = std::collections::HashMap::new();
+    for (name, l) in [
+        ("gameplay 100 combo.wav", Line::Combo(100)),
+        ("gameplay combo stopped.wav", Line::ComboStopped),
+    ] {
+        let id = draft.add(name, 10, b"RIFF");
+        assert_eq!(draft.take(id).unwrap().line, Some(l));
+        decoded.insert(id, len(l).unwrap());
+    }
+    // What the scene's play says: the milestone's and combo stopped's
+    // entries in its trace.
+    let heard = |draft: &Draft| {
+        let (voice, _, _) = draft_voice(
+            draft,
+            |_| true,
+            &std::collections::HashMap::new(),
+            None,
+            &decoded,
+            |_, s: &f64| Some(*s),
+            |s| (*s, 0.0),
+        );
+        let clock: Clock = Rc::new(RefCell::new(100.0));
+        let mut config = SessionConfig::from_settings(&settings, false, None);
+        config.staging = Some(scene.staging.clone());
+        let mut s = PlaySession::start(
+            &song,
+            chart,
+            &settings,
+            config,
+            FakeAudio::new(&clock, 0.0),
+            200.0,
+            FakeInputs::new(&clock),
+        )
+        .unwrap();
+        s.set_voice(Rc::new(RefCell::new(voice)));
+        run(&mut s, &clock, 60.0, 200.0);
+        let entry = |folder: &str| {
+            s.announcer_trace()
+                .entries()
+                .find(|e| e.kind == folder)
+                .cloned()
+                .unwrap_or_else(|| panic!("{folder} not raised"))
+        };
+        (entry("gameplay 100 combo"), entry("gameplay combo stopped"))
+    };
+    let cut =
+        |e: &crate::announcer::trace::Entry| e.steps.iter().any(|s| matches!(s, Step::Cut { .. }));
+    let (said, stopped) = heard(&draft);
+    let voiced = said.speaking().expect("the milestone said");
+    let broke = stopped.speaking().expect("combo stopped said");
+    assert!(cut(&said), "{said:?}");
+    assert!(broke.start < voiced.start + milestone, "{broke:?}");
+    // Made a remark in the studio: it waits where it would cut.
+    assert!(draft.set_line_class(Line::ComboStopped, Some(Class::Remark)));
+    let (said, stopped) = heard(&draft);
+    assert!(!cut(&said), "{said:?}");
+    assert!(
+        stopped.steps.iter().any(|s| matches!(
+            s,
+            Step::Lowered {
+                to: Class::Remark,
+                ..
+            }
+        )),
+        "{stopped:?}"
+    );
+    let voiced = said.speaking().expect("the milestone said");
+    assert!(
+        stopped
+            .speaking()
+            .is_none_or(|b| b.start >= voiced.voiced_end - 1e-9),
+        "{stopped:?}"
+    );
+}
+
 /// The comeback (round S3a, O12) over a whole play of Beatucada's
 /// Medium under ITG, its steps missed where the studio's scene misses
 /// them: worked out a frame at a time as the announcer does

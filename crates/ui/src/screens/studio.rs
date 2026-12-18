@@ -14,7 +14,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::studio as m;
 use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take, Warning};
 use ddi_library::announcer::examples::{self, Set};
-use ddi_library::announcer::kinds::{self, Sense};
+use ddi_library::announcer::kinds::{self, Class, Sense};
 use ddi_library::announcer::{
     Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken, past_1000,
 };
@@ -104,9 +104,15 @@ fn warning_text(w: &Warning, line: Line) -> UiText {
     }
 }
 
+/// The classes a line may be given in the studio, as a script may give
+/// them (never the opening class), most pressing first.
+const CHOSEN_CLASSES: [Class; 4] = [Class::Urgent, Class::Outcome, Class::Event, Class::Remark];
+
 /// A line's moment, its class and sense, and the pack's where its script
 /// gives others (round S7b): with the details on, or wherever the pack
-/// changes them.
+/// changes them. With the details on (Advanced), the pack's are chosen
+/// here (round S8): a button for each opens its chooser
+/// ([`class_dialog`], [`sense_dialog`]).
 fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     let Some((class, sense)) = kinds::moment(line) else {
         return;
@@ -114,7 +120,23 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     let mark = draft.line_marks.get(&line).copied().unwrap_or_default();
     let class_yours = mark.class.filter(|&c| c != class);
     let sense_yours = mark.sense.filter(|&s| s != sense);
-    if !view.details && class_yours.is_none() && sense_yours.is_none() {
+    if view.details {
+        let folder = line.folder();
+        out.push(Block::Muted(m::line_class(class.word()).into()));
+        out.push(Block::Muted(m::line_sense(sense.word()).into()));
+        out.push(Block::Actions(vec![
+            Action::new(
+                format!("class:{folder}"),
+                m::choose_class(class_yours.map_or("moment", Class::word)),
+            ),
+            Action::new(
+                format!("sense:{folder}"),
+                m::choose_sense(sense_yours.map_or("moment", Sense::word)),
+            ),
+        ]));
+        return;
+    }
+    if class_yours.is_none() && sense_yours.is_none() {
         return;
     }
     out.push(Block::Muted(m::line_class(class.word()).into()));
@@ -1090,6 +1112,11 @@ pub enum Act {
     Switchable(usize),
     /// The draft's tag `i`'s switch's first state turned over.
     TagDefault(usize),
+    /// `line`'s class in a play, chosen in a dialog ([`class_dialog`];
+    /// with the details on, round S8).
+    Class(Line),
+    /// `line`'s sense in a play, chosen in a dialog ([`sense_dialog`]).
+    Sense(Line),
 }
 
 /// The press `id` of [`doc`]'s.
@@ -1113,6 +1140,8 @@ pub fn act(id: &str) -> Option<Act> {
             let (kind, rest) = id.split_once(':')?;
             match kind {
                 "add" => Act::Add(Line::parse(rest)?),
+                "class" => Act::Class(Line::parse(rest)?),
+                "sense" => Act::Sense(Line::parse(rest)?),
                 "add-to" => Act::AddTo(take(rest)?),
                 "write" => Act::Write(Line::parse(rest)?),
                 "unwrite" => Act::Unwrite(take(rest)?),
@@ -1392,13 +1421,47 @@ pub fn also_picker(env: Env, draft: &Draft, take: u64, on_pick: LineFn) -> Optio
     )
 }
 
-/// What choosing a tag of a take does (`Some(tag)`; `None`: New tag…).
-pub type TagFn = Rc<dyn Fn(Option<&str>, &mut Cx)>;
+/// What is chosen in a take's Tags dialog ([`tags_dialog`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TagPick<'a> {
+    /// A tag, put on the take or taken off it.
+    Tag(&'a str),
+    /// New tag…: a word to type.
+    New,
+    /// The sense it is said with (`None`: as its line), with the details
+    /// on (round S8).
+    Sense(Option<Sense>),
+}
+
+/// What choosing in a take's Tags dialog does.
+pub type TagFn = Rc<dyn Fn(TagPick, &mut Cx)>;
+
+/// A sense's id in a chooser (`moment`: none of its own).
+fn sense_id(s: Option<Sense>) -> &'static str {
+    s.map_or("moment", Sense::word)
+}
+
+/// The sense of a chooser's id ([`sense_id`]): `Some(None)` for none of
+/// its own.
+fn sense_of(id: &str) -> Option<Option<Sense>> {
+    if id == "moment" {
+        return Some(None);
+    }
+    Sense::ALL.into_iter().find(|s| s.word() == id).map(Some)
+}
 
 /// The dialog of a take's Tags…: the tags the draft uses, then those the
 /// studio suggests, each marked where the take has it (a press puts it on
-/// or takes it off), then New tag…
-pub fn tags_dialog(env: Env, draft: &Draft, take: u64, on_pick: TagFn) -> Option<ActionsDialog> {
+/// or takes it off), then New tag…; with the details on (`details`,
+/// Advanced; round S8) and the take on a line, the sense it is said with
+/// after them: as its line, or each other sense, the one it has marked.
+pub fn tags_dialog(
+    env: Env,
+    draft: &Draft,
+    take: u64,
+    details: bool,
+    on_pick: TagFn,
+) -> Option<ActionsDialog> {
     let t = draft.take(take)?;
     let mut tags = draft.tags();
     for s in draft::SUGGESTED_TAGS {
@@ -1418,12 +1481,127 @@ pub fn tags_dialog(env: Env, draft: &Draft, take: u64, on_pick: TagFn) -> Option
         })
         .collect();
     items.push(("new".into(), m::tag_new().into()));
+    if let Some(line_sense) = t.line.filter(|_| details).and_then(|l| draft.line_sense(l)) {
+        let has = t.sense.filter(|&s| s != line_sense);
+        let choices = std::iter::once(None).chain(
+            Sense::ALL
+                .into_iter()
+                .filter(|&s| s != line_sense)
+                .map(Some),
+        );
+        for s in choices {
+            let word = s.map_or("line", Sense::word);
+            let label = if s == has {
+                m::take_sense_choice_chosen(word)
+            } else {
+                m::take_sense_choice(word)
+            };
+            items.push((format!("sense:{}", sense_id(s)), label.into()));
+        }
+    }
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
-        on_pick(id.strip_prefix("tag:"), cx);
+        let picked = if let Some(tag) = id.strip_prefix("tag:") {
+            TagPick::Tag(tag)
+        } else if let Some(s) = id.strip_prefix("sense:").and_then(sense_of) {
+            TagPick::Sense(s)
+        } else {
+            TagPick::New
+        };
+        on_pick(picked, cx);
     });
     Some(
         ActionsDialog::new(env, &m::tags_title(t.file_name()), items, pick)
             .with_note(&m::tags_note()),
+    )
+}
+
+/// What choosing a line's class does (`None`: as its moment).
+pub type ClassFn = Rc<dyn Fn(Option<Class>, &mut Cx)>;
+
+/// The class chooser of `line` (round S8; plan `announcer-revamp`,
+/// section 2.12): as its moment (the line's mark cleared), or each
+/// class a script may give but its moment's, the one the draft gives it
+/// marked; the moment's own said in the note.
+pub fn class_dialog(
+    env: Env,
+    draft: &Draft,
+    line: Line,
+    on_pick: ClassFn,
+) -> Option<ActionsDialog> {
+    let (moment, _) = kinds::moment(line)?;
+    let has = draft
+        .line_marks
+        .get(&line)
+        .and_then(|m| m.class)
+        .filter(|&c| c != moment);
+    let items: Vec<(String, String)> = std::iter::once(None)
+        .chain(
+            CHOSEN_CLASSES
+                .into_iter()
+                .filter(|&c| c != moment)
+                .map(Some),
+        )
+        .map(|c| {
+            let id = c.map_or("moment", Class::word);
+            let label = if c == has {
+                m::class_choice_chosen(id)
+            } else {
+                m::class_choice(id)
+            };
+            (id.to_string(), label.into())
+        })
+        .collect();
+    let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
+        if id == "moment" {
+            on_pick(None, cx);
+        } else if let Some(c) = CHOSEN_CLASSES.into_iter().find(|c| c.word() == id) {
+            on_pick(Some(c), cx);
+        }
+    });
+    Some(
+        ActionsDialog::new(env, &m::class_title(name(line)), items, pick)
+            .with_note(&m::class_note(moment.word())),
+    )
+}
+
+/// What choosing a line's sense does (`None`: as its moment).
+pub type SenseFn = Rc<dyn Fn(Option<Sense>, &mut Cx)>;
+
+/// The sense chooser of `line` (round S8): as its moment, or each other
+/// sense, the one the draft gives it marked; the moment's own said in the
+/// note.
+pub fn sense_dialog(
+    env: Env,
+    draft: &Draft,
+    line: Line,
+    on_pick: SenseFn,
+) -> Option<ActionsDialog> {
+    let (_, moment) = kinds::moment(line)?;
+    let has = draft
+        .line_marks
+        .get(&line)
+        .and_then(|m| m.sense)
+        .filter(|&s| s != moment);
+    let items: Vec<(String, String)> = std::iter::once(None)
+        .chain(Sense::ALL.into_iter().filter(|&s| s != moment).map(Some))
+        .map(|s| {
+            let id = sense_id(s);
+            let label = if s == has {
+                m::sense_choice_chosen(id)
+            } else {
+                m::sense_choice(id)
+            };
+            (id.to_string(), label.into())
+        })
+        .collect();
+    let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
+        if let Some(s) = sense_of(id) {
+            on_pick(s, cx);
+        }
+    });
+    Some(
+        ActionsDialog::new(env, &m::sense_title(name(line)), items, pick)
+            .with_note(&m::sense_note(moment.word())),
     )
 }
 
@@ -1973,10 +2151,16 @@ mod tests {
         assert_eq!(act(&format!("tags:{restart}")), Some(Act::Tags(restart)));
         assert!(in_gesture(Act::Tags(restart)));
         let items = |d: &Draft| -> Vec<(String, String)> {
-            tags_dialog(crate::screens::test_kit::env(), d, restart, Rc::new(|_, _| {}))
-                .unwrap()
-                .items()
-                .to_vec()
+            tags_dialog(
+                crate::screens::test_kit::env(),
+                d,
+                restart,
+                false,
+                Rc::new(|_, _| {}),
+            )
+            .unwrap()
+            .items()
+            .to_vec()
         };
         assert_eq!(items(&d)[0], ("tag:calm".to_string(), "calm".to_string()));
         assert_eq!(items(&d).last().unwrap().0, "new");
@@ -2420,5 +2604,219 @@ mod tests {
         has(Line::Ready, &details, "muted", m::line_class("opening"));
         has(Line::Ready, &details, "muted", m::line_sense("neutral"));
         has(Line::Combo(100), &details, "muted", m::line_sense("praise"));
+    }
+
+    /// A zone's blocks as (kind, text): its sentences, notes and buttons
+    /// (`button <id> <label>`).
+    fn zone_texts(d: &Draft, view: &View, line: Line) -> Vec<(String, String)> {
+        let z = line_zone(d, view, line, &BTreeMap::new());
+        flat(std::slice::from_ref(&z))
+            .into_iter()
+            .flat_map(|b| match b {
+                Block::Note(s) => vec![("note".to_string(), s.clone())],
+                Block::Muted(s) => vec![("muted".to_string(), s.clone())],
+                Block::Actions(a) => a
+                    .iter()
+                    .map(|a| ("button".to_string(), format!("{} {}", a.id, a.label)))
+                    .collect(),
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+
+    /// Round S8: with the details off (Basic) a line's zone is as it was,
+    /// no chooser on it; with them on (Advanced), its moment's class and
+    /// sense in sentences and a button for each with what is chosen, the
+    /// pack's sentences given to the buttons.
+    #[test]
+    fn a_lines_class_and_sense_are_chosen_with_the_details_on_alone() {
+        ddi_l10n::set_language("en");
+        let (d, view, _) = crate::screens::sample::studio_marked();
+        assert!(!view.details);
+        for line in d.lines() {
+            let z = zone_texts(&d, &view, line);
+            assert!(
+                z.iter()
+                    .all(|(k, t)| k != "button"
+                        || !(t.starts_with("class:") || t.starts_with("sense:"))),
+                "{line:?}: {z:#?}"
+            );
+        }
+        // At Basic, the pack's rows as round S7b showed them.
+        let basic = zone_texts(&d, &view, Line::ComboStopped);
+        for row in [
+            m::line_class("urgent"),
+            m::line_class_yours("event"),
+            m::line_sense("bad_news"),
+            m::line_sense_yours("neutral"),
+        ] {
+            let row: String = row.into();
+            assert!(basic.contains(&("muted".into(), row.clone())), "{row}");
+        }
+        let details = View {
+            details: true,
+            ..view.clone()
+        };
+        let folder = Line::ComboStopped.folder();
+        let z = zone_texts(&d, &details, Line::ComboStopped);
+        let button = |id: &str, label: UiText| ("button".to_string(), format!("{id} {label}"));
+        assert!(z.contains(&button(
+            &format!("class:{folder}"),
+            m::choose_class("event")
+        )));
+        assert!(z.contains(&button(
+            &format!("sense:{folder}"),
+            m::choose_sense("neutral")
+        )));
+        let yours: String = m::line_class_yours("event").into();
+        assert!(!z.iter().any(|(_, t)| *t == yours), "the button says it");
+        // A line the pack leaves alone: as its moment.
+        let ready = Line::Ready.folder();
+        let z = zone_texts(&d, &details, Line::Ready);
+        assert!(z.contains(&button(
+            &format!("class:{ready}"),
+            m::choose_class("moment")
+        )));
+        assert!(z.contains(&button(
+            &format!("sense:{ready}"),
+            m::choose_sense("moment")
+        )));
+        assert_eq!(
+            act(&format!("class:{folder}")),
+            Some(Act::Class(Line::ComboStopped))
+        );
+        assert_eq!(
+            act(&format!("sense:{ready}")),
+            Some(Act::Sense(Line::Ready))
+        );
+        assert_eq!(act("class:nothing"), None);
+    }
+
+    /// Round S8: a line's chooser offers "as its moment" and every class
+    /// (sense) but its moment's, never the opening class, the one chosen
+    /// marked; a pick sets the draft's mark or clears it, and the
+    /// warnings beside the line follow at once.
+    #[test]
+    fn a_choice_made_sets_the_mark_and_the_warnings_follow() {
+        use std::cell::RefCell;
+        ddi_l10n::set_language("en");
+        let env = crate::screens::test_kit::env();
+        let mut d = Draft::default();
+        add_read(&mut d, "gameplay combo stopped.mp3");
+        d.takes[0].line = Some(Line::ComboStopped);
+        let picked: Rc<RefCell<Vec<Option<Class>>>> = Rc::default();
+        let into = picked.clone();
+        let dialog = class_dialog(
+            env.clone(),
+            &d,
+            Line::ComboStopped,
+            Rc::new(move |c, _| into.borrow_mut().push(c)),
+        )
+        .expect("a moment");
+        let items: Vec<(String, String)> = dialog.items().to_vec();
+        let label = |t: UiText| String::from(t);
+        assert_eq!(
+            items,
+            [
+                ("moment".into(), label(m::class_choice_chosen("moment"))),
+                ("outcome".into(), label(m::class_choice("outcome"))),
+                ("event".into(), label(m::class_choice("event"))),
+                ("remark".into(), label(m::class_choice("remark"))),
+            ]
+        );
+        assert!(picked.borrow().is_empty());
+        let landing = earliest_landing(&Default::default());
+        assert!(d.warnings(Line::ComboStopped, landing).is_empty());
+        let view = View {
+            details: true,
+            ..View::default()
+        };
+        let notes = |d: &Draft| -> Vec<String> {
+            zone_texts(d, &view, Line::ComboStopped)
+                .into_iter()
+                .filter(|(k, _)| k == "note")
+                .map(|(_, t)| t)
+                .collect()
+        };
+        assert!(notes(&d).is_empty());
+        // Lower: it waits now, and is warned of.
+        assert!(d.set_line_class(Line::ComboStopped, Some(Class::Remark)));
+        assert_eq!(notes(&d), [label(m::warn_class_lower())]);
+        let again = class_dialog(env.clone(), &d, Line::ComboStopped, Rc::new(|_, _| {})).unwrap();
+        assert_eq!(again.items()[0].1, label(m::class_choice("moment")));
+        assert_eq!(again.items()[3].1, label(m::class_choice_chosen("remark")));
+        // Praise: a mistake under it now draws the retort.
+        let sense = sense_dialog(env.clone(), &d, Line::ComboStopped, Rc::new(|_, _| {})).unwrap();
+        let ids: Vec<&str> = sense.items().iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["moment", "praise", "neutral"]);
+        assert!(d.set_line_sense(Line::ComboStopped, Some(Sense::Praise)));
+        assert_eq!(
+            notes(&d),
+            [label(m::warn_class_lower()), label(m::warn_sense("retort"))]
+        );
+        // As its moment again: the warnings gone, the mark too.
+        assert!(d.set_line_class(Line::ComboStopped, None));
+        assert!(d.set_line_sense(Line::ComboStopped, None));
+        assert!(notes(&d).is_empty() && d.line_marks.is_empty());
+        // An opening line's class may be lowered, never chosen as opening.
+        let ready = class_dialog(env, &d, Line::Ready, Rc::new(|_, _| {})).unwrap();
+        let ids: Vec<&str> = ready.items().iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["moment", "urgent", "outcome", "event", "remark"]);
+    }
+
+    /// Round S8: a take's sense in its Tags dialog, with the details on
+    /// and the take on a line: as its line, or each sense but its line's,
+    /// the one it has marked; none with the details off or unsorted.
+    #[test]
+    fn a_takes_sense_is_chosen_in_its_tags_dialog_with_the_details_on() {
+        ddi_l10n::set_language("en");
+        let env = crate::screens::test_kit::env();
+        let mut d = Draft::default();
+        let hundred = add_read(&mut d, "gameplay 100 combo.mp3");
+        let loose = add_read(&mut d, "New Recording.mp3");
+        let senses = |d: &Draft, take: u64, details: bool| -> Vec<(String, String)> {
+            tags_dialog(env.clone(), d, take, details, Rc::new(|_, _| {}))
+                .unwrap()
+                .items()
+                .iter()
+                .filter(|(id, _)| id.starts_with("sense:"))
+                .cloned()
+                .collect()
+        };
+        assert!(senses(&d, hundred, false).is_empty());
+        assert!(senses(&d, loose, true).is_empty(), "no line, no sense");
+        let label = |t: UiText| String::from(t);
+        assert_eq!(
+            senses(&d, hundred, true),
+            [
+                (
+                    "sense:moment".into(),
+                    label(m::take_sense_choice_chosen("line"))
+                ),
+                (
+                    "sense:bad_news".into(),
+                    label(m::take_sense_choice("bad_news"))
+                ),
+                (
+                    "sense:neutral".into(),
+                    label(m::take_sense_choice("neutral"))
+                ),
+            ]
+        );
+        assert!(d.set_take_sense(hundred, Some(Sense::Neutral)));
+        assert_eq!(
+            senses(&d, hundred, true)[2],
+            (
+                "sense:neutral".into(),
+                label(m::take_sense_choice_chosen("neutral"))
+            )
+        );
+        // Its line made neutral: praise is offered in neutral's place.
+        assert!(d.set_line_sense(Line::Combo(100), Some(Sense::Neutral)));
+        let ids: Vec<String> = senses(&d, hundred, true)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(ids, ["sense:moment", "sense:praise", "sense:bad_news"]);
     }
 }

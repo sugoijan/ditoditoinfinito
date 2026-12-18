@@ -1202,6 +1202,139 @@ fn a_takes_when_and_sense_and_a_lines_class_are_written_and_read_back() {
     assert!(!json.contains("line_marks") && !json.contains("\"when\""), "{json}");
 }
 
+/// Round S8: a line's class and sense and a take's sense chosen in the
+/// studio are the draft's marks: a choice sets one, "as its moment"
+/// (or the moment's own) clears it, the opening class is never one, and
+/// a line whose marks are all cleared keeps no mark.
+#[test]
+fn a_class_or_a_sense_chosen_is_the_drafts_mark() {
+    use crate::announcer::pool::LineMark;
+    use ddi_voice_director::{Class, Sense};
+    let mut d = Draft::default();
+    let stopped = Line::ComboStopped;
+    assert_eq!(
+        crate::announcer::kinds::moment(stopped),
+        Some((Class::Urgent, Sense::BadNews))
+    );
+    assert!(d.set_line_class(stopped, Some(Class::Event)));
+    assert_eq!(
+        d.line_marks.get(&stopped),
+        Some(&LineMark {
+            class: Some(Class::Event),
+            sense: None,
+        })
+    );
+    assert!(
+        !d.set_line_class(stopped, Some(Class::Event)),
+        "the same again"
+    );
+    assert!(d.set_line_sense(stopped, Some(Sense::Neutral)));
+    assert_eq!(d.line_sense(stopped), Some(Sense::Neutral));
+    assert!(d.scripted(), "a mark needs a script");
+    // As its moment, by name or by its own class: cleared.
+    assert!(d.set_line_class(stopped, Some(Class::Urgent)));
+    assert_eq!(d.line_marks[&stopped].class, None);
+    assert!(d.set_line_sense(stopped, None));
+    assert!(!d.line_marks.contains_key(&stopped), "{:?}", d.line_marks);
+    assert_eq!(d.line_sense(stopped), Some(Sense::BadNews));
+    assert!(!d.scripted());
+    // Never the opening class, even on an opening line; lowering one is
+    // a pack's to choose.
+    assert!(!d.set_line_class(Line::Combo(100), Some(Class::Opening)));
+    assert!(
+        !d.set_line_class(Line::Ready, Some(Class::Opening)),
+        "its own"
+    );
+    assert!(d.line_marks.is_empty());
+    assert!(d.set_line_class(Line::Ready, Some(Class::Remark)));
+    // A take's sense: set, and cleared as its line.
+    let take = d.add("gameplay 100 combo.mp3", 9, MP3);
+    assert!(d.set_take_sense(take, Some(Sense::Neutral)));
+    assert!(!d.set_take_sense(take, Some(Sense::Neutral)));
+    assert_eq!(d.take(take).unwrap().sense, Some(Sense::Neutral));
+    assert!(d.set_take_sense(take, None));
+    assert_eq!(d.take(take).unwrap().sense, None);
+    assert!(!d.set_take_sense(999, Some(Sense::Praise)), "no such take");
+}
+
+/// Round S8: what the studio chose is written by the export and read
+/// back by the import into the same draft (each line's class and sense,
+/// each take's sense), and a draft stored with marks before the
+/// choosers (round S7b's form) reads as it was and is stored the same.
+#[test]
+fn marks_chosen_in_the_studio_go_out_and_come_back_the_same() {
+    use crate::announcer::pool::LineMark;
+    use ddi_voice_director::{Class, Sense};
+    let mut d = Draft {
+        name: "Chosen".into(),
+        tidy: false,
+        ..Draft::default()
+    };
+    let hundred = d.add("gameplay 100 combo.mp3", 9, MP3);
+    let stopped = d.add("gameplay combo stopped.mp3", 9, MP3);
+    d.add("gameplay comment good.mp3", 9, MP3);
+    d.add("gameplay ready.mp3", 9, MP3);
+    assert!(d.set_line_class(Line::ComboStopped, Some(Class::Remark)));
+    assert!(d.set_line_sense(Line::ComboStopped, Some(Sense::Neutral)));
+    assert!(d.set_line_sense(Line::CommentGood, Some(Sense::Praise)));
+    assert!(d.set_line_class(Line::Ready, Some(Class::Event)));
+    assert!(d.set_take_sense(hundred, Some(Sense::Neutral)));
+    assert!(d.set_take_sense(stopped, Some(Sense::Praise)));
+    let e = d.export();
+    let script = e.text(crate::announcer::script::SCRIPT).expect("a script");
+    for written in [
+        "pack:line(\"gameplay combo stopped\", { class = \"remark\", sense = \"neutral\" })",
+        "pack:line(\"gameplay comment good\", { sense = \"praise\" })",
+        "pack:line(\"gameplay ready\", { class = \"event\" })",
+        "sense = \"neutral\"",
+        "sense = \"praise\"",
+    ] {
+        assert!(script.contains(written), "{written} not in {script}");
+    }
+    let listed: Vec<(String, u64)> = e.entries.iter().map(|x| (x.path.clone(), 9)).collect();
+    d.check(&e, &listed).expect("read as written");
+    let plan = read_pack(
+        &listed,
+        e.text(crate::announcer::pool::DECLARATION),
+        e.text(crate::announcer::script::SCRIPT),
+    )
+    .expect("a scripted pack");
+    let mut again = Draft {
+        tidy: false,
+        ..Draft::default()
+    };
+    again.adopt(Adopted::new("Chosen".into(), None).with_plan(Some(plan.clone())));
+    for x in &e.entries {
+        let id = again.add(&x.path, 9, MP3);
+        again.place(id, &plan.takes[&x.path]);
+    }
+    assert_eq!(again.line_marks, d.line_marks);
+    let senses = |d: &Draft| -> Vec<(Option<Line>, Option<Sense>)> {
+        let mut s: Vec<_> = d.takes.iter().map(|t| (t.line, t.sense)).collect();
+        s.sort_by_key(|(l, _)| l.map(Line::folder));
+        s
+    };
+    assert_eq!(senses(&again), senses(&d));
+    assert_eq!(again.export().texts, e.texts, "the same pack again");
+    // Round S7b's stored form, marks and all: read as it was, stored the
+    // same (no field added).
+    const S7_DRAFT: &str = r#"{"name":"Kept","author":"","license":"","tidy":false,"stadium":false,"stepmania":false,"takes":[{"id":1,"source":"gameplay combo stopped.mp3","bytes":9,"format":"Mp3","line":"gameplay combo stopped","sound":"Unread","sense":"praise"}],"combos":[100,200,300,400,500,600,700,800,900,1000],"line_marks":{"gameplay combo stopped":{"class":"remark","sense":"neutral"}},"next":2}"#;
+    let kept: Draft = serde_json::from_str(S7_DRAFT).expect("an S7 draft");
+    assert_eq!(
+        kept.line_marks,
+        [(
+            Line::ComboStopped,
+            LineMark {
+                class: Some(Class::Remark),
+                sense: Some(Sense::Neutral),
+            }
+        )]
+        .into()
+    );
+    assert_eq!(kept.takes[0].sense, Some(Sense::Praise));
+    assert_eq!(serde_json::to_string(&kept).unwrap(), S7_DRAFT);
+}
+
 /// A pack made before with an `announcer.ini` and a script imported into
 /// a draft: its pool read as the game reads it (languages, Mixed, tags,
 /// switches, a sound said for several lines), and what the draft cannot

@@ -331,9 +331,104 @@ fn studio_texts() -> Vec<String> {
             let p = studio::language_dialog(env.clone(), d, std::rc::Rc::new(|_, _| true));
             out.extend(p.items().iter().map(|(_, l)| l.clone()));
         }
-        let p = studio::tags_dialog(env.clone(), &draft, take, std::rc::Rc::new(|_, _| {}))
-            .expect("a take");
+        let p = studio::tags_dialog(
+            env.clone(),
+            &draft,
+            take,
+            false,
+            std::rc::Rc::new(|_, _| {}),
+        )
+        .expect("a take");
         out.extend(p.items().iter().map(|(_, l)| l.clone()));
+        // With the details on (round S8): each line's class and sense
+        // chosen in their dialogs, a take's sense in its Tags dialog,
+        // every choice chosen and not, of lines whose moments differ.
+        {
+            use ddi_library::announcer::kinds::{Class, Sense};
+            let (mut marked, _, _) = sample::studio_marked();
+            let lines = [
+                Line::Ready,
+                Line::ComboStopped,
+                Line::Combo(100),
+                Line::CommentGood,
+                Line::LifeLost,
+                Line::Cleared,
+            ];
+            for _ in 0..2 {
+                for line in lines {
+                    let c = studio::class_dialog(
+                        env.clone(),
+                        &marked,
+                        line,
+                        std::rc::Rc::new(|_, _| {}),
+                    )
+                    .expect("a moment");
+                    out.extend(c.items().iter().map(|(_, l)| l.clone()));
+                    let s = studio::sense_dialog(
+                        env.clone(),
+                        &marked,
+                        line,
+                        std::rc::Rc::new(|_, _| {}),
+                    )
+                    .expect("a moment");
+                    out.extend(s.items().iter().map(|(_, l)| l.clone()));
+                }
+                let takes: Vec<u64> = marked.takes.iter().map(|t| t.id).collect();
+                for t in takes {
+                    let p = studio::tags_dialog(
+                        env.clone(),
+                        &marked,
+                        t,
+                        true,
+                        std::rc::Rc::new(|_, _| {}),
+                    )
+                    .expect("a take");
+                    out.extend(p.items().iter().map(|(_, l)| l.clone()));
+                }
+                // Then every other choice made.
+                for line in lines {
+                    marked.set_line_class(line, Some(Class::Remark));
+                    marked.set_line_class(line, Some(Class::Outcome));
+                    marked.set_line_sense(line, Some(Sense::Neutral));
+                }
+                let takes: Vec<u64> = marked.takes.iter().map(|t| t.id).collect();
+                for t in takes {
+                    marked.set_take_sense(t, Some(Sense::BadNews));
+                }
+            }
+            let v = View {
+                details: true,
+                ..View::default()
+            };
+            doc_texts(
+                &studio::doc(&marked, &v, &examples, Platform::Desktop).blocks,
+                &mut out,
+            );
+            for class in ["opening", "urgent", "outcome", "event", "remark"] {
+                out.push(ddi_l10n::msg::studio::class_note(class).into());
+            }
+            for sense in ["praise", "bad_news", "neutral"] {
+                out.push(ddi_l10n::msg::studio::sense_note(sense).into());
+            }
+            for line in lines {
+                out.push(ddi_l10n::msg::studio::class_title(studio::name(line)).into());
+                out.push(ddi_l10n::msg::studio::sense_title(studio::name(line)).into());
+            }
+            for class in ["moment", "urgent", "outcome", "event", "remark"] {
+                out.push(ddi_l10n::msg::studio::choose_class(class).into());
+                out.push(ddi_l10n::msg::studio::class_choice(class).into());
+                out.push(ddi_l10n::msg::studio::class_choice_chosen(class).into());
+            }
+            for sense in ["moment", "praise", "bad_news", "neutral"] {
+                out.push(ddi_l10n::msg::studio::choose_sense(sense).into());
+                out.push(ddi_l10n::msg::studio::sense_choice(sense).into());
+                out.push(ddi_l10n::msg::studio::sense_choice_chosen(sense).into());
+            }
+            for sense in ["line", "praise", "bad_news", "neutral"] {
+                out.push(ddi_l10n::msg::studio::take_sense_choice(sense).into());
+                out.push(ddi_l10n::msg::studio::take_sense_choice_chosen(sense).into());
+            }
+        }
         let p = studio::also_picker(env.clone(), &draft, take, std::rc::Rc::new(|_, _, _| {}))
             .expect("a take");
         out.extend(p.items().iter().map(|(_, l)| l.clone()));
