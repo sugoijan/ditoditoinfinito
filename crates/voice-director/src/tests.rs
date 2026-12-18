@@ -337,6 +337,76 @@ fn the_start_holds_remarks_and_a_newer_takes_the_older_s_place() {
     ));
 }
 
+/// Round S4b (2.14 item 30): while the evaluation does not agree with
+/// itself its remarks wait, with no time of their own, and are said once
+/// it agrees again; danger is not held by it; the play's end drops one
+/// still waiting.
+#[test]
+fn the_evaluation_s_remarks_wait_while_it_is_unsettled() {
+    let wait = |at: f64, since: Option<f64>| marker(at, "remarks_wait", since, None);
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            wait(29.0, Some(29.0)),
+            m(30.0, "comment_good"),
+            wait(44.0, None),
+        ],
+    );
+    assert!(matches!(
+        r.trace[1].steps[0],
+        Step::Held {
+            why: Hold::Unsettled { since: 29.0 },
+            until: crate::UNSETTLED,
+            ..
+        }
+    ));
+    // Agreeing again at 44: said then.
+    assert_eq!(said_at(&r, 1), Some(44.0));
+    // Danger, about failing, is not the evaluation's: never held by it.
+    let mut with_danger = pack(false);
+    with_danger
+        .lines
+        .push(line("gameplay comment danger", 1.9, 1.3));
+    let r = run(
+        &Rules::default(),
+        &with_danger,
+        Place::Play,
+        &[wait(29.0, Some(29.0)), m(31.0, "danger")],
+    );
+    assert_eq!(said_at(&r, 1), Some(31.0));
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            wait(29.0, Some(29.0)),
+            m(30.0, "comment_good"),
+            m(80.0, "cleared"),
+        ],
+    );
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::HeldAtEnd { by: 2 },
+            ..
+        })
+    ));
+    // Not unsettled: said at once.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            wait(20.0, Some(20.0)),
+            wait(25.0, None),
+            m(30.0, "comment_good"),
+        ],
+    );
+    assert_eq!(said_at(&r, 2), Some(30.0));
+}
+
 /// Round S2d: a remark is not started where its voice and the space
 /// ahead reach a line expected; it is held, said after that line (and
 /// the space after it), or at once where the line is no longer
@@ -891,12 +961,7 @@ fn a_fall_below_ten_percent_is_a_near_fail_at_once() {
     let gauge = Gauge::life_bar();
     let n: Vec<f64> = (0..=400).map(|i| f64::from(i) * 0.5).collect();
     // Below it for 0.2 s, then two minutes of climbing.
-    let life = [
-        (0.0, 0.5),
-        (10.0, 0.08),
-        (10.2, 0.25),
-        (130.0, 0.55),
-    ];
+    let life = [(0.0, 0.5), (10.0, 0.08), (10.2, 0.25), (130.0, 0.55)];
     let c = comebacks(&rule, &gauge, &life, &n);
     assert!(near(&c.near_fails, &[10.0]), "{c:?}");
     assert!(near(&c.comebacks, &[138.0]), "{c:?}");

@@ -340,7 +340,16 @@ pub enum Hold {
     /// A line expected at `at` ([`crate::Tag::Expected`]): its voice and
     /// [`crate::Spacing::ahead`] would reach it.
     Ahead { line: String, at: f64 },
+    /// The evaluation's remark, while its last ended bar's band has not
+    /// agreed with its form since `since` ([`crate::Tag::Unsettled`],
+    /// round S4b): until they agree again ([`UNSETTLED`]).
+    Unsettled { since: f64 },
 }
+
+/// The time a remark held by [`Hold::Unsettled`] is looked at again: none
+/// of its own (it is looked at again when the evaluation agrees with
+/// itself, a marker), a finite number so that traces stay plain numbers.
+pub const UNSETTLED: f64 = f64::MAX;
 
 /// Which rule made a cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -264,6 +264,9 @@ pub struct Director<'a> {
     /// The lines expected ahead ([`Tag::Expected`]): each subject's
     /// time and line.
     expected: Vec<(u32, f64, String)>,
+    /// Since when the evaluation does not agree with itself
+    /// ([`Tag::Unsettled`], round S4b): its remarks wait.
+    unsettled: Option<f64>,
     /// A remark the spacing holds back.
     held: Option<Held>,
     /// A marker changed the spacing in this frame: a remark held is
@@ -319,6 +322,7 @@ impl<'a> Director<'a> {
             last_end: None,
             last_remark: None,
             expected: Vec::new(),
+            unsettled: None,
             held: None,
             respaced: false,
         }
@@ -902,7 +906,7 @@ impl<'a> Director<'a> {
         }
         // Round S2d's markers: a line expected ahead, when the remarks
         // may begin; noted.
-        if kind.has(Tag::Expected) || kind.has(Tag::Opens) {
+        if kind.has(Tag::Expected) || kind.has(Tag::Opens) || kind.has(Tag::Unsettled) {
             self.mark(&kind, m);
             self.trace[id].until = m.until;
             self.trace[id].line = m.line.clone();
@@ -1215,6 +1219,8 @@ impl<'a> Director<'a> {
     fn mark(&mut self, kind: &Kind, m: &Moment) {
         if kind.has(Tag::Opens) {
             self.opens[usize::from(kind.has(Tag::Failing))] = m.until;
+        } else if kind.has(Tag::Unsettled) {
+            self.unsettled = m.until;
         } else {
             let subject = m.subject.unwrap_or(0);
             self.expected.retain(|e| e.0 != subject);
@@ -1276,6 +1282,11 @@ impl<'a> Director<'a> {
         };
         if let Some(from) = self.opens[usize::from(failing)] {
             later(Hold::Start { from }, from);
+        }
+        // Round S4b: the evaluation's remark waits while it does not
+        // agree with itself.
+        if let Some(since) = self.unsettled.filter(|_| kind.has(Tag::Evaluation)) {
+            later(Hold::Unsettled { since }, crate::UNSETTLED);
         }
         if let Some((end, by)) = self.last_end {
             let after = if failing {

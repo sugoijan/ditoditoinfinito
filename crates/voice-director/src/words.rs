@@ -95,8 +95,15 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     Hold::Ahead { line, at } => format!(
                         "{line:?} is expected at {at:.2}, and its voice would end too close to it (the spacing ahead of a line expected)"
                     ),
+                    Hold::Unsettled { since } => format!(
+                        "since {since:.2} the evaluation's last bar has not agreed with how it rates the play, so it waits until they agree"
+                    ),
                 };
-                format!("At {at:.2} held back: {because}; looked at again at {until:.2}.")
+                if *until >= crate::UNSETTLED {
+                    format!("At {at:.2} held back: {because}.")
+                } else {
+                    format!("At {at:.2} held back: {because}; looked at again at {until:.2}.")
+                }
             }
             Step::Said {
                 at,
@@ -317,6 +324,15 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                             "At {t:.2}: {which} begin at {u:.2}, once enough notes have come."
                         ),
                         None => format!("At {t:.2}: {which} begin at once."),
+                    }
+                } else if e.kind == "remarks_wait" {
+                    match e.until {
+                        Some(u) => format!(
+                            "At {t:.2}: since {u:.2} the evaluation's last bar does not agree with how it rates the play; its remarks wait until they agree."
+                        ),
+                        None => format!(
+                            "At {t:.2}: the evaluation's last bar agrees with how it rates the play again; its remarks may be said."
+                        ),
                     }
                 } else if e.kind == "covered" {
                     format!(

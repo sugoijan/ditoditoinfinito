@@ -223,6 +223,13 @@ pub enum Tag {
     /// notes have come by ([`crate::opens`]); with [`Tag::Failing`], the
     /// time [`Spacing::danger`]'s have, for the remarks about failing.
     Opens,
+    /// The evaluation does not agree with itself (round S4b, 2.14 item
+    /// 30, decided 2026-12-18 "for now"): a marker, never said, the
+    /// moment's [`crate::Moment::until`] the time its last ended bar's
+    /// band stopped agreeing with its form (none: they agree again). While
+    /// it holds, the evaluation's remarks ([`Tag::Evaluation`]) wait
+    /// ([`crate::Hold::Unsettled`]).
+    Unsettled,
 }
 
 /// How far apart the remarks are (round S2d, the maintainer's of
@@ -1563,6 +1570,9 @@ fn kinds() -> Vec<Kind> {
         marker("expected", &[Tag::Expected]),
         marker("remarks_open", &[Tag::Opens]),
         marker("danger_open", &[Tag::Opens, Tag::Failing]),
+        // Round S4b's: the evaluation's remarks wait while its last bar
+        // does not agree with its form (2.14 item 30).
+        marker("remarks_wait", &[Tag::Unsettled]),
     ]);
     // The lines that say how a stage ended for the player (today's
     // priority of `battle eliminated` and above, `battle-voice-v2`; the

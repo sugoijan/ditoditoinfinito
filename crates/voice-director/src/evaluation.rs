@@ -3,9 +3,10 @@
 //! and the best's pace of step 5, so that it compares with nothing yet).
 //! A pure function of the judgments: each one's points and the most it
 //! could have given, when it was judged and in which bar. The director is
-//! told what it says; it never reads judgments. Nothing in the game calls
-//! it yet: round S4a compares its remarks with today's comments in the
-//! session's tests, for the maintainer (O14).
+//! told what it says; it never reads judgments. Since round S4b (step 4)
+//! the game's announcer runs it under DDI, in a play of one's own: its
+//! remarks in place of today's hot and good comments (O14; round S4a
+//! compared the two for the maintainer).
 //!
 //! - **Accuracy so far**: the points over the most of the judgments so
 //!   far (DDI's accuracy divides by the whole chart's most and climbs from
@@ -18,6 +19,10 @@
 //!   (two) in a row ended on the same side of the form there is; the
 //!   band of the last of them then. None until that many bars have
 //!   ended: a chart of one bar has none.
+//! - **Settled** ([`Watch::settled`]): the form where the last ended
+//!   bar's band agrees with it, else none: a remark is said only then,
+//!   and waits otherwise (2.14 item 30, the maintainer's of 2026-12-18,
+//!   "for now"). The hysteresis is unchanged.
 //!
 //! Every number PROPOSED (round S4a), named here, to be tuned:
 //! [`EVALUATION`]. A bar is four beats; the caller says which bar a
@@ -185,6 +190,8 @@ pub struct Watch {
     /// any where there is none), and the band of the last.
     away: u32,
     side: Option<bool>,
+    /// The band of the last bar ended with judgments (its trend's).
+    band: Option<Form>,
     /// How many bars ended with judgments, of all.
     count: u32,
 }
@@ -201,6 +208,7 @@ impl Watch {
             form: None,
             away: 0,
             side: None,
+            band: None,
             count: 0,
         }
     }
@@ -239,7 +247,9 @@ impl Watch {
         }
         self.count += 1;
         let trend = self.trend().unwrap_or(0.0);
-        self.settle(self.rule.bands.of(trend));
+        let band = self.rule.bands.of(trend);
+        self.band = Some(band);
+        self.settle(band);
         Some(Point {
             at,
             bar: ended.bar,
@@ -293,6 +303,25 @@ impl Watch {
     /// have ended.
     pub fn form(&self) -> Option<Form> {
         self.form
+    }
+
+    /// The band of the last bar ended with judgments (of the trend
+    /// then); none before one has.
+    pub fn band(&self) -> Option<Form> {
+        self.band
+    }
+
+    /// The form where the last ended bar's band agrees with it: a remark
+    /// may be said of it (2.14 item 30, decided 2026-12-18 "for now");
+    /// none where they differ (the remark waits) or there is no form.
+    pub fn settled(&self) -> Option<Form> {
+        self.form.filter(|&f| self.band == Some(f))
+    }
+
+    /// The form is there, but the last ended bar's band does not agree
+    /// with it: a remark waits ([`Watch::settled`]).
+    pub fn unsettled(&self) -> bool {
+        self.form.is_some() && self.settled().is_none()
     }
 
     /// How many bars with judgments have ended.
@@ -565,6 +594,69 @@ mod tests {
             assert_eq!((a.bar, a.form), (b.bar, b.form));
             assert!((a.trend - b.trend).abs() < 1e-12 && (a.accuracy - b.accuracy).abs() < 1e-12);
         }
+    }
+
+    /// A remark waits while the last bar's band differs from the form
+    /// (2.14 item 30): the form held by the hysteresis is not settled
+    /// then, and is again once a bar ends in its band; a form moved is
+    /// settled at once (the last bar's band is the new form's).
+    #[test]
+    fn settled_only_where_the_last_bar_agrees() {
+        let rule = Evaluation {
+            bars: 1,
+            ..Evaluation::default()
+        };
+        let mut w = Watch::new(&rule);
+        let mut t = 0.0;
+        let mut bar = 0;
+        let mut feed = |w: &mut Watch, share: f64| {
+            let points = (share * 50.0 * 10.0).round() as i64;
+            for k in 0..10 {
+                w.judged(&Judged {
+                    at: t,
+                    bar,
+                    points: points / 10 + i64::from(k < points % 10),
+                    most: 50,
+                });
+                t += 0.1;
+            }
+            bar += 1;
+            w.close_before(bar, t);
+        };
+        feed(&mut w, 0.93);
+        assert_eq!((w.form(), w.settled(), w.unsettled()), (None, None, false));
+        feed(&mut w, 0.93);
+        assert_eq!(w.settled(), Some(Form::Strong));
+        // One bar under: Strong still, but not settled; it waits.
+        feed(&mut w, 0.70);
+        assert_eq!((w.form(), w.band()), (Some(Form::Strong), Some(Form::Even)));
+        assert_eq!((w.settled(), w.unsettled()), (None, true));
+        // Back: settled again.
+        feed(&mut w, 0.95);
+        assert_eq!(w.settled(), Some(Form::Strong));
+        // Two under, of two bands: Rough, settled at once.
+        feed(&mut w, 0.70);
+        feed(&mut w, 0.40);
+        assert_eq!(w.settled(), Some(Form::Rough));
+    }
+
+    /// The failing play of round S4a's comparison: a trend at 47.8% under
+    /// a form still Even is not settled.
+    #[test]
+    fn a_falling_trend_under_an_even_form_waits() {
+        let rule = Evaluation::default();
+        let mut shares = steady(0.75, 8);
+        shares.push(Some(0.75 - 8.0 * (0.75 - 0.478)));
+        let points = evaluate(&rule, &bars(&shares, 50));
+        assert!((points[8].trend - 0.478).abs() < 1e-3, "{:?}", points[8]);
+        assert_eq!(points[8].form, Some(Form::Even));
+        let mut w = Watch::new(&rule);
+        for j in bars(&shares, 50) {
+            w.judged(&j);
+        }
+        w.close_before(i64::MAX, 9.0);
+        assert_eq!((w.form(), w.band()), (Some(Form::Even), Some(Form::Rough)));
+        assert_eq!(w.settled(), None);
     }
 
     #[test]
