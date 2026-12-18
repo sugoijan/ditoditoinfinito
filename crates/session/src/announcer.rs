@@ -1515,7 +1515,35 @@ pub(crate) fn play_lines() -> impl Iterator<Item = Line> {
 /// The rules the game's announcer runs: the director core's
 /// ([`ddi_voice_director::RULES`], its defaults as decided), the same the
 /// library's studio warns by.
+#[cfg(not(test))]
 pub use ddi_library::announcer::kinds::rules;
+
+/// The rules the game's announcer runs; in this crate's own tests, those
+/// a test put in place on its thread ([`with_rules`]: the announcer
+/// levels' measurement, plan `announcer-revamp`, section 2.24), else the
+/// game's.
+#[cfg(test)]
+pub fn rules() -> &'static ddi_voice_director::Rules {
+    TEST_RULES
+        .with(std::cell::Cell::get)
+        .unwrap_or_else(ddi_library::announcer::kinds::rules)
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_RULES: std::cell::Cell<Option<&'static ddi_voice_director::Rules>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// `f` run with `rules` in place of the game's on this thread (a test's
+/// alone: the game has no other rules).
+#[cfg(test)]
+pub(crate) fn with_rules<T>(rules: &'static ddi_voice_director::Rules, f: impl FnOnce() -> T) -> T {
+    let before = TEST_RULES.with(|r| r.replace(Some(rules)));
+    let out = f();
+    TEST_RULES.with(|r| r.set(before));
+    out
+}
 
 /// How long a cut fades out the line it ends, seconds (the rules' `cut`,
 /// plan `announcer-revamp`, section 2.3): the shells' `stop` is asked
