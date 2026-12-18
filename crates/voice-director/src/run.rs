@@ -513,17 +513,6 @@ impl<'a> Director<'a> {
         })
     }
 
-    /// Whether `family` cools down at `t`.
-    pub fn cooling(&self, family: &str, t: f64) -> bool {
-        self.cooldowns.get(family).is_some_and(|&u| u > t)
-    }
-
-    /// Until when `family` cools down, if it has (a cooldown is only ever
-    /// set later, never shortened).
-    pub fn cooled_until(&self, family: &str) -> Option<f64> {
-        self.cooldowns.get(family).copied()
-    }
-
     /// Runs the time on until no line waits (each started as the voice
     /// comes free, or dropped as its window passes), no further: what
     /// the game does as the frames that would run it stop (a play's

@@ -1603,14 +1603,6 @@ impl Draft {
         })
     }
 
-    /// The class and sense `line` is said with: its pack's where the
-    /// draft gives one, else its moment's ([`super::kinds::moment`]).
-    pub fn said_as(&self, line: Line) -> Option<(Class, Sense)> {
-        let (class, sense) = super::kinds::moment(line)?;
-        let mark = self.line_marks.get(&line).copied().unwrap_or_default();
-        Some((mark.class.unwrap_or(class), mark.sense.unwrap_or(sense)))
-    }
-
     /// Whether a play's end may say `line` with the takes worked on: a
     /// line that ends a play ([`ends_a_play`]), or one a lamp's line falls
     /// back to where the draft has no take of any line before it in the

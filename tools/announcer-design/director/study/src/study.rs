@@ -515,7 +515,7 @@ impl Happening {
     }
 }
 
-/// A combo whose break is told is longer than this (`COMBO_STOPPED_AT`,
+/// A combo whose break is told is longer than this (the game's `COMBO_BROKEN_AT`,
 /// today's: from more than 50 to less than 50).
 pub const COMBO_BROKEN_ABOVE: u32 = 50;
 

@@ -266,17 +266,6 @@ pub enum StageCue {
     Stay { rung: u8 },
 }
 
-/// How a match ended for the local player, as the room confirmed it: its
-/// line on the match's last stage's results.
-pub fn match_event(end: ddi_ui::state::room::MatchEnd) -> Event {
-    use ddi_ui::state::room::MatchEnd;
-    match end {
-        MatchEnd::Won => Event::MatchWon,
-        MatchEnd::Drawn => Event::MatchDrawn,
-        MatchEnd::NotWon => Event::MatchNotWon,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,8 +444,7 @@ mod tests {
             offset: 0.0,
             rate: 1.0,
         };
-        let mut a = Announcer::new(true, 0.5, None, timing, Some(10.0))
-            .in_stage(Event::StageBegin, BATTLE_VOICE_V3);
+        let mut a = Announcer::new(true, 0.5, None, timing, Some(10.0)).in_stage(Event::StageBegin);
         a.set_voice(std::rc::Rc::new(std::cell::RefCell::new(v)));
         a
     }
@@ -1222,8 +1210,7 @@ mod tests {
             offset: 0.0,
             rate: 1.0,
         };
-        let mut a = Announcer::new(true, 0.5, None, timing, Some(10.0))
-            .in_stage(Event::StageBegin, BATTLE_VOICE_V3);
+        let mut a = Announcer::new(true, 0.5, None, timing, Some(10.0)).in_stage(Event::StageBegin);
         a.set_voice(std::rc::Rc::new(std::cell::RefCell::new(v)));
         a
     }

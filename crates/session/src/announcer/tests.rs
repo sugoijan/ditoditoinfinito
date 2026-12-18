@@ -1641,10 +1641,7 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     a.tick(&mut audio, &at(-0.8, 0.0));
     assert_eq!(spoken(&a)[0], "gameplay ready");
     // A stage: ready for its opening, its combo lines, cleared.
-    let mut a = announcer(&lines, 5.0, None).in_stage(
-        ddi_library::announcer::Battle::StageBegin,
-        battle::BATTLE_VOICE_V3,
-    );
+    let mut a = announcer(&lines, 5.0, None).in_stage(ddi_library::announcer::Battle::StageBegin);
     run(&mut a, &mut audio, -0.8, 5.0, |_| {});
     run(&mut a, &mut audio, 5.0, 8.0, |m| m.combo = 100);
     run(&mut a, &mut audio, 8.0, 8.1, |m| {
@@ -1700,10 +1697,7 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
         assert_eq!(spoken(&a).first().map(String::as_str), Some(said), "{grade}");
     }
     // …and a stage's standings nothing.
-    let mut a = announcer(&lines, 0.0, None).in_stage(
-        ddi_library::announcer::Battle::StageBegin,
-        battle::BATTLE_VOICE_V3,
-    );
+    let mut a = announcer(&lines, 0.0, None).in_stage(ddi_library::announcer::Battle::StageBegin);
     let standing = ddi_ui::screens::results::Standing {
         place: 2,
         shared: false,
@@ -1918,8 +1912,7 @@ fn a_stage_s_places_are_said_as_its_standings_show_them() {
         (Line::Battle(Battle::MatchDrawn), 1.0),
     ];
     let stage = |lines: &[(Line, f64)]| {
-        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(1.0))
-            .in_stage(Battle::StageBegin, battle::BATTLE_VOICE_V3);
+        let mut a = Announcer::new(true, 0.5, None, TIMING, Some(1.0)).in_stage(Battle::StageBegin);
         a.set_voice(voice(lines));
         a
     };

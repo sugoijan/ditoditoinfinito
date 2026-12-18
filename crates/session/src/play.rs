@@ -3270,7 +3270,7 @@ fn announcer_for<B>(
     };
     // A stage's voice: opened by the battle, its routine left out.
     let announcer = match battle {
-        Some(b) => announcer.in_stage(b.setup().opening(), BATTLE_VOICE_V3),
+        Some(b) => announcer.in_stage(b.setup().opening()),
         None => announcer,
     };
     // A staged play has danced already where a note came before its

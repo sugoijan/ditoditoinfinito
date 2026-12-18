@@ -9,7 +9,6 @@
 //! ddi-session --lib golden_traces` and read `git diff` of it.
 
 use super::*;
-use crate::announcer::battle::BATTLE_VOICE_V3;
 use ddi_library::announcer::Battle;
 
 /// A voice of `lines`: each `(line, length, tail)`, one sound.
@@ -87,8 +86,7 @@ fn play(
 /// A stage's announcer opened by `battle stage begin`, `lines` its voice,
 /// the first note at song second 10 (context time 110).
 fn stage(lines: &[(Line, f64, f64)]) -> Announcer<f64> {
-    let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0))
-        .in_stage(Battle::StageBegin, BATTLE_VOICE_V3);
+    let mut a = Announcer::new(true, 0.5, None, TIMING, Some(10.0)).in_stage(Battle::StageBegin);
     a.set_voice(tailed_voice(lines));
     a
 }

@@ -22,7 +22,8 @@ use ddi_ui::Mark;
 use ddi_ui::screens::stage::Caption;
 use ddi_ui::state::settings::Settings;
 
-use crate::announcer::{COMBO_STOPPED_AT, GO_BEFORE};
+use crate::announcer::GO_BEFORE;
+use crate::announcer::moments::COMBO_BROKEN_AT;
 use crate::play::START_LOOKAHEAD;
 use crate::play::staging::{self, Staging, Touch};
 
@@ -571,7 +572,7 @@ pub fn stage(
                 scene(
                     Staging {
                         from,
-                        combo: COMBO_STOPPED_AT + 10,
+                        combo: COMBO_BROKEN_AT + 10,
                         touches: vec![Touch::miss(missed - 0.01, missed + 0.01)],
                         until: Some(missed + len(line) + TAIL),
                         ..Staging::default()

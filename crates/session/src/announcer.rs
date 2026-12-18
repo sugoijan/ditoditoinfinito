@@ -45,9 +45,6 @@ pub use trace::Trace;
 use trace::{Entry, Reason, TRACE_ENTRIES};
 
 pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, GO_BEFORE};
-/// A combo of at least this many broken says `combo stopped` (decided:
-/// plan `announcer-revamp`, section 2.3).
-pub const COMBO_STOPPED_AT: u32 = moments::COMBO_BROKEN_AT;
 /// A line starts this far ahead of now on the audio clock, so its start
 /// is never in the past by the time it is scheduled.
 pub(crate) const LEAD: f64 = 0.03;
@@ -1998,10 +1995,10 @@ impl<B> Announcer<B> {
 
     /// A multiplayer stage's (`crate::battle`): opened by `opening` in
     /// place of ready, its battle's moments told in its place
-    /// ([`Place::Stage`]). The `policy` is the status line's (the
-    /// session keeps it): since round S2a nothing in it decides what is
-    /// said.
-    pub fn in_stage(mut self, opening: Battle, _policy: battle::VoicePolicy) -> Announcer<B> {
+    /// ([`Place::Stage`]). The battle's voice policy is the status
+    /// line's (the session keeps it): since round S2a nothing in it
+    /// decides what is said.
+    pub fn in_stage(mut self, opening: Battle) -> Announcer<B> {
         self.opening = Line::Battle(opening);
         self.stage = Some(Stage {
             opened: None,
