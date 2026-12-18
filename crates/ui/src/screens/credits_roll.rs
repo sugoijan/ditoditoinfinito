@@ -218,6 +218,8 @@ pub struct CreditsRoll {
     marks: Vec<[f32; 2]>,
     lines: Vec<Line>,
     entries: Vec<Entry>,
+    /// Each entry's key ([`Entry::key`]), for the debug state.
+    entry_keys: Vec<String>,
     /// Each entry's span in the roll: its top and bottom.
     spans: Vec<[f32; 2]>,
     /// The column: its left and width.
@@ -280,6 +282,7 @@ impl CreditsRoll {
             marks: Vec::new(),
             lines: Vec::new(),
             entries: Vec::new(),
+            entry_keys: Vec::new(),
             spans: Vec::new(),
             column: [0.0; 2],
             scroll: 0.0,
@@ -381,6 +384,7 @@ impl CreditsRoll {
         b.wrapped(Style::Thanks, &String::from(pm::credits_roll_thanks()), None);
         self.lines = b.lines;
         self.entries = b.entries;
+        self.entry_keys = self.entries.iter().map(Entry::key).collect();
         self.spans = (0..self.entries.len())
             .map(|e| {
                 let mut span = [f32::MAX, 0.0_f32];
@@ -959,7 +963,7 @@ impl CreditsRoll {
             scroll: self.scroll,
             end: self.end,
             bars: !self.bars_hidden,
-            entries: self.entries.iter().map(Entry::key).collect(),
+            entries: self.entry_keys.clone(),
             focus: self.focus.map_or(-1, |f| f as i32),
             screens: (self.end + self.screen[1]) / self.screen[1],
             levels,

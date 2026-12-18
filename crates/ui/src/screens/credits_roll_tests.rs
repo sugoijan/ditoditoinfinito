@@ -1062,6 +1062,13 @@ fn the_roll_draws_as_if_built_anew_at_every_frame() {
         step(&|_| {}, 60.0);
         let v = view(&moved_state);
         assert_eq!(v.state, "ended", "{size:?}: {v:?}");
+        // The debug state's entries: each entry's key, in order.
+        let keys: Vec<String> = super::entries(&credits::sample().roll)
+            .iter()
+            .map(super::Entry::key)
+            .collect();
+        assert_eq!(v.entries, keys);
+        assert_eq!(moved_state.borrow().page_items, keys);
         eprintln!(
             "{size:?}: {frames} frames, the roll built {} times (anew every draw: {})",
             moved_builds.get(),
