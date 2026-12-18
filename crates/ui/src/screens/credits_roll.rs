@@ -148,6 +148,15 @@ struct Line {
     entry: Option<usize>,
 }
 
+/// What the roll's lines were last built of: the lines and the entries in
+/// view, the focus ([`CreditsRoll::draw`]).
+#[derive(Debug, PartialEq)]
+struct InView {
+    lines: Vec<usize>,
+    entries: Vec<usize>,
+    focus: Option<usize>,
+}
+
 /// The roll's state as the debug state shows it (`ThemeState::credits`,
 /// the web's `__DDI_DEBUG.ui.theme.credits`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -235,6 +244,9 @@ pub struct CreditsRoll {
     open: Option<Rc<RefCell<credits_detail::Levels>>>,
     held: bool,
     published: Option<CreditsView>,
+    /// What the roll's lines in the tree were built of (none: built
+    /// anew at the next draw).
+    built: Option<InView>,
     /// TESTS ONLY: the roll's lines built anew at every draw, and how
     /// many times they were built ([`CreditsRoll::counted`]).
     #[cfg(test)]
@@ -283,6 +295,7 @@ impl CreditsRoll {
             open: None,
             held: false,
             published: None,
+            built: None,
             #[cfg(test)]
             test: Default::default(),
         }
@@ -474,6 +487,7 @@ impl CreditsRoll {
             children.push(band);
         }
         children.push(self.roll_actor(cx));
+        self.built = Some(self.in_view());
         children.push(self.bar_actor());
         if self.compact {
             // A shade behind the Back button and the title, so that the
@@ -611,6 +625,36 @@ impl CreditsRoll {
         }
     }
 
+    /// What of the roll is built: from 120 above the screen to 120 below
+    /// it.
+    fn window(&self) -> [f32; 2] {
+        [self.scroll - 120.0, self.scroll + self.screen[1] + 120.0]
+    }
+
+    /// Whether a line is in [`Self::window`].
+    fn line_in(l: &Line, [from, to]: [f32; 2]) -> bool {
+        !(l.y + l.h < from || l.y > to)
+    }
+
+    /// Whether an entry's span is in [`Self::window`].
+    fn span_in([top, bottom]: [f32; 2], [from, to]: [f32; 2]) -> bool {
+        !(bottom < from || top > to)
+    }
+
+    /// The lines and the entries in [`Self::window`] now, and the focus.
+    fn in_view(&self) -> InView {
+        let window = self.window();
+        InView {
+            lines: (0..self.lines.len())
+                .filter(|&i| Self::line_in(&self.lines[i], window))
+                .collect(),
+            entries: (0..self.spans.len())
+                .filter(|&e| Self::span_in(self.spans[e], window))
+                .collect(),
+            focus: self.focus,
+        }
+    }
+
     fn roll_actor(&self, cx: &mut Cx) -> Actor {
         #[cfg(test)]
         self.test.1.set(self.test.1.get() + 1);
@@ -620,10 +664,9 @@ impl CreditsRoll {
         let mid = w / 2.0;
         let label_w = 180.0_f32.min(cw * 0.3);
         let mut c = Vec::new();
-        let from = self.scroll - 120.0;
-        let to = self.scroll + h + 120.0;
+        let window = self.window();
         for (i, l) in self.lines.iter().enumerate() {
-            if l.y + l.h < from || l.y > to {
+            if !Self::line_in(l, window) {
                 continue;
             }
             let y = l.y + l.h / 2.0;
@@ -691,8 +734,8 @@ impl CreditsRoll {
             env.metric("Credits.MarkPadY", 3.0),
         ];
         let radius = env.metric("Credits.MarkRadius", 6.0);
-        for (e, [top, bottom]) in self.spans.iter().enumerate() {
-            if *bottom < from || *top > to {
+        for (e, &[top, bottom]) in self.spans.iter().enumerate() {
+            if !Self::span_in([top, bottom], window) {
                 continue;
             }
             let [left, right] = self.marks[e];
@@ -760,11 +803,28 @@ impl CreditsRoll {
         }
     }
 
-    /// The roll as it is now: its lines in view, its scrollbar.
+    /// The roll as it is now: its lines in view, its scrollbar. Where
+    /// the lines and the entries in view and the focus are those it was
+    /// built of, only moved (cleanup 7, efficiency 2a); else built anew.
     fn draw(&mut self, root: &mut Actor, cx: &mut Cx) {
-        let fresh = self.roll_actor(cx);
-        if let Some(r) = hit::find_mut(root, "Roll") {
-            super::refill(r, fresh);
+        let now = self.in_view();
+        #[cfg(test)]
+        let always = self.test.0;
+        #[cfg(not(test))]
+        let always = false;
+        let content = (!always && self.built.as_ref() == Some(&now))
+            .then(|| hit::find_mut(root, "Roll"))
+            .flatten()
+            .and_then(|r| r.children_mut().iter_mut().find(|c| c.name == "Content"));
+        match content {
+            Some(content) => call(content, "y", &[-self.scroll]),
+            None => {
+                let fresh = self.roll_actor(cx);
+                if let Some(r) = hit::find_mut(root, "Roll") {
+                    super::refill(r, fresh);
+                }
+                self.built = Some(now);
+            }
         }
         if let Some(bar) = hit::find_mut(root, "Roll.Bar") {
             self.place_thumb(bar);
