@@ -223,6 +223,18 @@ texts = ["持ち直した！", "ピンチから戻ってきた！"]
 folder = "gameplay retort"
 texts = ["言うのが早かった！", "あちゃー、言わなきゃよかった！"]
 
+# A trouble spot of the chart gone through clean (plan
+# `announcer-revamp`'s step 6), and for the first time. Spot ahead has
+# no line: it says nothing. Drafts, to be rewritten.
+
+[[line]]
+folder = "gameplay spot clean"
+texts = ["苦手なところ、きれいに抜けた！", "今回はあそこ、うまくいった！"]
+
+[[line]]
+folder = "gameplay spot clean first"
+texts = ["あそこを初めてきれいに抜けた！", "ついにあの部分をものにした！"]
+
 # How the recent steps go, under DDI (plan `announcer-revamp`'s step 4):
 # even, strong, on fire. Rough has no line: it says nothing.
 

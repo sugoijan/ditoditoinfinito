@@ -36,6 +36,9 @@ pub struct Staging {
     /// The line the scene is for: the example, what else is said around
     /// it quieter.
     pub example: Option<Line>,
+    /// The trouble spots an outlook made for the scene hands its play
+    /// (round S6b; a staged play has no outlook of its own).
+    pub spots: Option<ddi_ui::state::history::spots::Trouble>,
 }
 
 /// Notes whose judged second is in `from..to` pressed as `how` says.

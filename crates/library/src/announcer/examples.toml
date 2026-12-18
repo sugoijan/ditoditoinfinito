@@ -293,6 +293,22 @@
     "This should flow nicely.",
 ]
 
+# A trouble spot of the chart (the announcer revamp's step 6), gone
+# through clean, the first time, and coming: placeholders, to be
+# rewritten with the lines.
+"gameplay spot clean" = [
+    "Got through it clean!",
+    "Nailed that passage!",
+]
+"gameplay spot clean first" = [
+    "Clean through it, for the first time!",
+    "There it is. You've got it now!",
+]
+"gameplay spot ahead" = [
+    "Here comes that part. Stay steady.",
+    "Heads up, the tricky bit!",
+]
+
 [ja]
 "gameplay {n} combo" = [
     "{n}コンボ突破！",
@@ -556,4 +572,16 @@
 "select music comment comfortable" = [
     "リラックスしていこう！",
     "軽やかにいこう！",
+]
+"gameplay spot clean" = [
+    "きれいに抜けた！",
+    "あそこ、決まったね！",
+]
+"gameplay spot clean first" = [
+    "初めてきれいに抜けた！",
+    "やっと抜けられたね！",
+]
+"gameplay spot ahead" = [
+    "あの部分が来るよ、落ち着いて！",
+    "そろそろ来るよ！",
 ]

@@ -541,7 +541,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_clean",
             lines: &["gameplay spot clean"],
             when_proposed: Some(
-                "At the end of a trouble spot of this chart with no error inside it. An error is relative to the player (O9, decided 2026-12-15): any judgment worse than their usual floor on this chart (the worst judgment still within about 90% of its notes over recent comparable plays), and a hold let go or a mine stepped on always; clean is relative the same way. A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. Every kept play counts up to where it ended, a clear, a fail or a quit, its last passage included; a play is left out only as a poor outlier (O8, decided). A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart. Before a spot, the warning (O7, decided: supported, silent where a pack has no line); for a spot failed, nothing. Every number here is open.",
+                "At the end of a trouble spot of this chart with no error inside it, once its last step can no longer be missed. An error is relative to the player (O9, decided 2026-12-15): any judgment worse than their usual floor on this chart (the worst judgment still within 90% of its notes over their last five plays of it, never below the lowest hit: a miss is always an error), and a hold let go or a mine stepped on always; clean is relative the same way. A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. The kept plays are the last 20 of this chart under the same rules, judged again from their inputs off the frame when song select shows the song, each counted up to where it ended, a clear, a fail or a quit, its last passage included; a play is left out only as an outlier (O8, decided): its timing shifted far from the others', its errors far above its own usual, or its score far below the player's skill where that is known. A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart, the worst kept. In a play of one's own, not an autoplay, a replay's fresh telling, a battle or calibration. Before a spot, the warning (O7, decided: supported, silent where a pack has no line); for a spot failed, nothing. Every number here is proposed (round S6, `trouble-spots-v0`).",
             ),
             saw: "They have just played cleanly through a part of this chart where they usually make mistakes. The screen does not mark the part.",
             not_assume: &[
@@ -559,7 +559,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_clean_first",
             lines: &["gameplay spot clean first"],
             when_proposed: Some(
-                "As spot clean, when no kept play ever went through this spot clean. Open: as spot clean's.",
+                "As spot clean, when none of the plays read for it (the last 20 kept) went through this spot clean. Where a pack lacks it, spot clean. Proposed: as spot clean's.",
             ),
             saw: "For the first time in their kept plays, they got through a part of this chart that always tripped them.",
             not_assume: &[
@@ -576,7 +576,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_ahead",
             lines: &["gameplay spot ahead"],
             when_proposed: Some(
-                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), raised a little ahead of it, and said only where its voice ends before the spot's first note: it waits behind another line no later than the spot less its own voice, else it is not said. Its own line, no fallback: silent where a pack has none, and none of the bundled packs has one. Built with or after the trouble spots; never raised where a play has none (a battle stage, a playtest). How far ahead it is raised, and its class (event) and sense (neutral), are the draft's proposal (plan section 2.14).",
+                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), raised a little ahead of it, and said only where its voice ends before the spot's first note: it waits behind another line no later than the spot less its own voice, else it is not said. Its own line, no fallback: silent where a pack has none, and none of the bundled packs has one. In the game since step 6 (round S6b): raised 4 s before the spot's first note, and only where the voice has the line (no moment otherwise); never where a play has no spots (a battle stage, a playtest). How far ahead it is raised, and its class (event) and sense (neutral), are the draft's proposal (plan section 2.14).",
             ),
             saw: "Nothing yet: they are a few seconds from a part of this chart where they usually make mistakes. The screen does not mark it.",
             not_assume: &[
@@ -1888,26 +1888,31 @@ pub fn built(s: &Situation) -> bool {
 
 /// The situations the game says on the draft's proposal alone, no
 /// decision of the maintainer's: song select's comments from the player
-/// model (step 5, round S5b): built on the plan's recommendations under
-/// his standing word of 2026-12-18, "Keep the announcer front going even
-/// if I don't answer", every choice in them proposed.
-pub const PROPOSED_BUILT: [&str; 4] = [
+/// model (step 5, round S5b) and a trouble spot gone through clean (step
+/// 6, round S6b): built on the plan's recommendations under his standing
+/// word of 2026-12-18, "Keep the announcer front going even if I don't
+/// answer", every choice in them proposed.
+pub const PROPOSED_BUILT: [&str; 6] = [
     "comment_chasing",
     "comment_favorite",
     "comment_stretch",
     "comment_comfortable",
+    "spot_clean",
+    "spot_clean_first",
 ];
 
 /// The step of plan `announcer-revamp` since which the game says a
 /// built situation's lines: the comeback's (round S3a) and the
 /// retort's (round S3b) since step 3, the evaluation's remarks (round
 /// S4b) since step 4, song select's comments from the player model
-/// (round S5b) since step 5, the rest since step 2.
+/// (round S5b) since step 5, the trouble spots' (round S6b) since step
+/// 6, the rest since step 2.
 pub fn since(s: &Situation) -> u8 {
     match s.id {
         _ if !built(s) => 0,
         "comeback" | "retort" => 3,
         "remark_rough" | "remark_even" | "remark_strong" | "remark_on_fire" => 4,
+        "spot_clean" | "spot_clean_first" | "spot_ahead" => 6,
         id if PROPOSED_BUILT.contains(&id) => 5,
         _ => 2,
     }

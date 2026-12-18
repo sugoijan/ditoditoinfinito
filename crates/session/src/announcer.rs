@@ -35,6 +35,7 @@ pub mod kept;
 pub mod log;
 pub mod moments;
 pub mod scene;
+pub mod spots;
 pub mod trace;
 
 pub use log::{AnnouncerLog, TakeId};
@@ -68,10 +69,13 @@ pub fn variants(line: Line) -> usize {
         | Line::ComboOverflow
         | Line::Battle(Battle::AttackIncoming | Battle::AttackLaunched) => 4,
         // The comeback (O12) and the retort (C6) at most twice a play: a
-        // take for each.
+        // take for each; a chart's trouble spots (C3, at most three) two.
         Line::ComboStopped
         | Line::Comeback
         | Line::Retort
+        | Line::SpotClean
+        | Line::SpotCleanFirst
+        | Line::SpotAhead
         | Line::Battle(Battle::StepUp | Battle::StepDown) => 2,
         _ => 1,
     }
@@ -1070,9 +1074,10 @@ const MENU_TRACE: usize = 16;
 /// play and the studio's scenes have none. What is not known is none:
 /// the history not loaded yet leaves the model's part out.
 ///
-/// Not yet (step 6, plan section 2.16): the chart's trouble spots and the
-/// best's pace, which need the best play's record judged again off the
-/// frame.
+/// Since round S6b, the chart's trouble spots where they were made before
+/// the play (when the song was shown on song select, off the frame). Not
+/// yet: the best's pace (plan section 2.16, step 6; waiting with round
+/// S5c's part 2).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Outlook {
     /// What the history says of the chart, as before round S5c (the
@@ -1090,6 +1095,11 @@ pub struct Outlook {
     pub stretch: ddi_ui::state::history::model::Stretch,
     /// The song is one of the player's favorites.
     pub favorite: bool,
+    /// The chart's trouble spots for plays of this kind, by the chart's
+    /// ticks (the session puts them on the play's own clock, its song
+    /// offset in it: [`spots::Watching`]), and the player's floor on it;
+    /// none where they were not made before the play or it has none.
+    pub spots: Option<ddi_ui::state::history::spots::Trouble>,
 }
 
 impl From<Prior> for Outlook {
@@ -1107,7 +1117,9 @@ impl Outlook {
     /// where it is `loaded`, what the player model says of the chart
     /// ([`ddi_ui::state::history::model::PlayerModel::before`], the levels
     /// of song select's model where it made one); `favorite`: the song is
-    /// a favorite.
+    /// a favorite. The chart's trouble spots where they were made for
+    /// its plays now (`ddi_ui::state::history::spots::kept`): looked up,
+    /// never made here.
     pub fn before(
         history: &ddi_ui::state::history::History,
         loaded: bool,
@@ -1116,11 +1128,12 @@ impl Outlook {
         settings: &ddi_ui::state::settings::Settings,
         favorite: bool,
     ) -> Outlook {
-        use ddi_ui::state::history::{History, model};
+        use ddi_ui::state::history::{History, model, spots};
         let prior = Prior::before(history, song, chart, settings);
-        let before = History::key_of_play(song, chart, settings)
-            .filter(|_| loaded)
-            .map(|key| model::PlayerModel::before(history, &key, model::kept().as_deref()))
+        let key = History::key_of_play(song, chart, settings).filter(|_| loaded);
+        let before = key
+            .as_ref()
+            .map(|key| model::PlayerModel::before(history, key, model::kept().as_deref()))
             .unwrap_or_default();
         Outlook {
             prior,
@@ -1128,6 +1141,9 @@ impl Outlook {
             expected: before.expected.map(|p| p / 100.0),
             stretch: before.stretch,
             favorite,
+            spots: key
+                .and_then(|key| spots::kept(history, &key))
+                .and_then(|s| s.trouble()),
         }
     }
 }
@@ -1529,6 +1545,10 @@ pub struct Announcer<B> {
     /// that can have one (not a stage, nor calibration), fed the life
     /// each frame ([`Announcer::with_comeback`]).
     comeback: Option<ddi_voice_director::Watch>,
+    /// The chart's trouble spots as the play goes (round S6b, C3): a play
+    /// of one's own handed them by its outlook, or a studio's scene
+    /// ([`Announcer::with_spots`]), fed each frame's judgments.
+    spots: Option<spots::Watching>,
     /// The play's mistakes so far, each one's number its moments' subject
     /// (round S3b: one mistake, one line).
     mistakes: u32,
@@ -1631,6 +1651,7 @@ impl<B> Announcer<B> {
             marked: false,
             expected: None,
             comeback: None,
+            spots: None,
             mistakes: 0,
             unsaid: None,
             stage: None,
@@ -1664,8 +1685,26 @@ impl<B> Announcer<B> {
         self
     }
 
+    /// The chart's trouble spots `trouble` (round S6b, C3), on
+    /// `player`'s clock: each one's clean line raised at its end where no
+    /// error fell inside it, and spot ahead before it where the voice has
+    /// that line.
+    pub fn with_spots(
+        mut self,
+        trouble: &ddi_ui::state::history::spots::Trouble,
+        player: &ddi_engine::player::Player,
+    ) -> Announcer<B> {
+        self.spots = Some(spots::Watching::new(trouble, player));
+        self
+    }
+
+    /// The trouble spots as watched, for a test's look.
+    pub fn spots(&self) -> Option<&spots::Watching> {
+        self.spots.as_ref()
+    }
+
     /// This frame's judgments (`player`'s, `events`, judged to song second
-    /// `t`), for the evaluation where there is one.
+    /// `t`), for the evaluation and the trouble spots where there are.
     pub fn judged(
         &mut self,
         player: &ddi_engine::player::Player,
@@ -1674,6 +1713,9 @@ impl<B> Announcer<B> {
     ) {
         if let Some(e) = self.evaluation.as_mut() {
             e.judged(player, events, t);
+        }
+        if let Some(s) = self.spots.as_mut() {
+            s.judged(events);
         }
         #[cfg(test)]
         if let Some(observe) = self.observe.as_mut() {
@@ -2457,6 +2499,11 @@ impl<B> Announcer<B> {
             .comeback
             .as_mut()
             .is_some_and(|w| !w.life(m.song_time, f64::from(m.life)).is_empty());
+        // The trouble spots (round S6b): one gone through clean, one ahead.
+        let spot = match self.spots.as_mut() {
+            Some(s) if dancing && !in_stage => s.due(m.song_time),
+            _ => spots::Due::default(),
+        };
         // A mistake judged by this frame (round S3b): numbered, the
         // subject of its moments (combo stopped, else its marker), so that
         // the director tells it once, by the retort where that is due.
@@ -2506,6 +2553,7 @@ impl<B> Announcer<B> {
             && f.combo.is_none()
             && f.ended.is_none()
             && !comeback
+            && !spot.any()
             && mistake.is_none()
             && !may_comment
             && !marks
@@ -2532,6 +2580,22 @@ impl<B> Announcer<B> {
         }
         if comeback {
             batch.push(moments::of(Line::Comeback, t));
+        }
+        if let Some(line) = spot.clean {
+            batch.push(moments::of(line, t));
+        }
+        // Spot ahead only where the voice has it (O7: no bundled announcer
+        // does): its voice to end before the spot's first note.
+        if let Some(first) = spot.ahead
+            && self
+                .voice
+                .as_ref()
+                .is_some_and(|v| v.borrow().find(Line::SpotAhead).is_some())
+        {
+            batch.push(Raised {
+                until: Some(self.timing.at(first)),
+                ..moments::of(Line::SpotAhead, t)
+            });
         }
         let comment = if may_comment {
             self.comment(audio, &mut batch, t, m)

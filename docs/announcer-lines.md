@@ -276,6 +276,9 @@ silence.
 | `gameplay last life` | One life left | nothing | ours |
 | `gameplay comeback` | Back from nearly failing (since 2026-12-16): the life was below the gauge's danger line for 4 s within 15 s, or fell below 10% at any point (since 2026-12-17), then climbed above half, however long that took, and stayed there for 8 s, counting only while notes are coming (a gap of more than 2 s between two notes stops the counts). At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle | nothing | ours |
 | `gameplay retort` | A mistake while praise (a combo count, `comment hot`, `comeback`) is being said, or within 0.4 s after its voice ends (since 2026-12-17): a step missed or anything else that breaks the combo, and under DDI also a life lost of 10 or more. It cuts the praise and is said in place of `combo stopped` (one mistake, one line), never before half the praise's voice has been heard (since 2026-12-18): a mistake earlier waits till then, and an urgent line or the play's end coming meanwhile takes the praise, the retort left unsaid. At most twice a play, 60 s apart, never in a play's first 10 s; in a battle only against your own combo lines | nothing (`combo stopped` where it is due) | ours |
+| `gameplay spot clean` | A trouble spot of the chart gone through with no mistake (since 2026-12-18): a passage where your recent plays of this chart keep going wrong, said at its end. The game works the spots out from your last 20 kept plays of the chart under the same rules (as song select shows the song), each counted up to where it ended: a four-beat part is trouble where at least three plays reached it, two of the last three that did went wrong in it, and it goes wrong at least twice as often as the chart's parts do; a spot is two or more such parts in a row (one clean part between them allowed), 16 beats at most, three spots a chart at most. A mistake is a step judged worse than your usual worst on the chart (the worst judgment still within 90% of the steps of your last five plays of it), a miss, a hold let go or a mine stepped on. Only in a play of your own (not autoplay or a battle); a spot gone wrong says nothing | nothing | ours |
+| `gameplay spot clean first` | The same, where none of those plays went through it with no mistake | `gameplay spot clean` | ours |
+| `gameplay spot ahead` | About 4 s before a trouble spot's first step, only where its voice ends before that step (else it is not said). Our own announcers have none: they say nothing then | nothing | ours |
 | `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on); under rules other than DDI | `gameplay full combo` | ours |
 | `gameplay full combo` | As the last note is judged, a full combo kept; under rules other than DDI | nothing | ours |
 | `gameplay lamp break flag` | Under DDI, as the play ends: one break from a full combo | `gameplay cleared` | ours |
@@ -342,7 +345,7 @@ One line speaks at a time. Each moment has a class:
   `failed`), the results' lines, a battle's stage and match outcomes,
   `last one standing`, a stage's places and standings, and `song
   finished`.
-- **Event**: `life lost`, `comeback`, `retort`; in a battle the steps, `survivors`, `attack
+- **Event**: `life lost`, `comeback`, `retort`, the trouble spots' lines; in a battle the steps, `survivors`, `attack
   launched` and the openings of a match or a stage; song select's
   comments.
 - **Remark**: the combo counts, the comments and the remarks; song
@@ -361,7 +364,9 @@ A moment that comes while another line is being said:
 A line that waits is said as the other's voice ends, if that is soon
 enough: a combo count, `life lost`, `last life` and a battle's urgent
 lines and events within 1 s of their moment, `combo stopped` within
-0.6 s, a comment and `comeback` within 2 s, song select's lines within 1.5 s; the
+0.6 s, a comment and `comeback` within 2 s, song select's lines and
+`spot clean` within 1.5 s, `spot ahead` only where it still ends before
+the spot's first step; the
 outcomes wait as long as it takes. Otherwise it is not said. An attack
 against you is said before its first shock comes into view or not at
 all. A line that is cut fades out over 60 ms, the new line starting as the

@@ -3277,6 +3277,22 @@ fn announcer_for<B>(
         Some(a) => announcer.with_ahead(a),
         None => announcer,
     };
+    // The chart's trouble spots (round S6b, C3): a play of one's own its
+    // outlook hands them (never autoplay or a replay, which have none of
+    // the player's), or a studio's scene staged with some; never a stage
+    // or calibration.
+    let spots = match staging {
+        Some(s) => s.spots,
+        None => config
+            .outlook
+            .filter(|_| config.replay.is_none() && !auto_play)
+            .and_then(|o| o.spots),
+    }
+    .filter(|_| battle.is_none() && config.opponents.is_none() && config.calibration.is_none());
+    let announcer = match spots {
+        Some(t) => announcer.with_spots(&t, player),
+        None => announcer,
+    };
     // A play that may be kept (`Purpose::keeps`, and autoplayed ones,
     // kept as such), or a kept play's replay.
     let announcer = match told {

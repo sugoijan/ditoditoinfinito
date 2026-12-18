@@ -516,6 +516,16 @@ pub enum Line {
     /// `gameplay retort` (ours): a mistake as praise is said, which it
     /// cuts (plan `announcer-revamp`, section 2.9, C6).
     Retort,
+    /// `gameplay spot clean` (ours): a passage the player's kept plays of
+    /// the chart keep going wrong in, gone through with no error (plan
+    /// `announcer-revamp`, section 2.5, C3; step 6).
+    SpotClean,
+    /// `gameplay spot clean first` (ours): the same, where no kept play
+    /// went through it clean before.
+    SpotCleanFirst,
+    /// `gameplay spot ahead` (ours): such a passage is coming (O7:
+    /// supported, silent: no bundled announcer has it).
+    SpotAhead,
     /// `gameplay cleared`: the last note judged.
     Cleared,
     /// `gameplay failed`.
@@ -605,6 +615,9 @@ impl Line {
             Line::LifeLost,
             Line::Comeback,
             Line::Retort,
+            Line::SpotClean,
+            Line::SpotCleanFirst,
+            Line::SpotAhead,
             Line::Cleared,
             Line::Failed,
             Line::Quit,
@@ -641,6 +654,9 @@ impl Line {
             Line::LastLife => "gameplay last life",
             Line::LifeLost => "gameplay life lost",
             Line::Comeback => "gameplay comeback",
+            Line::SpotClean => "gameplay spot clean",
+            Line::SpotCleanFirst => "gameplay spot clean first",
+            Line::SpotAhead => "gameplay spot ahead",
             Line::Retort => "gameplay retort",
             Line::Cleared => "gameplay cleared",
             Line::Failed => "gameplay failed",
@@ -703,6 +719,9 @@ impl Line {
             | Line::LifeLost
             | Line::Comeback
             | Line::Retort
+            | Line::SpotClean
+            | Line::SpotCleanFirst
+            | Line::SpotAhead
             | Line::Remark(_)
             | Line::Quit
             | Line::FirstClear
@@ -737,7 +756,9 @@ impl Line {
     /// `comment good`, Strong and On fire on `comment hot`, Rough on
     /// nothing. Song select's comments of ours (step 5) on nothing here:
     /// each is asked with StepMania's comment for its chart after it
-    /// ([`Asked`]).
+    /// ([`Asked`]). The trouble spots' (step 6, proposed in round S6b):
+    /// spot clean first on spot clean, spot clean and spot ahead on
+    /// nothing.
     pub fn chain(self) -> Vec<Line> {
         let mut chain = vec![self];
         match self {
@@ -788,6 +809,7 @@ impl Line {
             }
             Line::Letter(l) => chain.push(Line::Grade(l.old())),
             Line::Combo(n) if past_1000(n) => chain.push(Line::ComboOverflow),
+            Line::SpotCleanFirst => chain.push(Line::SpotClean),
             Line::Remark(Remark::Even) => chain.push(Line::CommentGood),
             Line::Remark(Remark::Strong | Remark::OnFire) => chain.push(Line::CommentHot),
             Line::Restart => chain.push(Line::Ready),

@@ -4,7 +4,7 @@
 
 The sheets of the announcer revamp's new lines, with their texts from
 `tools/announcer-design/pack.toml`: first those the game says since
-steps 2 to 5 (the built-in announcer says them; texts to be rewritten), then
+steps 2 to 6 (the built-in announcer says them; texts to be rewritten), then
 the provisional ones, for moments the game does not raise yet
 (placeholders, to be rewritten, never bundled). The study's Lines tab
 shows every line's sheet.
@@ -2787,21 +2787,28 @@ silence.
 
 Line: `gameplay spot clean`.
 
-**Said when**: Proposed, not in the game yet: At the end of a trouble
-spot of this chart with no error inside it. An error is relative to the
-player (O9, decided 2026-12-15): any judgment worse than their usual
-floor on this chart (the worst judgment still within about 90% of its
-notes over recent comparable plays), and a hold let go or a mine stepped
-on always; clean is relative the same way. A four-beat part is a trouble
-part where at least three kept plays reached it, two of the last three
-that did had an error in it, and its error rate is at least twice the
-player's mean part rate on this chart. Every kept play counts up to
-where it ended, a clear, a fail or a quit, its last passage included; a
-play is left out only as a poor outlier (O8, decided). A spot is two or
-more trouble parts in a row (joined across one clean part), at most 16
-beats; at most three spots a chart. Before a spot, the warning (O7,
-decided: supported, silent where a pack has no line); for a spot failed,
-nothing. Every number here is open.
+**Said when**: Proposed, in the game since step 6: At the end of a
+trouble spot of this chart with no error inside it, once its last step
+can no longer be missed. An error is relative to the player (O9, decided
+2026-12-15): any judgment worse than their usual floor on this chart
+(the worst judgment still within 90% of its notes over their last five
+plays of it, never below the lowest hit: a miss is always an error), and
+a hold let go or a mine stepped on always; clean is relative the same
+way. A four-beat part is a trouble part where at least three kept plays
+reached it, two of the last three that did had an error in it, and its
+error rate is at least twice the player's mean part rate on this chart.
+The kept plays are the last 20 of this chart under the same rules,
+judged again from their inputs off the frame when song select shows the
+song, each counted up to where it ended, a clear, a fail or a quit, its
+last passage included; a play is left out only as an outlier (O8,
+decided): its timing shifted far from the others', its errors far above
+its own usual, or its score far below the player's skill where that is
+known. A spot is two or more trouble parts in a row (joined across one
+clean part), at most 16 beats; at most three spots a chart, the worst
+kept. In a play of one's own, not an autoplay, a replay's fresh telling,
+a battle or calibration. Before a spot, the warning (O7, decided:
+supported, silent where a pack has no line); for a spot failed, nothing.
+Every number here is proposed (round S6, `trouble-spots-v0`).
 
 **What the player just did or saw**: They have just played cleanly
 through a part of this chart where they usually make mistakes. The
@@ -2835,11 +2842,10 @@ sense cut short.
 **If a pack lacks it**: gameplay spot clean: nothing in its place;
 silence.
 
-**Provisional texts** (Mr. Clank, English, to be rewritten):
+**Texts** (Mr. Clank, English, in the game since step 6, to be rewritten):
 
-- "Through that tricky part, clean!"
-- "Smooth through the hard bit!"
-- "That part went right!"
+- "Clean through that tricky part!"
+- "That part went right this time!"
 
 **Show me**: the study's scenario `show-spots`.
 
@@ -2847,8 +2853,9 @@ silence.
 
 Line: `gameplay spot clean first`.
 
-**Said when**: Proposed, not in the game yet: As spot clean, when no
-kept play ever went through this spot clean. Open: as spot clean's.
+**Said when**: Proposed, in the game since step 6: As spot clean, when
+none of the plays read for it (the last 20 kept) went through this spot
+clean. Where a pack lacks it, spot clean. Proposed: as spot clean's.
 
 **What the player just did or saw**: For the first time in their kept
 plays, they got through a part of this chart that always tripped them.
@@ -2879,11 +2886,10 @@ sense cut short.
 **If a pack lacks it**: gameplay spot clean first: gameplay spot clean,
 then silence.
 
-**Provisional texts** (Mr. Clank, English, to be rewritten):
+**Texts** (Mr. Clank, English, in the game since step 6, to be rewritten):
 
 - "First time clean through there!"
 - "You finally got that part!"
-- "That part's never gone that well!"
 
 **Show me**: the study's scenario `show-spots`.
 
@@ -2891,15 +2897,17 @@ then silence.
 
 Line: `gameplay spot ahead`.
 
-**Said when**: Decided, not in the game yet: Before a trouble spot of
-this chart (as spot clean's sheet says how a spot is found), raised a
+**Said when**: Decided, in the game since step 6: Before a trouble spot
+of this chart (as spot clean's sheet says how a spot is found), raised a
 little ahead of it, and said only where its voice ends before the spot's
 first note: it waits behind another line no later than the spot less its
 own voice, else it is not said. Its own line, no fallback: silent where
-a pack has none, and none of the bundled packs has one. Built with or
-after the trouble spots; never raised where a play has none (a battle
-stage, a playtest). How far ahead it is raised, and its class (event)
-and sense (neutral), are the draft's proposal (plan section 2.14).
+a pack has none, and none of the bundled packs has one. In the game
+since step 6 (round S6b): raised 4 s before the spot's first note, and
+only where the voice has the line (no moment otherwise); never where a
+play has no spots (a battle stage, a playtest). How far ahead it is
+raised, and its class (event) and sense (neutral), are the draft's
+proposal (plan section 2.14).
 
 **What the player just did or saw**: Nothing yet: they are a few seconds
 from a part of this chart where they usually make mistakes. The screen
@@ -2934,7 +2942,7 @@ text should make sense cut short.
 **If a pack lacks it**: gameplay spot ahead: nothing in its place;
 silence.
 
-**Provisional texts** (Mr. Clank, English, to be rewritten):
+**Texts** (Mr. Clank, English, in the game since step 6, to be rewritten):
 
 - "Tricky part coming up!"
 

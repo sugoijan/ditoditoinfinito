@@ -1,0 +1,366 @@
+//! The trouble spots in play (plan `announcer-revamp`, section 2.5, C3;
+//! step 6, round S6b): a spot played through clean says its line at its
+//! end (the first time's where no kept play went through it clean, else
+//! spot clean); one gone wrong says nothing; spot ahead only where the
+//! voice has it and its take ends before the spot's first note; the play's
+//! log keeps their moments in its form of before, and a replay, with no
+//! outlook, says them again from it.
+
+use super::*;
+use ddi_chart::Tick;
+use ddi_ui::state::history::spots::{Span, Trouble};
+
+/// Beatucada's chart the plays here are of (its Hard).
+const CHART: usize = 3;
+
+/// A spot of two four-beat parts from the step halfway through the
+/// chart (`first`: never gone through clean before), and that chart's
+/// tap-like steps' song seconds in it.
+fn spot(first: bool, beats: i64) -> (Trouble, Vec<f64>) {
+    let song = bundled("beatucada");
+    let settings = voiced();
+    let config = SessionConfig::from_settings(&settings, false, None);
+    let (rules, options) = config.player_spec(&song, CHART, &settings).unwrap();
+    let p = ddi_engine::player::Player::new(&song, CHART, rules.fresh(), options);
+    let mut steps: Vec<(Tick, f64)> = p
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable && n.note.kind.is_tap_like())
+        .map(|n| (n.note.tick, n.seconds))
+        .collect();
+    steps.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let from = steps[steps.len() / 2].0;
+    let to = Tick(from.0 + beats * 48);
+    let inside = steps
+        .iter()
+        .filter(|s| s.0 >= from && s.0 < to)
+        .map(|s| s.1)
+        .collect();
+    let trouble = Trouble {
+        floor: ddi_engine::rules::Judgement::W5,
+        spans: [
+            Some(Span {
+                from,
+                first_note: from,
+                to,
+                first_time: first,
+            }),
+            None,
+            None,
+        ],
+    };
+    (trouble, inside)
+}
+
+/// A play of [`CHART`], every step pressed but `missed`, with `trouble`
+/// staged as its outlook would hand it.
+fn played(trouble: Trouble, missed: &[f64]) -> Played {
+    play(CHART, &voiced(), true, &[], |c| {
+        c.staging = Some(Staging {
+            touches: missed
+                .iter()
+                .map(|&m| Touch::miss(m - 0.01, m + 0.01))
+                .collect(),
+            spots: Some(trouble),
+            ..Staging::default()
+        })
+    })
+}
+
+fn count(said: &[String], folder: &str) -> usize {
+    said.iter().filter(|f| *f == folder).count()
+}
+
+/// Clean, a spot says spot clean once at its end; never gone through
+/// clean before, spot clean first; a step missed inside it, nothing (and
+/// a miss elsewhere does not take it away).
+#[test]
+fn a_spot_played_clean_says_so_and_one_gone_wrong_says_nothing() {
+    let (trouble, inside) = spot(false, 8);
+    assert!(inside.len() >= 4, "{inside:?}");
+    let clean = played(trouble, &[]);
+    assert_eq!(
+        count(&clean.said, "gameplay spot clean"),
+        1,
+        "{:?}",
+        clean.said
+    );
+    assert_eq!(count(&clean.said, "gameplay spot clean first"), 0);
+    let log = log_of(&clean);
+    let moment = log
+        .moments
+        .iter()
+        .find(|m| m.kind == "spot_clean")
+        .expect("its moment");
+    // Said at the spot's end, once its last step could be missed no more.
+    let last = *inside.last().unwrap();
+    let at = clean.heard[log
+        .lines
+        .iter()
+        .position(|l| log.moments[l.moment as usize].kind == "spot_clean")
+        .unwrap()]
+    .1;
+    assert!(at > last && at < last + 2.0, "{at} {last} {moment:?}");
+    let first = played(spot(true, 8).0, &[]);
+    assert_eq!(
+        count(&first.said, "gameplay spot clean first"),
+        1,
+        "{:?}",
+        first.said
+    );
+    assert_eq!(count(&first.said, "gameplay spot clean"), 0);
+    let wrong = played(trouble, &[inside[2]]);
+    assert!(
+        !wrong
+            .said
+            .iter()
+            .any(|f| f.starts_with("gameplay spot clean")),
+        "{:?}",
+        wrong.said
+    );
+    assert!(
+        !log_of(&wrong)
+            .moments
+            .iter()
+            .any(|m| m.kind.starts_with("spot_clean"))
+    );
+    // A step missed before the spot leaves it clean.
+    let (_, before) = spot(false, 8);
+    let early = before[0] - 4.0;
+    let elsewhere = played(trouble, &[early]);
+    assert_eq!(
+        count(&elsewhere.said, "gameplay spot clean"),
+        1,
+        "{:?}",
+        elsewhere.said
+    );
+}
+
+/// Spot ahead (O7: supported, silent): no moment where the voice lacks
+/// the line (every bundled announcer: their plays' logs stay as they
+/// were); with it, said before the spot's first step, its voice ending
+/// before it; a take too long to end before it is dropped for want of
+/// time.
+#[test]
+fn spot_ahead_is_said_only_where_the_voice_has_it_and_it_ends_in_time() {
+    let (trouble, inside) = spot(false, 8);
+    let first_step = inside[0];
+    // Without the line: no moment at all.
+    let without = || {
+        let mut lacking = crate::announcer::Voice::default();
+        for line in Line::all()
+            .into_iter()
+            .filter(|l| crate::announcer::speaks(*l) && *l != Line::SpotAhead)
+        {
+            lacking.expect([line]);
+            lacking.add(line, 0.8);
+        }
+        Rc::new(RefCell::new(lacking))
+    };
+    let song = bundled("beatucada");
+    let run_with = |voice: SharedVoice<f64>| {
+        let clock: Clock = Rc::new(RefCell::new(100.0));
+        let mut config = SessionConfig::from_settings(&voiced(), true, None);
+        config.seed = 7;
+        config.staging = Some(Staging {
+            spots: Some(trouble),
+            ..Staging::default()
+        });
+        let mut s = PlaySession::start(
+            &song,
+            CHART,
+            &voiced(),
+            config,
+            FakeAudio::new(&clock, 0.0),
+            110.0,
+            FakeInputs::new(&clock),
+        )
+        .unwrap();
+        s.set_voice(voice);
+        s.announcer.keep_log();
+        run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+        s
+    };
+    let s = run_with(without());
+    assert!(
+        !s.announcer_trace()
+            .entries()
+            .any(|e| e.kind == "gameplay spot ahead"),
+    );
+    // With it: said, ending before the spot's first step.
+    let s = run_with(play_voice());
+    let ahead: Vec<_> = s
+        .announcer_trace()
+        .entries()
+        .filter(|e| e.kind == "gameplay spot ahead")
+        .collect();
+    assert_eq!(ahead.len(), 1);
+    assert!(ahead[0].dropped().is_none(), "{:?}", ahead[0].steps);
+    let said: Vec<(String, f64)> = s.announcer_trace().spoken();
+    let (_, at) = said
+        .iter()
+        .find(|(f, _)| f == "gameplay spot ahead")
+        .expect("said");
+    let at = s.timing.song_at(*at);
+    assert!(
+        at < first_step && at > first_step - crate::announcer::spots::AHEAD - 0.5,
+        "{at} {first_step}"
+    );
+    // A take of six seconds cannot end before it: dropped.
+    let long = voice(
+        Made::Play {
+            id: KEY.into(),
+            choice: "en".into(),
+            seed: 7,
+        },
+        Some(Line::SpotAhead),
+        6.0,
+    );
+    let s = run_with(long);
+    let ahead: Vec<_> = s
+        .announcer_trace()
+        .entries()
+        .filter(|e| e.kind == "gameplay spot ahead")
+        .collect();
+    assert_eq!(ahead.len(), 1);
+    assert!(
+        matches!(
+            ahead[0].dropped(),
+            Some(ddi_voice_director::Reason::NoTime { .. })
+        ),
+        "{:?}",
+        ahead[0].steps
+    );
+}
+
+/// A play's spots' lines are kept in its log in the form of before (a
+/// moment of a kind, its line), and its replay, which has no outlook (no
+/// spots of its own), says them again: as stored, and told again by the
+/// director of the day.
+#[test]
+fn a_play_s_spot_lines_replay_from_its_log_with_no_outlook() {
+    let p = played(spot(true, 8).0, &[]);
+    assert_eq!(
+        count(&p.said, "gameplay spot clean first"),
+        1,
+        "{:?}",
+        p.said
+    );
+    let log = log_of(&p);
+    assert_eq!(AnnouncerLog::unpack(&log.pack()).as_ref(), Some(&log));
+    for made in [Made::Stored, Made::Seeded] {
+        let name = format!("{made:?}");
+        let (_, said, s) = replay(&p, |_| {}, Some(voice(made, None, 0.0)), &voiced(), 0.0);
+        assert_eq!(said, p.said, "{name}");
+        assert!(s.announcer.spots().is_none());
+    }
+}
+
+/// The spots reach a play of one's own from its outlook (never from an
+/// autoplay's, which has none of the player's), placed on the play's own
+/// clock under a song offset: the steps pressed as the chart has them
+/// make it clean.
+#[test]
+fn a_play_of_one_s_own_takes_its_spots_from_the_outlook() {
+    let (trouble, inside) = spot(false, 8);
+    let song = bundled("beatucada");
+    let settings = voiced();
+    let config = SessionConfig::from_settings(&settings, false, None);
+    let (rules, options) = config.player_spec(&song, CHART, &settings).unwrap();
+    let p = ddi_engine::player::Player::new(&song, CHART, rules.fresh(), options);
+    let script = ddi_engine::autoplay::script(p.judge().notes(), 0.0);
+    let layout = song.layout_of(&song.charts[CHART]).unwrap();
+    let host_of = |t: f64| 100.0 + START_LOOKAHEAD + t;
+    let mut keys: Vec<(f64, String, bool)> = Vec::new();
+    for press in &script {
+        let key = layout.lanes[press.lane as usize].default_keys[0].clone();
+        keys.push((host_of(press.press), key.clone(), true));
+        keys.push((host_of(press.release.max(press.press + 0.03)), key, false));
+    }
+    keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let keys: Vec<(f64, &str, bool)> = keys.iter().map(|(t, k, p)| (*t, k.as_str(), *p)).collect();
+    let outlook = crate::announcer::Outlook {
+        spots: Some(trouble),
+        ..crate::announcer::Outlook::default()
+    };
+    let own = play(CHART, &settings, false, &keys, |c| {
+        c.outlook = Some(outlook)
+    });
+    assert_eq!(count(&own.said, "gameplay spot clean"), 1, "{:?}", own.said);
+    let auto = play(CHART, &settings, true, &[], |c| c.outlook = Some(outlook));
+    assert_eq!(
+        count(&auto.said, "gameplay spot clean"),
+        0,
+        "{:?}",
+        auto.said
+    );
+    // On the play's own clock: the span holds the steps it was made of.
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut config = SessionConfig::from_settings(&settings, false, None);
+    config.outlook = Some(outlook);
+    let mut inputs = FakeInputs::new(&clock);
+    for &(at, code, pressed) in &keys {
+        inputs.key(at, code, pressed);
+    }
+    let s = PlaySession::start(
+        &song,
+        CHART,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        110.0,
+        inputs,
+    )
+    .unwrap();
+    let spans = s.announcer.spots().expect("its spots").spans();
+    let (from, to, first, erred) = spans[0];
+    assert!(!erred);
+    assert!((first - inside[0]).abs() < 1e-9 && (from - inside[0]).abs() < 1e-9);
+    assert!(inside.iter().all(|&t| t >= from && t < to));
+}
+
+/// A spot's clean line due as the combo reaches 100: the director's
+/// classes and spacing decide between them (nothing added for the spots):
+/// both are said, the milestone first.
+#[test]
+fn a_spot_clean_due_with_a_milestone_is_decided_by_the_core_rules() {
+    let (hundred, _) = hundred_and_next(CHART, &voiced());
+    // A spot of one part whose last step is the hundredth.
+    let (base, _) = spot(false, 4);
+    let song = bundled("beatucada");
+    let settings = voiced();
+    let config = SessionConfig::from_settings(&settings, false, None);
+    let (rules, options) = config.player_spec(&song, CHART, &settings).unwrap();
+    let p = ddi_engine::player::Player::new(&song, CHART, rules.fresh(), options);
+    let note = p
+        .judge()
+        .notes()
+        .iter()
+        .find(|n| n.judgeable && (n.seconds - hundred).abs() < 1e-6)
+        .expect("the hundredth step");
+    let to = Tick(note.note.tick.0 + 1);
+    let from = Tick((to.0 - 4 * 48).max(0));
+    let mut trouble = base;
+    trouble.spans[0] = Some(Span {
+        from,
+        first_note: from,
+        to,
+        first_time: false,
+    });
+    let p = played(trouble, &[]);
+    let log = log_of(&p);
+    let kinds: Vec<&str> = log
+        .moments
+        .iter()
+        .filter(|m| m.kind == "spot_clean" || m.kind == "milestone")
+        .map(|m| m.kind.as_str())
+        .collect();
+    assert!(kinds.contains(&"spot_clean"), "{kinds:?}");
+    // Today's rules: the milestone first, the spot's praise waiting
+    // behind it inside its window (an Event's 1.5 s), one after the other.
+    let at = |f: &str| p.said.iter().position(|s| s == f);
+    let (combo, clean) = (at("gameplay 100 combo"), at("gameplay spot clean"));
+    assert!(combo.is_some() && clean.is_some(), "{:?}", p.said);
+    assert!(combo < clean, "{:?}", p.said);
+}

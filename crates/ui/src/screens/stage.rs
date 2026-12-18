@@ -102,6 +102,9 @@ pub enum Caption {
     /// The combo reaches a count, and a step is missed while it is said
     /// (the retort, C6).
     Retort,
+    /// A trouble spot staged is played through clean (`first`: where no
+    /// play went through it clean before), or is coming (`ahead`).
+    Spot { first: bool, ahead: bool },
     /// The song ends on a full combo, every note at `judgment` (`best`:
     /// the best one; else that one or better).
     EndsFullCombo { judgment: String, best: bool },
@@ -171,6 +174,9 @@ impl Caption {
             Caption::LastLife => m::caption_last_life(),
             Caption::Comeback => m::caption_comeback(),
             Caption::Retort => m::caption_retort(),
+            Caption::Spot { ahead: true, .. } => m::caption_spot_ahead(),
+            Caption::Spot { first: true, .. } => m::caption_spot_clean_first(),
+            Caption::Spot { first: false, .. } => m::caption_spot_clean(),
             Caption::EndsFullCombo {
                 judgment,
                 best: true,

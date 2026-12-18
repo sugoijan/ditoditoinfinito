@@ -416,7 +416,8 @@ fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
 /// The outlook (round S5c): its prior is [`crate::announcer::Prior::before`]'s,
 /// as before it; where the history is loaded, the player model's part
 /// (the chart's plays of the kind, the expected accuracy as a share of
-/// the most points, the stretch); the favorite as the shell says.
+/// the most points, the stretch); the favorite as the shell says; the
+/// chart's trouble spots where they were made (round S6b).
 #[test]
 fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     use crate::announcer::{Outlook, Prior};
@@ -459,6 +460,55 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     // Another chart's plays say nothing of this one.
     let other = Outlook::before(&h, true, &p.song, 1, &settings, false);
     assert_eq!((other.plays, other.expected), (0, None));
+    // The chart's trouble spots (round S6b), where they were made for its
+    // plays as they are now; none once a play has been kept since.
+    use ddi_ui::state::history::spots;
+    assert_eq!(o.spots, None);
+    let key = History::key_of_play(&p.song, 3, &settings).unwrap();
+    let spot = spots::Spot {
+        first_part: 4,
+        last_part: 5,
+        from: ddi_chart::Tick(16 * 48),
+        to: ddi_chart::Tick(24 * 48),
+        first_note: ddi_chart::Tick(16 * 48 + 12),
+        rates: vec![0.2, 0.3],
+        rate: 0.25,
+        clean_before: false,
+    };
+    spots::keep(spots::Made {
+        key: key.clone(),
+        ids: spots::plays_of(&h, &key)
+            .into_iter()
+            .map(|r| r.id)
+            .collect(),
+        spots: spots::Spots {
+            spots: vec![spot],
+            ..spots::Spots::default()
+        },
+    });
+    let with = Outlook::before(&h, true, &p.song, 3, &settings, false);
+    let trouble = with.spots.expect("the spots kept");
+    assert_eq!(
+        trouble.spans[0],
+        Some(spots::Span {
+            from: ddi_chart::Tick(16 * 48),
+            first_note: ddi_chart::Tick(16 * 48 + 12),
+            to: ddi_chart::Tick(24 * 48),
+            first_time: true,
+        })
+    );
+    assert_eq!(
+        Outlook::before(&h, false, &p.song, 3, &settings, false).spots,
+        None
+    );
+    let mut s = base.clone();
+    s.time += 9000.0;
+    h.add("p9".into(), s);
+    assert_eq!(
+        Outlook::before(&h, true, &p.song, 3, &settings, false).spots,
+        None
+    );
+    spots::forget();
 }
 
 /// The song second the combo first reaches 100 in beatucada's chart
@@ -1035,3 +1085,5 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     let (_, _, seeded) = replay(&p, |_| {}, Some(stored_voice(wanted)), &voiced(), 0.04);
     assert_ne!(results_said(&seeded), in_play);
 }
+
+mod spots;

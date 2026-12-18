@@ -740,6 +740,18 @@ fn step_two_s_lines_fall_back_on_today_s() {
     // And the retort (round S3b, C6).
     assert_eq!(Line::Retort.chain(), [Line::Retort]);
     assert_eq!(Line::Retort.spoken(), Spoken::Play);
+    // Step 6's trouble spots (round S6b, proposed): spot clean first on
+    // spot clean, the others alone (spot ahead silent where a pack lacks
+    // it, O7).
+    assert_eq!(
+        Line::SpotCleanFirst.chain(),
+        [Line::SpotCleanFirst, Line::SpotClean]
+    );
+    assert_eq!(Line::SpotClean.chain(), [Line::SpotClean]);
+    assert_eq!(Line::SpotAhead.chain(), [Line::SpotAhead]);
+    for line in [Line::SpotClean, Line::SpotCleanFirst, Line::SpotAhead] {
+        assert_eq!(line.spoken(), Spoken::Play);
+    }
     // Step 4's remarks (round S4b, O2's chains): Even on good, Strong and
     // On fire on hot, Rough on nothing.
     assert_eq!(
@@ -762,7 +774,14 @@ fn step_two_s_lines_fall_back_on_today_s() {
         .into_iter()
         .chain(Letter::ALL.map(Line::Letter))
         .chain(Remark::ALL.map(Line::Remark))
-        .chain([Line::NearNext, Line::Comeback, Line::Retort])
+        .chain([
+            Line::NearNext,
+            Line::Comeback,
+            Line::Retort,
+            Line::SpotClean,
+            Line::SpotCleanFirst,
+            Line::SpotAhead,
+        ])
     {
         assert_eq!(Line::parse(&line.folder()), Some(line), "{line:?}");
         assert_eq!(line.origin(), Origin::Ours, "{line:?}");

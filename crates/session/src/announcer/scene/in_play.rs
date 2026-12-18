@@ -114,6 +114,9 @@ pub fn pick(line: Line) -> Option<Pick> {
         | Line::ComboOverflow
         | Line::ComboStopped
         | Line::Retort
+        | Line::SpotClean
+        | Line::SpotCleanFirst
+        | Line::SpotAhead
         | Line::FullComboW(_)
         | Line::Cleared => {}
         Line::CommentOni | Line::LifeLost | Line::LastLife => p.battery = Some(4),
@@ -282,7 +285,13 @@ pub fn opens_on_prompt(line: Line) -> bool {
 /// the steps are hit there).
 pub fn mark(line: Line) -> Option<Mark> {
     Some(match line {
-        Line::Ready | Line::HereWeGo | Line::Restart | Line::Remark(_) => Mark::Receptors,
+        Line::Ready
+        | Line::HereWeGo
+        | Line::Restart
+        | Line::Remark(_)
+        | Line::SpotClean
+        | Line::SpotCleanFirst
+        | Line::SpotAhead => Mark::Receptors,
         Line::CommentHot
         | Line::CommentGood
         | Line::CommentDanger
@@ -606,6 +615,62 @@ pub fn stage(
                         ..Staging::default()
                     },
                     Caption::Retort,
+                )
+            }
+            // A trouble spot (round S6b, C3), staged as the outlook hands
+            // one: two four-beat parts from a step a while after the
+            // start, played through clean (its line due as its last step
+            // can no longer be missed); spot ahead's, from a moment before
+            // it is raised to the spot's first step.
+            Line::SpotClean | Line::SpotCleanFirst | Line::SpotAhead => {
+                use ddi_ui::state::history::spots::{Span, Trouble};
+                let from = before(mid, 0.4);
+                let first_step = steps.after(from + LEAD + crate::announcer::spots::AHEAD)?;
+                let note = probe
+                    .judge()
+                    .notes()
+                    .iter()
+                    .find(|n| n.judgeable && (n.seconds - first_step).abs() < 1e-6)?;
+                let tick = note.note.tick;
+                let to = ddi_chart::Tick(tick.0 + 8 * 48);
+                let spot = Trouble {
+                    floor: Judgement::W5,
+                    spans: [
+                        Some(Span {
+                            from: tick,
+                            first_note: tick,
+                            to,
+                            first_time: line == Line::SpotCleanFirst,
+                        }),
+                        None,
+                        None,
+                    ],
+                };
+                let ahead = line == Line::SpotAhead;
+                let staging = if ahead {
+                    Staging {
+                        from: before(first_step, crate::announcer::spots::AHEAD + 1.0),
+                        until: Some(first_step + TAIL),
+                        spots: Some(spot),
+                        ..Staging::default()
+                    }
+                } else {
+                    let end = probe.timing().seconds_at(to) + probe.ruleset().judge.miss_after();
+                    // From a moment before the spot: the scene is its
+                    // eight beats long already.
+                    Staging {
+                        from: before(first_step, 2.0),
+                        until: Some(end + len(line) + TAIL),
+                        spots: Some(spot),
+                        ..Staging::default()
+                    }
+                };
+                scene(
+                    staging,
+                    Caption::Spot {
+                        first: line == Line::SpotCleanFirst,
+                        ahead,
+                    },
                 )
             }
             // A battery's life lost by a step missed a while after the

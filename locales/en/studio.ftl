@@ -405,6 +405,18 @@ studio-line-comeback = Comeback
 # A mistake made just as the announcer praises the player: the announcer
 # cuts its praise short and answers the mistake.
 studio-line-retort = Retort
+
+# A trouble spot: a passage of a chart where the player's recent plays of
+# it keep going wrong (worked out from those plays). Cleared: played
+# through with no mistake this time.
+studio-line-spot-clean = Trouble spot cleared
+
+# The same, where none of the player's plays got through it with no
+# mistake before.
+studio-line-spot-clean-first = Trouble spot cleared, first time
+
+# Said a few seconds before a trouble spot begins.
+studio-line-spot-ahead = Trouble spot ahead
 studio-line-cleared = Cleared
 studio-line-failed = Failed
 studio-line-quit = Quit
@@ -550,6 +562,12 @@ studio-when-life-lost = When a life is lost on a gauge of lives.
 studio-when-comeback = When the life, after nearly running out, has climbed back above half and stayed there for a while, with notes coming. At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle.
 studio-when-retort = When a mistake, such as a missed step, comes while a line of praise is being said or just after it: the praise is cut short, and this is said in place of the broken combo's line. At most twice a play, a while apart, never just as a play begins.
 studio-when-cleared = As the last note is judged.
+
+# The trouble spots (studio-line-spot-*): worked out from the player's
+# own recent plays of the chart, before the play.
+studio-when-spot-clean = At the end of a passage where the player's recent plays of this chart keep going wrong, when it is played through with no mistake. At most three passages a chart, in a play of one's own of a chart played a few times before.
+studio-when-spot-clean-first = The same, where none of the player's plays of the chart got through that passage with no mistake before. Where the announcer lacks it, Trouble spot cleared is said.
+studio-when-spot-ahead = A few seconds before such a passage begins, only where the line ends before its first step. The game's own announcers have no line for it and say nothing then.
 
 # The play's end under DDI's rules, by the words the results show beside
 # the grade (in capitals, never translated). A slip: a Good or worse, a
@@ -1173,6 +1191,12 @@ studio-caption-comeback = The life nearly runs out, then climbs back above half 
 # The retort's scene: the combo reaches a count, and a step is missed
 # while the announcer is saying it.
 studio-caption-retort = The combo reaches a count, and a step is missed while it is being said.
+
+# The trouble spots' scenes (studio-line-spot-*): a passage of the song is
+# staged as one where the player's plays keep going wrong.
+studio-caption-spot-clean = A passage the player's plays keep going wrong in is played through with no mistake.
+studio-caption-spot-clean-first = A passage no play got through with no mistake before is played through with no mistake.
+studio-caption-spot-ahead = A passage the player's plays keep going wrong in is coming.
 
 # The song's last note keeps a full combo with every note at the best judgment.
 # Variables:
