@@ -470,6 +470,25 @@ impl<'a> Director<'a> {
             .min(self.trace.len())
     }
 
+    /// The entries that may still change, each as [`Director::unsettled_from`]
+    /// counts them, and the retort waiting to cut in: every other entry
+    /// is as it will stay (a caller converting the trace converts these
+    /// again and the new ones alone; review 5, S1).
+    pub fn unsettled(&self) -> Vec<usize> {
+        let speaking = self.now.as_ref().filter(|n| !n.freed).map(|n| n.entry);
+        let mut ids: Vec<usize> = speaking
+            .into_iter()
+            .chain(self.before.iter().map(|n| n.entry))
+            .chain(self.waiting.iter().map(|w| w.entry))
+            .chain(self.skipped.map(|(id, _, _)| id))
+            .chain(self.held.as_ref().map(|h| h.entry))
+            .chain(self.retort_wait.map(|w| w.entry))
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
     /// Lets go of the oldest entries past the last `keep` that can no
     /// longer change.
     pub fn trim(&mut self, keep: usize) {

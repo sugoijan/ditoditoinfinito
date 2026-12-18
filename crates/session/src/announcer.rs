@@ -1717,8 +1717,14 @@ pub struct Announcer<B> {
     taken: Vec<(Line, usize)>,
     /// The director's sounds and the shell's, the last started.
     sounds: VecDeque<(usize, SoundId)>,
-    /// The first entry the director may still change.
+    /// The first entry of the director's not yet converted for the trace.
     synced: usize,
+    /// Those before it that may still change, as the last converted were
+    /// ([`Director::unsettled`]): converted again (review 5, S1).
+    unsettled: Vec<usize>,
+    /// Tests: the director's entries converted for the trace, of all.
+    #[cfg(test)]
+    converted: usize,
     /// A frame's moments, kept to be filled again.
     batch: Vec<Raised>,
     /// The press that skipped the results' reveal, its entry (a stage's
@@ -1812,6 +1818,9 @@ impl<B> Announcer<B> {
             sounds: VecDeque::with_capacity(SOUNDS),
             evaluation: None,
             synced: 0,
+            unsettled: Vec::new(),
+            #[cfg(test)]
+            converted: 0,
             batch: Vec::new(),
             skipped_by: None,
             recorder: None,
@@ -2286,7 +2295,12 @@ impl<B> Announcer<B> {
     /// `moments`.
     fn sync(&mut self, first: usize, moments: &[Raised]) {
         let mut kept = Vec::new();
-        for e in self.director.entries_from(self.synced) {
+        let again = std::mem::take(&mut self.unsettled);
+        let ids = again
+            .into_iter()
+            .filter(|&id| id < self.synced)
+            .chain(self.synced..self.director.next_id());
+        for e in ids.filter_map(|id| self.director.entry(id)) {
             // A moment the game dropped itself is not numbered: the one
             // moment given.
             let asked = (e.id >= first)
@@ -2310,10 +2324,15 @@ impl<B> Announcer<B> {
             };
             kept.push(self.entry(e, kind));
         }
+        #[cfg(test)]
+        {
+            self.converted += kept.len();
+        }
         for e in kept {
             self.trace.keep(e);
         }
-        self.synced = self.director.unsettled_from();
+        self.synced = self.director.next_id();
+        self.unsettled = self.director.unsettled();
     }
 }
 
