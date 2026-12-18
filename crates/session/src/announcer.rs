@@ -1251,9 +1251,10 @@ impl Prior {
         chart: usize,
         settings: &ddi_ui::state::settings::Settings,
     ) -> Prior {
+        let (best, cleared) = history.before_play(song, chart, settings);
         Prior {
-            cleared: history.cleared_for_play(song, chart, settings),
-            ..Prior::of(history.best_of_play(song, chart, settings).as_ref())
+            cleared,
+            ..Prior::of(best.as_ref())
         }
     }
 

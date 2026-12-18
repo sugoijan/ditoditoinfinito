@@ -2096,6 +2096,66 @@ fn a_first_clear_reads_assisted_clears_only_for_an_assisted_play() {
     assert!(!failed.cleared_for_play(&song, 0, &assisted));
 }
 
+thread_local! {
+    /// The passes over the history's bests (`History::bests_where`) on
+    /// this thread.
+    pub(super) static BESTS_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// A play's start reads its chart's best and its first clear from one
+/// pass over the chart's plays (cleanup 7, efficiency 4), as the best of
+/// the play and the two clears asked one by one say.
+#[test]
+fn a_plays_start_reads_its_best_and_first_clear_in_one_pass() {
+    use crate::state::settings::Settings;
+    use ddi_engine::transform::TimingCut;
+    let song = song();
+    let normal = Settings {
+        ruleset: "itg".into(),
+        ..Default::default()
+    };
+    let mut assisted = normal.clone();
+    assisted.transform.cut = TimingCut::Quarters;
+    let rules = normal.ruleset_for(&song.charts[0]).key();
+    let kept = |assist: bool, score: f64, lamp: Lamp| {
+        let mut s = summary(&rules, score, score, lamp);
+        s.worked.as_mut().unwrap().assist = assist;
+        s
+    };
+    let histories = [
+        vec![],
+        vec![kept(false, 0.5, Lamp::Clear)],
+        vec![kept(true, 0.6, Lamp::Clear)],
+        vec![kept(false, 0.4, Lamp::Failed)],
+        vec![
+            kept(true, 0.9, Lamp::Clear),
+            kept(false, 0.3, Lamp::Failed),
+            kept(false, 0.7, Lamp::Clear),
+            kept(true, 0.2, Lamp::Failed),
+        ],
+    ];
+    let passes = || BESTS_PASSES.with(std::cell::Cell::get);
+    for (n, plays) in histories.into_iter().enumerate() {
+        let mut h = History::default();
+        for (i, s) in plays.into_iter().enumerate() {
+            h.add(format!("p{i}"), s);
+        }
+        for settings in [&normal, &assisted] {
+            let before = passes();
+            let (best, cleared) = h.before_play(&song, 0, settings);
+            assert_eq!(passes() - before, 1, "one pass");
+            assert_eq!(best, h.best_of_play(&song, 0, settings), "history {n}");
+            let assist = settings.transform.is_assist();
+            let digest = song.chart_digest(0);
+            let one = |a: bool| {
+                h.best(digest, &rules, a)
+                    .is_some_and(|b| b.lamp >= Lamp::Clear)
+            };
+            assert_eq!(cleared, one(false) || (assist && one(true)), "history {n}");
+        }
+    }
+}
+
 /// An announcer log as a record keeps it (plan `announcer-revamp`,
 /// section 2.22: `ddi_session::announcer::AnnouncerLog::to_text`, packed
 /// in base64): opaque here.

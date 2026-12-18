@@ -436,6 +436,17 @@ impl PlayerModel {
     /// scale it has where the player's level is known, an assisted play
     /// never placed by unassisted levels.
     pub fn stretch(&self, key: &BestKey, scales: Scales) -> (Stretch, Why) {
+        self.stretch_by(key, scales, &self.levels)
+    }
+
+    /// [`PlayerModel::stretch`] by the player's levels `levels` (another
+    /// model's: [`PlayerModel::before`]).
+    fn stretch_by(
+        &self,
+        key: &BestKey,
+        scales: Scales,
+        levels: &HashMap<(RulesetKey, Scale), Level>,
+    ) -> (Stretch, Why) {
         if key.ruleset.id != ddi::ID {
             return (Stretch::Unknown, Why::NotDdi);
         }
@@ -475,7 +486,8 @@ impl PlayerModel {
             return (Stretch::Unknown, Why::Assisted);
         }
         for scale in Scale::ALL {
-            let (Some(at), Some(level)) = (scales.on(scale), self.level(&key.ruleset, scale))
+            let (Some(at), Some(level)) =
+                (scales.on(scale), levels.get(&(key.ruleset.clone(), scale)))
             else {
                 continue;
             };
@@ -537,12 +549,11 @@ impl PlayerModel {
     /// last (`song_select`, [`kept`]; without it, from the chart's own
     /// plays alone, else Unknown).
     pub fn before(history: &History, key: &BestKey, song_select: Option<&Made>) -> Before {
-        let mut own = PlayerModel::make_where(history, &|_| Scales::default(), &|s| {
+        let own = PlayerModel::make_where(history, &|_| Scales::default(), &|s| {
             s.chart.digest == key.digest
         });
-        if let Some(m) = song_select {
-            own.levels = m.model.levels.clone();
-        }
+        // Song select's levels where it made a model, read where they are.
+        let levels = song_select.map_or(&own.levels, |m| &m.model.levels);
         let scales = song_select
             .and_then(|m| m.scales.get(&key.digest).copied())
             .unwrap_or_default();
@@ -550,7 +561,7 @@ impl PlayerModel {
         Before {
             plays: stats.map_or(0, |k| k.plays),
             expected: stats.and_then(KeyStats::expected),
-            stretch: own.stretch(key, scales).0,
+            stretch: own.stretch_by(key, scales, levels).0,
         }
     }
 }

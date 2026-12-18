@@ -1128,14 +1128,35 @@ impl History {
         chart: usize,
         settings: &crate::state::settings::Settings,
     ) -> bool {
+        self.before_play(song, chart, settings).1
+    }
+
+    /// What a play of `song`'s chart `chart` under `settings` starts
+    /// from, from one pass over the chart's plays (cleanup 7, efficiency
+    /// 4): its best ([`History::best_of_play`]) and whether it was cleared
+    /// before ([`History::cleared_for_play`]).
+    pub fn before_play(
+        &self,
+        song: &Song,
+        chart: usize,
+        settings: &crate::state::settings::Settings,
+    ) -> (Option<Best>, bool) {
         let Some((digest, ruleset, assist)) = Self::play_key(song, chart, settings) else {
-            return false;
+            return (None, false);
+        };
+        let mut bests = self.bests_where(|s| s.chart.digest == digest);
+        let key = |assist: bool| BestKey {
+            digest,
+            ruleset: ruleset.best_key(),
+            assist,
         };
         let cleared = |assist: bool| {
-            self.best(digest, &ruleset, assist)
+            bests
+                .get(&key(assist))
                 .is_some_and(|b| b.lamp >= Lamp::Clear)
         };
-        cleared(false) || (assist && cleared(true))
+        let cleared = cleared(false) || (assist && cleared(true));
+        (bests.remove(&key(assist)), cleared)
     }
 
     /// The comparable key a play of `song`'s chart `chart` under
@@ -1172,6 +1193,8 @@ impl History {
     }
 
     fn bests_where(&self, f: impl Fn(&PlaySummary) -> bool) -> HashMap<BestKey, Best> {
+        #[cfg(test)]
+        tests::BESTS_PASSES.with(|n| n.set(n.get() + 1));
         let mut out: HashMap<BestKey, Best> = HashMap::new();
         // Plays not readable yet: their charts' bests are pending, with
         // the others' values.
