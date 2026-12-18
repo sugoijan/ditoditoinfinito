@@ -105,6 +105,10 @@ pub struct ChartEntry {
     /// the radar under "Chart ratings: From the song". `None` where the
     /// library has none yet.
     pub groove: Option<[f32; 5]>,
+    /// What the player model says of it, started as the settings play it
+    /// (`crate::state::history::model`): `None` where the history is not
+    /// loaded (song select then says today's comments).
+    pub facts: Option<crate::state::history::model::ChartFacts>,
 }
 
 impl ChartEntry {
@@ -131,6 +135,7 @@ impl ChartEntry {
             digest: None,
             version: c.derivation.as_ref().map(ddi_chart::simplify::Derivation::kind),
             groove: ddi_library::manifest::groove_of(song, index, ddi_library::manifest::song_length(song)),
+            facts: None,
         })
     }
 

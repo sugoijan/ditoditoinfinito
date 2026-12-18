@@ -73,11 +73,13 @@ fn imported(s: &ImportedSong) -> Listed<'_> {
     }
 }
 
-/// Song select's data now.
+/// Song select's data now; with the player model where `player` (the
+/// history is loaded).
 pub(crate) fn select_data(
     library: &Library,
     settings: &Settings,
     history: &History,
+    player: bool,
     folders: &HashMap<String, JsValue>,
     place: &MenuPlace,
 ) -> SelectData {
@@ -96,7 +98,7 @@ pub(crate) fn select_data(
         .map(|s| s.pack.to_lowercase())
         .collect();
     let rereadable = |pack: &str| rereadable_packs.contains(&pack.to_lowercase());
-    let mut data = select_view::select_data(&songs, &rereadable, settings, history, place);
+    let mut data = select_view::select_data(&songs, &rereadable, settings, history, player, place);
     for pack in &mut data.packs {
         let Some(name) = &pack.name else { continue };
         let key = crate::songs::pack_art_key(name);

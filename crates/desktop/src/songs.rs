@@ -642,6 +642,8 @@ impl Songs {
                 &|_| false,
                 &settings,
                 history.as_deref().unwrap_or(&empty),
+                // A share's songs alone: no player model.
+                false,
                 &MenuPlace::default(),
             )
         });
@@ -854,6 +856,7 @@ impl Songs {
         let settings = Settings::load();
         let empty = ddi_ui::state::history::History::default();
         let history = self.plays.as_ref().map(|p| p.history());
+        let loaded = self.plays.as_ref().is_some_and(|p| p.loaded());
         let rereadable = self
             .library
             .borrow()
@@ -867,6 +870,7 @@ impl Songs {
                 &|pack| rereadable.contains(&pack.to_lowercase()),
                 &settings,
                 history.as_deref().unwrap_or(&empty),
+                loaded,
                 place,
             )
         });
@@ -930,6 +934,8 @@ impl Songs {
         let settings = Settings::load();
         let empty = ddi_ui::state::history::History::default();
         let history = self.plays.as_ref().map(|p| p.history());
+        // A room's song select comments on nothing: no player model.
+        let loaded = false;
         let mut data = self.listed(|songs| {
             let all: Vec<Listed<'_>> = fetched
                 .iter()
@@ -945,6 +951,7 @@ impl Songs {
                 &|_| false,
                 &settings,
                 history.as_deref().unwrap_or(&empty),
+                loaded,
                 place,
             )
         });
@@ -1897,6 +1904,8 @@ pub fn found_data(songs: &Songs, source: String, ids: &[String]) -> SelectData {
         &|_| false,
         &settings,
         history.as_deref().unwrap_or(&empty),
+        // A source's found songs alone: no player model.
+        false,
         &MenuPlace::default(),
     );
     data.shared = Some(ddi_ui::screens::data::SharedView::found(source));

@@ -13,7 +13,8 @@ use ddi_library::manifest::{ChartInfo, ManifestEntry};
 
 use ddi_engine::rules::RulesetKey;
 
-use super::history::{Best as HistoryBest, BestKey, History, Played, score_text_as};
+use super::history::model::{PlayerModel, Scales};
+use super::history::{Best as HistoryBest, BestKey, ChartDigest, History, Played, score_text_as};
 use super::place::MenuPlace;
 use super::settings::{CenterVersions, Settings};
 use crate::screens::data::{
@@ -210,11 +211,14 @@ fn rules_for<'a>(
         .clone()
 }
 
+/// The player model and the charts' levels it was made with.
+type Player<'m> = Option<(&'m PlayerModel, &'m HashMap<ChartDigest, Scales>)>;
+
 fn song_entry<'a>(
     s: &Listed<'a>,
     pack: Option<&str>,
     settings: &Settings,
-    (bests, played): (&HashMap<BestKey, HistoryBest>, &Played),
+    (bests, played, player): (&HashMap<BestKey, HistoryBest>, &Played, Player<'_>),
     keys: &mut BestKeys<'a>,
 ) -> SongEntry {
     let entry = s.entry;
@@ -249,6 +253,7 @@ fn song_entry<'a>(
                 digest: c.digest,
                 version: c.derivation.as_ref().map(Derivation::kind),
                 groove: c.groove,
+                facts: player.and_then(|p| facts_of(entry, c, settings, p, keys)),
             })
             .collect(),
         removable: s.removable,
@@ -257,6 +262,51 @@ fn song_entry<'a>(
         artist_translit: entry.artist_translit.clone(),
         credit: entry.credit.clone(),
     }
+}
+
+/// What song select reads of `entry`'s chart `chart` from the player
+/// model: started as the settings play it (its rules, and assisted where
+/// it is a version that is or the settings' transform is, as a play keeps
+/// it, `History::best_of_play`).
+fn facts_of<'a>(
+    entry: &ManifestEntry,
+    chart: &'a ChartInfo,
+    settings: &Settings,
+    (model, scales): (&PlayerModel, &HashMap<ChartDigest, Scales>),
+    keys: &mut BestKeys<'a>,
+) -> Option<super::history::model::ChartFacts> {
+    let digest = chart.digest?;
+    let key = BestKey {
+        digest,
+        ruleset: rules_for(entry, chart, settings, keys),
+        assist: chart.derivation.as_ref().is_some_and(Derivation::assisted)
+            || settings.transform.is_assist(),
+    };
+    Some(model.facts(&key, scales.get(&digest).copied().unwrap_or_default()))
+}
+
+/// Every chart's levels on the scales at hand, by its content: its meter,
+/// its MSD's overall and its DDI estimate's level, the bundled ones' from
+/// their manifest, the others' as the ratings keep them where they are
+/// made (`crate::state::ratings`).
+fn chart_scales(songs: &[Listed<'_>]) -> HashMap<ChartDigest, Scales> {
+    let mut out = HashMap::new();
+    for c in songs.iter().flat_map(|s| &s.entry.charts) {
+        let Some(d) = c.digest else { continue };
+        out.entry(d).or_insert_with(|| Scales {
+            meter: Some(f64::from(c.meter)),
+            msd: c
+                .msd
+                .or_else(|| crate::state::ratings::get(d))
+                .map(|v| f64::from(v[0])),
+            estimate: c
+                .estimate
+                .clone()
+                .or_else(|| crate::state::ratings::estimate(d).flatten())
+                .map(|e| f64::from(e.decimal)),
+        });
+    }
+    out
 }
 
 /// A bundled chart's MSD from its manifest, known by its digest for the
@@ -327,6 +377,7 @@ pub fn plain_song_entry(entry: &ManifestEntry) -> SongEntry {
                 digest: c.digest,
                 version: c.derivation.as_ref().map(Derivation::kind),
                 groove: c.groove,
+                facts: None,
             })
             .collect(),
         title_translit: entry.title_translit.clone(),
@@ -346,12 +397,18 @@ fn chart_name<'a>(entry: &'a ManifestEntry, c: &'a ChartInfo) -> &'a str {
 }
 
 /// Song select's data now: `songs` in list order (the bundled ones
-/// first), `rereadable` saying which packs can be read again.
+/// first), `rereadable` saying which packs can be read again. With
+/// `player` (the history is loaded, and `songs` are the library's), each
+/// chart with what the player model says of it ([`PlayerModel`], made
+/// here from the history's summaries as the bests are, after the history
+/// is loaded and after each play kept); without, none (song select then
+/// says today's comments).
 pub fn select_data(
     songs: &[Listed<'_>],
     rereadable: &dyn Fn(&str) -> bool,
     settings: &Settings,
     history: &History,
+    player: bool,
     place: &MenuPlace,
 ) -> SelectData {
     let styles: Vec<StyleDef> =
@@ -364,6 +421,11 @@ pub fn select_data(
             .collect();
     let bests = history.bests();
     let played = history.played();
+    let scales = player.then(|| chart_scales(songs));
+    let model = scales
+        .as_ref()
+        .map(|s| PlayerModel::make(history, &|d| s.get(&d).copied().unwrap_or_default()));
+    let player = model.as_ref().zip(scales.as_ref());
     let mut keys = BestKeys::new();
     let mut list = Vec::with_capacity(songs.len());
     let mut packs: Vec<PackEntry> = Vec::new();
@@ -379,7 +441,13 @@ pub fn select_data(
         });
     }
     for s in songs.iter().filter(|s| s.pack.is_none()) {
-        list.push(song_entry(s, None, settings, (&bests, &played), &mut keys));
+        list.push(song_entry(
+            s,
+            None,
+            settings,
+            (&bests, &played, player),
+            &mut keys,
+        ));
     }
     for s in songs.iter() {
         let Some(pack) = &s.pack else { continue };
@@ -397,7 +465,7 @@ pub fn select_data(
             s,
             name.as_deref(),
             settings,
-            (&bests, &played),
+            (&bests, &played, player),
             &mut keys,
         ));
     }
@@ -502,6 +570,7 @@ mod tests {
             &|_| false,
             &settings,
             &History::default(),
+            false,
             &MenuPlace::default(),
         );
         // The original, and (by default) its conversion to pump single.
@@ -514,6 +583,7 @@ mod tests {
             &|_| false,
             &settings,
             &History::default(),
+            false,
             &MenuPlace::default(),
         );
         assert_eq!(data.songs[0].charts.len(), 3);
@@ -591,6 +661,7 @@ mod tests {
                 &|_| false,
                 settings,
                 &History::default(),
+                false,
                 &MenuPlace::default(),
             );
             let mut charts: Vec<_> = data.songs[0]
@@ -651,6 +722,7 @@ mod tests {
                 &|_| false,
                 &settings,
                 &History::default(),
+                false,
                 &MenuPlace::default(),
             );
             data.songs[0]
@@ -707,6 +779,7 @@ mod tests {
                 &|_| false,
                 settings,
                 &History::default(),
+                false,
                 &MenuPlace::default(),
             );
             data.songs[0]
@@ -782,6 +855,7 @@ mod tests {
             &|p| p == "Other",
             &Settings::default(),
             &History::default(),
+            false,
             &MenuPlace::default(),
         );
         let ids: Vec<&str> = d.songs.iter().map(|s| s.id.as_str()).collect();
@@ -840,6 +914,7 @@ mod tests {
             &|_| false,
             &Settings::default(),
             &History::default(),
+            false,
             &place,
         );
         assert_eq!(d.resume, Some(("u-1".into(), Some(1))));
@@ -889,6 +964,7 @@ mod tests {
             &|_| false,
             &Settings::default(),
             &history,
+            false,
             &MenuPlace::default(),
         );
         let played: Vec<(&str, bool, bool)> = d
@@ -901,5 +977,45 @@ mod tests {
             vec![("a", true, false), ("b", true, false), ("c", false, true)]
         );
         assert!(d.songs.iter().all(|s| s.charts[0].best.is_none()));
+    }
+
+    /// The player model is read only with the history loaded: each chart
+    /// then says whether it was played (any assist, these rules), and the
+    /// stretch where it is known; without, nothing.
+    #[test]
+    fn the_player_model_is_read_once_the_history_is_loaded() {
+        use super::super::history::model::Stretch;
+        use super::super::history::tests::ddi_play;
+        let mut a = entry("a", "dance-single");
+        a.charts[0].digest = Some(ddi_chart::ChartDigest(7));
+        let b = entry("b", "dance-single");
+        let songs: Vec<Listed> = [&a, &b].into_iter().map(Listed::bundled).collect();
+        let mut played = ddi_play(5_000.0, 0.5);
+        played.chart.digest = ddi_chart::ChartDigest(7);
+        let mut history = History::default();
+        history.add("1".into(), played);
+        let data = |player: bool| {
+            select_data(
+                &songs,
+                &|_| false,
+                &Settings::default(),
+                &history,
+                player,
+                &MenuPlace::default(),
+            )
+        };
+        assert!(
+            data(false)
+                .songs
+                .iter()
+                .all(|s| s.charts[0].facts.is_none())
+        );
+        let d = data(true);
+        let facts = d.songs[0].charts[0].facts.unwrap();
+        assert_eq!(facts.last_played, Some(5_000.0));
+        // Its one play finished at 50%: A stretch by its own plays.
+        assert_eq!(facts.stretch, Stretch::AStretch);
+        // B has no digest here: nothing to read.
+        assert_eq!(d.songs[1].charts[0].facts, None);
     }
 }

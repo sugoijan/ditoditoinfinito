@@ -646,6 +646,7 @@ impl SelectPage {
                 l,
                 &settings,
                 &history,
+                plays.loaded(),
                 &self.shared.folders.borrow(),
                 place,
             ),
