@@ -27,7 +27,7 @@ use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
     Class, Command, Director, Facts, Fate, Has, Lines, Moment as Raised, Place, Rules, Sense,
-    Step as DStep, TakeInfo,
+    Step as DStep, TakeInfo, When,
 };
 
 pub mod ahead;
@@ -170,14 +170,16 @@ impl Turn {
         Some(i)
     }
 
-    /// The next `count` takes, each once, taking none.
+    /// The next `count` takes, each once, taking none (a look a take:
+    /// a conditioned line's draw walks all of them, review 5, H1).
     fn upcoming(&self, count: usize) -> Vec<usize> {
         let want = count.min(self.files.len());
         let mut ahead = self.clone();
         let mut out = Vec::with_capacity(want);
+        let mut seen = vec![false; self.files.len()];
         while out.len() < want {
             match ahead.next() {
-                Some(i) if !out.contains(&i) => out.push(i),
+                Some(i) if !std::mem::replace(&mut seen[i], true) => out.push(i),
                 Some(_) => {}
                 None => break,
             }
@@ -362,8 +364,17 @@ pub fn plays_ddi(settings: &ddi_ui::state::settings::Settings, chart: &ddi_chart
 /// ([`Voice::next`]), so entering it again says another of the intro's
 /// sounds (round D, 2026-11-14: with one sound a line, as before, every
 /// entering said the same sound, heard as the line said twice).
+///
+/// Of a line some of whose takes have conditions, its plain ones alone:
+/// song select's moments know no facts, so no condition holds there
+/// (review 5, H1).
 pub fn menu(kept: &Kept, bags: &mut dyn Draw) -> Vec<(Line, Vec<RelPathBuf>)> {
-    take_each(kept, bags, |line| line.spoken() == Spoken::Menu, |_| MENU_VARIANTS)
+    take_each(
+        kept,
+        bags,
+        |line| line.spoken() == Spoken::Menu,
+        |_| (MENU_VARIANTS, 0),
+    )
 }
 
 /// Whose sounds a shell decodes: a play's (of a chart of `notes` notes,
@@ -394,36 +405,37 @@ impl For {
 /// time, `g_DirSoundOrder`).
 pub const MENU_VARIANTS: usize = 8;
 
-/// The most of a line's sounds a play decodes where some of its takes
-/// are said only under conditions (a pack's `when`, round S7a; proposed):
-/// every take, up to this many, so that one meeting a moment's
-/// conditions is there to say.
+/// The most of a line's conditioned sounds a play decodes where some of
+/// its takes are said only under conditions (a pack's `when`, round S7a;
+/// proposed): the next ones of its turn, up to this many, so that one
+/// meeting a moment's conditions is there to say, beside [`variants`] of
+/// its plain ones (review 5, H1: the conditioned never crowd them out).
 pub const CONDITIONED_VARIANTS: usize = 8;
 
 /// [`variants`] of each of `kept`'s lines `which` keeps, from their bags,
 /// those said first first: a play's opening, then here we go; song
-/// select's intro. A line some of whose takes have conditions: all of
-/// them, up to [`CONDITIONED_VARIANTS`] (round S7a).
+/// select's intro. A line some of whose takes have conditions: as many
+/// of its plain ones, and up to [`CONDITIONED_VARIANTS`] of the others
+/// (round S7a; review 5, H1).
 fn take(
     kept: &Kept,
     bags: &mut dyn Draw,
     which: impl Fn(Line) -> bool,
 ) -> Vec<(Line, Vec<RelPathBuf>)> {
     take_each(kept, bags, which, |line| {
-        if kept.marks.has_conditions(&line.folder()) {
-            variants(line).max(CONDITIONED_VARIANTS)
-        } else {
-            variants(line)
-        }
+        (variants(line), CONDITIONED_VARIANTS)
     })
 }
 
-/// [`take`], `count(line)` of each line's sounds.
+/// [`take`], of each line `count(line)`'s sounds: of a line none of whose
+/// takes have conditions, its first many from its bag (as before round
+/// S7a); of one some of whose have, its next plain ones up to the first,
+/// its next conditioned ones up to the second, in its turn's order.
 fn take_each(
     kept: &Kept,
     bags: &mut dyn Draw,
     which: impl Fn(Line) -> bool,
-    count: impl Fn(Line) -> usize,
+    count: impl Fn(Line) -> (usize, usize),
 ) -> Vec<(Line, Vec<RelPathBuf>)> {
     // Its shuffles apart for each of its choices (English and Japanese
     // take turns apart).
@@ -436,7 +448,31 @@ fn take_each(
             if !which(line) || files.is_empty() {
                 return None;
             }
-            let picks = bags.draw(&key, line, files, count(line));
+            let (plain, conditioned) = count(line);
+            let picks = if kept.marks.has_conditions(folder) {
+                // Walked in its turn's order, each kind counted apart (a
+                // take whose `when` asks nothing is plain).
+                let (mut p, mut c) = (0, 0);
+                bags.draw(&key, line, files, files.len())
+                    .into_iter()
+                    .filter(|&i| {
+                        let always = kept
+                            .marks
+                            .take(folder, files[i].as_str())
+                            .and_then(|m| m.when.as_ref())
+                            .is_none_or(When::is_always);
+                        let (n, most) = if always {
+                            (&mut p, plain)
+                        } else {
+                            (&mut c, conditioned)
+                        };
+                        *n += 1;
+                        *n <= most
+                    })
+                    .collect()
+            } else {
+                bags.draw(&key, line, files, plain)
+            };
             Some((line, picks.into_iter().map(|i| files[i].clone()).collect()))
         })
         .collect();

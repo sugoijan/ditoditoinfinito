@@ -349,3 +349,106 @@ fn a_play_kept_with_conditions_replays_its_takes() {
         assert!((x - y).abs() < 1e-6, "{x} {y}");
     }
 }
+
+/// Review 5, H1: a line with takes said only under conditions and one
+/// plain, as the docs advise for one said always, has its plain take
+/// among the sounds a play decodes, whatever the run's turn (eleven
+/// conditioned, past a 300 combo, never crowd it out).
+#[test]
+fn a_conditioned_lines_plain_take_is_always_decoded() {
+    use ddi_library::announcer::pool::{Marks, TakeMark};
+    use ddi_voice_director::When;
+    use ddi_voice_director::when::Given;
+    let line = Line::ComboStopped;
+    let folder = line.folder();
+    // Eleven takes said only past a 300 combo, one plain.
+    let files: Vec<RelPathBuf> = (0..12)
+        .map(|i| RelPathBuf::from(format!("{folder}/{i}.ogg")))
+        .collect();
+    let plain = files[11].clone();
+    let when = When::read(&[("broke_at_least".to_string(), Given::Number(300.0))]).unwrap();
+    let mut marks = Marks::default();
+    for f in &files[..11] {
+        marks.takes.entry(folder.clone()).or_default().insert(
+            f.to_string(),
+            TakeMark {
+                sense: None,
+                when: Some(when.clone()),
+            },
+        );
+    }
+    let mut lines = std::collections::BTreeMap::new();
+    lines.insert(folder.clone(), files.clone());
+    let kept = Kept {
+        name: "conditioned".into(),
+        lines,
+        marks,
+        ..Kept::default()
+    };
+    let mut missing = Vec::new();
+    for seed in 0..200u64 {
+        let mut bags = Bags::new(seed);
+        let wanted = For::Play {
+            notes: 500,
+            ddi: true,
+        }
+        .wanted(&kept, &mut bags);
+        let got = wanted
+            .iter()
+            .find(|(l, _)| *l == line)
+            .map(|(_, f)| f.clone())
+            .unwrap_or_default();
+        if !got.contains(&plain) {
+            missing.push(seed);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "the plain take is not decoded for seeds {missing:?}: at a break under 300 the line is silent, and stays so for the run"
+    );
+}
+
+/// Review 5, H1, song select's: no condition holds there (its moments
+/// know no facts), so a conditioned take is never decoded for it and its
+/// plain one always is.
+#[test]
+fn song_selects_plain_take_is_always_decoded() {
+    use ddi_library::announcer::pool::{Marks, TakeMark};
+    use ddi_voice_director::When;
+    use ddi_voice_director::when::Given;
+    let line = Line::SelectMusicIntro;
+    let folder = line.folder();
+    let files: Vec<RelPathBuf> = (0..9)
+        .map(|i| RelPathBuf::from(format!("{folder}/{i}.ogg")))
+        .collect();
+    let plain = files[8].clone();
+    let when = When::read(&[("favorite".to_string(), Given::Bool(true))]).unwrap();
+    let mut marks = Marks::default();
+    for f in &files[..8] {
+        marks.takes.entry(folder.clone()).or_default().insert(
+            f.to_string(),
+            TakeMark {
+                sense: None,
+                when: Some(when.clone()),
+            },
+        );
+    }
+    let mut lines = std::collections::BTreeMap::new();
+    lines.insert(folder.clone(), files.clone());
+    let kept = Kept {
+        name: "conditioned".into(),
+        lines,
+        marks,
+        ..Kept::default()
+    };
+    let missing: Vec<u64> = (0..200u64)
+        .filter(|&seed| {
+            let wanted = For::Menu.wanted(&kept, &mut Bags::new(seed));
+            !wanted.iter().any(|(l, f)| *l == line && f.contains(&plain))
+        })
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "song select's intro silent for seeds {missing:?}"
+    );
+}

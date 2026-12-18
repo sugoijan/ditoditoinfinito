@@ -206,8 +206,10 @@ Numbers are whole, from 0 to 1,000,000. The game knows these during a
 play and on its results. A condition on something it does not know at
 that moment (the life on the results, the stretch in a replay) is not
 met, so give every line at least one take without
-conditions where you want it said always. On song select the game knows
-none of them yet.
+conditions where you want it said always: a play gets ready the takes
+without conditions it would without any, and up to eight of the line's
+others beside them. On song select the game knows none of them yet, so
+a take with conditions is never said there.
 
 **`sense` on a take, `class` and `sense` on a line.** Each moment has a
 class (see "When two lines meet") and a sense: praise, bad news or
