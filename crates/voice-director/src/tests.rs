@@ -2322,3 +2322,102 @@ fn an_opening_line_lowered_by_its_pack_starts_where_it_would_and_may_be_cut() {
     }));
     assert_eq!(r.trace[0].fate, Fate::SaidThenCut, "{:?}", fates(&r));
 }
+
+/// Review 5, F4: a moment at NaN never moves `run`'s loop on (`at == t` is false for
+/// NaN, so `j` stays `i`).
+#[test]
+fn run_ends_on_a_moment_at_nan() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let r = run(
+            &Rules::default(),
+            &pack(false),
+            Place::Play,
+            &[m(1.0, "milestone"), m(f64::NAN, "milestone")],
+        );
+        let _ = tx.send(r.trace.len());
+    });
+    assert!(
+        rx.recv_timeout(std::time::Duration::from_secs(5)).is_ok(),
+        "run never ended"
+    );
+}
+
+/// Review 5, F6: a remark the evaluation's marker holds (`Hold::Unsettled`, until
+/// `UNSETTLED = f64::MAX`) with no end after it is said by `run`'s final
+/// `advance(f64::INFINITY)` at f64::MAX (a start at 1.8e308 in the study).
+#[test]
+fn run_never_says_a_line_at_unsettled() {
+    let marker = Moment {
+        until: Some(10.0),
+        ..m(10.0, "remarks_wait")
+    };
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[marker, m(30.0, "comment_hot")],
+    );
+    for c in &r.commands {
+        if let Command::Start { at, .. } = c {
+            assert!(*at < 1e12, "a line started at {at}");
+        }
+    }
+}
+
+/// Review 5, S3: a time that is no time given the director is caught in
+/// a debug build, where it would leave a line never free.
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "no time")]
+fn a_time_that_is_no_time_is_caught() {
+    let rules = Rules::default();
+    let p = pack(false);
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    d.frame(f64::NAN, &[m(f64::NAN, "milestone")], &mut lines);
+}
+
+/// Review 5, S4: the study takes a line's takes as the game's voice does:
+/// from the one after the take said last, the first whose conditions the
+/// moment meets. A take for big breaks and two plain ones: a small break
+/// then a big one say two takes, never the same twice in a row.
+#[test]
+fn the_studys_takes_come_round_as_the_games() {
+    use crate::when::Given;
+    let big = When::read(&[("broke_at_least".to_string(), Given::Number(200.0))]).unwrap();
+    let mut p = pack(false);
+    let stopped = p
+        .lines
+        .iter_mut()
+        .find(|l| l.id == "gameplay combo stopped")
+        .unwrap();
+    let take = |file: &str, when: Option<When>| Take {
+        file: Some(file.to_string()),
+        length: 2.1,
+        voiced: 1.4,
+        sense: None,
+        when,
+    };
+    stopped.takes = vec![
+        take("big", Some(big)),
+        take("plain 1", None),
+        take("plain 2", None),
+    ];
+    let mut lines = PackLines::new(&p);
+    let broke = |n: u32| Facts {
+        broke_at: Some(n),
+        ..Facts::default()
+    };
+    let said: Vec<usize> = [100, 300, 300, 100]
+        .iter()
+        .enumerate()
+        .map(|(i, &n)| {
+            lines
+                .take("gameplay combo stopped", i, &broke(n))
+                .unwrap()
+                .take
+        })
+        .collect();
+    assert_eq!(said, [1, 2, 0, 1]);
+}

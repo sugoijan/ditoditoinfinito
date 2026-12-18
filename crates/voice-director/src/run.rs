@@ -16,12 +16,15 @@ use std::collections::{BTreeMap, VecDeque};
 ///
 /// A moment with a place of its own moves the director there from its
 /// instant on ([`Moment::place`]): one voice going on from a play into
-/// its results.
+/// its results. One at a time that is no time (not finite) is left out
+/// (review 5, F4).
 pub fn run(rules: &Rules, pack: &Pack, place: Place, moments: &[Moment]) -> Run {
     let mut lines = PackLines::new(pack);
     let mut d = Director::new(rules, place);
     d.keep_states = true;
-    let mut order: Vec<usize> = (0..moments.len()).collect();
+    let mut order: Vec<usize> = (0..moments.len())
+        .filter(|&i| moments[i].at.is_finite())
+        .collect();
     order.sort_by(|&a, &b| moments[a].at.total_cmp(&moments[b].at).then(a.cmp(&b)));
     let mut i = 0;
     while i < order.len() {
@@ -88,10 +91,17 @@ pub trait Lines {
     fn take(&mut self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo>;
 }
 
-/// A [`Pack`]'s lines: each line's takes in turn.
+/// A [`Pack`]'s lines: each line's takes in turn, as the game's voice
+/// takes them (review 5, S4): from the one after the take said last of
+/// the line, the first whose conditions the moment meets, past one of
+/// the file said last (of any line) where another meets them.
 pub struct PackLines<'a> {
     pack: &'a Pack,
     lines: BTreeMap<&'a str, &'a PackLine>,
+    /// Each line's next take, unwrapped (the game's `Voice::cursor`).
+    cursor: BTreeMap<String, usize>,
+    /// The file said last.
+    last: Option<String>,
 }
 
 impl<'a> PackLines<'a> {
@@ -102,27 +112,64 @@ impl<'a> PackLines<'a> {
             .filter(|l| !l.takes.is_empty())
             .map(|l| (l.id.as_str(), l))
             .collect();
-        PackLines { pack, lines }
+        PackLines {
+            pack,
+            lines,
+            cursor: BTreeMap::new(),
+            last: None,
+        }
     }
 }
 
 impl PackLines<'_> {
-    /// `line`'s takes whose conditions `facts` meet, by their places.
-    fn heard_for(&self, line: &str, facts: &Facts) -> Vec<usize> {
-        self.lines.get(line).map_or_else(Vec::new, |l| {
-            (0..l.takes.len())
-                .filter(|&i| l.takes[i].when.as_ref().is_none_or(|w| w.holds(facts)))
-                .collect()
+    /// Whether a take of `line` meets `facts`.
+    fn has_for(&self, line: &str, facts: &Facts) -> bool {
+        self.lines.get(line).is_some_and(|l| {
+            l.takes
+                .iter()
+                .any(|t| t.when.as_ref().is_none_or(|w| w.holds(facts)))
+        })
+    }
+
+    /// The take `line` says next for a moment that knows `facts`,
+    /// unwrapped (the game's `Voice::pick_given`).
+    fn pick(&self, line: &str, facts: &Facts) -> Option<usize> {
+        let l = self.lines.get(line)?;
+        let n = l.takes.len();
+        let next = self.cursor.get(line).copied().unwrap_or(0);
+        let tk = |skip: usize| &l.takes[(next + skip) % n];
+        let meets = |skip: usize| tk(skip).when.as_ref().is_none_or(|w| w.holds(facts));
+        let first = (0..n).find(|&skip| meets(skip))?;
+        if self.last.is_some() {
+            for skip in first..n {
+                if meets(skip) && tk(skip).file != self.last {
+                    return Some(next + skip);
+                }
+            }
+        }
+        Some(next + first)
+    }
+
+    fn info(&self, line: &str, at: usize) -> Option<TakeInfo> {
+        let l = self.lines.get(line)?;
+        let take = at % l.takes.len();
+        let tk = &l.takes[take];
+        Some(TakeInfo {
+            take,
+            file: tk.file.clone(),
+            length: tk.length,
+            voiced: tk.voiced,
+            sense: tk.sense,
         })
     }
 }
 
 impl Lines for PackLines<'_> {
     fn has(&self, line: &str, facts: &Facts) -> Has {
-        if self.heard_for(line, facts).is_empty() {
-            Has::No
-        } else {
+        if self.has_for(line, facts) {
             Has::Yes
+        } else {
+            Has::No
         }
     }
 
@@ -138,22 +185,16 @@ impl Lines for PackLines<'_> {
         self.lines.get(line).and_then(|l| l.sense)
     }
 
-    fn peek(&self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo> {
-        let l = self.lines.get(line)?;
-        let heard = self.heard_for(line, facts);
-        let take = *heard.get(said % heard.len().max(1))?;
-        let tk = &l.takes[take];
-        Some(TakeInfo {
-            take,
-            file: tk.file.clone(),
-            length: tk.length,
-            voiced: tk.voiced,
-            sense: tk.sense,
-        })
+    fn peek(&self, line: &str, _said: usize, facts: &Facts) -> Option<TakeInfo> {
+        self.info(line, self.pick(line, facts)?)
     }
 
-    fn take(&mut self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo> {
-        self.peek(line, said, facts)
+    fn take(&mut self, line: &str, _said: usize, facts: &Facts) -> Option<TakeInfo> {
+        let at = self.pick(line, facts)?;
+        let tk = self.info(line, at)?;
+        self.cursor.insert(line.to_string(), at + 1);
+        self.last = tk.file.clone();
+        Some(tk)
     }
 }
 
@@ -384,6 +425,7 @@ impl<'a> Director<'a> {
     /// no retort in the play's first [`crate::Retort::not_before`]
     /// seconds from it. 0 where not given, as the study's plays start.
     pub fn play_starts_at(&mut self, t: f64) {
+        debug_assert!(t.is_finite(), "a play starting at no time: {t}");
         self.play_from = t;
     }
 
@@ -533,6 +575,7 @@ impl<'a> Director<'a> {
     /// one frame: their entries numbered from [`Director::next_id`] as it
     /// was. Time is run on to `t` first.
     pub fn frame(&mut self, t: f64, moments: &[Moment], lines: &mut dyn Lines) {
+        debug_assert!(t.is_finite(), "a frame at no time: {t}");
         self.advance(t, lines);
         let idx: Vec<usize> = (0..moments.len()).collect();
         self.frame_of(t, &idx, moments, true, lines);
@@ -542,6 +585,7 @@ impl<'a> Director<'a> {
     /// before the first note, the outcome told elsewhere): its entry,
     /// dropped for `reason`.
     pub fn dropped(&mut self, t: f64, moment: &Moment, reason: Reason) -> usize {
+        debug_assert!(t.is_finite(), "a moment dropped at no time: {t}");
         let id = self.raise(t, None, moment);
         if let Some(line) = moment
             .line
@@ -573,6 +617,7 @@ impl<'a> Director<'a> {
         take: TakeInfo,
         lines: &dyn Lines,
     ) -> usize {
+        debug_assert!(t.is_finite(), "a line said again at no time: {t}");
         let id = self.raise(t, None, moment);
         let known = self.rules.kind(&moment.kind).cloned();
         let kind = known.clone().unwrap_or_else(|| Kind::unknown(&moment.kind));
@@ -604,6 +649,7 @@ impl<'a> Director<'a> {
     /// kept play cut it, faded out over `fade` seconds along the rules'
     /// cut's shape ([`CutRule::Replayed`]).
     pub fn replayed_cut(&mut self, t: f64, fade: f64) {
+        debug_assert!(t.is_finite(), "a line cut again at no time: {t}");
         let by = self.trace.len();
         let shape = self.rules.cut.shape;
         self.cut_as(t, by, CutRule::Replayed, fade, shape, t);
@@ -650,6 +696,9 @@ impl<'a> Director<'a> {
     /// the voice coming free (the best waiting moment starting), a sound
     /// ending.
     pub fn advance(&mut self, to: f64, lines: &mut dyn Lines) -> bool {
+        // Run on to no time, a line would never come free (review 5, S3);
+        // to the end of time (the study's run's end) it may.
+        debug_assert!(!to.is_nan(), "time run on to no time");
         let mut changed = false;
         // A due passed is no longer ahead.
         self.dues.retain(|&d| d >= to - 1e-9);
@@ -670,7 +719,13 @@ impl<'a> Director<'a> {
                 .filter(|&u| free.is_none_or(|f| u < f))
                 .min_by(f64::total_cmp);
             let quiet = self.now.as_ref().filter(|n| n.freed).map(|n| n.sound_end);
-            let release = self.held.as_ref().map(|h| h.until);
+            // Held till the evaluation settles: never released by time
+            // alone (the study's run's end at infinity; review 5, F6).
+            let release = self
+                .held
+                .as_ref()
+                .map(|h| h.until)
+                .filter(|&u| u < crate::UNSETTLED);
             let retort = self.retort_wait.map(|w| w.at);
             let next = [retort, expiry, free, quiet, release]
                 .into_iter()
