@@ -268,6 +268,11 @@ thread_local! {
     static LAST_IMPORT: RefCell<Option<ImportReport>> = const { RefCell::new(None) };
     /// Which song's trouble spots are worked out, and when (round S6a).
     static SPOTS: RefCell<ddi_ui::state::history::spots::Finder> = RefCell::new(Default::default());
+    /// The spots' job being judged, a play a turn, with its song
+    /// (`spots_turn`), and its next turn.
+    static SPOTS_WORK: RefCell<Option<(ddi_ui::state::history::spots::Working, Rc<Song>)>> =
+        const { RefCell::new(None) };
+    static SPOTS_TURN: RefCell<Option<gloo::timers::callback::Timeout>> = const { RefCell::new(None) };
 }
 
 /// The page's plays.
@@ -298,6 +303,10 @@ fn load(next_wait: u32) {
                 // The settings moved from ITG to DDI: the ITG plays kept
                 // are judged again under DDI, by the steps that follow.
                 plays().rejudge_asked();
+                // The song song select showed before the history was in:
+                // its trouble spots asked for now (code review 5, spots
+                // L1).
+                spots_again();
                 schedule(PASS_STEP_MS);
             }
             Err(e) => {
@@ -334,6 +343,18 @@ pub(crate) fn set_playing(on: bool) {
     ddi_ui::state::ratings::set_playing(on);
     if let Some(ms) = REWORKER.with(|r| r.borrow_mut().set_playing(on)) {
         schedule(ms);
+    }
+    // The trouble spots too (code review 5, spots M3): no job begins and
+    // no play is judged while a play runs; over, they go on.
+    let p = plays();
+    let job = SPOTS.with(|f| f.borrow_mut().set_playing(&p.history(), p.loaded(), on));
+    if on {
+        SPOTS_TURN.with(|t| t.borrow_mut().take());
+    } else {
+        spots_turn_soon();
+    }
+    if let Some(job) = job {
+        find_spots(job);
     }
 }
 
@@ -388,8 +409,8 @@ fn spots_again() {
     }
 }
 
-/// `job` run: its chart and records read, its plays judged; the next job
-/// after it.
+/// `job` run: its chart and records read, then its plays judged a play a
+/// turn (`spots_turn`); the next job after it.
 fn find_spots(job: ddi_ui::state::history::spots::Job) {
     use ddi_ui::state::history::spots;
     spawn_local(async move {
@@ -403,25 +424,65 @@ fn find_spots(job: ddi_ui::state::history::spots::Job) {
             Ok(song) => records(job.ids()).await.map(|entries| (song, entries)),
             Err(e) => Err(e.said().to_string()),
         };
-        let made = match read {
+        match read {
             Ok((song, entries)) => {
-                let made = spots::work(&job, &song, &entries);
-                for m in &made {
-                    ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), spots = %m.spots, "trouble spots made");
-                }
-                made
+                let working = spots::Working::new(job, entries);
+                SPOTS_WORK.with(|w| *w.borrow_mut() = Some((working, Rc::new(song))));
+                spots_turn_soon();
             }
             Err(e) => {
                 ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), error = %ddi_session::said::other(&e), "no trouble spots: the song or its plays did not read");
-                job.none()
+                spots_done(job.none());
             }
-        };
-        let p = plays();
-        let next = SPOTS.with(|f| f.borrow_mut().done(&p.history(), p.loaded(), made));
-        if let Some(next) = next {
-            find_spots(next);
         }
     });
+}
+
+/// The spots' next turn, a turn of its own (the page draws between two),
+/// where a job is being judged and no play runs.
+fn spots_turn_soon() {
+    let held = SPOTS.with(|f| f.borrow().playing());
+    let working = SPOTS_WORK.with(|w| w.borrow().is_some());
+    if held || !working {
+        return;
+    }
+    let t = gloo::timers::callback::Timeout::new(0, spots_turn);
+    SPOTS_TURN.with(|s| *s.borrow_mut() = Some(t));
+}
+
+/// One play of the spots' job judged again, at most (never a frame held
+/// by more: code review 5, spots M3); its spots kept once every play is.
+fn spots_turn() {
+    SPOTS_TURN.with(|t| t.borrow_mut().take());
+    if SPOTS.with(|f| f.borrow().playing()) {
+        return;
+    }
+    let done = SPOTS_WORK.with(|w| {
+        let mut w = w.borrow_mut();
+        let (working, song) = w.as_mut()?;
+        let made = working.step(song)?;
+        let song_id = working.job().song.clone();
+        w.take();
+        Some((song_id, made))
+    });
+    match done {
+        Some((song, made)) => {
+            for m in &made {
+                ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&song), spots = %m.spots, "trouble spots made");
+            }
+            spots_done(made);
+        }
+        None => spots_turn_soon(),
+    }
+}
+
+/// A job's spots made (kept now), and the next job, if one is due.
+fn spots_done(made: Vec<ddi_ui::state::history::spots::Made>) {
+    let p = plays();
+    let next = SPOTS.with(|f| f.borrow_mut().done(&p.history(), p.loaded(), made));
+    if let Some(next) = next {
+        find_spots(next);
+    }
 }
 
 /// The next re-working step in `ms` (sooner replaces later).

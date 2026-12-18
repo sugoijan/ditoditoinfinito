@@ -387,6 +387,91 @@ fn spots_are_asked_for_kept_and_made_again_after_a_play() {
     forget();
 }
 
+/// A job worked a play at a time ([`Working`], the web's turns) gives
+/// what [`work`] gives at once (desktop's), each turn judging one play
+/// at most, a play whose record was not read left out as there (code
+/// review 5, spots M3).
+#[test]
+fn a_job_worked_a_play_at_a_time_gives_works_answer() {
+    forget();
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let late = Way { bias: 0.040, ..err };
+    let slip = Way {
+        missed: &[2],
+        ..CLEAN
+    };
+    let bad = Way {
+        missed: &[1, 2, 3, 4, 7, 8],
+        ..CLEAN
+    };
+    let histories = [
+        many(&song, &[err, err, err, err]),
+        many(&song, &[err, late, err, err]),
+        many(&song, &[slip, slip, bad, slip, slip, slip]),
+        many(&song, &[CLEAN, err, err, err, err]),
+    ];
+    for (n, plays) in histories.iter().enumerate() {
+        let mut h = History::default();
+        for (id, s, _) in plays {
+            h.add(id.clone(), s.clone());
+        }
+        let job = Job::of(&h, "s1", None).expect("enough plays");
+        // Every record read, and one missing.
+        for missing in [None, Some(1)] {
+            let entries: Vec<PlayEntry> = plays
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| Some(*i) != missing)
+                .map(|(_, (_, _, e))| e.clone())
+                .collect();
+            let whole = work(&job, &song, &entries);
+            let mut working = Working::new(job.clone(), entries.clone());
+            assert_eq!(working.job(), &job);
+            let mut turns = 0;
+            let made = loop {
+                if let Some(made) = working.step(&song) {
+                    break made;
+                }
+                turns += 1;
+            };
+            assert_eq!(made, whole, "history {n}, missing {missing:?}");
+            assert_eq!(turns, entries.len(), "one play a turn: history {n}");
+        }
+    }
+    forget();
+}
+
+/// No job begins while a play runs (the web's spots wait for its end,
+/// as desktop's are never asked then); once it is over, the job due then
+/// (code review 5, spots M3).
+#[test]
+fn no_job_begins_while_a_play_runs() {
+    forget();
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let plays = many(&song, &[err, err, err]);
+    let mut h = History::default();
+    for (id, s, _) in &plays {
+        h.add(id.clone(), s.clone());
+    }
+    let mut finder = Finder::default();
+    assert_eq!(finder.set_playing(&h, true, true), None);
+    assert!(finder.playing());
+    assert_eq!(finder.select(&h, true, Some("s1")), None, "playing");
+    assert_eq!(finder.changed(&h, true, 1), None, "playing");
+    let job = finder.set_playing(&h, true, false).expect("due once over");
+    assert_eq!(job.ids().len(), 3);
+    assert!(finder.busy());
+    forget();
+}
+
 /// What working out one chart's spots costs: records read and notes
 /// judged for [`SPOT_PLAYS`] plays of a long chart (an ignored test: it
 /// prints the time, asserting nothing of it).

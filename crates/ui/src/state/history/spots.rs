@@ -563,28 +563,85 @@ fn floor_of<'a>(plays: impl Iterator<Item = &'a Judged>) -> Judgement {
 /// `skill` where the model is confident of it. Pure: the same plays give
 /// the same spots.
 pub fn make(song: &Song, digest: ChartDigest, plays: &[Read], skill: Option<Skill>) -> Spots {
-    let mut why = Why {
-        read: plays.len(),
-        ..Why::default()
-    };
-    let Some(chart) = (0..song.charts.len()).find(|&i| song.chart_digest(i) == digest) else {
-        why.unread = plays.iter().map(|p| p.id.to_string()).collect();
-        return Spots {
-            why,
-            ..Spots::default()
-        };
-    };
-    let bounds = bounds(song, chart);
-    let mut judged: Vec<Judged> = Vec::new();
+    let mut making = Making::new(song, digest, skill);
     for p in plays {
-        match judge(song, chart, p, &bounds) {
-            Ok((j, notes)) => {
-                why.judged += notes;
-                judged.push(j);
-            }
-            Err(_) => why.unread.push(p.id.to_string()),
+        making.judge(song, p);
+    }
+    making.finish(song)
+}
+
+/// [`make`] a play at a time, its answer the same: each play judged again
+/// by [`Making::judge`] (the costly part, a whole play replayed), the
+/// spots of them all by [`Making::finish`]. The web judges one play a
+/// turn on its page's thread (code review 5, spots M3).
+#[derive(Debug)]
+pub struct Making {
+    /// The chart of the digest in the song (none: no such chart).
+    chart: Option<usize>,
+    bounds: Vec<i64>,
+    skill: Option<Skill>,
+    why: Why,
+    judged: Vec<Judged>,
+}
+
+impl Making {
+    /// Chart `digest`'s spots in `song` to be made, `skill` as [`make`]'s.
+    pub fn new(song: &Song, digest: ChartDigest, skill: Option<Skill>) -> Making {
+        let chart = (0..song.charts.len()).find(|&i| song.chart_digest(i) == digest);
+        Making {
+            chart,
+            bounds: chart.map(|c| bounds(song, c)).unwrap_or_default(),
+            skill,
+            why: Why::default(),
+            judged: Vec::new(),
         }
     }
+
+    /// One more play (the newest first, as [`make`]'s), judged again on
+    /// `song` (the one [`Making::new`] was given).
+    pub fn judge(&mut self, song: &Song, read: &Read) {
+        self.why.read += 1;
+        let Some(chart) = self.chart else {
+            self.why.unread.push(read.id.to_string());
+            return;
+        };
+        match judge(song, chart, read, &self.bounds) {
+            Ok((j, notes)) => {
+                self.why.judged += notes;
+                self.judged.push(j);
+            }
+            Err(_) => self.why.unread.push(read.id.to_string()),
+        }
+    }
+
+    /// The spots of the plays judged.
+    pub fn finish(self, song: &Song) -> Spots {
+        let Making {
+            chart,
+            bounds,
+            skill,
+            why,
+            judged,
+        } = self;
+        let Some(chart) = chart else {
+            return Spots {
+                why,
+                ..Spots::default()
+            };
+        };
+        spots_of_judged(song, chart, &bounds, skill, why, judged)
+    }
+}
+
+/// [`make`]'s answer from its plays judged.
+fn spots_of_judged(
+    song: &Song,
+    chart: usize,
+    bounds: &[i64],
+    skill: Option<Skill>,
+    mut why: Why,
+    judged: Vec<Judged>,
+) -> Spots {
     let mut out: Vec<bool> = vec![false; judged.len()];
     // 1. Timing shifted.
     let mut offsets: Vec<f64> = judged.iter().filter_map(|j| j.offset).collect();
@@ -909,6 +966,74 @@ pub fn work(job: &Job, song: &Song, entries: &[PlayEntry]) -> Vec<Made> {
         .collect()
 }
 
+/// [`work`] a play at a time, its answer the same: the job and its
+/// records held between turns, at most one play judged a
+/// [`Working::step`] (code review 5, spots M3: the web judged a whole
+/// job, up to [`SPOT_PLAYS`] plays of each key, in one task on its page's
+/// thread).
+#[derive(Debug)]
+pub struct Working {
+    job: Job,
+    entries: HashMap<String, PlayEntry>,
+    /// The want being made, and its next play.
+    want: usize,
+    play: usize,
+    making: Option<Making>,
+    made: Vec<Made>,
+}
+
+impl Working {
+    /// `job` to be worked with the records read (`entries`, any order; a
+    /// play missing from them is left out).
+    pub fn new(job: Job, entries: Vec<PlayEntry>) -> Working {
+        Working {
+            job,
+            entries: entries.into_iter().map(|e| (e.id.clone(), e)).collect(),
+            want: 0,
+            play: 0,
+            making: None,
+            made: Vec::new(),
+        }
+    }
+
+    pub fn job(&self) -> &Job {
+        &self.job
+    }
+
+    /// One turn on `song` (the job's song, as stored): at most one play
+    /// judged again; once none is left, the job's spots.
+    pub fn step(&mut self, song: &Song) -> Option<Vec<Made>> {
+        loop {
+            let Some(w) = self.job.wants.get(self.want) else {
+                return Some(std::mem::take(&mut self.made));
+            };
+            let making = self
+                .making
+                .get_or_insert_with(|| Making::new(song, w.key.digest, w.skill));
+            while let Some(p) = w.plays.get(self.play) {
+                self.play += 1;
+                if let Some(entry) = self.entries.get(&p.id) {
+                    let read = Read {
+                        id: &p.id,
+                        ruleset: &p.ruleset,
+                        entry,
+                    };
+                    making.judge(song, &read);
+                    return None;
+                }
+            }
+            let making = self.making.take().expect("made above");
+            self.made.push(Made {
+                key: w.key.clone(),
+                ids: w.plays.iter().map(|p| p.id.clone()).collect(),
+                spots: making.finish(song),
+            });
+            self.want += 1;
+            self.play = 0;
+        }
+    }
+}
+
 /// A key's spots kept, with the plays they were made from (their ids).
 type KeptSpots = (Vec<String>, Rc<Spots>);
 
@@ -958,6 +1083,8 @@ pub struct Finder {
     song: Option<String>,
     busy: bool,
     generation: Option<u64>,
+    /// A play runs: no job begins ([`Finder::set_playing`]).
+    playing: bool,
 }
 
 impl Finder {
@@ -993,8 +1120,22 @@ impl Finder {
         self.busy
     }
 
+    /// A play runs (`true`) or is over: while it runs no job begins
+    /// (plan `announcer-revamp`, 2.5: the spots are never made while a
+    /// play runs; desktop asks nothing then, the web holds its work: code
+    /// review 5, spots M3); over, the job due then, if one is.
+    pub fn set_playing(&mut self, history: &History, loaded: bool, playing: bool) -> Option<Job> {
+        self.playing = playing;
+        self.next(history, loaded)
+    }
+
+    /// A play runs ([`Finder::set_playing`]).
+    pub fn playing(&self) -> bool {
+        self.playing
+    }
+
     fn next(&mut self, history: &History, loaded: bool) -> Option<Job> {
-        if self.busy || !loaded {
+        if self.busy || !loaded || self.playing {
             return None;
         }
         let job = Job::of(history, self.song.as_deref()?, model::kept().as_deref())?;
