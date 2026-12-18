@@ -6,13 +6,15 @@
 //! rules (the notes that add to the combo as this ruleset counts them:
 //! jumps, holds, chart combos, shocks avoided), into a table: a frame
 //! looks nothing up; a milestone reached or a combo broken looks up the
-//! next by halving the table.
+//! next by halving the table. The last one worked out is kept with
+//! everything it read, so that a quick restart's play takes it as it is
+//! (cleanup 7, efficiency 5).
 
 use ddi_chart::Song;
 use ddi_engine::autoplay;
 use ddi_engine::judge::JudgeEventKind;
 use ddi_engine::player::{JUDGE_LAG, PlayOptions, Player};
-use ddi_engine::rules::Ruleset;
+use ddi_engine::rules::{Ruleset, RulesetKey};
 use ddi_voice_director::Rules;
 
 #[cfg(test)]
@@ -20,6 +22,41 @@ thread_local! {
     /// TESTS ONLY: the charts ahead worked out on this thread (two
     /// perfect plays each).
     pub(crate) static WORKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Everything [`Ahead::of`] reads, as it was for the chart ahead worked
+/// out last.
+struct Read {
+    song: Song,
+    chart: usize,
+    /// The rules: their key (what the score and the gauge are built from)
+    /// and, written out, the judge, the combo, the fail policy, the
+    /// grades and the names, tunings beyond the key included.
+    rules: (RulesetKey, String),
+    options: PlayOptions,
+    director: Rules,
+}
+
+impl Read {
+    fn of(
+        &self,
+        song: &Song,
+        chart: usize,
+        rules: &(RulesetKey, String),
+        options: &PlayOptions,
+        director: &Rules,
+    ) -> bool {
+        self.chart == chart
+            && self.options == *options
+            && self.rules == *rules
+            && (std::ptr::eq(&self.director, director) || self.director == *director)
+            && self.song == *song
+    }
+}
+
+thread_local! {
+    /// The chart ahead worked out last, with what it read.
+    static LAST: std::cell::RefCell<Option<(Read, Ahead)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The chart ahead of a play, in song seconds.
@@ -44,6 +81,34 @@ impl Ahead {
     /// play of one's own), played perfectly: its table, and when the
     /// remarks may begin by the director's `spacing`.
     pub fn of(
+        song: &Song,
+        chart_index: usize,
+        rules: &Ruleset,
+        options: &PlayOptions,
+        director: &Rules,
+    ) -> Ahead {
+        let read = (rules.key(), format!("{rules:?}"));
+        LAST.with_borrow_mut(|last| {
+            if let Some((was, ahead)) = last.as_ref()
+                && was.of(song, chart_index, &read, options, director)
+            {
+                return ahead.clone();
+            }
+            let ahead = Ahead::worked_out(song, chart_index, rules, options, director);
+            let was = Read {
+                song: song.clone(),
+                chart: chart_index,
+                rules: read,
+                options: *options,
+                director: director.clone(),
+            };
+            *last = Some((was, ahead.clone()));
+            ahead
+        })
+    }
+
+    /// [`Ahead::of`], worked out now: two perfect plays of the chart.
+    pub(crate) fn worked_out(
         song: &Song,
         chart_index: usize,
         rules: &Ruleset,

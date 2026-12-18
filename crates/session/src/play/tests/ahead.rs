@@ -195,8 +195,8 @@ fn no_comment_is_started_into_the_end_line_however_the_play_ends() {
 
 /// A quick restart's chart ahead (cleanup 7, efficiency 5) is worked out
 /// again only where something it reads changed (the song, the chart, the
-/// rules, the options, the director's rules): the same table each time.
-/// The charts worked out are counted.
+/// rules, the options, the director's rules): the same table as one
+/// worked out afresh. The charts worked out are counted.
 #[test]
 fn the_chart_ahead_is_worked_out_again_only_where_what_it_reads_changed() {
     use crate::announcer::ahead::{Ahead, WORKED};
@@ -239,10 +239,22 @@ fn the_chart_ahead_is_worked_out_again_only_where_what_it_reads_changed() {
         Ahead::of(&song, 2, &rules, &options, &other),
     ];
     counts.push(worked() - start);
-    assert_eq!(changed.len(), 5);
     assert_eq!(Ahead::of(&song, 2, &rules, &options, director), first);
     counts.push(worked() - start);
-    assert_eq!(counts, [1, 2, 7, 8], "charts ahead worked out");
+    assert_eq!(counts, [1, 1, 6, 7], "charts ahead worked out");
+    // Each as worked out afresh.
+    assert_eq!(
+        first,
+        Ahead::worked_out(&song, 2, &rules, &options, director)
+    );
+    let afresh = [
+        Ahead::worked_out(&song, 1, &one, &one_options, director),
+        Ahead::worked_out(&song, 2, &by_itg, &itg_options, director),
+        Ahead::worked_out(&shifted, 2, &shifted_rules, &shifted_options, director),
+        Ahead::worked_out(&song, 2, &rules, &faster, director),
+        Ahead::worked_out(&song, 2, &rules, &options, &other),
+    ];
+    assert_eq!(changed, afresh);
 }
 
 /// What reading the chart ahead costs as a play starts (two perfect plays
