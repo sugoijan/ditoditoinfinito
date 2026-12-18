@@ -40,18 +40,18 @@ fn voiced(ending: SongEnding, fade: f32) -> Settings {
 /// A voice of every line a play says, each a sound of its own length
 /// (told apart by it).
 fn voice() -> (crate::announcer::SharedVoice<f64>, Vec<(Line, f64)>) {
-    let mut v = crate::announcer::Voice::default();
-    let mut lengths = Vec::new();
-    let lines = Line::all()
+    let lengths: Vec<(Line, f64)> = Line::all()
         .into_iter()
-        .filter(|l| crate::announcer::speaks(*l));
-    for (i, line) in lines.enumerate() {
-        let len = 0.5 + 0.001 * i as f64;
-        v.expect([line]);
-        v.add_tailed(line, len, 0.0);
-        lengths.push((line, len));
-    }
-    (Rc::new(RefCell::new(v)), lengths)
+        .filter(|l| crate::announcer::speaks(*l))
+        .enumerate()
+        .map(|(i, line)| (line, 0.5 + 0.001 * i as f64))
+        .collect();
+    let voice = crate::announcer::voice_of(
+        lengths
+            .iter()
+            .map(|&(line, len)| (line, crate::announcer::Sound::of(len))),
+    );
+    (voice, lengths)
 }
 
 /// A play run to its end, frame by frame, and what was seen.

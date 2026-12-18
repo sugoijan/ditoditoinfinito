@@ -13,12 +13,11 @@ use ddi_library::announcer::Battle;
 
 /// A voice of `lines`: each `(line, length, tail)`, one sound.
 fn tailed_voice(lines: &[(Line, f64, f64)]) -> SharedVoice<f64> {
-    let mut v = Voice::default();
-    for &(line, len, tail) in lines {
-        v.expect([line]);
-        v.add_tailed(line, len, tail);
-    }
-    Rc::new(RefCell::new(v))
+    voice_of(
+        lines
+            .iter()
+            .map(|&(line, len, tail)| (line, Sound::tailed(len, tail))),
+    )
 }
 
 /// The trace in words: its entries, then what speaks at each of

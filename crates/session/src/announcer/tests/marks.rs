@@ -12,16 +12,18 @@ use ddi_voice_director::{Class, Sense, When};
 /// a tail of 0.6 s after it), with `marks`, as a play's of announcer
 /// "voice" with its log's takes named (`made`: none, a play's own).
 fn marked(takes: &[(Line, &str, f64)], marks: &Marks, made: Option<Made>) -> SharedVoice<f64> {
-    let mut v = Voice::default();
-    for &(line, file, voiced) in takes {
-        v.expect([line]);
-        v.add_take(line, TakeId::of(file, file.as_bytes()), voiced + 0.6, 0.6);
+    let voice = voice_of(takes.iter().map(|&(line, file, voiced)| {
+        let take = TakeId::of(file, file.as_bytes());
+        (line, Sound::take(take, voiced + 0.6, 0.6))
+    }));
+    {
+        let mut v = voice.borrow_mut();
+        v.set_marks(marks);
+        if let Some(m) = made {
+            v.set_made(m);
+        }
     }
-    v.set_marks(marks);
-    if let Some(m) = made {
-        v.set_made(m);
-    }
-    Rc::new(RefCell::new(v))
+    voice
 }
 
 fn when(pairs: &[(&str, ddi_voice_director::when::Given)]) -> When {

@@ -404,13 +404,10 @@ fn a_stages_chat_is_its_rooms_and_none_where_it_shows_none() {
 
 /// A voice of `folders` (any line's), each one sound 0.8 s long.
 fn voice_of(folders: &[&str]) -> crate::announcer::SharedVoice<f64> {
-    let mut v = crate::announcer::Voice::default();
-    for f in folders {
+    crate::announcer::voice_of(folders.iter().map(|f| {
         let line = ddi_library::announcer::Line::parse(f).expect(f);
-        v.expect([line]);
-        v.add(line, 0.8);
-    }
-    Rc::new(RefCell::new(v))
+        (line, crate::announcer::Sound::of(0.8))
+    }))
 }
 
 /// [`play`] with the announcer's `voice` (`None`: the announcer off), the

@@ -1435,6 +1435,67 @@ pub fn comeback_notes(player: &ddi_engine::player::Player, from: f64) -> Vec<f64
         .collect()
 }
 
+/// TESTS: one sound of a test's voice, `len` seconds long with `tail`,
+/// of take `take` where given (its file the take's).
+#[cfg(test)]
+pub(crate) struct Sound {
+    pub len: f64,
+    pub tail: f64,
+    pub take: Option<TakeId>,
+}
+
+#[cfg(test)]
+impl Sound {
+    /// `len` seconds long, of no file, no tail.
+    pub(crate) fn of(len: f64) -> Sound {
+        Sound::tailed(len, 0.0)
+    }
+
+    /// `len` seconds long with `tail`, of no file.
+    pub(crate) fn tailed(len: f64, tail: f64) -> Sound {
+        Sound {
+            len,
+            tail,
+            take: None,
+        }
+    }
+
+    /// Take `take`, `len` seconds long with `tail`.
+    pub(crate) fn take(take: TakeId, len: f64, tail: f64) -> Sound {
+        Sound {
+            len,
+            tail,
+            take: Some(take),
+        }
+    }
+}
+
+/// TESTS: a voice of `sounds`, in turn: each line expected, its sound
+/// added after its others.
+#[cfg(test)]
+pub(crate) fn voice_of(sounds: impl IntoIterator<Item = (Line, Sound)>) -> SharedVoice<f64> {
+    let mut v = Voice::default();
+    for (line, s) in sounds {
+        v.expect([line]);
+        match s.take {
+            Some(take) => v.add_take(line, take, s.len, s.tail),
+            None => v.add_tailed(line, s.len, s.tail),
+        }
+    }
+    Rc::new(RefCell::new(v))
+}
+
+/// TESTS: every line a play says, then counts of the tests' own (20, 64,
+/// 150).
+#[cfg(test)]
+pub(crate) fn play_lines() -> impl Iterator<Item = Line> {
+    Line::all().into_iter().filter(|l| speaks(*l)).chain([
+        Line::Combo(20),
+        Line::Combo(64),
+        Line::Combo(150),
+    ])
+}
+
 /// The rules the game's announcer runs: the director core's
 /// ([`ddi_voice_director::RULES`], its defaults as decided), the same the
 /// library's studio warns by.

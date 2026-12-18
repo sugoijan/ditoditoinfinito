@@ -6,7 +6,6 @@
 
 use super::*;
 use crate::announcer::{Made, SharedVoice, TakeId};
-use ddi_library::announcer::Line;
 
 /// A voice of every line a play says and counts of its own (20, 64,
 /// 150), each a second long.
@@ -16,22 +15,17 @@ fn voice() -> SharedVoice<f64> {
 
 /// [`voice`], each line `length` seconds long.
 fn voice_of(length: f64) -> SharedVoice<f64> {
-    let mut v = crate::announcer::Voice::default();
-    for line in Line::all()
-        .into_iter()
-        .filter(|l| crate::announcer::speaks(*l))
-        .chain([Line::Combo(20), Line::Combo(64), Line::Combo(150)])
-    {
-        v.expect([line]);
+    let voice = crate::announcer::voice_of(crate::announcer::play_lines().map(|line| {
         let path = format!("{}/take.ogg", line.folder());
-        v.add_take(line, TakeId::of(&path, path.as_bytes()), length, 0.0);
-    }
-    v.set_made(Made::Play {
+        let take = TakeId::of(&path, path.as_bytes());
+        (line, crate::announcer::Sound::take(take, length, 0.0))
+    }));
+    voice.borrow_mut().set_made(Made::Play {
         id: "bundled:voice".into(),
         choice: "en".into(),
         seed: 7,
     });
-    Rc::new(RefCell::new(v))
+    voice
 }
 
 /// Each milestone line raised, when, and when it was expected.

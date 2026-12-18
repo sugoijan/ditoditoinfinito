@@ -59,12 +59,7 @@ const TIMING: Timing = Timing {
 
 /// A voice of `lines`, each one sound `len` seconds long.
 fn voice(lines: &[(Line, f64)]) -> SharedVoice<f64> {
-    let mut v = Voice::default();
-    for &(line, len) in lines {
-        v.expect([line]);
-        v.add(line, len);
-    }
-    Rc::new(RefCell::new(v))
+    voice_of(lines.iter().map(|&(line, len)| (line, Sound::of(len))))
 }
 
 fn announcer(lines: &[(Line, f64)], first_note: f64, prior: Option<Prior>) -> Announcer<f64> {

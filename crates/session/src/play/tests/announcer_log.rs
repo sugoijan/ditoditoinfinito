@@ -22,13 +22,7 @@ const KEY: &str = "bundled:voice";
 /// own (`longer` seconds longer for `changed`, whose take's bytes differ
 /// too), every third with a tail of a quarter second, made as `made`.
 fn voice(made: Made, changed: Option<Line>, longer: f64) -> SharedVoice<f64> {
-    let mut v = crate::announcer::Voice::default();
-    let lines: Vec<Line> = Line::all()
-        .into_iter()
-        .filter(|l| crate::announcer::speaks(*l))
-        .chain([Line::Combo(20), Line::Combo(64), Line::Combo(150)])
-        .collect();
-    for (i, &line) in lines.iter().enumerate() {
+    let sounds = crate::announcer::play_lines().enumerate().map(|(i, line)| {
         let mut length = 0.6 + 0.0125 * i as f64;
         let mut bytes = format!("take {i}");
         if Some(line) == changed {
@@ -36,12 +30,13 @@ fn voice(made: Made, changed: Option<Line>, longer: f64) -> SharedVoice<f64> {
             bytes.push_str(" again");
         }
         let tail = if i % 3 == 0 { 0.25 } else { 0.0 };
-        v.expect([line]);
         let path = format!("{}/take.ogg", line.folder());
-        v.add_take(line, TakeId::of(&path, bytes.as_bytes()), length, tail);
-    }
-    v.set_made(made);
-    Rc::new(RefCell::new(v))
+        let take = TakeId::of(&path, bytes.as_bytes());
+        (line, crate::announcer::Sound::take(take, length, tail))
+    });
+    let voice = crate::announcer::voice_of(sounds);
+    voice.borrow_mut().set_made(made);
+    voice
 }
 
 /// A play's voice, its seed `7`.
