@@ -88,6 +88,14 @@ pub fn save_switch(on: bool) {
 pub struct Sources {
     pub host: Host,
     pub this_computer: Option<Arc<this_computer::ThisComputer>>,
+    /// The host's events taken each frame ([`Sources::poll_events`]),
+    /// kept for an open Find songs page.
+    events: std::collections::VecDeque<Event>,
+    /// The snapshots the game asked for itself, by operation: their
+    /// plugins ([`Sources::snapshot`]).
+    snapshots: std::collections::BTreeMap<ddi_source_host::protocol::OpId, String>,
+    /// Find songs pages open (each takes the events: [`Sources::finder`]).
+    finders: usize,
 }
 
 impl Sources {
@@ -148,11 +156,89 @@ impl Sources {
         let mut sources = Sources {
             host: Host::new(config, installed, on, store, wake),
             this_computer: None,
+            events: Default::default(),
+            snapshots: Default::default(),
+            finders: 0,
         };
         if let Some(folders) = folders {
             sources.add_this_computer(folders);
         }
         sources
+    }
+
+    /// Asks `plugin` for the songs it keeps ([`Host::snapshot`]), the
+    /// game's own operation: its end said in a record where it fails
+    /// ([`Sources::poll_events`]), never a page's.
+    pub fn snapshot(&mut self, plugin: &str) -> Option<ddi_source_host::protocol::OpId> {
+        let op = self.host.snapshot(plugin)?;
+        self.snapshots.insert(op, plugin.to_string());
+        Some(op)
+    }
+
+    /// [`Sources::snapshot`] of every plugin switched on that keeps
+    /// songs: how many were asked.
+    pub fn snapshot_all(&mut self) -> usize {
+        let ids: Vec<String> = self.host.plugins().map(|p| p.id().to_string()).collect();
+        ids.iter().filter(|id| self.snapshot(id).is_some()).count()
+    }
+
+    /// A Find songs page opened (`true`) or gone: while one is open, the
+    /// host's events are kept for it ([`Sources::next_event`]).
+    pub fn finder(&mut self, open: bool) {
+        if open {
+            self.finders += 1;
+        } else {
+            self.finders = self.finders.saturating_sub(1);
+            if self.finders == 0 {
+                self.events.clear();
+            }
+        }
+    }
+
+    /// The host's events taken where they happen, each frame, a page open
+    /// or not (code review 5, plugins L5: a keeping plugin's failure at
+    /// the start or at a switch was never said, and its old events waited
+    /// for the next Find songs page): a plugin stopped badly, and a
+    /// snapshot the game asked for that failed, said in a record (the
+    /// plugin by its id, what happened by its kind); the rest kept for an
+    /// open page, else let go of.
+    pub fn poll_events(&mut self) {
+        while let Some(event) = self.host.try_event() {
+            match &event {
+                Event::Stopped { plugin, why, .. } if why.strikes() => {
+                    ddi_log::warn!(
+                        target: "ddi::sources",
+                        plugin = %plugin,
+                        why = said::stop(why),
+                        status = said::status(why),
+                        "a plugin stopped"
+                    );
+                }
+                Event::Failed { op, failure, .. } if self.snapshots.contains_key(op) => {
+                    let plugin = self.snapshots.remove(op).unwrap_or_default();
+                    if !failure.is_cancelled() {
+                        ddi_log::warn!(
+                            target: "ddi::sources",
+                            plugin = %plugin,
+                            failure = said::failure(failure),
+                            "the songs a plugin keeps not listed"
+                        );
+                    }
+                    continue;
+                }
+                Event::Managed { op, .. } if self.snapshots.remove(op).is_some() => continue,
+                _ => {}
+            }
+            if self.finders > 0 {
+                self.events.push_back(event);
+            }
+        }
+    }
+
+    /// The next of the host's events for an open Find songs page.
+    pub fn next_event(&mut self) -> Option<Event> {
+        self.poll_events();
+        self.events.pop_front()
     }
 
     /// This computer on `folders` given to the host and held.
@@ -452,5 +538,110 @@ pub fn reach_kept(reach: ddi_ui::state::history::OriginReach) -> Reach {
         Shown::Play => Reach::Play,
         Shown::Rooms => Reach::Rooms,
         Shown::Keep => Reach::Keep,
+    }
+}
+
+#[cfg(all(test, unix))]
+mod events_tests {
+    use super::*;
+
+    /// A keeping plugin whose program dies at once (no Hello): installed
+    /// in `root`'s `plugins/`.
+    fn dying(root: &std::path::Path) -> ddi_source_host::Installed {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = root.join("plugins/dying");
+        let bin = dir.join("bin").join(ddi_source_host::installed::platform());
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(
+            dir.join("plugin.toml"),
+            "id = \"dying\"\nname = { en = \"Dying\" }\npublisher = \"Tests\"\nversion = \"1.0.0\"\nprotocol = [1]\nexecutable = \"dying\"\ncapabilities = [\"fetch\", \"managed\"]\ninputs = []\nreach = \"keep\"\n",
+        )
+        .unwrap();
+        let exe = bin.join("dying");
+        std::fs::write(&exe, "#!/bin/sh\nexit 3\n").unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        match ddi_source_host::discover(&root.join("plugins")).pop() {
+            Some(Found::Plugin(p)) => p,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A keeping plugin failing the snapshot the game asks for itself (at
+    /// the start, at a switch, at Look again) is said where it happens,
+    /// no Find songs page open: the plugin stopped, the songs it keeps not
+    /// listed, by its id and their kinds (code review 5, plugins L5); its
+    /// events wait for no page; an open page is handed what is not the
+    /// game's own.
+    #[test]
+    fn a_keeping_plugin_failing_its_snapshot_is_said_with_no_page_open() {
+        let root = std::env::temp_dir().join(format!("ddi-source-events-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let installed = dying(&root);
+        let mut config = HostConfig::new(root.join("cache/plugins"), root.join("data/plugin-data"));
+        config.app_version = "test".into();
+        let store = Store::open(root.join("cache/sources"), StoreLimits::default()).shared();
+        let on: BTreeSet<String> = ["dying".to_string()].into();
+        let mut s = Sources {
+            host: Host::new(config, vec![installed], &on, store, None),
+            this_computer: None,
+            events: Default::default(),
+            snapshots: Default::default(),
+            finders: 0,
+        };
+        let cap = ddi_log::testing::capture("ddi::sources=debug");
+        let said = |cap: &ddi_log::testing::Capture, message: &str| -> Vec<Vec<(String, String)>> {
+            cap.records()
+                .iter()
+                .filter(|r| r.message == message)
+                .map(|r| {
+                    r.fields
+                        .iter()
+                        .map(|(n, _)| {
+                            (
+                                n.to_string(),
+                                ddi_log::testing::text(r, n).unwrap_or_default(),
+                            )
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let until = |s: &mut Sources, cap: &ddi_log::testing::Capture, n: usize| {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while said(cap, "the songs a plugin keeps not listed").len() < n {
+                assert!(Instant::now() < deadline, "never said: {:?}", cap.records());
+                s.poll_events();
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        assert_eq!(s.snapshot_all(), 1);
+        until(&mut s, &cap, 1);
+        let stopped = said(&cap, "a plugin stopped");
+        assert_eq!(stopped.len(), 1, "{:?}", cap.records());
+        assert_eq!(stopped[0][0], ("plugin".to_string(), "dying".to_string()));
+        assert_eq!(stopped[0][1], ("why".to_string(), "Crashed".to_string()));
+        assert_eq!(
+            said(&cap, "the songs a plugin keeps not listed")[0],
+            [
+                ("plugin".to_string(), "dying".to_string()),
+                ("failure".to_string(), "Crashed".to_string())
+            ]
+        );
+        assert!(s.next_event().is_none(), "nothing waits for a page");
+        // A page open: what is not the game's own is handed to it.
+        s.finder(true);
+        assert!(s.snapshot("dying").is_some());
+        until(&mut s, &cap, 2);
+        let mut handed = Vec::new();
+        while let Some(e) = s.next_event() {
+            handed.push(e);
+        }
+        assert!(
+            matches!(handed.as_slice(), [Event::Stopped { plugin, .. }] if plugin == "dying"),
+            "{handed:?}"
+        );
+        s.finder(false);
+        s.host.shutdown();
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

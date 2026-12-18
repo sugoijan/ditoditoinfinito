@@ -99,12 +99,14 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     // why the credits' details were not taken: one of three fixed words
     // (absent, unreadable, another build's; round CR1b).
     ("desktop/src/shell.rs", "why = %why", Kind),
-    ("desktop/src/songs.rs", "plugins = asked.len()", Number),
+    ("desktop/src/songs.rs", "plugins = asked", Number),
     ("desktop/src/songs.rs", "plugin = %plugin", Kind),
     ("desktop/src/songs.rs", "songs = songs.len()", Number),
     ("desktop/src/sources/find.rs", "operation = %op", Kind),
-    ("desktop/src/sources/find.rs", "plugin = %plugin", Kind),
     ("desktop/src/sources/mod.rs", "error = %e.kind()", Kind),
+    // a song source plugin's id (its folder's name), a plugin stopped and
+    // the snapshot the game asked of it failed.
+    ("desktop/src/sources/mod.rs", "plugin = %plugin", Kind),
     ("desktop/src/start_log.rs", "{} text", Kind),
     ("desktop/src/start_log.rs", "{} step = step", Kind),
     (

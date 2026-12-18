@@ -354,11 +354,11 @@ impl Songs {
     /// snapshot is admitted ([`Songs::poll_kept`]).
     pub fn ask_kept(&self) {
         if let Some(s) = self.sources.borrow_mut().as_mut() {
-            let asked = s.host.snapshot_all();
-            if !asked.is_empty() {
+            let asked = s.snapshot_all();
+            if asked > 0 {
                 ddi_log::info!(
                     target: "ddi::sources",
-                    plugins = asked.len(),
+                    plugins = asked,
                     "the songs plugins keep asked for"
                 );
             }
@@ -1209,6 +1209,10 @@ impl Songs {
         // The songs plugins keep, as the list has them now; the DanOni
         // importer's store with the one program on it.
         let handed = self.hand_over_store();
+        // The host's events said where they happen, a page open or not.
+        if let Some(s) = self.sources.borrow_mut().as_mut() {
+            s.poll_events();
+        }
         let kept = self.poll_kept() | handed;
         let generation = self.plays.as_ref().map_or(0, |p| p.generation());
         // A change soon after the last one sent waits for its turn

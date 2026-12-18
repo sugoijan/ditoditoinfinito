@@ -204,7 +204,7 @@ pub fn switch_plugin(
         && on
         && let Some(s) = songs.sources.borrow_mut().as_mut()
     {
-        s.host.snapshot(id);
+        s.snapshot(id);
     }
     if !made && on {
         let setting = Setting::load();
@@ -259,7 +259,7 @@ pub fn installed_again(songs: Option<&Songs>, installed: Vec<Installed>) -> BTre
     // anything is asked of a plugin just found.
     songs.hand_over_store();
     if let Some(s) = songs.sources.borrow_mut().as_mut() {
-        s.host.snapshot_all();
+        s.snapshot_all();
     }
     fresh.map(|f| f.into_iter().collect()).unwrap_or_default()
 }

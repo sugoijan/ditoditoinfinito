@@ -268,6 +268,29 @@ pub struct Finder {
     opening: Option<Opening>,
 }
 
+/// Why a source is off for the run, in the page's words.
+fn off_problem(why: &Stop) -> Problem {
+    match why {
+        Stop::Incompatible { plugin_newer: true } => Problem::NeedsNewerGame,
+        Stop::Incompatible {
+            plugin_newer: false,
+        } => Problem::TooOld,
+        Stop::InvalidHello(_) => Problem::Misbehaved,
+        Stop::ProgramChanged => Problem::ProgramChanged,
+        _ => Problem::OffForTheRun,
+    }
+}
+
+impl Drop for Finder {
+    fn drop(&mut self) {
+        if let Ok(mut sources) = self.songs.sources.try_borrow_mut()
+            && let Some(s) = sources.as_mut()
+        {
+            s.finder(false);
+        }
+    }
+}
+
 impl Finder {
     pub fn new(
         env: Env,
@@ -291,6 +314,18 @@ impl Finder {
             .as_ref()
             .map(|s| s.offered().into_iter().map(|(id, _)| id).collect())
             .unwrap_or_default();
+        // The host's events are this page's from now; the sources off for
+        // the run already said so in theirs (taken where they happened).
+        let off: BTreeMap<String, Problem> = match songs.sources.borrow_mut().as_mut() {
+            Some(s) => {
+                s.finder(true);
+                offered
+                    .iter()
+                    .filter_map(|id| Some((id.clone(), off_problem(&s.host.off_why(id)?))))
+                    .collect()
+            }
+            None => BTreeMap::new(),
+        };
         let mut f = Finder {
             env,
             songs,
@@ -312,7 +347,7 @@ impl Finder {
             problem: None,
             details: None,
             note: None,
-            off: BTreeMap::new(),
+            off,
             library_keys: Rc::default(),
             library_seen: usize::MAX,
             imported: super::import::catalog()
@@ -1212,7 +1247,7 @@ impl Finder {
                 let Some(s) = sources.as_mut() else {
                     return;
                 };
-                match s.host.try_event() {
+                match s.next_event() {
                     Some(e) => e,
                     None => return,
                 }
@@ -1404,26 +1439,10 @@ impl Finder {
             Event::Stopped {
                 plugin, why, off, ..
             } => {
+                // Said in a record where it happened
+                // (`Sources::poll_events`).
                 if off {
-                    let p = match why {
-                        Stop::Incompatible { plugin_newer: true } => Problem::NeedsNewerGame,
-                        Stop::Incompatible {
-                            plugin_newer: false,
-                        } => Problem::TooOld,
-                        Stop::InvalidHello(_) => Problem::Misbehaved,
-                        Stop::ProgramChanged => Problem::ProgramChanged,
-                        _ => Problem::OffForTheRun,
-                    };
-                    self.off.insert(plugin.clone(), p);
-                }
-                if why.strikes() {
-                    ddi_log::warn!(
-                        target: "ddi::sources",
-                        plugin = %plugin,
-                        why = super::said::stop(&why),
-                        status = super::said::status(&why),
-                        "a plugin stopped"
-                    );
+                    self.off.insert(plugin.clone(), off_problem(&why));
                 }
                 self.changed();
             }
