@@ -2096,3 +2096,16 @@ fn frame_cost() {
         }
     }
 }
+
+/// The director's rules as the game runs them, serialized (the study's
+/// and the debug state's form): byte for byte as pinned (cleanup 7: the
+/// kinds' table rewritten by a builder, the tags given in it).
+#[test]
+fn the_rules_serialize_as_pinned() {
+    let json = serde_json::to_string(&*rules()).unwrap();
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14366, "017d214936380c5d25d9ae05b9128ddf".to_string())
+    );
+}
