@@ -236,16 +236,10 @@ fn code_credits(root: &Path) -> Result<InBuilds<CodeCredit>> {
                 .with_context(|| format!("THIRD_PARTY.toml: {}: reading {file}", c.name))?,
             (None, "MIT") => {
                 let template = fs::read_to_string(root.join("LICENSES/MIT.txt"))?;
-                let copyright = c
-                    .holders
-                    .iter()
-                    .map(|h| format!("Copyright (c) {h}"))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                if !template.contains("Copyright (c) <year> <copyright holders>") {
+                if !template.contains(MIT_HOLDERS) {
                     bail!("LICENSES/MIT.txt: no copyright line to fill in");
                 }
-                template.replace("Copyright (c) <year> <copyright holders>", &copyright)
+                fill_mit(&template, &c.holders)
             }
             (None, other) => bail!(
                 "THIRD_PARTY.toml: {}: a {other} entry needs a notice file",
@@ -1294,6 +1288,19 @@ fn compiled_roll(roll: &Roll) -> Result<ddi_library::credits::CompiledRoll> {
 /// Written only where it differs ([`crate::generated`]).
 fn write_if_changed(path: &Path, content: &str) -> Result<()> {
     crate::generated(path, content, false, "", "").map(|_| ())
+}
+
+/// MIT's copyright line to fill in (`LICENSES/MIT.txt`).
+const MIT_HOLDERS: &str = "Copyright (c) <year> <copyright holders>";
+
+/// MIT's notice `template` with a copyright line for each of `holders`.
+fn fill_mit(template: &str, holders: &[String]) -> String {
+    let lines = holders
+        .iter()
+        .map(|h| format!("Copyright (c) {h}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    template.replace(MIT_HOLDERS, &lines)
 }
 
 #[cfg(test)]

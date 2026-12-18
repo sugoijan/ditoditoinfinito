@@ -452,14 +452,7 @@ fn push_unique(out: &mut Vec<String>, s: impl Into<String>) {
 
 /// MIT's notice with `holders`' copyright lines.
 fn mit_notice(mit: &str, holders: &[String]) -> String {
-    let lines = holders
-        .iter()
-        .map(|h| format!("Copyright (c) {h}"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    mit.replace("Copyright (c) <year> <copyright holders>", &lines)
-        .trim_end()
-        .to_string()
+    super::fill_mit(mit, holders).trim_end().to_string()
 }
 
 /// One person's work `id` (`credits/people.toml`'s `works`), from its
