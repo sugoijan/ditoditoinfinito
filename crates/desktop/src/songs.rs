@@ -851,12 +851,19 @@ impl Songs {
     }
 
     /// [`Songs::data`] at `place` (a room's song select has its own,
-    /// `ddi_ui::state::place::ROOM_KEY`).
+    /// `ddi_ui::state::place::ROOM_KEY`: [`Songs::room_data_at`]).
     pub fn data_at(&self, place: &MenuPlace) -> SelectData {
+        let loaded = self.plays.as_ref().is_some_and(|p| p.loaded());
+        self.data_with(place, loaded)
+    }
+
+    /// The library's songs at `place`, with the player model where
+    /// `player` (singleplayer's song select, the history in; a room's has
+    /// none: code review 5, spots L2).
+    fn data_with(&self, place: &MenuPlace, player: bool) -> SelectData {
         let settings = Settings::load();
         let empty = ddi_ui::state::history::History::default();
         let history = self.plays.as_ref().map(|p| p.history());
-        let loaded = self.plays.as_ref().is_some_and(|p| p.loaded());
         let rereadable = self
             .library
             .borrow()
@@ -870,7 +877,7 @@ impl Songs {
                 &|pack| rereadable.contains(&pack.to_lowercase()),
                 &settings,
                 history.as_deref().unwrap_or(&empty),
-                loaded,
+                player,
                 place,
             )
         });
@@ -916,6 +923,12 @@ impl Songs {
             .collect()
     }
 
+    /// The library's songs at `place` for an offline room's song select
+    /// (no fetched songs): no player model, as a room's has none.
+    pub fn room_library_data_at(&self, place: &MenuPlace) -> SelectData {
+        self.data_with(place, false)
+    }
+
     /// An online room's song select's data at `place`: the library's, and
     /// where a song source is on the songs fetched in this run that a room
     /// may be given (`crate::sources::fetched::for_rooms`), in a pack of
@@ -924,18 +937,17 @@ impl Songs {
     /// knows them (`RoomClient::set_library`) and they can be added from
     /// My songs (plan `source-plugins`, stage 3).
     pub fn room_data_at(&self, place: &MenuPlace) -> SelectData {
+        // A room's song select comments on nothing: no player model.
         if !self.finding() {
-            return self.data_at(place);
+            return self.data_with(place, false);
         }
         let fetched = crate::sources::fetched::for_rooms(&self.library_keys());
         if fetched.is_empty() {
-            return self.data_at(place);
+            return self.data_with(place, false);
         }
         let settings = Settings::load();
         let empty = ddi_ui::state::history::History::default();
         let history = self.plays.as_ref().map(|p| p.history());
-        // A room's song select comments on nothing: no player model.
-        let loaded = false;
         let mut data = self.listed(|songs| {
             let all: Vec<Listed<'_>> = fetched
                 .iter()
@@ -951,7 +963,7 @@ impl Songs {
                 &|_| false,
                 &settings,
                 history.as_deref().unwrap_or(&empty),
-                loaded,
+                false,
                 place,
             )
         });

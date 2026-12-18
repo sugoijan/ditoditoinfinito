@@ -916,7 +916,8 @@ fn select(
         crate::sources::rooms::watch(&room);
         songs.room_data_at(&place.borrow())
     } else {
-        songs.data_at(&place.borrow())
+        // The library's songs alone, as a room's: no player model.
+        songs.room_library_data_at(&place.borrow())
     };
     // Options and Calibrate (the footer's links) over the room, as from
     // singleplayer's song select: back on it where it was.

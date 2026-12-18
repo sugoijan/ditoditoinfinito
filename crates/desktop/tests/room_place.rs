@@ -84,3 +84,46 @@ fn a_new_room_comes_back_where_the_last_one_was_and_singleplayer_stays() {
     assert_eq!(song(&env), picked, "the song picked");
     assert_eq!(MenuPlace::load(), solo, "singleplayer's place never moved");
 }
+
+/// A room's song select makes no player model (plan `announcer-revamp`,
+/// "a room's have none"; code review 5, spots L2): with the history in,
+/// a practice room's list leaves the model song select made last as it
+/// was, so that a play's outlook never takes one made of a room's list.
+#[test]
+fn a_rooms_song_select_makes_no_player_model() {
+    common::indexes();
+    let songs = Songs::new(Vec::new());
+    songs.skip_offer();
+    let started = std::time::Instant::now();
+    while !songs.plays.as_ref().is_some_and(|p| p.loaded()) {
+        ddi_desktop::history::poll();
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(60),
+            "the history never came in"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let (ui, env, _) = shell::theme_ui("start", Rc::new(str::to_string));
+    let mut h = Harness::with_gestures(DESIGN, DESIGN, 1.0, TextMode::Own, false);
+    h.ui = ui;
+    h.run(0.3);
+    let before = ddi_ui::state::history::model::kept();
+    common::practice::room().borrow_mut().set_rules_seen(true);
+    h.ui.push(ddi_desktop::room::room_screen_with(
+        &env,
+        Some(songs.clone()),
+        None,
+        None,
+    ));
+    h.run(0.8);
+    assert_eq!(env.state.borrow().screen, "select");
+    let after = ddi_ui::state::history::model::kept();
+    assert!(
+        match (&before, &after) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        },
+        "a room's list made a model"
+    );
+}

@@ -646,7 +646,9 @@ impl SelectPage {
                 l,
                 &settings,
                 &history,
-                plays.loaded(),
+                // A share's songs alone: no player model, as desktop's
+                // (code review 5, spots L2).
+                !self.shared.of_share && plays.loaded(),
                 &self.shared.folders.borrow(),
                 place,
             ),
