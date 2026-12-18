@@ -266,6 +266,8 @@ thread_local! {
     static STEP: RefCell<Option<gloo::timers::callback::Timeout>> = const { RefCell::new(None) };
     /// The last import's report (the debug state's `import`).
     static LAST_IMPORT: RefCell<Option<ImportReport>> = const { RefCell::new(None) };
+    /// Which song's trouble spots are worked out, and when (round S6a).
+    static SPOTS: RefCell<ddi_ui::state::history::spots::Finder> = RefCell::new(Default::default());
 }
 
 /// The page's plays.
@@ -361,6 +363,67 @@ pub(crate) fn chart_loaded(id: &str, song: &Song) {
     publish();
 }
 
+/// Song select shows song `song` (`None`: none): its trouble spots are
+/// worked out where they are not kept for its plays now (round S6a,
+/// `spots::Finder`), off the frame: the chart and the records read
+/// asynchronously, the plays judged once they are in.
+pub(crate) fn spots_for(song: Option<&str>) {
+    let p = plays();
+    let job = SPOTS.with(|f| f.borrow_mut().select(&p.history(), p.loaded(), song));
+    if let Some(job) = job {
+        find_spots(job);
+    }
+}
+
+/// The song shown's trouble spots made again where its plays changed (a
+/// play kept).
+fn spots_again() {
+    let p = plays();
+    let job = SPOTS.with(|f| {
+        f.borrow_mut()
+            .changed(&p.history(), p.loaded(), p.generation())
+    });
+    if let Some(job) = job {
+        find_spots(job);
+    }
+}
+
+/// `job` run: its chart and records read, its plays judged; the next job
+/// after it.
+fn find_spots(job: ddi_ui::state::history::spots::Job) {
+    use ddi_ui::state::history::spots;
+    spawn_local(async move {
+        let mut loaded = crate::songs::load_chart(&job.song).await;
+        if loaded.is_err()
+            && let Some(other) = crate::songs::find_by_digest(&job.digests).await
+        {
+            loaded = crate::songs::load_chart(&other).await;
+        }
+        let read = match loaded {
+            Ok(song) => records(job.ids()).await.map(|entries| (song, entries)),
+            Err(e) => Err(e.said().to_string()),
+        };
+        let made = match read {
+            Ok((song, entries)) => {
+                let made = spots::work(&job, &song, &entries);
+                for m in &made {
+                    ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), spots = %m.spots, "trouble spots made");
+                }
+                made
+            }
+            Err(e) => {
+                ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), error = %ddi_session::said::other(&e), "no trouble spots: the song or its plays did not read");
+                job.none()
+            }
+        };
+        let p = plays();
+        let next = SPOTS.with(|f| f.borrow_mut().done(&p.history(), p.loaded(), made));
+        if let Some(next) = next {
+            find_spots(next);
+        }
+    });
+}
+
 /// The next re-working step in `ms` (sooner replaces later).
 fn schedule(ms: u32) {
     let t = gloo::timers::callback::Timeout::new(ms, step);
@@ -423,6 +486,8 @@ pub(crate) fn record(
             ddi_shell::play_log::not_kept(&ddi_session::said::js_error(e));
         }
         publish();
+        // Its chart's trouble spots made again (round S6a).
+        spots_again();
         done(r.map(|()| kept))
     });
     if let Err(e) = r {

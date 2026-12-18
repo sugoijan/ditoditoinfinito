@@ -19,7 +19,7 @@ use ddi_chart::{ChartDigest, Song};
 use ddi_platform::history::{PlayStore, Reply};
 use ddi_ui::state::history::{
     FOCUS_STEP_MS, History, ImportReport, PASS_STEP_MS, PlayImport, PlaySummary, Plays,
-    REWORK_BATCH, ReworkStep, Reworked, Reworker, rework_entries,
+    REWORK_BATCH, ReworkStep, Reworked, Reworker, rework_entries, spots,
 };
 
 use crate::plays::FilePlayStore;
@@ -293,9 +293,13 @@ pub fn read_chart(id: &str, digests: &[ChartDigest]) -> Result<Song, String> {
 /// a replay or a synced file; the summaries in memory changed on the
 /// event loop's (song select's bests follow, `crate::songs`). Driven by
 /// [`Rework::poll`] from the event loop, which sleeps until
-/// [`Rework::due`].
+/// [`Rework::due`]. The trouble spots of the song song select shows are
+/// worked out on the same thread (`spots::Finder`, round S6a), kept on
+/// the event loop's for its plays' outlooks.
 pub struct Rework {
     reworker: Reworker<Arc<Song>>,
+    /// Which song's trouble spots to work out, and when.
+    spots: spots::Finder,
     /// An import under way: its thread's answers, and the plays kept so
     /// far.
     importing: Option<(Receiver<Imported>, usize)>,
@@ -404,6 +408,9 @@ enum Job {
         changes: Vec<(String, String)>,
         next_ms: u32,
     },
+    /// A song's trouble spots: its chart and its plays' records read, the
+    /// plays judged again (`spots::work`).
+    Spots(spots::Job),
 }
 
 /// What the thread answers.
@@ -419,6 +426,10 @@ enum Answer {
     Written {
         result: Result<(), String>,
         next_ms: u32,
+    },
+    Spots {
+        job: spots::Job,
+        made: Result<Vec<spots::Made>, String>,
     },
 }
 
@@ -461,6 +472,15 @@ fn run(store: &FilePlayStore, job: Job) -> Answer {
                     .unwrap_or_else(|p| Err(failed(p)));
             Answer::Written { result, next_ms }
         }
+        Job::Spots(job) => {
+            let made = std::panic::catch_unwind(|| {
+                let song = read_chart(&job.song, &job.digests)?;
+                let entries = at_once(|d| store.records(job.ids(), d))?;
+                Ok(spots::work(&job, &song, &entries))
+            })
+            .unwrap_or_else(|p| Err(failed(p)));
+            Answer::Spots { job, made }
+        }
     }
 }
 
@@ -471,6 +491,7 @@ impl Rework {
     pub fn new(store: FilePlayStore) -> Rework {
         Rework {
             reworker: Reworker::default(),
+            spots: spots::Finder::default(),
             importing: None,
             imported: None,
             store,
@@ -528,6 +549,16 @@ impl Rework {
             self.answered(plays, answer, wake);
         }
         self.import_answers(plays);
+        // A play kept (the history changed): the shown song's trouble
+        // spots made again where its plays changed; never in a play.
+        if !playing {
+            let job = self
+                .spots
+                .changed(&plays.history(), plays.loaded(), plays.generation());
+            if let Some(job) = job {
+                self.send(plays, Job::Spots(job), wake);
+            }
+        }
         if !ready || self.next.is_none_or(|t| t > Instant::now()) {
             return;
         }
@@ -559,6 +590,21 @@ impl Rework {
                     );
                 }
             }
+        }
+    }
+
+    /// Song select shows song `song` (`None`: none): its trouble spots are
+    /// worked out on the history's thread where they are not kept for its
+    /// plays now (round S6a, `spots::Finder`).
+    pub fn spots_for(
+        &mut self,
+        plays: &Plays,
+        song: Option<&str>,
+        wake: Option<&Arc<dyn Fn() + Send + Sync>>,
+    ) {
+        let job = self.spots.select(&plays.history(), plays.loaded(), song);
+        if let Some(job) = job {
+            self.send(plays, Job::Spots(job), wake);
         }
     }
 
@@ -694,6 +740,24 @@ impl Rework {
             } => {
                 self.reworker.worked();
                 self.schedule(next_ms);
+            }
+            Answer::Spots { job, made } => {
+                let made = match made {
+                    Ok(made) => {
+                        for m in &made {
+                            ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), spots = %m.spots, "trouble spots made");
+                        }
+                        made
+                    }
+                    Err(e) => {
+                        ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), error = %ddi_session::said::other(&e), "no trouble spots: the song or its plays did not read");
+                        job.none()
+                    }
+                };
+                let next = self.spots.done(&plays.history(), plays.loaded(), made);
+                if let Some(job) = next {
+                    self.send(plays, Job::Spots(job), wake);
+                }
             }
         }
     }

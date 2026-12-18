@@ -1487,6 +1487,13 @@ impl Songs {
                 if let Some(p) = sound {
                     p.borrow_mut().select(song.as_deref());
                 }
+                // Its trouble spots worked out off the frame (round S6a).
+                if let (Some(plays), Some(rework)) =
+                    (&self.plays, self.rework.borrow_mut().as_mut())
+                {
+                    let wake = self.wake.borrow().clone();
+                    rework.spots_for(plays, song.as_deref(), wake.as_ref());
+                }
             }
             SelectCall::Volume(volume) => {
                 if let Some(p) = sound {

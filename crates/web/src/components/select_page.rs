@@ -892,6 +892,8 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
     let link = shared.link.clone();
     match call {
         SelectCall::Selected { song, from_pad } => {
+            // Its trouble spots worked out off the frame (round S6a).
+            crate::history::spots_for(song.as_deref());
             // A song left in a kept folder: its access asked in this
             // gesture (a key, a click, a tap; WebKit counts no pad press,
             // and there the preview waits for a tap), so its preview can
