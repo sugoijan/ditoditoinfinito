@@ -103,6 +103,12 @@ pub enum Step {
     Noted {
         at: f64,
     },
+    /// A retort decided at `at` lets the praise be heard first (round
+    /// S3c): it cuts in at `until`.
+    Heard {
+        at: f64,
+        until: f64,
+    },
 }
 
 /// Whether the announcer's report counted it among the lines passed over
@@ -460,6 +466,9 @@ impl Entry {
                     fade * 1000.0
                 ),
                 Step::Noted { at } => format!("noted at {at:.3}"),
+                Step::Heard { at, until } => {
+                    format!("decided at {at:.3}, the praise heard until {until:.3}")
+                }
                 Step::Dropped { at, reason } => format!(
                     "dropped at {at:.3}: {}",
                     match reason {
@@ -515,6 +524,9 @@ impl Entry {
                         }
                         Reason::Replaced { by } => format!("held, its place taken by #{by}"),
                         Reason::HeldAtEnd { by } => format!("still held at the end, #{by}"),
+                        Reason::PraiseTaken { by } => {
+                            format!("#{by} took the praise first")
+                        }
                     }
                 ),
             });

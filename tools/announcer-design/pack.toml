@@ -2236,10 +2236,15 @@ texts = [
 #   more) lands while a praise line is being said, or up to 0.4 s after its
 #   voice ends (O5, decided 2026-12-15). Where it is due and the pack has
 #   it, it is said instead of combo stopped (one mistake, one line). It cuts
-#   the praise line (O4, decided 2026-12-15), with the cut's fade.
-# What the player just did or saw: They made a mistake just as the announcer
-#   was praising them; that praise line has just been cut short, maybe
-#   mid-word.
+#   the praise line (O4, decided 2026-12-15), with the cut's fade, but never
+#   before half the praise's voice has been heard (round S3c, the
+#   maintainer's "halfway" of 2026-12-18, a number to adjust): a mistake
+#   earlier draws it then, and it waits till that point; an urgent line or
+#   the play's end coming meanwhile takes the praise and the retort is not
+#   said.
+# What the player just did or saw: They made a mistake while the announcer
+#   was praising them; that praise line has just been cut short, at least
+#   half of it heard.
 # It may not assume:
 # - Which praise it answers: a milestone, a strong remark, a spot clean, a
 #   full combo line.

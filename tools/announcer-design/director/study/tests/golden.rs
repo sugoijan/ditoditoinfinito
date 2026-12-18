@@ -341,7 +341,9 @@ fn the_decisions_of_round_av9_come_out_as_decided() {
         "sense-against-event",
         Some(("pack_sense", "neutral_on_praise".into())),
     ));
-    assert!(f.contains(&p("retort", "said")), "{f:?}");
+    // The miss half a second into the milestone's 1.5 s voice: the
+    // retort waits for its half to be heard (round S3c), then cuts it.
+    assert!(f.contains(&p("retort", "waited_then_said")), "{f:?}");
     assert!(f.contains(&p("milestone", "said_then_cut")), "{f:?}");
 }
 

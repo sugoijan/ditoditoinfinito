@@ -321,6 +321,13 @@ pub enum Step {
     Noted {
         at: f64,
     },
+    /// A retort decided at `at` that lets the praise it answers be heard
+    /// first (round S3c, [`crate::Retort::heard`]): it cuts in at
+    /// `until`.
+    Heard {
+        at: f64,
+        until: f64,
+    },
 }
 
 /// What holds a remark back (round S2d, [`crate::Spacing`]).
@@ -445,6 +452,9 @@ pub enum Reason {
     /// A remark held back by the spacing when the play ended (its end
     /// line, entry `by`), or the voice went on elsewhere.
     HeldAtEnd { by: usize },
+    /// A retort waiting for its praise to be heard (round S3c): entry
+    /// `by` (an urgent line, an outcome) took the praise first.
+    PraiseTaken { by: usize },
 }
 
 /// A moment's end, in one word.

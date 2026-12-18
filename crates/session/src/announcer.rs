@@ -1899,6 +1899,10 @@ impl<B> Announcer<B> {
                         reason: reason.clone(),
                     },
                     DStep::Noted { at } => Step::Noted { at: *at },
+                    DStep::Heard { at, until } => Step::Heard {
+                        at: *at,
+                        until: *until,
+                    },
                     // A pack's own class or sense: the study's.
                     DStep::Raised { .. }
                     | DStep::Lowered { .. }

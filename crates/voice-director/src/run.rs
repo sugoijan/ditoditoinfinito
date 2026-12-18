@@ -199,6 +199,15 @@ struct Now {
     end: bool,
 }
 
+/// A retort waiting for the praise it answers to be heard (round S3c):
+/// entry `entry`, cutting entry `praise` at `at`.
+#[derive(Clone, Copy, Debug)]
+struct RetortWait {
+    entry: usize,
+    praise: usize,
+    at: f64,
+}
+
 #[derive(Clone, Debug)]
 struct Queued {
     entry: usize,
@@ -227,6 +236,9 @@ pub struct Director<'a> {
     said: BTreeMap<String, usize>,
     retorts: u32,
     last_retort: Option<f64>,
+    /// A retort decided over praise not yet heard for long enough
+    /// ([`crate::Retort::heard`], round S3c): it cuts in at its time.
+    retort_wait: Option<RetortWait>,
     /// The voice's time its play started at: the retort's first seconds
     /// count from it ([`Director::play_starts_at`]).
     play_from: f64,
@@ -305,6 +317,7 @@ impl<'a> Director<'a> {
             said: BTreeMap::new(),
             retorts: 0,
             last_retort: None,
+            retort_wait: None,
             play_from: 0.0,
             commands: Vec::new(),
             issued: 0,
@@ -420,7 +433,7 @@ impl<'a> Director<'a> {
     /// end, the results' lines), the starts given for the times ahead.
     pub fn flush(&mut self, lines: &mut dyn Lines) -> bool {
         let mut changed = false;
-        while !self.waiting.is_empty() {
+        while !self.waiting.is_empty() || self.retort_wait.is_some() {
             let free = self
                 .now
                 .as_ref()
@@ -431,7 +444,12 @@ impl<'a> Director<'a> {
                 .iter()
                 .filter_map(|w| w.until)
                 .min_by(f64::total_cmp);
-            let Some(t) = [free, expiry].into_iter().flatten().min_by(f64::total_cmp) else {
+            let retort = self.retort_wait.map(|w| w.at);
+            let Some(t) = [free, expiry, retort]
+                .into_iter()
+                .flatten()
+                .min_by(f64::total_cmp)
+            else {
                 break;
             };
             if !self.advance(t, lines) {
@@ -444,7 +462,7 @@ impl<'a> Director<'a> {
 
     /// Whether a line waits to be said.
     pub fn has_waiting(&self) -> bool {
-        !self.waiting.is_empty()
+        !self.waiting.is_empty() || self.retort_wait.is_some()
     }
 
     /// Whether entry `id` waits to be said (queued, or a remark the
@@ -452,6 +470,7 @@ impl<'a> Director<'a> {
     pub fn is_waiting(&self, id: usize) -> bool {
         self.waiting.iter().any(|w| w.entry == id)
             || self.held.as_ref().is_some_and(|h| h.entry == id)
+            || self.retort_wait.is_some_and(|w| w.entry == id)
     }
 
     /// The remark the spacing holds back (round S2d): its entry and its
@@ -571,6 +590,7 @@ impl<'a> Director<'a> {
             })
             || self.dues.iter().any(|&d| d < to - 1e-9)
             || self.held.as_ref().is_some_and(|h| h.until <= to)
+            || self.retort_wait.is_some_and(|w| w.at <= to)
     }
 
     /// Runs the time on to `to`: waiting moments whose window closes,
@@ -594,14 +614,17 @@ impl<'a> Director<'a> {
                 .min_by(f64::total_cmp);
             let quiet = self.now.as_ref().filter(|n| n.freed).map(|n| n.sound_end);
             let release = self.held.as_ref().map(|h| h.until);
-            let next = [expiry, free, quiet, release]
+            let retort = self.retort_wait.map(|w| w.at);
+            let next = [retort, expiry, free, quiet, release]
                 .into_iter()
                 .flatten()
                 .filter(|&x| x <= to)
                 .min_by(f64::total_cmp);
             let Some(t) = next else { break };
             changed = true;
-            if expiry == Some(t) {
+            if retort == Some(t) {
+                self.retort_cuts_in(t, lines);
+            } else if expiry == Some(t) {
                 let behind = self.now.as_ref().map_or(0, |n| n.entry);
                 let free_at = free.unwrap_or(t);
                 let gone: Vec<Queued> = self
@@ -747,6 +770,12 @@ impl<'a> Director<'a> {
             if !k.has(Tag::Mistake) || told.contains_key(&s) {
                 continue;
             }
+            // Another mistake while a retort waits to cut in (round S3c):
+            // nothing new, told by it.
+            if let Some(w) = self.retort_wait {
+                told.insert(s, w.entry);
+                continue;
+            }
             if !retorts.is_empty() {
                 break;
             }
@@ -837,7 +866,11 @@ impl<'a> Director<'a> {
     fn retort_for(&self, t: f64, lines: &dyn Lines) -> Option<(&'a Kind, usize)> {
         let r = &self.rules.retort;
         let kind = self.rules.kinds.iter().find(|k| k.has(Tag::Retort))?;
-        if !r.enabled || t - self.play_from < r.not_before || self.retorts >= r.per_play {
+        if !r.enabled
+            || t - self.play_from < r.not_before
+            || self.retorts >= r.per_play
+            || self.retort_wait.is_some()
+        {
             return None;
         }
         if self.last_retort.is_some_and(|l| t - l < r.cooldown) {
@@ -876,8 +909,25 @@ impl<'a> Director<'a> {
             },
         );
         let speaking = self.now.as_ref().is_some_and(|n| n.entry == praise) && !self.free(t);
+        // Round S3c: never before the praise has been heard for its
+        // part `heard` of its voice; decided now, it waits till then.
+        let heard = self
+            .now
+            .as_ref()
+            .filter(|_| speaking)
+            .map(|n| n.start + self.rules.retort.heard.clamp(0.0, 1.0) * (n.voiced_end - n.start))
+            .filter(|&at| at > t);
         if !speaking {
             self.start(id, t, false, lines);
+        } else if self.rules.retort.cuts
+            && let Some(at) = heard
+        {
+            self.trace[id].steps.push(Step::Heard { at: t, until: at });
+            self.retort_wait = Some(RetortWait {
+                entry: id,
+                praise,
+                at,
+            });
         } else if self.rules.retort.cuts {
             let next = self.cut(t, id, CutRule::Retort);
             self.start(id, next, false, lines);
@@ -886,6 +936,20 @@ impl<'a> Director<'a> {
         }
         self.retorts += 1;
         self.last_retort = Some(t);
+    }
+
+    /// The retort waiting (round S3c) cuts in at `t`: the praise heard
+    /// for long enough, it cuts it as a retort does at once.
+    fn retort_cuts_in(&mut self, t: f64, lines: &mut dyn Lines) {
+        let Some(w) = self.retort_wait.take() else {
+            return;
+        };
+        let next = if self.now.as_ref().is_some_and(|n| n.entry == w.praise) && !self.free(t) {
+            self.cut(t, w.entry, CutRule::Retort)
+        } else {
+            t
+        };
+        self.start(w.entry, next, true, lines);
     }
 
     fn decide(&mut self, id: usize, m: &Moment, t: f64, lines: &mut dyn Lines) {
@@ -1414,6 +1478,21 @@ impl<'a> Director<'a> {
         };
         let Some(n) = self.now.take() else { return t };
         self.ended = None;
+        // The praise a retort waits to cut (round S3c) taken by another
+        // line first: the retort is not said after it.
+        if let Some(w) = self.retort_wait
+            && w.praise == n.entry
+            && w.entry != by
+        {
+            self.retort_wait = None;
+            let reason = match rule {
+                CutRule::Skip => Reason::Skipped { by },
+                CutRule::Covered => Reason::Silenced { by },
+                CutRule::Stop => Reason::Stopped { by },
+                _ => Reason::PraiseTaken { by },
+            };
+            self.drop_entry(w.entry, t, reason);
+        }
         self.fades.retain(|f| f.until > t);
         // A line cut ends with its fade.
         if let Some((end, by)) = self.last_end

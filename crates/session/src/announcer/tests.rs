@@ -830,10 +830,15 @@ fn a_mistake_under_praise_draws_the_retort_which_cuts_it() {
     );
     assert_eq!(fate(&a, "gameplay combo stopped"), Some(trace::Fate::Told));
     assert_eq!(audio.stopped, [(1, CUT_FADE)]);
-    // The retort starts as the cut does.
+    // The retort starts as the cut does: once half the praise's 1.5 s
+    // voice is heard (round S3c), the miss 0.5 s into it; a miss later
+    // than that, at once.
+    let said = a.trace.spoken();
+    assert!((said[1].1 - (said[0].1 + 0.75)).abs() < 1e-9, "{said:?}");
+    let (a, _) = play(&with, &[(20.0, 100, 1.0)]);
     let said = a.trace.spoken();
     assert!(
-        (said[1].1 - TIMING.at(20.5 + LEAD)).abs() < 0.02,
+        (said[1].1 - TIMING.at(21.0 + LEAD)).abs() < 0.02,
         "{said:?}"
     );
     // Within 0.4 s after the praise's voice: still drawn; later, combo

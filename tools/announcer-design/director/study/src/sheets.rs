@@ -614,9 +614,9 @@ pub fn situations() -> Vec<Situation> {
             kind: "retort",
             lines: &["gameplay retort"],
             when_proposed: Some(
-                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5, decided 2026-12-15). Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4, decided 2026-12-15), with the cut's fade.",
+                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5, decided 2026-12-15). Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4, decided 2026-12-15), with the cut's fade, but never before half the praise's voice has been heard (round S3c, the maintainer's \"halfway\" of 2026-12-18, a number to adjust): a mistake earlier draws it then, and it waits till that point; an urgent line or the play's end coming meanwhile takes the praise and the retort is not said.",
             ),
-            saw: "They made a mistake just as the announcer was praising them; that praise line has just been cut short, maybe mid-word.",
+            saw: "They made a mistake while the announcer was praising them; that praise line has just been cut short, at least half of it heard.",
             not_assume: &[
                 "Which praise it answers: a milestone, a strong remark, a spot clean, a full combo line.",
                 "What the mistake was (a miss, a hold let go, a mine).",

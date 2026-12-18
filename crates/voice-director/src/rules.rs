@@ -598,6 +598,11 @@ pub struct Retort {
     /// In a battle stage, against the player's own praise (never a
     /// battle line).
     pub in_stage: bool,
+    /// Round S3c: the part of the praise's voice heard before the
+    /// retort cuts it (0 to 1). A mistake earlier still draws it, which
+    /// waits till then. The maintainer's "halfway", 0.5: "or some point
+    /// that might need adjusting".
+    pub heard: f64,
 }
 
 /// The draft's choices that change what the director does, each the
@@ -1654,6 +1659,7 @@ impl Default for Rules {
                 per_play: 2,
                 not_before: 10.0,
                 in_stage: true,
+                heard: 0.5,
             },
             choices: Choices {
                 battle_cuts_milestones: false,

@@ -279,7 +279,14 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     "Dropped at {t:.2}: still held back by the spacing as the play ended ({}).",
                     name(trace, *by)
                 ),
+                Reason::PraiseTaken { by } => format!(
+                    "Dropped at {t:.2}: {} took the praise it waited to cut first; never said after it.",
+                    name(trace, *by)
+                ),
             },
+            Step::Heard { at, until } => format!(
+                "Decided at {at:.2}, it lets the praise be heard first: it cuts in at {until:.2}, once the rules' part of the praise's voice is heard (round S3c)."
+            ),
             Step::Noted { at: t } => {
                 if e.kind == "stop" {
                     format!(

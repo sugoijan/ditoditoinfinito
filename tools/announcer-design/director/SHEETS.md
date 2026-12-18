@@ -2323,11 +2323,16 @@ when a mistake (what breaks the combo; under DDI also a life loss of 10
 or more) lands while a praise line is being said, or up to 0.4 s after
 its voice ends (O5, decided 2026-12-15). Where it is due and the pack
 has it, it is said instead of combo stopped (one mistake, one line). It
-cuts the praise line (O4, decided 2026-12-15), with the cut's fade.
+cuts the praise line (O4, decided 2026-12-15), with the cut's fade, but
+never before half the praise's voice has been heard (round S3c, the
+maintainer's "halfway" of 2026-12-18, a number to adjust): a mistake
+earlier draws it then, and it waits till that point; an urgent line or
+the play's end coming meanwhile takes the praise and the retort is not
+said.
 
-**What the player just did or saw**: They made a mistake just as the
+**What the player just did or saw**: They made a mistake while the
 announcer was praising them; that praise line has just been cut short,
-maybe mid-word.
+at least half of it heard.
 
 **It may not assume**:
 

@@ -777,6 +777,7 @@ function renderRules() {
   ${ruleRow(["retort", "enabled"], "The retort", "bool")}
   ${ruleRow(["retort", "cuts"], "It cuts the praise (off: follows its voiced end)", "bool", { o: "O4" })}
   ${ruleRow(["retort", "window"], "Its window after the praise's voiced end", "num", { o: "O5", step: 0.05, unit: "s" })}
+  ${ruleRow(["retort", "heard"], "The part of the praise's voice heard before it cuts in (0 to 1)", "num", { step: 0.05 })}
   ${ruleRow(["retort", "cooldown"], "Seconds between two", "num", { step: 1, unit: "s" })}
   ${ruleRow(["retort", "per_play"], "At most a play", "num", { step: 1 })}
   ${ruleRow(["retort", "not_before"], "Never in a play's first", "num", { step: 1, unit: "s" })}

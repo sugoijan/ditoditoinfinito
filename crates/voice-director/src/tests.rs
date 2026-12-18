@@ -153,6 +153,151 @@ fn no_retort_before_its_first_second_nor_past_its_budget() {
     assert_eq!(r.trace.iter().filter(|e| e.kind == "retort").count(), 1);
 }
 
+/// Round S3c: the retort lets the praise be heard first. The milestone
+/// says 1.5 s of voice from 30.0: a mistake before 30.75 (half of it,
+/// `Retort::heard`) draws the retort then, which cuts in at 30.75; at
+/// or after it, at once as before.
+#[test]
+fn the_retort_lets_the_praise_be_heard_halfway_first() {
+    for (miss, cuts_at, waits) in [
+        (30.15, 30.75, true),
+        (30.75, 30.75, false),
+        (31.2, 31.2, false),
+    ] {
+        let r = run(
+            &Rules::default(),
+            &pack(true),
+            Place::Play,
+            &[
+                m(30.0, "milestone"),
+                about(miss, "combo_broken", 1),
+                about(miss, "mistake", 1),
+            ],
+        );
+        let retort = r.trace.iter().find(|e| e.kind == "retort").unwrap();
+        assert_eq!(said_at(&r, retort.id), Some(cuts_at), "{miss}");
+        let heard = retort.steps.iter().find_map(|s| match s {
+            Step::Heard { at, until } => Some((*at, *until)),
+            _ => None,
+        });
+        assert_eq!(heard, waits.then_some((miss, 30.75)), "{miss}");
+        assert_eq!(
+            retort.fate,
+            if waits {
+                Fate::WaitedThenSaid
+            } else {
+                Fate::Said
+            },
+            "{miss}"
+        );
+        // The praise cut as the retort cuts in; the mistake told by it,
+        // the retort counted from the mistake.
+        assert_eq!(r.trace[0].fate, Fate::SaidThenCut);
+        assert!(
+            r.trace[0].steps.iter().any(
+                |s| matches!(s, Step::Cut { at, by, .. } if *at == cuts_at && *by == retort.id)
+            )
+        );
+        assert!(
+            r.trace
+                .iter()
+                .filter(|e| e.kind != "retort" && e.subject == Some(1))
+                .all(|e| e.fate == Fate::Told)
+        );
+        assert_eq!(r.states.last().unwrap().retort.last, Some(miss));
+    }
+    // A part of none: at once, as before round S3c.
+    let mut rules = Rules::default();
+    rules.retort.heard = 0.0;
+    let r = run(
+        &rules,
+        &pack(true),
+        Place::Play,
+        &[m(30.0, "milestone"), about(30.15, "mistake", 1)],
+    );
+    let retort = r.trace.iter().find(|e| e.kind == "retort").unwrap();
+    assert_eq!(said_at(&r, retort.id), Some(30.15));
+}
+
+/// While the retort waits (round S3c), an urgent line or the play's end
+/// takes the praise as its class says, and the retort is dropped, never
+/// said after it; another mistake raises nothing new.
+#[test]
+fn a_waiting_retort_gives_way_and_tells_a_second_mistake() {
+    let mut p = pack(true);
+    p.lines.push(line("gameplay last life", 1.6, 1.1));
+    for (kind, line) in [
+        ("last_life", "gameplay last life"),
+        ("cleared", "gameplay cleared"),
+    ] {
+        let r = run(
+            &Rules::default(),
+            &p,
+            Place::Play,
+            &[
+                m(30.0, "milestone"),
+                about(30.15, "mistake", 1),
+                m(30.4, kind),
+            ],
+        );
+        let retort = r.trace.iter().find(|e| e.kind == "retort").unwrap();
+        let taker = r.trace.iter().find(|e| e.kind == kind).unwrap();
+        assert_eq!(taker.line.as_deref(), Some(line));
+        assert_eq!(said_at(&r, taker.id), Some(30.4), "{kind}");
+        assert_eq!(retort.fate, Fate::Dropped, "{kind}");
+        assert!(retort.steps.iter().any(|s| matches!(
+            s,
+            Step::Dropped { at, reason: Reason::PraiseTaken { by } } if *at == 30.4 && *by == taker.id
+        )));
+        assert!(
+            !r.commands
+                .iter()
+                .any(|c| matches!(c, Command::Start { entry, .. } if *entry == retort.id))
+        );
+    }
+    // Two mistakes while it waits: one retort, at halfway, telling both.
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[
+            m(30.0, "milestone"),
+            about(30.15, "mistake", 1),
+            about(30.4, "combo_broken", 2),
+            about(30.4, "mistake", 2),
+        ],
+    );
+    let retorts: Vec<&Entry> = r.trace.iter().filter(|e| e.kind == "retort").collect();
+    assert_eq!(retorts.len(), 1);
+    assert_eq!(said_at(&r, retorts[0].id), Some(30.75));
+    let told: Vec<(&str, Option<u32>, Fate)> = r
+        .trace
+        .iter()
+        .filter(|e| e.kind != "retort" && e.subject.is_some())
+        .map(|e| (e.kind.as_str(), e.subject, e.fate))
+        .collect();
+    assert!(told.iter().all(|e| e.2 == Fate::Told), "{told:?}");
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert_eq!(r.states.last().unwrap().retort.used, 1);
+}
+
+/// A retort waiting (round S3c) wakes the frame it cuts in at.
+#[test]
+fn a_waiting_retort_is_a_change_by_its_time() {
+    let rules = Rules::default();
+    let p = pack(true);
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    d.frame(30.0, &[m(30.0, "milestone")], &mut lines);
+    d.frame(30.15, &[about(30.15, "mistake", 1)], &mut lines);
+    assert!(d.has_waiting());
+    assert!(!d.changes_by(30.7));
+    assert!(d.changes_by(30.75));
+    d.advance(30.75, &mut lines);
+    assert!(!d.has_waiting());
+    assert_eq!(d.speaking().map(|s| s.kind), Some("retort".to_string()));
+}
+
 /// The game's voice runs on the audio clock, its play starting anywhere
 /// on it (round S3b): the retort's first 10 s count from the play's
 /// start, as given ([`Director::play_starts_at`]).
