@@ -23,6 +23,9 @@ mod origin_tests;
 mod plays;
 mod replay;
 mod reworker;
+pub mod spots;
+#[cfg(test)]
+mod spots_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 pub mod timing;

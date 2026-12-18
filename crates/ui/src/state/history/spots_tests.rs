@@ -1,0 +1,426 @@
+//! A chart's trouble spots (round S6a, `trouble-spots-v0`): small plays
+//! made here, judged again from their input logs; never a real history.
+
+use ddi_chart::formats::sm::parse_simfile;
+use ddi_chart::{Song, Tick};
+use ddi_engine::player::{PlayOptions, Player};
+
+use super::spots::*;
+use super::tests::{ddi_key, record};
+use super::*;
+
+/// 32 measures at 120 BPM, a quarter note each beat: a part (four beats,
+/// two seconds) is a measure.
+fn song() -> Song {
+    let measure = "1000\n0100\n0010\n0001\n";
+    let notes = vec![measure; 32].join(",\n");
+    let sm = format!(
+        "#TITLE:Spots;#OFFSET:0;#BPMS:0=120;\n#NOTES:\n dance-single:\n :\n Hard:\n 6:\n 0,0,0,0,0:\n{notes};\n"
+    );
+    parse_simfile(&sm, "sm").unwrap()
+}
+
+/// How a play goes.
+#[derive(Clone, Copy)]
+struct Way<'a> {
+    /// The parts whose notes are not pressed (missed).
+    missed: &'a [usize],
+    /// Every press this late, seconds.
+    bias: f64,
+    /// The song offset it was played under.
+    offset: f64,
+    /// Quit at this song second (the song's own).
+    quit: Option<f64>,
+    /// Each part's first note not pressed either.
+    firsts: bool,
+}
+
+const CLEAN: Way = Way {
+    missed: &[],
+    bias: 0.0,
+    offset: 0.0,
+    quit: None,
+    firsts: false,
+};
+
+/// DDI with Practice on: a play whose life runs out goes on to the end
+/// (a failure), so that every part is reached.
+fn practice() -> RulesetKey {
+    let mut key = ddi_key();
+    key.ddi = Some(ddi_engine::rules::ddi::DdiOptions {
+        practice: true,
+        ..key.ddi.unwrap_or_default()
+    });
+    key
+}
+
+/// A kept play of `song`'s chart `n` minutes into the history, as `way`
+/// says, under DDI with Practice on ([`practice`]): its id, summary and
+/// entry.
+fn kept_play(song: &Song, n: u32, way: Way) -> (String, PlaySummary, PlayEntry) {
+    let rules = practice();
+    let shifted = song.shifted(way.offset);
+    let player = Player::new(
+        &shifted,
+        0,
+        rules.build(&shifted.charts[0]),
+        PlayOptions::default(),
+    );
+    let mut inputs = Vec::new();
+    for p in ddi_engine::autoplay::script(player.judge().notes(), way.bias) {
+        let own = p.press - way.bias - way.offset;
+        let part = (own / 2.0 + 1e-6).floor() as usize;
+        let first = ((own * 2.0 + 1e-6).floor() as i64) % 4 == 0;
+        if way.missed.contains(&part) || way.quit.is_some_and(|q| own >= q) || (way.firsts && first)
+        {
+            continue;
+        }
+        for (time, pressed) in [(p.press, true), (p.release, false)] {
+            inputs.push(LoggedInput {
+                time,
+                lane: p.lane,
+                pressed,
+            });
+        }
+    }
+    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let log = PlayLog {
+        start: 0.0,
+        inputs,
+        end: way.quit.map(|q| q + way.offset),
+        ..Default::default()
+    };
+    let results = replay(&shifted, 0, &rules, &PlayOptions::default(), &log);
+    let time = 1_760_000_000_000.0 + f64::from(n) * 60_000.0;
+    let mut r = record(song, 0, &rules, time, false);
+    r.song_offset = way.offset;
+    r.ended = if results.quit {
+        Ending::Quit
+    } else if results.failed {
+        Ending::Failed
+    } else {
+        Ending::Finished
+    };
+    let id = format!("p{n:02}");
+    let (entry, summary) = new_entry(id.clone(), &r, &log, &results).unwrap();
+    (id, summary, entry)
+}
+
+/// The spots of `plays` (oldest first) for DDI's key, `skill` given.
+fn spots_of(
+    song: &Song,
+    plays: &[(String, PlaySummary, PlayEntry)],
+    skill: Option<Skill>,
+) -> Spots {
+    let mut h = History::default();
+    for (id, s, _) in plays {
+        h.add(id.clone(), s.clone());
+    }
+    let key = BestKey {
+        digest: song.chart_digest(0),
+        ruleset: ddi_key().best_key(),
+        assist: false,
+    };
+    let to_read = plays_of(&h, &key);
+    let entries: Vec<PlayEntry> = plays.iter().map(|(_, _, e)| e.clone()).collect();
+    let reads: Vec<Read> = to_read
+        .iter()
+        .map(|t| Read {
+            id: &t.id,
+            ruleset: &t.ruleset,
+            entry: entries.iter().find(|e| e.id == t.id).unwrap(),
+        })
+        .collect();
+    make(song, key.digest, &reads, skill)
+}
+
+fn many(song: &Song, ways: &[Way]) -> Vec<(String, PlaySummary, PlayEntry)> {
+    ways.iter()
+        .enumerate()
+        .map(|(i, w)| kept_play(song, i as u32, *w))
+        .collect()
+}
+
+/// Three plays erring in the same parts make a spot of them: its parts,
+/// its ticks, its first note, never gone through clean before.
+#[test]
+fn three_plays_erring_in_the_same_parts_make_a_spot() {
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let s = spots_of(&song, &many(&song, &[err, err, err]), None);
+    assert_eq!(s.why.counted.len(), 3, "{s}");
+    assert_eq!(s.floor, Judgement::W1, "{s}");
+    assert_eq!(s.why.trouble, [5, 6], "{s}");
+    assert_eq!(s.spots.len(), 1, "{s}");
+    let spot = &s.spots[0];
+    assert_eq!((spot.first_part, spot.last_part), (5, 6));
+    assert_eq!((spot.from, spot.to), (Tick(20 * 48), Tick(28 * 48)));
+    assert_eq!(spot.first_note, Tick(20 * 48));
+    assert!(!spot.clean_before);
+    assert_eq!(spot.rates, [1.0, 1.0]);
+    let t = s.trouble().unwrap();
+    assert_eq!(t.floor, Judgement::W1);
+    assert!(t.spans[0].unwrap().first_time && t.spans[1].is_none());
+    assert!(
+        s.to_string()
+            .contains("spot 1: parts 5 to 6 (beats 20 to 28)"),
+        "{s}"
+    );
+    // A fourth, older, went through it clean: not the first time.
+    let s = spots_of(&song, &many(&song, &[CLEAN, err, err, err]), None);
+    assert_eq!(s.spots.len(), 1, "{s}");
+    assert!(s.spots[0].clean_before, "{s}");
+    assert!(!s.trouble().unwrap().spans[0].unwrap().first_time);
+}
+
+/// A chart played twice has none, whatever the two did.
+#[test]
+fn a_chart_played_twice_has_no_spot() {
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let s = spots_of(&song, &many(&song, &[err, err]), None);
+    assert!(s.spots.is_empty() && s.why.trouble.is_empty(), "{s}");
+}
+
+/// A chart that goes wrong all through is no spot anywhere: a part's rate
+/// is against the player's own mean on the chart.
+#[test]
+fn a_chart_erring_everywhere_has_no_spot() {
+    let song = song();
+    // Each part's first note missed by every play: every part's rate a
+    // quarter, the mean's.
+    let firsts = Way {
+        firsts: true,
+        ..CLEAN
+    };
+    let s = spots_of(&song, &many(&song, &[firsts; 4]), None);
+    assert_eq!(s.why.counted.len(), 4, "{s}");
+    assert!((s.why.mean_rate - 0.25).abs() < 1e-9, "{s}");
+    assert!(s.spots.is_empty() && s.why.trouble.is_empty(), "{s}");
+}
+
+/// Each outlier test leaves its play out and says why; the rest still
+/// find the spot.
+#[test]
+fn each_outlier_test_leaves_its_play_out_and_says_so() {
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    // Timing shifted: one play pressed 40 ms late all through.
+    let late = Way { bias: 0.040, ..err };
+    let s = spots_of(&song, &many(&song, &[err, late, err, err]), None);
+    assert_eq!(s.why.left_out.len(), 1, "{s}");
+    assert_eq!(s.why.left_out[0].0, "p01");
+    assert!(
+        matches!(s.why.left_out[0].1, Outlier::TimingShifted { offset_ms, .. } if (offset_ms - 40.0).abs() < 1.0),
+        "{s}"
+    );
+    assert!(
+        s.to_string().contains("p01 left out, timing shifted"),
+        "{s}"
+    );
+    assert_eq!(s.spots.len(), 1, "{s}");
+    // Errors far above their own: five plays with a slip each, one that
+    // missed most of the chart.
+    let slip = Way {
+        missed: &[2],
+        ..CLEAN
+    };
+    let bad = Way {
+        missed: &[1, 2, 3, 4, 7, 8],
+        ..CLEAN
+    };
+    let s = spots_of(
+        &song,
+        &many(&song, &[slip, slip, bad, slip, slip, slip]),
+        None,
+    );
+    assert_eq!(s.why.left_out.len(), 1, "{s}");
+    assert_eq!(s.why.left_out[0].0, "p02");
+    assert!(matches!(s.why.left_out[0].1, Outlier::Errors { .. }), "{s}");
+    assert!(s.to_string().contains("errors far above their own"), "{s}");
+    // Far below the skill estimate, where it is confident: a finished
+    // play well under what the player makes of the chart.
+    // The chart two levels past the player's comfortable line: two levels
+    // below them makes 70% of it (the plays missing two parts make 77%,
+    // the weak one 64%).
+    let skill = Skill {
+        scale: model::Scale::Meter,
+        comfortable: 8.0,
+        hard: 11.0,
+        at: 10.0,
+    };
+    assert!((skill.under() - 70.0).abs() < 1e-9);
+    let weak = Way {
+        missed: &[1, 13, 19],
+        ..CLEAN
+    };
+    let plays = many(&song, &[err, weak, err, err]);
+    assert!(!plays[1].1.worked.as_ref().unwrap().failed);
+    let s = spots_of(&song, &plays, Some(skill));
+    assert_eq!(s.why.left_out.len(), 1, "{s}");
+    assert_eq!(s.why.left_out[0].0, "p01");
+    assert!(
+        matches!(s.why.left_out[0].1, Outlier::BelowSkill { .. }),
+        "{s}"
+    );
+    assert!(
+        s.to_string().contains("far below the skill estimate"),
+        "{s}"
+    );
+    // Without the estimate, the same play counts.
+    let s = spots_of(&song, &plays, None);
+    assert!(s.why.left_out.is_empty(), "{s}");
+}
+
+/// A play quit counts to where it was quit: its last passage's errors are
+/// counted, and the parts after it are not reached.
+#[test]
+fn a_quit_s_last_passage_counts() {
+    let song = song();
+    // Missing parts 5 and 6, quit near part 6's end (song second 13.9).
+    let quit = Way {
+        missed: &[5, 6],
+        quit: Some(13.9),
+        ..CLEAN
+    };
+    let plays = many(&song, &[quit, quit, quit]);
+    assert!(plays.iter().all(|(_, s, _)| s.ended == Ending::Quit));
+    let s = spots_of(&song, &plays, None);
+    assert_eq!(s.why.counted.len(), 3, "{s}");
+    assert_eq!(s.why.trouble, [5, 6], "{s}");
+    assert_eq!(s.spots.len(), 1, "{s}");
+    assert!(!s.spots[0].clean_before);
+}
+
+/// Plays under different song offsets place their judgments alike: the
+/// same spots as plays under none.
+#[test]
+fn plays_under_two_song_offsets_agree() {
+    let song = song();
+    let at = |offset: f64| Way {
+        missed: &[9, 10, 12],
+        offset,
+        ..CLEAN
+    };
+    let none = spots_of(&song, &many(&song, &[at(0.0), at(0.0), at(0.0)]), None);
+    let mixed = spots_of(&song, &many(&song, &[at(0.137), at(-0.05), at(0.0)]), None);
+    assert_eq!(none.spots, mixed.spots, "{none}\n{mixed}");
+    assert_eq!(none.floor, mixed.floor);
+    assert_eq!(none.why.trouble, mixed.why.trouble);
+    assert!(mixed.why.left_out.is_empty(), "{mixed}");
+    // 9 and 10 joined, then across the clean 11 to 12: one spot of 16
+    // beats.
+    assert_eq!(none.spots.len(), 1, "{none}");
+    assert_eq!((none.spots[0].first_part, none.spots[0].last_part), (9, 12));
+}
+
+/// The same records give the same spots, every time.
+#[test]
+fn the_same_records_give_the_same_spots() {
+    let song = song();
+    let err = Way {
+        missed: &[3, 4, 11, 12],
+        ..CLEAN
+    };
+    let plays = many(&song, &[CLEAN, err, err, err, err]);
+    let a = spots_of(&song, &plays, None);
+    let b = spots_of(&song, &plays, None);
+    assert_eq!(a, b);
+    assert_eq!(a.to_string(), b.to_string());
+    assert_eq!(a.spots.len(), 2, "{a}");
+}
+
+/// What to read for a song's spots, and when they are kept: a job for a
+/// key with enough plays; none once kept for those plays; again once a
+/// play is kept; and [`kept`] gives none meanwhile.
+#[test]
+fn spots_are_asked_for_kept_and_made_again_after_a_play() {
+    forget();
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let plays = many(&song, &[err, err, err, err]);
+    let mut h = History::default();
+    for (id, s, _) in &plays[..2] {
+        h.add(id.clone(), s.clone());
+    }
+    let mut finder = Finder::default();
+    // Two plays: no spot can come of them, nothing to read.
+    assert_eq!(finder.select(&h, true, Some("s1")), None);
+    h.add(plays[2].0.clone(), plays[2].1.clone());
+    // Not before the history is in.
+    assert_eq!(finder.select(&h, false, Some("s1")), None);
+    let job = finder.select(&h, true, Some("s1")).expect("three plays");
+    assert_eq!(job.wants.len(), 1);
+    assert_eq!(job.ids(), ["p02", "p01", "p00"]);
+    // One at a time.
+    assert_eq!(finder.select(&h, true, Some("s1")), None);
+    let entries: Vec<PlayEntry> = plays.iter().map(|(_, _, e)| e.clone()).collect();
+    let made = work(&job, &song, &entries);
+    assert_eq!(made[0].spots.spots.len(), 1, "{}", made[0].spots);
+    assert_eq!(finder.done(&h, true, made), None, "kept for these plays");
+    let key = job.wants[0].key.clone();
+    assert!(kept(&h, &key).is_some_and(|s| s.spots.len() == 1));
+    // Another song: nothing of it.
+    assert_eq!(finder.select(&h, true, Some("s2")), None);
+    // A play kept: none until made again.
+    h.add(plays[3].0.clone(), plays[3].1.clone());
+    assert!(kept(&h, &key).is_none());
+    assert_eq!(finder.changed(&h, true, 1), None, "s2 is shown");
+    let job = finder.select(&h, true, Some("s1")).expect("made again");
+    assert_eq!(job.ids().len(), 4);
+    assert_eq!(finder.changed(&h, true, 2), None, "busy");
+    let made = work(&job, &song, &entries);
+    assert_eq!(finder.done(&h, true, made), None);
+    assert!(kept(&h, &key).is_some());
+    forget();
+}
+
+/// What working out one chart's spots costs: records read and notes
+/// judged for [`SPOT_PLAYS`] plays of a long chart (an ignored test: it
+/// prints the time, asserting nothing of it).
+#[test]
+#[ignore]
+fn bench_one_chart_s_spots() {
+    // About three minutes at 160 BPM, eighth notes: 960 notes.
+    let measure = "1000\n0100\n0010\n0001\n1000\n0100\n0010\n0001\n";
+    let notes = vec![measure; 120].join(",\n");
+    let sm = format!(
+        "#TITLE:Long;#OFFSET:0;#BPMS:0=160;\n#NOTES:\n dance-single:\n :\n Hard:\n 9:\n 0,0,0,0,0:\n{notes};\n"
+    );
+    let song = parse_simfile(&sm, "sm").unwrap();
+    let plays: Vec<_> = (0..SPOT_PLAYS as u32)
+        .map(|n| {
+            kept_play(
+                &song,
+                n,
+                Way {
+                    missed: &[10, 11, 40],
+                    bias: 0.004 * f64::from(n % 5),
+                    ..CLEAN
+                },
+            )
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    let s = spots_of(&song, &plays, None);
+    let took = started.elapsed();
+    eprintln!(
+        "{} records read, {} notes judged, {} spots: {:.2} ms",
+        s.why.read,
+        s.why.judged,
+        s.spots.len(),
+        took.as_secs_f64() * 1000.0
+    );
+}
