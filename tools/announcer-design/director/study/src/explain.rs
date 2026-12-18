@@ -421,7 +421,7 @@ fn decisions(rules: &Rules) -> Paragraph {
     let s = vec![
         "O1: four classes, urgent, outcome, event and remark, the battle's numbers an order inside a class (\"A seems pretty good\"). O2: a pack of the StepMania family keeps working through the fallback chains in the game's code, no script shipped.".to_string(),
         format!(
-            "O3: a pack may set any take's sense, the event's own the default; the studio is to warn wherever it is anything but a praise line's take made neutral, so that an author does not do it by accident{}.",
+            "O3: a pack may set any take's sense, the event's own the default; the studio warns (since round S7b) wherever it is anything but a praise line's take made neutral, so that an author does not do it by accident{}.",
             mark(c.pack_sense == d.choices.pack_sense)
         ),
         format!(
@@ -502,7 +502,7 @@ fn end_and_results(rules: &Rules) -> Paragraph {
     let cut_at = seconds(reach_s + c.end_line_bound);
     s.push(match c.end_line {
         EndLine::Queue => format!("A results line raised while the end line is still being said waits for it, however long it has left (O17: queue, {o17})."),
-        EndLine::Cut => format!("A results line raised while the end line is still being said waits for it where it has {bound} or less left to say (with any end line queued behind it); past that, it cuts the end line with the cut's short fade and is said at once (O17: cut, {o17}). With no press the grade lands no earlier than {reach} after the end moment (a D), so only an end line of more than {cut_at} is ever cut there; the studio is to warn of an end line whose voice reaches {reach} at all, which makes the grade's line wait (not built yet). The end moment is the last note's judgment today; with Song ending (decided 2026-12-16, not built yet) it is when the play ends, after the last note, a fade, or the music, and the results open 1 s after it, so the bound holds from there."),
+        EndLine::Cut => format!("A results line raised while the end line is still being said waits for it where it has {bound} or less left to say (with any end line queued behind it); past that, it cuts the end line with the cut's short fade and is said at once (O17: cut, {o17}). With no press the grade lands no earlier than {reach} after the end moment (a D), so only an end line of more than {cut_at} is ever cut there; the studio warns (since round S7b) of an end line whose voice reaches {reach} at all, which makes the grade's line wait. The end moment is the last note's judgment today; with Song ending (decided 2026-12-16, not built yet) it is when the play ends, after the last note, a fade, or the music, and the results open 1 s after it, so the bound holds from there."),
         EndLine::Drop => format!("A results line raised while the end line is still being said waits for it where it has {bound} or less left to say; past that, the results line is dropped (O17: drop, {o17})."),
     });
     let o18 = decided(c.after_skip == d.after_skip);
@@ -707,7 +707,7 @@ pub fn choices() -> Vec<Choice> {
             ),
             id: "O3",
             question: "May a pack set the sense of its takes and lines (praise, bad news, neutral), which decides whether a mistake under one draws the retort?",
-            a: "Any sense, the event's own the default; the studio is to warn wherever it is not a praise line's take made neutral, \"so that authors are less likely to do it accidentally\".",
+            a: "Any sense, the event's own the default; the studio warns wherever it is not a praise line's take made neutral, \"so that authors are less likely to do it accidentally\".",
             b: "The draft's: only neutral, on a take of a praise line. (A third answer: no sense of the pack's at all.)",
             path: &["choices", "pack_sense"],
             value: json!("neutral_on_praise"),
@@ -718,7 +718,7 @@ pub fn choices() -> Vec<Choice> {
             decided: Some("Decided by the maintainer on 2026-12-15: A."),
             id: "O17",
             question: "A results line comes while the play's end line still has more than 3 s to say (a pack's long end line, a replay's or a fail's results, which open at once): what gives? (Never both at once: D2.) A third answer, drop the results line, is shown in its own scenario.",
-            a: "The results line waits where the end line has 3 s or less left, else cuts it with the short fade: never more than 3 s late. The studio is to warn of an end line long enough to reach the earliest landing.",
+            a: "The results line waits where the end line has 3 s or less left, else cuts it with the short fade: never more than 3 s late. The studio warns of an end line long enough to reach the earliest landing.",
             b: "It waits for the end line, however long.",
             path: &["choices", "end_line"],
             value: json!("queue"),

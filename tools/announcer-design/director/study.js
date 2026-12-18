@@ -1108,7 +1108,7 @@ function renderPackView() {
 
 function editablePack(p) {
   const ids = [...new Set([...S.defaults.lines.map((l) => l.id), ...p.director.lines.map((l) => l.id)])];
-  return `<h3>Editing this copy</h3><p class="small muted">Remove or add a line, change a take's lengths, give a line another class (O16: lower or raise) or set a take's sense (O3: any). The studio is to warn where either differs from the event's own. The director runs on this copy at once.</p>
+  return `<h3>Editing this copy</h3><p class="small muted">Remove or add a line, change a take's lengths, give a line another class (O16: lower or raise) or set a take's sense (O3: any). The studio warns where either differs from the event's own (round S7b). The director runs on this copy at once.</p>
   <div class="rule"><select id="addline">${ids.filter((id) => !p.director.lines.some((l) => l.id === id)).map((id) => `<option>${esc(id)}</option>`).join("")}</select><button type="button" id="addlinebtn">Add the line (one take, 1.6 / 1.1 s)</button></div>
   <table class="small"><tr><th>Line</th><th>Class (O16)</th><th>Takes: length / voiced (s), sense (O3)</th><th></th></tr>
   ${p.director.lines.map((l, i) => `<tr><td><code>${esc(l.id)}</code></td><td><select data-l="${i}" data-f="class"><option value="">its moment's</option>${CLASSES.map((c) => `<option${l.class === c ? " selected" : ""}>${c}</option>`).join("")}</select></td>

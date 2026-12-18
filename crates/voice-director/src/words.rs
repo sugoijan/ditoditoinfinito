@@ -48,7 +48,7 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 from.name()
             ),
             Step::ClassRaised { from, to } => format!(
-                "The pack makes this line {} instead of {} (O16, decided 2026-12-15: a pack may raise a line's class too; the studio is to warn of it).",
+                "The pack makes this line {} instead of {} (O16, decided 2026-12-15: a pack may raise a line's class too; the studio warns of it).",
                 to.name(),
                 from.name()
             ),
@@ -60,7 +60,7 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                 if *to == Sense::Neutral && *from == Sense::Praise {
                     ""
                 } else {
-                    "; the studio is to warn of a sense other than a praise line's take made neutral"
+                    "; the studio warns of a sense other than a praise line's take made neutral"
                 }
             ),
             Step::Waited { at, behind, until } => {

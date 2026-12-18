@@ -417,7 +417,7 @@ pub enum AbsoluteEnd {
 /// O3 (decided 2026-12-15: B, [`PackSense::Any`]): what a pack may say
 /// of the sense of its own takes and lines. Wherever a pack's sense is
 /// not its moment's own, and is not a praise line's take made neutral,
-/// the studio is to warn its author (section 2.12): it may be meant (a
+/// the studio warns its author (section 2.12, round S7b): it may be meant (a
 /// pack's irony), or a slip.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -434,7 +434,7 @@ pub enum PackSense {
 /// O16 (decided 2026-12-15: C, [`PackClass::LowerOrRaise`]): what a
 /// pack may say of the class of its own lines. Never the opening class,
 /// which is no pack's. Wherever it differs from the moment's own, the
-/// studio is to warn its author (section 2.12).
+/// studio warns its author (section 2.12, round S7b).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PackClass {
