@@ -133,6 +133,8 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/video/metal.rs", "error = %e", Device),
     ("web/src/components/game_canvas.rs", "filled = ?filled", Kind),
     ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
+    // the web's record of the same trouble spots (desktop's above).
+    ("web/src/history.rs", "spots = %m.spots", Number),
     // The game's own fixed words (`MovieShell::info` takes `&'static str`).
     ("web/src/movies.rs", "{} line", Kind),
     ("web/src/movies.rs", "picture = ?p", Number),
@@ -171,6 +173,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/danoni/report.rs", r#"kind = "the address's choice not saved""#, Kind),
     ("desktop/src/history.rs", "moved = m.moved", Number),
     ("desktop/src/history.rs", "left = m.left", Number),
+    // a chart's trouble spots in the game's words and numbers (parts,
+    // beats, rates, the reasons a play was left out; no id, no name).
+    ("desktop/src/history.rs", "spots = %m.spots", Number),
     ("desktop/src/library/mod.rs", "from = FROM", Kind),
     ("desktop/src/library/mod.rs", r#"section = "passed over""#, Kind),
     ("desktop/src/library/mod.rs", r#"kind = "pack held by an earlier folder""#, Kind),

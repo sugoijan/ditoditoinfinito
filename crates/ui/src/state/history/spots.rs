@@ -317,8 +317,9 @@ impl fmt::Display for Spots {
             w.counted.len(),
             w.left_out.len()
         )?;
-        for (id, o) in &w.left_out {
-            write!(f, "; {id} left out, {o}")?;
+        // Which play, by its reason alone: a record names no play.
+        for (_, o) in &w.left_out {
+            write!(f, "; a play left out, {o}")?;
         }
         if !w.unread.is_empty() {
             write!(f, "; {} not judged again", w.unread.len())?;

@@ -224,7 +224,7 @@ fn each_outlier_test_leaves_its_play_out_and_says_so() {
         "{s}"
     );
     assert!(
-        s.to_string().contains("p01 left out, timing shifted"),
+        s.to_string().contains("a play left out, timing shifted"),
         "{s}"
     );
     assert_eq!(s.spots.len(), 1, "{s}");
