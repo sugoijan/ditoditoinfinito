@@ -327,6 +327,8 @@ fn a_scripted_pack_picked_goes_where_its_pool_puts_it() {
             also: vec![Line::Cheer],
             lang: Some("ja".into()),
             tags: vec!["rude".into()],
+            sense: None,
+            when: None,
         },
     );
     let got = state.adopt(Adopted::new("P".into(), None).with_plan(Some(plan.clone())));

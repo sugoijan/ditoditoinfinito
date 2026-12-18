@@ -12,8 +12,9 @@ use std::rc::Rc;
 
 use ddi_l10n::UiText;
 use ddi_l10n::msg::studio as m;
-use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take};
+use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take, Warning};
 use ddi_library::announcer::examples::{self, Set};
+use ddi_library::announcer::kinds::{self, Class, Sense};
 use ddi_library::announcer::{
     Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken, past_1000,
 };
@@ -50,6 +51,110 @@ pub struct View {
     /// What the pack imported last says that the draft could not carry
     /// over ([`lost_text`]), shown under the status.
     pub lost: Vec<String>,
+    /// How long after a play's end its results' grade lands at the
+    /// earliest, under the theme's reveal ([`earliest_landing`], set by
+    /// the shell); none: under the reveal's defaults.
+    pub landing: Option<f64>,
+}
+
+/// How long after a play's end (its last note judged) its results' grade
+/// lands at the earliest, with no press (plan `announcer-revamp`, section
+/// 2.12, round S7b): the results open the engine's `END_MARGIN` after it,
+/// and DDI's lowest grade, which lands first, lands at the end of its
+/// reveal under `timing` and a beat after (`say_after`). An end line
+/// whose voice lasts this long makes the grade's line wait (O17).
+pub fn earliest_landing(timing: &super::results_reveal::RevealTiming) -> f64 {
+    use super::results_reveal::{Schedule, lap_grades};
+    let ladder: Vec<String> = super::play::grade_ladder(&ddi_engine::rules::presets::ddi())
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    let lap = lap_grades(&ladder, timing.lap_grades);
+    let lowest = Schedule::new(ladder.len(), 0, lap.len(), *timing);
+    ddi_engine::player::END_MARGIN + lowest.end() + timing.say_after
+}
+
+/// A class as the page's messages name it.
+fn class_word(class: Class) -> &'static str {
+    match class {
+        Class::Opening => "opening",
+        Class::Urgent => "urgent",
+        Class::Outcome => "outcome",
+        Class::Event => "event",
+        Class::Remark => "remark",
+    }
+}
+
+/// A sense as the page's messages name it.
+fn sense_word(sense: Sense) -> &'static str {
+    ddi_library::announcer::script::sense_word(sense)
+}
+
+/// What a warning of `line`'s says ([`Draft::warnings`]).
+fn warning_text(w: &Warning, line: Line) -> UiText {
+    // What a sense set changes: the retort, in a play alone.
+    let change = |moment: Sense, pack: Sense| {
+        let play = line.spoken() == Spoken::Play;
+        if play && pack == Sense::Praise && moment != Sense::Praise {
+            "retort"
+        } else if play && moment == Sense::Praise && pack != Sense::Praise {
+            "no-retort"
+        } else {
+            "same"
+        }
+    };
+    match w {
+        Warning::ClassLower { .. } => m::warn_class_lower(),
+        Warning::ClassHigher { .. } => m::warn_class_higher(),
+        Warning::LineSense { moment, pack } | Warning::TakeSense { moment, pack, .. } => {
+            m::warn_sense(change(*moment, *pack))
+        }
+        Warning::LongUrgent {
+            seconds: s, limit, ..
+        } => m::warn_long_urgent(seconds(*s), seconds(*limit)),
+        Warning::ReachesLanding {
+            seconds: s,
+            landing,
+            ..
+        } => m::warn_reaches_landing(seconds(*s), seconds(*landing)),
+    }
+}
+
+/// A line's moment, its class and sense, and the pack's where its script
+/// gives others (round S7b): with the details on, or wherever the pack
+/// changes them.
+fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
+    let Some((class, sense)) = kinds::moment(line) else {
+        return;
+    };
+    let mark = draft.line_marks.get(&line).copied().unwrap_or_default();
+    let class_yours = mark.class.filter(|&c| c != class);
+    let sense_yours = mark.sense.filter(|&s| s != sense);
+    if !view.details && class_yours.is_none() && sense_yours.is_none() {
+        return;
+    }
+    out.push(Block::Muted(m::line_class(class_word(class)).into()));
+    if let Some(c) = class_yours {
+        out.push(Block::Muted(m::line_class_yours(class_word(c)).into()));
+    }
+    out.push(Block::Muted(m::line_sense(sense_word(sense)).into()));
+    if let Some(s) = sense_yours {
+        out.push(Block::Muted(m::line_sense_yours(sense_word(s)).into()));
+    }
+}
+
+/// A take's own sense and conditions from its pack's script, and the
+/// warnings about it among `warnings` (round S7b).
+fn take_marks_blocks(t: &Take, line: Line, warnings: &[Warning], out: &mut Vec<Block>) {
+    if let Some(s) = t.sense {
+        out.push(Block::Muted(m::take_sense(sense_word(s)).into()));
+    }
+    if t.when.is_some() {
+        out.push(Block::Muted(m::take_conditions().into()));
+    }
+    for w in warnings.iter().filter(|w| w.take() == Some(t.id)) {
+        out.push(Block::Note(warning_text(w, line).into()));
+    }
 }
 
 /// An example of a line.
@@ -387,7 +492,14 @@ fn tidied(draft: &Draft, t: &Take) -> Option<UiText> {
 /// name with the buttons to hear it and to see it in its scene (where it
 /// is on a line seen in one), what can be done with it, what tidying did
 /// (with the details) and its notes.
-fn take_blocks(draft: &Draft, view: &View, t: &Take, sorted: bool, out: &mut Vec<Block>) {
+fn take_blocks(
+    draft: &Draft,
+    view: &View,
+    t: &Take,
+    sorted: bool,
+    warnings: &[Warning],
+    out: &mut Vec<Block>,
+) {
     if let Some(words) = &t.words {
         out.push(words_field(t.id, words));
     }
@@ -436,12 +548,15 @@ fn take_blocks(draft: &Draft, view: &View, t: &Take, sorted: bool, out: &mut Vec
     for n in draft.notes(t) {
         out.push(Block::Note(note_text(&n).into()));
     }
+    if let Some(line) = t.line.filter(|_| sorted) {
+        take_marks_blocks(t, line, warnings, out);
+    }
 }
 
 /// A take said for `line` besides its own, in `line`'s zone: its name
 /// with its buttons (heard in `line`'s scene), the line it was recorded
 /// for, and a button taking it off this one.
-fn shared_blocks(view: &View, t: &Take, line: Line, out: &mut Vec<Block>) {
+fn shared_blocks(view: &View, t: &Take, line: Line, warnings: &[Warning], out: &mut Vec<Block>) {
     let folder = line.folder();
     let mut icons = vec![play_button(
         view,
@@ -467,6 +582,7 @@ fn shared_blocks(view: &View, t: &Take, line: Line, out: &mut Vec<Block>) {
         format!("unshare:{}:{folder}", t.id),
         m::take_unshare(),
     )]));
+    take_marks_blocks(t, line, warnings, out);
 }
 
 /// A text line's blocks: its words to write, and its buttons.
@@ -517,8 +633,18 @@ fn line_zone(
         Block::Subheading(name(line).into()),
         Block::Muted(when(line).into()),
     ];
+    moment_blocks(draft, view, line, &mut body);
     if view.details {
         body.push(Block::Muted(m::line_folder(&folder).into()));
+    }
+    // What the pack's script, or a recording's length, changes in a play
+    // (round S7b): the line's beside it, a recording's beside that.
+    let landing = view
+        .landing
+        .unwrap_or_else(|| earliest_landing(&Default::default()));
+    let warnings = draft.warnings(line, landing);
+    for w in warnings.iter().filter(|w| w.take().is_none()) {
+        body.push(Block::Note(warning_text(w, line).into()));
     }
     // Which languages have it, where there are several.
     if draft.languages.len() > 1 {
@@ -553,9 +679,9 @@ fn line_zone(
     }
     for t in takes {
         if t.line == Some(line) {
-            take_blocks(draft, view, t, true, &mut left);
+            take_blocks(draft, view, t, true, &warnings, &mut left);
         } else {
-            shared_blocks(view, t, line, &mut left);
+            shared_blocks(view, t, line, &warnings, &mut left);
         }
     }
     let scripts: Vec<&Script> = draft.scripts_of(line).collect();
@@ -879,7 +1005,7 @@ pub fn doc(
             Block::Muted(m::unsorted_help(platform.l10n()).into()),
         ];
         for t in unsorted {
-            take_blocks(draft, view, t, false, &mut body);
+            take_blocks(draft, view, t, false, &[], &mut body);
         }
         b.push(Block::Zone {
             id: "unsorted".into(),
@@ -2213,5 +2339,101 @@ mod tests {
         assert!(combo.len() > 1 && combo[1].sound.is_none());
         assert_eq!(next_set(Set::English), Set::Japanese);
         assert_eq!(next_set(Set::Japanese), Set::English);
+    }
+
+    /// Round S7b: the bound of a play's end line under the reveal's
+    /// defaults (the theme's), DDI's lowest grade landing first: 3.16 s
+    /// (the director study's `earliest_landing_after_last_note`).
+    #[test]
+    fn a_plays_end_line_is_bound_by_the_earliest_landing() {
+        let at = earliest_landing(&super::super::results_reveal::RevealTiming::default());
+        assert!((at - 3.16).abs() < 0.005, "{at}");
+    }
+
+    /// Round S7b: each warning beside its line or recording, in the
+    /// director's words; a line's moment shown where the pack changes it
+    /// (and everywhere with the details), the pack's beside it; a praise
+    /// line's take made neutral shown, not warned of.
+    #[test]
+    fn a_packs_classes_senses_and_long_takes_are_warned_of_beside_the_line() {
+        use ddi_library::announcer::Lamp;
+        let (d, view, examples) = crate::screens::sample::studio_marked();
+        let zone = |line: Line, view: &View| -> Vec<(String, String)> {
+            let z = line_zone(&d, view, line, &examples);
+            flat(std::slice::from_ref(&z))
+                .into_iter()
+                .filter_map(|b| match b {
+                    Block::Note(s) => Some(("note".to_string(), s.clone())),
+                    Block::Muted(s) => Some(("muted".to_string(), s.clone())),
+                    _ => None,
+                })
+                .collect()
+        };
+        let has = |line: Line, view: &View, kind: &str, text: UiText| {
+            let text: String = text.into();
+            let z = zone(line, view);
+            assert!(
+                z.contains(&(kind.to_string(), text.clone())),
+                "{line:?}: {text} not in {z:#?}"
+            );
+        };
+        let notes = |line: Line| {
+            zone(line, &view)
+                .iter()
+                .filter(|(k, _)| k == "note")
+                .count()
+        };
+        // Combo stopped: an event, neutral, where it is urgent bad news.
+        has(Line::ComboStopped, &view, "muted", m::line_class("urgent"));
+        has(
+            Line::ComboStopped,
+            &view,
+            "muted",
+            m::line_class_yours("event"),
+        );
+        has(
+            Line::ComboStopped,
+            &view,
+            "muted",
+            m::line_sense_yours("neutral"),
+        );
+        has(Line::ComboStopped, &view, "note", m::warn_class_lower());
+        has(Line::ComboStopped, &view, "note", m::warn_sense("same"));
+        assert_eq!(notes(Line::ComboStopped), 2);
+        // Life lost raised to urgent, its 1.8 s take long for that.
+        has(Line::LifeLost, &view, "note", m::warn_class_higher());
+        has(
+            Line::LifeLost,
+            &view,
+            "note",
+            m::warn_long_urgent("1.8", "1.5"),
+        );
+        // A plain comment made praise: the retort now answers it.
+        has(Line::CommentGood, &view, "note", m::warn_sense("retort"));
+        // A milestone's take made neutral: shown, not warned of; one made
+        // bad news, with conditions: warned of.
+        has(Line::Combo(100), &view, "muted", m::take_sense("neutral"));
+        assert_eq!(notes(Line::Combo(100)), 0);
+        has(Line::Combo(200), &view, "muted", m::take_sense("bad_news"));
+        has(Line::Combo(200), &view, "muted", m::take_conditions());
+        has(Line::Combo(200), &view, "note", m::warn_sense("no-retort"));
+        // A play's end past the grade's landing; cleared short of it.
+        has(
+            Line::Lamp(Lamp::FullCombo),
+            &view,
+            "note",
+            m::warn_reaches_landing("3.4", "3.2"),
+        );
+        assert_eq!(notes(Line::Cleared), 0);
+        // A line the pack leaves alone: its moment with the details only.
+        let opening = String::from(m::line_class("opening"));
+        assert!(zone(Line::Ready, &view).iter().all(|(_, t)| *t != opening));
+        let details = View {
+            details: true,
+            ..view.clone()
+        };
+        has(Line::Ready, &details, "muted", m::line_class("opening"));
+        has(Line::Ready, &details, "muted", m::line_sense("neutral"));
+        has(Line::Combo(100), &details, "muted", m::line_sense("praise"));
     }
 }

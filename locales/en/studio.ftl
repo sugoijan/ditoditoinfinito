@@ -786,6 +786,99 @@ studio-note-clipped = It was recorded too loud: it crackles where it peaks.
 #   $limit (String) - what its moment allows, seconds, one decimal ("2.0")
 studio-note-too-long = At { $seconds } s it runs past what comes next in the game ({ $limit } s).
 
+## How the game treats a line's moment, and what a pack's script
+## changes in it (round S7b). A line's class is how pressing it is: whether
+## it cuts short another line being said or waits for it. Its sense is
+## whether it is praise, bad news or neither: a mistake while praise is
+## said brings the retort ("Retort", studio-line-retort). Shown with the
+## details on, or always where the pack's script changes them; one
+## muted line each, under the line's "when".
+
+# The class of the line's moment, with what it means in a play.
+# Variables:
+#   $class (String) - "opening", "urgent", "outcome", "event" or "remark"
+studio-line-class = { $class ->
+    [opening] Opening line: said as the play starts, never cut short.
+    [urgent] Urgent line: it cuts short an event or a remark being said, and waits for the rest.
+    [outcome] Outcome line: it cuts short a remark being said, and waits for the rest as long as it takes.
+    [event] Event line: it waits for any line being said, and is left out if that takes too long.
+   *[remark] Remark: it waits for an event or another remark, and is left out behind an urgent line or an outcome.
+}
+
+# The class the pack's script gives the line instead of its moment's.
+# Variables:
+#   $class (String) - "urgent", "outcome", "event" or "remark"
+studio-line-class-yours = { $class ->
+    [urgent] Your pack's script makes it an urgent line.
+    [outcome] Your pack's script makes it an outcome line.
+    [event] Your pack's script makes it an event line.
+   *[remark] Your pack's script makes it a remark.
+}
+
+# The sense of the line's moment.
+# Variables:
+#   $sense (String) - "praise", "bad_news" or "neutral"
+studio-line-sense = { $sense ->
+    [praise] Said as praise: a mistake while it is said brings the retort.
+    [bad_news] Said as bad news.
+   *[neutral] Said as neither praise nor bad news.
+}
+
+# The sense the pack's script gives the whole line instead.
+# Variables:
+#   $sense (String) - "praise", "bad_news" or "neutral"
+studio-line-sense-yours = { $sense ->
+    [praise] Your pack's script has it said as praise.
+    [bad_news] Your pack's script has it said as bad news.
+   *[neutral] Your pack's script has it said as neither praise nor bad news.
+}
+
+# Under a recording the pack's script gives a sense of its own.
+# Variables:
+#   $sense (String) - "praise", "bad_news" or "neutral"
+studio-take-sense = { $sense ->
+    [praise] This recording is said as praise.
+    [bad_news] This recording is said as bad news.
+   *[neutral] This recording is said as neither praise nor bad news.
+}
+
+# Under a recording the pack's script says only at some moments (its
+# "when": a combo of so many, the life's level, a favorite song…).
+studio-take-conditions = It is said only at the moments your pack's script names.
+
+## What a pack's script changes in a play, or a recording too long for
+## its line, in the theme's gold beside the line or the recording (like
+## the notes above). None stops the pack from being used or exported.
+
+# The pack's class for the line is lower than its moment's.
+studio-warn-class-lower = Less pressing than its moment: it now waits where it would have cut in, and may be left out.
+
+# The pack's class for the line is higher than its moment's.
+studio-warn-class-higher = More pressing than its moment: it now cuts short lines it would have waited for, and is still left out if it comes too late.
+
+# A sense the pack's script gives the line or this recording, other than
+# its moment's: what that changes.
+# Variables:
+#   $change (String) - "retort" (a mistake now brings the retort), "no-retort" (no longer brings it) or "same" (nothing changes)
+studio-warn-sense = { $change ->
+    [retort] A mistake while this is said now brings the retort, which cuts it short.
+    [no-retort] A mistake while this is said no longer brings the retort.
+   *[same] This changes nothing in a play: only praise brings the retort.
+}
+
+# A recording of an urgent line that speaks for long.
+# Variables:
+#   $seconds (String) - how long its voice lasts, seconds, one decimal ("1.8")
+#   $limit (String) - the most an urgent line should take, seconds, one decimal ("1.5")
+studio-warn-long-urgent = At { $seconds } s this is long for an urgent line (over { $limit } s): lines that come while it is said wait for it or are left out.
+
+# A recording of a line said as a play ends that is still speaking when
+# the results' grade can first appear.
+# Variables:
+#   $seconds (String) - how long its voice lasts, seconds, one decimal ("3.4")
+#   $landing (String) - when the grade can first appear after the play ends, seconds, one decimal ("3.2")
+studio-warn-reaches-landing = At { $seconds } s it is still being said when the results' grade can first appear ({ $landing } s after the play ends): the grade's line waits for it, or cuts it short if it runs on much longer.
+
 ## With the details on: what tidying did to a recording (one line, muted).
 
 studio-tidied-as-recorded = As recorded

@@ -304,6 +304,16 @@ fn studio_texts() -> Vec<String> {
     ] {
         doc_texts(&studio::doc(d, &v, &examples, platform).blocks, &mut out);
     }
+    // A pack whose script changes its lines' classes and senses, its
+    // takes' too, with each warning (round S7b), the details off and on.
+    let (marked, view, examples) = sample::studio_marked();
+    for details in [false, true] {
+        let v = View {
+            details,
+            ..view.clone()
+        };
+        doc_texts(&studio::doc(&marked, &v, &examples, Platform::Desktop).blocks, &mut out);
+    }
     for t in &draft.takes {
         let p = studio::picker(&draft, t.id).expect("a take");
         out.push(p.title.into());
@@ -3239,6 +3249,9 @@ fn walk() -> BTreeSet<String> {
         shown(&mut h, &mut found);
         let mut h = harness();
         h.push(sample::studio_screen(&env));
+        shown(&mut h, &mut found);
+        let mut h = harness();
+        h.push(sample::studio_marked_screen(&env));
         shown(&mut h, &mut found);
         for words in [
             ddi_l10n::UiText::data("One hundred combo!"),

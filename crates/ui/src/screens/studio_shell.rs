@@ -185,7 +185,14 @@ pub trait StudioHost: 'static {
 
 /// The page shown at once, as it is now.
 fn doc_of<H: StudioHost>(host: &H) -> PageDoc {
-    let platform = host.env().map_or_else(Default::default, |e| e.platform);
+    let env = host.env();
+    if let Some(e) = &env {
+        // The bound of a play's end line under the theme's reveal (round
+        // S7b).
+        let timing = super::results_reveal::RevealTiming::from_env(e);
+        host.state().view.borrow_mut().landing = Some(studio::earliest_landing(&timing));
+    }
+    let platform = env.map_or_else(Default::default, |e| e.platform);
     host.state().doc(platform)
 }
 

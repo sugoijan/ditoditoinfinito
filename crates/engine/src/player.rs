@@ -40,8 +40,10 @@ const NOTES_RESERVED: usize = 256;
 /// Seconds a judgement or receptor flash is reported in frames.
 const FLASH_SECONDS: f32 = 1.0;
 
-/// Silence after the last note before the play finishes.
-const END_MARGIN: f64 = 1.0;
+/// Silence after the last note before the play finishes (public since
+/// round S7b: the announcer studio's bound for a play's end line reads
+/// it).
+pub const END_MARGIN: f64 = 1.0;
 /// Seconds what is judged by time alone (misses, mines passed, holds kept
 /// or dropped) lags the clock in a live play ([`Player::update`]). Edges
 /// reach the player late: a key or touch carries the time it happened,

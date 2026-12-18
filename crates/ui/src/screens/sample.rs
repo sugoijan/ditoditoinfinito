@@ -831,6 +831,7 @@ pub fn studio() -> (
         lost: vec![
             super::studio::lost_text(&ddi_library::announcer::draft::Lost::Script).into(),
         ],
+        landing: None,
     };
     let mut kept = Kept {
         name: Set::English.pack().into(),
@@ -852,6 +853,81 @@ pub fn studio() -> (
     };
     let examples = super::studio::examples(Set::English, Some(&ours));
     (d, view, examples)
+}
+
+/// The announcer studio's draft of a pack whose script changes its
+/// lines' classes and senses and gives its takes senses and conditions,
+/// with takes long enough to be warned of (round S7b): each warning the
+/// page gives, and the rows of a line's moment, the details off (they
+/// show where the pack changes them). The developer routes, tests.
+pub fn studio_marked() -> (
+    ddi_library::announcer::draft::Draft,
+    super::studio::View,
+    std::collections::BTreeMap<ddi_library::announcer::Line, Vec<super::studio::Example>>,
+) {
+    use ddi_library::announcer::draft::{Draft, Sound};
+    use ddi_library::announcer::kinds::{Class, Given, Sense, When};
+    use ddi_library::announcer::pool::LineMark;
+    use ddi_library::announcer::tidy::Measure;
+    use ddi_library::announcer::{Lamp, Line};
+    const MP3: &[u8] = b"ID3\x04\x00";
+    let mut d = Draft::default();
+    // Each a take of `voiced` seconds, tidied to that.
+    let mut take = |source: &str, line: Line, voiced: f64| {
+        let id = d.add(source, 40_000, MP3);
+        let t = d.take_mut(id).expect("added");
+        t.line = Some(line);
+        t.sound = Sound::Read(Measure {
+            rate: 48_000,
+            channels: 1,
+            seconds: voiced + 0.2,
+            clipped: false,
+            start: 0.1,
+            end: voiced + 0.1,
+            gain: 1.0,
+        });
+        id
+    };
+    // A milestone's take made neutral (no warning) and one made bad news,
+    // said only at some moments.
+    let sure = take("sure.mp3", Line::Combo(100), 1.0);
+    let sigh = take("sigh.mp3", Line::Combo(200), 1.1);
+    // Combo stopped made an event and neutral; life lost made urgent, its
+    // take long for that; a plain comment made praise.
+    take("oops.mp3", Line::ComboStopped, 0.8);
+    take("ouch long.mp3", Line::LifeLost, 1.8);
+    take("nice.mp3", Line::CommentGood, 1.2);
+    // A play's end that speaks past the grade's landing.
+    take("full combo long.mp3", Line::Lamp(Lamp::FullCombo), 3.4);
+    take("cleared.mp3", Line::Cleared, 1.0);
+    for (id, sense) in [(sure, Sense::Neutral), (sigh, Sense::BadNews)] {
+        d.take_mut(id).expect("added").sense = Some(sense);
+    }
+    d.take_mut(sigh).expect("added").when =
+        Some(When::read(&[("combo_at_least".into(), Given::Number(200.0))]).expect("a condition"));
+    for (line, class, sense) in [
+        (Line::ComboStopped, Some(Class::Event), Some(Sense::Neutral)),
+        (Line::LifeLost, Some(Class::Urgent), None),
+        (Line::CommentGood, None, Some(Sense::Praise)),
+    ] {
+        d.line_marks.insert(line, LineMark { class, sense });
+    }
+    let view = super::studio::View {
+        examples: ddi_library::announcer::examples::Set::English,
+        ..Default::default()
+    };
+    let examples = super::studio::examples(view.examples, None);
+    (d, view, examples)
+}
+
+/// The announcer studio's page on the [`studio_marked`] sample.
+pub fn studio_marked_screen(env: &Env) -> super::page::PageScreen {
+    let (draft, view, examples) = studio_marked();
+    super::page::PageScreen::new(
+        env.clone(),
+        super::studio::NAME,
+        super::studio::doc(&draft, &view, &examples, env.platform),
+    )
 }
 
 /// The announcer studio's page on the [`studio`] sample (its presses do

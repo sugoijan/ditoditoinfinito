@@ -619,6 +619,25 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
     }
 }
 
+/// `ruleset`'s grades its results climb, worst first, each with its
+/// floor where it has one.
+pub fn grade_ladder(ruleset: &Ruleset) -> Vec<(String, Option<f64>)> {
+    use ddi_engine::rules::{GradeRule, ddi};
+    let table = &ruleset.grades;
+    let mut ladder: Vec<(String, Option<f64>)> = table
+        .tiers
+        .iter()
+        .rev()
+        .map(|(name, min)| (name.clone(), Some(*min)))
+        .collect();
+    ladder.extend(table.all_w2.iter().map(|g| (g.clone(), None)));
+    ladder.extend(table.all_w1.iter().map(|g| (g.clone(), None)));
+    if table.rule == Some(GradeRule::Ddi) {
+        ladder.push((ddi::ABSOLUTE_DITO.to_string(), None));
+    }
+    ladder
+}
+
 /// How `r`'s grade is revealed on its results ([`super::results_reveal`]):
 /// the ruleset's grades worst first (a bot's best as a bot's), the one
 /// earned, each one's floor's share, and the numbers counted (the big
@@ -640,18 +659,7 @@ pub fn grade_reveal(
     }
     let table = &ruleset.grades;
     let is_ddi = table.rule == Some(GradeRule::Ddi);
-    // Worst first, each with its floor where it has one.
-    let mut ladder: Vec<(String, Option<f64>)> = table
-        .tiers
-        .iter()
-        .rev()
-        .map(|(name, min)| (name.clone(), Some(*min)))
-        .collect();
-    ladder.extend(table.all_w2.iter().map(|g| (g.clone(), None)));
-    ladder.extend(table.all_w1.iter().map(|g| (g.clone(), None)));
-    if is_ddi {
-        ladder.push((ddi::ABSOLUTE_DITO.to_string(), None));
-    }
+    let ladder = grade_ladder(ruleset);
     // A bot's best is a bot's (an autoplay graded so as it played,
     // `Player::set_bot`, or a record kept as autoplayed).
     let bot = is_ddi && (autoplay || r.grade == ddi::ABSOLUTE_BOT);

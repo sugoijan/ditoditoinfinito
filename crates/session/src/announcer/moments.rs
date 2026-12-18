@@ -11,7 +11,7 @@ use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
 use ddi_engine::rules::FullCombo;
 use ddi_engine::rules::ddi::Lamp as DdiLamp;
 use ddi_engine::rules::{Judgement, Ruleset};
-use ddi_library::announcer::{Battle, Comment, Lamp, Line, Remark};
+use ddi_library::announcer::{Lamp, Line};
 use ddi_voice_director::{Moment as Raised, Place};
 
 /// A combo of at least this many broken says `gameplay combo stopped`
@@ -19,93 +19,10 @@ use ddi_voice_director::{Moment as Raised, Place};
 /// above 50 and only when the combo fell below 50).
 pub const COMBO_BROKEN_AT: u32 = 50;
 
-/// The core's kind for a moment that asks for `line`.
-pub fn kind(line: Line) -> &'static str {
-    match line {
-        Line::Ready => "ready",
-        Line::HereWeGo => "here_we_go",
-        Line::Restart => "restart",
-        Line::CommentHot => "comment_hot",
-        Line::CommentGood => "comment_good",
-        Line::CommentDanger => "danger",
-        Line::CommentOni => "oni",
-        Line::Remark(r) => match r {
-            Remark::Rough => "remark_rough",
-            Remark::Even => "remark_even",
-            Remark::Strong => "remark_strong",
-            Remark::OnFire => "remark_on_fire",
-        },
-        Line::Combo(_) | Line::ComboOverflow => "milestone",
-        Line::ComboStopped => "combo_broken",
-        Line::FullCombo | Line::FullComboW(_) => "full_combo",
-        Line::Lamp(_) => "end_lamp",
-        Line::LastLife => "last_life",
-        Line::LifeLost => "life_lost",
-        Line::Comeback => "comeback",
-        Line::SpotClean => "spot_clean",
-        Line::SpotCleanFirst => "spot_clean_first",
-        Line::SpotAhead => "spot_ahead",
-        Line::Retort => "retort",
-        Line::Cleared => "cleared",
-        Line::Failed => "failed",
-        Line::Quit => "quit",
-        Line::FirstClear => "first_clear",
-        Line::NewRecord => "new_record",
-        Line::EvaluationFullCombo(_) => "full_combo_result",
-        Line::Grade(_) | Line::Letter(_) => "grade",
-        Line::NearNext => "near_next",
-        Line::Cheer => "cheer",
-        Line::SelectMusicIntro => "intro",
-        Line::SelectMusic(c) => match c {
-            Comment::New => "comment_new",
-            Comment::Repeat => "comment_repeat",
-            Comment::Hard => "comment_hard",
-            Comment::General => "comment_general",
-            Comment::Chasing => "comment_chasing",
-            Comment::Favorite => "comment_favorite",
-            Comment::Stretch => "comment_stretch",
-            Comment::Comfortable => "comment_comfortable",
-        },
-        Line::Battle(e) => battle_kind(e),
-    }
-}
-
-/// The core's kind for a battle's event.
-pub fn battle_kind(e: Battle) -> &'static str {
-    match e {
-        Battle::MatchBegin => "match_begin",
-        Battle::StageBegin => "stage_begin",
-        Battle::FinalStage => "final_stage",
-        Battle::LifeCritical => "life_critical",
-        Battle::AttackIncoming => "attack_incoming",
-        Battle::AttackLaunched => "attack_launched",
-        Battle::StepUp => "step_up",
-        Battle::StepDown => "step_down",
-        Battle::Survivors(_) => "survivors",
-        Battle::Eliminated => "eliminated",
-        Battle::StageWon => "stage_won",
-        Battle::StageNotWon => "stage_not_won",
-        Battle::StageDrawn => "stage_drawn",
-        Battle::SongFinished => "song_finished",
-        Battle::MatchWon => "match_won",
-        Battle::MatchNotWon => "match_not_won",
-        Battle::MatchDrawn => "match_drawn",
-        Battle::LastOneStanding => "last_one_standing",
-        Battle::StageFirst => "stage_first",
-        Battle::StageFirstShared => "stage_first_shared",
-        Battle::StageSecond => "stage_second",
-        Battle::StageThird => "stage_third",
-        Battle::StagePlaced => "stage_placed",
-        Battle::StandingsLead => "standings_lead",
-        Battle::StandingsUp => "standings_up",
-        Battle::StandingsDown => "standings_down",
-        Battle::MatchFirst => "match_first",
-        Battle::MatchFirstShared => "match_first_shared",
-        Battle::MatchSecond => "match_second",
-        Battle::MatchThird => "match_third",
-        Battle::MatchPlaced => "match_placed",
-    }
-}
+/// The core's kind for a moment that asks for `line`, and for a
+/// battle's event: the library's since round S7b, where the studio reads
+/// a line's moment too.
+pub use ddi_library::announcer::kinds::{battle_kind, kind};
 
 /// A moment at `at` (the voice's clock: when its line could start)
 /// asking for `line`.
@@ -388,6 +305,7 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ddi_library::announcer::{Battle, Comment};
 
     #[test]
     fn every_line_is_a_kind_of_the_rules() {

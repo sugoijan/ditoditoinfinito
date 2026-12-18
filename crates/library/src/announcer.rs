@@ -1641,6 +1641,7 @@ pub fn find_announcers<S: AsRef<str>>(files: &[(S, u64)], root: &str) -> Found {
 
 pub mod draft;
 pub mod examples;
+pub mod kinds;
 pub mod pool;
 pub mod script;
 pub mod stadium;

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::pool::{LineMark, Pool};
 use super::tidy::Measure;
-use ddi_voice_director::{Sense, When};
+use ddi_voice_director::{Class, LONG_URGENT, Sense, When};
 use super::{
     CHEER_DELAY, COMBO_GAP, COMMENT_GAP, GO_BEFORE, Grade, Kept, Line, MAX_BYTES, MAX_FILES,
     OUR_COMBOS, find_announcers,
@@ -730,6 +730,62 @@ pub enum Note {
     /// It runs past what follows it in the game: `seconds` long where
     /// `limit` is what its moment allows.
     TooLong { seconds: f64, limit: f64 },
+}
+
+/// What a pack's class or sense changes in a play, or a take's length
+/// with its line's class, shown beside the line (plan `announcer-revamp`,
+/// section 2.12, round S7b): never in the way of an export.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Warning {
+    /// The line's class is lower than its moment's: it waits where the
+    /// moment would cut, and may be dropped for it (O16).
+    ClassLower { moment: Class, pack: Class },
+    /// Higher: it cuts lines the moment would wait behind; its window
+    /// stays the moment's (O16).
+    ClassHigher { moment: Class, pack: Class },
+    /// The line's takes all said with another sense than its moment's
+    /// (O3).
+    LineSense { moment: Sense, pack: Sense },
+    /// Take `take` said with another sense than its line's moment's,
+    /// other than a praise line's take made neutral (O3).
+    TakeSense {
+        take: u64,
+        moment: Sense,
+        pack: Sense,
+    },
+    /// Take `take` of an urgent line is voiced `seconds`, longer than
+    /// `limit` ([`LONG_URGENT`]).
+    LongUrgent {
+        take: u64,
+        seconds: f64,
+        limit: f64,
+    },
+    /// Take `take` of a play's end line is voiced `seconds`, as long as
+    /// or longer than `landing`, when the results' grade lands at the
+    /// earliest after the end: the grade's line waits for it (O17).
+    ReachesLanding {
+        take: u64,
+        seconds: f64,
+        landing: f64,
+    },
+}
+
+impl Warning {
+    /// The take it is about, where it is about one.
+    pub fn take(&self) -> Option<u64> {
+        match self {
+            Warning::TakeSense { take, .. }
+            | Warning::LongUrgent { take, .. }
+            | Warning::ReachesLanding { take, .. } => Some(*take),
+            _ => None,
+        }
+    }
+}
+
+/// Whether `line` is said as a play ends, before its results: a lamp's
+/// line, or `cleared` (plan `announcer-revamp`, section 2.12).
+pub fn ends_a_play(line: Line) -> bool {
+    matches!(line, Line::Lamp(_) | Line::Cleared)
 }
 
 /// A take's line runs this long at most before what follows it: a combo
@@ -1515,6 +1571,81 @@ impl Draft {
         } else {
             body
         })
+    }
+
+    /// How long its voice lasts from its start, once decoded: tidied, its
+    /// kept part; as it came, to where tidying would end it (round S7b,
+    /// proposed: the studio's measure of the game's voiced length).
+    pub fn voiced(&self, take: &Take) -> Option<f64> {
+        let m = take.measure()?;
+        Some(if self.tidies(take) {
+            m.tidied_seconds()
+        } else {
+            m.end
+        })
+    }
+
+    /// The class and sense `line` is said with: its pack's where the
+    /// draft gives one, else its moment's ([`super::kinds::moment`]).
+    pub fn said_as(&self, line: Line) -> Option<(Class, Sense)> {
+        let (class, sense) = super::kinds::moment(line)?;
+        let mark = self.line_marks.get(&line).copied().unwrap_or_default();
+        Some((mark.class.unwrap_or(class), mark.sense.unwrap_or(sense)))
+    }
+
+    /// What the author should know of `line` in a play, beside it (plan
+    /// `announcer-revamp`, section 2.12, round S7b): its pack's class or
+    /// sense against its moment's, and its takes' senses and lengths;
+    /// `landing` is how long after a play's end its results' grade lands
+    /// at the earliest (the screens' `earliest_landing`).
+    pub fn warnings(&self, line: Line, landing: f64) -> Vec<Warning> {
+        let mut out = Vec::new();
+        let Some((class, sense)) = super::kinds::moment(line) else {
+            return out;
+        };
+        let mark = self.line_marks.get(&line).copied().unwrap_or_default();
+        match mark.class {
+            Some(pack) if pack < class => {
+                out.push(Warning::ClassLower { moment: class, pack })
+            }
+            Some(pack) if pack > class => {
+                out.push(Warning::ClassHigher { moment: class, pack })
+            }
+            _ => {}
+        }
+        if let Some(pack) = mark.sense.filter(|&p| p != sense) {
+            out.push(Warning::LineSense { moment: sense, pack });
+        }
+        let urgent = mark.class.unwrap_or(class) == Class::Urgent;
+        for t in self.takes_of(line) {
+            if let Some(pack) = t.sense.filter(|&p| p != sense)
+                && !(sense == Sense::Praise && pack == Sense::Neutral)
+            {
+                out.push(Warning::TakeSense {
+                    take: t.id,
+                    moment: sense,
+                    pack,
+                });
+            }
+            let Some(seconds) = self.voiced(t) else {
+                continue;
+            };
+            if urgent && seconds > LONG_URGENT {
+                out.push(Warning::LongUrgent {
+                    take: t.id,
+                    seconds,
+                    limit: LONG_URGENT,
+                });
+            }
+            if ends_a_play(line) && seconds >= landing {
+                out.push(Warning::ReachesLanding {
+                    take: t.id,
+                    seconds,
+                    landing,
+                });
+            }
+        }
+        out
     }
 
     /// What the author may want to know of `take`.
