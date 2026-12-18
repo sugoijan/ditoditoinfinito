@@ -235,8 +235,8 @@ texts = ["苦手なところ、きれいに抜けた！", "今回はあそこ、
 folder = "gameplay spot clean first"
 texts = ["あそこを初めてきれいに抜けた！", "ついにあの部分をものにした！"]
 
-# A trouble spot of the chart a few seconds ahead (round S6c): said
-# only with Clank's Extra lines parameter on. Drafts, to be rewritten.
+# A trouble spot of the chart a few seconds ahead (round S6c): one of
+# Clank's main lines since round R5D (proposed). Drafts, to be rewritten.
 [[line]]
 folder = "gameplay spot ahead"
 texts = ["あそこ、来るよ。", "例の部分だよ。"]

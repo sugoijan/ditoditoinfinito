@@ -247,7 +247,8 @@ fn kept(pack: &Pack) -> Kept {
 /// game language (the pseudo ones too), with its switches as they are by
 /// default and all on, and says every line its folders say in each with
 /// them all on (with them off it may leave out what they switch on, as
-/// our own announcer's Extra lines do, round S6c).
+/// our own announcer's Extra lines did for spot ahead from round S6c to
+/// R5D; with no switch, every line by default).
 fn check_script(pack: &Pack) -> Result<()> {
     let Some(_) = &pack.script else {
         return Ok(());

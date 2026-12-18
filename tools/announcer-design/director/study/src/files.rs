@@ -55,7 +55,8 @@ impl Provisional {
 /// Lines of the game's catalog our own announcer has no take of: Rough's
 /// remark says nothing (plan `announcer-revamp`, 2.14 item 28, decided for
 /// now on 2026-12-18), its placeholder kept provisional. (Spot ahead was
-/// here until round S6c gave Clank its takes behind Extra lines.)
+/// here until round S6c gave Clank its takes, behind Extra lines until
+/// round R5D.)
 pub const UNSAID: [&str; 1] = ["gameplay remark rough"];
 
 #[derive(Deserialize)]

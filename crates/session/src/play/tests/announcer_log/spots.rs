@@ -271,8 +271,9 @@ fn spot_ahead_is_said_only_where_the_voice_has_it_and_it_ends_in_time() {
 }
 
 /// Our own announcer as the game reads it from `assets/announcers/`,
-/// resolved in English with its Extra lines `on` or not (`None`: as
-/// stored before the switch, the Language alone).
+/// resolved in English with a value `on` stored for its old Extra lines
+/// switch (round S6c, gone in round R5D; `None`: none stored, the
+/// Language alone).
 fn clank(on: Option<bool>) -> ddi_library::announcer::Kept {
     use ddi_library::announcer::{BUILT_IN_FOLDER, find_announcers, pool, script};
     use ddi_noteskin::params::{Value, Values};
@@ -308,12 +309,13 @@ fn clank(on: Option<bool>) -> ddi_library::announcer::Kept {
     kept.resolve(&values, "en")
 }
 
-/// Round S6c: our own announcer's spot ahead takes, behind its Extra
-/// lines switch: on, a play with a spot says one before it, ending in
-/// time; off (its default, and for values kept before the switch), the
-/// voice has no such line and no moment is raised.
+/// Round R5D (**proposed**, the maintainer's lean of 2026-12-18): our
+/// own announcer's spot ahead is one of its main lines: a play with a
+/// spot says one before it, ending in time, with no switch; a value
+/// stored for its old Extra lines switch (round S6c), on or off, reads
+/// and changes nothing.
 #[test]
-fn our_announcer_says_spot_ahead_only_with_its_extra_lines_on() {
+fn our_announcer_says_spot_ahead_whatever_its_old_switch_stored() {
     let (trouble, inside) = spot(false, 8);
     let first_step = inside[0];
     let song = bundled("beatucada");
@@ -363,25 +365,27 @@ fn our_announcer_says_spot_ahead_only_with_its_extra_lines_on() {
         s
     };
     let ahead = Line::SpotAhead.folder();
-    for on in [None, Some(false)] {
+    let plain = clank(None);
+    for on in [None, Some(false), Some(true)] {
         let kept = clank(on);
-        assert!(!kept.lines.contains_key(&ahead), "{on:?}");
+        assert_eq!(kept, plain, "{on:?}: the stray value changes nothing");
+        assert_eq!(
+            kept.lines.get(&ahead).map(Vec::len),
+            Some(2),
+            "{on:?}: its two English takes"
+        );
         let s = run_with(voice_of(&kept));
+        let said = s.announcer_trace().spoken();
+        let (_, at) = said
+            .iter()
+            .find(|(f, _)| *f == ahead)
+            .unwrap_or_else(|| panic!("{on:?}: said"));
+        let at = s.timing.song_at(*at);
         assert!(
-            !s.announcer_trace().entries().any(|e| e.kind == ahead),
-            "{on:?}: no moment"
+            at < first_step - 1.0 && at > first_step - crate::announcer::spots::AHEAD - 0.5,
+            "{on:?}: {at} {first_step}"
         );
     }
-    let kept = clank(Some(true));
-    assert_eq!(kept.lines[&ahead].len(), 2, "its two English takes");
-    let s = run_with(voice_of(&kept));
-    let said = s.announcer_trace().spoken();
-    let (_, at) = said.iter().find(|(f, _)| *f == ahead).expect("said");
-    let at = s.timing.song_at(*at);
-    assert!(
-        at < first_step - 1.0 && at > first_step - crate::announcer::spots::AHEAD - 0.5,
-        "{at} {first_step}"
-    );
 }
 
 /// A play's spots' lines are kept in its log in the form of before (a

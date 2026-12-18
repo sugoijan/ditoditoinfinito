@@ -1937,30 +1937,17 @@ impl OptionsModel {
             r.default = Some(usize::from(tag.default));
             rows.push(r);
         }
-        // Our own announcer's parameters (its Extra lines, round S6c) in
-        // the UI's words: `options-announcer-built-in-<name>` and its
-        // `-description`; any other pack's are its own words.
-        let ours = |p: &ddi_noteskin::params::Parameter, suffix: &str| {
-            (key == ddi_library::announcer::BUILT_IN)
-                .then(|| {
-                    ddi_l10n::message(&format!(
-                        "options-announcer-built-in-{}{suffix}",
-                        crate::skin_text::part(&p.name)
-                    ))
-                })
-                .flatten()
-        };
         for p in &offered.parameters {
             let (labels, _, at) = param_values(p, stored.get(&p.name), None);
             let mut r = row(
                 &format!("{ANNOUNCER_PARAM}{}", p.name),
-                ours(p, "").unwrap_or_else(|| UiText::data(&p.label)),
+                UiText::data(&p.label),
                 match p.kind {
                     ParamKind::Number { .. } => OptionKind::Stepper(labels.into()),
                     _ => OptionKind::Choices(labels),
                 },
                 at,
-                ours(p, "-description").unwrap_or_else(|| UiText::data(&p.description)),
+                UiText::data(&p.description),
             );
             r.default = Some(param_values(p, None, None).2);
             rows.push(r);
@@ -5182,6 +5169,49 @@ mod tests {
             );
         }
         kept
+    }
+
+    /// Round R5D: settings stored with a value for the built-in
+    /// announcer's old Extra lines switch (round S6c) read as before and
+    /// keep it (no migration); Settings shows no row for it, and the
+    /// announcer's rows are those of settings without it.
+    #[test]
+    fn a_stored_value_of_the_old_extra_lines_switch_reads_and_shows_nothing() {
+        use ddi_noteskin::params::Value;
+        storage::install(Rc::new(MemoryStore::default()));
+        let key = ddi_library::announcer::BUILT_IN;
+        let json = format!(
+            r#"{{"level":"Advanced","announcer":"{key}","announcer_params":{{"{key}":{{"ExtraLines":true}}}}}}"#
+        );
+        let stored: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            stored.announcer_params(key).get("ExtraLines"),
+            Some(&Value::Bool(true))
+        );
+        let rows = |settings: Settings| {
+            let mut m = OptionsModel::new(settings, World::default());
+            m.set_announcers_kept(&[built_in()], false);
+            let ids: Vec<String> = m
+                .data()
+                .sections
+                .iter()
+                .flat_map(|s| &s.options)
+                .map(|o| o.id.clone())
+                .filter(|id| id.starts_with("announcer"))
+                .collect();
+            (ids, m.settings.announcer_params(key))
+        };
+        let (with, kept) = rows(stored.clone());
+        assert!(
+            !with.iter().any(|id| id.starts_with(ANNOUNCER_PARAM)),
+            "{with:?}"
+        );
+        assert_eq!(kept, stored.announcer_params(key));
+        let without = Settings {
+            announcer_params: Default::default(),
+            ..stored
+        };
+        assert_eq!(rows(without).0, with);
     }
 
     /// The judgment words' row: English (the default), each other

@@ -319,9 +319,6 @@ options-announcer-language-mixed = ミックス
 options-announcer-language-description = アナウンサーが話す言語です。標準ではゲームの言語に合わせますが、その言語のひとつや、すべての言語のミックスも選べます。
 options-announcer-script-stopped = スクリプトが停止しました
 options-announcer-tag-description = パックがこの名前で印を付けたセリフを、アナウンサーが話すかどうかです。
-
-options-announcer-built-in-extra-lines = 追加のセリフ
-options-announcer-built-in-extra-lines-description = まだ試している最中のセリフです。今は、よくつまずく部分の少し手前でひとこと言います。
 options-takes-on = すべてのテイクを話します。
 options-takes-off = 「{ $tag }」の印が付いたテイクは話しません。
 options-announcer-volume = アナウンサーの音量

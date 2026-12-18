@@ -165,8 +165,8 @@ fn pack_toml_and_the_sheets_file_say_what_the_sheets_say() {
     // (round S3b), step 4's remarks but Rough's (round S4b), step 5's
     // comments of song select (round S5b) and step 6's spot clean and spot
     // clean first (round S6b) in the game, bundled, and spot ahead since
-    // round S6c (Clank's, behind its Extra lines switch); the rest
-    // provisional (Rough's remark among them: silent).
+    // round S6c (Clank's, one of its main lines since round R5D); the
+    // rest provisional (Rough's remark among them: silent).
     assert_eq!(lines.iter().filter(|l| l.built()).count(), 41);
     let made = files::apply_toml(&toml, &files::toml_section(&rules, &lines).unwrap()).unwrap();
     assert!(
