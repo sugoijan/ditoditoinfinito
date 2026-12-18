@@ -2893,7 +2893,7 @@ then silence.
 
 **Show me**: the study's scenario `show-spots`.
 
-#### A trouble spot ahead (decided: supported, silent, later)
+#### A trouble spot ahead (decided: supported; our own announcer's behind Extra lines)
 
 Line: `gameplay spot ahead`.
 
@@ -2902,12 +2902,14 @@ of this chart (as spot clean's sheet says how a spot is found), raised a
 little ahead of it, and said only where its voice ends before the spot's
 first note: it waits behind another line no later than the spot less its
 own voice, else it is not said. Its own line, no fallback: silent where
-a pack has none, and none of the bundled packs has one. In the game
-since step 6 (round S6b): raised 4 s before the spot's first note, and
-only where the voice has the line (no moment otherwise); never where a
-play has no spots (a battle stage, a playtest). How far ahead it is
-raised, and its class (event) and sense (neutral), are the draft's
-proposal (plan section 2.14).
+a pack has none; our own announcer says it only with its Extra lines
+parameter on, off by default (round S6c, 2026-12-16's word: extra lines
+behind an announcer parameter). In the game since step 6 (round S6b):
+raised 4 s before the spot's first note, and only where the voice has
+the line (no moment otherwise); never where a play has no spots (a
+battle stage, a playtest). How far ahead it is raised, and its class
+(event) and sense (neutral), are the draft's proposal (plan section
+2.14).
 
 **What the player just did or saw**: Nothing yet: they are a few seconds
 from a part of this chart where they usually make mistakes. The screen
@@ -2944,7 +2946,8 @@ silence.
 
 **Texts** (Mr. Clank, English, in the game since step 6, to be rewritten):
 
-- "Tricky part coming up!"
+- "Tough part next."
+- "That part's next."
 
 **Show me**: the study's scenario `spot-ahead`.
 

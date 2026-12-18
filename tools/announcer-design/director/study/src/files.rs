@@ -54,9 +54,9 @@ impl Provisional {
 
 /// Lines of the game's catalog our own announcer has no take of: Rough's
 /// remark says nothing (plan `announcer-revamp`, 2.14 item 28, decided for
-/// now on 2026-12-18), and spot ahead is silent (O7, decided 2026-12-15:
-/// supported, silent), their placeholders kept provisional.
-pub const UNSAID: [&str; 2] = ["gameplay remark rough", "gameplay spot ahead"];
+/// now on 2026-12-18), its placeholder kept provisional. (Spot ahead was
+/// here until round S6c gave Clank its takes behind Extra lines.)
+pub const UNSAID: [&str; 1] = ["gameplay remark rough"];
 
 #[derive(Deserialize)]
 struct PackFile {
