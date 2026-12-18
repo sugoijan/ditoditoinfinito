@@ -2105,7 +2105,9 @@ fn a_skip_after_time_ran_on_ends_every_line_started() {
     let faded: Vec<usize> = d
         .commands()
         .filter_map(|c| match c {
-            Command::Fade { sound, at: 10.5, .. } => Some(sound),
+            Command::Fade {
+                sound, at: 10.5, ..
+            } => Some(sound),
             _ => None,
         })
         .collect();
@@ -2114,4 +2116,103 @@ fn a_skip_after_time_ran_on_ends_every_line_started() {
     assert!(d.speaking().is_none());
     assert_eq!(d.entry(0).unwrap().fate, Fate::SaidThenCut);
     assert_eq!(d.entry(1).unwrap().fate, Fate::SaidThenCut);
+}
+
+/// Review 5, F1 (O7): a second spot-ahead warning waiting behind the
+/// first, decided with the take the first is said with, is said with the
+/// next: its voice must still end by its spot, else it is dropped.
+#[test]
+fn a_second_spot_ahead_said_with_another_take_still_ends_before_its_spot() {
+    let mut p = pack(false);
+    p.lines.push(PackLine {
+        id: "gameplay spot ahead".into(),
+        takes: vec![
+            Take {
+                file: None,
+                length: 1.2,
+                voiced: 1.0,
+                sense: None,
+                when: None,
+            },
+            Take {
+                file: None,
+                length: 2.8,
+                voiced: 2.5,
+                sense: None,
+                when: None,
+            },
+        ],
+        class: None,
+        sense: None,
+    });
+    let ahead = |at: f64, spot: f64| Moment {
+        until: Some(spot),
+        ..m(at, "spot_ahead")
+    };
+    // A milestone (voiced 1.5 s) from 20.0: the voice is free at 21.5.
+    // Warning 1 (spot at 25.0) and warning 2 (spot at 24.0) wait behind it,
+    // both decided with take 0 (1.0 s): latest starts 24.0 and 23.0.
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[m(20.0, "milestone"), ahead(20.1, 25.0), ahead(20.2, 24.0)],
+    );
+    for (id, spot) in [(1usize, 25.0f64), (2, 24.0)] {
+        if let Some(Step::Said { voiced_end, .. }) = r.trace[id]
+            .steps
+            .iter()
+            .find(|s| matches!(s, Step::Said { .. }))
+        {
+            assert!(
+                *voiced_end <= spot + 1e-9,
+                "entry {id}: voice ends {voiced_end}, after its spot {spot}"
+            );
+        }
+    }
+}
+
+struct Losing {
+    gone: &'static str,
+}
+
+impl Lines for Losing {
+    fn has(&self, _line: &str, _facts: &Facts) -> Has {
+        Has::Yes
+    }
+    fn fallbacks(&self, _line: &str) -> Vec<String> {
+        Vec::new()
+    }
+    fn peek(&self, _line: &str, _said: usize, _facts: &Facts) -> Option<TakeInfo> {
+        Some(TakeInfo {
+            take: 0,
+            file: None,
+            length: 2.0,
+            voiced: 1.5,
+            sense: None,
+        })
+    }
+    fn take(&mut self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo> {
+        (line != self.gone)
+            .then(|| self.peek(line, said, facts))
+            .flatten()
+    }
+}
+
+/// Review 5, F3: a waiting line whose take is gone as it would start is
+/// dropped, and the next waiting starts in its place.
+#[test]
+fn a_take_gone_at_its_start_never_strands_what_waits_behind_it() {
+    let rules = Rules::default();
+    let mut lines = Losing {
+        gone: "evaluation new record",
+    };
+    let mut d = Director::new(&rules, Place::Results);
+    // The grade's line speaks from 0; new record and the cheer wait behind
+    // it (Outcome behind Outcome: Wait; no window).
+    d.frame(0.0, &[m(0.0, "grade")], &mut lines);
+    d.frame(0.1, &[m(0.1, "new_record"), m(0.1, "cheer")], &mut lines);
+    assert!(d.has_waiting());
+    d.flush(&mut lines);
+    assert!(!d.has_waiting(), "the cheer was left waiting");
 }

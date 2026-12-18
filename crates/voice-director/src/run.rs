@@ -330,6 +330,10 @@ struct Pending {
     class: Class,
     /// Its moment's, for its take's conditions.
     facts: Facts,
+    /// A warning ahead's time (O7): its voice, with the take it is said
+    /// with when it starts, ends by then, else it is dropped (review 5,
+    /// F1).
+    by: Option<f64>,
 }
 
 impl<'a> Director<'a> {
@@ -577,6 +581,7 @@ impl<'a> Director<'a> {
             kind,
             line: line.to_string(),
             facts: moment.facts,
+            by: None,
         };
         self.start_with(id, t, false, p, take, None);
         self.snapshot(t);
@@ -724,6 +729,14 @@ impl<'a> Director<'a> {
                 self.drop_entry(w.entry, t, Reason::DueOver { due });
                 continue;
             }
+            // O7, the take it starts with (review 5, F1).
+            if let Some(by) = p.by {
+                let voiced = self.next_voiced(&p.line, &p.facts, lines);
+                if by - voiced < t {
+                    self.drop_entry(w.entry, t, Reason::NoTime { by, voiced });
+                    continue;
+                }
+            }
             if p.kind.has(Tag::Spaced)
                 && let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, &p.facts, lines)
             {
@@ -733,8 +746,11 @@ impl<'a> Director<'a> {
                 self.hold(w.entry, t, why, until);
                 continue;
             }
-            self.start(w.entry, t, true, lines);
-            return;
+            // One whose take is gone as it would start is dropped, and the
+            // next waiting goes in its place (review 5, F3).
+            if self.start(w.entry, t, true, lines) {
+                return;
+            }
         }
     }
 
@@ -966,6 +982,7 @@ impl<'a> Director<'a> {
                 line,
                 class: kind.class,
                 facts: *facts,
+                by: None,
             },
         );
         let speaking = self.now.as_ref().is_some_and(|n| n.entry == praise) && !self.free(t);
@@ -1167,10 +1184,10 @@ impl<'a> Director<'a> {
         let mut until = m.until.or(kind.worth.map(|w| t + w));
         // O7: a warning ahead of a time is said only where its voice ends
         // by then: its latest start is that time less the voice of the
-        // take it would be said with.
-        if kind.has(Tag::Ahead)
-            && let Some(by) = m.until
-        {
+        // take it would be said with (checked again as it starts after
+        // waiting, the take then perhaps another).
+        let ahead = m.until.filter(|_| kind.has(Tag::Ahead));
+        if let Some(by) = ahead {
             let voiced = self.next_voiced(&line, &m.facts, lines);
             if by - voiced < t {
                 self.drop_entry(id, t, Reason::NoTime { by, voiced });
@@ -1205,6 +1222,7 @@ impl<'a> Director<'a> {
                         line,
                         class,
                         facts,
+                        by: None,
                     },
                 );
                 self.hold(id, t, why, until);
@@ -1212,6 +1230,9 @@ impl<'a> Director<'a> {
             }
         }
         self.place_entry(id, kind, line, class, until, t, &m.facts, lines);
+        if let Some(p) = self.pending.get_mut(&id) {
+            p.by = ahead;
+        }
     }
 
     /// Entry `id`, of `kind`, said with `line` in `class` within `until`,
@@ -1256,6 +1277,7 @@ impl<'a> Director<'a> {
                 line,
                 class,
                 facts: *facts,
+                by: None,
             },
         );
         if self.free(t) && self.waiting.is_empty() {
@@ -1714,19 +1736,22 @@ impl<'a> Director<'a> {
         if taken { (pack, of_take) } else { (own, false) }
     }
 
-    fn start(&mut self, id: usize, t: f64, waited: bool, lines: &mut dyn Lines) {
+    /// Entry `id` starts at `t`: whether it did (its take gone from the
+    /// voice since it was decided, it is dropped).
+    fn start(&mut self, id: usize, t: f64, waited: bool, lines: &mut dyn Lines) -> bool {
         let Some(p) = self.pending.remove(&id) else {
-            return;
+            return false;
         };
         let count = self.said.get(&p.line).copied().unwrap_or(0);
         let Some(tk) = lines.take(&p.line, count, &p.facts) else {
             // Gone from the voice since it was decided.
             let tried = vec![p.line.clone()];
             self.drop_entry(id, t, Reason::NoLine { tried });
-            return;
+            return false;
         };
         let sense = lines.sense(&p.line);
         self.start_with(id, t, waited, p, tk, sense);
+        true
     }
 
     /// Entry `id`, decided as `p`, starts at `t` with take `tk` (its line
