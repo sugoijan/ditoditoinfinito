@@ -230,7 +230,10 @@ pack:line("gameplay life lost", { sense = "bad_news" })
 - `class` is `"urgent"`, `"outcome"`, `"event"` or `"remark"` (never
   `"opening"`: that is the play's start's alone). A lower class waits
   where the moment's would cut; a higher one may cut a line the moment's
-  would wait behind.
+  would wait behind. `retort` takes its line's class too. `ready`,
+  `restart` and `here we go` given a class keep their place at the
+  play's start, but can then be cut as that class allows, where an
+  opening never is.
 
 The announcer studio warns of what these change, beside the line, and
 never refuses the pack for it: a class lower or higher than its

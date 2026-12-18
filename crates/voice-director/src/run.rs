@@ -985,6 +985,9 @@ impl<'a> Director<'a> {
         };
         let voiced_end = self.now.as_ref().map_or(t, |n| n.voiced_end);
         let until = voiced_end + self.rules.retort.window;
+        // O16: its pack's class, as any line's (review 5, F7).
+        let class = self.pack_class(id, kind.class, &line, lines);
+        self.trace[id].class = Some(class);
         self.trace[id].line = Some(line.clone());
         self.trace[id].until = Some(until);
         self.pending.insert(
@@ -992,7 +995,7 @@ impl<'a> Director<'a> {
             Pending {
                 kind: kind.clone(),
                 line,
-                class: kind.class,
+                class,
                 facts: *facts,
                 by: None,
             },
@@ -1021,7 +1024,7 @@ impl<'a> Director<'a> {
             let next = self.cut(t, id, CutRule::Retort);
             self.start(id, next, false, lines);
         } else {
-            self.queue(id, kind.class, kind.order, Some(until), t);
+            self.queue(id, class, kind.order, Some(until), t);
         }
         self.retorts += 1;
         self.last_retort = Some(t);

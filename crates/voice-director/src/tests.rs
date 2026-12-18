@@ -2274,3 +2274,51 @@ fn a_replayed_line_has_its_packs_class_and_sense() {
     assert_eq!(e.class, Some(Class::Event));
     assert_eq!(e.sense, Some(Sense::BadNews));
 }
+
+/// Review 5, F7 (O16): a pack's class for the retort's line is taken as
+/// any line's: raised to urgent, a combo break while it speaks waits
+/// behind it, where as an event it is cut.
+#[test]
+fn the_retorts_line_takes_its_packs_class() {
+    let moments = [
+        m(40.0, "comment_hot"),
+        about(40.8, "combo_broken", 7),
+        about(40.8, "mistake", 7),
+        about(41.2, "combo_broken", 8),
+    ];
+    let r = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    let retort = r.trace.iter().find(|e| e.kind == "retort").unwrap();
+    assert_eq!(retort.fate, Fate::SaidThenCut);
+    let mut p = pack(true);
+    p.lines.last_mut().unwrap().class = Some(Class::Urgent);
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    let retort = r.trace.iter().find(|e| e.kind == "retort").unwrap();
+    assert_eq!(retort.class, Some(Class::Urgent));
+    assert!(retort.steps.contains(&Step::ClassRaised {
+        from: Class::Event,
+        to: Class::Urgent,
+    }));
+    assert_eq!(retort.fate, Fate::Said, "{:?}", fates(&r));
+}
+
+/// Review 5, P3: a pack lowering an opening line (ready) to a remark:
+/// it starts where it would as the opening, the trace saying it was
+/// lowered; what changes is that a line the table lets cut a remark (an
+/// urgent one) cuts it, where nothing cuts an opening.
+#[test]
+fn an_opening_line_lowered_by_its_pack_starts_where_it_would_and_may_be_cut() {
+    let moments = [m(0.0, "ready"), about(0.5, "combo_broken", 1)];
+    let mut p = pack(false);
+    p.lines.push(line("gameplay ready", 1.6, 1.2));
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(said_at(&r, 0), Some(0.0));
+    assert_eq!(r.trace[0].fate, Fate::Said, "{:?}", fates(&r));
+    p.lines.last_mut().unwrap().class = Some(Class::Remark);
+    let r = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(said_at(&r, 0), Some(0.0));
+    assert!(r.trace[0].steps.contains(&Step::Lowered {
+        from: Class::Opening,
+        to: Class::Remark,
+    }));
+    assert_eq!(r.trace[0].fate, Fate::SaidThenCut, "{:?}", fates(&r));
+}
