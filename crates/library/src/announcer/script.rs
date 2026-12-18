@@ -160,17 +160,25 @@ local function str(v, what)
   if type(v) ~= "string" then error(what .. " is not a string", 3) end
   return v
 end
+-- A word or a list's item: a string holding none of the records'
+-- separators, never empty.
+local function item(v, what)
+  str(v, what)
+  if v == "" then error(what .. " is empty", 3) end
+  if v:find("[%z\30\31]") then error(what .. " holds a character no word may", 3) end
+  return v
+end
 local function strings(v, what)
   if v == nil then return {} end
-  if type(v) == "string" then return { v } end
+  if type(v) == "string" then return { item(v, what) } end
   if type(v) ~= "table" then error(what .. " is not a list", 3) end
   local out = {}
-  for i, s in ipairs(v) do out[i] = str(s, what) end
+  for i, s in ipairs(v) do out[i] = item(s, what) end
   return out
 end
 local function word(v, what)
   if v == nil then return "" end
-  return str(v, what)
+  return item(v, what)
 end
 local function conditions(w)
   if w == nil then return "" end
@@ -178,18 +186,19 @@ local function conditions(w)
   local out = {}
   for k, v in pairs(w) do
     if type(k) ~= "string" then error("a take's when names a condition that is not a word", 3) end
-    local t, item = type(v), nil
-    if t == "number" then item = { k, "n", tostring(v) }
-    elseif t == "string" then item = { k, "s", v }
-    elseif t == "boolean" then item = { k, "b", v and "1" or "0" }
+    item(k, "a take's when")
+    local t, given = type(v), nil
+    if t == "number" then given = { k, "n", tostring(v) }
+    elseif t == "string" then given = { k, "s", item(v, k) }
+    elseif t == "boolean" then given = { k, "b", v and "1" or "0" }
     elseif t == "table" then
-      item = { k, "l" }
+      given = { k, "l" }
       for _, s in ipairs(v) do
-        if type(s) ~= "string" then item = { k, "?" } break end
-        item[#item + 1] = s
+        if type(s) ~= "string" then given = { k, "?" } break end
+        given[#given + 1] = item(s, k)
       end
-    else item = { k, "?" } end
-    out[#out + 1] = concat(item, RS)
+    else given = { k, "?" } end
+    out[#out + 1] = concat(given, RS)
   end
   return concat(out, LIST)
 end
@@ -202,7 +211,7 @@ function Pack:take(file, o)
   if type(o) ~= "table" then error("a take's options are not a table", 2) end
   local w = o.weight
   if w ~= nil and type(w) ~= "number" then error("a take's weight is not a number", 2) end
-  if o.lang ~= nil then str(o.lang, "a take's language") end
+  if o.lang ~= nil then item(o.lang, "a take's language") end
   takes[#takes + 1] = concat({ "take", file, concat(strings(o.events, "an event"), LIST),
     o.lang or "", concat(strings(o.tags, "a tag"), LIST), tostring(w or 1),
     conditions(o.when), word(o.sense, "a take's sense") }, SEP)

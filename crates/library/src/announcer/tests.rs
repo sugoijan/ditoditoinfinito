@@ -1774,3 +1774,40 @@ fn the_docs_scripts_read_and_do_what_the_docs_say() {
         }
     }
 }
+
+/// Review 5 (packs L2): a separator of the prelude's records inside a
+/// word or a list's item is refused, never read as more conditions,
+/// events or tags; an empty sense or class is refused, as any word the
+/// game does not know.
+#[test]
+fn a_separator_inside_a_word_or_an_empty_word_is_refused() {
+    use ddi_noteskin::params::Values;
+    let take = |o: &str| {
+        format!("local p = Announcer.pack() p:take('en/gameplay ready/ready.ogg', {{ {o} }}) return p")
+    };
+    let line = |o: &str| {
+        format!("local p = Announcer.pack() p:line('gameplay combo stopped', {{ {o} }}) return p")
+    };
+    let accepted = [
+        ("a condition smuggled into a word", take("when = { life = 'danger\\031combo_at_least\\030n\\0305' }")),
+        ("a value smuggled into a list", take("when = { life = { 'danger\\030full' } }")),
+        ("a separator in a condition's name", take("when = { ['life\\031x'] = 'danger' }")),
+        ("an event smuggled into an event", take("events = { 'gameplay ready\\031evaluation cheer' }")),
+        ("a tag smuggled into a tag", take("tags = { 'a\\031b' }")),
+        ("a separator in a sense", take("sense = 'neutral\\031'")),
+        ("an empty sense", take("sense = ''")),
+        ("an empty language", take("lang = ''")),
+        ("an empty event", take("events = { '' }")),
+        ("a line's empty class", line("class = ''")),
+        ("a line's empty sense", line("sense = ''")),
+    ]
+    .into_iter()
+    .filter(|(_, script)| scripted(script).offered(&Values::new(), "en").refused.is_none())
+    .map(|(case, _)| case)
+    .collect::<Vec<_>>();
+    assert_eq!(accepted, Vec::<&str>::new());
+    // Plain words still read.
+    let ok = scripted(&take("events = { 'gameplay ready', 'evaluation cheer' }, tags = { 'a', 'b' }"));
+    assert_eq!(ok.offered(&Values::new(), "en").refused, None);
+}
+
