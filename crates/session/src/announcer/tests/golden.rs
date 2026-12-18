@@ -251,7 +251,6 @@ fn golden() -> String {
             now,
             &ending("AAA", FullCombo::MarvelousFC, 0.99),
             &presets::sm5().grades,
-            false,
         );
         written(
             &mut out,

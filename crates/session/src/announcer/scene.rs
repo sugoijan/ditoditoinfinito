@@ -253,9 +253,7 @@ pub struct ResultsScene {
     /// What the history says of the chart before it.
     pub prior: Prior,
     /// The ruleset's grades, and whether it keeps the combo on its
-    /// fourth judgment ([`Announcer::results`]' `combo_w4`).
-    ///
-    /// [`Announcer::results`]: super::Announcer::results
+    /// fourth judgment ([`Ending::combo_w4`]).
     pub grades: GradeTable,
     pub combo_w4: bool,
     pub data: ResultsData,
@@ -268,8 +266,8 @@ pub struct ResultsScene {
 
 impl ResultsScene {
     /// What the results' line is told from.
-    pub fn ending(&self) -> Ending<'_> {
-        Ending::of(&self.results)
+    pub fn ending(&self) -> Ending {
+        Ending::with(&self.results, self.combo_w4)
     }
 }
 

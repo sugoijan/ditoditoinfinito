@@ -1281,28 +1281,42 @@ impl Prior {
 }
 
 /// What the results' line is told from.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Ending<'a> {
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ending {
     pub quit: bool,
     pub failed: bool,
     /// The ruleset's grade name (`""`: none).
-    pub grade: &'a str,
+    pub grade: String,
     pub full_combo: FullCombo,
     /// [`ddi_ui::state::history::score_value`].
     pub score: f64,
     /// Under DDI, the next letter was one note away ([`near_next`]).
     pub near_next: bool,
+    /// The ruleset keeps the combo on the fourth judgment: a plain full
+    /// combo is then W4's.
+    pub combo_w4: bool,
 }
 
-impl<'a> Ending<'a> {
-    pub fn of(r: &'a Results) -> Ending<'a> {
+impl Ending {
+    /// A play's results `r` under `rules`.
+    pub fn of(r: &Results, rules: &ddi_engine::rules::Ruleset) -> Ending {
+        Ending::with(
+            r,
+            rules.combo.continue_min == ddi_engine::rules::Judgement::W4,
+        )
+    }
+
+    /// A play's results `r`, its ruleset keeping the combo on the fourth
+    /// judgment where `combo_w4` says.
+    pub fn with(r: &Results, combo_w4: bool) -> Ending {
         Ending {
             quit: r.quit,
             failed: r.failed,
-            grade: &r.grade,
+            grade: r.grade.clone(),
             full_combo: r.full_combo,
             score: ddi_ui::state::history::score_value(&r.score),
             near_next: near_next(r),
+            combo_w4,
         }
     }
 }
@@ -1936,18 +1950,12 @@ impl<B> Announcer<B> {
             .log(voice.made(), voice.results_takes())
     }
 
-    /// [`Announcer::log`] of a play ending as `r` (its `grades`, the
-    /// ruleset's full combo on W4 `combo_w4`), keeping the takes drawn
-    /// for the results' lines it may say alone ([`results_may_say`]),
-    /// as the play is kept.
-    pub fn log_ending(
-        &self,
-        r: &Ending,
-        grades: &GradeTable,
-        combo_w4: bool,
-    ) -> Option<AnnouncerLog> {
+    /// [`Announcer::log`] of a play ending as `r` (its `grades`),
+    /// keeping the takes drawn for the results' lines it may say alone
+    /// ([`results_may_say`]), as the play is kept.
+    pub fn log_ending(&self, r: &Ending, grades: &GradeTable) -> Option<AnnouncerLog> {
         let voice = self.voice.as_ref()?.borrow();
-        let may = results_may_say(self.prior, r, grades, combo_w4);
+        let may = results_may_say(self.prior, r, grades);
         let mut takes = voice.results_takes();
         takes.retain(|(line, _)| may.contains(line));
         self.recorder.as_ref()?.log(voice.made(), takes)
@@ -3122,17 +3130,13 @@ impl<B> Announcer<B> {
     /// then first clear or new record, then near the next letter, then
     /// the cheer, each said in a queue. A stage's: a quit's own line, else
     /// the grade's (the stage's place and standings follow as its
-    /// standings show them, [`Announcer::stage_standing`]). `combo_w4`:
-    /// the ruleset keeps the combo on the fourth judgment (a plain full
-    /// combo is then W4's).
-    #[allow(clippy::too_many_arguments)]
+    /// standings show them, [`Announcer::stage_standing`]).
     pub fn results_landed<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
         now: f64,
         r: &Ending,
         grades: &GradeTable,
-        combo_w4: bool,
         landed: Landed,
     ) {
         if !self.speaking() {
@@ -3171,7 +3175,7 @@ impl<B> Announcer<B> {
                     .map(|l| moments::at_place(l, t, place)),
             );
         } else {
-            let lines = results_lines(self.prior, r, grades, combo_w4);
+            let lines = results_lines(self.prior, r, grades);
             if let Some(&wanted) = lines.first() {
                 let line = lines
                     .iter()
@@ -3221,9 +3225,8 @@ impl<B> Announcer<B> {
         now: f64,
         r: &Ending,
         grades: &GradeTable,
-        combo_w4: bool,
     ) {
-        self.results_landed(audio, now, r, grades, combo_w4, Landed::Revealed);
+        self.results_landed(audio, now, r, grades, Landed::Revealed);
     }
 }
 
@@ -3429,9 +3432,9 @@ pub fn ddi_results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) 
     if r.failed {
         return vec![Line::Grade(Grade::E)];
     }
-    let mut lines: Vec<Line> = letter(r.grade)
+    let mut lines: Vec<Line> = letter(&r.grade)
         .map(Line::Letter)
-        .or_else(|| old_grade(grades, r.grade, false).map(Line::Grade))
+        .or_else(|| old_grade(grades, &r.grade, false).map(Line::Grade))
         .into_iter()
         .collect();
     if let Some(p) = prior {
@@ -3444,7 +3447,7 @@ pub fn ddi_results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) 
     if r.near_next {
         lines.push(Line::NearNext);
     }
-    if letter(r.grade).is_some_and(|l| matches!(l, Letter::Absolute | Letter::Sss | Letter::Ss)) {
+    if letter(&r.grade).is_some_and(|l| matches!(l, Letter::Absolute | Letter::Sss | Letter::Ss)) {
         lines.push(Line::Cheer);
     }
     lines
@@ -3455,16 +3458,11 @@ pub fn ddi_results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) 
 /// [`results_lines`]' and the cheer (the play's log keeps their takes,
 /// [`Announcer::log_ending`]). `prior`: what the history said before
 /// the play.
-pub fn results_may_say(
-    prior: Option<Prior>,
-    r: &Ending,
-    grades: &GradeTable,
-    combo_w4: bool,
-) -> BTreeSet<Line> {
+pub fn results_may_say(prior: Option<Prior>, r: &Ending, grades: &GradeTable) -> BTreeSet<Line> {
     let lines = if grades.rule == Some(ddi_engine::rules::GradeRule::Ddi) {
         ddi_results_lines(prior, r, grades)
     } else {
-        let mut lines = results_lines(prior, r, grades, combo_w4);
+        let mut lines = results_lines(prior, r, grades);
         lines.push(Line::Cheer);
         lines
     };
@@ -3476,12 +3474,7 @@ pub fn results_may_say(
 /// a first clear; a new record after an earlier play; the full combo;
 /// the grade; a first play's record. `prior`: what the history said
 /// before the play (`None`: nothing to tell records from).
-pub fn results_lines(
-    prior: Option<Prior>,
-    r: &Ending,
-    grades: &GradeTable,
-    combo_w4: bool,
-) -> Vec<Line> {
+pub fn results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) -> Vec<Line> {
     if r.quit {
         return vec![Line::Quit];
     }
@@ -3499,12 +3492,12 @@ pub fn results_lines(
             FullCombo::MarvelousFC => Some(1),
             FullCombo::PerfectFC => Some(2),
             FullCombo::GreatFC => Some(3),
-            FullCombo::FC if combo_w4 => Some(4),
+            FullCombo::FC if r.combo_w4 => Some(4),
             _ => None,
         };
         lines.extend(w.map(Line::EvaluationFullCombo));
     }
-    lines.extend(old_grade(grades, r.grade, r.failed).map(Line::Grade));
+    lines.extend(old_grade(grades, &r.grade, r.failed).map(Line::Grade));
     if prior.is_some_and(|p| !p.played) {
         lines.push(Line::NewRecord);
     }
@@ -3516,7 +3509,7 @@ pub fn results_lines(
 pub fn cheers(r: &Ending, grades: &GradeTable) -> bool {
     !r.quit
         && matches!(
-            old_grade(grades, r.grade, r.failed),
+            old_grade(grades, &r.grade, r.failed),
             Some(Grade::Aaaa | Grade::Aaa | Grade::Aa)
         )
 }

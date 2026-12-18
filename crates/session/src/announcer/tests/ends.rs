@@ -43,7 +43,7 @@ fn a_quit_stops_the_voice_and_its_line_is_said_at_once() {
         quit: true,
         ..ending("AA", FullCombo::None, 0.5)
     };
-    a.results(&mut audio, quit_at + 0.05, &quit, &sm5, false);
+    a.results(&mut audio, quit_at + 0.05, &quit, &sm5);
     assert_eq!(audio.voiced.len(), 2, "{:?}", audio.voiced);
     let (len, at, _) = audio.voiced[1];
     assert_eq!(len, 0.8, "the quit's line");
@@ -92,7 +92,6 @@ fn a_skip_after_the_end_ran_on_ends_every_line_started() {
         now,
         &ending("AA", FullCombo::FC, 0.95),
         &sm5,
-        false,
         Landed::Skipped,
     );
     for id in [1, 2] {
@@ -134,13 +133,7 @@ fn a_grade_cutting_the_end_lines_started_ahead_cuts_them_all() {
     let (fc_at, mut a) = ended_ahead(2.5, 2.0, &mut audio);
     let now = fc_at + 0.5;
     let sm5 = presets::sm5().grades;
-    a.results(
-        &mut audio,
-        now,
-        &ending("AA", FullCombo::FC, 0.95),
-        &sm5,
-        false,
-    );
+    a.results(&mut audio, now, &ending("AA", FullCombo::FC, 0.95), &sm5);
     for id in [1, 2] {
         assert!(
             audio.stopped.iter().any(|&(s, _)| s == id),
@@ -164,13 +157,7 @@ fn a_grade_landing_waits_for_the_end_lines_started_ahead() {
     let (fc_at, mut a) = ended_ahead(1.0, 1.0, &mut audio);
     let now = fc_at + 0.2;
     let sm5 = presets::sm5().grades;
-    a.results(
-        &mut audio,
-        now,
-        &ending("AA", FullCombo::FC, 0.95),
-        &sm5,
-        false,
-    );
+    a.results(&mut audio, now, &ending("AA", FullCombo::FC, 0.95), &sm5);
     assert!(audio.stopped.is_empty(), "{:?}", audio.stopped);
     assert_eq!(audio.voiced.len(), 3, "{:?}", audio.voiced);
     let (_, grade_at, _) = audio.voiced[2];

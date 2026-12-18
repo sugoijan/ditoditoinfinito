@@ -482,53 +482,6 @@ impl<I: Inputs> Drop for Running<I> {
     }
 }
 
-/// What the results' line is told from, kept while it waits for their
-/// grade (round AN).
-#[derive(Clone, Debug)]
-struct HeldLine {
-    quit: bool,
-    failed: bool,
-    grade: String,
-    full_combo: ddi_engine::rules::FullCombo,
-    score: f64,
-    combo_w4: bool,
-    near_next: bool,
-}
-
-impl HeldLine {
-    fn of(r: &Results, combo_w4: bool) -> HeldLine {
-        let e = Ending::of(r);
-        HeldLine {
-            quit: e.quit,
-            failed: e.failed,
-            grade: e.grade.to_string(),
-            full_combo: e.full_combo,
-            score: e.score,
-            combo_w4,
-            near_next: e.near_next,
-        }
-    }
-
-    fn say<A: AudioBackend>(
-        &self,
-        announcer: &mut Announcer<A::Buffer>,
-        audio: &mut A,
-        now: f64,
-        grades: &ddi_engine::rules::GradeTable,
-        landed: crate::announcer::Landed,
-    ) {
-        let ending = Ending {
-            quit: self.quit,
-            failed: self.failed,
-            grade: &self.grade,
-            full_combo: self.full_combo,
-            score: self.score,
-            near_next: self.near_next,
-        };
-        announcer.results_landed(audio, now, &ending, grades, self.combo_w4, landed);
-    }
-}
-
 /// The results' line of a play whose sound outlives it
 /// ([`PlaySession::into_sound_and_line`]), waiting for their grade to
 /// land: said once on the play's sound; a battle stage's standing's
@@ -536,7 +489,7 @@ impl HeldLine {
 pub struct ResultsLine<B> {
     announcer: Announcer<B>,
     grades: ddi_engine::rules::GradeTable,
-    held: Option<HeldLine>,
+    held: Option<Ending>,
 }
 
 impl<B> ResultsLine<B> {
@@ -563,7 +516,8 @@ impl<B> ResultsLine<B> {
             return Vec::new();
         };
         let before = self.announcer.trace.next_id();
-        held.say(&mut self.announcer, audio, now, &self.grades, landed);
+        self.announcer
+            .results_landed(audio, now, &held, &self.grades, landed);
         self.said_since(before)
     }
 
@@ -686,7 +640,7 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// The results' line waits for their grade (`SessionConfig::results_line_waits`),
     /// and what it is told from once the play has ended.
     results_line_waits: bool,
-    held_line: Option<HeldLine>,
+    held_line: Option<Ending>,
     /// A staged play's end and restart, song seconds ([`Staging`]).
     scene_until: Option<f64>,
     scene_restart: Option<f64>,
@@ -2605,9 +2559,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     pub(crate) fn announcer_log(&self) -> Option<crate::announcer::AnnouncerLog> {
         let results = self.player.results();
         let rules = self.player.ruleset();
-        let combo_w4 = rules.combo.continue_min == ddi_engine::rules::Judgement::W4;
         self.announcer
-            .log_ending(&Ending::of(&results), &rules.grades, combo_w4)
+            .log_ending(&Ending::of(&results, rules), &rules.grades)
     }
 
     /// What the history keeps of the play.
@@ -2743,17 +2696,16 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// their grade lands (`SessionConfig::results_line_waits`).
     fn announce_results(&mut self, results: &Results) {
         let rules = self.player.ruleset();
-        let combo_w4 = rules.combo.continue_min == ddi_engine::rules::Judgement::W4;
-        let held = HeldLine::of(results, combo_w4);
+        let held = Ending::of(results, rules);
         if self.results_line_waits {
             self.held_line = Some(held);
             return;
         }
         let now = self.audio.now().context_time;
-        held.say(
-            &mut self.announcer,
+        self.announcer.results_landed(
             &mut *self.audio,
             now,
+            &held,
             &rules.grades,
             crate::announcer::Landed::Revealed,
         );
@@ -2780,13 +2732,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             }
             return;
         };
-        held.say(
-            &mut self.announcer,
-            audio,
-            now,
-            &self.player.ruleset().grades,
-            landed,
-        );
+        self.announcer
+            .results_landed(audio, now, &held, &self.player.ruleset().grades, landed);
     }
 
     /// [`PlaySession::into_sound`], with the results' line where it still

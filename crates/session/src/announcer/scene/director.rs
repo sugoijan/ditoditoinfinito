@@ -490,7 +490,7 @@ pub fn example_lines(spoken: Spoken) -> Vec<Line> {
 /// The lines the results of `scene` may say, the cheer too.
 pub fn results_said_lines(scene: &ResultsScene) -> Vec<Line> {
     let ending = scene.ending();
-    let mut lines = results_lines(Some(scene.prior), &ending, &scene.grades, scene.combo_w4);
+    let mut lines = results_lines(Some(scene.prior), &ending, &scene.grades);
     if cheers(&ending, &scene.grades) {
         lines.push(Line::Cheer);
     }
@@ -520,7 +520,7 @@ pub fn say_results<A: AudioBackend>(
     )
     .for_example(Some(scene.line));
     announcer.set_voice(Rc::new(RefCell::new(voice)));
-    announcer.results(audio, now, &scene.ending(), &scene.grades, scene.combo_w4);
+    announcer.results(audio, now, &scene.ending(), &scene.grades);
     announcer.trace.spoken()
 }
 

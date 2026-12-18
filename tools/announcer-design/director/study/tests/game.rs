@@ -275,10 +275,11 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
                     let ending = Ending {
                         quit: false,
                         failed,
-                        grade,
+                        grade: grade.to_string(),
                         full_combo: FullCombo::None,
                         score: if new_record { 0.9 } else { 0.5 },
                         near_next: near_next && !failed,
+                        combo_w4: false,
                     };
                     let prior = Prior {
                         played: !first_clear,

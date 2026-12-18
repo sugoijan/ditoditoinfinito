@@ -72,13 +72,7 @@ fn said(scene: &ResultsScene, lines: &[Line]) -> Vec<(String, f64)> {
     let mut a: Announcer<f64> = Announcer::new(true, 0.5, Some(scene.prior), timing, None);
     a.set_voice(Rc::new(RefCell::new(v)));
     let mut audio = Fake::default();
-    a.results(
-        &mut audio,
-        10.0,
-        &scene.ending(),
-        &scene.grades,
-        scene.combo_w4,
-    );
+    a.results(&mut audio, 10.0, &scene.ending(), &scene.grades);
     a.trace
         .spoken()
         .iter()
@@ -180,12 +174,7 @@ fn each_results_line_is_said_first_in_its_scene() {
             assert_eq!(first.0, line.folder(), "{ruleset}: {said:?}");
             // What an example's scene fetches: the lines tried, the cheer
             // where it follows.
-            let tried = tried_lines(
-                Some(scene.prior),
-                &scene.ending(),
-                &scene.grades,
-                scene.combo_w4,
-            );
+            let tried = tried_lines(Some(scene.prior), &scene.ending(), &scene.grades);
             match line {
                 Line::Cheer => assert!(cheers(&scene.ending(), &scene.grades)),
                 // f is tried as e, which the pack lacks here.

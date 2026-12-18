@@ -1091,14 +1091,15 @@ fn a_battery_gauges_lives_lost_are_said_the_last_whatever_the_gate() {
     assert_eq!(a.trace.dropped(), 1);
 }
 
-fn ending(grade: &str, full_combo: FullCombo, score: f64) -> Ending<'_> {
+fn ending(grade: &str, full_combo: FullCombo, score: f64) -> Ending {
     Ending {
         quit: false,
         failed: false,
-        grade,
+        grade: grade.to_string(),
         full_combo,
         score,
         near_next: false,
+        combo_w4: false,
     }
 }
 
@@ -1119,7 +1120,11 @@ fn the_results_say_one_line_by_precedence_and_cheer() {
     let line = |prior: Option<Prior>, e: &Ending, w4: bool| {
         let mut audio = Fake::default();
         let mut a = announcer(&all, 0.0, prior);
-        a.results(&mut audio, 200.0, e, &sm5, w4);
+        let e = Ending {
+            combo_w4: w4,
+            ..e.clone()
+        };
+        a.results(&mut audio, 200.0, &e, &sm5);
         spoken(&a)
     };
     let before = Prior {
@@ -1191,7 +1196,7 @@ fn the_results_say_one_line_by_precedence_and_cheer() {
     );
     let mut audio = Fake::default();
     let mut a = announcer(&[(Line::NewRecord, 1.0)], 0.0, Some(none));
-    a.results(&mut audio, 200.0, &failed, &sm5, false);
+    a.results(&mut audio, 200.0, &failed, &sm5);
     assert_eq!(spoken(&a), ["evaluation new record"]);
     // Autoplay or a replay (nothing known before): no clear, no record.
     assert_eq!(
@@ -1208,7 +1213,6 @@ fn the_results_say_one_line_by_precedence_and_cheer() {
         200.0,
         &ending("AA", FullCombo::None, 0.9),
         &sm5,
-        false,
     );
     assert!((a.trace.spoken()[1].1 - a.trace.spoken()[0].1 - 1.0).abs() < 1e-9);
 }
@@ -1316,7 +1320,6 @@ fn what_is_not_there_is_reported_and_an_announcer_off_says_nothing() {
         200.0,
         &ending("B", FullCombo::None, 0.5),
         &presets::sm5().grades,
-        false,
     );
     assert_eq!(a.trace.missing(), ["gameplay cleared"]);
     assert_eq!(a.trace.absent(), ["gameplay ready", "evaluation b"]);
@@ -1668,7 +1671,6 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
         200.0,
         &ending("AA", FullCombo::None, 0.95),
         &presets::sm5().grades,
-        false,
     );
     assert_eq!(spoken(&a), ["evaluation aa", "evaluation cheer"]);
     // Under DDI: a lamp's line, StepMania's results folder of its full
@@ -1694,7 +1696,7 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     let ddi = presets::ddi().grades;
     for (grade, said) in [("S", "evaluation a"), (ddi_engine::rules::ddi::ABSOLUTE_DITO, "evaluation aaaa")] {
         let mut a = announcer(&lines, 0.0, None);
-        a.results(&mut audio, 200.0, &ending(grade, FullCombo::None, 0.9), &ddi, false);
+        a.results(&mut audio, 200.0, &ending(grade, FullCombo::None, 0.9), &ddi);
         assert_eq!(spoken(&a).first().map(String::as_str), Some(said), "{grade}");
     }
     // …and a stage's standings nothing.
@@ -1796,7 +1798,7 @@ fn under_ddi_the_results_say_the_grade_then_what_follows_it() {
     let said = |lines: &[(Line, f64)], prior: Option<Prior>, e: &Ending, landed: Landed| {
         let mut audio = Fake::default();
         let mut a = announcer(lines, 0.0, prior);
-        a.results_landed(&mut audio, 200.0, e, &ddi, false, landed);
+        a.results_landed(&mut audio, 200.0, e, &ddi, landed);
         let starts: Vec<f64> = audio.voiced.iter().map(|v| v.1).collect();
         (spoken(&a), starts)
     };
@@ -1882,7 +1884,6 @@ fn under_ddi_the_results_say_the_grade_then_what_follows_it() {
         200.0,
         &near("B", 0.95),
         &ddi,
-        false,
         Landed::Skipped,
     );
     assert_eq!(spoken(&a), ["evaluation grade b"]);
@@ -1981,7 +1982,6 @@ fn a_stage_s_places_are_said_as_its_standings_show_them() {
         299.0,
         &skipped,
         &presets::ddi().grades,
-        false,
         Landed::Skipped,
     );
     a.stage_standing(&mut audio, 299.0, Cue::Skipped, &middle);

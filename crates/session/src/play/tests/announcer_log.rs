@@ -1041,9 +1041,8 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     let rules = s.player.ruleset();
     let may = crate::announcer::results_may_say(
         Some(crate::announcer::Prior::default()),
-        &crate::announcer::Ending::of(&results),
+        &crate::announcer::Ending::with(&results, false),
         &rules.grades,
-        false,
     );
     assert!(!log.results.is_empty());
     for t in &log.results {
