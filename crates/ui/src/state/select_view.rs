@@ -1025,4 +1025,83 @@ mod tests {
         // B has no digest here: nothing to read.
         assert_eq!(d.songs[1].charts[0].facts, None);
     }
+
+    /// Song select's player model is made again only where the history or
+    /// a listed chart's levels changed (cleanup 7, efficiency 3); a list
+    /// without it makes none; what it says is what a model made afresh
+    /// says. The models made are counted.
+    #[test]
+    fn the_player_model_is_made_again_only_where_what_it_reads_changed() {
+        use super::super::history::model::models_made_for_tests as made;
+        use super::super::history::tests::ddi_play;
+        let mut a = entry("a", "dance-single");
+        a.charts[0].digest = Some(ChartDigest(7));
+        let mut b = entry("b", "dance-single");
+        b.charts[0].digest = Some(ChartDigest(8));
+        let mut b9 = b.clone();
+        b9.charts[0].meter = 10;
+        let listed = |b: &ManifestEntry| -> Vec<ManifestEntry> { vec![a.clone(), b.clone()] };
+        let data = |entries: &[ManifestEntry], history: &History, player: bool| {
+            let songs: Vec<Listed> = entries.iter().map(Listed::bundled).collect();
+            select_data(
+                &songs,
+                &|_| false,
+                &Settings::default(),
+                history,
+                player,
+                &MenuPlace::default(),
+            )
+        };
+        let play = |time: f64, score: f64, digest: u128| {
+            let mut p = ddi_play(time, score);
+            p.chart.digest = ChartDigest(digest);
+            p
+        };
+        let plays = [
+            ("1", play(5_000.0, 0.5, 7)),
+            ("2", play(6_000.0, 0.9, 8)),
+            ("3", play(7_000.0, 0.7, 7)),
+        ];
+        let mut history = History::default();
+        for (id, p) in &plays[..2] {
+            history.add(id.to_string(), p.clone());
+        }
+        let start = made();
+        let mut counts = Vec::new();
+        // Song select, again, then a lookup listing without the model.
+        let first = data(&listed(&b), &history, true);
+        counts.push(made() - start);
+        assert_eq!(data(&listed(&b), &history, true), first);
+        counts.push(made() - start);
+        assert!(
+            data(&listed(&b), &history, false)
+                .songs
+                .iter()
+                .all(|s| s.charts[0].facts.is_none())
+        );
+        counts.push(made() - start);
+        // A play kept.
+        history.add(plays[2].0.to_string(), plays[2].1.clone());
+        let kept = data(&listed(&b), &history, true);
+        assert_ne!(kept, first);
+        counts.push(made() - start);
+        assert_eq!(data(&listed(&b), &history, true), kept);
+        counts.push(made() - start);
+        // A chart's level changed in the listing.
+        let rated = data(&listed(&b9), &history, true);
+        assert_ne!(rated, kept);
+        counts.push(made() - start);
+        // What a model made afresh says: the same plays in a history of
+        // their own.
+        let mut again = History::default();
+        for (id, p) in &plays {
+            again.add(id.to_string(), p.clone());
+        }
+        let same = data(&listed(&b9), &history, true);
+        counts.push(made() - start);
+        assert_eq!(data(&listed(&b9), &again, true), same);
+        counts.push(made() - start);
+        assert!(same.songs.iter().all(|s| s.charts[0].facts.is_some()));
+        assert_eq!(counts, [1, 2, 2, 3, 4, 5, 6, 7], "models made");
+    }
 }

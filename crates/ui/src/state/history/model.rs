@@ -311,6 +311,7 @@ impl PlayerModel {
     /// The model of `history`'s summaries, each played chart's levels on
     /// the scales at hand given by `scales` (by its content).
     pub fn make(history: &History, scales: &dyn Fn(ChartDigest) -> Scales) -> PlayerModel {
+        MADE.with(|n| n.set(n.get() + 1));
         PlayerModel::make_where(history, scales, &|_| true)
     }
 
@@ -590,6 +591,15 @@ pub struct Made {
 
 thread_local! {
     static KEPT: RefCell<Option<Rc<Made>>> = const { RefCell::new(None) };
+    /// The models [`PlayerModel::make`] made on this thread.
+    static MADE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// TESTS ONLY: how many models [`PlayerModel::make`] made on this thread
+/// (song select's, made again only where what they read changed: cleanup
+/// 7, efficiency 3).
+pub fn models_made_for_tests() -> u64 {
+    MADE.with(std::cell::Cell::get)
 }
 
 /// Keeps `made`, the model song select made last (where the history is
