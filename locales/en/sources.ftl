@@ -470,14 +470,16 @@ sources-plugins-details-copied = Copied
 
 # What a plugin does, as a list joined by " · " in
 # sources-plugins-details-can: search; filters for a search; browse its
-# collection; describe a song before fetching it; fetch songs; take a
-# folder the player chooses, a web address pasted, links to its own site,
-# or text typed.
+# collection; describe a song before fetching it; fetch songs; keep the
+# songs it fetches in a folder of its own, which the game lists with the
+# rest; take a folder the player chooses, a web address pasted, links to
+# its own site, or text typed.
 sources-plugins-can-search = searching
 sources-plugins-can-filters = search filters
 sources-plugins-can-browse = browsing
 sources-plugins-can-describe = song details
 sources-plugins-can-fetch = fetching songs
+sources-plugins-can-keep = keeping songs in a folder of its own
 sources-plugins-can-folder = songs from a folder you choose
 sources-plugins-can-url = songs from a web address you paste
 sources-plugins-can-text = songs from text you type

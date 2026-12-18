@@ -55,6 +55,30 @@ pub fn scan() -> Scan {
 
 pub use super::switched_on;
 
+/// What a plugin's manifest says it does, as its Details list it.
+fn can(m: &ddi_source_host::protocol::Manifest) -> Vec<Can> {
+    let mut can: Vec<Can> = m
+        .capabilities
+        .iter()
+        .filter(|c| !c.reserved() && **c != Capability::Input)
+        .map(|c| match c {
+            Capability::Search => Can::Search,
+            Capability::Filters => Can::Filters,
+            Capability::Browse => Can::Browse,
+            Capability::Metadata => Can::Describe,
+            Capability::Managed => Can::Keep,
+            _ => Can::Fetch,
+        })
+        .collect();
+    can.extend(m.inputs.iter().map(|i| match i {
+        InputKind::Folder => Can::Folder,
+        InputKind::Url => Can::Url,
+        InputKind::Link => Can::Link,
+        InputKind::Text => Can::Text,
+    }));
+    can
+}
+
 /// What the section shows: `scan` as last read (`None`: being read for
 /// the first time), the switches, This computer's setting, what the
 /// sources the game holds know of each plugin this run, and the plugins
@@ -91,24 +115,7 @@ pub fn view(
             Found::Plugin(p) => {
                 let m = &p.manifest;
                 let id = p.id();
-                let mut can: Vec<Can> = m
-                    .capabilities
-                    .iter()
-                    .filter(|c| !c.reserved() && **c != Capability::Input)
-                    .map(|c| match c {
-                        Capability::Search => Can::Search,
-                        Capability::Filters => Can::Filters,
-                        Capability::Browse => Can::Browse,
-                        Capability::Metadata => Can::Describe,
-                        _ => Can::Fetch,
-                    })
-                    .collect();
-                can.extend(m.inputs.iter().map(|i| match i {
-                    InputKind::Folder => Can::Folder,
-                    InputKind::Url => Can::Url,
-                    InputKind::Link => Can::Link,
-                    InputKind::Text => Can::Text,
-                }));
+                let can = can(m);
                 let state = if !m.protocol.iter().any(|v| VERSIONS.contains(v)) {
                     State::Incompatible {
                         plugin_newer: m.protocol.iter().max() > VERSIONS.iter().max(),
@@ -273,4 +280,29 @@ pub fn open_folder() -> Result<PathBuf, String> {
     let dir = super::plugins_dir().ok_or_else(|| "no data folder".to_string())?;
     crate::os::open_folder(&dir)?;
     Ok(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A plugin that keeps songs in a store of its own says so in its
+    /// Details, each thing it does said once (code review 5, plugins L1).
+    #[test]
+    fn a_keeping_plugins_details_say_it_keeps_songs() {
+        let m: ddi_source_host::protocol::Manifest = serde_json::from_str(
+            r#"{"id": "keeper", "name": {"en": "Keeper"}, "publisher": "Tests",
+                "version": "1.0.0", "protocol": [1], "executable": "keeper",
+                "capabilities": ["input", "fetch", "managed"], "inputs": ["url"],
+                "reach": "keep"}"#,
+        )
+        .unwrap();
+        let can = can(&m);
+        assert_eq!(
+            can.iter().filter(|c| **c == Can::Fetch).count(),
+            1,
+            "{can:?}"
+        );
+        assert_eq!(can, [Can::Fetch, Can::Keep, Can::Url]);
+    }
 }

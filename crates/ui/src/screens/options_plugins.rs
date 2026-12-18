@@ -101,6 +101,9 @@ pub enum Can {
     Browse,
     Describe,
     Fetch,
+    /// Keeps the songs it fetches in a folder of its own, which the game
+    /// lists (`managed`).
+    Keep,
     /// What the player may give it.
     Folder,
     Url,
@@ -329,6 +332,7 @@ pub fn details(p: &PluginView) -> Vec<(String, &'static str)> {
                 Can::Browse => m::plugins_can_browse(),
                 Can::Describe => m::plugins_can_describe(),
                 Can::Fetch => m::plugins_can_fetch(),
+                Can::Keep => m::plugins_can_keep(),
                 Can::Folder => m::plugins_can_folder(),
                 Can::Url => m::plugins_can_url(),
                 Can::Text => m::plugins_can_text(),
@@ -486,6 +490,7 @@ pub(crate) fn sample_view() -> PluginsView {
             Can::Browse,
             Can::Describe,
             Can::Fetch,
+            Can::Keep,
             Can::Folder,
             Can::Url,
             Can::Link,

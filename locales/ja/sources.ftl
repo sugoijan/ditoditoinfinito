@@ -179,6 +179,7 @@ sources-plugins-can-filters = 検索の絞り込み
 sources-plugins-can-browse = 一覧の閲覧
 sources-plugins-can-describe = 曲の詳細
 sources-plugins-can-fetch = 曲の取得
+sources-plugins-can-keep = 専用フォルダーへの曲の保存
 sources-plugins-can-folder = 選んだフォルダーの曲
 sources-plugins-can-url = 貼り付けたウェブアドレスの曲
 sources-plugins-can-text = 入力したテキストの曲
