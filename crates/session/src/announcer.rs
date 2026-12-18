@@ -613,6 +613,9 @@ pub struct Voice<B> {
     /// was not decoded in time ([`Trace::missing`]); any other the pack
     /// lacks ([`Trace::absent`]).
     expected: BTreeSet<Line>,
+    /// How many of each line's sounds are being decoded, where the shell
+    /// said ([`Voice::expect_sounds`]).
+    coming: BTreeMap<Line, usize>,
     /// The next of each line's sounds.
     cursor: BTreeMap<Line, usize>,
     /// What the shell made it of (`None`: not said, or not yet).
@@ -642,6 +645,7 @@ impl<B> Default for Voice<B> {
             lines: BTreeMap::new(),
             last: None,
             expected: BTreeSet::new(),
+            coming: BTreeMap::new(),
             cursor: BTreeMap::new(),
             made: None,
             heard: None,
@@ -655,6 +659,16 @@ impl<B> Voice<B> {
     /// The lines to be decoded ([`wanted`]'s).
     pub fn expect(&mut self, lines: impl IntoIterator<Item = Line>) {
         self.expected.extend(lines);
+    }
+
+    /// [`Voice::expect`], each line with how many of its sounds are
+    /// decoded: one some of whose came, none of them meeting a moment's
+    /// conditions, is decoding until all have (review 5, L5).
+    pub fn expect_sounds(&mut self, lines: impl IntoIterator<Item = (Line, usize)>) {
+        for (line, n) in lines {
+            self.expected.insert(line);
+            self.coming.insert(line, n);
+        }
     }
 
     /// What the shell made it of ([`Made`]), once known.
@@ -1543,11 +1557,14 @@ impl<B> Lines for VoiceLines<'_, B> {
         let Some(l) = Line::parse(line) else {
             return Has::No;
         };
-        if self.voice.lines.get(&l).is_some_and(|s| !s.is_empty()) {
+        if let Some(decoded) = self.voice.lines.get(&l).map(Vec::len).filter(|&n| n > 0) {
             // Decoded: had where a take's conditions are met (round S7a;
-            // else the line falls back along its chain).
+            // else the line falls back along its chain), decoding where
+            // none is and more of its takes are to come (review 5, L5).
             if self.voice.pick_given(l, facts).is_some() {
                 Has::Yes
+            } else if self.voice.coming.get(&l).is_some_and(|&n| decoded < n) {
+                Has::Decoding
             } else {
                 Has::No
             }

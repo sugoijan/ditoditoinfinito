@@ -352,7 +352,7 @@ pub(crate) fn load_voice(
                     BAGS.with_borrow_mut(|b| b.heard(&turns, line, file));
                 });
                 v.set_marks(&kept.marks);
-                v.expect(wanted.iter().map(|(line, _)| *line));
+                v.expect_sounds(wanted.iter().map(|(line, files)| (*line, files.len())));
             }
             // (No offline decoder: this browser cannot decode sounds ahead.)
             let decoder = crate::web::audio::AudioDecoder::offline(48_000.0)

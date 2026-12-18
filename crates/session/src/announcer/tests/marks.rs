@@ -452,3 +452,59 @@ fn song_selects_plain_take_is_always_decoded() {
         "song select's intro silent for seeds {missing:?}"
     );
 }
+
+/// Review 5, L5: a line whose takes decoded so far are all conditioned
+/// out, others of it still to come, is still decoding (its moment is
+/// dropped as not decoded in time, never as one the pack lacks); once
+/// all of them came, and none meets the moment's conditions, it is not
+/// had.
+#[test]
+fn a_line_whose_decoded_takes_are_conditioned_out_is_decoding_until_all_came() {
+    use ddi_voice_director::when::Given;
+    let line = Line::ComboStopped;
+    let folder = line.folder();
+    let marks = with_take(
+        Marks::default(),
+        line,
+        &format!("{folder}/0.ogg"),
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("broke_at_least", Given::Number(300.0))])),
+        },
+    );
+    let mut v: Voice<f64> = Voice::default();
+    v.set_marks(&marks);
+    v.expect_sounds([(line, 2)]);
+    let file = format!("{folder}/0.ogg");
+    v.add_take(line, TakeId::of(&file, file.as_bytes()), 1.0, 0.1);
+    let facts = Facts {
+        broke_at: Some(120),
+        ..Facts::default()
+    };
+    let has = |v: &mut Voice<f64>| {
+        let mut taken = Vec::new();
+        let lines = VoiceLines {
+            voice: v,
+            asked: None,
+            duration: &|d: &f64| *d,
+            taken: &mut taken,
+        };
+        lines.has(&folder, &facts)
+    };
+    assert_eq!(has(&mut v), Has::Decoding);
+    let file = format!("{folder}/1.ogg");
+    v.add_take(line, TakeId::of(&file, file.as_bytes()), 1.0, 0.1);
+    assert_eq!(has(&mut v), Has::Yes);
+    // The other one conditioned too: all came, none met.
+    let marks = with_take(
+        marks,
+        line,
+        &file,
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("broke_at_least", Given::Number(300.0))])),
+        },
+    );
+    v.set_marks(&marks);
+    assert_eq!(has(&mut v), Has::No);
+}
