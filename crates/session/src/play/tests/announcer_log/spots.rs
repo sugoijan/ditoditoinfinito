@@ -445,16 +445,26 @@ fn a_play_of_one_s_own_takes_its_spots_from_the_outlook() {
         "{:?}",
         auto.said
     );
-    // On the play's own clock: the span holds the steps it was made of.
+    // On the play's own clock under a song offset (the notes moved later,
+    // as the shells move them, `song_shift`): the span holds the steps it
+    // was made of, moved with them.
+    let shift = 0.25;
+    let mut settings = settings;
+    settings.set_song_offset("beatucada", shift);
+    assert_eq!(
+        crate::play::song_shift(&settings, "beatucada", None, false),
+        shift
+    );
+    let shifted = song.shifted(shift);
     let clock: Clock = Rc::new(RefCell::new(100.0));
     let mut config = SessionConfig::from_settings(&settings, false, None);
     config.outlook = Some(outlook);
     let mut inputs = FakeInputs::new(&clock);
     for &(at, code, pressed) in &keys {
-        inputs.key(at, code, pressed);
+        inputs.key(at + shift, code, pressed);
     }
     let s = PlaySession::start(
-        &song,
+        &shifted,
         CHART,
         &settings,
         config,
@@ -466,8 +476,9 @@ fn a_play_of_one_s_own_takes_its_spots_from_the_outlook() {
     let spans = s.announcer.spots().expect("its spots").spans();
     let (from, to, first, erred) = spans[0];
     assert!(!erred);
-    assert!((first - inside[0]).abs() < 1e-9 && (from - inside[0]).abs() < 1e-9);
-    assert!(inside.iter().all(|&t| t >= from && t < to));
+    let moved: Vec<f64> = inside.iter().map(|t| t + shift).collect();
+    assert!((first - moved[0]).abs() < 1e-9 && (from - moved[0]).abs() < 1e-9);
+    assert!(moved.iter().all(|&t| t >= from && t < to));
 }
 
 /// A spot's clean line due as the combo reaches 100: the director's
