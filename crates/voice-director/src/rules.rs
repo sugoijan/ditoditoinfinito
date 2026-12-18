@@ -890,30 +890,59 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
     .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn kind(
-    id: &str,
-    group: Group,
-    origin: Origin,
-    class: Class,
-    sense: Sense,
-    order: u8,
-    family: Option<&str>,
-    worth: Option<f64>,
-    line: Option<&str>,
-    tags: &[Tag],
-) -> Kind {
-    Kind {
-        id: id.to_string(),
-        group,
-        origin,
-        class,
-        sense,
-        order,
-        family: family.map(str::to_string),
-        worth,
-        line: line.map(str::to_string),
-        tags: tags.to_vec(),
+/// The kinds' table, built: a kind of `id` in `group`, of `class` and
+/// `sense`, today's, of order 0, no family, worth or line, and no tags,
+/// unless said.
+impl Kind {
+    fn new(id: &str, group: Group, class: Class, sense: Sense) -> Kind {
+        Kind {
+            id: id.to_string(),
+            group,
+            origin: Origin::Today,
+            class,
+            sense,
+            order: 0,
+            family: None,
+            worth: None,
+            line: None,
+            tags: Vec::new(),
+        }
+    }
+
+    fn origin(self, origin: Origin) -> Kind {
+        Kind { origin, ..self }
+    }
+
+    fn order(self, order: u8) -> Kind {
+        Kind { order, ..self }
+    }
+
+    fn family(self, family: &str) -> Kind {
+        Kind {
+            family: Some(family.to_string()),
+            ..self
+        }
+    }
+
+    fn worth(self, worth: f64) -> Kind {
+        Kind {
+            worth: Some(worth),
+            ..self
+        }
+    }
+
+    fn line(self, line: &str) -> Kind {
+        Kind {
+            line: Some(line.to_string()),
+            ..self
+        }
+    }
+
+    fn tags(self, tags: &[Tag]) -> Kind {
+        Kind {
+            tags: tags.to_vec(),
+            ..self
+        }
     }
 }
 
@@ -922,94 +951,35 @@ fn kinds() -> Vec<Kind> {
     use Group::*;
     use Origin::*;
     use Sense::*;
-    let opening = |id: &str, line: &str| {
-        kind(
-            id,
-            Play,
-            Today,
-            Opening,
-            Neutral,
-            0,
-            None,
-            None,
-            Some(line),
-            &[],
-        )
-    };
+    let opening = |id: &str, line: &str| Kind::new(id, Play, Opening, Neutral).line(line);
     // Spaced (round S2d, `Rules::spacing`).
     let remark = |id: &str, origin, sense, line: &str, tags: &[Tag]| {
         let mut tags = tags.to_vec();
         tags.push(Tag::Spaced);
-        kind(
-            id,
-            Play,
-            origin,
-            Remark,
-            sense,
-            0,
-            Some("remarks"),
-            Some(2.0),
-            Some(line),
-            &tags,
-        )
+        Kind::new(id, Play, Remark, sense)
+            .origin(origin)
+            .family("remarks")
+            .worth(2.0)
+            .line(line)
+            .tags(&tags)
     };
     let marker =
-        |id: &str, tags: &[Tag]| kind(id, Play, Draft, Event, Neutral, 0, None, None, None, tags);
-    let battle = |id: &str, class, sense, order, line: &str, worth| {
-        kind(
-            id,
-            Battle,
-            Today,
-            class,
-            sense,
-            order,
-            None,
-            worth,
-            Some(line),
-            &[],
-        )
+        |id: &str, tags: &[Tag]| Kind::new(id, Play, Event, Neutral).origin(Draft).tags(tags);
+    let battle = |id: &str, class, sense, order, line: &str, worth| Kind {
+        worth,
+        ..Kind::new(id, Battle, class, sense).order(order).line(line)
     };
-    let result = |id: &str, sense, line: &str| {
-        kind(
-            id,
-            Results,
-            Today,
-            Outcome,
-            sense,
-            0,
-            None,
-            None,
-            Some(line),
-            &[],
-        )
-    };
-    let stage_result = |id: &str, sense, line: Option<&str>| {
-        kind(
-            id,
-            StageResults,
-            Draft,
-            Outcome,
-            sense,
-            0,
-            None,
-            None,
-            line,
-            &[],
-        )
+    let result = |id: &str, sense, line: &str| Kind::new(id, Results, Outcome, sense).line(line);
+    let stage_result = |id: &str, sense, line: Option<&str>| Kind {
+        line: line.map(str::to_string),
+        ..Kind::new(id, StageResults, Outcome, sense).origin(Draft)
     };
     let comment = |id: &str, origin, sense, line: &str| {
-        kind(
-            id,
-            Select,
-            origin,
-            Event,
-            sense,
-            0,
-            None,
-            Some(1.5),
-            Some(line),
-            &[Tag::Comment],
-        )
+        Kind::new(id, Select, Event, sense)
+            .origin(origin)
+            .worth(1.5)
+            .line(line)
+            .tags(&[Tag::Comment])
     };
     // Says how a stage ended for the player (today's priority of `battle
     // eliminated` and above, `battle-voice-v2`; the last one standing in
@@ -1020,81 +990,31 @@ fn kinds() -> Vec<Kind> {
     };
     let ev = Tag::Evaluation;
     let mut k = vec![
-        kind(
-            "stop",
-            Play,
-            Today,
-            Opening,
-            Neutral,
-            255,
-            None,
-            None,
-            None,
-            &[Tag::Stop],
-        ),
+        Kind::new("stop", Play, Opening, Neutral)
+            .order(255)
+            .tags(&[Tag::Stop]),
         opening("ready", "gameplay ready"),
         opening("here_we_go", "gameplay here we go normal"),
         opening("restart", "gameplay restart"),
-        kind(
-            "milestone",
-            Play,
-            Today,
-            Remark,
-            Praise,
-            0,
-            None,
-            Some(1.0),
-            Some("gameplay 100 combo"),
-            &[Tag::Milestone],
-        ),
-        kind(
-            "combo_broken",
-            Play,
-            Today,
-            Urgent,
-            BadNews,
-            0,
-            Some("combo_broken"),
-            Some(0.6),
-            Some("gameplay combo stopped"),
-            &[Tag::Mistake],
-        ),
-        kind(
-            "mistake",
-            Play,
-            Draft,
-            Event,
-            BadNews,
-            0,
-            None,
-            None,
-            None,
-            &[Tag::Mistake],
-        ),
-        kind(
-            "life_lost",
-            Play,
-            Today,
-            Event,
-            BadNews,
-            0,
-            Some("life_lost"),
-            Some(1.0),
-            Some("gameplay life lost"),
-            &[],
-        ),
-        kind(
-            "last_life",
-            Play,
-            Today,
-            Urgent,
-            BadNews,
-            0,
-            None,
-            Some(1.0),
-            Some("gameplay last life"),
-            &[],
-        ),
+        Kind::new("milestone", Play, Remark, Praise)
+            .worth(1.0)
+            .line("gameplay 100 combo")
+            .tags(&[Tag::Milestone]),
+        Kind::new("combo_broken", Play, Urgent, BadNews)
+            .family("combo_broken")
+            .worth(0.6)
+            .line("gameplay combo stopped")
+            .tags(&[Tag::Mistake]),
+        Kind::new("mistake", Play, Event, BadNews)
+            .origin(Draft)
+            .tags(&[Tag::Mistake]),
+        Kind::new("life_lost", Play, Event, BadNews)
+            .family("life_lost")
+            .worth(1.0)
+            .line("gameplay life lost"),
+        Kind::new("last_life", Play, Urgent, BadNews)
+            .worth(1.0)
+            .line("gameplay last life"),
         remark(
             "danger",
             Today,
@@ -1141,153 +1061,60 @@ fn kinds() -> Vec<Kind> {
             "gameplay remark on fire",
             &[ev, Tag::Form],
         ),
-        kind(
-            "spot_clean",
-            Play,
-            Draft,
-            Event,
-            Praise,
-            0,
-            None,
-            Some(1.5),
-            Some("gameplay spot clean"),
-            &[],
-        ),
-        kind(
-            "spot_clean_first",
-            Play,
-            Draft,
-            Event,
-            Praise,
-            0,
-            None,
-            Some(1.5),
-            Some("gameplay spot clean first"),
-            &[],
-        ),
+        Kind::new("spot_clean", Play, Event, Praise)
+            .origin(Draft)
+            .worth(1.5)
+            .line("gameplay spot clean"),
+        Kind::new("spot_clean_first", Play, Event, Praise)
+            .origin(Draft)
+            .worth(1.5)
+            .line("gameplay spot clean first"),
         // O7 (decided 2026-12-15: supported, silent, later): a warning
         // before a trouble spot, said only where its voice ends before the
         // spot's first note (the moment's `until`). Its class and sense
         // are the draft's proposal (plan section 2.14).
-        kind(
-            "spot_ahead",
-            Play,
-            Draft,
-            Event,
-            Neutral,
-            0,
-            None,
-            None,
-            Some("gameplay spot ahead"),
-            &[Tag::Ahead],
-        ),
+        Kind::new("spot_ahead", Play, Event, Neutral)
+            .origin(Draft)
+            .line("gameplay spot ahead")
+            .tags(&[Tag::Ahead]),
         // O12 (decided 2026-12-15): back from a near fail, by the life
         // gauge (`Rules::comeback`). Its window is the draft's proposal.
-        kind(
-            "comeback",
-            Play,
-            Draft,
-            Event,
-            Praise,
-            0,
-            None,
-            Some(2.0),
-            Some("gameplay comeback"),
-            &[Tag::Comeback],
-        ),
-        kind(
-            "retort",
-            Play,
-            Draft,
-            Event,
-            Neutral,
-            0,
-            None,
-            None,
-            Some("gameplay retort"),
-            &[Tag::Retort],
-        ),
-        kind(
-            "failed",
-            Play,
-            Today,
-            Outcome,
-            BadNews,
-            0,
-            None,
-            None,
-            Some("gameplay failed"),
-            &[Tag::End, Tag::PlayOutcome],
-        ),
-        kind(
-            "cleared",
-            Play,
-            Today,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            Some("gameplay cleared"),
-            &[Tag::End, Tag::PlayOutcome],
-        ),
-        kind(
-            "full_combo",
-            Play,
-            Today,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            Some("gameplay full combo"),
-            &[Tag::End],
-        ),
+        Kind::new("comeback", Play, Event, Praise)
+            .origin(Draft)
+            .worth(2.0)
+            .line("gameplay comeback")
+            .tags(&[Tag::Comeback]),
+        Kind::new("retort", Play, Event, Neutral)
+            .origin(Draft)
+            .line("gameplay retort")
+            .tags(&[Tag::Retort]),
+        Kind::new("failed", Play, Outcome, BadNews)
+            .line("gameplay failed")
+            .tags(&[Tag::End, Tag::PlayOutcome]),
+        Kind::new("cleared", Play, Outcome, Praise)
+            .line("gameplay cleared")
+            .tags(&[Tag::End, Tag::PlayOutcome]),
+        Kind::new("full_combo", Play, Outcome, Praise)
+            .line("gameplay full combo")
+            .tags(&[Tag::End]),
         // Decided 2026-12-15 (O21, the lamp at the play's end): under DDI,
         // the lamp's line in place of today's full combo line; alone since
         // 2026-12-16, cleared its last fallback; its line given by the
         // moment (`gameplay lamp …`).
-        kind(
-            "end_lamp",
-            Play,
-            Draft,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            None,
-            &[Tag::End, Tag::Lamp],
-        ),
+        Kind::new("end_lamp", Play, Outcome, Praise)
+            .origin(Draft)
+            .tags(&[Tag::End, Tag::Lamp]),
         // Absolute Dito's end under the lamp at the play's end, silent
         // (`Choices::absolute_end`: assumed until 2026-12-16, when the
         // maintainer decided on cleared): a marker, never said.
-        kind(
-            "end_silent",
-            Play,
-            Draft,
-            Outcome,
-            Neutral,
-            0,
-            None,
-            None,
-            None,
-            &[],
-        ),
+        Kind::new("end_silent", Play, Outcome, Neutral).origin(Draft),
     ];
     k.extend([
-        kind(
-            "attack_incoming",
-            Battle,
-            Today,
-            Urgent,
-            BadNews,
-            30,
-            Some("attack_incoming"),
-            Some(1.0),
-            Some("battle attack incoming"),
-            &[],
-        ),
+        Kind::new("attack_incoming", Battle, Urgent, BadNews)
+            .order(30)
+            .family("attack_incoming")
+            .worth(1.0)
+            .line("battle attack incoming"),
         settles(battle(
             "eliminated",
             Urgent,
@@ -1411,36 +1238,20 @@ fn kinds() -> Vec<Kind> {
         )),
         // Decided 2026-12-16: outlasting everyone before the song ends
         // says last one standing in place of today's stage won.
-        kind(
-            "last_one_standing",
-            Battle,
-            Draft,
-            Outcome,
-            Praise,
-            40,
-            None,
-            None,
-            Some("battle last one standing"),
-            &[Tag::Settles],
-        ),
+        Kind::new("last_one_standing", Battle, Outcome, Praise)
+            .origin(Draft)
+            .order(40)
+            .line("battle last one standing")
+            .tags(&[Tag::Settles]),
         // Decided 2026-12-16: a battle stage's mark (a feat shown beside
         // the lamp: every shock received dodged...), the highest the play
         // has, said at the play's end where there is no lamp to tell (a
         // plain Clear, or Absolute Dito, which says cleared there too), in
         // place of cleared; its line given by the moment (`battle mark
         // …`). The marks are a design of their own (plan section 2.23).
-        kind(
-            "end_mark",
-            Battle,
-            Draft,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            None,
-            &[Tag::End],
-        ),
+        Kind::new("end_mark", Battle, Outcome, Praise)
+            .origin(Draft)
+            .tags(&[Tag::End]),
         // A battle stage's results (decided 2026-12-16), each in a queue
         // as the results' own lines are: the grade's line as the grade
         // lands (its line given by the moment, the results' grade lines);
@@ -1471,137 +1282,48 @@ fn kinds() -> Vec<Kind> {
         stage_result("match_second", Neutral, Some("battle match second")),
         stage_result("match_third", Neutral, Some("battle match third")),
         stage_result("match_placed", Neutral, Some("battle match placed")),
-        kind(
-            "first_clear",
-            Results,
-            Today,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            Some("evaluation first clear"),
-            &[Tag::Prior],
-        ),
-        kind(
-            "new_record",
-            Results,
-            Today,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            Some("evaluation new record"),
-            &[Tag::Prior],
-        ),
+        Kind::new("first_clear", Results, Outcome, Praise)
+            .line("evaluation first clear")
+            .tags(&[Tag::Prior]),
+        Kind::new("new_record", Results, Outcome, Praise)
+            .line("evaluation new record")
+            .tags(&[Tag::Prior]),
         result("full_combo_result", Praise, "evaluation full combo w1"),
         result("grade", Neutral, "evaluation aaa"),
-        kind(
-            "cheer",
-            Results,
-            Today,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            Some("evaluation cheer"),
-            &[Tag::Cheer],
-        ),
+        Kind::new("cheer", Results, Outcome, Praise)
+            .line("evaluation cheer")
+            .tags(&[Tag::Cheer]),
         // Proposed (round AV5): how near the next letter was, from the
         // results' own `next-hint-v1`.
-        kind(
-            "near_next",
-            Results,
-            Draft,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            Some("evaluation near next"),
-            &[],
-        ),
+        Kind::new("near_next", Results, Outcome, Praise)
+            .origin(Draft)
+            .line("evaluation near next"),
         // An earlier proposal (round AV6, under lamp then grade): the
         // lamp's line on the results; its line given by the moment
         // (`gameplay lamp …` since 2026-12-16).
-        kind(
-            "lamp",
-            Results,
-            Draft,
-            Outcome,
-            Praise,
-            0,
-            None,
-            None,
-            None,
-            &[Tag::Lamp],
-        ),
+        Kind::new("lamp", Results, Outcome, Praise)
+            .origin(Draft)
+            .tags(&[Tag::Lamp]),
         // O20's markers (lamp then grade only), never said: the end's full
         // combo left for the lamp (lamp_waits), the lamp left out for the
         // end's (results_leave).
-        kind(
-            "full_combo_waits",
-            Play,
-            Draft,
-            Outcome,
-            Neutral,
-            0,
-            None,
-            None,
-            None,
-            &[],
-        ),
-        kind(
-            "lamp_told",
-            Results,
-            Draft,
-            Outcome,
-            Neutral,
-            0,
-            None,
-            None,
-            None,
-            &[Tag::Lamp],
-        ),
+        Kind::new("full_combo_waits", Play, Outcome, Neutral).origin(Draft),
+        Kind::new("lamp_told", Results, Outcome, Neutral)
+            .origin(Draft)
+            .tags(&[Tag::Lamp]),
         result("quit", Neutral, "evaluation quit"),
-        kind(
-            "skip",
-            Results,
-            Draft,
-            Opening,
-            Neutral,
-            255,
-            None,
-            None,
-            None,
-            &[Tag::Skip],
-        ),
-        kind(
-            "covered",
-            Results,
-            Draft,
-            Opening,
-            Neutral,
-            255,
-            None,
-            None,
-            None,
-            &[Tag::Silence],
-        ),
-        kind(
-            "intro",
-            Select,
-            Today,
-            Remark,
-            Neutral,
-            0,
-            None,
-            Some(1.5),
-            Some("select music intro"),
-            &[Tag::Intro],
-        ),
+        Kind::new("skip", Results, Opening, Neutral)
+            .origin(Draft)
+            .order(255)
+            .tags(&[Tag::Skip]),
+        Kind::new("covered", Results, Opening, Neutral)
+            .origin(Draft)
+            .order(255)
+            .tags(&[Tag::Silence]),
+        Kind::new("intro", Select, Remark, Neutral)
+            .worth(1.5)
+            .line("select music intro")
+            .tags(&[Tag::Intro]),
         comment("comment_new", Today, Neutral, "select music comment new"),
         comment(
             "comment_repeat",
@@ -1642,18 +1364,7 @@ fn kinds() -> Vec<Kind> {
         ),
         // A step decided ahead of its boundary (round S2a: the game's
         // `battle_due`): noted, its line due at the moment's `until`.
-        kind(
-            "step_due",
-            Battle,
-            Today,
-            Event,
-            Neutral,
-            0,
-            None,
-            None,
-            None,
-            &[Tag::Due],
-        ),
+        Kind::new("step_due", Battle, Event, Neutral).tags(&[Tag::Due]),
         // Round S2d's markers for the remarks' spacing (`Spacing`): a line
         // expected ahead, and when the remarks may begin (those about
         // failing apart).
