@@ -235,6 +235,10 @@ pub struct CreditsRoll {
     open: Option<Rc<RefCell<credits_detail::Levels>>>,
     held: bool,
     published: Option<CreditsView>,
+    /// TESTS ONLY: the roll's lines built anew at every draw, and how
+    /// many times they were built ([`CreditsRoll::counted`]).
+    #[cfg(test)]
+    test: (bool, Rc<std::cell::Cell<usize>>),
 }
 
 impl CreditsRoll {
@@ -279,7 +283,17 @@ impl CreditsRoll {
             open: None,
             held: false,
             published: None,
+            #[cfg(test)]
+            test: Default::default(),
         }
+    }
+
+    /// TESTS ONLY: its roll's lines built anew at every draw where
+    /// `always`, the times they are built counted in `builds`.
+    #[cfg(test)]
+    fn counted(mut self, always: bool, builds: Rc<std::cell::Cell<usize>>) -> CreditsRoll {
+        self.test = (always, builds);
+        self
     }
 
     /// With the details already read, or why not (desktop, tests).
@@ -598,6 +612,8 @@ impl CreditsRoll {
     }
 
     fn roll_actor(&self, cx: &mut Cx) -> Actor {
+        #[cfg(test)]
+        self.test.1.set(self.test.1.get() + 1);
         let env = &self.env;
         let [w, h] = self.screen;
         let [cx0, cw] = self.column;

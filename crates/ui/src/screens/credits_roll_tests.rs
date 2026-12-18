@@ -997,3 +997,75 @@ fn generated_details_belong_to_the_compiled_rolls() {
         assert_eq!(got.roll, c.roll, "{build}");
     }
 }
+
+/// The roll as drawn while it rolls, stops, steps, scrolls and rolls on
+/// (cleanup 7, efficiency 2): frame by frame what is drawn and what the
+/// debug state says are those of a roll whose lines are built anew at
+/// every draw. The builds are counted.
+#[test]
+fn the_roll_draws_as_if_built_anew_at_every_frame() {
+    for size in [[1280.0, 720.0], [390.0, 844.0]] {
+        let design = if size[0] < size[1] {
+            crate::screens::COMPACT
+        } else {
+            crate::screens::DESIGN
+        };
+        let one = |always: bool| {
+            let env = env();
+            let builds = Rc::new(std::cell::Cell::new(0));
+            let screen = CreditsRoll::with(
+                env.clone(),
+                compiled(),
+                Ok(credits::sample()),
+                Rc::new(|_, _| {}),
+            )
+            .counted(always, builds.clone());
+            let mut h = Harness::new(design, size, 1.0, crate::TextMode::Own);
+            h.push(screen);
+            (h, env.state.clone(), builds)
+        };
+        let (mut moved, moved_state, moved_builds) = one(false);
+        let (mut built, built_state, built_builds) = one(true);
+        let mut frames = 0;
+        let mut step = |what: &dyn Fn(&mut Harness), seconds: f32| {
+            what(&mut moved);
+            what(&mut built);
+            for _ in 0..(seconds * crate::testing::FPS).round() as usize {
+                moved.frame(1.0 / crate::testing::FPS);
+                built.frame(1.0 / crate::testing::FPS);
+                frames += 1;
+                assert!(moved.drawn == built.drawn, "{size:?}: frame {frames} drawn");
+                assert_eq!(
+                    moved_state.borrow().credits,
+                    built_state.borrow().credits,
+                    "{size:?}: frame {frames}"
+                );
+                assert_eq!(moved.ui.focused(), built.ui.focused());
+            }
+        };
+        // Rolling from the first frame, the title leaving.
+        step(&|_| {}, 14.0);
+        // A key stops it; steps between entries; the wheel.
+        step(&|h| drop(h.key("ShiftLeft", "Shift")), 0.5);
+        for _ in 0..4 {
+            step(&|h| drop(h.key("ArrowDown", "ArrowDown")), 0.3);
+        }
+        step(&|h| drop(h.key("ArrowUp", "ArrowUp")), 0.3);
+        step(
+            &|h| {
+                let at = h.centre("Roll");
+                h.wheel_lines(at, [0.0, 3.0]);
+            },
+            0.5,
+        );
+        // Left alone: it rolls on, then to its end.
+        step(&|_| {}, 60.0);
+        let v = view(&moved_state);
+        assert_eq!(v.state, "ended", "{size:?}: {v:?}");
+        eprintln!(
+            "{size:?}: {frames} frames, the roll built {} times (anew every draw: {})",
+            moved_builds.get(),
+            built_builds.get()
+        );
+    }
+}
