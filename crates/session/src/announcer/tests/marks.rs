@@ -638,3 +638,87 @@ fn an_outlook_without_the_history_meets_no_condition_on_plays() {
         ["gameplay 100 combo", "gameplay combo stopped"]
     );
 }
+
+/// What each moment a play raises knows, for a pack's `when` (cleanup
+/// 7's pin): a milestone, said or expected, its count; a combo broken,
+/// and a mistake's marker, the combo it broke at; everything else the
+/// frame's facts; over milestones, an overflow, mistakes with and
+/// without a break, a break without a mistake, lives lost and the end.
+#[test]
+fn each_moment_knows_what_it_did() {
+    let takes: Vec<(Line, String, f64)> = [
+        Line::Combo(100),
+        Line::Combo(200),
+        Line::ComboOverflow,
+        Line::ComboStopped,
+        Line::LifeLost,
+        Line::LastLife,
+        Line::CommentHot,
+        Line::CommentGood,
+        Line::CommentDanger,
+        Line::CommentOni,
+        Line::Cleared,
+        Line::Failed,
+    ]
+    .into_iter()
+    .map(|l| (l, format!("{}/a.ogg", l.folder()), 1.0))
+    .collect();
+    let takes: Vec<(Line, &str, f64)> = takes.iter().map(|(l, f, v)| (*l, f.as_str(), *v)).collect();
+    let mut audio = Fake::default();
+    let outlook = Outlook {
+        plays: Some(3),
+        favorite: true,
+        stretch: ddi_ui::state::history::model::Stretch::Fair,
+        ..Outlook::default()
+    };
+    let mut a = Announcer::new(true, 0.5, None, TIMING, Some(0.0))
+        .with_ahead(ahead_of(0.0, 0.1, 1200))
+        .knowing(&outlook)
+        .logged();
+    a.set_voice(marked(&takes, &Marks::default(), None));
+    let mut seen: Vec<String> = Vec::new();
+    let mut t = 0.0;
+    let mut frame = 0u32;
+    while t < 120.0 {
+        let mut m = at(t, 1.0 / 60.0);
+        let s = frame / 60;
+        // The combo: up to 260 by 26 s, broken by a mistake, up again,
+        // a mistake keeping it, broken without one, the lives going.
+        m.combo = match s {
+            0..26 => frame / 6,
+            26..30 => 0,
+            30..60 => (frame - 30 * 60) / 6,
+            60..62 => 300 + (frame - 60 * 60) / 6,
+            62..70 => 0,
+            70..110 => (frame - 70 * 60) / 3,
+            _ => 0,
+        };
+        m.mistake = matches!(frame, 1560 | 3300 | 3301 | 4000);
+        m.lives = Some(match s {
+            0..40 => 3,
+            40..80 => 2,
+            _ => 1,
+        });
+        m.danger = (90..100).contains(&s);
+        m.life = if m.danger { 0.1 } else { 0.8 };
+        m.ended = s >= 115;
+        a.tick(&mut audio, &m);
+        let now: Vec<String> = a
+            .batch
+            .iter()
+            .map(|r| format!("{} {:?} {:?} {:?}", r.kind, r.line, r.subject, r.facts))
+            .collect();
+        if !now.is_empty() && seen.last() != now.last() {
+            seen.extend(now);
+        }
+        t += 1.0 / 60.0;
+        frame += 1;
+    }
+    let all = seen.join("\n");
+    let hash = TakeId::of("", all.as_bytes()).hash;
+    assert_eq!(
+        (seen.len(), format!("{hash:032x}")),
+        (38, "379c975b8b14f36b3a7f65931b8e7dd5".to_string()),
+        "{all}"
+    );
+}
