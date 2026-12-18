@@ -573,6 +573,19 @@ impl Kind {
         self.tags.contains(&tag)
     }
 
+    /// One of round S2d's markers for the remarks' spacing (a line
+    /// expected ahead, when the remarks open, while they wait): noted,
+    /// never said.
+    pub fn is_marker(&self) -> bool {
+        self.has(Tag::Expected) || self.has(Tag::Opens) || self.has(Tag::Unsettled)
+    }
+
+    /// A play's opening line (ready, here we go, a quick restart's):
+    /// placed by the play's start, never by its moments.
+    pub fn opens_play(&self) -> bool {
+        self.group == Group::Play && self.class == Class::Opening && !self.has(Tag::Stop)
+    }
+
     /// A kind of id `id` the rules do not know (a kept play's, said again
     /// by its replay, [`crate::Director::replayed`]): a play's neutral
     /// event, of no family, worth saying whenever.
@@ -998,6 +1011,13 @@ fn kinds() -> Vec<Kind> {
             &[Tag::Comment],
         )
     };
+    // Says how a stage ended for the player (today's priority of `battle
+    // eliminated` and above, `battle-voice-v2`; the last one standing in
+    // stage won's place since step 2).
+    let settles = |mut k: Kind| {
+        k.tags.push(Tag::Settles);
+        k
+    };
     let ev = Tag::Evaluation;
     let mut k = vec![
         kind(
@@ -1268,14 +1288,14 @@ fn kinds() -> Vec<Kind> {
             Some("battle attack incoming"),
             &[],
         ),
-        battle(
+        settles(battle(
             "eliminated",
             Urgent,
             BadNews,
             40,
             "battle eliminated",
             Some(1.0),
-        ),
+        )),
         battle(
             "life_critical",
             Urgent,
@@ -1341,40 +1361,54 @@ fn kinds() -> Vec<Kind> {
             "battle song finished",
             None,
         ),
-        battle("stage_won", Outcome, Praise, 40, "battle stage won", None),
-        battle(
+        settles(battle(
+            "stage_won",
+            Outcome,
+            Praise,
+            40,
+            "battle stage won",
+            None,
+        )),
+        settles(battle(
             "stage_not_won",
             Outcome,
             BadNews,
             40,
             "battle stage not won",
             None,
-        ),
-        battle(
+        )),
+        settles(battle(
             "stage_drawn",
             Outcome,
             Neutral,
             40,
             "battle stage drawn",
             None,
-        ),
-        battle("match_won", Outcome, Praise, 40, "battle match won", None),
-        battle(
+        )),
+        settles(battle(
+            "match_won",
+            Outcome,
+            Praise,
+            40,
+            "battle match won",
+            None,
+        )),
+        settles(battle(
             "match_not_won",
             Outcome,
             BadNews,
             40,
             "battle match not won",
             None,
-        ),
-        battle(
+        )),
+        settles(battle(
             "match_drawn",
             Outcome,
             Neutral,
             40,
             "battle match drawn",
             None,
-        ),
+        )),
         // Decided 2026-12-16: outlasting everyone before the song ends
         // says last one standing in place of today's stage won.
         kind(
@@ -1387,7 +1421,7 @@ fn kinds() -> Vec<Kind> {
             None,
             None,
             Some("battle last one standing"),
-            &[],
+            &[Tag::Settles],
         ),
         // Decided 2026-12-16: a battle stage's mark (a feat shown beside
         // the lamp: every shock received dodged...), the highest the play
@@ -1630,24 +1664,6 @@ fn kinds() -> Vec<Kind> {
         // does not agree with its form (2.14 item 30).
         marker("remarks_wait", &[Tag::Unsettled]),
     ]);
-    // The lines that say how a stage ended for the player (today's
-    // priority of `battle eliminated` and above, `battle-voice-v2`; the
-    // last one standing in stage won's place since step 2).
-    for kind in &mut k {
-        if matches!(
-            kind.id.as_str(),
-            "eliminated"
-                | "last_one_standing"
-                | "stage_won"
-                | "stage_not_won"
-                | "stage_drawn"
-                | "match_won"
-                | "match_not_won"
-                | "match_drawn"
-        ) {
-            kind.tags.push(Tag::Settles);
-        }
-    }
     k
 }
 

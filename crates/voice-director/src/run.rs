@@ -1136,7 +1136,7 @@ impl<'a> Director<'a> {
         }
         // Round S2d's markers: a line expected ahead, when the remarks
         // may begin; noted.
-        if kind.has(Tag::Expected) || kind.has(Tag::Opens) || kind.has(Tag::Unsettled) {
+        if kind.is_marker() {
             self.mark(&kind, m);
             self.trace[id].until = m.until;
             self.trace[id].line = m.line.clone();

@@ -71,12 +71,10 @@ pub fn step_due(at: f64, due: f64) -> Raised {
     }
 }
 
-/// Whether `kind` is one of the spacing's markers ([`marker`]).
+/// Whether `kind` is one of the spacing's markers ([`marker`]), as the
+/// rules' tags say ([`ddi_voice_director::Kind::is_marker`]).
 pub fn is_marker(kind: &str) -> bool {
-    matches!(
-        kind,
-        "expected" | "remarks_open" | "danger_open" | "remarks_wait"
-    )
+    super::rules().kind(kind).is_some_and(|k| k.is_marker())
 }
 
 /// A marker of the spacing (round S2d) raised at `at`: `kind`

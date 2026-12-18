@@ -165,9 +165,10 @@ pub(super) struct Replayed {
 
 /// The kinds a play's opening is told by: placed by the play's start,
 /// never by its moments (a replay over another announcer places it
-/// again by that announcer's lengths).
+/// again by that announcer's lengths), as the rules say
+/// ([`ddi_voice_director::Kind::opens_play`]).
 pub(super) fn opening(kind: &str) -> bool {
-    matches!(kind, "ready" | "restart" | "here_we_go")
+    super::rules().kind(kind).is_some_and(|k| k.opens_play())
 }
 
 impl Replayed {
