@@ -50,7 +50,7 @@ use ddi_engine::rules::{GradeBasis, Judgement, RulesetKey, ddi};
 use ddi_platform::history::PlayEntry;
 
 use super::model::{self, Scale, median};
-use super::{BestKey, ChartDigest, History, JudgedBy, PlayLog, replay};
+use super::{BestKey, ChartDigest, History, JudgedBy, PlayLog, PlaySummary, replay};
 
 /// The spots' name, raised whenever how they are made changes.
 pub const SPOTS: &str = "trouble-spots-v0";
@@ -433,24 +433,39 @@ pub struct ToRead {
 /// autoplayed, a quit too, as played or as judged again under the key's
 /// rules, of its assist.
 pub fn plays_of(history: &History, key: &BestKey) -> Vec<ToRead> {
-    let mut out: Vec<(f64, &str, &RulesetKey)> = Vec::new();
+    let mut found: Vec<Found> = Vec::new();
     for (id, s) in history.iter() {
         if s.autoplay || s.chart.digest != key.digest {
             continue;
         }
-        let again = s.rejudged.as_ref().map(|r| (&r.ruleset, r.worked.as_ref()));
-        let view = std::iter::once((&s.ruleset, s.worked.as_ref()))
-            .chain(again)
-            .find(|(r, w)| {
-                r.best_key() == key.ruleset && w.is_some_and(|w| w.assist == key.assist)
-            });
-        if let Some((ruleset, _)) = view {
-            out.push((s.time, id, ruleset));
+        if let Some(ruleset) = rules_for(s, key) {
+            found.push((s.time, id, ruleset));
         }
     }
-    out.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| b.1.cmp(a.1)));
-    out.truncate(SPOT_PLAYS);
-    out.into_iter()
+    newest(found)
+}
+
+/// A play found for a key: its time, its id, the rules it is read under.
+type Found<'a> = (f64, &'a str, &'a RulesetKey);
+
+/// The rules `s` (a play of `key`'s chart) is read under for `key`: the
+/// first of its own and those it was judged again under that are the
+/// key's, of its assist (none: it is not of the key).
+fn rules_for<'a>(s: &'a PlaySummary, key: &BestKey) -> Option<&'a RulesetKey> {
+    let again = s.rejudged.as_ref().map(|r| (&r.ruleset, r.worked.as_ref()));
+    std::iter::once((&s.ruleset, s.worked.as_ref()))
+        .chain(again)
+        .find(|(r, w)| r.best_key() == key.ruleset && w.is_some_and(|w| w.assist == key.assist))
+        .map(|(r, _)| r)
+}
+
+/// The plays `found` for a key to read, the newest first, at most
+/// [`SPOT_PLAYS`].
+fn newest(mut found: Vec<Found>) -> Vec<ToRead> {
+    found.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| b.1.cmp(a.1)));
+    found.truncate(SPOT_PLAYS);
+    found
+        .into_iter()
         .map(|(_, id, ruleset)| ToRead {
             id: id.to_string(),
             ruleset: ruleset.clone(),
@@ -905,6 +920,7 @@ impl Job {
     /// with its skill from `made` (song select's model, where it made
     /// one). `None`: nothing to make.
     pub fn of(history: &History, song: &str, made: Option<&model::Made>) -> Option<Job> {
+        // The song's keys, as its plays list them.
         let mut keys: Vec<BestKey> = Vec::new();
         for (_, s) in history.iter() {
             if s.autoplay || s.chart.song != song {
@@ -923,10 +939,23 @@ impl Job {
                 }
             }
         }
+        // Each key's plays ([`plays_of`]'s), in one more pass: by its
+        // chart's digest, under any song id.
+        let mut found: Vec<Vec<Found>> = keys.iter().map(|_| Vec::new()).collect();
+        for (id, s) in history.iter().filter(|(_, s)| !s.autoplay) {
+            for (key, f) in keys.iter().zip(&mut found) {
+                if s.chart.digest == key.digest
+                    && let Some(ruleset) = rules_for(s, key)
+                {
+                    f.push((s.time, id, ruleset));
+                }
+            }
+        }
         let wants: Vec<Want> = keys
             .into_iter()
-            .filter_map(|key| {
-                let mut plays = plays_of(history, &key);
+            .zip(found)
+            .filter_map(|(key, found)| {
+                let mut plays = newest(found);
                 if plays.len() < TROUBLE_REACHED || is_kept(&key, &plays) {
                     return None;
                 }
