@@ -2015,6 +2015,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             let left = matches!(why, Watching::Left | Watching::Late)
                 || (why == Watching::Spectator && quit);
             if left {
+                self.stop_voice();
                 self.audio.stop_all();
             } else {
                 self.audio.stop_music();
@@ -2032,9 +2033,11 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // was over, so a quit or an interruption now ends it as its
             // finish did, kept and shown as finished; the sound stops as
             // a quit's does.
+            self.stop_voice();
             self.audio.stop_all();
             Some(self.ended(Ended::Played))
         } else if self.aborted {
+            self.stop_voice();
             self.audio.stop_all();
             // The play ends here, judged to now (`Player::quit_at`).
             self.player.quit_at(self.player.judge_time(host_now));
@@ -2628,6 +2631,14 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         if !self.played_with.contains(&d) {
             self.played_with.push(d);
         }
+    }
+
+    /// The play quit or left: the announcer's director told before the
+    /// sound stops (review 5, M1), so that the play's end starts none of
+    /// the lines that waited and the quit's line follows at once.
+    fn stop_voice(&mut self) {
+        let now = self.audio.now().context_time;
+        self.announcer.stop(&mut *self.audio, now);
     }
 
     /// The play's end as its event: its results (their line announced)

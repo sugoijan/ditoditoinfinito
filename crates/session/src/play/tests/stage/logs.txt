@@ -3,7 +3,7 @@ full combo: 19 moments, 12 lines, 1217 bytes (1624 in the record), 5161 JSON
 breaks and milestones: 26 moments, 13 lines, 1296 bytes (1728 in the record), 6018 JSON
 a clear: 24 moments, 10 lines, 1133 bytes (1512 in the record), 5080 JSON
 a fail: 13 moments, 4 lines, 663 bytes (884 in the record), 2552 JSON
-a quit: 7 moments, 3 lines, 468 bytes (624 in the record), 1642 JSON
+a quit: 8 moments, 3 lines, 478 bytes (640 in the record), 1749 JSON
 a battery: 13 moments, 6 lines, 893 bytes (1192 in the record), 3049 JSON
 a restart: 15 moments, 10 lines, 1033 bytes (1380 in the record), 4286 JSON
 results revealed: 17 moments, 10 lines, 1172 bytes (1564 in the record), 4539 JSON

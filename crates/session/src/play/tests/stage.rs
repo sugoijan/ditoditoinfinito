@@ -12,6 +12,7 @@ const CHART: usize = 1;
 
 mod chat;
 mod compare;
+mod ends;
 mod grades;
 mod heard;
 mod live;

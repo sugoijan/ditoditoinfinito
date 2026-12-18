@@ -1553,6 +1553,7 @@ fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
     }
 }
 
+mod ends;
 mod golden;
 mod marks;
 

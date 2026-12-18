@@ -2408,6 +2408,24 @@ impl<B> Announcer<B> {
         }
     }
 
+    /// The play quit, left or quit past its last note at `now` (audio
+    /// clock), before its sound is stopped: the director's `stop` (plan
+    /// `announcer-revamp`, section 2.21, the study's `end-quit`): the line
+    /// speaking faded, every line waiting dropped, so that the play's end
+    /// starts none of them over the quit's results and its log keeps none
+    /// that was not heard.
+    pub fn stop<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
+        if !self.speaking() {
+            return;
+        }
+        let t = now + LEAD;
+        let stop = Raised {
+            place: None,
+            ..moments::landing("stop", t, Place::Play)
+        };
+        self.decide(audio, t, &[stop]);
+    }
+
     /// No frame will run it on (the play's end, the results' lines told):
     /// the lines waiting started as the voice comes free, for the times
     /// ahead, or dropped as their windows pass ([`Director::flush`]).
