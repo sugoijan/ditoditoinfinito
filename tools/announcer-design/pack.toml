@@ -2711,34 +2711,22 @@ texts = [
   "That part's next.",
 ]
 
-# --- Provisional: lines for moments the game does not raise yet -------------
-# PROVISIONAL placeholders for the announcer revamp's draft moments
-# (plan `announcer-revamp`, section 2.19), to be rewritten. Never
-# bundled: `kokoro.py pack` and `--bundle` skip [[provisional]] (the
-# game's catalog does not know these folders, and the built-in pack's
-# script would be refused whole for one it does not know). Only
-# `kokoro.py --out target/announcer-director/kokoro pack --provisional`
-# makes them, for the director's study (tools/announcer-design/director/).
-# The comment above each is its line's sheet, as the study shows it, made
-# by `cargo run -p ddi-director-study --bin sheets -- --write` (edit the
-# sheets in the study's src/sheets.rs; the texts here are kept).
-
 # The evaluation: rough (decided): texts in the game since step 4, to be rewritten.
 # Said when: Decided, in the game since step 4: Once in each stretch while
 #   the evaluation's form is Rough: under 60%, from the form settling in
 #   Rough until it settles in another band (item 28, decided 2026-12-18; a
 #   long bad passage gets one word of encouragement and then quiet). Our own
-#   announcer has no line for it and says nothing then; a pack with the
-#   folder speaks it, under the same rule. The form is the points of the
-#   last eight bars (four beats) that had notes against the most they could
-#   give; it moves only after two bars in a row end on the other side of a
-#   band (into the second one's). A remark is said only where the last bar
-#   ended agrees with the form, else it waits and says the form of then
-#   (item 30, decided for now 2026-12-18). Under DDI, in a play of one's
-#   own, at once, with no player setting (O14, decided 2026-12-15; item 31,
-#   the switch, made 2026-12-18); never in a battle stage (O15), danger and
-#   oni stay the life's. Spaced as the comments are. Every number is
-#   provisional.
+#   announcer has mild, encouraging takes for it since round S9; a pack
+#   without the folder says nothing then, and every pack with it is held to
+#   the same rule. The form is the points of the last eight bars (four
+#   beats) that had notes against the most they could give; it moves only
+#   after two bars in a row end on the other side of a band (into the second
+#   one's). A remark is said only where the last bar ended agrees with the
+#   form, else it waits and says the form of then (item 30, decided for now
+#   2026-12-18). Under DDI, in a play of one's own, at once, with no player
+#   setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18);
+#   never in a battle stage (O15), danger and oni stay the life's. Spaced as
+#   the comments are. Every number is provisional.
 # What the player just did or saw: For a little while many of their steps
 #   have been off or missed. Nothing on the screen says so.
 # It may not assume:
@@ -2772,14 +2760,27 @@ texts = [
 # Where: Told in a play, a replay, and a playtest.
 # Class and sense: Remark, bad news.
 # If a pack lacks it: gameplay remark rough: nothing in its place; silence.
-# Show me: the study's scenario draft-remarks.
-[[provisional]]
-folder = "gameplay remark rough"  # provisional
+# Show me: the study's scenario remark-rough-once.
+[[line]]
+folder = "gameplay remark rough"
 texts = [
-  "Find your rhythm.",
-  "Settle in. Take a breath.",
-  "Listen to the beat.",
+  "Hang in there.",
+  "Shake it off.",
+  "Find the beat again.",
+  "Stay with it.",
 ]
+
+# --- Provisional: lines for moments the game does not raise yet -------------
+# PROVISIONAL placeholders for the announcer revamp's draft moments
+# (plan `announcer-revamp`, section 2.19), to be rewritten. Never
+# bundled: `kokoro.py pack` and `--bundle` skip [[provisional]] (the
+# game's catalog does not know these folders, and the built-in pack's
+# script would be refused whole for one it does not know). Only
+# `kokoro.py --out target/announcer-director/kokoro pack --provisional`
+# makes them, for the director's study (tools/announcer-design/director/).
+# The comment above each is its line's sheet, as the study shows it, made
+# by `cargo run -p ddi-director-study --bin sheets -- --write` (edit the
+# sheets in the study's src/sheets.rs; the texts here are kept).
 
 # Battle: the play's end, a mark (every shock dodged): PROVISIONAL texts, to be rewritten.
 # Said when: Decided, not in the game yet: At a battle stage's play's end,

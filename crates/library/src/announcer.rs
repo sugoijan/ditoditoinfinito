@@ -142,9 +142,9 @@ impl Lamp {
 /// How the play is going as the hidden evaluation rates it, as its
 /// remark's line names it (`gameplay remark …`, ours; plan
 /// `announcer-revamp`, section 2.6, step 4): said under DDI in a play of
-/// one's own in place of the hot and good comments (O14). Rough's line
-/// is in the catalog alone: no bundled announcer has it (2.14 item 28,
-/// decided 2026-12-18 "for now": Rough says nothing).
+/// one's own in place of the hot and good comments (O14). Rough's is
+/// said once a rough stretch (2.14 item 28, decided 2026-12-18; our own
+/// announcer has it since round S9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Remark {
     Rough,

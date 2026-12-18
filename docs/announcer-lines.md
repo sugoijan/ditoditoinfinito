@@ -352,7 +352,7 @@ silence.
 | `gameplay remark even` | Under DDI (since 2026-12-18), in place of `comment good`: now and then while the recent steps are fair to good (below) | `gameplay comment good` | ours |
 | `gameplay remark strong` | Under DDI, the same while they are very good | `gameplay comment hot` | ours |
 | `gameplay remark on fire` | Under DDI, the same while nearly every one is spot on | `gameplay comment hot` | ours |
-| `gameplay remark rough` | Under DDI, while many are off or missed: once in each rough stretch (below). Our own announcers have none: they say nothing then | nothing | ours |
+| `gameplay remark rough` | Under DDI, while many are off or missed: once in each rough stretch (below). Ours has it since 2026-12-18 | nothing | ours |
 | `gameplay comment danger` | The same, while the gauge is in danger (never with failing off), spaced by numbers of its own | nothing | SM |
 | `gameplay comment oni` | The same, on a gauge of lives (StepMania's battery, DDR's LIFE4 and RISKY) | the life's comment above | SM |
 | `gameplay 100 combo` … `gameplay 1000 combo` | The combo reaching each hundred | nothing | SM |
