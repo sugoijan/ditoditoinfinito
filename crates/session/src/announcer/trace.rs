@@ -164,7 +164,7 @@ impl Trace {
     /// the order they start (a remark held back by the spacing starts
     /// after lines raised after it).
     pub fn spoken(&self) -> Vec<(String, f64)> {
-        self.in_order()
+        self.said_in_order()
             .into_iter()
             .map(|s| (s.line, s.start))
             .collect()
@@ -175,14 +175,16 @@ impl Trace {
     /// as said until the first (`super::voiced_length`), the sound plays
     /// on to the second.
     pub fn ends(&self) -> Vec<(f64, f64)> {
-        self.in_order()
+        self.said_in_order()
             .into_iter()
             .map(|s| (s.voiced_end, s.sound_end))
             .collect()
     }
 
-    /// The lines started or scheduled, in the order they start.
-    fn in_order(&self) -> Vec<Speaking> {
+    /// The lines started or scheduled, in the order they start (each
+    /// with [`Trace::spoken`]'s folder and start and [`Trace::ends`]'
+    /// ends).
+    pub fn said_in_order(&self) -> Vec<Speaking> {
         let mut said: Vec<Speaking> = self.entries.iter().filter_map(|e| e.speaking()).collect();
         said.sort_by(|a, b| a.start.total_cmp(&b.start));
         said

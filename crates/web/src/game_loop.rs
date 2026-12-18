@@ -1852,18 +1852,17 @@ fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
     s: &ddi_session::play::PlaySession<A, I>,
 ) -> Value {
     let a = s.announcer_trace();
-    let spoken = a.spoken();
-    let ends = a.ends();
+    let said = a.said_in_order();
     json!({
-        "spoken": spoken.iter().map(|(f, _)| f).collect::<Vec<_>>(),
-        "at": spoken.iter().map(|(_, t)| t).collect::<Vec<_>>(),
+        "spoken": said.iter().map(|l| &l.line).collect::<Vec<_>>(),
+        "at": said.iter().map(|l| l.start).collect::<Vec<_>>(),
         // Each line's start in song seconds, and what the lines come of
         // (a kept play's log said again, told again, worked out: plan
         // `announcer-revamp`, section 2.22).
-        "songAt": spoken.iter().map(|(_, t)| s.song_second_at(*t)).collect::<Vec<_>>(),
+        "songAt": said.iter().map(|l| s.song_second_at(l.start)).collect::<Vec<_>>(),
         "told": s.announcer_told(),
-        "voicedEnd": ends.iter().map(|(v, _)| v).collect::<Vec<_>>(),
-        "soundEnd": ends.iter().map(|(_, e)| e).collect::<Vec<_>>(),
+        "voicedEnd": said.iter().map(|l| l.voiced_end).collect::<Vec<_>>(),
+        "soundEnd": said.iter().map(|l| l.sound_end).collect::<Vec<_>>(),
         "missing": a.missing(),
         "absent": a.absent(),
         "dropped": a.dropped(),

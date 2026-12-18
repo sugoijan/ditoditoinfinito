@@ -2678,20 +2678,21 @@ impl Host {
         // seconds), then what it could not say. Each of its moments was
         // a record too as it was decided ("an announcer's moment": the
         // trace's entries, plan `announcer-revamp`, section 2.11).
-        for ((f, at), (voiced, end)) in a.spoken().iter().zip(&a.ends()) {
+        let said = a.said_in_order();
+        for s in &said {
             ddi_log::debug!(
                 target: "ddi::announcer",
-                line = %ddi_session::said::line(f),
-                at_s = (at * 1000.0).round() / 1000.0,
-                voiced_s = (voiced * 1000.0).round() / 1000.0,
-                end_s = (end * 1000.0).round() / 1000.0,
+                line = %ddi_session::said::line(&s.line),
+                at_s = (s.start * 1000.0).round() / 1000.0,
+                voiced_s = (s.voiced_end * 1000.0).round() / 1000.0,
+                end_s = (s.sound_end * 1000.0).round() / 1000.0,
                 "a play's line said"
             );
         }
         let (missing, absent) = (a.missing(), a.absent());
         ddi_log::debug!(
             target: "ddi::announcer",
-            said = a.spoken().len(),
+            said = said.len(),
             told = play.session.announcer_told(),
             dropped = a.dropped(),
             not_decoded = %ddi_session::said::lines(missing.iter().map(String::as_str)),
