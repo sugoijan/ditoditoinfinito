@@ -26,8 +26,8 @@ use ddi_library::announcer::{Asked, Battle, Grade, Kept, Letter, Line, Remark, S
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
-    Class, Command, Director, Facts, Fate, Has, Lines, Moment as Raised, Place, Sense,
-    Step as DStep, TakeInfo, When,
+    Class, Command, Director, Facts, Has, Lines, Moment as Raised, Place, Sense, Step as DStep,
+    TakeInfo, When,
 };
 
 pub mod ahead;
@@ -1058,17 +1058,7 @@ impl<B: Clone> MenuVoice<B> {
         }
         let first = self.director.next_id();
         let out = self.decide(now, Some(moments::of(asked.line, now)), &duration);
-        let unsounded = self.director.entry(first).is_some_and(|e| {
-            e.steps.iter().any(|s| {
-                matches!(
-                    s,
-                    DStep::Dropped {
-                        reason: Reason::NoLine { .. } | Reason::NotDecoded { .. },
-                        ..
-                    }
-                )
-            })
-        });
+        let unsounded = self.director.entry(first).is_some_and(|e| e.unsounded());
         self.pending = unsounded.then_some((asked, now));
         out
     }
@@ -1512,6 +1502,22 @@ struct VoiceLines<'v, B> {
     /// The takes said, in order: the line and its place among the line's
     /// sounds, for the commands that start them.
     taken: &'v mut Vec<(Line, usize)>,
+}
+
+impl<'v, B> VoiceLines<'v, B> {
+    /// `voice`'s lines, no line asked with another.
+    fn of(
+        voice: &'v mut Voice<B>,
+        duration: &'v dyn Fn(&B) -> f64,
+        taken: &'v mut Vec<(Line, usize)>,
+    ) -> VoiceLines<'v, B> {
+        VoiceLines {
+            voice,
+            asked: None,
+            duration,
+            taken,
+        }
+    }
 }
 
 impl<B> VoiceLines<'_, B> {
@@ -2125,11 +2131,10 @@ impl<B> Announcer<B> {
         if self.director.is_waiting(id) {
             return None;
         }
-        let said =
-            |fate: Fate| matches!(fate, Fate::Said | Fate::WaitedThenSaid | Fate::SaidThenCut);
         if let Some(e) = self.director.entry(id) {
             return Some(
-                said(e.fate)
+                e.fate
+                    .said()
                     .then(|| e.line.as_deref().and_then(Line::parse))
                     .flatten(),
             );
@@ -2300,12 +2305,7 @@ impl<B> Announcer<B> {
             let mut v = voice.borrow_mut();
             let audio = &*audio;
             let duration = |b: &B| audio.duration(b);
-            let mut lines = VoiceLines {
-                voice: &mut v,
-                asked: None,
-                duration: &duration,
-                taken: &mut self.taken,
-            };
+            let mut lines = VoiceLines::of(&mut v, &duration, &mut self.taken);
             if !self.dues.is_empty() {
                 let dues: Vec<Raised> = self
                     .dues
@@ -2438,12 +2438,7 @@ impl<B> Announcer<B> {
             let mut v = voice.borrow_mut();
             let audio = &*audio;
             let duration = |b: &B| audio.duration(b);
-            let mut lines = VoiceLines {
-                voice: &mut v,
-                asked: None,
-                duration: &duration,
-                taken: &mut self.taken,
-            };
+            let mut lines = VoiceLines::of(&mut v, &duration, &mut self.taken);
             self.director.flush(&mut lines)
         };
         if changed {
@@ -2815,17 +2810,7 @@ impl<B> Announcer<B> {
             let missing = self
                 .comment
                 .and_then(|id| self.director.entry(id))
-                .is_some_and(|e| {
-                    e.steps.iter().any(|s| {
-                        matches!(
-                            s,
-                            DStep::Dropped {
-                                reason: Reason::NoLine { .. } | Reason::NotDecoded { .. },
-                                ..
-                            }
-                        )
-                    })
-                });
+                .is_some_and(|e| e.unsounded());
             self.unsaid = missing.then_some(tried);
         }
         self.batch = batch;
@@ -2888,12 +2873,7 @@ impl<B> Announcer<B> {
                             let a = &*audio;
                             let duration = |b: &B| a.duration(b);
                             let mut taken = Vec::new();
-                            let lines = VoiceLines {
-                                voice: &mut v,
-                                asked: None,
-                                duration: &duration,
-                                taken: &mut taken,
-                            };
+                            let lines = VoiceLines::of(&mut v, &duration, &mut taken);
                             let entry = self.director.replayed(at, &moment, &l.line, take, &lines);
                             r.entries[i] = Some(entry);
                         }
@@ -2929,12 +2909,7 @@ impl<B> Announcer<B> {
             let mut v = voice.borrow_mut();
             let a = &*audio;
             let duration = |b: &B| a.duration(b);
-            let mut lines = VoiceLines {
-                voice: &mut v,
-                asked: None,
-                duration: &duration,
-                taken: &mut self.taken,
-            };
+            let mut lines = VoiceLines::of(&mut v, &duration, &mut self.taken);
             self.director.advance(at, &mut lines);
         }
         self.carry_out(audio, voice);

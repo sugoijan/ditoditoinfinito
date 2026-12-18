@@ -266,6 +266,22 @@ pub struct Entry {
     pub state: State,
 }
 
+impl Entry {
+    /// Dropped for want of a sound: the pack has none of its line, or
+    /// none decoded yet.
+    pub fn unsounded(&self) -> bool {
+        self.steps.iter().any(|s| {
+            matches!(
+                s,
+                Step::Dropped {
+                    reason: Reason::NoLine { .. } | Reason::NotDecoded { .. },
+                    ..
+                }
+            )
+        })
+    }
+}
+
 /// What happened to a moment, in order.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "step", rename_all = "snake_case")]
@@ -483,6 +499,13 @@ pub enum Fate {
     Dropped,
     Told,
     Noted,
+}
+
+impl Fate {
+    /// Said, at once or after waiting, cut or not.
+    pub fn said(self) -> bool {
+        matches!(self, Fate::Said | Fate::WaitedThenSaid | Fate::SaidThenCut)
+    }
 }
 
 /// The director's state at an instant.
