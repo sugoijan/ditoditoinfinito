@@ -1292,27 +1292,38 @@ impl<'a> Director<'a> {
                 return;
             }
         }
-        self.place_entry(id, kind, line, class, until, t, &m.facts, lines);
+        let p = Pending {
+            kind,
+            line,
+            class,
+            facts: m.facts,
+            by: None,
+        };
+        self.place_entry(id, p, until, t, lines);
         if let Some(p) = self.pending.get_mut(&id) {
             p.by = ahead;
         }
     }
 
-    /// Entry `id`, of `kind`, said with `line` in `class` within `until`,
-    /// placed at `t`: started, queued, cut in or dropped as the line
-    /// speaking and the table say.
-    #[allow(clippy::too_many_arguments)]
+    /// Entry `id`, of its pending kind, said with its line in its class
+    /// within `until`, placed at `t`: started, queued, cut in or dropped
+    /// as the line speaking and the table say (kept pending meanwhile,
+    /// its time ahead unset).
     fn place_entry(
         &mut self,
         id: usize,
-        kind: Kind,
-        line: String,
-        class: Class,
+        p: Pending,
         until: Option<f64>,
         t: f64,
-        facts: &Facts,
         lines: &mut dyn Lines,
     ) {
+        let Pending {
+            kind,
+            line,
+            class,
+            facts,
+            ..
+        } = p;
         // The stage's outcome for the player already said: the play's own
         // is not said after it.
         if self.place == Place::Stage
@@ -1328,7 +1339,7 @@ impl<'a> Director<'a> {
             Some(n) if !self.free(t) => self.free_at(n),
             _ => t,
         };
-        if let Some(due) = self.due_over(&kind, &line, could_start, facts, lines) {
+        if let Some(due) = self.due_over(&kind, &line, could_start, &facts, lines) {
             self.drop_entry(id, t, Reason::DueOver { due });
             return;
         }
@@ -1339,7 +1350,7 @@ impl<'a> Director<'a> {
                 kind: kind.clone(),
                 line,
                 class,
-                facts: *facts,
+                facts,
                 by: None,
             },
         );
@@ -1500,7 +1511,7 @@ impl<'a> Director<'a> {
         }
         let until = p.kind.worth.map(|w| t + w);
         self.trace[h.entry].until = until;
-        self.place_entry(h.entry, p.kind, p.line, p.class, until, t, &p.facts, lines);
+        self.place_entry(h.entry, p, until, t, lines);
     }
 
     /// What of the spacing that does not depend on the take holds a
