@@ -68,6 +68,42 @@ fn played(trouble: Trouble, missed: &[f64]) -> Played {
     })
 }
 
+/// [`played`] of beatucada's `chart` under `settings` (the voice's,
+/// with another Song ending).
+fn played_with(chart: usize, settings: &Settings, trouble: Trouble, missed: &[f64]) -> Played {
+    play(chart, settings, true, &[], |c| {
+        c.staging = Some(Staging {
+            touches: missed
+                .iter()
+                .map(|&m| Touch::miss(m - 0.01, m + 0.01))
+                .collect(),
+            spots: Some(trouble),
+            ..Staging::default()
+        })
+    })
+}
+
+/// Beatucada's `chart`'s player: its tap-like steps (tick and song
+/// second, in order), and the seconds a step can still be missed after
+/// its time.
+fn steps_and_miss_window(chart: usize) -> (Vec<(Tick, f64)>, f64, ddi_engine::player::Player) {
+    let song = bundled("beatucada");
+    let settings = voiced();
+    let config = SessionConfig::from_settings(&settings, false, None);
+    let (rules, options) = config.player_spec(&song, chart, &settings).unwrap();
+    let p = ddi_engine::player::Player::new(&song, chart, rules.fresh(), options);
+    let mut steps: Vec<(Tick, f64)> = p
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable && n.note.kind.is_tap_like())
+        .map(|n| (n.note.tick, n.seconds))
+        .collect();
+    steps.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let miss = p.ruleset().judge.miss_after();
+    (steps, miss, p)
+}
+
 fn count(said: &[String], folder: &str) -> usize {
     said.iter().filter(|f| *f == folder).count()
 }
@@ -478,3 +514,150 @@ fn a_spot_clean_due_with_a_milestone_is_decided_by_the_core_rules() {
     assert!(combo.is_some() && clean.is_some(), "{:?}", p.said);
     assert!(combo < clean, "{:?}", p.said);
 }
+
+/// Review 5 (model-and-spots M1): a spot's line is due once its last
+/// step can no longer be missed (its time plus the miss window, plan
+/// `announcer-revamp`, section 2.16, step 6), not at the end of its last
+/// four-beat part.
+#[test]
+fn a_spots_line_is_due_once_its_last_step_can_no_longer_be_missed() {
+    let (steps, miss, p) = steps_and_miss_window(CHART);
+    let timing = p.timing();
+    // A spot from the step halfway through, its end well past its last
+    // step's window.
+    let from = steps[steps.len() / 2].0;
+    let (to, last) = (4..=16)
+        .filter_map(|beats| {
+            let to = Tick(from.0 + beats * 48);
+            let last = steps
+                .iter()
+                .filter(|s| s.0 >= from && s.0 < to)
+                .map(|s| s.1)
+                .last()?;
+            (timing.seconds_at(to) > last + miss + 0.5).then_some((to, last))
+        })
+        .next()
+        .expect("a spot ending well after its last step");
+    let trouble = Trouble {
+        floor: ddi_engine::rules::Judgement::W5,
+        spans: [
+            Some(Span {
+                from,
+                first_note: from,
+                to,
+                first_time: false,
+            }),
+            None,
+            None,
+        ],
+    };
+    let clean = played(trouble, &[]);
+    let log = log_of(&clean);
+    let moment = log
+        .moments
+        .iter()
+        .find(|m| m.kind == "spot_clean")
+        .expect("its moment");
+    // Raised in the frame its window closes as judged (the judge runs
+    // `JUDGE_LAG` behind the clock), a frame and the voice's lead at most
+    // after it.
+    let due = last + miss + ddi_engine::player::JUDGE_LAG;
+    assert!(
+        moment.at >= due - 0.02 && moment.at < due + 0.25,
+        "raised at {} where its last step's window closes at {due} (its end {})",
+        moment.at,
+        timing.seconds_at(to)
+    );
+    // Its last step missed: nothing (the miss is known before the line).
+    let wrong = played(trouble, &[last]);
+    assert!(
+        !log_of(&wrong)
+            .moments
+            .iter()
+            .any(|m| m.kind.starts_with("spot_clean")),
+        "{:?}",
+        wrong.said
+    );
+}
+
+/// Review 5 (model-and-spots M1): a spot that holds the chart's last
+/// step is told by the play's end at the latest, under each Song ending:
+/// played clean, its line's moment is raised; a step of it missed,
+/// nothing. On a chart whose last step ends well before its four-beat
+/// part does.
+#[test]
+fn a_spot_holding_the_charts_last_step_is_told_by_the_plays_end() {
+    // Its parts as the spots cut them: four beats from tick 0.
+    let part = 4 * 48;
+    let (chart, steps, to) = (0..5)
+        .find_map(|chart| {
+            let (steps, miss, p) = steps_and_miss_window(chart);
+            let last = steps.last()?.0;
+            let to = Tick((last.0 / part + 1) * part);
+            let end = p
+                .judge()
+                .notes()
+                .iter()
+                .filter(|n| n.judgeable)
+                .map(|n| n.end_seconds)
+                .fold(0.0, f64::max);
+            (p.timing().seconds_at(to) > end + miss + 0.5).then_some((chart, steps, to))
+        })
+        .expect("a chart ending well before its last part");
+    let from = Tick(to.0 - 4 * part);
+    let inside: Vec<f64> = steps
+        .iter()
+        .filter(|s| s.0 >= from && s.0 < to)
+        .map(|s| s.1)
+        .collect();
+    assert!(inside.len() >= 2, "{inside:?}");
+    let trouble = Trouble {
+        floor: ddi_engine::rules::Judgement::W5,
+        spans: [
+            Some(Span {
+                from,
+                first_note: from,
+                to,
+                first_time: true,
+            }),
+            None,
+            None,
+        ],
+    };
+    for (name, settings) in [
+        ("after the last note", voiced()),
+        (
+            "after the last note with a fade",
+            Settings {
+                song_end_fade: 3.0,
+                ..voiced()
+            },
+        ),
+        (
+            "when the music ends",
+            Settings {
+                song_ending: ddi_ui::state::settings::SongEnding::MusicEnds,
+                ..voiced()
+            },
+        ),
+    ] {
+        let clean = played_with(chart, &settings, trouble, &[]);
+        let raised: Vec<String> = log_of(&clean)
+            .moments
+            .into_iter()
+            .map(|m| m.kind)
+            .filter(|k| k.starts_with("spot_clean"))
+            .collect();
+        assert_eq!(raised, ["spot_clean_first"], "{name}: {:?}", clean.said);
+        let wrong = played_with(chart, &settings, trouble, &[inside[inside.len() - 1]]);
+        assert!(
+            !log_of(&wrong)
+                .moments
+                .iter()
+                .any(|m| m.kind.starts_with("spot_clean")),
+            "{name}: {:?}",
+            wrong.said
+        );
+    }
+}
+

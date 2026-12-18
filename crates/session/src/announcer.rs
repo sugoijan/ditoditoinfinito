@@ -2738,9 +2738,12 @@ impl<B> Announcer<B> {
             .comeback
             .as_mut()
             .is_some_and(|w| !w.life(m.song_time, f64::from(m.life)).is_empty());
-        // The trouble spots (round S6b): one gone through clean, one ahead.
+        // The trouble spots (round S6b): one gone through clean, one ahead;
+        // at the latest at the play's end past its last note (review 5:
+        // a spot holding the chart's last step), never after a fail.
         let spot = match self.spots.as_mut() {
             Some(s) if dancing && !in_stage => s.due(m.song_time),
+            Some(s) if !in_stage && !m.failed && (m.outro || m.ended) => s.ended(),
             _ => spots::Due::default(),
         };
         // A mistake judged by this frame (round S3b): numbered, the

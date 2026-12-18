@@ -17,7 +17,7 @@
 
 use ddi_chart::Tick;
 use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
-use ddi_engine::player::Player;
+use ddi_engine::player::{JUDGE_LAG, Player};
 use ddi_engine::rules::Judgement;
 use ddi_library::announcer::Line;
 use ddi_ui::state::history::spots::{PLACE_SLACK, Trouble};
@@ -35,8 +35,11 @@ struct Live {
     to: f64,
     /// Its first note's song second.
     first_note: f64,
-    /// When its clean line is due: its end, or once its last note is
-    /// judged where that is later (a miss is known only past its window).
+    /// When its clean line is due: once its last step can no longer be
+    /// missed (its time plus the miss window; a hold's or a roll's end,
+    /// and a mine's window, where later and inside the spot), its end
+    /// where it has no note; the play's end at the latest
+    /// ([`Watching::ended`]).
     due: f64,
     first_time: bool,
     erred: bool,
@@ -68,7 +71,8 @@ pub struct Watching {
 
 impl Watching {
     /// `trouble`'s spots on `player`'s clock (its song shifted as played):
-    /// each span from its ticks, due once its last note can be judged.
+    /// each span from its ticks, due once its last step can no longer be
+    /// missed (plan `announcer-revamp`, section 2.16, step 6; review 5).
     pub fn new(trouble: &Trouble, player: &Player) -> Watching {
         let timing = player.timing();
         let miss_after = player.ruleset().judge.miss_after();
@@ -80,17 +84,28 @@ impl Watching {
             .map(|s| {
                 let at = |t: Tick| timing.seconds_at(t);
                 let (from, to) = (at(s.from), at(s.to));
+                // What can still go wrong inside the spot: a step until
+                // its miss window closes, a hold or a roll let go until
+                // its end, a mine until its window closes (never past the
+                // spot's end, where an error is not the spot's); known
+                // once the judge, `JUDGE_LAG` behind the clock, is past it.
                 let last = notes
                     .iter()
-                    .filter(|n| n.judgeable && n.note.kind.is_tap_like())
-                    .filter(|n| n.note.tick >= s.from && n.note.tick < s.to)
-                    .map(|n| n.seconds + miss_after)
-                    .fold(to, f64::max);
+                    .filter(|n| n.judgeable && n.note.tick >= s.from && n.note.tick < s.to)
+                    .map(|n| {
+                        if n.note.kind.is_tap_like() {
+                            (n.seconds + miss_after).max(n.end_seconds.min(to))
+                        } else {
+                            (n.seconds + miss_after).min(to)
+                        }
+                    })
+                    .reduce(f64::max)
+                    .unwrap_or(to);
                 Live {
                     from,
                     to,
                     first_note: at(s.first_note),
-                    due: last,
+                    due: last + JUDGE_LAG,
                     first_time: s.first_time,
                     erred: false,
                     told: false,
@@ -128,7 +143,7 @@ impl Watching {
     pub fn due(&mut self, t: f64) -> Due {
         let mut out = Due::default();
         for s in self.spots.iter_mut() {
-            if out.clean.is_none() && !s.told && t >= s.due {
+            if out.clean.is_none() && !s.told && t > s.due {
                 s.told = true;
                 if !s.erred {
                     out.clean = Some(if s.first_time {
@@ -142,6 +157,28 @@ impl Watching {
                 s.warned = true;
                 if t < s.first_note {
                     out.ahead = Some(s.first_note);
+                }
+            }
+        }
+        out
+    }
+
+    /// What is still due once the play has ended past its last note (not
+    /// failed): the clean line of a spot not told yet, its last step's
+    /// window passed by then (one a frame). Spot ahead never: its spot is
+    /// played.
+    pub fn ended(&mut self) -> Due {
+        let mut out = Due::default();
+        for s in self.spots.iter_mut() {
+            s.warned = true;
+            if out.clean.is_none() && !s.told {
+                s.told = true;
+                if !s.erred {
+                    out.clean = Some(if s.first_time {
+                        Line::SpotCleanFirst
+                    } else {
+                        Line::SpotClean
+                    });
                 }
             }
         }
