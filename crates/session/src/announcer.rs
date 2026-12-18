@@ -705,6 +705,21 @@ impl<B> Voice<B> {
         self.take_marks.get(&(line, d.file?))
     }
 
+    /// `line`'s decoded sound `d`, `length` seconds long, as the director
+    /// takes it: its rank, its voiced length and the sense its pack gives
+    /// it (no file: the voice tells its files by [`file_id`] alone, and
+    /// the director's `file` is the study's). A play's take and a stored
+    /// replay's are made here alike (round R5D).
+    fn info(&self, line: Line, d: &Decoded<B>, length: f64) -> TakeInfo {
+        TakeInfo {
+            take: d.rank,
+            file: None,
+            length,
+            voiced: voiced_length(length, d.tail),
+            sense: self.mark_of(line, d).and_then(|m| m.sense),
+        }
+    }
+
     /// Whether `line`'s decoded sound `d` may be said for a moment that
     /// knows `facts` (its conditions, where it has some, met).
     fn meets(&self, line: Line, d: &Decoded<B>, facts: &Facts) -> bool {
@@ -1581,14 +1596,7 @@ impl<'v, B> VoiceLines<'v, B> {
 
 impl<B> VoiceLines<'_, B> {
     fn info(&self, line: Line, d: &Decoded<B>) -> TakeInfo {
-        let length = (self.duration)(&d.buffer);
-        TakeInfo {
-            take: d.rank,
-            file: None,
-            length,
-            voiced: voiced_length(length, d.tail),
-            sense: self.voice.mark_of(line, d).and_then(|m| m.sense),
-        }
+        self.voice.info(line, d, (self.duration)(&d.buffer))
     }
 }
 
@@ -2911,17 +2919,10 @@ impl<B> Announcer<B> {
                         let mut v = voice.borrow_mut();
                         let slot = v.slot_of(line, &l.take)?;
                         let d = &v.lines[&line][slot];
-                        let length = audio.duration(&d.buffer);
                         // The take's sense as the play's pack gave it (the
                         // takes as they were: the same pack; review 5,
                         // S2), and the file said last its (L3).
-                        let take = TakeInfo {
-                            take: d.rank,
-                            file: None,
-                            length,
-                            voiced: voiced_length(length, d.tail),
-                            sense: v.mark_of(line, d).and_then(|m| m.sense),
-                        };
+                        let take = v.info(line, d, audio.duration(&d.buffer));
                         v.last = d.file;
                         Some((line, slot, take))
                     });

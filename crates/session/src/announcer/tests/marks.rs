@@ -598,6 +598,107 @@ fn a_stored_replay_says_its_lines_with_the_packs_class_and_sense() {
     assert_eq!(stored.borrow().last, last);
 }
 
+/// Round R5D, item 1 (cleanup 7's reading: a stored replay built its
+/// take's info by hand, with no file, where a play's would give one):
+/// refuted, a play's take has no file either (the voice tells its files
+/// by [`file_id`] alone); pinned that a stored replay says what its play
+/// said where a file serves several lines and a line is said twice:
+/// each line's file in play, told as it starts (the turns' bags move on
+/// by them), the file said last, and the results' lines decided after
+/// the stored ones (the cheer's take turns on the file said last). A
+/// stored voice decodes the log's takes alone, in the order first said.
+#[test]
+fn a_stored_replay_says_the_plays_takes_where_a_file_serves_several_lines() {
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.0),
+        (Line::ComboStopped, "gameplay combo stopped/a.ogg", 1.0),
+        (Line::ComboStopped, "shared/yes.ogg", 1.0),
+        (Line::Grade(Grade::Aa), "shared/yes.ogg", 1.0),
+        (Line::Grade(Grade::Aa), "evaluation aa/a.ogg", 1.0),
+        (Line::Cheer, "shared/yes.ogg", 1.0),
+        (Line::Cheer, "evaluation cheer/a.ogg", 1.0),
+    ];
+    let heard = |voice: &SharedVoice<f64>| {
+        let files = Rc::new(RefCell::new(Vec::new()));
+        let told = files.clone();
+        voice
+            .borrow_mut()
+            .on_heard(move |line, file| told.borrow_mut().push((line, file)));
+        files
+    };
+    // Two combos of 100 broken; the play kept; then the results of an
+    // AA.
+    let play = |a: &mut Announcer<f64>, audio: &mut Fake| {
+        run(a, audio, 0.0, 20.0, |_| {});
+        for k in 0..2 {
+            let from = 20.0 + 30.0 * k as f64;
+            run(a, audio, from, from + 4.0, |m| m.combo = 100);
+            run(a, audio, from + 4.0, from + 4.0 + 1.0 / 60.0, |m| {
+                m.mistake = true;
+            });
+            run(a, audio, from + 4.0 + 1.0 / 60.0, from + 30.0, |_| {});
+        }
+    };
+    let results = |a: &mut Announcer<f64>, audio: &mut Fake| {
+        let sm5 = ddi_engine::rules::presets::sm5().grades;
+        let e = ending("AA", FullCombo::None, 0.9);
+        a.results(audio, TIMING.at(90.0), &e, &sm5);
+        run(a, audio, 90.0, 100.0, |_| {});
+    };
+    let made = Made::Play {
+        id: "voice".into(),
+        choice: String::new(),
+        seed: 7,
+    };
+    let played = marked(&takes, &Marks::default(), Some(made));
+    let told = heard(&played);
+    let mut a = Announcer::new(true, 0.5, None, TIMING, Some(0.0))
+        .with_ahead(ahead_of(0.0, 0.25, 800))
+        .logged();
+    a.set_voice(played.clone());
+    let mut audio = Fake::default();
+    play(&mut a, &mut audio);
+    let log = a.log().expect("a log");
+    results(&mut a, &mut audio);
+    let said = takes_said(&a);
+    assert_eq!(
+        said.iter().map(|(l, _)| l.as_str()).collect::<Vec<_>>(),
+        [
+            "gameplay 100 combo",
+            "gameplay combo stopped",
+            "gameplay 100 combo",
+            "gameplay combo stopped",
+            "evaluation aa",
+            "evaluation cheer",
+        ]
+    );
+    // The stored voice, as the shells make it from the log.
+    let log = AnnouncerLog::read(&log.to_text()).expect("read back");
+    let stored = voice_of(crate::announcer::kept::stored_takes(&log).into_iter().map(
+        |(line, take)| {
+            let (_, _, voiced) = takes
+                .iter()
+                .find(|(l, f, _)| *l == line && *f == take.path)
+                .unwrap();
+            (line, Sound::take(take, voiced + 0.6, 0.6))
+        },
+    ));
+    stored.borrow_mut().set_made(Made::Stored);
+    let told_again = heard(&stored);
+    let mut r = Announcer::new(true, 0.5, None, TIMING, Some(0.0)).replaying(log);
+    r.set_voice(stored.clone());
+    let mut audio = Fake::default();
+    play(&mut r, &mut audio);
+    results(&mut r, &mut audio);
+    assert_eq!(r.how_told(), "stored");
+    let files = |told: &Rc<RefCell<Vec<(Line, u64)>>>| told.borrow().clone();
+    assert_eq!(files(&told_again), files(&told));
+    assert_eq!(stored.borrow().last, played.borrow().last);
+    // The takes by rank: the stored voice's ranks are its own order, so
+    // the same files said is the pin; the lines and their count agree.
+    let lines = |s: &[(String, usize)]| s.iter().map(|(l, _)| l.clone()).collect::<Vec<_>>();
+    assert_eq!(lines(&takes_said(&r)), lines(&said));
+}
 /// Review 5 (model-and-spots M2): an outlook made without the history
 /// (not loaded yet, its read failed, no store) knows nothing of the
 /// chart's plays, and a take on them is not said: "never played before"
