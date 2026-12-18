@@ -1257,6 +1257,31 @@
       ]
     },
     {
+      "id": "gameplay remark rough",
+      "takes": [
+        {
+          "file": "Clank/en/gameplay remark rough/find-the-beat-again.mp3",
+          "length": 1.933,
+          "voiced": 1.24
+        },
+        {
+          "file": "Clank/en/gameplay remark rough/hang-in-there.mp3",
+          "length": 1.672,
+          "voiced": 0.93
+        },
+        {
+          "file": "Clank/en/gameplay remark rough/shake-it-off.mp3",
+          "length": 1.567,
+          "voiced": 0.85
+        },
+        {
+          "file": "Clank/en/gameplay remark rough/stay-with-it.mp3",
+          "length": 1.646,
+          "voiced": 0.89
+        }
+      ]
+    },
+    {
       "id": "gameplay restart",
       "takes": [
         {

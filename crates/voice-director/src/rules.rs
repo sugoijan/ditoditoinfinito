@@ -268,8 +268,7 @@ pub enum Tag {
     /// A remark of the evaluation's form (round S4b; `remark_rough` to
     /// `remark_on_fire`): one the pack has no line for still takes the
     /// place of a remark held back (the state of then has nothing to say:
-    /// Rough, 2.14 item 28, decided 2026-12-18 "for now"), and is not
-    /// said.
+    /// Rough in a pack without its line), and is not said.
     Form,
     /// Said at most once in a stretch of the evaluation's form (round S9,
     /// 2.14 item 28, decided by the maintainer 2026-12-18: Rough's remark,

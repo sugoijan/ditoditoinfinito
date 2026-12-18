@@ -465,7 +465,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_rough",
             lines: &["gameplay remark rough"],
             when_proposed: Some(
-                "Once in each stretch while the evaluation's form is Rough: under 60%, from the form settling in Rough until it settles in another band (item 28, decided 2026-12-18; a long bad passage gets one word of encouragement and then quiet). Our own announcer has no line for it and says nothing then; a pack with the folder speaks it, under the same rule. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
+                "Once in each stretch while the evaluation's form is Rough: under 60%, from the form settling in Rough until it settles in another band (item 28, decided 2026-12-18; a long bad passage gets one word of encouragement and then quiet). Our own announcer has mild, encouraging takes for it since round S9; a pack without the folder says nothing then, and every pack with it is held to the same rule. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
             saw: "For a little while many of their steps have been off or missed. Nothing on the screen says so.",
             not_assume: &[
@@ -475,7 +475,7 @@ pub fn situations() -> Vec<Situation> {
                 "What they usually score (there may be no expectation at all).",
             ],
             before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
-            show: "draft-remarks",
+            show: "remark-rough-once",
             decided: true,
             ..BLANK
         },

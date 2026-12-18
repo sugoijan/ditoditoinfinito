@@ -52,12 +52,13 @@ impl Provisional {
     }
 }
 
-/// Lines of the game's catalog our own announcer has no take of: Rough's
-/// remark says nothing (plan `announcer-revamp`, 2.14 item 28, decided for
-/// now on 2026-12-18), its placeholder kept provisional. (Spot ahead was
-/// here until round S6c gave Clank its takes, behind Extra lines until
-/// round R5D.)
-pub const UNSAID: [&str; 1] = ["gameplay remark rough"];
+/// Lines of the game's catalog our own announcer has no take of, their
+/// placeholders kept provisional: none today. (Spot ahead was here until
+/// round S6c gave Clank its takes, behind Extra lines until round R5D;
+/// Rough's remark until round S9 gave Clank mild, encouraging takes,
+/// said once a rough stretch: plan `announcer-revamp`, 2.14 item 28,
+/// decided 2026-12-18.)
+pub const UNSAID: [&str; 0] = [];
 
 #[derive(Deserialize)]
 struct PackFile {
