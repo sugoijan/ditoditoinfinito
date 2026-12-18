@@ -244,8 +244,10 @@ fn kept(pack: &Pack) -> Kept {
 }
 
 /// A scripted pack's script runs for every choice of language and every
-/// game language (the pseudo ones too), and says every line its folders
-/// say in each.
+/// game language (the pseudo ones too), with its switches as they are by
+/// default and all on, and says every line its folders say in each with
+/// them all on (with them off it may leave out what they switch on, as
+/// our own announcer's Extra lines do, round S6c).
 fn check_script(pack: &Pack) -> Result<()> {
     let Some(_) = &pack.script else {
         return Ok(());
@@ -255,25 +257,39 @@ fn check_script(pack: &Pack) -> Result<()> {
         script: None,
         ..kept.clone()
     };
+    let offered = kept.offered(&Values::new(), "en");
+    let switches: Vec<String> = offered
+        .parameters
+        .iter()
+        .filter(|p| p.kind == ddi_noteskin::params::Kind::Toggle)
+        .map(|p| p.name.clone())
+        .collect();
     let mut choices = vec![Values::new()];
-    for (lang, _) in kept.offered(&Values::new(), "en").languages {
+    for (lang, _) in offered.languages {
         choices.push(Values::from([(pool::LANGUAGE.into(), Value::Text(lang))]));
     }
     choices.push(Values::from([(pool::LANGUAGE.into(), Value::Text(pool::MIXED.into()))]));
     let mut games: Vec<&str> = ddi_l10n::all().map(|l| l.tag).collect();
     games.push("fr");
-    for values in &choices {
-        for game in &games {
-            let (said, refused) = kept.resolve_said(values, game);
-            if let Some(why) = refused {
-                bail!("{}: {}: {why}", pack.path, script::SCRIPT);
-            }
-            let folders = plain.resolve(values, game);
-            if let Some(line) = folders.lines.keys().find(|l| !said.lines.contains_key(*l)) {
-                bail!(
-                    "{}: its script leaves out {line:?} ({values:?}, the game in {game})",
-                    pack.path
-                );
+    for chosen in &choices {
+        let mut on = chosen.clone();
+        on.extend(switches.iter().map(|n| (n.clone(), Value::Bool(true))));
+        for (values, every) in [(chosen, switches.is_empty()), (&on, true)] {
+            for game in &games {
+                let (said, refused) = kept.resolve_said(values, game);
+                if let Some(why) = refused {
+                    bail!("{}: {}: {why}", pack.path, script::SCRIPT);
+                }
+                if !every {
+                    continue;
+                }
+                let folders = plain.resolve(values, game);
+                if let Some(line) = folders.lines.keys().find(|l| !said.lines.contains_key(*l)) {
+                    bail!(
+                        "{}: its script leaves out {line:?} ({values:?}, the game in {game})",
+                        pack.path
+                    );
+                }
             }
         }
     }

@@ -234,6 +234,120 @@ fn spot_ahead_is_said_only_where_the_voice_has_it_and_it_ends_in_time() {
     );
 }
 
+/// Our own announcer as the game reads it from `assets/announcers/`,
+/// resolved in English with its Extra lines `on` or not (`None`: as
+/// stored before the switch, the Language alone).
+fn clank(on: Option<bool>) -> ddi_library::announcer::Kept {
+    use ddi_library::announcer::{BUILT_IN_FOLDER, find_announcers, pool, script};
+    use ddi_noteskin::params::{Value, Values};
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers");
+    let mut listed = Vec::new();
+    let mut walk = vec![root.join(BUILT_IN_FOLDER)];
+    while let Some(dir) = walk.pop() {
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk.push(p);
+            } else {
+                let rel = p
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                listed.push((rel, 1u64));
+            }
+        }
+    }
+    let a = &find_announcers(&listed, "root").announcers[0];
+    let read = |name: &str| std::fs::read_to_string(root.join(BUILT_IN_FOLDER).join(name)).ok();
+    let kept = ddi_library::announcer::Kept {
+        ini: read(pool::DECLARATION),
+        script: read(script::SCRIPT),
+        ..a.kept()
+    };
+    let mut values = Values::from([(pool::LANGUAGE.to_string(), Value::Text("en".into()))]);
+    if let Some(on) = on {
+        values.insert("ExtraLines".into(), Value::Bool(on));
+    }
+    kept.resolve(&values, "en")
+}
+
+/// Round S6c: our own announcer's spot ahead takes, behind its Extra
+/// lines switch: on, a play with a spot says one before it, ending in
+/// time; off (its default, and for values kept before the switch), the
+/// voice has no such line and no moment is raised.
+#[test]
+fn our_announcer_says_spot_ahead_only_with_its_extra_lines_on() {
+    let (trouble, inside) = spot(false, 8);
+    let first_step = inside[0];
+    let song = bundled("beatucada");
+    let voice_of = |kept: &ddi_library::announcer::Kept| -> SharedVoice<f64> {
+        let mut v = crate::announcer::Voice::default();
+        let mut bags = crate::announcer::Shuffles::new(7);
+        for (line, files) in crate::announcer::wanted(kept, 2000, true, &mut bags) {
+            v.expect([line]);
+            for f in files {
+                // Each take 1 s long, as Clank's spot ahead takes are
+                // about.
+                v.add_take(
+                    line,
+                    TakeId::of(f.as_str(), f.as_str().as_bytes()),
+                    1.0,
+                    0.0,
+                );
+            }
+        }
+        v.set_made(Made::Play {
+            id: ddi_library::announcer::BUILT_IN.into(),
+            choice: "en".into(),
+            seed: 7,
+        });
+        Rc::new(RefCell::new(v))
+    };
+    let run_with = |voice: SharedVoice<f64>| {
+        let clock: Clock = Rc::new(RefCell::new(100.0));
+        let mut config = SessionConfig::from_settings(&voiced(), true, None);
+        config.seed = 7;
+        config.staging = Some(Staging {
+            spots: Some(trouble),
+            ..Staging::default()
+        });
+        let mut s = PlaySession::start(
+            &song,
+            CHART,
+            &voiced(),
+            config,
+            FakeAudio::new(&clock, 0.0),
+            110.0,
+            FakeInputs::new(&clock),
+        )
+        .unwrap();
+        s.set_voice(voice);
+        run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+        s
+    };
+    let ahead = Line::SpotAhead.folder();
+    for on in [None, Some(false)] {
+        let kept = clank(on);
+        assert!(!kept.lines.contains_key(&ahead), "{on:?}");
+        let s = run_with(voice_of(&kept));
+        assert!(
+            !s.announcer_trace().entries().any(|e| e.kind == ahead),
+            "{on:?}: no moment"
+        );
+    }
+    let kept = clank(Some(true));
+    assert_eq!(kept.lines[&ahead].len(), 2, "its two English takes");
+    let s = run_with(voice_of(&kept));
+    let said = s.announcer_trace().spoken();
+    let (_, at) = said.iter().find(|(f, _)| *f == ahead).expect("said");
+    let at = s.timing.song_at(*at);
+    assert!(
+        at < first_step - 1.0 && at > first_step - crate::announcer::spots::AHEAD - 0.5,
+        "{at} {first_step}"
+    );
+}
+
 /// A play's spots' lines are kept in its log in the form of before (a
 /// moment of a kind, its line), and its replay, which has no outlook (no
 /// spots of its own), says them again: as stored, and told again by the

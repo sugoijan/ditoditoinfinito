@@ -684,6 +684,12 @@ options-announcer-script-stopped = Its script stopped
 # The description of a switch an announcer's pack offers (its name is the
 # pack's own words, such as "Profanity").
 options-announcer-tag-description = Whether the announcer says the lines its pack marks so.
+
+# Our own announcer's switch (round S6c), under it in Settings, off by
+# default: lines it is still trying out, said only when this is on.
+options-announcer-built-in-extra-lines = Extra lines
+# Its description: what it adds for now.
+options-announcer-built-in-extra-lines-description = Lines the announcer is still trying out: for now, a word just before a part of the song you often stumble on.
 # Under the On tile of a tag of an announcer pack (round PN), a list of
 # the pack's takes of one line: all of them are said.
 options-takes-on = Every take is said.

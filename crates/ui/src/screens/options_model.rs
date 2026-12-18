@@ -1937,17 +1937,30 @@ impl OptionsModel {
             r.default = Some(usize::from(tag.default));
             rows.push(r);
         }
+        // Our own announcer's parameters (its Extra lines, round S6c) in
+        // the UI's words: `options-announcer-built-in-<name>` and its
+        // `-description`; any other pack's are its own words.
+        let ours = |p: &ddi_noteskin::params::Parameter, suffix: &str| {
+            (key == ddi_library::announcer::BUILT_IN)
+                .then(|| {
+                    ddi_l10n::message(&format!(
+                        "options-announcer-built-in-{}{suffix}",
+                        crate::skin_text::part(&p.name)
+                    ))
+                })
+                .flatten()
+        };
         for p in &offered.parameters {
             let (labels, _, at) = param_values(p, stored.get(&p.name), None);
             let mut r = row(
                 &format!("{ANNOUNCER_PARAM}{}", p.name),
-                UiText::data(&p.label),
+                ours(p, "").unwrap_or_else(|| UiText::data(&p.label)),
                 match p.kind {
                     ParamKind::Number { .. } => OptionKind::Stepper(labels.into()),
                     _ => OptionKind::Choices(labels),
                 },
                 at,
-                UiText::data(&p.description),
+                ours(p, "-description").unwrap_or_else(|| UiText::data(&p.description)),
             );
             r.default = Some(param_values(p, None, None).2);
             rows.push(r);

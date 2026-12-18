@@ -30,7 +30,7 @@ pub fn message_id(key: &str, name: &str) -> Option<String> {
 
 /// `s` as a part of an id: lower case, a hyphen where a capital follows a
 /// small letter or a digit and in the place of what an id cannot hold.
-fn part(s: &str) -> String {
+pub(crate) fn part(s: &str) -> String {
     let mut out = String::new();
     let mut after_small = false;
     for c in s.chars() {

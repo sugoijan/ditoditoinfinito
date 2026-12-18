@@ -1358,7 +1358,10 @@ fn a_script_without_the_new_keys_resolves_as_before() {
 }
 
 /// The built-in announcer on its script says what its folders say, in
-/// every choice and for every game language.
+/// every choice and for every game language: with its Extra lines on
+/// (round S6c), every folder; off, as by default and for values stored
+/// before the switch (Language alone), every folder but the extra lines'
+/// (spot ahead's): what it said before the switch.
 #[test]
 fn the_built_in_announcer_s_script_says_what_its_folders_say() {
     use ddi_noteskin::params::{Value, Values};
@@ -1368,18 +1371,49 @@ fn the_built_in_announcer_s_script_says_what_its_folders_say() {
         script: None,
         ..kept.clone()
     };
+    let extra = Line::SpotAhead.folder();
+    assert!(
+        plain.resolve(&Values::new(), "en").lines.contains_key(&extra),
+        "its folders have the extra line"
+    );
     for choice in [None, Some("en"), Some("ja"), Some(pool::MIXED)] {
-        let values: Values = choice
-            .map(|c| (pool::LANGUAGE.to_string(), Value::Text(c.into())))
-            .into_iter()
-            .collect();
-        for game in ["en", "ja", "ja-JP", "qps-ploc", "qps-wide", "fr"] {
-            let (by_script, refused) = kept.resolve_said(&values, game);
-            assert_eq!(refused, None, "{choice:?} {game}");
-            assert_eq!(by_script, plain.resolve(&values, game), "{choice:?} {game}");
+        for on in [None, Some(false), Some(true)] {
+            let mut values: Values = choice
+                .map(|c| (pool::LANGUAGE.to_string(), Value::Text(c.into())))
+                .into_iter()
+                .collect();
+            if let Some(on) = on {
+                values.insert("ExtraLines".into(), Value::Bool(on));
+            }
+            for game in ["en", "ja", "ja-JP", "qps-ploc", "qps-wide", "fr"] {
+                let (by_script, refused) = kept.resolve_said(&values, game);
+                assert_eq!(refused, None, "{choice:?} {game}");
+                let mut folders = plain.resolve(&values, game);
+                if on != Some(true) {
+                    // Its takes are left out, and so counted out.
+                    let left_out = folders.lines.remove(&extra);
+                    assert!(left_out.is_some(), "{choice:?} {game}");
+                    folders.files -= left_out.map_or(0, |t| t.len());
+                }
+                assert_eq!(by_script, folders, "{choice:?} {on:?} {game}");
+            }
         }
     }
-    assert_eq!(kept.offered(&Values::new(), "en"), plain.offered(&Values::new(), "en"));
+    // Settings offers the switch, off; the rest as its folders.
+    let offered = kept.offered(&Values::new(), "en");
+    let switch: Vec<_> = offered.parameters.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(switch, ["ExtraLines"]);
+    assert_eq!(offered.parameters[0].default, Value::Bool(false));
+    assert_eq!(
+        pool::Offered {
+            parameters: Vec::new(),
+            ..offered
+        },
+        pool::Offered {
+            parameters: Vec::new(),
+            ..plain.offered(&Values::new(), "en")
+        }
+    );
 }
 
 /// Round PN: Settings shows a tag on the line with the most takes of
