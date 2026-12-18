@@ -77,6 +77,12 @@ pub const MAX_PACKED: usize = 1 << 18;
 /// times over and fill the memory.
 pub const MAX_STRING: usize = 1 << 10;
 
+/// The most text a log read makes of its strings, bytes, each use of one
+/// counted (review 5, F2): [`MAX_STRING`] bounds a string, this what a
+/// log made to (a short string named by every one of some 65,000
+/// moments) makes of them all. A play's log makes some kilobytes.
+pub const MAX_TEXT: usize = 1 << 23;
+
 /// A play's announcer log.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AnnouncerLog {
@@ -454,8 +460,15 @@ impl AnnouncerLog {
     }
 
     /// A packed log read back: `None` for a version this build does not
-    /// know or one that does not read whole.
+    /// know, one that does not read whole or one that makes more than
+    /// [`MAX_TEXT`] of its strings.
     pub fn unpack(bytes: &[u8]) -> Option<AnnouncerLog> {
+        AnnouncerLog::unpack_within(bytes, MAX_TEXT)
+    }
+
+    /// [`AnnouncerLog::unpack`], making at most `budget` bytes of text of
+    /// its strings.
+    fn unpack_within(bytes: &[u8], budget: usize) -> Option<AnnouncerLog> {
         if bytes.len() > MAX_PACKED {
             return None;
         }
@@ -471,7 +484,12 @@ impl AnnouncerLog {
             let len = r.count().filter(|&len| len <= MAX_STRING)?;
             strings.push(std::str::from_utf8(r.take(len)?).ok()?.to_string());
         }
-        let s = |r: &mut Reader| r.index(strings.len()).map(|i| strings[i].clone());
+        let left = std::cell::Cell::new(budget);
+        let s = |r: &mut Reader| {
+            let text = &strings[r.index(strings.len())?];
+            left.set(left.get().checked_sub(text.len())?);
+            Some(text.clone())
+        };
         let rules = s(&mut r)?;
         let announcer = LogAnnouncer {
             id: s(&mut r)?,
@@ -484,6 +502,11 @@ impl AnnouncerLog {
             let hash = u128::from_le_bytes(r.take(16)?.try_into().ok()?);
             takes.push(TakeId { path, hash });
         }
+        let t = |r: &mut Reader| {
+            let take: &TakeId = &takes[r.index(takes.len())?];
+            left.set(left.get().checked_sub(take.path.len())?);
+            Some(take.clone())
+        };
         let n = r.count()?;
         let mut moments = Vec::with_capacity(n);
         let mut last = 0i64;
@@ -538,7 +561,7 @@ impl AnnouncerLog {
         for _ in 0..n {
             let moment = r.index(moments.len())?;
             let line = s(&mut r)?;
-            let take = takes.get(r.index(takes.len())?)?.clone();
+            let take = t(&mut r)?;
             let start = ats[moment].checked_add(r.signed()?)?;
             let end = if version >= 2 {
                 Some(seconds(start.checked_add(r.signed()?)?))
@@ -572,7 +595,7 @@ impl AnnouncerLog {
             results.reserve(n);
             for _ in 0..n {
                 let line = s(&mut r)?;
-                let take = takes.get(r.index(takes.len())?)?.clone();
+                let take = t(&mut r)?;
                 results.push(LogTake { line, take });
             }
         }

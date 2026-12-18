@@ -247,6 +247,125 @@ fn a_log_made_to_fill_the_memory_or_leave_the_pack_is_none() {
     assert!(AnnouncerLog::unpack(&log.pack()).is_some());
 }
 
+/// Review 5, F2: what a log makes of its strings is bounded, each use
+/// of one counted, kinds, lines and takes' paths alike (each take its
+/// path again): a short string
+/// named by every moment makes no more than the budget, whatever its
+/// pack's size. The bound is shown with a small budget; the real one is
+/// far above what a play makes.
+#[test]
+fn a_log_makes_no_more_text_of_its_strings_than_its_budget() {
+    let log = sample();
+    let packed = log.pack();
+    let made = |log: &AnnouncerLog| -> usize {
+        log.rules.len()
+            + log.announcer.id.len()
+            + log.announcer.choice.len()
+            + log
+                .moments
+                .iter()
+                .map(|m| {
+                    m.kind.len()
+                        + m.class.map_or(0, |c| class_name(c).len())
+                        + m.sense.map_or(0, |c| sense_name(c).len())
+                        + m.line.as_ref().map_or(0, String::len)
+                })
+                .sum::<usize>()
+            + log
+                .lines
+                .iter()
+                .map(|l| l.line.len() + l.take.path.len())
+                .sum::<usize>()
+            + log
+                .results
+                .iter()
+                .map(|l| l.line.len() + l.take.path.len())
+                .sum::<usize>()
+    };
+    let text = made(&log);
+    assert!(text < MAX_TEXT / 1000, "a play's log makes {text}");
+    // The text of its strings: exactly within it reads, a byte short not.
+    let exact = (0..=text * 2)
+        .find(|&b| AnnouncerLog::unpack_within(&packed, b).is_some())
+        .unwrap();
+    assert_eq!(
+        AnnouncerLog::unpack_within(&packed, exact),
+        Some(log.clone())
+    );
+    assert_eq!(AnnouncerLog::unpack_within(&packed, exact - 1), None);
+    // A string named again and again: refused past the budget, the pack
+    // small.
+    let mut many = sample();
+    let first = many.moments[0].clone();
+    many.moments = (0..64)
+        .map(|_| LogMoment {
+            kind: "k".repeat(64),
+            line: Some("k".repeat(64)),
+            ..first.clone()
+        })
+        .collect();
+    many.lines.clear();
+    many.results.clear();
+    let packed = many.pack();
+    assert!(packed.len() < 1024, "{}", packed.len());
+    let need = made(&many);
+    assert!(need > 64 * 128, "{need}");
+    assert_eq!(AnnouncerLog::unpack_within(&packed, 64 * 128), None);
+    assert!(AnnouncerLog::unpack_within(&packed, need * 2).is_some());
+}
+
+/// A varint as the pack writes it, for logs written by hand.
+fn varint_into(out: &mut Vec<u8>, mut v: u64) {
+    loop {
+        let b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v == 0 {
+            out.push(b);
+            return;
+        }
+        out.push(b | 0x80);
+    }
+}
+
+/// Review 5, F2, at the real sizes: a log within [`MAX_PACKED`] holding
+/// one string of [`MAX_STRING`] named by some 65,000 moments made some
+/// 130 MiB of text, 500 times its size; it is none.
+#[test]
+fn a_log_cannot_make_far_more_text_than_it_holds() {
+    let mut out = Vec::new();
+    varint_into(&mut out, 2); // version
+    out.extend_from_slice(&[0; 8]); // seed
+    varint_into(&mut out, 1); // one string
+    varint_into(&mut out, MAX_STRING as u64);
+    out.extend(std::iter::repeat_n(b'k', MAX_STRING));
+    varint_into(&mut out, 0); // rules
+    varint_into(&mut out, 0); // announcer id
+    varint_into(&mut out, 0); // choice
+    varint_into(&mut out, 0); // no takes
+    let header = out.len();
+    // Each moment: at +0, kind 0, flags 16 (a line), line 0 = 4 bytes;
+    // then no lines and no results (2 bytes), all within MAX_PACKED.
+    let n = (MAX_PACKED - header - 3 - 2) / 4;
+    varint_into(&mut out, n as u64);
+    for _ in 0..n {
+        out.extend_from_slice(&[0, 0, 16, 0]);
+    }
+    varint_into(&mut out, 0); // lines
+    varint_into(&mut out, 0); // results
+    assert!(out.len() <= MAX_PACKED, "{}", out.len());
+    let made: usize = AnnouncerLog::unpack(&out).map_or(0, |log| {
+        log.moments
+            .iter()
+            .map(|m| m.kind.len() + m.line.as_ref().map_or(0, String::len))
+            .sum()
+    });
+    assert!(
+        made <= 8 * MAX_PACKED,
+        "a {} byte log made {made} bytes of text",
+        out.len()
+    );
+}
+
 /// Counts the comparisons made between [`Counted`]s.
 static COMPARED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
