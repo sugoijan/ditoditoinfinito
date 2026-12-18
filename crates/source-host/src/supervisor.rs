@@ -53,6 +53,9 @@ pub(crate) struct Supervisor {
     pub(crate) state: Arc<PluginState>,
     /// The songs plugins keep in stores of their own, as admitted.
     pub(crate) managed: SharedManaged,
+    /// The plugin's [`crate::managed::Managed::epoch`] when this thread
+    /// was started: once its songs are let go of, it lists none again.
+    pub(crate) epoch: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -925,8 +928,14 @@ impl Session<'_> {
                 self.ops.remove(&op);
                 self.op_ended();
                 // What the store holds now, the game told or not (a cancel
-                // that came too late changes nothing kept).
-                self.admitted(revision, kept);
+                // that came too late changes nothing kept); let go of
+                // meanwhile (switched off, gone), nothing.
+                if !self.admitted(revision, kept) {
+                    if !told {
+                        self.sup.fail(op, HostFailure::Stopped, None);
+                    }
+                    return Ok(());
+                }
                 Event::Kept {
                     op,
                     plugin: self.sup.plugin.id().to_string(),
@@ -989,7 +998,12 @@ impl Session<'_> {
         let told = run.told;
         self.ops.remove(&op);
         self.op_ended();
-        self.admitted(c.revision, kept);
+        if !self.admitted(c.revision, kept) {
+            if !told {
+                self.sup.fail(op, HostFailure::Stopped, None);
+            }
+            return Ok(());
+        }
         if !told {
             self.sup.emit(Event::Managed {
                 op,
@@ -1000,16 +1014,20 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// The plugin's store is `kept` now.
-    fn admitted(&self, revision: Option<String>, kept: Vec<KeptSong>) {
+    /// The plugin's store is `kept` now, unless the game let go of its
+    /// songs since this thread started (switched off, or gone, while the
+    /// snapshot was admitted: plugins M1). Whether it is.
+    fn admitted(&self, revision: Option<String>, kept: Vec<KeptSong>) -> bool {
         let id = self.sup.plugin.id();
-        match self.sup.managed.lock() {
-            Ok(mut m) => m.set(id, revision, kept),
-            Err(poisoned) => poisoned.into_inner().set(id, revision, kept),
-        }
-        if let Some(w) = &self.sup.wake {
+        let epoch = self.sup.epoch;
+        let set = match self.sup.managed.lock() {
+            Ok(mut m) => m.set(id, epoch, revision, kept),
+            Err(poisoned) => poisoned.into_inner().set(id, epoch, revision, kept),
+        };
+        if set && let Some(w) = &self.sup.wake {
             w();
         }
+        set
     }
 
     fn op_ended(&mut self) {

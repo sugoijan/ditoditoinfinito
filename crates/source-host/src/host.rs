@@ -771,6 +771,10 @@ impl Host {
             return Ok(tx.clone());
         }
         let (tx, commands) = mpsc::channel();
+        let epoch = match self.managed.lock() {
+            Ok(m) => m.epoch(plugin),
+            Err(poisoned) => poisoned.into_inner().epoch(plugin),
+        };
         let supervisor = Supervisor {
             plugin: p.installed.clone(),
             config: self.config.clone(),
@@ -780,6 +784,7 @@ impl Host {
             commands,
             state: p.state.clone(),
             managed: self.managed.clone(),
+            epoch,
         };
         let thread = std::thread::Builder::new()
             .name(format!("ddi-plugin-{plugin}"))

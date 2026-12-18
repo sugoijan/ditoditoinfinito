@@ -57,6 +57,9 @@ pub struct Kept {
 pub struct Managed {
     generation: u64,
     by_plugin: BTreeMap<String, Kept>,
+    /// How many times each plugin's songs were let go of: a supervisor
+    /// started before the last of them lists nothing ([`Managed::set`]).
+    let_go: BTreeMap<String, u64>,
 }
 
 /// The registry the host and the game share.
@@ -78,8 +81,26 @@ impl Managed {
         self.by_plugin.get(plugin)
     }
 
-    /// `plugin`'s store is `songs` now.
-    pub(crate) fn set(&mut self, plugin: &str, revision: Option<String>, songs: Vec<KeptSong>) {
+    /// How many times `plugin`'s songs were let go of: what a supervisor
+    /// started now gives [`Managed::set`].
+    pub(crate) fn epoch(&self, plugin: &str) -> u64 {
+        self.let_go.get(plugin).copied().unwrap_or(0)
+    }
+
+    /// `plugin`'s store is `songs` now, unless its songs were let go of
+    /// since `epoch` ([`Managed::epoch`] when its supervisor started):
+    /// switched off, or gone, while its snapshot was being admitted, it
+    /// lists nothing (code review 5, plugins M1). Whether it was set.
+    pub(crate) fn set(
+        &mut self,
+        plugin: &str,
+        epoch: u64,
+        revision: Option<String>,
+        songs: Vec<KeptSong>,
+    ) -> bool {
+        if self.epoch(plugin) != epoch {
+            return false;
+        }
         self.generation += 1;
         self.by_plugin.insert(
             plugin.to_string(),
@@ -89,11 +110,14 @@ impl Managed {
                 songs: Arc::new(songs),
             },
         );
+        true
     }
 
     /// `plugin`'s songs let go of (switched off, or gone): nothing on
-    /// disk is touched. Whether it had any.
+    /// disk is touched, and no supervisor of its started before lists any
+    /// again. Whether it had any.
     pub(crate) fn remove(&mut self, plugin: &str) -> bool {
+        *self.let_go.entry(plugin.to_string()).or_default() += 1;
         let had = self.by_plugin.remove(plugin).is_some();
         if had {
             self.generation += 1;
@@ -349,7 +373,8 @@ mod tests {
     #[test]
     fn the_registry_changes_with_each_admission_and_release() {
         let mut m = Managed::default();
-        m.set("p", None, Vec::new());
+        let epoch = m.epoch("p");
+        assert!(m.set("p", epoch, None, Vec::new()));
         let g = m.generation();
         assert!(m.of("p").is_some());
         assert!(m.remove("p"));
@@ -357,5 +382,10 @@ mod tests {
         let g = m.generation();
         assert!(!m.remove("p"));
         assert_eq!(m.generation(), g);
+        // Let go of since: what was admitted then lists nothing.
+        assert!(!m.set("p", epoch, None, Vec::new()));
+        assert!(m.of("p").is_none());
+        assert_eq!(m.generation(), g);
+        assert!(m.set("p", m.epoch("p"), None, Vec::new()));
     }
 }

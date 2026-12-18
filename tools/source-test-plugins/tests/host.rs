@@ -1836,6 +1836,84 @@ fn a_keeper_that_lies_or_fails_loses_only_its_own_update() {
     }
 }
 
+/// A keeping plugin switched off, or taken out of the folder, while its
+/// snapshot is being admitted lists nothing after: whatever its
+/// supervisor was doing when the game let go of its songs, they are not
+/// listed again (code review 5, plugins M1), and that snapshot's end is
+/// no admission.
+#[test]
+fn a_keeper_switched_off_or_removed_while_its_store_is_admitted_lists_nothing() {
+    let mode = "snapshot-big";
+    let mut r = keeper_rig("let-go-mid-snapshot", &[mode], relaxed());
+    let plugins = r.root.join("data/plugins");
+    let sent = r.root.join("data/plugin-data").join(mode).join("sent");
+    let h = &mut r.host;
+    // Every frame of the snapshot written (the plugin says so): the host
+    // is reading it or admitting it.
+    let until_sent = |h: &mut Host| {
+        let deadline = Instant::now() + LONG;
+        while !sent.exists() {
+            assert!(Instant::now() < deadline, "the plugin never sent its store");
+            if let Some(e) = h.wait_event(Duration::from_millis(5)) {
+                assert!(e.ends().is_none(), "before its snapshot was sent: {e:#?}");
+            }
+        }
+        let _ = std::fs::remove_file(&sent);
+    };
+    let until_ended = |h: &mut Host| {
+        let deadline = Instant::now() + LONG;
+        while h.may_run(mode) {
+            assert!(Instant::now() < deadline, "its thread never ended");
+            let _ = h.wait_event(Duration::from_millis(20));
+        }
+    };
+    let op = h.snapshot(mode).unwrap();
+    until_sent(h);
+    h.switch(mode, false);
+    assert!(
+        h.managed().lock().unwrap().of(mode).is_none(),
+        "let go at the switch"
+    );
+    let events = until_end(h, op, LONG);
+    assert!(
+        !matches!(end_of(&events, op), Event::Managed { .. }),
+        "switched off: {events:#?}"
+    );
+    until_ended(h);
+    assert!(
+        h.managed().lock().unwrap().of(mode).is_none(),
+        "switched off while its snapshot was admitted, it lists no song"
+    );
+    // On again, and taken out of the folder while it snapshots again.
+    h.switch(mode, true);
+    let op = h.snapshot(mode).unwrap();
+    until_sent(h);
+    let on: BTreeSet<String> = [mode.to_string(), "keeper".into(), "example".into()].into();
+    std::fs::remove_dir_all(plugins.join(mode)).unwrap();
+    let installed = discover(&plugins)
+        .into_iter()
+        .filter_map(|f| match f {
+            Found::Plugin(p) => Some(p),
+            Found::Refused { .. } => None,
+        })
+        .collect();
+    h.set_installed(installed, &on);
+    assert!(
+        h.managed().lock().unwrap().of(mode).is_none(),
+        "let go once gone"
+    );
+    let events = until_end(h, op, LONG);
+    assert!(
+        !matches!(end_of(&events, op), Event::Managed { .. }),
+        "removed: {events:#?}"
+    );
+    until_ended(h);
+    assert!(
+        h.managed().lock().unwrap().of(mode).is_none(),
+        "removed while its snapshot was admitted, it lists no song"
+    );
+}
+
 /// A plugin whose own folders the game names (the DanOni importer's,
 /// where its earlier imports are: round DN3) is given them, its store
 /// there and nowhere else. Held back (another program on that store),

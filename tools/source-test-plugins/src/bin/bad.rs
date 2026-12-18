@@ -40,6 +40,7 @@
 //! | `snapshot-count` | ends a snapshot of one song saying five |
 //! | `snapshot-crash` | sends half a snapshot, then exits |
 //! | `snapshot-hang` | sends half a snapshot, then nothing |
+//! | `snapshot-big` | answers its first snapshot with the most songs a snapshot may hold, each folder deep in its store, then says so in its data folder's `sent` |
 //! | `kept-unlisted` | answers a fetch kept with a song its snapshot does not have |
 //! | `kept-unlisted-unchanged` | the same, the song named as there already, unchanged |
 
@@ -155,6 +156,10 @@ fn main() {
         match message {
             AppMessage::Snapshot { op } => {
                 snapshots += 1;
+                if snapshots == 1 && mode == "snapshot-big" {
+                    big_snapshot(&mut out, op, &store, &dirs.data);
+                    continue;
+                }
                 if snapshots == 1 {
                     good_snapshot(&mut out, op, &store);
                     continue;
@@ -391,6 +396,42 @@ fn good_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path) {
     };
     write(out, &song, &[]);
     write(out, &PluginMessage::SnapshotEnd { op, count: 1 }, &[]);
+}
+
+/// A snapshot as large as one may be, each song's folder as deep as one
+/// may be, so that the host's admission of it (each part of each folder
+/// looked at) lasts: written whole, then `sent` made in `data` (every
+/// frame is in the pipe, or read).
+fn big_snapshot(out: &mut impl Write, op: OpId, store: &std::path::Path, data: &std::path::Path) {
+    let n = ddi_source_protocol::limits::MAX_MANAGED_SONGS;
+    let deep = "a/b/c/d/e/f/g/h/i/j/k/l/m/n/o";
+    for i in 0..n {
+        let _ = std::fs::create_dir_all(store.join(format!("{deep}/s-{i}")));
+    }
+    write(
+        out,
+        &PluginMessage::SnapshotBegin { op, revision: None },
+        &[],
+    );
+    for i in 0..n {
+        let song = PluginMessage::SnapshotSong {
+            op,
+            song: ManagedSong {
+                id: format!("s-{i}"),
+                folder: format!("{deep}/s-{i}"),
+                pack: None,
+            },
+        };
+        write(out, &song, &[]);
+    }
+    let end = PluginMessage::SnapshotEnd {
+        op,
+        count: n as u32,
+    };
+    write(out, &end, &[]);
+    let _ = out.flush();
+    let _ = std::fs::create_dir_all(data);
+    let _ = std::fs::write(data.join("sent"), b"");
 }
 
 fn crash() -> ! {
