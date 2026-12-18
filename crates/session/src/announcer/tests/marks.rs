@@ -663,7 +663,10 @@ fn each_moment_knows_what_it_did() {
     .into_iter()
     .map(|l| (l, format!("{}/a.ogg", l.folder()), 1.0))
     .collect();
-    let takes: Vec<(Line, &str, f64)> = takes.iter().map(|(l, f, v)| (*l, f.as_str(), *v)).collect();
+    let takes: Vec<(Line, &str, f64)> = takes
+        .iter()
+        .map(|(l, f, v)| (*l, f.as_str(), *v))
+        .collect();
     let mut audio = Fake::default();
     let outlook = Outlook {
         plays: Some(3),

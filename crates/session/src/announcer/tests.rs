@@ -2102,7 +2102,7 @@ fn frame_cost() {
 /// kinds' table rewritten by a builder, the tags given in it).
 #[test]
 fn the_rules_serialize_as_pinned() {
-    let json = serde_json::to_string(&*rules()).unwrap();
+    let json = serde_json::to_string(rules()).unwrap();
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),

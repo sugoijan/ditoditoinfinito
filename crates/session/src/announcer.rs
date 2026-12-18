@@ -2737,25 +2737,51 @@ impl<B> Announcer<B> {
         }
         let mut batch = std::mem::take(&mut self.batch);
         batch.clear();
+        // What each moment knows, for a pack's `when` (round S7a): the
+        // frame's facts; a milestone, said or expected, its count; a
+        // combo broken (and a mistake's marker, which the retort
+        // answers) the combo it broke at.
+        let now = self.facts_now(m, None);
+        let broke = (m.combo < old_combo).then_some(old_combo);
+        let broken = Facts {
+            combo: broke.or(now.combo),
+            broke_at: broke,
+            ..now
+        };
+        let of = |l: Line| Raised {
+            facts: match l {
+                Line::Combo(n) => Facts {
+                    combo: Some(n),
+                    ..now
+                },
+                Line::ComboStopped => broken,
+                _ => now,
+            },
+            ..moments::of(l, t)
+        };
         if marks {
-            self.markers(&mut batch, t, m);
+            self.markers(&mut batch, t, m, now);
         }
-        batch.extend(f.life.map(|l| moments::of(l, t)));
+        batch.extend(f.life.map(of));
         match (mistake, f.combo) {
-            (Some(n), Some(Line::ComboStopped)) => {
-                batch.push(moments::mistake_of(Some(Line::ComboStopped), t, n))
+            (Some(n), Some(Line::ComboStopped)) => batch.push(Raised {
+                subject: Some(n),
+                ..of(Line::ComboStopped)
+            }),
+            (Some(n), line) => {
+                batch.extend(line.map(of));
+                batch.push(Raised {
+                    facts: broken,
+                    ..moments::mistake_of(None, t, n)
+                });
             }
-            (Some(n), combo) => {
-                batch.extend(combo.map(|l| moments::of(l, t)));
-                batch.push(moments::mistake_of(None, t, n));
-            }
-            (None, combo) => batch.extend(combo.map(|l| moments::of(l, t))),
+            (None, line) => batch.extend(line.map(of)),
         }
         if comeback {
-            batch.push(moments::of(Line::Comeback, t));
+            batch.push(of(Line::Comeback));
         }
         if let Some(line) = spot.clean {
-            batch.push(moments::of(line, t));
+            batch.push(of(line));
         }
         // Spot ahead only where the voice has it (O7: no bundled announcer
         // does): its voice to end before the spot's first note.
@@ -2767,11 +2793,11 @@ impl<B> Announcer<B> {
         {
             batch.push(Raised {
                 until: Some(self.timing.at(first)),
-                ..moments::of(Line::SpotAhead, t)
+                ..of(Line::SpotAhead)
             });
         }
         let comment = if may_comment {
-            self.comment(audio, &mut batch, t, m)
+            self.comment(audio, &mut batch, t, m, now)
         } else {
             None
         };
@@ -2781,28 +2807,9 @@ impl<B> Announcer<B> {
                 None => batch.extend(
                     moments::end_lines_of(failed, full, m.lamp)
                         .into_iter()
-                        .map(|l| moments::of(l, t)),
+                        .map(of),
                 ),
             }
-        }
-        // What each moment knows, for a pack's `when` (round S7a): a
-        // milestone its count; a combo broken (and a mistake's marker,
-        // which the retort answers) the combo it broke at.
-        let broke = (m.combo < old_combo).then_some(old_combo);
-        let now = self.facts_now(m, None);
-        for r in &mut batch {
-            r.facts = match (r.kind.as_str(), r.line.as_deref().and_then(Line::parse)) {
-                (_, Some(Line::Combo(n))) => Facts {
-                    combo: Some(n),
-                    ..now
-                },
-                ("combo_broken" | "mistake", _) => Facts {
-                    combo: broke.or(now.combo),
-                    broke_at: broke,
-                    ..now
-                },
-                _ => now,
-            };
         }
         let first = self.decide(audio, t, &batch);
         if let Some((i, tried)) = comment {
@@ -2975,10 +2982,21 @@ impl<B> Announcer<B> {
     /// begin (never, in a chart too short for it: after its end) and when
     /// the play's end line is due; the next milestone the voice has a
     /// sound for, when it comes if the combo holds, where that changed
-    /// (none: no longer one expected).
-    fn markers(&mut self, batch: &mut Vec<Raised>, t: f64, m: &Moment) {
+    /// (none: no longer one expected). Each knowing the frame's facts
+    /// `now`, a milestone expected its count.
+    fn markers(&mut self, batch: &mut Vec<Raised>, t: f64, m: &Moment, now: Facts) {
         let Some(ahead) = &self.ahead else { return };
         let at = |song: f64| self.timing.at(song) + LEAD;
+        let marker = |kind, until, line: Option<Line>, subject| Raised {
+            facts: match line {
+                Some(Line::Combo(n)) => Facts {
+                    combo: Some(n),
+                    ..now
+                },
+                _ => now,
+            },
+            ..moments::marker(kind, t, until, line, subject)
+        };
         if !self.marked {
             self.marked = true;
             // Never (a chart too short, a scene for another line): past
@@ -2986,7 +3004,7 @@ impl<B> Announcer<B> {
             let never = ahead.end().unwrap_or(m.song_time).max(m.song_time) + 86_400.0;
             for (kind, failing) in [("remarks_open", false), ("danger_open", true)] {
                 let open = at(ahead.opens(failing).unwrap_or(never));
-                batch.push(moments::marker(kind, t, Some(open), None, None));
+                batch.push(marker(kind, Some(open), None, None));
                 // No comment raised before (to be held back until then).
                 for (from, &line) in self.remarks_from.iter_mut().zip(&COMMENTS) {
                     if (line == Line::CommentDanger) == failing {
@@ -2995,9 +3013,8 @@ impl<B> Announcer<B> {
                 }
             }
             if let Some(end) = ahead.end() {
-                batch.push(moments::marker(
+                batch.push(marker(
                     "expected",
-                    t,
                     Some(at(end)),
                     Some(Line::Cleared),
                     Some(1),
@@ -3012,9 +3029,8 @@ impl<B> Announcer<B> {
         });
         if next != self.expected {
             self.expected = next;
-            batch.push(moments::marker(
+            batch.push(marker(
                 "expected",
-                t,
                 next.map(|(at, _)| at),
                 next.map(|(_, line)| line),
                 Some(0),
@@ -3026,13 +3042,7 @@ impl<B> Announcer<B> {
             let unsettled = e.unsettled();
             if unsettled != e.told_unsettled {
                 e.told_unsettled = unsettled;
-                batch.push(moments::marker(
-                    "remarks_wait",
-                    t,
-                    unsettled.then_some(t),
-                    None,
-                    None,
-                ));
+                batch.push(marker("remarks_wait", unsettled.then_some(t), None, None));
             }
         }
     }
@@ -3043,14 +3053,15 @@ impl<B> Announcer<B> {
     /// end, the last remark), none waiting, the last one not said at
     /// least [`COMMENT_RETRY`] ago; or, while one is held back by the
     /// spacing, a comment of another state, which takes its place (the
-    /// state of then). Pushed onto `batch`: its place there and what was
-    /// tried.
+    /// state of then). Pushed onto `batch`, knowing the frame's facts
+    /// `now`: its place there and what was tried.
     fn comment<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &A,
         batch: &mut Vec<Raised>,
         t: f64,
         m: &Moment,
+        now: Facts,
     ) -> Option<(usize, Tried)> {
         let held = self
             .director
@@ -3114,7 +3125,10 @@ impl<B> Announcer<B> {
         } else if t < self.remarks_from[comment_index(line)] {
             return None;
         }
-        batch.push(moments::of(line, t));
+        batch.push(Raised {
+            facts: now,
+            ..moments::of(line, t)
+        });
         Some((batch.len() - 1, tried))
     }
 
