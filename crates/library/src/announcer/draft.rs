@@ -795,9 +795,15 @@ impl Warning {
 }
 
 /// Whether `line` is said as a play ends, before its results: a lamp's
-/// line, or `cleared` (plan `announcer-revamp`, section 2.12).
+/// line, or `cleared` (plan `announcer-revamp`, section 2.12), or a full
+/// combo's, which ends a play under StepMania's rulesets (review 5). Not
+/// `failed`: a fail's results reveal no grade. A lamp's line falls back
+/// further, to the results' full combo ([`Draft::said_as_a_play_ends`]).
 pub fn ends_a_play(line: Line) -> bool {
-    matches!(line, Line::Lamp(_) | Line::Cleared)
+    matches!(
+        line,
+        Line::Lamp(_) | Line::Cleared | Line::FullCombo | Line::FullComboW(_)
+    )
 }
 
 /// A take's line runs this long at most before what follows it: a combo
@@ -1605,6 +1611,21 @@ impl Draft {
         Some((mark.class.unwrap_or(class), mark.sense.unwrap_or(sense)))
     }
 
+    /// Whether a play's end may say `line` with the takes worked on: a
+    /// line that ends a play ([`ends_a_play`]), or one a lamp's line falls
+    /// back to where the draft has no take of any line before it in the
+    /// lamp's chain (review 5).
+    pub fn said_as_a_play_ends(&self, line: Line) -> bool {
+        ends_a_play(line)
+            || super::Lamp::ALL.iter().any(|&lamp| {
+                Line::Lamp(lamp)
+                    .chain()
+                    .into_iter()
+                    .find(|&l| self.takes_of(l).next().is_some())
+                    == Some(line)
+            })
+    }
+
     /// What the author should know of `line` in a play, beside it (plan
     /// `announcer-revamp`, section 2.12, round S7b): its pack's class or
     /// sense against its moment's, and its takes' senses and lengths;
@@ -1629,6 +1650,7 @@ impl Draft {
             out.push(Warning::LineSense { moment: sense, pack });
         }
         let urgent = mark.class.unwrap_or(class) == Class::Urgent;
+        let ends = self.said_as_a_play_ends(line);
         for t in self.takes_of(line) {
             if let Some(pack) = t.sense.filter(|&p| p != sense)
                 && !(sense == Sense::Praise && pack == Sense::Neutral)
@@ -1649,7 +1671,7 @@ impl Draft {
                     limit: LONG_URGENT,
                 });
             }
-            if ends_a_play(line) && seconds >= landing {
+            if ends && seconds >= landing {
                 out.push(Warning::ReachesLanding {
                     take: t.id,
                     seconds,

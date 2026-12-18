@@ -1355,3 +1355,52 @@ fn a_recordings_other_marks_on_other_lines_are_said_lost() {
     .unwrap();
     assert_eq!(other.lost, [Lost::Script, Lost::Marks(1)]);
 }
+
+/// Review 5 (packs L1): the studio warns of a take still speaking when
+/// the grade could first land for every line a play's end may say with
+/// the draft's takes, under each ruleset and through the fallbacks
+/// (DDI's lamp falling back to the full combo lines where the draft has
+/// no lamp's take); never of a line the end never reaches, nor of
+/// `failed`, whose results reveal no grade (plan `announcer-revamp`,
+/// section 2.12).
+#[test]
+fn every_line_a_plays_end_may_say_is_warned_of_past_the_landing() {
+    use crate::announcer::kinds::{kind, rules};
+    use ddi_voice_director::Tag;
+    let reaches = |d: &Draft, line: Line| {
+        d.warnings(line, 3.16)
+            .iter()
+            .any(|w| matches!(w, Warning::ReachesLanding { .. }))
+    };
+    let long = |lines: &[Line]| {
+        let mut d = Draft {
+            tidy: false,
+            ..Draft::default()
+        };
+        for (i, &line) in lines.iter().enumerate() {
+            let id = d.add(&format!("take {i}.mp3"), 9, MP3);
+            let t = d.take_mut(id).unwrap();
+            t.line = Some(line);
+            t.sound = Sound::Read(measure(4.0, 0.0, 4.0));
+        }
+        d
+    };
+    let mut ends = Vec::new();
+    for line in Line::all() {
+        if rules().kind(kind(line)).is_some_and(|k| k.has(Tag::End)) && line != Line::Failed {
+            ends.extend(line.chain());
+        }
+    }
+    assert!(ends.contains(&Line::EvaluationFullCombo(3)), "{ends:?}");
+    let missed: Vec<Line> = ends
+        .into_iter()
+        .filter(|&l| !reaches(&long(&[l]), l))
+        .collect();
+    assert_eq!(missed, []);
+    assert!(!reaches(&long(&[Line::Failed]), Line::Failed));
+    // A full combo's take before it in every lamp's chain: the results'
+    // full combo is never the end's.
+    let both = long(&[Line::FullCombo, Line::EvaluationFullCombo(3)]);
+    assert!(reaches(&both, Line::FullCombo));
+    assert!(!reaches(&both, Line::EvaluationFullCombo(3)));
+}
