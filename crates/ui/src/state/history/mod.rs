@@ -14,6 +14,9 @@ mod import;
 #[cfg(test)]
 mod import_tests;
 pub mod list;
+pub mod model;
+#[cfg(test)]
+mod model_tests;
 mod origin;
 #[cfg(test)]
 mod origin_tests;
