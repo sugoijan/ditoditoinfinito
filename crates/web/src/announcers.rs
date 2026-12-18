@@ -462,10 +462,7 @@ impl Load {
                 Ok(buffer) => {
                     let tail = tail(&buffer);
                     let mut voice = self.voice.borrow_mut();
-                    match take {
-                        Some(take) => voice.add_ranked_take(line, rank, take, buffer, tail),
-                        None => voice.add_ranked_from(line, rank, &path, buffer, tail),
-                    }
+                    voice.add_sound(line, Some(rank), Some(&path), take, buffer, tail);
                 }
                 Err(kind) => ddi_session::announcer::not_read(&self.key, kind, Some(&path)),
             }

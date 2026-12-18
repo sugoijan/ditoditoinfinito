@@ -86,7 +86,7 @@ pub fn voiced_from<S: Clone>(
         voice.expect([p.line]);
         let (length, tail) = measure(&s);
         lengths.insert(p.line, length);
-        voice.add_tailed(p.line, s, tail);
+        voice.add_sound(p.line, None, None, None, s, tail);
         if let Some(w) = p.words {
             words.insert(p.line, w);
         }
@@ -443,7 +443,7 @@ pub fn draft_voice<S>(
                 // By its take, as the game knows a pack's sounds by their
                 // file: one said for several lines is never said twice in
                 // a row through two of them.
-                voice.add_from(line, &format!("take/{}", t.id), b, tail);
+                voice.add_sound(line, None, Some(&format!("take/{}", t.id)), None, b, tail);
             }
             let mark = TakeMark {
                 sense: t.sense,

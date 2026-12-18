@@ -107,7 +107,7 @@ fn voice(pack: &Pack) -> Voice<f64> {
         assert!(l.class.is_none() && l.sense.is_none(), "{}", l.id);
         v.expect([line]);
         for t in &l.takes {
-            v.add_tailed(line, t.length, t.length - t.voiced);
+            v.add_sound(line, None, None, None, t.length, t.length - t.voiced);
         }
     }
     v

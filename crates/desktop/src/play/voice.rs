@@ -295,10 +295,7 @@ impl VoiceLoad {
                 Ok(Arrived::Sound(line, file, sound, tail, take)) => {
                     self.sounds += 1;
                     let mut voice = self.voice.borrow_mut();
-                    match take {
-                        Some(take) => voice.add_take(line, take, sound, tail),
-                        None => voice.add_from(line, &file, sound, tail),
-                    }
+                    voice.add_sound(line, None, Some(&file), take, sound, tail);
                 }
                 Ok(Arrived::Failed(kind)) => {
                     ddi_log::warn!(target: "ddi::announcer", kind, "the announcer's sounds were not read")

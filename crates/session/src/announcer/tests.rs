@@ -280,7 +280,7 @@ fn a_voice_moves_the_run_on_with_what_it_says() {
             let mut v = voice.borrow_mut();
             for (line, files) in &decoded {
                 for f in files {
-                    v.add_from(*line, f.as_str(), f.to_string(), 0.0);
+                    v.add_sound(*line, None, Some(f.as_str()), None, f.to_string(), 0.0);
                 }
             }
             let (run, key) = (bags.clone(), key.clone());
@@ -534,9 +534,9 @@ fn a_voice_gives_each_lines_sounds_in_turn_and_follows_the_chains() {
 #[test]
 fn a_voice_speaks_sounds_decoded_out_of_order_in_their_ranks() {
     let mut v: Voice<f64> = Voice::default();
-    v.add_ranked(Line::Ready, 2, 3.0);
-    v.add_ranked(Line::Ready, 0, 1.0);
-    v.add_ranked(Line::Ready, 1, 2.0);
+    v.add_sound(Line::Ready, Some(2), None, None, 3.0, 0.0);
+    v.add_sound(Line::Ready, Some(0), None, None, 1.0, 0.0);
+    v.add_sound(Line::Ready, Some(1), None, None, 2.0, 0.0);
     let spoken: Vec<f64> = (0..4).map(|_| *v.next(Line::Ready).unwrap().1).collect();
     assert_eq!(spoken, [1.0, 2.0, 3.0, 1.0]);
 }
@@ -544,9 +544,9 @@ fn a_voice_speaks_sounds_decoded_out_of_order_in_their_ranks() {
 #[test]
 fn a_sound_decoded_late_does_not_repeat_the_one_spoken() {
     let mut v: Voice<f64> = Voice::default();
-    v.add_ranked(Line::Ready, 1, 2.0);
+    v.add_sound(Line::Ready, Some(1), None, None, 2.0, 0.0);
     assert_eq!(v.next(Line::Ready), Some((Line::Ready, &2.0)));
-    v.add_ranked(Line::Ready, 0, 1.0);
+    v.add_sound(Line::Ready, Some(0), None, None, 1.0, 0.0);
     assert_eq!(v.next(Line::Ready), Some((Line::Ready, &1.0)));
 }
 
@@ -1400,9 +1400,23 @@ fn what_stands_in_is_the_example() {
 #[test]
 fn a_take_of_two_lines_is_not_said_twice_in_a_row() {
     let mut v: Voice<&str> = Voice::default();
-    v.add_from(Line::Combo(100), "shared/awesome.ogg", "awesome", 0.0);
-    v.add_from(Line::Cheer, "shared/awesome.ogg", "awesome", 0.0);
-    v.add_from(Line::Cheer, "cheer/yes.ogg", "yes", 0.0);
+    v.add_sound(
+        Line::Combo(100),
+        None,
+        Some("shared/awesome.ogg"),
+        None,
+        "awesome",
+        0.0,
+    );
+    v.add_sound(
+        Line::Cheer,
+        None,
+        Some("shared/awesome.ogg"),
+        None,
+        "awesome",
+        0.0,
+    );
+    v.add_sound(Line::Cheer, None, Some("cheer/yes.ogg"), None, "yes", 0.0);
     assert_eq!(v.next(Line::Combo(100)), Some((Line::Combo(100), &"awesome")));
     assert_eq!(v.peek(Line::Cheer), Some((Line::Cheer, &"yes")));
     assert_eq!(v.next(Line::Cheer), Some((Line::Cheer, &"yes")));

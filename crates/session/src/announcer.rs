@@ -547,7 +547,7 @@ pub fn script_stopped(key: &str, stop: &dyn std::fmt::Display) {
     );
 }
 
-/// A sound's file, as the voice tells two apart ([`Voice::add_ranked_from`]).
+/// A sound's file, as the voice tells two apart ([`Voice::add_sound`]).
 pub fn file_id(path: &str) -> u64 {
     ddi_library::pack::fnv1a64(path.as_bytes())
 }
@@ -561,7 +561,7 @@ struct Decoded<B> {
     rank: usize,
     file: Option<u64>,
     /// Its file's path and content hash, where the shell told them (the
-    /// announcer log's take, [`Voice::add_take`]).
+    /// announcer log's take, [`Voice::add_sound`]).
     take: Option<TakeId>,
     tail: f64,
     buffer: B,
@@ -751,92 +751,26 @@ impl<B> Voice<B> {
             .collect()
     }
 
-    /// A sound of `line`, decoded (its tail unmeasured: none).
-    pub fn add(&mut self, line: Line, buffer: B) {
-        self.add_file(line, None, buffer, 0.0);
-    }
-
-    /// A sound of `line`, its file `take` (its path and content hash, as
-    /// the announcer log keeps them), decoded with its `tail`, after the
-    /// line's others.
-    pub fn add_take(&mut self, line: Line, take: TakeId, buffer: B, tail: f64) {
-        let rank = self.lines.get(&line).map_or(0, Vec::len);
-        self.add_ranked_take(line, rank, take, buffer, tail);
-    }
-
-    /// [`Voice::add_take`], the `rank`th of the line's sounds asked for
-    /// ([`Voice::add_ranked`]).
-    pub fn add_ranked_take(&mut self, line: Line, rank: usize, take: TakeId, buffer: B, tail: f64) {
-        let file = Some(file_id(&take.path));
-        self.insert(line, rank, file, Some(take), buffer, tail);
-    }
-
-    /// The place among `line`'s sounds of take `take`, decoded.
-    fn slot_of(&self, line: Line, take: &TakeId) -> Option<usize> {
-        self.lines
-            .get(&line)?
-            .iter()
-            .position(|d| d.take.as_ref() == Some(take))
-    }
-
-    /// A sound of `line` with a `tail` of that many seconds after its
-    /// voice ends (`ddi_library::announcer::tail::tail`).
-    pub fn add_tailed(&mut self, line: Line, buffer: B, tail: f64) {
-        self.add_file(line, None, buffer, tail);
-    }
-
-    /// A sound of `line` from file `path` (of the announcer's), decoded,
-    /// with its `tail` as measured.
-    pub fn add_from(&mut self, line: Line, path: &str, buffer: B, tail: f64) {
-        self.add_file(line, Some(file_id(path)), buffer, tail);
-    }
-
-    fn add_file(&mut self, line: Line, file: Option<u64>, buffer: B, tail: f64) {
-        let sounds = self.lines.entry(line).or_default();
-        let rank = sounds.len();
-        sounds.push(Decoded {
-            rank,
-            file,
-            take: None,
-            tail: tail.max(0.0),
-            buffer,
-        });
-    }
-
-    /// A sound of `line`, the `rank`th of those asked for, decoded in
-    /// any order: it is spoken in its place among them, and what was
-    /// spoken already stays behind the line's next sound.
-    pub fn add_ranked(&mut self, line: Line, rank: usize, buffer: B) {
-        self.add_ranked_file(line, rank, None, buffer, 0.0);
-    }
-
-    /// [`Voice::add_ranked`], from file `path` (of the announcer's), with
-    /// its `tail` as measured ([`Voice::add_from`]).
-    pub fn add_ranked_from(&mut self, line: Line, rank: usize, path: &str, buffer: B, tail: f64) {
-        self.add_ranked_file(line, rank, Some(file_id(path)), buffer, tail);
-    }
-
-    fn add_ranked_file(
+    /// A sound of `line`, decoded: the `rank`th of those asked for,
+    /// decoded in any order, spoken in its place among them, what was
+    /// spoken already staying behind the line's next sound (none: after
+    /// the line's others); from file `path` of the announcer's; its file
+    /// `take` where a play's log names it (its path and content hash, as
+    /// the announcer log keeps them: `path`'s); its voice followed by a
+    /// `tail` of that many seconds as measured
+    /// (`ddi_library::announcer::tail::tail`).
+    pub fn add_sound(
         &mut self,
         line: Line,
-        rank: usize,
-        file: Option<u64>,
-        buffer: B,
-        tail: f64,
-    ) {
-        self.insert(line, rank, file, None, buffer, tail);
-    }
-
-    fn insert(
-        &mut self,
-        line: Line,
-        rank: usize,
-        file: Option<u64>,
+        rank: Option<usize>,
+        path: Option<&str>,
         take: Option<TakeId>,
         buffer: B,
         tail: f64,
     ) {
+        let file = path.map(file_id);
         let sounds = self.lines.entry(line).or_default();
+        let rank = rank.unwrap_or(sounds.len());
         let at = sounds.partition_point(|d| d.rank < rank);
         sounds.insert(
             at,
@@ -853,6 +787,33 @@ impl<B> Voice<B> {
         {
             *next += 1;
         }
+    }
+
+    /// TESTS: a sound of `line`, after its others, of no file, no tail.
+    #[cfg(test)]
+    pub(crate) fn add(&mut self, line: Line, buffer: B) {
+        self.add_sound(line, None, None, None, buffer, 0.0);
+    }
+
+    /// TESTS: [`Voice::add`] with a `tail`.
+    #[cfg(test)]
+    pub(crate) fn add_tailed(&mut self, line: Line, buffer: B, tail: f64) {
+        self.add_sound(line, None, None, None, buffer, tail);
+    }
+
+    /// TESTS: a sound of `line`, after its others, its file `take`'s.
+    #[cfg(test)]
+    pub(crate) fn add_take(&mut self, line: Line, take: TakeId, buffer: B, tail: f64) {
+        let path = take.path.clone();
+        self.add_sound(line, None, Some(&path), Some(take), buffer, tail);
+    }
+
+    /// The place among `line`'s sounds of take `take`, decoded.
+    fn slot_of(&self, line: Line, take: &TakeId) -> Option<usize> {
+        self.lines
+            .get(&line)?
+            .iter()
+            .position(|d| d.take.as_ref() == Some(take))
     }
 
     /// The sounds decoded so far.
