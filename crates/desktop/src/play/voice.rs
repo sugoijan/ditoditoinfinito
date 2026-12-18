@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use ddi_library::announcer::Line;
-use ddi_session::announcer::kept::{self, Takes};
+use ddi_session::announcer::kept::{self, Plan, ReplayAsk, Takes};
 use ddi_session::announcer::{Bags, For, Made, SharedVoice, TakeId};
 
 use crate::audio::Sound;
@@ -64,45 +64,6 @@ enum Arrived {
     /// Its script was stopped by the clock alone (round SF): not held
     /// against it; a voice kept for later is made again.
     Again,
-}
-
-/// A kept play's replay's voice, asked for ([`VoiceLoad::start`]).
-pub struct ReplayAsk {
-    /// Its announcer log, where it tells the replay
-    /// (`ddi_ui::state::history::Replay::announcer_log`).
-    pub log: Option<ddi_session::announcer::AnnouncerLog>,
-    /// The announcer its record's settings name (a play kept before the
-    /// log, or without one).
-    pub own: Option<String>,
-}
-
-impl ReplayAsk {
-    /// The announcer, its takes and its play's choices (its own
-    /// announcer's), the player's announcer `current`, `installed` saying
-    /// which are.
-    fn decide(
-        self,
-        current: String,
-        installed: impl Fn(&str) -> bool,
-    ) -> (String, Takes, Option<String>) {
-        let Some(voice) = kept::replay_voice(
-            self.log.as_ref(),
-            self.own.as_deref(),
-            Some(&current),
-            installed,
-        ) else {
-            return (current, Takes::Play, None);
-        };
-        let takes = Takes::of_replay(&voice, self.log.as_ref());
-        match voice {
-            kept::ReplayVoice::Stored { key, .. } => {
-                (key, takes, self.log.map(|l| l.announcer.choice))
-            }
-            kept::ReplayVoice::Seeded { key, .. } | kept::ReplayVoice::Fresh { key } => {
-                (key, takes, None)
-            }
-        }
-    }
 }
 
 /// The tail of an announcer's `sound` as decoded: the seconds after its
@@ -211,7 +172,6 @@ impl VoiceLoad {
                     Some(c) => kept::values_for(c, &values),
                     None => values,
                 };
-                let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
                 // A thread of its own: the script's fuel decides, the
                 // clock a far backstop (round SF, `script::Hold::Own`).
                 let (kept, stop) = a.kept.resolve_holding(
@@ -234,32 +194,28 @@ impl VoiceLoad {
                 };
                 let read =
                     |file: &ddi_library::path::RelPath| reader.read(&a.name_in_reader(file)).ok();
-                // A replay's own announcer: its stored takes, where each
-                // reads as it was (plan `announcer-revamp`, section 2.22).
-                let mut stored_bytes = std::collections::BTreeMap::new();
-                let stored = match &takes {
-                    Takes::Replay {
-                        stored: Some(stored),
-                        seed,
-                    } => {
-                        let found = kept::takes_as_they_were(stored, |path| {
-                            let bytes = read(ddi_library::path::RelPath::new(path))?;
-                            stored_bytes.insert(path.to_string(), bytes.clone());
-                            Some(bytes)
-                        });
-                        found.then(|| kept::stored_wanted(stored, &kept, of, *seed))
-                    }
-                    _ => None,
-                };
-                let (made, wanted) = match stored {
-                    Some(wanted) => (Some(Made::Stored), wanted),
-                    None => {
-                        stored_bytes.clear();
-                        match bags.lock() {
-                            Ok(mut bags) => kept::draw(&takes, &key, &kept, of, &mut bags),
-                            Err(_) => return,
+                let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
+                let plan = Plan::make(
+                    &takes,
+                    &key,
+                    &kept,
+                    of,
+                    |path| read(ddi_library::path::RelPath::new(path)),
+                    |draw| match bags.lock() {
+                        Ok(mut bags) => {
+                            draw(&mut bags);
+                            true
                         }
-                    }
+                        Err(_) => false,
+                    },
+                );
+                let Some(Plan {
+                    made,
+                    wanted,
+                    mut stored,
+                }) = plan
+                else {
+                    return;
                 };
                 if let Some(made) = made {
                     let _ = tx.send(Arrived::Made(made));
@@ -273,11 +229,17 @@ impl VoiceLoad {
                 ));
                 for (line, files) in wanted {
                     for file in files {
-                        let bytes = stored_bytes.remove(file.as_str()).or_else(|| read(&file));
-                        let take = bytes
-                            .as_ref()
-                            .filter(|_| takes.named())
-                            .map(|b| TakeId::of(file.as_str(), b));
+                        let (bytes, take) = match stored.take(file.as_str()) {
+                            Some((bytes, take)) => (Some(bytes), Some(take)),
+                            None => {
+                                let bytes = read(&file);
+                                let take = bytes
+                                    .as_ref()
+                                    .filter(|_| takes.named())
+                                    .map(|b| TakeId::of(file.as_str(), b));
+                                (bytes, take)
+                            }
+                        };
                         let sound = bytes.ok_or("not read").and_then(|bytes| {
                             crate::audio::decoder::sound(
                                 bytes,

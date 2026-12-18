@@ -5,7 +5,8 @@
 //! run ([`Made::Stored`]); with another announcer, or a take gone or
 //! changed, the stored moments told by the director of the day, its takes
 //! drawn from shuffles of the stored seed ([`Made::Seeded`]). How a
-//! shell makes a replay's voice: [`replay_voice`], [`values_for`].
+//! shell makes a play's or a replay's voice: [`PlayVoice`],
+//! [`ReplayAsk::decide`], [`Plan::make`], [`values_for`].
 
 use ddi_library::announcer::{Kept, Line};
 use ddi_library::path::RelPathBuf;
@@ -297,6 +298,163 @@ pub fn replay_voice(
     })
 }
 
+/// A kept play's replay's voice, asked for (both shells': [`PlayVoice`]).
+#[derive(Clone, Debug)]
+pub struct ReplayAsk {
+    /// Its announcer log, where it tells the replay
+    /// (`ddi_ui::state::history::Replay::announcer_log`).
+    pub log: Option<AnnouncerLog>,
+    /// The announcer its record's settings name (a play kept before the
+    /// log, or without one).
+    pub own: Option<String>,
+}
+
+impl ReplayAsk {
+    /// The announcer, its takes and its play's choices (its own
+    /// announcer's), the player's announcer `current`, `installed` saying
+    /// which are ([`replay_voice`]).
+    pub fn decide(
+        self,
+        current: String,
+        installed: impl Fn(&str) -> bool,
+    ) -> (String, Takes, Option<String>) {
+        let Some(voice) = replay_voice(
+            self.log.as_ref(),
+            self.own.as_deref(),
+            Some(&current),
+            installed,
+        ) else {
+            return (current, Takes::Play, None);
+        };
+        let takes = Takes::of_replay(&voice, self.log.as_ref());
+        match voice {
+            ReplayVoice::Stored { key, .. } => (key, takes, self.log.map(|l| l.announcer.choice)),
+            ReplayVoice::Seeded { key, .. } | ReplayVoice::Fresh { key } => (key, takes, None),
+        }
+    }
+}
+
+/// A play's voice, as both shells ask for it: announcer `key`'s sounds
+/// `of` the play, drawn as `takes` says; a kept play's `replay` decided
+/// where the announcers are looked for ([`ReplayAsk::decide`]).
+#[derive(Clone, Debug)]
+pub struct PlayVoice {
+    pub key: String,
+    pub of: For,
+    pub takes: Takes,
+    pub replay: Option<ReplayAsk>,
+}
+
+impl PlayVoice {
+    /// The voice of a play of `song`'s chart `chart` under `settings`,
+    /// with their announcer `key`: a practice stage's (`stage`) the
+    /// battle's lines, not a play's routine. A kept play's `replay`: its
+    /// own announcer where it is installed, as its log has it (plan
+    /// `announcer-revamp`, section 2.22), else the player's (`current`,
+    /// asked for a replay alone; none: `key`).
+    pub fn of_play(
+        key: String,
+        settings: &ddi_ui::state::settings::Settings,
+        song: &ddi_chart::Song,
+        chart: usize,
+        stage: bool,
+        replay: Option<&ddi_ui::state::history::Replay>,
+        current: impl FnOnce() -> Option<String>,
+    ) -> PlayVoice {
+        let played = song.charts.get(chart);
+        let notes = played.map_or(0, |c| c.notes.len() as u32);
+        let ddi = played.is_some_and(|c| super::plays_ddi(settings, c));
+        let (of, takes) = if stage {
+            (For::Stage, Takes::Run)
+        } else {
+            (For::Play { notes, ddi }, Takes::Play)
+        };
+        let replay = replay.map(|r| ReplayAsk {
+            log: r
+                .announcer_log(song)
+                .as_deref()
+                .and_then(AnnouncerLog::read),
+            own: Some(key.clone()),
+        });
+        let key = match &replay {
+            Some(_) => current().unwrap_or(key),
+            None => key,
+        };
+        PlayVoice {
+            key,
+            of,
+            takes,
+            replay,
+        }
+    }
+}
+
+/// A replay's stored takes read already, each by its path with its take
+/// (its bytes hashed once, [`Plan::make`]).
+#[derive(Clone, Debug, Default)]
+pub struct StoredTakes(std::collections::BTreeMap<String, (Vec<u8>, TakeId)>);
+
+impl StoredTakes {
+    /// The bytes of the take at `path` and the take, where they were read
+    /// (once: taken).
+    pub fn take(&mut self, path: &str) -> Option<(Vec<u8>, TakeId)> {
+        self.0.remove(path)
+    }
+}
+
+/// What a voice decodes and how it was made (both shells').
+#[derive(Clone, Debug)]
+pub struct Plan {
+    /// How it was made, where it says ([`super::Voice::set_made`]).
+    pub made: Option<Made>,
+    /// The sounds to decode, by line.
+    pub wanted: Vec<(Line, Vec<RelPathBuf>)>,
+    /// A stored voice's takes, read already ([`Made::Stored`]).
+    pub stored: StoredTakes,
+}
+
+impl Plan {
+    /// Announcer `key`'s sounds, resolved as `kept`, `of` a play, a stage
+    /// or song select, drawn as `takes` says: a replay's own announcer's
+    /// stored takes where each reads as it was (plan `announcer-revamp`,
+    /// section 2.22; `read` gives a take's file's bytes by its path in
+    /// the pack, `None`: gone, each path asked once, none past the first
+    /// take not as it was), else drawn ([`draw`]) from the run's turns,
+    /// which `run` hands to what it is given (`false`: not at hand, and
+    /// no plan).
+    pub fn make(
+        takes: &Takes,
+        key: &str,
+        kept: &Kept,
+        of: For,
+        read: impl FnMut(&str) -> Option<Vec<u8>>,
+        run: impl FnOnce(&mut dyn FnMut(&mut Bags)) -> bool,
+    ) -> Option<Plan> {
+        if let Takes::Replay {
+            stored: Some(stored),
+            seed,
+        } = takes
+            && let Some(read) = read_as_they_were(stored, read)
+        {
+            return Some(Plan {
+                made: Some(Made::Stored),
+                wanted: stored_wanted(stored, kept, of, *seed),
+                stored: read,
+            });
+        }
+        let mut drawn = None;
+        if !run(&mut |bags| drawn = Some(draw(takes, key, kept, of, bags))) {
+            return None;
+        }
+        let (made, wanted) = drawn?;
+        Some(Plan {
+            made,
+            wanted,
+            stored: StoredTakes::default(),
+        })
+    }
+}
+
 /// The takes a [`ReplayVoice::Stored`] voice decodes: each stored take
 /// of each line once, in the order first said, then the results' lines'
 /// as drawn (a log of version 2; [`stored_wanted`] draws a version 1
@@ -322,7 +480,7 @@ pub enum Takes {
     Play,
     /// A kept play's replay ([`ReplayVoice`]): its `stored` takes where
     /// there are (the play's own announcer) and each reads as it was
-    /// ([`takes_as_they_were`], the shell's to check); else from
+    /// ([`Plan::make`], the shell reading them); else from
     /// shuffles of the play's `seed` ([`Shuffles`], [`Made::Seeded`]).
     Replay {
         seed: u64,
@@ -416,15 +574,26 @@ pub fn stored_wanted(
     out
 }
 
-/// Whether every stored take reads as it was: `read` gives a take's
-/// file's bytes by its path in the pack (`None`: gone).
-pub fn takes_as_they_were(
+/// Every stored take's bytes, each with its take, where every one reads
+/// as it was: `read` gives a take's file's bytes by its path in the pack
+/// (`None`: gone), asked once a path, and never past the first take not
+/// as it was.
+fn read_as_they_were(
     takes: &[(Line, TakeId)],
     mut read: impl FnMut(&str) -> Option<Vec<u8>>,
-) -> bool {
-    takes
-        .iter()
-        .all(|(_, t)| read(&t.path).is_some_and(|b| TakeId::of(&t.path, &b) == *t))
+) -> Option<StoredTakes> {
+    let mut out = StoredTakes::default();
+    for (_, t) in takes {
+        if !out.0.contains_key(&t.path) {
+            let bytes = read(&t.path)?;
+            let id = TakeId::of(&t.path, &bytes);
+            out.0.insert(t.path.clone(), (bytes, id));
+        }
+        if out.0.get(&t.path).is_none_or(|(_, id)| id != t) {
+            return None;
+        }
+    }
+    Some(out)
 }
 
 /// The player's values `current` for the play's own announcer, its
@@ -541,6 +710,248 @@ mod tests {
         assert_eq!(replay_voice(None, Some("own"), None, all), None);
     }
 
+    /// A replay's voice decided (as both shells had it
+    /// before cleanup 7): the play's own announcer where installed, its stored takes
+    /// and choice where its log tells it; else the player's, its takes
+    /// drawn from the play's seed, or a play's where no log tells it.
+    #[test]
+    fn a_replays_voice_is_decided_as_the_shells_decide_it() {
+        let mut log = AnnouncerLog::new(
+            9,
+            "voice-director-v0",
+            LogAnnouncer {
+                id: "own".into(),
+                choice: "en -rude".into(),
+            },
+        );
+        log.moments.push(LogMoment {
+            at: 1.0,
+            kind: "ready".into(),
+            class: None,
+            sense: None,
+            until: None,
+            subject: None,
+            line: None,
+        });
+        log.lines.push(LogLine {
+            moment: 0,
+            line: "gameplay ready".into(),
+            take: TakeId::of("gameplay ready/1.ogg", b"take"),
+            start: 1.0,
+            end: None,
+            cut: None,
+        });
+        let stored = Some(stored_takes(&log));
+        assert_eq!(stored.as_ref().map(Vec::len), Some(1));
+        let ask = |log: Option<&AnnouncerLog>, own: Option<&str>| ReplayAsk {
+            log: log.cloned(),
+            own: own.map(str::to_string),
+        };
+        let all = |_: &str| true;
+        let not_own = |k: &str| k != "own";
+        let cases = [
+            (
+                ask(Some(&log), Some("own")).decide("mine".into(), all),
+                (
+                    "own",
+                    Takes::Replay {
+                        seed: 9,
+                        stored: stored.clone(),
+                    },
+                    Some("en -rude"),
+                ),
+            ),
+            (
+                ask(Some(&log), Some("other")).decide("mine".into(), all),
+                (
+                    "own",
+                    Takes::Replay {
+                        seed: 9,
+                        stored: stored.clone(),
+                    },
+                    Some("en -rude"),
+                ),
+            ),
+            (
+                ask(Some(&log), None).decide("mine".into(), not_own),
+                (
+                    "mine",
+                    Takes::Replay {
+                        seed: 9,
+                        stored: None,
+                    },
+                    None,
+                ),
+            ),
+            (
+                ask(None, Some("own")).decide("mine".into(), all),
+                ("own", Takes::Play, None),
+            ),
+            (
+                ask(None, Some("own")).decide("mine".into(), not_own),
+                ("mine", Takes::Play, None),
+            ),
+            (
+                ask(None, None).decide("mine".into(), all),
+                ("mine", Takes::Play, None),
+            ),
+        ];
+        for (i, ((key, takes, choice), (want_key, want_takes, want_choice))) in
+            cases.into_iter().enumerate()
+        {
+            assert_eq!(key, want_key, "case {i}");
+            assert_eq!(takes, want_takes, "case {i}");
+            assert_eq!(choice.as_deref(), want_choice, "case {i}");
+        }
+    }
+
+    /// A play's voice as both shells asked for it: a stage's the battle's
+    /// lines from the run's turns, a play's its notes and whether it
+    /// plays DDI; a replay's key the player's announcer (asked for a
+    /// replay alone), the play's own its `own`.
+    #[test]
+    fn a_plays_voice_is_asked_for_as_the_shells_asked_for_it() {
+        use ddi_ui::state::settings::Settings;
+        let song = crate::test_songs::bundled("beatucada");
+        let settings = Settings::default();
+        let chart = 1;
+        let notes = song.charts[chart].notes.len() as u32;
+        assert!(notes > 0);
+        let asked = std::cell::Cell::new(0);
+        let current = || {
+            asked.set(asked.get() + 1);
+            Some("mine".to_string())
+        };
+        let v = PlayVoice::of_play("own".into(), &settings, &song, chart, false, None, current);
+        assert_eq!(
+            (v.key.as_str(), v.of, v.takes, v.replay.is_none()),
+            ("own", For::Play { notes, ddi: true }, Takes::Play, true)
+        );
+        let v = PlayVoice::of_play("own".into(), &settings, &song, chart, true, None, current);
+        assert_eq!(
+            (v.key.as_str(), v.of, v.takes),
+            ("own", For::Stage, Takes::Run)
+        );
+        let itg = Settings {
+            ruleset: "itg".into(),
+            ..Settings::default()
+        };
+        let v = PlayVoice::of_play("own".into(), &itg, &song, chart, false, None, current);
+        assert_eq!(v.of, For::Play { notes, ddi: false });
+        let v = PlayVoice::of_play("own".into(), &settings, &song, 99, false, None, current);
+        assert_eq!(
+            v.of,
+            For::Play {
+                notes: 0,
+                ddi: false
+            }
+        );
+        assert_eq!(
+            asked.get(),
+            0,
+            "the player's announcer asked for a replay alone"
+        );
+    }
+
+    /// A voice's plan: a replay's stored takes where every one reads as
+    /// it was, each path read once and none past the first not as it
+    /// was, their bytes kept with their takes; else drawn from the run's
+    /// turns as [`draw`] has it, and none where they are not at hand.
+    #[test]
+    fn a_voice_is_planned_from_its_stored_takes_or_drawn() {
+        let kept = pack();
+        let take = |p: &str| TakeId::of(p, p.as_bytes());
+        let stored = vec![
+            (Line::Ready, take("gameplay ready/2.ogg")),
+            (Line::CommentHot, take("gameplay comment hot/4.ogg")),
+            (Line::Cheer, take("gameplay comment hot/4.ogg")),
+            (Line::CommentHot, take("gameplay comment hot/1.ogg")),
+        ];
+        let takes = Takes::Replay {
+            seed: 5,
+            stored: Some(stored.clone()),
+        };
+        let mut asked = Vec::new();
+        let mut run = Bags::new(3);
+        let mut plan = Plan::make(
+            &takes,
+            "own",
+            &kept,
+            OF,
+            |p| {
+                asked.push(p.to_string());
+                Some(p.as_bytes().to_vec())
+            },
+            |draw| {
+                draw(&mut run);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            asked,
+            [
+                "gameplay ready/2.ogg",
+                "gameplay comment hot/4.ogg",
+                "gameplay comment hot/1.ogg"
+            ]
+        );
+        assert_eq!(plan.made, Some(Made::Stored));
+        assert_eq!(plan.wanted, stored_wanted(&stored, &kept, OF, 5));
+        assert_eq!(
+            plan.stored.take("gameplay comment hot/4.ogg"),
+            Some((
+                b"gameplay comment hot/4.ogg".to_vec(),
+                take("gameplay comment hot/4.ogg")
+            ))
+        );
+        assert_eq!(plan.stored.take("gameplay comment hot/4.ogg"), None);
+        // One changed: read no further, drawn from the play's seed.
+        let mut asked = Vec::new();
+        let plan = Plan::make(
+            &takes,
+            "own",
+            &kept,
+            OF,
+            |p| {
+                asked.push(p.to_string());
+                Some(format!("{p}!").into_bytes())
+            },
+            |draw| {
+                draw(&mut run);
+                true
+            },
+        )
+        .unwrap();
+        assert_eq!(asked, ["gameplay ready/2.ogg"]);
+        let (made, wanted) = draw(&takes, "own", &kept, OF, &mut Bags::new(3));
+        assert_eq!((plan.made, plan.wanted), (made, wanted));
+        assert!(plan.stored.0.is_empty());
+        // One gone, the same.
+        let gone = |p: &str| (!p.contains("/1.")).then(|| p.as_bytes().to_vec());
+        let plan = Plan::make(&takes, "own", &kept, OF, gone, |draw| {
+            draw(&mut run);
+            true
+        })
+        .unwrap();
+        assert_eq!(plan.made, Some(Made::Seeded));
+        // A play's, from the run's turns as drawn; none without them.
+        let plan = Plan::make(
+            &Takes::Play,
+            "own",
+            &kept,
+            OF,
+            |_| None,
+            |draw| {
+                draw(&mut run);
+                true
+            },
+        )
+        .unwrap();
+        assert!(matches!(plan.made, Some(Made::Play { .. })));
+        assert!(Plan::make(&Takes::Run, "own", &kept, OF, |_| None, |_| false).is_none());
+    }
+
     /// A play's takes come from the run's turns, looked at and taken
     /// only as heard (round S2d): two plays drawn with nothing said
     /// between draw the same; one heard, the next draws on. Each play
@@ -648,11 +1059,11 @@ mod tests {
             ]
         );
         let read = |p: &str| Some(p.as_bytes().to_vec());
-        assert!(takes_as_they_were(&stored, read));
+        assert!(read_as_they_were(&stored, read).is_some());
         let changed = |p: &str| Some(format!("{p}!").into_bytes());
-        assert!(!takes_as_they_were(&stored, changed));
+        assert!(read_as_they_were(&stored, changed).is_none());
         let gone = |p: &str| (!p.contains("/1.")).then(|| p.as_bytes().to_vec());
-        assert!(!takes_as_they_were(&stored, gone));
+        assert!(read_as_they_were(&stored, gone).is_none());
         // Version 2: the results' takes it holds, checked as the others.
         l.results.push(LogTake {
             line: "evaluation cheer".into(),
@@ -670,7 +1081,7 @@ mod tests {
         );
         assert_eq!(wanted.iter().filter(|(l, _)| *l == Line::Cheer).count(), 1);
         let gone = |p: &str| (!p.contains("cheer")).then(|| p.as_bytes().to_vec());
-        assert!(!takes_as_they_were(&stored, gone));
+        assert!(read_as_they_were(&stored, gone).is_none());
     }
 
     /// The play's own announcer resolved as the play had it: its

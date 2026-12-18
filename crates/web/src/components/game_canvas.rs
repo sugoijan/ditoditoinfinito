@@ -54,7 +54,7 @@ use crate::web::gamepad::{Gamepads, PadNews};
 use crate::web::gfx::{BackendPreference, SurfaceMode};
 use crate::web::video::ModuleStatus;
 use ddi_library::backgrounds::{self, BgImage};
-use ddi_session::announcer::kept::Takes;
+use ddi_session::announcer::kept::PlayVoice;
 use ddi_session::announcer::scene::in_play;
 use ddi_ui::screens::failures::LoadFailure;
 use ddi_ui::screens::prompt::{
@@ -1166,40 +1166,21 @@ impl GameCanvas {
                     (self.settings.announcer.clone(), &ctx.props().source)
                     && self.voice.is_none()
                 {
-                    let played = song.song.charts.get(*chart);
-                    let notes = played.map_or(0, |c| c.notes.len() as u32);
-                    let ddi = played
-                        .is_some_and(|c| ddi_session::announcer::plays_ddi(&self.settings, c));
                     let voice = ddi_session::announcer::SharedVoice::default();
-                    // A practice stage's: the battle's lines, not a play's
-                    // routine.
-                    let (of, takes) = if ctx.props().room_stage.is_some() {
-                        (ddi_session::announcer::For::Stage, Takes::Run)
-                    } else {
-                        (
-                            ddi_session::announcer::For::Play { notes, ddi },
-                            Takes::Play,
-                        )
-                    };
-                    // A replay's: its own announcer where it is installed,
-                    // as its log has it (plan `announcer-revamp`, section
-                    // 2.22), else the player's.
-                    let replay = self.kept().map(|r| crate::announcers::ReplayAsk {
-                        log: r
-                            .announcer_log(&song.song)
-                            .as_deref()
-                            .and_then(ddi_session::announcer::AnnouncerLog::read),
-                        own: Some(key.clone()),
-                    });
-                    let key = match &replay {
-                        Some(_) => crate::settings::Settings::load().announcer.unwrap_or(key),
-                        None => key,
-                    };
-                    crate::announcers::load_voice(
+                    let ask = PlayVoice::of_play(
                         key,
-                        of,
-                        takes,
-                        replay,
+                        &self.settings,
+                        &song.song,
+                        *chart,
+                        ctx.props().room_stage.is_some(),
+                        self.kept(),
+                        || crate::settings::Settings::load().announcer,
+                    );
+                    crate::announcers::load_voice(
+                        ask.key,
+                        ask.of,
+                        ask.takes,
+                        ask.replay,
                         voice.clone(),
                         self.alive.clone(),
                     );

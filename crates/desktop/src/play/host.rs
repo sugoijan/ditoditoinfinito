@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use ddi_library::backgrounds::BgImage;
 use ddi_platform::{DeviceFingerprint, DeviceProfile, HostTime};
 use ddi_render::RenderOptions;
-use ddi_session::announcer::kept::Takes;
+use ddi_session::announcer::kept::PlayVoice;
 use ddi_session::announcer::scene::director::{Heard, SaidWords};
 use ddi_session::announcer::scene::in_play::{self, PlayScene};
 use ddi_ui::Ui;
@@ -1589,41 +1589,21 @@ impl Host {
                     }
                     // The announcer's sounds, decoded behind the prompt.
                     if let Some(key) = r.settings().announcer.filter(|_| r.scene.is_none()) {
-                        let chart = loaded.song.charts.get(r.request.chart);
-                        let notes = chart.map_or(0, |c| c.notes.len() as u32);
-                        let ddi = chart
-                            .is_some_and(|c| ddi_session::announcer::plays_ddi(&r.settings(), c));
-                        // A practice stage's: the battle's lines, not a
-                        // play's routine.
-                        let (of, takes) = if r.request.stage.is_some() {
-                            (ddi_session::announcer::For::Stage, Takes::Run)
-                        } else {
-                            (
-                                ddi_session::announcer::For::Play { notes, ddi },
-                                Takes::Play,
-                            )
-                        };
-                        // A replay's: its own announcer where it is
-                        // installed, as its log has it (plan
-                        // `announcer-revamp`, section 2.22), else the
-                        // player's.
-                        let replay = r.request.replay.as_ref().map(|rp| super::voice::ReplayAsk {
-                            log: rp
-                                .announcer_log(&loaded.song)
-                                .as_deref()
-                                .and_then(ddi_session::announcer::AnnouncerLog::read),
-                            own: Some(key.clone()),
-                        });
-                        let key = match &r.request.replay {
-                            Some(_) => Settings::cached().announcer.unwrap_or(key),
-                            None => key,
-                        };
-                        r.voice = Some(super::voice::VoiceLoad::start(
+                        let ask = PlayVoice::of_play(
                             key,
+                            &r.settings(),
+                            &loaded.song,
+                            r.request.chart,
+                            r.request.stage.is_some(),
+                            r.request.replay.as_deref(),
+                            || Settings::cached().announcer,
+                        );
+                        r.voice = Some(super::voice::VoiceLoad::start(
+                            ask.key,
                             crate::library::all_folders(),
-                            of,
-                            takes,
-                            replay,
+                            ask.of,
+                            ask.takes,
+                            ask.replay,
                             r.rate,
                             self.wake.clone(),
                         ));
