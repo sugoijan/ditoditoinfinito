@@ -71,9 +71,9 @@ impl Purpose {
 
     /// Ends as the player's "Song ending" says (round SE,
     /// `SessionConfig::song_ending`): a song played for itself, a
-    /// replay (as its viewer's setting says) and the solo CPU; never a
-    /// calibration test, the chart editor's playtest, a scene or a
-    /// room's stage, which end as they always did.
+    /// replay (as its play's setting said; review 5, M3) and the solo
+    /// CPU; never a calibration test, the chart editor's playtest, a
+    /// scene or a room's stage, which end as they always did.
     pub fn follows_song_ending(self) -> bool {
         !(self.calibration || self.playtest || self.scene || self.stage)
     }
