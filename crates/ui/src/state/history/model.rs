@@ -328,14 +328,7 @@ impl PlayerModel {
                 continue;
             }
             // As played, and under the rules it was judged again by.
-            let again = s.rejudged.as_ref().map(|r| (&r.ruleset, r.worked.as_ref()));
-            for (ruleset, worked) in std::iter::once((&s.ruleset, s.worked.as_ref())).chain(again) {
-                let Some(w) = worked else { continue };
-                let key = BestKey {
-                    digest: s.chart.digest,
-                    ruleset: ruleset.best_key(),
-                    assist: w.assist,
-                };
+            for (key, _, w) in s.keyed() {
                 plays.push((s.time, id.as_str(), key, w));
             }
         }

@@ -452,11 +452,7 @@ type Found<'a> = (f64, &'a str, &'a RulesetKey);
 /// first of its own and those it was judged again under that are the
 /// key's, of its assist (none: it is not of the key).
 fn rules_for<'a>(s: &'a PlaySummary, key: &BestKey) -> Option<&'a RulesetKey> {
-    let again = s.rejudged.as_ref().map(|r| (&r.ruleset, r.worked.as_ref()));
-    std::iter::once((&s.ruleset, s.worked.as_ref()))
-        .chain(again)
-        .find(|(r, w)| r.best_key() == key.ruleset && w.is_some_and(|w| w.assist == key.assist))
-        .map(|(r, _)| r)
+    s.keyed().find(|(k, ..)| k == key).map(|(_, r, _)| r)
 }
 
 /// The plays `found` for a key to read, the newest first, at most
@@ -926,14 +922,7 @@ impl Job {
             if s.autoplay || s.chart.song != song {
                 continue;
             }
-            let again = s.rejudged.as_ref().map(|r| (&r.ruleset, r.worked.as_ref()));
-            for (ruleset, worked) in std::iter::once((&s.ruleset, s.worked.as_ref())).chain(again) {
-                let Some(w) = worked else { continue };
-                let key = BestKey {
-                    digest: s.chart.digest,
-                    ruleset: ruleset.best_key(),
-                    assist: w.assist,
-                };
+            for (key, ..) in s.keyed() {
                 if !keys.contains(&key) {
                     keys.push(key);
                 }

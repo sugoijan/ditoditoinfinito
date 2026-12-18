@@ -675,6 +675,30 @@ impl PlaySummary {
         }
     }
 
+    /// The play as played, then as judged again where it was: the rules
+    /// and what it came to under them (`None`: not worked out yet).
+    pub fn views(&self) -> impl Iterator<Item = (&RulesetKey, Option<&Worked>)> {
+        let again = self
+            .rejudged
+            .as_ref()
+            .map(|r| (&r.ruleset, r.worked.as_ref()));
+        std::iter::once((&self.ruleset, self.worked.as_ref())).chain(again)
+    }
+
+    /// Its [`PlaySummary::views`] worked out, each with the comparable key
+    /// it counts under.
+    pub fn keyed(&self) -> impl Iterator<Item = (BestKey, &RulesetKey, &Worked)> {
+        self.views().filter_map(|(ruleset, worked)| {
+            let w = worked?;
+            let key = BestKey {
+                digest: self.chart.digest,
+                ruleset: ruleset.best_key(),
+                assist: w.assist,
+            };
+            Some((key, ruleset, w))
+        })
+    }
+
     /// What judging it again takes from it.
     pub fn ask(&self) -> Ask {
         Ask {
@@ -1128,9 +1152,8 @@ impl History {
         let mut unread = Vec::new();
         for (id, s) in self.plays.iter().filter(|(_, s)| s.counts() && f(s)) {
             // As played, and under the rules it was judged again by.
-            let again = s.rejudged.as_ref().map(|r| (&r.ruleset, r.worked.as_ref()));
             let waits = s.rejudge.is_some();
-            for (ruleset, worked) in std::iter::once((&s.ruleset, s.worked.as_ref())).chain(again) {
+            for (ruleset, worked) in s.views() {
                 let Some(w) = worked else {
                     unread.push((s.chart.digest, ruleset.best_key()));
                     continue;
