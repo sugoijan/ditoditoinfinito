@@ -432,7 +432,12 @@ fn find_spots(job: ddi_ui::state::history::spots::Job) {
             }
             Err(e) => {
                 ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), error = %ddi_session::said::other(&e), "no trouble spots: the song or its plays did not read");
-                spots_done(job.none());
+                // Nothing kept: asked again when the song shows again.
+                let p = plays();
+                let next = SPOTS.with(|f| f.borrow_mut().failed(&job, &p.history(), p.loaded()));
+                if let Some(next) = next {
+                    find_spots(next);
+                }
             }
         }
     });

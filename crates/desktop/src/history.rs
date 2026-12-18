@@ -742,19 +742,20 @@ impl Rework {
                 self.schedule(next_ms);
             }
             Answer::Spots { job, made } => {
-                let made = match made {
+                let next = match made {
                     Ok(made) => {
                         for m in &made {
                             ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), spots = %m.spots, "trouble spots made");
                         }
-                        made
+                        self.spots.done(&plays.history(), plays.loaded(), made)
                     }
+                    // Nothing kept: asked again when the song shows again
+                    // (the library still being read, code review 5, spots L5).
                     Err(e) => {
                         ddi_log::debug!(target: "ddi::announcer", song = %ddi_session::said::song(&job.song), error = %ddi_session::said::other(&e), "no trouble spots: the song or its plays did not read");
-                        job.none()
+                        self.spots.failed(&job, &plays.history(), plays.loaded())
                     }
                 };
-                let next = self.spots.done(&plays.history(), plays.loaded(), made);
                 if let Some(job) = next {
                     self.send(plays, Job::Spots(job), wake);
                 }

@@ -916,9 +916,9 @@ impl Job {
         ids
     }
 
-    /// Nothing could be read (the chart, the records): each key's spots
-    /// kept as none for its plays now, so that it is not asked again until
-    /// they change.
+    /// Each key's spots kept as none for its plays now, so that it is not
+    /// asked again until they change. (A job whose chart or records did
+    /// not read keeps nothing: [`Finder::failed`].)
     pub fn none(&self) -> Vec<Made> {
         self.wants
             .iter()
@@ -1085,6 +1085,10 @@ pub struct Finder {
     generation: Option<u64>,
     /// A play runs: no job begins ([`Finder::set_playing`]).
     playing: bool,
+    /// The song whose last job could not read its chart or records: not
+    /// asked again until it is shown again or the history changes
+    /// ([`Finder::failed`]).
+    failed: Option<String>,
 }
 
 impl Finder {
@@ -1093,6 +1097,7 @@ impl Finder {
     /// end).
     pub fn select(&mut self, history: &History, loaded: bool, song: Option<&str>) -> Option<Job> {
         self.song = song.map(str::to_string);
+        self.failed = None;
         self.next(history, loaded)
     }
 
@@ -1103,6 +1108,7 @@ impl Finder {
             return None;
         }
         self.generation = Some(generation);
+        self.failed = None;
         self.next(history, loaded)
     }
 
@@ -1112,6 +1118,17 @@ impl Finder {
         for m in made {
             keep(m);
         }
+        self.next(history, loaded)
+    }
+
+    /// `job` could not read its chart or its records (desktop's library
+    /// still being read, the web's storage away for a moment): nothing
+    /// kept for its plays, so that its song is asked again when it is
+    /// shown again or the history changes, never at once (code review 5,
+    /// spots L5); the next job, if another song's is needed.
+    pub fn failed(&mut self, job: &Job, history: &History, loaded: bool) -> Option<Job> {
+        self.busy = false;
+        self.failed = Some(job.song.clone());
         self.next(history, loaded)
     }
 
@@ -1135,7 +1152,7 @@ impl Finder {
     }
 
     fn next(&mut self, history: &History, loaded: bool) -> Option<Job> {
-        if self.busy || !loaded || self.playing {
+        if self.busy || !loaded || self.playing || self.failed == self.song {
             return None;
         }
         let job = Job::of(history, self.song.as_deref()?, model::kept().as_deref())?;

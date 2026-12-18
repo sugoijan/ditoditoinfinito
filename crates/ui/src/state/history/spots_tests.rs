@@ -387,6 +387,41 @@ fn spots_are_asked_for_kept_and_made_again_after_a_play() {
     forget();
 }
 
+/// A job whose chart or records did not read keeps nothing: its song is
+/// not asked again at once, but when it is shown again or the history
+/// changes (code review 5, spots L5).
+#[test]
+fn a_job_that_did_not_read_is_asked_again_when_its_song_shows_again() {
+    forget();
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let plays = many(&song, &[err, err, err]);
+    let mut h = History::default();
+    for (id, s, _) in &plays {
+        h.add(id.clone(), s.clone());
+    }
+    let mut finder = Finder::default();
+    let job = finder.select(&h, true, Some("s1")).expect("three plays");
+    let key = job.wants[0].key.clone();
+    // Nothing read: nothing kept, and not asked again at once.
+    assert_eq!(finder.failed(&job, &h, true), None);
+    assert!(kept(&h, &key).is_none());
+    let moved = finder.changed(&h, true, 0).expect("the history moved");
+    assert_eq!(moved, job);
+    assert_eq!(finder.failed(&moved, &h, true), None);
+    // Shown again (another song, then this one): asked again.
+    assert_eq!(finder.select(&h, true, Some("s2")), None);
+    let again = finder.select(&h, true, Some("s1")).expect("asked again");
+    assert_eq!(again, job);
+    let entries: Vec<PlayEntry> = plays.iter().map(|(_, _, e)| e.clone()).collect();
+    assert_eq!(finder.done(&h, true, work(&again, &song, &entries)), None);
+    assert!(kept(&h, &key).is_some());
+    forget();
+}
+
 /// A job worked a play at a time ([`Working`], the web's turns) gives
 /// what [`work`] gives at once (desktop's), each turn judging one play
 /// at most, a play whose record was not read left out as there (code
