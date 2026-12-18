@@ -182,6 +182,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/library/mod.rs", "count = report.duplicates.len()", Number),
     ("desktop/src/library/mod.rs", r#"kind = "folder not read""#, Kind),
     ("desktop/src/library/mod.rs", "count = report.missing.len()", Number),
+    // a song source plugin's id (its folder's name, as managed.rs's).
+    ("desktop/src/library/mod.rs", "plugin = %plugin", Kind),
+    ("desktop/src/library/mod.rs", "shadowed = n", Number),
     ("desktop/src/logging.rs", r#"version = env!("CARGO_PKG_VERSION")"#, Kind),
     ("desktop/src/logging.rs", "system = std::env::consts::OS", Device),
     ("desktop/src/logging.rs", "arch = std::env::consts::ARCH", Device),

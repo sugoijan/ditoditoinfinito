@@ -29,7 +29,7 @@ pub mod offer;
 
 use ddi_library::path::{RelPath, RelPathBuf};
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, mpsc};
@@ -1293,6 +1293,10 @@ pub struct Library {
     /// The songs plugins keep in stores of their own (`managed`), by
     /// plugin (`managed::plugin_songs`).
     plugin_songs: BTreeMap<String, Vec<LibSong>>,
+    /// How many of each plugin's kept songs the list passes over, their
+    /// ids listed already (by a folder's song, the importer's, a plugin
+    /// before it), as last said in a record.
+    shadowed: BTreeMap<String, usize>,
     /// A share's songs (`crate::share`), listed alone in song select's
     /// shared mode; no scan touches them.
     pub shared_songs: Vec<LibSong>,
@@ -1324,6 +1328,7 @@ impl Library {
             folder_songs: Vec::new(),
             managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
+            shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
             report: Report::default(),
             scanning: false,
@@ -1392,17 +1397,51 @@ impl Library {
         self.merge_songs()
     }
 
+    /// Each plugin whose count of songs passed over (their ids listed
+    /// already) changed, said in a record: the plugin and the count, never
+    /// the ids (a plugin's own words).
+    fn say_shadowed(&mut self, now: BTreeMap<String, usize>) {
+        let plugins: BTreeSet<&String> = now.keys().chain(self.shadowed.keys()).collect();
+        for plugin in plugins {
+            let n = now.get(plugin).copied().unwrap_or(0);
+            if self.shadowed.get(plugin).copied().unwrap_or(0) != n {
+                ddi_log::warn!(
+                    target: "ddi::sources",
+                    plugin = %plugin,
+                    shadowed = n,
+                    "songs a plugin keeps passed over, their ids listed already"
+                );
+            }
+        }
+        self.shadowed = now;
+    }
+
     fn merge_songs(&mut self) -> bool {
         let mut seen = HashSet::new();
-        let mut songs: Vec<_> = self
-            .folder_songs
-            .iter()
-            .chain(&self.managed_songs)
-            .chain(self.plugin_songs.values().flatten())
-            .chain(&self.shared_songs)
-            .filter(|s| seen.insert(s.entry.id.as_str()))
-            .cloned()
-            .collect();
+        let mut shadowed: BTreeMap<String, usize> = BTreeMap::new();
+        let mut songs: Vec<LibSong> = Vec::new();
+        for s in self.folder_songs.iter().chain(&self.managed_songs) {
+            if seen.insert(s.entry.id.as_str()) {
+                songs.push(s.clone());
+            }
+        }
+        // A plugin's song whose id is listed already is passed over,
+        // counted (code review 5, plugins L4).
+        for (plugin, kept) in &self.plugin_songs {
+            for s in kept {
+                if seen.insert(s.entry.id.as_str()) {
+                    songs.push(s.clone());
+                } else {
+                    *shadowed.entry(plugin.clone()).or_default() += 1;
+                }
+            }
+        }
+        for s in &self.shared_songs {
+            if seen.insert(s.entry.id.as_str()) {
+                songs.push(s.clone());
+            }
+        }
+        self.say_shadowed(shadowed);
         // The list's order, by pack and title; what reads it only filters.
         songs.sort_by_cached_key(|s| (s.pack.to_lowercase(), s.entry.title.to_lowercase()));
         if self.songs == songs {
@@ -2212,6 +2251,7 @@ mod managed_merge_tests {
             folder_songs: vec![song("same", "Folder")],
             managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
+            shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
             report: Report::default(),
             scanning: false,
@@ -2239,6 +2279,73 @@ mod managed_merge_tests {
         assert_eq!(library.plugins_listed().collect::<Vec<_>>(), ["b"]);
     }
 
+    /// A kept song whose id a folder song, or another plugin listed
+    /// first, has already is passed over with a record (code review 5,
+    /// plugins L4): counted by plugin, said once a count changes, the ids
+    /// never.
+    #[test]
+    fn kept_songs_passed_over_for_an_id_listed_already_are_counted() {
+        let cap = ddi_log::testing::capture("ddi::sources=debug");
+        let mut library = Library {
+            songs: Vec::new(),
+            folder_songs: vec![song("u-0123456789abcdef", "Folder")],
+            managed_songs: Vec::new(),
+            plugin_songs: BTreeMap::new(),
+            shadowed: BTreeMap::new(),
+            shared_songs: Vec::new(),
+            report: Report::default(),
+            scanning: false,
+            from_cache: false,
+            rx: None,
+            cached_ms: None,
+            generation: Arc::new(AtomicU64::new(1)),
+            wake: Arc::new(|| {}),
+            cache: None,
+        };
+        let records = |cap: &ddi_log::testing::Capture| -> Vec<(String, String)> {
+            cap.take()
+                .iter()
+                .filter(|r| r.message.starts_with("songs a plugin keeps passed over"))
+                .map(|r| {
+                    let names: Vec<&str> = r.fields.iter().map(|(n, _)| *n).collect();
+                    assert_eq!(names, ["plugin", "shadowed"], "no id said");
+                    let field = |n: &str| ddi_log::testing::text(r, n).unwrap_or_default();
+                    (field("plugin"), field("shadowed"))
+                })
+                .collect()
+        };
+        library.set_plugin_songs(
+            "aaa",
+            vec![song("u-0123456789abcdef", "Hidden"), song("k-1", "A")],
+        );
+        assert_eq!(records(&cap), [("aaa".to_string(), "1".to_string())]);
+        // Another plugin naming the first's id: its row passed over.
+        library.set_plugin_songs("danoni", vec![song("k-1", "Shadowed"), song("d-1", "D")]);
+        assert_eq!(records(&cap), [("danoni".to_string(), "1".to_string())]);
+        // Nothing new: said once.
+        library.set_plugin_songs("danoni", vec![song("k-1", "Shadowed"), song("d-1", "D")]);
+        library.set_shared(Vec::new());
+        assert_eq!(records(&cap), Vec::<(String, String)>::new());
+        let titles: Vec<&str> = library
+            .songs
+            .iter()
+            .map(|s| s.entry.title.as_str())
+            .collect();
+        assert!(
+            !titles.contains(&"Hidden") && !titles.contains(&"Shadowed"),
+            "{titles:?}"
+        );
+        // The clash gone: said as none.
+        library.set_plugin_songs("aaa", vec![song("k-2", "A")]);
+        assert_eq!(
+            records(&cap),
+            [
+                ("aaa".to_string(), "0".to_string()),
+                ("danoni".to_string(), "0".to_string())
+            ]
+        );
+    }
+
     #[test]
     fn imports_survive_cached_and_scanned_news_with_folder_priority() {
         let (tx, rx) = mpsc::channel();
@@ -2247,6 +2354,7 @@ mod managed_merge_tests {
             folder_songs: Vec::new(),
             managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
+            shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
             report: Report::default(),
             scanning: true,
