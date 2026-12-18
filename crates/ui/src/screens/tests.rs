@@ -3433,6 +3433,42 @@ fn a_results_line_waiting_its_beat_is_said_without_another_event() {
     assert_eq!(*log.borrow(), ["landed"]);
 }
 
+/// D4 after the landing (review 5, M4): a screen opened over the results
+/// once their grade has landed (Settings over them, on desktop an
+/// overlay while their sound lingers) tells the shell once more, as
+/// covered, so that the voice stops.
+#[test]
+fn a_screen_over_the_results_after_the_landing_tells_the_shell_covered() {
+    use super::data::GradeReveal;
+    use super::results::{ActionFn, Landed, ResultsActions, ResultsScreen};
+    let env = env();
+    let mut data = sample::results();
+    data.grade = "B".into();
+    data.reveal = Some(GradeReveal {
+        ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+        earned: 2,
+        shares: vec![0.0, 0.5, 0.8, 1.0],
+        score: None,
+        stats: Vec::new(),
+    });
+    let log: Rc<RefCell<Vec<Landed>>> = Rc::default();
+    let said = log.clone();
+    let actions = ResultsActions {
+        landed: Some(Rc::new(move |env: &Env, _: &mut crate::Cx| {
+            said.borrow_mut().push(env.state.borrow().landed)
+        }) as ActionFn),
+        ..ResultsActions::default()
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(env.clone(), data, actions));
+    h.run_on_demand(15.0);
+    assert_eq!(*log.borrow(), [Landed::Revealed]);
+    h.push(sample::select_screen(&env, None));
+    h.run(0.1);
+    assert_eq!(*log.borrow(), [Landed::Revealed, Landed::Covered]);
+}
+
+
 /// The play history opens from Freeplay's song select alone (More's item,
 /// H and its footer hint): a share's song select and a room's offer none,
 /// and their H opens nothing.

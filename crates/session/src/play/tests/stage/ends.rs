@@ -152,3 +152,63 @@ fn a_quit_stops_what_speaks_and_its_line_follows_at_once() {
         .and_then(|l| l.cut);
     assert!(cut.is_some(), "{:?}", log.lines);
 }
+
+/// The voice's sound of `length` seconds started last in `calls`: its id.
+fn voiced_id(calls: &[String], length: f64) -> Option<String> {
+    let start = format!("play_voice {length:?} at ");
+    calls
+        .iter()
+        .rev()
+        .find(|c| c.contains(&start))
+        .and_then(|c| c.rsplit("-> ").next())
+        .map(str::to_string)
+}
+
+/// M4: Settings opened over the results once their grade landed (on
+/// desktop an overlay, the results' sound lingering): the line said is
+/// faded and the cheer after it stopped before it begins (the study's
+/// `covered-after-landing`).
+#[test]
+fn settings_over_the_results_after_the_landing_stops_their_lines() {
+    use crate::announcer::Landed;
+    use ddi_library::announcer::Grade;
+    let settings = Settings {
+        announcer: Some("voice".into()),
+        ruleset: "itg".into(),
+        ..Settings::default()
+    };
+    let song = bundled("beatucada");
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut config = SessionConfig::from_settings(&settings, true, None);
+    config.results_line_waits = true;
+    let mut s = PlaySession::start(
+        &song,
+        3,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        110.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    s.set_voice(long_voice(&[
+        (Line::Grade(Grade::Aaaa), 2.0),
+        (Line::Cheer, 1.5),
+    ]));
+    run(&mut s, &clock, 60.0, 300.0).expect("the play ends");
+    *clock.borrow_mut() += 2.5;
+    s.say_results_line_landed(Landed::Revealed);
+    let calls = s.audio().calls.clone();
+    let grade = voiced_id(&calls, 2.0).expect("the grade's line");
+    let cheer = voiced_id(&calls, 1.5).expect("the cheer, after it");
+    *clock.borrow_mut() += 0.3;
+    s.say_results_line_landed(Landed::Covered);
+    let after = &s.audio().calls[calls.len()..];
+    for id in [&grade, &cheer] {
+        assert!(
+            after.iter().any(|c| c.contains(&format!("stop {id} over"))),
+            "{id} not stopped: {after:?}"
+        );
+    }
+    assert!(!after.iter().any(|c| c.contains("play_voice")), "{after:?}");
+}

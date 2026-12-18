@@ -3187,6 +3187,23 @@ impl<B> Announcer<B> {
         self.flush(audio);
     }
 
+    /// Settings opened over the results at `now` (audio clock) once their
+    /// grade has landed (D4 after the landing, review 5, M4): the line
+    /// said faded, those after it dropped, nothing more said there.
+    pub fn covered<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
+        if !self.speaking() {
+            return;
+        }
+        let t = now + LEAD;
+        let place = if self.stage.is_some() {
+            Place::Stage
+        } else {
+            Place::Results
+        };
+        self.decide(audio, t, &[moments::landing("covered", t, place)]);
+        self.flush(audio);
+    }
+
     /// [`Announcer::results_landed`] at the reveal's end.
     pub fn results<A: AudioBackend<Buffer = B>>(
         &mut self,

@@ -145,7 +145,8 @@ pub struct ResultsActions {
     /// revealed; at the reveal's end, under reduced motion too, or the
     /// press that skips it, or another screen over them; how, the
     /// screen's state's `landed`): the shell's announcer says the
-    /// results' line now. Called once.
+    /// results' line now. Called once; and once more, `Covered`, where
+    /// another screen opens over them after it (D4: what is said stops).
     pub landed: Option<ActionFn>,
     /// A battle stage's standings came to a line of the announcer's
     /// ([`StandingCue`]): the place in the stage as the points come in,
@@ -348,6 +349,9 @@ pub struct ResultsScreen {
     reveal: Option<Revealing>,
     /// The shell was told the grade landed ([`ResultsActions::landed`]).
     landed: bool,
+    /// The shell was told the results were covered (D4), as the grade
+    /// landed or after it.
+    covered: bool,
     /// A pointer's press skipped the reveal: the rest of its gesture does
     /// nothing else.
     swallow: bool,
@@ -414,6 +418,7 @@ impl ResultsScreen {
             stage_lines: Default::default(),
             reveal,
             landed: false,
+            covered: false,
             say_at: None,
             swallow: false,
             grade_at: Default::default(),
@@ -2063,11 +2068,17 @@ impl ResultsScreen {
         }
     }
 
-    /// The shell told, once, that the grade landed, and `how`.
+    /// The shell told, once, that the grade landed, and `how`; covered
+    /// once it had (D4: Settings opened over the results after it, its
+    /// voice stopped; review 5, M4), told once more as covered.
     fn tell_landed(&mut self, cx: &mut Cx, how: Landed) {
-        if std::mem::replace(&mut self.landed, true) {
+        let covered = how == Landed::Covered;
+        if std::mem::replace(&mut self.landed, true)
+            && (!covered || std::mem::replace(&mut self.covered, true))
+        {
             return;
         }
+        self.covered |= covered;
         self.env.state.borrow_mut().landed = how;
         if let Some(landed) = self.actions.landed.clone() {
             let env = self.env.clone();

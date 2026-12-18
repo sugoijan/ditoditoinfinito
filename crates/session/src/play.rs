@@ -546,16 +546,21 @@ impl<B> ResultsLine<B> {
     }
 
     /// [`ResultsLine::say`], the grade having `landed` so (D3, D4): the
-    /// lines said (their folders); nothing a second time.
+    /// lines said (their folders); nothing a second time. Covered once
+    /// it was said (Settings over the results after the landing): what
+    /// is said stops.
     pub fn say_landed<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
         landed: crate::announcer::Landed,
     ) -> Vec<String> {
+        let now = audio.now().context_time;
         let Some(held) = self.held.take() else {
+            if landed == crate::announcer::Landed::Covered {
+                self.announcer.covered(audio, now);
+            }
             return Vec::new();
         };
-        let now = audio.now().context_time;
         let before = self.announcer.trace.next_id();
         held.say(&mut self.announcer, audio, now, &self.grades, landed);
         self.said_since(before)
@@ -2761,14 +2766,19 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
 
     /// [`PlaySession::say_results_line`], the grade having `landed` so
     /// (D3: a press skipped the reveal; D4: Settings over the results).
+    /// Covered once it was said (Settings over the results after the
+    /// landing): what is said stops.
     pub fn say_results_line_landed(&mut self, landed: crate::announcer::Landed) {
-        let Some(held) = self.held_line.take() else {
-            return;
-        };
         let Some(audio) = self.audio.0.as_mut() else {
             return;
         };
         let now = audio.now().context_time;
+        let Some(held) = self.held_line.take() else {
+            if landed == crate::announcer::Landed::Covered {
+                self.announcer.covered(audio, now);
+            }
+            return;
+        };
         held.say(
             &mut self.announcer,
             audio,
