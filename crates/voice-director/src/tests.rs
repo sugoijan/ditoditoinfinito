@@ -2074,3 +2074,44 @@ fn a_replay_says_the_stored_lines_and_the_results_wait_for_them() {
         });
     assert_eq!(said, Some(21.4));
 }
+
+/// Review 5, M2: time run on ahead (`flush`, a play's end) starts the
+/// line waiting behind the one speaking; a skip at an instant before it
+/// begins ends both: the line sounding then faded, the one started ahead
+/// stopped before it begins, and the voice free at once.
+#[test]
+fn a_skip_after_time_ran_on_ends_every_line_started() {
+    let rules = Rules::default();
+    let p = pack(false);
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    d.frame(10.0, &[m(10.0, "life_lost")], &mut lines);
+    d.frame(10.1, &[m(10.1, "cleared")], &mut lines);
+    assert!(d.has_waiting());
+    assert!(d.flush(&mut lines));
+    let started: Vec<(usize, f64)> = d
+        .commands()
+        .filter_map(|c| match c {
+            Command::Start { sound, at, .. } => Some((sound, at)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(started, [(0, 10.0), (1, 11.0)]);
+    let skip = Moment {
+        place: Some(Place::Results),
+        ..m(10.5, "skip")
+    };
+    d.frame(10.5, &[skip], &mut lines);
+    let faded: Vec<usize> = d
+        .commands()
+        .filter_map(|c| match c {
+            Command::Fade { sound, at: 10.5, .. } => Some(sound),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(faded.len(), 2, "{faded:?}");
+    assert!(faded.contains(&0) && faded.contains(&1), "{faded:?}");
+    assert!(d.speaking().is_none());
+    assert_eq!(d.entry(0).unwrap().fate, Fate::SaidThenCut);
+    assert_eq!(d.entry(1).unwrap().fate, Fate::SaidThenCut);
+}

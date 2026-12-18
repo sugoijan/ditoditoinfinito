@@ -192,6 +192,10 @@ impl std::ops::IndexMut<usize> for Book {
     }
 }
 
+/// The most lines said before the one said last a director keeps while
+/// time is run on ahead ([`Director::flush`]).
+const BEFORE: usize = 8;
+
 /// The line said last, while its sound lasts.
 #[derive(Clone, Debug)]
 struct Now {
@@ -245,6 +249,14 @@ pub struct Director<'a> {
     /// after its voice may still draw the retort (C6's window, for a
     /// sound whose tail is shorter than it).
     ended: Option<Now>,
+    /// The lines said before `now` while time was run on ahead of the
+    /// caller ([`Director::flush`]: the play's end, the results' lines),
+    /// each kept until a later instant is past its sound: at an instant
+    /// before `now` begins, one of them is the line sounding, and those
+    /// after it have not begun (review 5, M2).
+    before: Vec<Now>,
+    /// Time is being run on ahead ([`Director::flush`]).
+    flushing: bool,
     waiting: Vec<Queued>,
     cooldowns: BTreeMap<String, f64>,
     /// Takes said a line, for its rotation.
@@ -329,6 +341,8 @@ impl<'a> Director<'a> {
             started: place,
             now: None,
             ended: None,
+            before: Vec::new(),
+            flushing: false,
             waiting: Vec::new(),
             cooldowns: BTreeMap::new(),
             said: BTreeMap::new(),
@@ -401,6 +415,7 @@ impl<'a> Director<'a> {
         let speaking = self.now.as_ref().filter(|n| !n.freed).map(|n| n.entry);
         speaking
             .into_iter()
+            .chain(self.before.iter().map(|n| n.entry))
             .chain(self.waiting.iter().map(|w| w.entry))
             .chain(self.skipped.map(|(id, _, _)| id))
             .chain(self.held.as_ref().map(|h| h.entry))
@@ -450,6 +465,7 @@ impl<'a> Director<'a> {
     /// end, the results' lines), the starts given for the times ahead.
     pub fn flush(&mut self, lines: &mut dyn Lines) -> bool {
         let mut changed = false;
+        self.flushing = true;
         while !self.waiting.is_empty() || self.retort_wait.is_some() {
             let free = self
                 .now
@@ -474,6 +490,7 @@ impl<'a> Director<'a> {
             }
             changed = true;
         }
+        self.flushing = false;
         changed
     }
 
@@ -554,6 +571,7 @@ impl<'a> Director<'a> {
         // one here.
         self.now = None;
         self.ended = None;
+        self.before.clear();
         let p = Pending {
             class: kind.class,
             kind,
@@ -618,6 +636,10 @@ impl<'a> Director<'a> {
         let mut changed = false;
         // A due passed is no longer ahead.
         self.dues.retain(|&d| d >= to - 1e-9);
+        // A line said before the one said last, its sound over by now.
+        if !self.flushing {
+            self.before.retain(|n| n.sound_end > to);
+        }
         loop {
             let free = self
                 .now
@@ -1268,8 +1290,15 @@ impl<'a> Director<'a> {
             (action, rule) = (Action::Cut, CutRule::CommentOverIntro);
         }
         // D2 and O17: a results line against the play's end line, never
-        // over it.
-        if n.end && kind.group.at_results() && !kind.has(Tag::End) {
+        // over it (time run on ahead, the end line may be sounding under
+        // a line said after it that has not begun).
+        let end = n.end
+            || (n.start > t
+                && self
+                    .before
+                    .iter()
+                    .any(|p| p.end && p.start <= t && t < p.sound_end));
+        if end && kind.group.at_results() && !kind.has(Tag::End) {
             let left = self.end_left(&n, t, lines);
             let past = left > choices.end_line_bound;
             match choices.end_line {
@@ -1544,6 +1573,42 @@ impl<'a> Director<'a> {
             self.drop_entry(w.entry, t, reason);
         }
         self.fades.retain(|f| f.until > t);
+        // Time was run on ahead and the line said last has not begun
+        // (review 5, M2): the line sounding at `t` among those said before
+        // it is cut with it, and those after that, not begun either.
+        let before = std::mem::take(&mut self.before);
+        if n.start > t {
+            let sounding = before
+                .iter()
+                .filter(|p| p.start <= t)
+                .max_by(|a, b| a.start.total_cmp(&b.start))
+                .map(|p| p.entry);
+            for p in before {
+                if p.entry != n.entry && (p.start > t || Some(p.entry) == sounding) {
+                    let voice = t < p.voiced_end.max(p.start);
+                    self.fade_out(&p, t, by, rule, fade, shape, next, voice);
+                }
+            }
+        }
+        let voice = !n.freed && t < n.voiced_end.max(n.start);
+        self.fade_out(&n, t, by, rule, fade, shape, next, voice);
+        next
+    }
+
+    /// Line `n` faded out at `t` for entry `by` ([`Director::cut_as`]):
+    /// cut in its voice where `voice` (in its tail, it was said whole).
+    #[allow(clippy::too_many_arguments)]
+    fn fade_out(
+        &mut self,
+        n: &Now,
+        t: f64,
+        by: usize,
+        rule: CutRule,
+        fade: f64,
+        shape: Shape,
+        next: f64,
+        voice: bool,
+    ) {
         // A line cut ends with its fade.
         if let Some((end, by)) = self.last_end
             && by == n.entry
@@ -1568,7 +1633,7 @@ impl<'a> Director<'a> {
             });
         }
         // Cut in its voice: in its tail, it was said whole.
-        if !n.freed && t < n.voiced_end.max(n.start) {
+        if voice {
             self.trace[n.entry].steps.push(Step::Cut {
                 at: t,
                 by,
@@ -1579,7 +1644,6 @@ impl<'a> Director<'a> {
             });
             self.trace[n.entry].fate = Fate::SaidThenCut;
         }
-        next
     }
 
     /// A quit or a restart (entry `id`) at `t`: the line speaking faded,
@@ -1731,6 +1795,16 @@ impl<'a> Director<'a> {
             Fate::Said
         };
         e.sense = Some(sense);
+        // Time run on ahead: the line said before this one may still be
+        // the one sounding at a later instant (review 5, M2).
+        if self.flushing
+            && let Some(old) = self.now.take()
+        {
+            if self.before.len() == BEFORE {
+                self.before.remove(0);
+            }
+            self.before.push(old);
+        }
         self.now = Some(Now {
             entry: id,
             sound,
