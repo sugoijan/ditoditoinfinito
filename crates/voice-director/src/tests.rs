@@ -2421,3 +2421,53 @@ fn the_studys_takes_come_round_as_the_games() {
         .collect();
     assert_eq!(said, [1, 2, 0, 1]);
 }
+
+/// A class's and a sense's words, as the announcer log stores them
+/// (cleanup 7: one table, byte for byte the old ones; `ddi-session`'s
+/// log tests hold them to the serialized names).
+#[test]
+fn class_and_sense_words_are_their_serialized_names() {
+    let classes: Vec<&str> = Class::ALL.iter().map(|c| c.word()).collect();
+    assert_eq!(classes, ["opening", "urgent", "outcome", "event", "remark"]);
+    for c in Class::ALL {
+        assert_eq!(c.word(), c.name().to_lowercase());
+    }
+    let senses: Vec<(&str, &str)> = Sense::ALL.iter().map(|s| (s.word(), s.name())).collect();
+    assert_eq!(
+        senses,
+        [
+            ("praise", "praise"),
+            ("bad_news", "bad news"),
+            ("neutral", "neutral")
+        ]
+    );
+    // The log's stored strings: a moment of every class and sense, read
+    // back as packed.
+    let mut log = crate::log::AnnouncerLog::new(
+        1,
+        "voice-director-v0",
+        crate::log::LogAnnouncer {
+            id: "a".into(),
+            choice: "en".into(),
+        },
+    );
+    for (i, c) in Class::ALL.into_iter().enumerate() {
+        log.moments.push(crate::log::LogMoment {
+            at: i as f64,
+            kind: "x".into(),
+            class: Some(c),
+            sense: Some(Sense::ALL[i % 3]),
+            until: None,
+            subject: None,
+            line: None,
+        });
+    }
+    let packed = log.pack();
+    for w in classes.iter().chain(&["praise", "bad_news", "neutral"]) {
+        assert!(
+            packed.windows(w.len()).any(|x| x == w.as_bytes()),
+            "{w} not stored as itself"
+        );
+    }
+    assert_eq!(crate::log::AnnouncerLog::unpack(&packed), Some(log));
+}

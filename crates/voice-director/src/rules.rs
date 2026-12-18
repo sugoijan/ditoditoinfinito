@@ -43,6 +43,18 @@ impl Class {
             Class::Opening => "Opening",
         }
     }
+
+    /// Its word, as serialized: the announcer log's, a pack script's
+    /// and the studio's (`remark`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Class::Remark => "remark",
+            Class::Event => "event",
+            Class::Outcome => "outcome",
+            Class::Urgent => "urgent",
+            Class::Opening => "opening",
+        }
+    }
 }
 
 /// Praise, bad news or neutral (section 2.9).
@@ -52,6 +64,29 @@ pub enum Sense {
     Praise,
     BadNews,
     Neutral,
+}
+
+impl Sense {
+    pub const ALL: [Sense; 3] = [Sense::Praise, Sense::BadNews, Sense::Neutral];
+
+    /// Its word, as serialized: the announcer log's, a pack script's and
+    /// the studio's (`bad_news`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Sense::Praise => "praise",
+            Sense::BadNews => "bad_news",
+            Sense::Neutral => "neutral",
+        }
+    }
+
+    /// In a sentence: the traces' words and the study's (`bad news`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Sense::Praise => "praise",
+            Sense::BadNews => "bad news",
+            Sense::Neutral => "neutral",
+        }
+    }
 }
 
 /// What a new moment does to the line being said.

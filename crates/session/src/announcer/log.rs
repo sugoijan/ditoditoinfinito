@@ -14,6 +14,25 @@ mod tests {
     use ddi_library::path::RelPath;
     use ddi_voice_director::log::{base64_decode, base64_encode, within};
 
+    /// A class's and a sense's words are their serialized names (the
+    /// rules', the trace's and the log's form, cleanup 7).
+    #[test]
+    fn class_and_sense_words_are_their_serialized_names() {
+        use ddi_voice_director::{Class, Sense};
+        for c in Class::ALL {
+            assert_eq!(
+                serde_json::to_string(&c).unwrap(),
+                format!("\"{}\"", c.word())
+            );
+        }
+        for s in Sense::ALL {
+            assert_eq!(
+                serde_json::to_string(&s).unwrap(),
+                format!("\"{}\"", s.word())
+            );
+        }
+    }
+
     /// The core's copies of the game's helpers say what the game's say:
     /// a take's hash, base64 and a path that stays in its pack.
     #[test]

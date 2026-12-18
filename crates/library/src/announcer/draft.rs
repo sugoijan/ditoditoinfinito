@@ -2036,10 +2036,7 @@ impl Draft {
                 fields.push(format!("tags = {}", lua_list(&t.tags)));
             }
             if let Some(sense) = t.sense {
-                fields.push(format!(
-                    "sense = {}",
-                    lua_string(super::script::sense_word(sense))
-                ));
+                fields.push(format!("sense = {}", lua_string(sense.word())));
             }
             if let Some(when) = &t.when {
                 let conditions: Vec<String> = when
@@ -2081,10 +2078,7 @@ impl Draft {
                 ));
             }
             if let Some(sense) = mark.sense {
-                fields.push(format!(
-                    "sense = {}",
-                    lua_string(super::script::sense_word(sense))
-                ));
+                fields.push(format!("sense = {}", lua_string(sense.word())));
             }
             lua += &format!(
                 "pack:line({}, {{ {} }})\n",

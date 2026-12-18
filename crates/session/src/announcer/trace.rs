@@ -54,15 +54,6 @@ pub struct Entry {
     pub fate: Fate,
 }
 
-/// A sense in a sentence.
-fn sense_name(s: Sense) -> &'static str {
-    match s {
-        Sense::Praise => "praise",
-        Sense::BadNews => "bad news",
-        Sense::Neutral => "neutral",
-    }
-}
-
 /// Whether the announcer's report counted it among the lines passed over
 /// (the old `Report::dropped`, now [`Trace::dropped`]): all but the
 /// pack's lack, a sound not decoded and no room before the first note.
@@ -387,21 +378,17 @@ impl Entry {
             let words = match step {
                 // Never kept (`super::Announcer::entry`).
                 Step::Raised { .. } => continue,
-                Step::Lowered { from, to } => format!(
-                    "the pack's {} line, not {}",
-                    to.name().to_lowercase(),
-                    from.name().to_lowercase()
-                ),
-                Step::ClassRaised { from, to } => format!(
-                    "raised by the pack to {}, from {}",
-                    to.name().to_lowercase(),
-                    from.name().to_lowercase()
-                ),
+                Step::Lowered { from, to } => {
+                    format!("the pack's {} line, not {}", to.word(), from.word())
+                }
+                Step::ClassRaised { from, to } => {
+                    format!("raised by the pack to {}, from {}", to.word(), from.word())
+                }
                 Step::SenseSet { from, to, take } => format!(
                     "said as {} by the pack's {}, not {}",
-                    sense_name(*to),
+                    to.name(),
                     if *take { "take" } else { "line" },
-                    sense_name(*from)
+                    from.name()
                 ),
                 Step::FellBack { wanted, said } => {
                     format!("{} not there, {} instead", line(wanted), line(said))
@@ -440,7 +427,7 @@ impl Entry {
                             format!("{family} until {until:.3}")
                         }
                         Reason::Outranked { by, class } => {
-                            format!("#{by}, {} line, speaking", class.name().to_lowercase())
+                            format!("#{by}, {} line, speaking", class.word())
                         }
                         Reason::WindowPassed {
                             until,

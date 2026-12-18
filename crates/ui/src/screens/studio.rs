@@ -14,7 +14,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::studio as m;
 use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take, Warning};
 use ddi_library::announcer::examples::{self, Set};
-use ddi_library::announcer::kinds::{self, Class, Sense};
+use ddi_library::announcer::kinds::{self, Sense};
 use ddi_library::announcer::{
     Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken, past_1000,
 };
@@ -74,22 +74,6 @@ pub fn earliest_landing(timing: &super::results_reveal::RevealTiming) -> f64 {
     ddi_engine::player::END_MARGIN + lowest.end() + timing.say_after
 }
 
-/// A class as the page's messages name it.
-fn class_word(class: Class) -> &'static str {
-    match class {
-        Class::Opening => "opening",
-        Class::Urgent => "urgent",
-        Class::Outcome => "outcome",
-        Class::Event => "event",
-        Class::Remark => "remark",
-    }
-}
-
-/// A sense as the page's messages name it.
-fn sense_word(sense: Sense) -> &'static str {
-    ddi_library::announcer::script::sense_word(sense)
-}
-
 /// What a warning of `line`'s says ([`Draft::warnings`]).
 fn warning_text(w: &Warning, line: Line) -> UiText {
     // What a sense set changes: the retort, in a play alone.
@@ -133,13 +117,13 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     if !view.details && class_yours.is_none() && sense_yours.is_none() {
         return;
     }
-    out.push(Block::Muted(m::line_class(class_word(class)).into()));
+    out.push(Block::Muted(m::line_class(class.word()).into()));
     if let Some(c) = class_yours {
-        out.push(Block::Muted(m::line_class_yours(class_word(c)).into()));
+        out.push(Block::Muted(m::line_class_yours(c.word()).into()));
     }
-    out.push(Block::Muted(m::line_sense(sense_word(sense)).into()));
+    out.push(Block::Muted(m::line_sense(sense.word()).into()));
     if let Some(s) = sense_yours {
-        out.push(Block::Muted(m::line_sense_yours(sense_word(s)).into()));
+        out.push(Block::Muted(m::line_sense_yours(s.word()).into()));
     }
 }
 
@@ -147,7 +131,7 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
 /// warnings about it among `warnings` (round S7b).
 fn take_marks_blocks(t: &Take, line: Line, warnings: &[Warning], out: &mut Vec<Block>) {
     if let Some(s) = t.sense {
-        out.push(Block::Muted(m::take_sense(sense_word(s)).into()));
+        out.push(Block::Muted(m::take_sense(s.word()).into()));
     }
     if t.when.is_some() {
         out.push(Block::Muted(m::take_conditions().into()));

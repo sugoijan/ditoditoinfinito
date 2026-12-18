@@ -1675,11 +1675,7 @@ fn shape(s: Shape) -> &'static str {
 }
 
 fn sense(s: Sense) -> &'static str {
-    match s {
-        Sense::Praise => "praise",
-        Sense::BadNews => "bad news",
-        Sense::Neutral => "neutral",
-    }
+    s.name()
 }
 
 /// A class's plural, in plain words.

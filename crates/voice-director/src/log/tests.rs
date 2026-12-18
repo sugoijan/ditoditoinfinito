@@ -266,8 +266,8 @@ fn a_log_makes_no_more_text_of_its_strings_than_its_budget() {
                 .iter()
                 .map(|m| {
                     m.kind.len()
-                        + m.class.map_or(0, |c| class_name(c).len())
-                        + m.sense.map_or(0, |c| sense_name(c).len())
+                        + m.class.map_or(0, |c| c.word().len())
+                        + m.sense.map_or(0, |c| c.word().len())
                         + m.line.as_ref().map_or(0, String::len)
                 })
                 .sum::<usize>()

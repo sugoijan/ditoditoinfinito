@@ -210,32 +210,12 @@ pub fn to_us(s: f64) -> f64 {
     us(s) as f64 / 1e6
 }
 
-fn class_name(c: Class) -> &'static str {
-    match c {
-        Class::Remark => "remark",
-        Class::Event => "event",
-        Class::Outcome => "outcome",
-        Class::Urgent => "urgent",
-        Class::Opening => "opening",
-    }
-}
-
 fn class_of(name: &str) -> Option<Class> {
-    Class::ALL.into_iter().find(|&c| class_name(c) == name)
-}
-
-fn sense_name(s: Sense) -> &'static str {
-    match s {
-        Sense::Praise => "praise",
-        Sense::BadNews => "bad_news",
-        Sense::Neutral => "neutral",
-    }
+    Class::ALL.into_iter().find(|c| c.word() == name)
 }
 
 fn sense_of(name: &str) -> Option<Sense> {
-    [Sense::Praise, Sense::BadNews, Sense::Neutral]
-        .into_iter()
-        .find(|&s| sense_name(s) == name)
+    Sense::ALL.into_iter().find(|s| s.word() == name)
 }
 
 /// Strings numbered as first used.
@@ -402,10 +382,10 @@ impl AnnouncerLog {
                 | u8::from(m.line.is_some()) << 4;
             body.push(flags);
             if let Some(c) = m.class {
-                varint(&mut body, t.of(class_name(c)));
+                varint(&mut body, t.of(c.word()));
             }
             if let Some(s) = m.sense {
-                varint(&mut body, t.of(sense_name(s)));
+                varint(&mut body, t.of(s.word()));
             }
             if let Some(u) = m.until {
                 signed(&mut body, us(u) - at);

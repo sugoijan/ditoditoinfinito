@@ -599,58 +599,42 @@ fn cut(s: &str) -> String {
     s.chars().take(48).collect()
 }
 
-/// A sense's word (`praise`, `bad_news`, `neutral`; none: not given).
+/// A sense's word (`praise`, `bad_news`, `neutral`, [`Sense::word`];
+/// none: not given).
 pub fn read_sense(word: &str) -> Result<Option<Sense>, String> {
-    Ok(Some(match word {
-        "" => return Ok(None),
-        "praise" => Sense::Praise,
-        "bad_news" => Sense::BadNews,
-        "neutral" => Sense::Neutral,
-        _ => {
-            return Err(format!(
-                "sense \"{}\" is not praise, bad_news or neutral",
-                cut(word)
-            ));
-        }
-    }))
-}
-
-/// A sense as a script writes it.
-pub fn sense_word(sense: Sense) -> &'static str {
-    match sense {
-        Sense::Praise => "praise",
-        Sense::BadNews => "bad_news",
-        Sense::Neutral => "neutral",
+    if word.is_empty() {
+        return Ok(None);
+    }
+    match Sense::ALL.into_iter().find(|s| s.word() == word) {
+        Some(s) => Ok(Some(s)),
+        None => Err(format!(
+            "sense \"{}\" is not praise, bad_news or neutral",
+            cut(word)
+        )),
     }
 }
 
-/// A class's word (`urgent`, `outcome`, `event`, `remark`; none: not
-/// given). Never the opening class: it is the play's start's alone
-/// (plan `announcer-revamp`, section 2.3).
+/// A class's word (`urgent`, `outcome`, `event`, `remark`,
+/// [`Class::word`]; none: not given). Never the opening class: it is the
+/// play's start's alone (plan `announcer-revamp`, section 2.3).
 pub fn read_class(word: &str) -> Result<Option<Class>, String> {
-    Ok(Some(match word {
-        "" => return Ok(None),
-        "urgent" => Class::Urgent,
-        "outcome" => Class::Outcome,
-        "event" => Class::Event,
-        "remark" => Class::Remark,
-        "opening" => return Err("class opening is the play's start's alone".to_string()),
-        _ => {
-            return Err(format!(
-                "class \"{}\" is not urgent, outcome, event or remark",
-                cut(word)
-            ));
-        }
-    }))
+    match Class::ALL.into_iter().find(|c| c.word() == word) {
+        Some(Class::Opening) => Err("class opening is the play's start's alone".to_string()),
+        Some(c) => Ok(Some(c)),
+        None if word.is_empty() => Ok(None),
+        None => Err(format!(
+            "class \"{}\" is not urgent, outcome, event or remark",
+            cut(word)
+        )),
+    }
 }
 
-/// A class as a script writes it (never the opening class's).
+/// A class as a script writes it ([`Class::word`]; never the opening
+/// class's: a remark's).
 pub fn class_word(class: Class) -> &'static str {
     match class {
-        Class::Urgent => "urgent",
-        Class::Outcome => "outcome",
-        Class::Event => "event",
-        Class::Remark | Class::Opening => "remark",
+        Class::Opening => Class::Remark.word(),
+        c => c.word(),
     }
 }
 

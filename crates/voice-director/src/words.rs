@@ -23,11 +23,7 @@ fn place(p: Place) -> &'static str {
 }
 
 fn sense(s: Sense) -> &'static str {
-    match s {
-        Sense::Praise => "praise",
-        Sense::BadNews => "bad news",
-        Sense::Neutral => "neutral",
-    }
+    s.name()
 }
 
 pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
