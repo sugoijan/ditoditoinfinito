@@ -1025,13 +1025,13 @@ impl Host {
             if r.ready && r.prompt.borrow().step == PromptStep::Ready)
     }
 
-    /// The announcer's sounds for the play at its prompt are all in
-    /// (or there is no announcer): what a test waits on before a play on
-    /// a fake clock, which would outrun the decode thread; a real play
-    /// never waits for it.
+    /// The announcer's sounds for the play at its prompt (or on its
+    /// results) are all in (or there is no announcer): what a test waits
+    /// on before a play on a fake clock, which would outrun the decode
+    /// thread; a real play never waits for it.
     pub fn voice_loaded(&self) -> bool {
         match &self.stage {
-            Stage::Prompt(r) => r.voice.as_ref().is_none_or(|v| v.done()),
+            Stage::Prompt(r) | Stage::Results(r) => r.voice.as_ref().is_none_or(|v| v.done()),
             _ => true,
         }
     }
@@ -1369,6 +1369,11 @@ impl Host {
                 Stage::Results(r)
             }
             Stage::Results(mut r) => {
+                // The voice's sounds decoded since the play ended: the
+                // results' lines are said with them (review 5).
+                if let Some(v) = r.voice.as_mut() {
+                    v.poll();
+                }
                 // Their grade landed: their line, on the play's sound.
                 if let Some(landed) = self.landed.take()
                     && let Some(line) = r.results_line.as_mut()

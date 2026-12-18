@@ -142,6 +142,17 @@ pub fn set_test_delay(ms: u64) {
     TEST_DELAY_MS.store(ms, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Tests: while set, every voice's decode thread waits before it begins
+/// ([`hold_test_voices`]).
+static TEST_HOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tests: from `on`, every voice's decode thread waits to begin until it
+/// is called with `false`, so that a test has a voice's sounds come at a
+/// moment of its choosing (after a play's end, review 5).
+pub fn hold_test_voices(on: bool) {
+    TEST_HOLD.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 impl VoiceLoad {
     /// Announcer `key`'s sounds `of` a play or song select, drawn as
     /// `takes` says, decoded at `rate` Hz; `wake` is called as each comes.
@@ -173,6 +184,9 @@ impl VoiceLoad {
                 let delay = TEST_DELAY_MS.load(std::sync::atomic::Ordering::Relaxed);
                 if delay > 0 {
                     std::thread::sleep(std::time::Duration::from_millis(delay));
+                }
+                while TEST_HOLD.load(std::sync::atomic::Ordering::Relaxed) {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
                 }
                 // Ours without walking the song folders; the folders'
                 // as found since the library last scanned.
