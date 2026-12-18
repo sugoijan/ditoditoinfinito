@@ -344,6 +344,7 @@ fn begin(
     files: &[String],
     values: &Values,
     game: &str,
+    seed: u64,
 ) -> Result<(Vm, ddi_lua::Task), Stop> {
     if source.len() > MAX_SOURCE {
         return Err(Stop::script(format!(
@@ -356,7 +357,7 @@ fn begin(
         string_len: STRING_LEN,
         source_len: MAX_SOURCE,
         random_seed: 0,
-        hash_seed: SEED.load(Ordering::Relaxed),
+        hash_seed: seed,
         ..Settings::default()
     });
     let prelude = vm
@@ -440,7 +441,7 @@ fn run_on(
     hold: Hold,
     now: Option<&mut dyn FnMut() -> f64>,
 ) -> Result<Scripted, Stop> {
-    let (mut vm, mut task) = begin(source, files, values, game)?;
+    let (mut vm, mut task) = begin(source, files, values, game, SEED.load(Ordering::Relaxed))?;
     let mut zero = || 0.0;
     let has_clock = now.is_some();
     let now: &mut dyn FnMut() -> f64 = match now {
@@ -466,7 +467,7 @@ async fn run_turns_on<F: std::future::Future<Output = ()>>(
     now: Option<&mut dyn FnMut() -> f64>,
     mut pause: impl FnMut() -> F,
 ) -> Result<Scripted, Stop> {
-    let (mut vm, mut task) = begin(source, files, values, game)?;
+    let (mut vm, mut task) = begin(source, files, values, game, SEED.load(Ordering::Relaxed))?;
     let mut zero = || 0.0;
     let has_clock = now.is_some();
     let now: &mut dyn FnMut() -> f64 = match now {
@@ -763,6 +764,47 @@ mod tests {
             t += 0.01;
             t
         }
+    }
+
+    /// Review 5 (packs P1, refuted): a script that takes its sounds in
+    /// the order of `pairs` gives the same order of takes under any hash
+    /// seed (each run of the game has its own): the fork's tables walk
+    /// their keys in the order they were first set, whatever the seed,
+    /// after removals too and from a table's constructor.
+    #[test]
+    fn a_scripts_order_by_pairs_is_the_same_from_seed_to_seed() {
+        let files: Vec<String> = (0..40)
+            .map(|i| format!("en/gameplay ready/{i}.ogg"))
+            .collect();
+        let by = |walk: &str, seed: u64| {
+            let source = format!(
+                "local pack = Announcer.pack()\n\
+                 local listed = {{ ['en/gameplay ready/7.ogg'] = {{}}, x = 1, [3] = 2 }}\n\
+                 for i, f in ipairs(Announcer.files()) do listed[f] = {{}} listed[i * 7] = i end\n\
+                 for i = 1, 40, 3 do listed[i * 7] = nil listed['en/gameplay ready/' .. i .. '.ogg'] = nil end\n\
+                 listed.x = nil\n\
+                 for i = 1, 40, 6 do listed['en/gameplay ready/' .. i .. '.ogg'] = {{}} end\n\
+                 {walk}\n\
+                 return pack"
+            );
+            let (mut vm, mut task) = begin(&source, &files, &Values::new(), "en", seed).unwrap();
+            let budget = Budget {
+                fuel: FUEL,
+                deadline: f64::INFINITY,
+            };
+            let outcome = vm.run(&mut task, budget, &mut || 0.0);
+            let made = ended(&mut vm, &task, outcome, &files).unwrap();
+            made.takes
+                .iter()
+                .map(|t| t.file.to_string())
+                .collect::<Vec<_>>()
+        };
+        let walk =
+            "for f, o in pairs(listed) do if type(f) == 'string' then pack:take(f, o) end end";
+        let seeds = [0, 1, 2, 3, 0x9e37_79b9_7f4a_7c15, u64::MAX, 1 << 63, 12345];
+        let orders: BTreeSet<Vec<String>> = seeds.iter().map(|&seed| by(walk, seed)).collect();
+        assert_eq!(orders.len(), 1, "{orders:?}");
+        assert!(orders.iter().all(|o| o.len() > 20));
     }
 
     const HONEST: &str = "local n = 0 for i = 1, 20000 do n = n + i end return Announcer.pack()";
