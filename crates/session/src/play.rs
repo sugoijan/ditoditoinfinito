@@ -3252,6 +3252,16 @@ fn announcer_for<B>(
     } else {
         announcer
     };
+    // What the outlook says, for a pack's `when` (round S7a): a play of
+    // one's own, as its prior.
+    let announcer = match config
+        .outlook
+        .as_ref()
+        .filter(|_| config.replay.is_none() && !auto_play)
+    {
+        Some(o) => announcer.knowing(o),
+        None => announcer,
+    };
     // The comeback (round S3a, O12): a play of one's own (a replay, a
     // playtest, a studio's scene too), never a stage or calibration.
     let announcer =

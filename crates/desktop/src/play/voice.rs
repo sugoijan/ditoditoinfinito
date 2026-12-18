@@ -50,6 +50,9 @@ enum Arrived {
     Turns(String),
     /// The lines being decoded.
     Expect(Vec<Line>),
+    /// What its script says of its lines and takes beyond their sounds
+    /// (round S7a: classes, senses, conditions).
+    Marks(Box<ddi_library::announcer::pool::Marks>),
     /// A sound of a line, from its file (its path in the announcer), and
     /// its tail (`ddi_library::announcer::tail`, measured on the thread);
     /// its take where a play's log names it ([`Takes::named`]).
@@ -248,6 +251,9 @@ impl VoiceLoad {
                     let _ = tx.send(Arrived::Made(made));
                 }
                 let _ = tx.send(Arrived::Turns(kept.bag_key()));
+                if !kept.marks.is_empty() {
+                    let _ = tx.send(Arrived::Marks(Box::new(kept.marks.clone())));
+                }
                 let _ = tx.send(Arrived::Expect(wanted.iter().map(|(l, _)| *l).collect()));
                 for (line, files) in wanted {
                     for file in files {
@@ -307,6 +313,7 @@ impl VoiceLoad {
                     });
                 }
                 Ok(Arrived::Expect(lines)) => self.voice.borrow_mut().expect(lines),
+                Ok(Arrived::Marks(marks)) => self.voice.borrow_mut().set_marks(&marks),
                 Ok(Arrived::Sound(line, file, sound, tail, take)) => {
                     self.sounds += 1;
                     let mut voice = self.voice.borrow_mut();

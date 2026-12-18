@@ -1,0 +1,351 @@
+//! A pack's script's new keys in the game (round S7a, plan
+//! `announcer-revamp`, section 2.10): a take's `when` choosing among a
+//! line's takes at its moment, a take's sense keeping the retort away,
+//! a line's class lowered or raised, and a play kept with them replayed
+//! with the same takes.
+
+use super::*;
+use ddi_library::announcer::pool::{LineMark, Marks, TakeMark};
+use ddi_voice_director::{Class, Sense, When};
+
+/// A voice of `takes` (each a line, its file and its voiced length, with
+/// a tail of 0.6 s after it), with `marks`, as a play's of announcer
+/// "voice" with its log's takes named (`made`: none, a play's own).
+fn marked(takes: &[(Line, &str, f64)], marks: &Marks, made: Option<Made>) -> SharedVoice<f64> {
+    let mut v = Voice::default();
+    for &(line, file, voiced) in takes {
+        v.expect([line]);
+        v.add_take(line, TakeId::of(file, file.as_bytes()), voiced + 0.6, 0.6);
+    }
+    v.set_marks(marks);
+    if let Some(m) = made {
+        v.set_made(m);
+    }
+    Rc::new(RefCell::new(v))
+}
+
+fn when(pairs: &[(&str, ddi_voice_director::when::Given)]) -> When {
+    let pairs: Vec<(String, _)> = pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+    When::read(&pairs).unwrap()
+}
+
+/// `marks` with take `file` of `line` given `mark`.
+fn with_take(mut marks: Marks, line: Line, file: &str, mark: TakeMark) -> Marks {
+    marks
+        .takes
+        .entry(line.folder())
+        .or_default()
+        .insert(file.to_string(), mark);
+    marks
+}
+
+/// `marks` with `line` given `mark`.
+fn with_line(mut marks: Marks, line: Line, mark: LineMark) -> Marks {
+    marks.lines.insert(line.folder(), mark);
+    marks
+}
+
+/// A play from 0 on `voice`: the combo reaching `n` at song second 20,
+/// broken (a mistake) `after` seconds later, `lives` going from 3 to 2
+/// with the break where it is given; three seconds after.
+fn play(voice: SharedVoice<f64>, n: u32, after: f64, lives: bool) -> (Announcer<f64>, Fake) {
+    let mut audio = Fake::default();
+    let mut a = Announcer::new(true, 0.5, None, TIMING, Some(0.0))
+        .with_ahead(ahead_of(0.0, 0.25, 800))
+        .logged();
+    a.set_voice(voice);
+    let lives_at = |broken: bool| lives.then_some(if broken { 2 } else { 3 });
+    run(&mut a, &mut audio, 0.0, 20.0, |m| m.lives = lives_at(false));
+    run(&mut a, &mut audio, 20.0, 20.0 + after, |m| {
+        m.combo = n;
+        m.lives = lives_at(false);
+    });
+    let miss = 20.0 + after;
+    run(&mut a, &mut audio, miss, miss + 1.0 / 60.0, |m| {
+        m.combo = 0;
+        m.mistake = true;
+        m.lives = lives_at(true);
+    });
+    run(&mut a, &mut audio, miss + 1.0 / 60.0, miss + 3.0, |m| {
+        m.lives = lives_at(true);
+    });
+    (a, audio)
+}
+
+/// The take each line was said with (its rank among its line's sounds).
+fn takes_said(a: &Announcer<f64>) -> Vec<(String, usize)> {
+    a.trace
+        .entries()
+        .filter_map(|e| {
+            let take = e.steps.iter().find_map(|s| match s {
+                trace::Step::Said { take, .. } => Some(*take),
+                _ => None,
+            })?;
+            Some((e.line.clone()?, take))
+        })
+        .collect()
+}
+
+/// `when` chooses among a line's takes at its moment: combo stopped's
+/// big take for a combo of 200 or more broken, its small one below;
+/// each play the same for the same moments.
+#[test]
+fn when_chooses_among_a_lines_takes_at_its_moment() {
+    use ddi_voice_director::when::Given;
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.0),
+        (Line::Combo(200), "gameplay 200 combo/a.ogg", 1.0),
+        (Line::ComboStopped, "gameplay combo stopped/big.ogg", 1.0),
+        (Line::ComboStopped, "gameplay combo stopped/small.ogg", 1.0),
+    ];
+    let marks = with_take(
+        Marks::default(),
+        Line::ComboStopped,
+        "gameplay combo stopped/big.ogg",
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("broke_at_least", Given::Number(200.0))])),
+        },
+    );
+    let marks = with_take(
+        marks,
+        Line::ComboStopped,
+        "gameplay combo stopped/small.ogg",
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("combo_below", Given::Number(200.0))])),
+        },
+    );
+    let said = |n: u32| takes_said(&play(marked(&takes, &marks, None), n, 3.0, false).0);
+    let stopped = |n: u32| {
+        said(n)
+            .into_iter()
+            .find(|(l, _)| l == "gameplay combo stopped")
+            .map(|(_, t)| t)
+    };
+    // The big take (rank 0) for 250, the small one (rank 1) for 120.
+    assert_eq!(stopped(250), Some(0));
+    assert_eq!(stopped(120), Some(1));
+    // In turn they would alternate; the conditions keep each to its own.
+    assert_eq!(stopped(250), Some(0));
+    assert_eq!(said(250), said(250), "the same moments, the same takes");
+    // Without the marks, the line's first in turn, as before.
+    let plain = takes_said(&play(marked(&takes, &Marks::default(), None), 120, 3.0, false).0);
+    assert!(plain.contains(&("gameplay combo stopped".to_string(), 0)), "{plain:?}");
+    // A take whose conditions no moment meets is never said: the line
+    // with none left is not had, and nothing speaks for it.
+    let never = with_take(
+        Marks::default(),
+        Line::ComboStopped,
+        "gameplay combo stopped/big.ogg",
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("favorite", Given::Bool(true))])),
+        },
+    );
+    let one = [takes[0], takes[2]];
+    let (a, _) = play(marked(&one, &never, None), 120, 3.0, false);
+    assert_eq!(spoken(&a), ["gameplay 100 combo"]);
+    let dropped = a
+        .trace
+        .entries()
+        .find(|e| e.kind == "gameplay combo stopped")
+        .and_then(|e| e.dropped().cloned());
+    assert!(
+        matches!(dropped, Some(Reason::NoLine { .. })),
+        "{dropped:?}"
+    );
+    // The play's outlook known (a favorite): now it is.
+    let mut audio = Fake::default();
+    let outlook = Outlook {
+        favorite: true,
+        ..Outlook::default()
+    };
+    let mut a = Announcer::new(true, 0.5, None, TIMING, Some(0.0))
+        .with_ahead(ahead_of(0.0, 0.25, 800))
+        .knowing(&outlook);
+    a.set_voice(marked(&one, &never, None));
+    run(&mut a, &mut audio, 0.0, 20.0, |_| {});
+    run(&mut a, &mut audio, 20.0, 23.0, |m| m.combo = 120);
+    run(&mut a, &mut audio, 23.0, 25.0, |m| m.combo = 0);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+}
+
+/// A take's sense (O3): the milestone's take made neutral draws no
+/// retort, combo stopped said in its place; its line's sense made bad
+/// news as a whole does the same; a plain comment made praise may draw
+/// one. The trace says the sense set.
+#[test]
+fn a_takes_sense_stops_a_retort() {
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/sure.ogg", 1.5),
+        (Line::ComboStopped, "gameplay combo stopped/a.ogg", 1.0),
+        (Line::Retort, "gameplay retort/a.ogg", 1.0),
+    ];
+    let (a, _) = play(marked(&takes, &Marks::default(), None), 100, 0.5, false);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay retort"]);
+    let neutral = with_take(
+        Marks::default(),
+        Line::Combo(100),
+        "gameplay 100 combo/sure.ogg",
+        TakeMark {
+            sense: Some(Sense::Neutral),
+            when: None,
+        },
+    );
+    let (a, _) = play(marked(&takes, &neutral, None), 100, 0.5, false);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+    let milestone = a.trace.entries().find(|e| e.kind == "gameplay 100 combo");
+    assert!(
+        milestone.is_some_and(|e| e.sense == Some(Sense::Neutral)
+            && e.steps.contains(&trace::Step::SenseSet {
+                from: Sense::Praise,
+                to: Sense::Neutral,
+                take: true,
+            })),
+        "{milestone:?}"
+    );
+    assert!(milestone.unwrap().words().contains("said as neutral by the pack's take"));
+    let bad = with_line(
+        Marks::default(),
+        Line::Combo(100),
+        LineMark {
+            class: None,
+            sense: Some(Sense::BadNews),
+        },
+    );
+    let (a, _) = play(marked(&takes, &bad, None), 100, 0.5, false);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+}
+
+/// A line's class (O16): combo stopped made an event waits for the
+/// milestone it would have cut; life lost made urgent cuts the milestone
+/// it would have waited behind. The trace says so.
+#[test]
+fn a_lines_class_lowered_waits_and_raised_cuts() {
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.5),
+        (Line::ComboStopped, "gameplay combo stopped/a.ogg", 1.0),
+        (Line::LifeLost, "gameplay life lost/a.ogg", 1.0),
+    ];
+    let fate = |a: &Announcer<f64>, kind: &str| {
+        a.trace
+            .entries()
+            .find(|e| e.kind == kind)
+            .map(|e| (e.fate, e.class))
+    };
+    // As the rules have it: combo stopped (urgent) cuts the milestone.
+    let (a, _) = play(marked(&takes[..2], &Marks::default(), None), 100, 1.2, false);
+    assert_eq!(
+        fate(&a, "gameplay 100 combo").map(|f| f.0),
+        Some(trace::Fate::SaidThenCut)
+    );
+    // Made an event by the pack: it waits (the miss 1.2 s into the
+    // milestone's 1.5 s voice, within combo stopped's window after it).
+    let lowered = with_line(
+        Marks::default(),
+        Line::ComboStopped,
+        LineMark {
+            class: Some(Class::Event),
+            sense: None,
+        },
+    );
+    let (a, _) = play(marked(&takes[..2], &lowered, None), 100, 1.2, false);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay combo stopped"]);
+    assert_eq!(
+        fate(&a, "gameplay 100 combo").map(|f| f.0),
+        Some(trace::Fate::Said)
+    );
+    assert_eq!(
+        fate(&a, "gameplay combo stopped"),
+        Some((trace::Fate::WaitedThenSaid, Some(Class::Event)))
+    );
+    let e = a.trace.entries().find(|e| e.kind == "gameplay combo stopped");
+    assert!(e.is_some_and(|e| e.steps.contains(&trace::Step::Lowered {
+        from: Class::Urgent,
+        to: Class::Event,
+    })));
+    // Life lost (an event) waits behind the milestone; raised to urgent,
+    // it cuts it.
+    let both = [takes[0], takes[2]];
+    let (a, _) = play(marked(&both, &Marks::default(), None), 100, 0.5, true);
+    assert_eq!(
+        fate(&a, "gameplay 100 combo").map(|f| f.0),
+        Some(trace::Fate::Said)
+    );
+    let raised = with_line(
+        Marks::default(),
+        Line::LifeLost,
+        LineMark {
+            class: Some(Class::Urgent),
+            sense: None,
+        },
+    );
+    let (a, _) = play(marked(&both, &raised, None), 100, 0.5, true);
+    assert_eq!(spoken(&a), ["gameplay 100 combo", "gameplay life lost"]);
+    assert_eq!(
+        fate(&a, "gameplay 100 combo").map(|f| f.0),
+        Some(trace::Fate::SaidThenCut)
+    );
+    let e = a.trace.entries().find(|e| e.kind == "gameplay life lost");
+    assert!(e.is_some_and(|e| e.class == Some(Class::Urgent)
+        && e.steps.contains(&trace::Step::ClassRaised {
+            from: Class::Event,
+            to: Class::Urgent,
+        })));
+    assert!(e.unwrap().words().contains("raised by the pack to urgent"));
+}
+
+/// A play whose pack's takes have conditions, kept: its log names the
+/// takes said, and its replay with the same announcer says the same
+/// takes at the same times (the log's form as before, no facts in it).
+#[test]
+fn a_play_kept_with_conditions_replays_its_takes() {
+    use ddi_voice_director::when::Given;
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.0),
+        (Line::Combo(200), "gameplay 200 combo/a.ogg", 1.0),
+        (Line::ComboStopped, "gameplay combo stopped/big.ogg", 1.0),
+        (Line::ComboStopped, "gameplay combo stopped/small.ogg", 1.0),
+    ];
+    // The big take for 200 or more alone: the small one said for 120,
+    // though the big one is first in turn.
+    let marks = with_take(
+        Marks::default(),
+        Line::ComboStopped,
+        "gameplay combo stopped/big.ogg",
+        TakeMark {
+            sense: None,
+            when: Some(when(&[("broke_at_least", Given::Number(200.0))])),
+        },
+    );
+    let made = Made::Play {
+        id: "voice".into(),
+        choice: String::new(),
+        seed: 7,
+    };
+    let (a, _) = play(marked(&takes, &marks, Some(made)), 120, 3.0, false);
+    let log = a.log().expect("a log");
+    let said: Vec<(String, String)> = log
+        .lines
+        .iter()
+        .map(|l| (l.line.clone(), l.take.path.clone()))
+        .collect();
+    assert!(said.contains(&(
+        "gameplay combo stopped".to_string(),
+        "gameplay combo stopped/small.ogg".to_string()
+    )), "{said:?}");
+    let read = AnnouncerLog::read(&log.to_text()).expect("read back");
+    assert_eq!(read, log);
+    let mut audio = Fake::default();
+    let mut r = Announcer::new(true, 0.5, None, TIMING, Some(0.0)).replaying(read);
+    r.set_voice(marked(&takes, &marks, Some(Made::Stored)));
+    run(&mut r, &mut audio, 0.0, 26.0, |_| {});
+    let again: Vec<(String, usize)> = takes_said(&r);
+    let first: Vec<(String, usize)> = takes_said(&a);
+    assert_eq!(again, first);
+    let starts = |a: &Announcer<f64>| -> Vec<f64> { a.trace.spoken().iter().map(|s| s.1).collect() };
+    for (x, y) in starts(&r).iter().zip(starts(&a)) {
+        assert!((x - y).abs() < 1e-6, "{x} {y}");
+    }
+}

@@ -1111,6 +1111,13 @@ pub struct Kept {
     /// script may name (`shared/awesome.ogg`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub others: Vec<RelPathBuf>,
+    /// What its script says of its lines and takes beyond their sounds
+    /// (round S7a: classes, senses, conditions), once resolved
+    /// ([`Kept::resolve`]): made from its script at every resolution,
+    /// never kept with a stored announcer (none, then, and its stored
+    /// form as before).
+    #[serde(default, skip_serializing_if = "pool::Marks::is_empty")]
+    pub marks: pool::Marks,
 }
 
 impl Kept {

@@ -32,6 +32,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ddi_noteskin::ini::Ini;
 use ddi_noteskin::params::{Declared, Parameter, Value, Values};
+use ddi_voice_director::{Class, Sense, When};
+use serde::{Deserialize, Serialize};
 
 use super::script::{Hold, Stop};
 use super::{Kept, Line};
@@ -67,6 +69,82 @@ pub struct Take {
     /// Its share against the line's other takes when languages are
     /// mixed (1: as any other; 0: never).
     pub weight: f64,
+    /// A sense of the pack's for it, whatever its line's (`sense`, round
+    /// S7a; plan `announcer-revamp`, O3).
+    pub sense: Option<Sense>,
+    /// Said only for a moment that meets these (`when`, round S7a).
+    pub when: Option<When>,
+}
+
+/// What a pack's script says of one of its lines (`pack:line`, round
+/// S7a; plan `announcer-revamp`, section 2.10): a class (O16: lower or
+/// raise, never the opening class) and a sense (O3) of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineMark {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<Class>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sense: Option<Sense>,
+}
+
+/// What a take carries besides its sound (round S7a).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeMark {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sense: Option<Sense>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+impl TakeMark {
+    fn of(take: &Take) -> TakeMark {
+        TakeMark {
+            sense: take.sense,
+            when: take.when.clone(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.sense.is_none() && self.when.is_none()
+    }
+}
+
+/// What a scripted pack's resolved lines carry besides their sounds
+/// (round S7a): its lines' classes and senses and its takes' senses and
+/// conditions, which the session hands the director. A pack that says
+/// none has none, and its resolved lines are as before.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Marks {
+    /// By the line's folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lines: BTreeMap<String, LineMark>,
+    /// By the line's folder, then the take's path.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub takes: BTreeMap<String, BTreeMap<String, TakeMark>>,
+}
+
+impl Marks {
+    pub fn is_empty(&self) -> bool {
+        self.lines.is_empty() && self.takes.is_empty()
+    }
+
+    /// The pack's mark for `line` (by folder), if it gave one.
+    pub fn line(&self, folder: &str) -> Option<&LineMark> {
+        self.lines.get(folder)
+    }
+
+    /// The pack's mark for take `file` of `line` (by folder).
+    pub fn take(&self, folder: &str, file: &str) -> Option<&TakeMark> {
+        self.takes.get(folder).and_then(|t| t.get(file))
+    }
+
+    /// Whether any take of `line` (by folder) is said only under
+    /// conditions.
+    pub fn has_conditions(&self, folder: &str) -> bool {
+        self.takes
+            .get(folder)
+            .is_some_and(|t| t.values().any(|m| m.when.is_some()))
+    }
 }
 
 /// A tag a pack lets the player switch off (`Profanity: On / Off`).
@@ -89,6 +167,9 @@ pub struct Pool {
     pub mixed: bool,
     /// The tags it lets the player switch off.
     pub tags: Vec<Tag>,
+    /// Its script's classes and senses for its lines (`pack:line`), by
+    /// line, in the order given.
+    pub lines: Vec<(Line, LineMark)>,
 }
 
 /// What `announcer.ini` declares: the pack's names, its Language
@@ -289,6 +370,8 @@ pub fn tag_value_name(tag: &str) -> String {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Chosen {
     pub lines: BTreeMap<String, Vec<RelPathBuf>>,
+    /// What its script says of the lines and the takes kept (round S7a).
+    pub marks: Marks,
     /// The languages its takes were taken from (none: a pack without
     /// languages).
     pub languages: Vec<String>,
@@ -317,6 +400,8 @@ impl Pool {
                         lang: lang.cloned(),
                         tags: Vec::new(),
                         weight: 1.0,
+                        sense: None,
+                        when: None,
                     });
                 }
             }
@@ -341,6 +426,7 @@ impl Pool {
             mixed: declared.mixed && languages.len() > 1,
             languages,
             tags: Vec::new(),
+            lines: Vec::new(),
         }
     }
 
@@ -376,6 +462,7 @@ impl Pool {
             mixed: mixed && languages.len() > 1,
             languages,
             tags: scripted.tags,
+            lines: scripted.lines,
         }
     }
 
@@ -415,6 +502,7 @@ impl Pool {
         let off = self.tags_off(values);
         let mixed = languages.len() > 1;
         let mut lines: BTreeMap<String, Vec<RelPathBuf>> = BTreeMap::new();
+        let mut marks = Marks::default();
         for take in &self.takes {
             if take
                 .lang
@@ -431,20 +519,35 @@ impl Pool {
             } else {
                 usize::from(take.weight > 0.0)
             };
+            let mark = TakeMark::of(take);
             for &event in &take.events {
-                let files = lines.entry(event.folder()).or_default();
+                let folder = event.folder();
+                if copies > 0 && !mark.is_empty() {
+                    marks
+                        .takes
+                        .entry(folder.clone())
+                        .or_default()
+                        .insert(take.file.to_string(), mark.clone());
+                }
+                let files = lines.entry(folder).or_default();
                 for _ in 0..copies {
                     files.push(take.file.clone());
                 }
             }
         }
         lines.retain(|_, f| !f.is_empty());
+        for (line, mark) in &self.lines {
+            if *mark != LineMark::default() {
+                marks.lines.insert(line.folder(), *mark);
+            }
+        }
         let mut key = languages.join("+");
         for t in &off {
             key.push_str(&format!(" -{t}"));
         }
         Chosen {
             lines,
+            marks,
             languages,
             key,
         }
@@ -617,6 +720,7 @@ impl Kept {
             choice: chosen.key,
             script: None,
             others: Vec::new(),
+            marks: chosen.marks,
         }
     }
 }

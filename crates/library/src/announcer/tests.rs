@@ -1224,6 +1224,139 @@ fn a_hostile_or_broken_script_is_refused_and_the_folders_speak() {
     }
 }
 
+/// Round S7a: a take's `when` and `sense`, a line's `class` and `sense`
+/// read from the script's tables, carried to what the game resolves
+/// (`Kept::marks`: the takes said, the lines given).
+#[test]
+fn a_scripts_when_sense_and_class_are_read() {
+    use ddi_noteskin::params::Values;
+    use ddi_voice_director::when::{Facts, Life};
+    use ddi_voice_director::{Class, Sense};
+    let kept = scripted(
+        r#"
+local pack = Announcer.pack()
+pack:take("en/gameplay ready/ready.ogg")
+pack:take("shared/awesome.ogg", {
+  events = { "gameplay 100 combo" },
+  sense = "neutral",
+  when = { combo_at_least = 100, life = { "high", "full" }, favorite = true },
+})
+pack:line("gameplay combo stopped", { class = "event", sense = "bad_news" })
+pack:line("gameplay 100 combo", { class = "urgent" })
+return pack
+"#,
+    );
+    let pool = kept.pool();
+    let take = pool.takes.iter().find(|t| t.file.as_str() == "shared/awesome.ogg").unwrap();
+    assert_eq!(take.sense, Some(Sense::Neutral));
+    let when = take.when.as_ref().expect("its conditions");
+    let met = Facts {
+        combo: Some(100),
+        life: Some(Life::Full),
+        favorite: Some(true),
+        ..Facts::default()
+    };
+    assert!(when.holds(&met));
+    assert!(!when.holds(&Facts { combo: Some(99), ..met }));
+    assert!(!when.holds(&Facts { life: Some(Life::Low), ..met }));
+    assert!(!when.holds(&Facts { favorite: None, ..met }), "a fact unknown: not met");
+    let ready = pool.takes.iter().find(|t| t.file.as_str() != "shared/awesome.ogg").unwrap();
+    assert_eq!((ready.sense, &ready.when), (None, &None));
+    assert_eq!(
+        pool.lines,
+        [
+            (
+                Line::ComboStopped,
+                pool::LineMark {
+                    class: Some(Class::Event),
+                    sense: Some(Sense::BadNews),
+                }
+            ),
+            (
+                Line::Combo(100),
+                pool::LineMark {
+                    class: Some(Class::Urgent),
+                    sense: None,
+                }
+            ),
+        ]
+    );
+    let resolved = kept.resolve(&Values::new(), "en");
+    let marks = &resolved.marks;
+    let mark = marks.take("gameplay 100 combo", "shared/awesome.ogg").unwrap();
+    assert_eq!((mark.sense, mark.when.as_ref()), (Some(Sense::Neutral), Some(when)));
+    assert!(marks.has_conditions("gameplay 100 combo"));
+    assert!(!marks.has_conditions("gameplay ready"));
+    assert_eq!(marks.line("gameplay combo stopped").and_then(|m| m.class), Some(Class::Event));
+    // A take of no language: marked in Japanese too.
+    assert!(kept.resolve(&Values::new(), "ja").marks.take("gameplay 100 combo", "shared/awesome.ogg").is_some());
+}
+
+/// Round S7a: each new key's wrong word or value refuses the script with
+/// the key's name; a line's class is never the opening's.
+#[test]
+fn a_scripts_wrong_when_sense_or_class_is_refused_naming_it() {
+    use ddi_noteskin::params::Values;
+    let take = |o: &str| {
+        format!(
+            "local p = Announcer.pack() p:take('en/gameplay ready/ready.ogg', {{ {o} }}) return p"
+        )
+    };
+    let line = |o: &str| {
+        format!("local p = Announcer.pack() p:line('gameplay combo stopped', {{ {o} }}) return p")
+    };
+    for (case, script, said) in [
+        ("an unknown condition", take("when = { combo_above = 5 }"), "\"combo_above\" is no condition"),
+        ("a condition's wrong type", take("when = { combo_at_least = 'many' }"), "combo_at_least is a whole number"),
+        ("a negative count", take("when = { plays_below = -1 }"), "plays_below is a whole number"),
+        ("a fraction", take("when = { combo_below = 1.5 }"), "combo_below is a whole number"),
+        ("an unknown band", take("when = { life = 'half' }"), "life is one of"),
+        ("a favorite's word", take("when = { favorite = 'yes' }"), "favorite is true or false"),
+        ("a list for a when", take("when = { 'combo_below' }"), "not a word"),
+        ("a when not a table", take("when = 5"), "when"),
+        ("a take's unknown sense", take("sense = 'happy'"), "sense \"happy\" is not praise"),
+        ("a take's sense not a word", take("sense = 5"), "sense"),
+        ("a line's unknown class", line("class = 'loud'"), "class \"loud\" is not urgent"),
+        ("the opening's class", line("class = 'opening'"), "class opening is the play's start's alone"),
+        ("a line's unknown sense", line("sense = 'sad'"), "sense \"sad\" is not praise"),
+        (
+            "an unknown line",
+            "local p = Announcer.pack() p:line('gameplay victory dance', { class = 'event' }) return p".into(),
+            "is not a line",
+        ),
+        (
+            "a line given twice",
+            "local p = Announcer.pack() p:line('gameplay ready', {}) p:line('gameplay ready', {}) return p".into(),
+            "given twice",
+        ),
+    ] {
+        let kept = scripted(&script);
+        let refused = kept.offered(&Values::new(), "en").refused;
+        let refused = refused.unwrap_or_else(|| panic!("{case}: not refused"));
+        assert!(refused.contains(said), "{case}: {refused}");
+    }
+}
+
+/// Round S7a: a script without the new keys builds the pool it built
+/// before (no sense, no conditions, no line's marks) and resolves to the
+/// same kept announcer, kept in the same bytes (no `marks` in it).
+#[test]
+fn a_script_without_the_new_keys_resolves_as_before() {
+    use ddi_noteskin::params::Values;
+    for kept in [scripted(SCRIPT), built_in()] {
+        let pool = kept.pool();
+        assert!(pool.takes.iter().all(|t| t.sense.is_none() && t.when.is_none()));
+        assert!(pool.lines.is_empty());
+        let resolved = kept.resolve(&Values::new(), "en");
+        assert!(resolved.marks.is_empty());
+        let json = serde_json::to_string(&resolved).unwrap();
+        assert!(!json.contains("marks"), "{json}");
+        // An index kept before round S7a (no marks) reads back the same.
+        let back: Kept = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, resolved);
+    }
+}
+
 /// The built-in announcer on its script says what its folders say, in
 /// every choice and for every game language.
 #[test]

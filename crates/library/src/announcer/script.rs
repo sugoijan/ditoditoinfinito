@@ -19,6 +19,15 @@
 //! return pack
 //! ```
 //!
+//! Since round S7a (plan `announcer-revamp`, section 2.10) a take may
+//! carry a sense (`sense = "neutral"`) and conditions (`when = {
+//! combo_at_least = 200 }`, the vocabulary `ddi_voice_director::when`),
+//! and `pack:line(folder, { class = "event", sense = "neutral" })` gives
+//! a whole line a class and a sense of the pack's. They are plain data
+//! the run leaves, read and checked here; nothing of them runs in Lua
+//! after the load, and a word or value the game does not know refuses
+//! the script as any other mistake does.
+//!
 //! What a script reads: the pack's sound files (`Announcer.files()`,
 //! sorted, `Announcer.files("en/")` those under a folder), its
 //! parameters' values as `announcer.ini` declares them
@@ -36,8 +45,10 @@ use ddi_lua::{Budget, Outcome, Settings, Vm};
 use ddi_noteskin::params::{Value as ParamValue, Values};
 
 use super::Line;
-use super::pool::{MAX_LANGUAGES, Tag, Take, is_language, language_tag};
+use super::pool::{LineMark, MAX_LANGUAGES, Tag, Take, is_language, language_tag};
 use crate::path::RelPathBuf;
+use ddi_voice_director::when::Given;
+use ddi_voice_director::{Class, Sense, When};
 
 /// The file a pack's script is.
 pub const SCRIPT: &str = "announcer.lua";
@@ -131,15 +142,20 @@ pub const MAX_TAGS: usize = 16;
 pub const MAX_TAG_NAME: usize = 24;
 /// What a take's weight may be, at most.
 pub const MAX_WEIGHT: f64 = 100.0;
+/// Lines a script may give a class or a sense of its own (`pack:line`).
+pub const MAX_LINE_MARKS: usize = 256;
+/// Conditions a take's `when` may hold, at most (the vocabulary's words).
+pub const MAX_CONDITIONS: usize = ddi_voice_director::when::WORDS.len();
 
 /// The prelude a script runs inside: `Announcer`, the pack it builds,
-/// and the pool handed back as records (`take`, `tag`, `languages`, the
-/// fields apart by NUL, a list's items by US) that Rust reads strictly.
+/// and the pool handed back as records (`take`, `tag`, `languages`,
+/// `line`, the fields apart by NUL, a list's items by US, a condition's
+/// word, type and values by RS) that Rust reads strictly.
 const PRELUDE: &str = r#"
 local script, files, values, game = ...
-local concat, ipairs, type, tostring, error, setmetatable, select =
-  table.concat, ipairs, type, tostring, error, setmetatable, select
-local SEP, LIST = "\0", "\31"
+local concat, ipairs, pairs, type, tostring, error, setmetatable, select =
+  table.concat, ipairs, pairs, type, tostring, error, setmetatable, select
+local SEP, LIST, RS = "\0", "\31", "\30"
 local function str(v, what)
   if type(v) ~= "string" then error(what .. " is not a string", 3) end
   return v
@@ -152,7 +168,32 @@ local function strings(v, what)
   for i, s in ipairs(v) do out[i] = str(s, what) end
   return out
 end
-local takes, tags, langs, made = {}, {}, nil, nil
+local function word(v, what)
+  if v == nil then return "" end
+  return str(v, what)
+end
+local function conditions(w)
+  if w == nil then return "" end
+  if type(w) ~= "table" then error("a take's when is not a table", 3) end
+  local out = {}
+  for k, v in pairs(w) do
+    if type(k) ~= "string" then error("a take's when names a condition that is not a word", 3) end
+    local t, item = type(v), nil
+    if t == "number" then item = { k, "n", tostring(v) }
+    elseif t == "string" then item = { k, "s", v }
+    elseif t == "boolean" then item = { k, "b", v and "1" or "0" }
+    elseif t == "table" then
+      item = { k, "l" }
+      for _, s in ipairs(v) do
+        if type(s) ~= "string" then item = { k, "?" } break end
+        item[#item + 1] = s
+      end
+    else item = { k, "?" } end
+    out[#out + 1] = concat(item, RS)
+  end
+  return concat(out, LIST)
+end
+local takes, tags, lines, langs, made = {}, {}, {}, nil, nil
 local Pack = {}
 Pack.__index = Pack
 function Pack:take(file, o)
@@ -163,7 +204,16 @@ function Pack:take(file, o)
   if w ~= nil and type(w) ~= "number" then error("a take's weight is not a number", 2) end
   if o.lang ~= nil then str(o.lang, "a take's language") end
   takes[#takes + 1] = concat({ "take", file, concat(strings(o.events, "an event"), LIST),
-    o.lang or "", concat(strings(o.tags, "a tag"), LIST), tostring(w or 1) }, SEP)
+    o.lang or "", concat(strings(o.tags, "a tag"), LIST), tostring(w or 1),
+    conditions(o.when), word(o.sense, "a take's sense") }, SEP)
+  return self
+end
+function Pack:line(folder, o)
+  str(folder, "a line's folder")
+  if o == nil then o = {} end
+  if type(o) ~= "table" then error("a line's options are not a table", 2) end
+  lines[#lines + 1] = concat({ "line", folder, word(o.class, "a line's class"),
+    word(o.sense, "a line's sense") }, SEP)
   return self
 end
 function Pack:tag(name, o)
@@ -206,6 +256,7 @@ end
 local out = {}
 for i = 1, #takes do out[#out + 1] = takes[i] end
 for i = 1, #tags do out[#out + 1] = tags[i] end
+for i = 1, #lines do out[#out + 1] = lines[i] end
 if langs then out[#out + 1] = langs end
 return out
 "#;
@@ -218,6 +269,9 @@ pub struct Scripted {
     /// The languages it offers, in order, and whether mixed (`None`: it
     /// did not say).
     pub languages: Option<(Vec<String>, bool)>,
+    /// The classes and senses it gives its lines (`pack:line`, round
+    /// S7a), in the order given.
+    pub lines: Vec<(Line, LineMark)>,
 }
 
 /// The shell's clock and a seed only it knows, for scripts' runs: the
@@ -357,7 +411,7 @@ fn ended(
                         Value::String(s) => out.push(s.as_bytes().to_vec()),
                         _ => return Err("its prelude returned something else".to_string()),
                     }
-                    if out.len() > MAX_TAKES + MAX_TAGS + 1 {
+                    if out.len() > MAX_TAKES + MAX_TAGS + MAX_LINE_MARKS + 1 {
                         return Err(format!("more than {MAX_TAKES} takes"));
                     }
                 }
@@ -446,8 +500,11 @@ fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
                 .collect()
         };
         match fields.as_slice() {
-            ["take", file, events, lang, tags, weight] => {
-                out.takes.push(take(&known, file, &list(events), lang, &list(tags), weight)?);
+            ["take", file, events, lang, tags, weight, when, sense] => {
+                let mut t = take(&known, file, &list(events), lang, &list(tags), weight)?;
+                t.when = conditions(when).map_err(|e| format!("{file}: {e}"))?;
+                t.sense = read_sense(sense).map_err(|e| format!("{file}: {e}"))?;
+                out.takes.push(t);
                 if out.takes.len() > MAX_TAKES {
                     return Err(format!("more than {MAX_TAKES} takes"));
                 }
@@ -470,6 +527,21 @@ fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
                         .collect(),
                     default: *default == "1",
                 });
+            }
+            ["line", folder, class, sense] => {
+                let line = Line::parse(folder)
+                    .ok_or_else(|| format!("\"{}\" is not a line", cut(folder)))?;
+                if out.lines.iter().any(|(l, _)| *l == line) {
+                    return Err(format!("line {folder} is given twice"));
+                }
+                if out.lines.len() == MAX_LINE_MARKS {
+                    return Err(format!("more than {MAX_LINE_MARKS} lines given"));
+                }
+                let mark = LineMark {
+                    class: read_class(class).map_err(|e| format!("{folder}: {e}"))?,
+                    sense: read_sense(sense).map_err(|e| format!("{folder}: {e}"))?,
+                };
+                out.lines.push((line, mark));
             }
             ["languages", langs, mixed] => {
                 let mut tags = Vec::new();
@@ -498,6 +570,92 @@ fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
 /// `s`, cut for a message.
 fn cut(s: &str) -> String {
     s.chars().take(48).collect()
+}
+
+/// A sense's word (`praise`, `bad_news`, `neutral`; none: not given).
+pub fn read_sense(word: &str) -> Result<Option<Sense>, String> {
+    Ok(Some(match word {
+        "" => return Ok(None),
+        "praise" => Sense::Praise,
+        "bad_news" => Sense::BadNews,
+        "neutral" => Sense::Neutral,
+        _ => {
+            return Err(format!(
+                "sense \"{}\" is not praise, bad_news or neutral",
+                cut(word)
+            ));
+        }
+    }))
+}
+
+/// A sense as a script writes it.
+pub fn sense_word(sense: Sense) -> &'static str {
+    match sense {
+        Sense::Praise => "praise",
+        Sense::BadNews => "bad_news",
+        Sense::Neutral => "neutral",
+    }
+}
+
+/// A class's word (`urgent`, `outcome`, `event`, `remark`; none: not
+/// given). Never the opening class: it is the play's start's alone
+/// (plan `announcer-revamp`, section 2.3).
+pub fn read_class(word: &str) -> Result<Option<Class>, String> {
+    Ok(Some(match word {
+        "" => return Ok(None),
+        "urgent" => Class::Urgent,
+        "outcome" => Class::Outcome,
+        "event" => Class::Event,
+        "remark" => Class::Remark,
+        "opening" => return Err("class opening is the play's start's alone".to_string()),
+        _ => {
+            return Err(format!(
+                "class \"{}\" is not urgent, outcome, event or remark",
+                cut(word)
+            ));
+        }
+    }))
+}
+
+/// A class as a script writes it (never the opening class's).
+pub fn class_word(class: Class) -> &'static str {
+    match class {
+        Class::Urgent => "urgent",
+        Class::Outcome => "outcome",
+        Class::Event => "event",
+        Class::Remark | Class::Opening => "remark",
+    }
+}
+
+/// A take's `when` as its run left it: each condition's word, type
+/// (`n` a number, `s` a word, `b` true or false, `l` a list of words,
+/// `?` anything else) and values, apart by RS, the conditions by US;
+/// read through the vocabulary ([`When::read`]). None given: none.
+fn conditions(record: &str) -> Result<Option<When>, String> {
+    if record.is_empty() {
+        return Ok(None);
+    }
+    let mut given = Vec::new();
+    for item in record.split('\u{1f}') {
+        let parts: Vec<&str> = item.split('\u{1e}').collect();
+        let (word, value) = match parts.as_slice() {
+            [word, "n", n] => (word, n.parse().map_or(Given::Other, Given::Number)),
+            [word, "s", s] => (word, Given::Text((*s).to_string())),
+            [word, "b", b] => (word, Given::Bool(*b == "1")),
+            [word, "l", rest @ ..] => (
+                word,
+                Given::Texts(rest.iter().map(|s| (*s).to_string()).collect()),
+            ),
+            [word, ..] => (word, Given::Other),
+            [] => return Err("when: a condition is empty".to_string()),
+        };
+        given.push(((*word).to_string(), value));
+        if given.len() > MAX_CONDITIONS {
+            return Err(format!("when: more than {MAX_CONDITIONS} conditions"));
+        }
+    }
+    let when = When::read(&given)?;
+    Ok((!when.is_always()).then_some(when))
 }
 
 /// A take, checked: its file one of the pack's, each event a line the
@@ -559,6 +717,8 @@ fn take(
         lang,
         tags: tags.to_vec(),
         weight,
+        sense: None,
+        when: None,
     })
 }
 

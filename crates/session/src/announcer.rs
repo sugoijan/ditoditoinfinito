@@ -21,11 +21,13 @@ use ddi_engine::player::Results;
 use ddi_engine::rules::ddi::Lamp as DdiLamp;
 use ddi_engine::rules::{FullCombo, GradeTable};
 use ddi_engine::transform::SplitMix64;
+use ddi_library::announcer::pool::{LineMark, Marks, TakeMark};
 use ddi_library::announcer::{Asked, Battle, Grade, Kept, Letter, Line, Remark, Spoken};
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
-    Command, Director, Fate, Has, Lines, Moment as Raised, Place, Rules, Step as DStep, TakeInfo,
+    Class, Command, Director, Facts, Fate, Has, Lines, Moment as Raised, Place, Rules, Sense,
+    Step as DStep, TakeInfo,
 };
 
 pub mod ahead;
@@ -392,15 +394,28 @@ impl For {
 /// time, `g_DirSoundOrder`).
 pub const MENU_VARIANTS: usize = 8;
 
+/// The most of a line's sounds a play decodes where some of its takes
+/// are said only under conditions (a pack's `when`, round S7a; proposed):
+/// every take, up to this many, so that one meeting a moment's
+/// conditions is there to say.
+pub const CONDITIONED_VARIANTS: usize = 8;
+
 /// [`variants`] of each of `kept`'s lines `which` keeps, from their bags,
 /// those said first first: a play's opening, then here we go; song
-/// select's intro.
+/// select's intro. A line some of whose takes have conditions: all of
+/// them, up to [`CONDITIONED_VARIANTS`] (round S7a).
 fn take(
     kept: &Kept,
     bags: &mut dyn Draw,
     which: impl Fn(Line) -> bool,
 ) -> Vec<(Line, Vec<RelPathBuf>)> {
-    take_each(kept, bags, which, variants)
+    take_each(kept, bags, which, |line| {
+        if kept.marks.has_conditions(&line.folder()) {
+            variants(line).max(CONDITIONED_VARIANTS)
+        } else {
+            variants(line)
+        }
+    })
 }
 
 /// [`take`], `count(line)` of each line's sounds.
@@ -568,6 +583,11 @@ pub struct Voice<B> {
     made: Option<Made>,
     /// Told each take as its line starts ([`Voice::on_heard`]).
     heard: Option<Heard>,
+    /// Its pack's classes and senses for its lines (round S7a).
+    line_marks: BTreeMap<Line, LineMark>,
+    /// Its pack's senses and conditions for its takes, by line and file
+    /// ([`file_id`]).
+    take_marks: HashMap<(Line, u64), TakeMark>,
 }
 
 /// What a voice tells of each take as its line starts: the line and the
@@ -589,6 +609,8 @@ impl<B> Default for Voice<B> {
             cursor: BTreeMap::new(),
             made: None,
             heard: None,
+            line_marks: BTreeMap::new(),
+            take_marks: HashMap::new(),
         }
     }
 }
@@ -607,6 +629,41 @@ impl<B> Voice<B> {
     /// What the shell made it of, if it said.
     pub fn made(&self) -> Option<&Made> {
         self.made.as_ref()
+    }
+
+    /// What its pack's script says of its lines and takes beyond their
+    /// sounds (round S7a: `kept.marks` of the announcer resolved): each
+    /// line's class and sense for the director, each take's sense and
+    /// conditions. A pack that says none: as before.
+    pub fn set_marks(&mut self, marks: &Marks) {
+        self.line_marks = marks
+            .lines
+            .iter()
+            .filter_map(|(folder, m)| Some((Line::parse(folder)?, *m)))
+            .collect();
+        self.take_marks = marks
+            .takes
+            .iter()
+            .filter_map(|(folder, takes)| Some((Line::parse(folder)?, takes)))
+            .flat_map(|(line, takes)| {
+                takes
+                    .iter()
+                    .map(move |(file, m)| ((line, file_id(file)), m.clone()))
+            })
+            .collect();
+    }
+
+    /// The pack's mark for `line`'s decoded sound `d`, if it has one.
+    fn mark_of(&self, line: Line, d: &Decoded<B>) -> Option<&TakeMark> {
+        self.take_marks.get(&(line, d.file?))
+    }
+
+    /// Whether `line`'s decoded sound `d` may be said for a moment that
+    /// knows `facts` (its conditions, where it has some, met).
+    fn meets(&self, line: Line, d: &Decoded<B>, facts: &Facts) -> bool {
+        self.mark_of(line, d)
+            .and_then(|m| m.when.as_ref())
+            .is_none_or(|w| w.holds(facts))
     }
 
     /// `heard` told the line and the take's file ([`file_id`]) of each
@@ -833,6 +890,26 @@ impl<B> Voice<B> {
             }
         }
         next
+    }
+
+    /// [`Voice::pick`] among the sounds whose conditions `facts` meet
+    /// (round S7a): the next in turn of those, past any of the file last
+    /// spoken where there is another; none where none does. With no
+    /// conditions, exactly [`Voice::pick`].
+    fn pick_given(&self, found: Line, facts: &Facts) -> Option<usize> {
+        let sounds = self.lines.get(&found)?;
+        let n = sounds.len();
+        let next = self.cursor.get(&found).copied().unwrap_or(0);
+        let meets = |skip: usize| self.meets(found, &sounds[(next + skip) % n], facts);
+        let first = (0..n).find(|&skip| meets(skip))?;
+        if self.last.is_some() {
+            for skip in first..n {
+                if meets(skip) && sounds[(next + skip) % n].file != self.last {
+                    return Some(next + skip);
+                }
+            }
+        }
+        Some(next + first)
     }
 
     /// The sound `line` (or the first of its chain decoded) speaks next.
@@ -1413,30 +1490,46 @@ struct VoiceLines<'v, B> {
 }
 
 impl<B> VoiceLines<'_, B> {
-    fn info(&self, d: &Decoded<B>) -> TakeInfo {
+    fn info(&self, line: Line, d: &Decoded<B>) -> TakeInfo {
         let length = (self.duration)(&d.buffer);
         TakeInfo {
             take: d.rank,
             file: None,
             length,
             voiced: voiced_length(length, d.tail),
-            sense: None,
+            sense: self.voice.mark_of(line, d).and_then(|m| m.sense),
         }
     }
 }
 
 impl<B> Lines for VoiceLines<'_, B> {
-    fn has(&self, line: &str) -> Has {
+    fn has(&self, line: &str, facts: &Facts) -> Has {
         let Some(l) = Line::parse(line) else {
             return Has::No;
         };
         if self.voice.lines.get(&l).is_some_and(|s| !s.is_empty()) {
-            Has::Yes
+            // Decoded: had where a take's conditions are met (round S7a;
+            // else the line falls back along its chain).
+            if self.voice.pick_given(l, facts).is_some() {
+                Has::Yes
+            } else {
+                Has::No
+            }
         } else if self.voice.expected.contains(&l) {
             Has::Decoding
         } else {
             Has::No
         }
+    }
+
+    fn class(&self, line: &str) -> Option<Class> {
+        let l = Line::parse(line)?;
+        self.voice.line_marks.get(&l).and_then(|m| m.class)
+    }
+
+    fn sense(&self, line: &str) -> Option<Sense> {
+        let l = Line::parse(line)?;
+        self.voice.line_marks.get(&l).and_then(|m| m.sense)
     }
 
     fn fallbacks(&self, line: &str) -> Vec<String> {
@@ -1449,23 +1542,24 @@ impl<B> Lines for VoiceLines<'_, B> {
         })
     }
 
-    fn peek(&self, line: &str, _said: usize) -> Option<TakeInfo> {
+    fn peek(&self, line: &str, _said: usize, facts: &Facts) -> Option<TakeInfo> {
         let l = Line::parse(line)?;
         let sounds = self.voice.lines.get(&l).filter(|s| !s.is_empty())?;
-        Some(self.info(&sounds[self.voice.pick(l) % sounds.len()]))
+        let at = self.voice.pick_given(l, facts)?;
+        Some(self.info(l, &sounds[at % sounds.len()]))
     }
 
-    fn take(&mut self, line: &str, _said: usize) -> Option<TakeInfo> {
+    fn take(&mut self, line: &str, _said: usize, facts: &Facts) -> Option<TakeInfo> {
         let l = Line::parse(line)?;
         let n = self.voice.lines.get(&l).map_or(0, Vec::len);
         if n == 0 {
             return None;
         }
-        let at = self.voice.pick(l);
+        let at = self.voice.pick_given(l, facts)?;
         self.voice.cursor.insert(l, at + 1);
         self.voice.last = self.voice.lines[&l][at % n].file;
         self.taken.push((l, at % n));
-        Some(self.info(&self.voice.lines[&l][at % n]))
+        Some(self.info(l, &self.voice.lines[&l][at % n]))
     }
 }
 
@@ -1583,6 +1677,10 @@ pub struct Announcer<B> {
     /// A kept play's announcer log said again: its replay's
     /// ([`Announcer::replaying`]).
     replayed: Option<kept::Replayed>,
+    /// What the outlook says before the play, for a pack's `when` (round
+    /// S7a): the stretch, the plays of the chart and the favorite; none
+    /// where the play has no outlook ([`Announcer::knowing`]).
+    known: Facts,
     /// What it did, for the record and the tests (`__DDI_DEBUG.announcer`,
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
@@ -1665,6 +1763,7 @@ impl<B> Announcer<B> {
             skipped_by: None,
             recorder: None,
             replayed: None,
+            known: Facts::default(),
             trace: Trace::default(),
             #[cfg(test)]
             observe: None,
@@ -1676,6 +1775,46 @@ impl<B> Announcer<B> {
     pub fn logged(mut self) -> Announcer<B> {
         self.recorder = Some(kept::Recorder::new());
         self
+    }
+
+    /// What `outlook` says before the play, which its moments tell a
+    /// pack's `when` (round S7a): the stretch where it is known, the
+    /// plays of the chart and the favorite. A play with no outlook (a
+    /// replay, autoplay, a stage, a scene) knows none of them, and a
+    /// condition on them is not met.
+    pub fn knowing(mut self, outlook: &Outlook) -> Announcer<B> {
+        use ddi_ui::state::history::model::Stretch as Model;
+        use ddi_voice_director::when::Stretch;
+        self.known = Facts {
+            stretch: match outlook.stretch {
+                Model::Unknown => None,
+                Model::Comfortable => Some(Stretch::Comfortable),
+                Model::Fair => Some(Stretch::Fair),
+                Model::AStretch => Some(Stretch::Stretch),
+                Model::OutOfReach => Some(Stretch::OutOfReach),
+            },
+            plays: Some(outlook.plays),
+            favorite: Some(outlook.favorite),
+            ..Facts::default()
+        };
+        self
+    }
+
+    /// What a moment of this frame knows (round S7a): the combo, the
+    /// life's band, the evaluation's state where it runs and has one, and
+    /// what the outlook said ([`Announcer::knowing`]); `broke`: the combo
+    /// broke from this many in the frame.
+    fn facts_now(&self, m: &Moment, broke: Option<u32>) -> Facts {
+        Facts {
+            combo: Some(m.combo),
+            broke_at: broke,
+            life: Some(ddi_voice_director::when::Life::of(
+                f64::from(m.life),
+                m.danger,
+            )),
+            form: self.evaluation.as_ref().and_then(|e| e.watch().form()),
+            ..self.known
+        }
     }
 
     /// The hidden evaluation's remarks in place of the life's hot and
@@ -2053,11 +2192,21 @@ impl<B> Announcer<B> {
                         at: *at,
                         until: *until,
                     },
-                    // A pack's own class or sense: the study's.
-                    DStep::Raised { .. }
-                    | DStep::Lowered { .. }
-                    | DStep::ClassRaised { .. }
-                    | DStep::SenseSet { .. } => return None,
+                    // A pack's own class or sense (round S7a).
+                    DStep::Lowered { from, to } => Step::Lowered {
+                        from: *from,
+                        to: *to,
+                    },
+                    DStep::ClassRaised { from, to } => Step::ClassRaised {
+                        from: *from,
+                        to: *to,
+                    },
+                    DStep::SenseSet { from, to, take } => Step::SenseSet {
+                        from: *from,
+                        to: *to,
+                        take: *take,
+                    },
+                    DStep::Raised { .. } => return None,
                 })
             })
             .collect();
@@ -2612,6 +2761,25 @@ impl<B> Announcer<B> {
                 ),
             }
         }
+        // What each moment knows, for a pack's `when` (round S7a): a
+        // milestone its count; a combo broken (and a mistake's marker,
+        // which the retort answers) the combo it broke at.
+        let broke = (m.combo < old_combo).then_some(old_combo);
+        let now = self.facts_now(m, None);
+        for r in &mut batch {
+            r.facts = match (r.kind.as_str(), r.line.as_deref().and_then(Line::parse)) {
+                (_, Some(Line::Combo(n))) => Facts {
+                    combo: Some(n),
+                    ..now
+                },
+                ("combo_broken" | "mistake", _) => Facts {
+                    combo: broke.or(now.combo),
+                    broke_at: broke,
+                    ..now
+                },
+                _ => now,
+            };
+        }
         let first = self.decide(audio, t, &batch);
         if let Some((i, tried)) = comment {
             self.comment = self.entry_of(first, i);
@@ -2987,6 +3155,9 @@ impl<B> Announcer<B> {
                     batch.push(moments::at_place(Line::Cheer, t, place));
                 }
             }
+        }
+        for m in &mut batch {
+            m.facts = self.known;
         }
         if !batch.is_empty() {
             let first = self.decide(audio, t, &batch);

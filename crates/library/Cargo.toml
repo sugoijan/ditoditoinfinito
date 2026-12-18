@@ -22,6 +22,9 @@ ddi-noteskin.workspace = true
 # Announcers' `announcer.lua`, run once at load on the sandboxed Lua
 # (`announcer::script`).
 ddi-lua.workspace = true
+# The announcer director's classes and senses, and a pack's `when`
+# (`announcer::script`, round S7a): serde only, pure.
+ddi-voice-director.workspace = true
 ddi-share-protocol.workspace = true
 serde.workspace = true
 thiserror.workspace = true

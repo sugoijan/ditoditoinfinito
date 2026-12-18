@@ -14,8 +14,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
-use super::pool::Pool;
+use super::pool::{LineMark, Pool};
 use super::tidy::Measure;
+use ddi_voice_director::{Sense, When};
 use super::{
     CHEER_DELAY, COMBO_GAP, COMMENT_GAP, GO_BEFORE, Grade, Kept, Line, MAX_BYTES, MAX_FILES,
     OUR_COMBOS, find_announcers,
@@ -106,6 +107,9 @@ pub struct Planned {
     pub also: Vec<Line>,
     pub lang: Option<String>,
     pub tags: Vec<String>,
+    /// Its sense and conditions, as its script gave them (round S7b).
+    pub sense: Option<Sense>,
+    pub when: Option<When>,
 }
 
 /// What a pack made before says that the draft cannot carry over
@@ -142,6 +146,8 @@ pub struct PackPlan {
     pub languages: Vec<String>,
     pub mixed: bool,
     pub switches: Vec<Switch>,
+    /// The classes and senses its script gives its lines (round S7b).
+    pub lines: Vec<(Line, LineMark)>,
     pub lost: Vec<Lost>,
 }
 
@@ -178,6 +184,7 @@ pub fn read_pack(
                 default: t.default,
             })
             .collect(),
+        lines: pool.lines.clone(),
         ..PackPlan::default()
     };
     match refused {
@@ -232,6 +239,10 @@ pub fn read_pack(
                 if p.lang != lang {
                     two += 1;
                 }
+                p.sense = p.sense.or(t.sense);
+                if p.when.is_none() {
+                    p.when = t.when.clone();
+                }
             }
             None => {
                 plan.takes.insert(
@@ -241,6 +252,8 @@ pub fn read_pack(
                         also: rest.to_vec(),
                         lang,
                         tags: t.tags.clone(),
+                        sense: t.sense,
+                        when: t.when.clone(),
                     },
                 );
             }
@@ -447,6 +460,15 @@ pub struct Take {
     /// once in the pack's `shared/` folder ([`Draft::export`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<Line>,
+    /// A sense of its own, where it is not its line's (a pack's script's
+    /// `sense`, round S7b; plan `announcer-revamp`, O3): kept and written
+    /// back, warned of where it is not its moment's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sense: Option<Sense>,
+    /// Said only for a moment that meets these (a script's `when`, round
+    /// S7b): kept and written back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
 }
 
 impl Take {
@@ -630,6 +652,12 @@ pub struct Draft {
     /// The tags players may switch off, in the order made switchable.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub switches: Vec<Switch>,
+    /// The classes and senses of its own it gives lines (a pack's
+    /// script's `pack:line`, round S7b; plan `announcer-revamp`, O3 and
+    /// O16): kept and written back, warned of where they are not their
+    /// moment's. Drafts stored before read none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub line_marks: BTreeMap<Line, LineMark>,
     /// The id the next take gets.
     next: u64,
 }
@@ -654,6 +682,7 @@ impl Default for Draft {
             mixed: false,
             working: None,
             switches: Vec::new(),
+            line_marks: BTreeMap::new(),
             next: 1,
         }
     }
@@ -1008,6 +1037,8 @@ impl Draft {
             lang: self.working_language().map(str::to_string),
             tags: Vec::new(),
             also: Vec::new(),
+            sense: None,
+            when: None,
         });
         id
     }
@@ -1228,6 +1259,8 @@ impl Draft {
         t.also = planned.also.clone();
         t.lang = planned.lang.clone();
         t.tags = planned.tags.clone();
+        t.sense = planned.sense;
+        t.when = planned.when.clone();
     }
 
     /// Take `id` said for `line` too (a combo line listed if it was not);
@@ -1396,6 +1429,11 @@ impl Draft {
             for s in &plan.switches {
                 if self.switch_of(&s.tag).is_none() {
                     self.switches.push(s.clone());
+                }
+            }
+            for (line, mark) in &plan.lines {
+                if *mark != LineMark::default() {
+                    self.line_marks.entry(*line).or_insert(*mark);
                 }
             }
         }
@@ -1571,11 +1609,13 @@ impl Draft {
     }
 
     /// Whether its export needs a script (`announcer.lua`): a take written
-    /// carries tags, or is said for several lines.
+    /// carries tags, a sense or conditions, or is said for several lines;
+    /// or a line has a class or a sense of the pack's (round S7b).
     pub fn scripted(&self) -> bool {
-        self.takes
-            .iter()
-            .any(|t| exported(t) && (!t.tags.is_empty() || t.shared()))
+        self.takes.iter().any(|t| {
+            exported(t)
+                && (!t.tags.is_empty() || t.shared() || t.sense.is_some() || t.when.is_some())
+        }) || self.line_marks.values().any(|m| *m != LineMark::default())
     }
 
     /// The languages its export offers: those with a take written, in
@@ -1698,6 +1738,8 @@ impl Draft {
                     lang: self.written_lang(t).map(str::to_string),
                     tags: t.tags.clone(),
                     weight: 1.0,
+                    sense: t.sense,
+                    when: t.when.clone(),
                 })
             })
             .collect();
@@ -1725,7 +1767,18 @@ impl Draft {
                     default: s.default,
                 })
                 .collect(),
+            lines: self.written_marks(),
         }
+    }
+
+    /// The classes and senses of its own it gives lines, as its script
+    /// writes them: in the game's order, those that say something.
+    fn written_marks(&self) -> Vec<(Line, LineMark)> {
+        self.line_marks
+            .iter()
+            .filter(|(_, m)| **m != LineMark::default())
+            .map(|(l, m)| (*l, *m))
+            .collect()
     }
 
     /// `export`'s pack (the draft's, made from it as it is), its sounds
@@ -1755,6 +1808,7 @@ impl Draft {
                 t.lang.clone(),
                 tags,
                 t.weight.to_bits(),
+                format!("{:?} {:?}", t.sense, t.when),
             )
         };
         let mut got: Vec<_> = pool.takes.iter().map(key).collect();
@@ -1784,6 +1838,12 @@ impl Draft {
                 pool.tags, want.tags
             )));
         }
+        if pool.lines != want.lines {
+            return Err(Unread(format!(
+                "its lines' classes and senses read as {:?}, not {:?}",
+                pool.lines, want.lines
+            )));
+        }
         Ok(plan)
     }
 
@@ -1810,6 +1870,20 @@ impl Draft {
             if !t.tags.is_empty() {
                 fields.push(format!("tags = {}", lua_list(&t.tags)));
             }
+            if let Some(sense) = t.sense {
+                fields.push(format!(
+                    "sense = {}",
+                    lua_string(super::script::sense_word(sense))
+                ));
+            }
+            if let Some(when) = &t.when {
+                let conditions: Vec<String> = when
+                    .lua_fields()
+                    .into_iter()
+                    .map(|(k, v)| format!("{k} = {v}"))
+                    .collect();
+                fields.push(format!("when = {{ {} }}", conditions.join(", ")));
+            }
             if !fields.is_empty() {
                 let inside = e.path.strip_prefix(base).unwrap_or(&e.path);
                 listed.push((inside.to_string(), fields.join(", ")));
@@ -1829,6 +1903,30 @@ impl Draft {
             lua += &format!("  [{}] = {{ {fields} }},\n", lua_string(file));
         }
         lua += "}\n\nfor _, file in ipairs(Announcer.files()) do\n  pack:take(file, listed[file])\nend\n";
+        let marks = self.written_marks();
+        if !marks.is_empty() {
+            lua += "\n";
+        }
+        for (line, mark) in marks {
+            let mut fields = Vec::new();
+            if let Some(class) = mark.class {
+                fields.push(format!(
+                    "class = {}",
+                    lua_string(super::script::class_word(class))
+                ));
+            }
+            if let Some(sense) = mark.sense {
+                fields.push(format!(
+                    "sense = {}",
+                    lua_string(super::script::sense_word(sense))
+                ));
+            }
+            lua += &format!(
+                "pack:line({}, {{ {} }})\n",
+                lua_string(&line.folder()),
+                fields.join(", ")
+            );
+        }
         let carried = |tag: &str| {
             self.takes
                 .iter()

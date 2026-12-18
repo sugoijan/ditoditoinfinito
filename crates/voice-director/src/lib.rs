@@ -34,6 +34,7 @@ mod plays;
 mod rules;
 mod run;
 mod spacing;
+pub mod when;
 mod words;
 
 pub use comeback::{Comebacks, Gauge, Watch, comebacks};
@@ -49,6 +50,7 @@ pub use rules::{
 };
 pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
 pub use spacing::opens;
+pub use when::{Facts, When};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -59,6 +61,12 @@ pub const RULES: &str = "voice-director-v0";
 /// The shortest fade the director asks for, seconds, whatever the rules
 /// say: never a stop without a fade.
 pub const MIN_FADE: f64 = 0.005;
+
+/// An Urgent take voiced longer than this, seconds, holds the voice that
+/// long, as nothing but a more urgent line cuts it: the studio warns of
+/// it (plan `announcer-revamp`, sections 2.3 and 2.12; the draft's
+/// proposal, built in round S7b).
+pub const LONG_URGENT: f64 = 1.5;
 
 /// Where a voice speaks: each has its own director.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +159,10 @@ pub struct Take {
     /// 2026-12-15: any; the draft had only neutral, on a praise line).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sense: Option<Sense>,
+    /// Its conditions (round S7a, plan section 2.10): said only for a
+    /// moment that meets them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
 }
 
 /// A moment worth telling, at a time on the voice's clock.
@@ -181,6 +193,10 @@ pub struct Moment {
     /// speaking going on as it was (round AV4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<Place>,
+    /// What the game knows of the play as it is raised, for a pack's
+    /// `when` (round S7a): which of a line's takes may be said for it.
+    #[serde(default, skip_serializing_if = "Facts::is_empty")]
+    pub facts: Facts,
 }
 
 /// What the director asks of the voice.

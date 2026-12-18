@@ -1554,6 +1554,7 @@ fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
 }
 
 mod golden;
+mod marks;
 
 /// The shells fade a cut line over the rules' fade (`AudioBackend::stop`
 /// asked for [`CUT_FADE`]).

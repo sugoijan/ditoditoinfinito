@@ -241,6 +241,7 @@ pub(super) fn of_entry(e: &ddi_voice_director::Entry) -> Raised {
         until: None,
         source: None,
         place: None,
+        facts: Default::default(),
     }
 }
 
@@ -254,6 +255,7 @@ pub(super) fn raised(m: &LogMoment, at: f64, timing: &Timing) -> Raised {
         until: m.until.map(|u| timing.at(u)),
         source: None,
         place: None,
+        facts: Default::default(),
     }
 }
 

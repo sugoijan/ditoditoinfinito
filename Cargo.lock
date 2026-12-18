@@ -1354,6 +1354,7 @@ dependencies = [
  "ddi-noteskin",
  "ddi-platform",
  "ddi-share-protocol",
+ "ddi-voice-director",
  "deflate64",
  "encoding_rs",
  "lzma-rust2",

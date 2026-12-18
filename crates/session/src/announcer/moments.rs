@@ -118,6 +118,7 @@ pub fn of(line: Line, at: f64) -> Raised {
         until: None,
         source: None,
         place: None,
+        facts: Default::default(),
     }
 }
 
@@ -149,6 +150,7 @@ pub fn step_due(at: f64, due: f64) -> Raised {
         until: Some(due),
         source: None,
         place: None,
+        facts: Default::default(),
     }
 }
 
@@ -179,6 +181,7 @@ pub fn marker(
         until,
         source: None,
         place: None,
+        facts: Default::default(),
     }
 }
 
@@ -200,6 +203,7 @@ pub fn mistake_of(line: Option<Line>, at: f64, subject: u32) -> Raised {
                 until: None,
                 source: None,
                 place: None,
+                facts: Default::default(),
             },
         }
     }
@@ -250,6 +254,7 @@ pub fn landing(kind: &str, at: f64, place: Place) -> Raised {
         until: None,
         source: None,
         place: Some(place),
+        facts: Default::default(),
     }
 }
 

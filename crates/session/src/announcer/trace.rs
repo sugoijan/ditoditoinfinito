@@ -11,8 +11,8 @@
 //!
 //! The entry is the director core's ([`ddi_voice_director::Entry`])
 //! as the game keeps it: its [`Class`], [`Sense`], [`Fate`] and
-//! [`Reason`] as they are; its steps those the game's voice has (a pack's
-//! own class or sense is the study's), a line said naming the shell's
+//! [`Reason`] as they are; its steps those the game's voice has (since
+//! round S7a a pack's own class or sense too), a line said naming the shell's
 //! sound ([`ddi_platform::SoundId`]) in place of the core's number; its
 //! times on the audio clock (`at` when the moment was raised, the rest
 //! when a line starts, is cut or is dropped); its `kind` the line the
@@ -54,6 +54,24 @@ pub struct Entry {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum Step {
+    /// The pack's class for its line, lower than its moment's, taken in
+    /// its place (`pack:line`, round S7a; O16).
+    Lowered {
+        from: Class,
+        to: Class,
+    },
+    /// The pack's class, higher than its moment's, taken in its place.
+    ClassRaised {
+        from: Class,
+        to: Class,
+    },
+    /// The take said has a sense of the pack's in place of the moment's
+    /// (round S7a; O3): `take` its own, else its line's.
+    SenseSet {
+        from: Sense,
+        to: Sense,
+        take: bool,
+    },
     /// The line it asked for had no sound; said with a fallback.
     FellBack {
         wanted: String,
@@ -109,6 +127,15 @@ pub enum Step {
         at: f64,
         until: f64,
     },
+}
+
+/// A sense in a sentence.
+fn sense_name(s: Sense) -> &'static str {
+    match s {
+        Sense::Praise => "praise",
+        Sense::BadNews => "bad news",
+        Sense::Neutral => "neutral",
+    }
 }
 
 /// Whether the announcer's report counted it among the lines passed over
@@ -434,6 +461,22 @@ impl Entry {
         for step in &self.steps {
             out.push_str(": ");
             out.push_str(&match step {
+                Step::Lowered { from, to } => format!(
+                    "the pack's {} line, not {}",
+                    to.name().to_lowercase(),
+                    from.name().to_lowercase()
+                ),
+                Step::ClassRaised { from, to } => format!(
+                    "raised by the pack to {}, from {}",
+                    to.name().to_lowercase(),
+                    from.name().to_lowercase()
+                ),
+                Step::SenseSet { from, to, take } => format!(
+                    "said as {} by the pack's {}, not {}",
+                    sense_name(*to),
+                    if *take { "take" } else { "line" },
+                    sense_name(*from)
+                ),
                 Step::FellBack { wanted, said } => {
                     format!("{} not there, {} instead", line(wanted), line(said))
                 }

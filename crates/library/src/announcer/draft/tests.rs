@@ -1102,6 +1102,106 @@ fn an_export_is_checked_by_the_games_reader() {
     assert!(d.check(&fewer, &sizes(&fewer)).is_err());
 }
 
+/// Round S7a: a take's sense and conditions, a line's class and sense,
+/// written in the script (the plain layout says none of them), checked by
+/// the game's reader and read back into a draft as they were.
+#[test]
+fn a_takes_when_and_sense_and_a_lines_class_are_written_and_read_back() {
+    use crate::announcer::pool::LineMark;
+    use ddi_voice_director::when::{Given, Life};
+    use ddi_voice_director::{Class, Sense, When};
+    let sizes = |e: &Export| -> Vec<(String, u64)> {
+        e.entries.iter().map(|x| (x.path.clone(), 9)).collect()
+    };
+    let mut d = Draft {
+        name: "Marked".into(),
+        tidy: false,
+        ..Draft::default()
+    };
+    d.add("gameplay ready.mp3", 9, MP3);
+    let hundred = d.add("gameplay 100 combo.mp3", 9, MP3);
+    let stopped = d.add("gameplay combo stopped.mp3", 9, MP3);
+    assert!(!d.scripted(), "the plain layout says it all");
+    let when = When::read(&[
+        ("combo_at_least".into(), Given::Number(100.0)),
+        ("life".into(), Given::Texts(vec!["high".into(), "full".into()])),
+        ("favorite".into(), Given::Bool(false)),
+    ])
+    .unwrap();
+    let t = d.takes.iter_mut().find(|t| t.id == hundred).unwrap();
+    t.sense = Some(Sense::Neutral);
+    t.when = Some(when.clone());
+    let _ = stopped;
+    d.line_marks.insert(
+        Line::ComboStopped,
+        LineMark {
+            class: Some(Class::Event),
+            sense: Some(Sense::BadNews),
+        },
+    );
+    assert!(d.scripted());
+    let e = d.export();
+    let script = e.text(crate::announcer::script::SCRIPT).expect("a script");
+    assert!(
+        script.contains(
+            "sense = \"neutral\", when = { combo_at_least = 100, life = { \"high\", \"full\" }, favorite = false }"
+        ),
+        "{script}"
+    );
+    assert!(
+        script.contains(
+            "pack:line(\"gameplay combo stopped\", { class = \"event\", sense = \"bad_news\" })"
+        ),
+        "{script}"
+    );
+    assert_eq!(d.export(), e, "the same draft, the same bytes");
+    let plan = d.check(&e, &sizes(&e)).expect("read as written");
+    let pool = plan.kept.pool();
+    let take = pool
+        .takes
+        .iter()
+        .find(|t| t.file.as_str().ends_with("/gameplay 100 combo.mp3"))
+        .unwrap();
+    assert_eq!((take.sense, take.when.as_ref()), (Some(Sense::Neutral), Some(&when)));
+    assert!(when.holds(&ddi_voice_director::Facts {
+        combo: Some(120),
+        life: Some(Life::High),
+        favorite: Some(false),
+        ..Default::default()
+    }));
+    // Read back into a draft: as they were.
+    let listed = sizes(&e);
+    let plan = read_pack(
+        &listed,
+        e.text(crate::announcer::pool::DECLARATION),
+        e.text(crate::announcer::script::SCRIPT),
+    )
+    .expect("a pack");
+    let planned = plan
+        .takes
+        .iter()
+        .find(|(p, _)| p.ends_with("/gameplay 100 combo.mp3"))
+        .map(|(_, p)| p)
+        .unwrap();
+    assert_eq!((planned.sense, planned.when.as_ref()), (Some(Sense::Neutral), Some(&when)));
+    assert_eq!(
+        plan.lines,
+        [(
+            Line::ComboStopped,
+            LineMark {
+                class: Some(Class::Event),
+                sense: Some(Sense::BadNews),
+            }
+        )]
+    );
+    // A draft kept before round S7a reads with none of them.
+    let old: Draft = serde_json::from_str(OLD_DRAFT).unwrap();
+    assert!(old.line_marks.is_empty());
+    assert!(old.takes.iter().all(|t| t.sense.is_none() && t.when.is_none()));
+    let json = serde_json::to_string(&old).unwrap();
+    assert!(!json.contains("line_marks") && !json.contains("\"when\""), "{json}");
+}
+
 /// A pack made before with an `announcer.ini` and a script imported into
 /// a draft: its pool read as the game reads it (languages, Mixed, tags,
 /// switches, a sound said for several lines), and what the draft cannot
@@ -1151,7 +1251,9 @@ fn a_scripted_pack_is_read_into_a_draft() {
             line: Line::Combo(100),
             also: vec![Line::Cheer],
             lang: Some("en".into()),
-            tags: Vec::new()
+            tags: Vec::new(),
+            sense: None,
+            when: None,
         }
     );
     assert_eq!(

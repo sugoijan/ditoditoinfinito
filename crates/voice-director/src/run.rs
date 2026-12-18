@@ -6,8 +6,8 @@ use crate::rules::{
     Tag,
 };
 use crate::{
-    Command, Cooldown, CutRule, Entry, Fading, Fate, Hold, MIN_FADE, Moment, Pack, PackLine, Place,
-    Reason, RetortState, Run, Speaking, State, Step, Waiting,
+    Command, Cooldown, CutRule, Entry, Facts, Fading, Fate, Hold, MIN_FADE, Moment, Pack, PackLine,
+    Place, Reason, RetortState, Run, Speaking, State, Step, Waiting,
 };
 use std::collections::{BTreeMap, VecDeque};
 
@@ -67,8 +67,11 @@ pub struct TakeInfo {
 /// ([`PackLines`]) or the game's decoded sounds. Which take is said next
 /// is the voice's own choice (the study's in turn, the game's from its
 /// shuffle); `said` is how many times the director has said the line.
+/// `facts`: what the moment the line is asked for knows, for a take's
+/// conditions (a pack's `when`, round S7a): a take whose conditions they
+/// do not meet is not said, and a line with no take left is not had.
 pub trait Lines {
-    fn has(&self, line: &str) -> Has;
+    fn has(&self, line: &str, facts: &Facts) -> Has;
     /// The lines said in its place, in order, where the voice lacks it.
     fn fallbacks(&self, line: &str) -> Vec<String>;
     /// A class the pack gives the line (O16).
@@ -80,9 +83,9 @@ pub trait Lines {
         None
     }
     /// The take the line would be said with next.
-    fn peek(&self, line: &str, said: usize) -> Option<TakeInfo>;
+    fn peek(&self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo>;
     /// That take, said now: the voice moves on to its next.
-    fn take(&mut self, line: &str, said: usize) -> Option<TakeInfo>;
+    fn take(&mut self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo>;
 }
 
 /// A [`Pack`]'s lines: each line's takes in turn.
@@ -103,12 +106,23 @@ impl<'a> PackLines<'a> {
     }
 }
 
+impl PackLines<'_> {
+    /// `line`'s takes whose conditions `facts` meet, by their places.
+    fn heard_for(&self, line: &str, facts: &Facts) -> Vec<usize> {
+        self.lines.get(line).map_or_else(Vec::new, |l| {
+            (0..l.takes.len())
+                .filter(|&i| l.takes[i].when.as_ref().is_none_or(|w| w.holds(facts)))
+                .collect()
+        })
+    }
+}
+
 impl Lines for PackLines<'_> {
-    fn has(&self, line: &str) -> Has {
-        if self.lines.contains_key(line) {
-            Has::Yes
-        } else {
+    fn has(&self, line: &str, facts: &Facts) -> Has {
+        if self.heard_for(line, facts).is_empty() {
             Has::No
+        } else {
+            Has::Yes
         }
     }
 
@@ -124,9 +138,10 @@ impl Lines for PackLines<'_> {
         self.lines.get(line).and_then(|l| l.sense)
     }
 
-    fn peek(&self, line: &str, said: usize) -> Option<TakeInfo> {
+    fn peek(&self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo> {
         let l = self.lines.get(line)?;
-        let take = said % l.takes.len();
+        let heard = self.heard_for(line, facts);
+        let take = *heard.get(said % heard.len().max(1))?;
         let tk = &l.takes[take];
         Some(TakeInfo {
             take,
@@ -137,8 +152,8 @@ impl Lines for PackLines<'_> {
         })
     }
 
-    fn take(&mut self, line: &str, said: usize) -> Option<TakeInfo> {
-        self.peek(line, said)
+    fn take(&mut self, line: &str, said: usize, facts: &Facts) -> Option<TakeInfo> {
+        self.peek(line, said, facts)
     }
 }
 
@@ -301,6 +316,8 @@ struct Pending {
     kind: Kind,
     line: String,
     class: Class,
+    /// Its moment's, for its take's conditions.
+    facts: Facts,
 }
 
 impl<'a> Director<'a> {
@@ -541,6 +558,7 @@ impl<'a> Director<'a> {
             class: kind.class,
             kind,
             line: line.to_string(),
+            facts: moment.facts,
         };
         self.start_with(id, t, false, p, take, None);
         self.snapshot(t);
@@ -680,12 +698,12 @@ impl<'a> Director<'a> {
                 self.drop_entry(w.entry, t, Reason::Cooldown { family, until });
                 continue;
             }
-            if let Some(due) = self.due_over(&p.kind, &p.line, t, lines) {
+            if let Some(due) = self.due_over(&p.kind, &p.line, t, &p.facts, lines) {
                 self.drop_entry(w.entry, t, Reason::DueOver { due });
                 continue;
             }
             if p.kind.has(Tag::Spaced)
-                && let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, lines)
+                && let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, &p.facts, lines)
             {
                 if let Some(h) = self.held.take() {
                     self.drop_entry(h.entry, t, Reason::Replaced { by: w.entry });
@@ -705,11 +723,18 @@ impl<'a> Director<'a> {
 
     /// A battle line due ([`Tag::Due`]) while a stage's play line of
     /// `kind` would speak, said with `line` from `start`.
-    fn due_over(&self, kind: &Kind, line: &str, start: f64, lines: &dyn Lines) -> Option<f64> {
+    fn due_over(
+        &self,
+        kind: &Kind,
+        line: &str,
+        start: f64,
+        facts: &Facts,
+        lines: &dyn Lines,
+    ) -> Option<f64> {
         if self.place != Place::Stage || kind.group != Group::Play || self.dues.is_empty() {
             return None;
         }
-        let end = start + self.next_voiced(line, lines);
+        let end = start + self.next_voiced(line, facts, lines);
         self.dues
             .iter()
             .copied()
@@ -718,12 +743,12 @@ impl<'a> Director<'a> {
     }
 
     /// The line a moment's line resolves to in the pack: else why not.
-    fn resolve(&self, line: &str, lines: &dyn Lines) -> Result<String, Reason> {
+    fn resolve(&self, line: &str, facts: &Facts, lines: &dyn Lines) -> Result<String, Reason> {
         let mut tried = vec![line.to_string()];
         tried.extend(lines.fallbacks(line));
         let mut decoding = false;
         for l in &tried {
-            match lines.has(l) {
+            match lines.has(l, facts) {
                 Has::Yes => return Ok(l.clone()),
                 Has::Decoding => decoding = true,
                 Has::No => {}
@@ -779,7 +804,7 @@ impl<'a> Director<'a> {
             if !retorts.is_empty() {
                 break;
             }
-            if let Some((entry, praise)) = self.retort_for(t, lines) {
+            if let Some((entry, praise)) = self.retort_for(t, &m.facts, lines) {
                 let id = self.trace.len() + retorts.len();
                 told.insert(s, id);
                 retorts.push((
@@ -792,6 +817,7 @@ impl<'a> Director<'a> {
                         until: None,
                         source: m.source,
                         place: None,
+                        facts: m.facts,
                     },
                 ));
             }
@@ -813,7 +839,7 @@ impl<'a> Director<'a> {
             self.trace[id]
                 .steps
                 .push(Step::Raised { answering: praise });
-            self.decide_retort(id, praise, t, lines);
+            self.decide_retort(id, praise, t, &m.facts, lines);
         }
         for (i, m) in frame {
             let id = self.raise(t, i, &m);
@@ -863,7 +889,7 @@ impl<'a> Director<'a> {
 
     /// The retort's kind and the praise it would answer, where a mistake
     /// at `t` may draw one.
-    fn retort_for(&self, t: f64, lines: &dyn Lines) -> Option<(&'a Kind, usize)> {
+    fn retort_for(&self, t: f64, facts: &Facts, lines: &dyn Lines) -> Option<(&'a Kind, usize)> {
         let r = &self.rules.retort;
         let kind = self.rules.kinds.iter().find(|k| k.has(Tag::Retort))?;
         if !r.enabled
@@ -884,16 +910,27 @@ impl<'a> Director<'a> {
             Place::Results | Place::Select | Place::Watched | Place::Calibration => false,
         };
         let line = kind.line.as_deref()?;
-        if !allowed || n.sense != Sense::Praise || self.resolve(line, lines).is_err() {
+        if !allowed || n.sense != Sense::Praise || self.resolve(line, facts, lines).is_err() {
             return None;
         }
         (t >= n.start && t <= n.voiced_end + r.window).then_some((kind, n.entry))
     }
 
-    fn decide_retort(&mut self, id: usize, praise: usize, t: f64, lines: &mut dyn Lines) {
+    fn decide_retort(
+        &mut self,
+        id: usize,
+        praise: usize,
+        t: f64,
+        facts: &Facts,
+        lines: &mut dyn Lines,
+    ) {
         let kind = self.rules.kind(&self.trace[id].kind).cloned();
         let Some(kind) = kind else { return };
-        let Some(line) = kind.line.clone().and_then(|l| self.resolve(&l, lines).ok()) else {
+        let Some(line) = kind
+            .line
+            .clone()
+            .and_then(|l| self.resolve(&l, facts, lines).ok())
+        else {
             return;
         };
         let voiced_end = self.now.as_ref().map_or(t, |n| n.voiced_end);
@@ -906,6 +943,7 @@ impl<'a> Director<'a> {
                 kind: kind.clone(),
                 line,
                 class: kind.class,
+                facts: *facts,
             },
         );
         let speaking = self.now.as_ref().is_some_and(|n| n.entry == praise) && !self.free(t);
@@ -1035,7 +1073,7 @@ impl<'a> Director<'a> {
             self.trace[id].fate = Fate::Noted;
             return;
         };
-        let line = match self.resolve(&wanted, lines) {
+        let line = match self.resolve(&wanted, &m.facts, lines) {
             Ok(line) => line,
             Err(reason) => {
                 // Round S4b: the evaluation's remark with no line still
@@ -1111,7 +1149,7 @@ impl<'a> Director<'a> {
         if kind.has(Tag::Ahead)
             && let Some(by) = m.until
         {
-            let voiced = self.next_voiced(&line, lines);
+            let voiced = self.next_voiced(&line, &m.facts, lines);
             if by - voiced < t {
                 self.drop_entry(id, t, Reason::NoTime { by, voiced });
                 return;
@@ -1136,13 +1174,22 @@ impl<'a> Director<'a> {
             if let Some(h) = self.held.take() {
                 self.drop_entry(h.entry, t, Reason::Replaced { by: id });
             }
-            if let Some((why, until)) = self.spacing_hold(&kind, &line, t, lines) {
-                self.pending.insert(id, Pending { kind, line, class });
+            if let Some((why, until)) = self.spacing_hold(&kind, &line, t, &m.facts, lines) {
+                let facts = m.facts;
+                self.pending.insert(
+                    id,
+                    Pending {
+                        kind,
+                        line,
+                        class,
+                        facts,
+                    },
+                );
                 self.hold(id, t, why, until);
                 return;
             }
         }
-        self.place_entry(id, kind, line, class, until, t, lines);
+        self.place_entry(id, kind, line, class, until, t, &m.facts, lines);
     }
 
     /// Entry `id`, of `kind`, said with `line` in `class` within `until`,
@@ -1157,6 +1204,7 @@ impl<'a> Director<'a> {
         class: Class,
         until: Option<f64>,
         t: f64,
+        facts: &Facts,
         lines: &mut dyn Lines,
     ) {
         // The stage's outcome for the player already said: the play's own
@@ -1174,7 +1222,7 @@ impl<'a> Director<'a> {
             Some(n) if !self.free(t) => self.free_at(n),
             _ => t,
         };
-        if let Some(due) = self.due_over(&kind, &line, could_start, lines) {
+        if let Some(due) = self.due_over(&kind, &line, could_start, facts, lines) {
             self.drop_entry(id, t, Reason::DueOver { due });
             return;
         }
@@ -1185,6 +1233,7 @@ impl<'a> Director<'a> {
                 kind: kind.clone(),
                 line,
                 class,
+                facts: *facts,
             },
         );
         if self.free(t) && self.waiting.is_empty() {
@@ -1327,7 +1376,7 @@ impl<'a> Director<'a> {
         let Some(p) = self.pending.get(&h.entry).cloned() else {
             return;
         };
-        if let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, lines) {
+        if let Some((why, until)) = self.spacing_hold(&p.kind, &p.line, t, &p.facts, lines) {
             if why != h.why || until != h.until {
                 self.hold(h.entry, t, why, until);
             } else {
@@ -1337,7 +1386,7 @@ impl<'a> Director<'a> {
         }
         let until = p.kind.worth.map(|w| t + w);
         self.trace[h.entry].until = until;
-        self.place_entry(h.entry, p.kind, p.line, p.class, until, t, lines);
+        self.place_entry(h.entry, p.kind, p.line, p.class, until, t, &p.facts, lines);
     }
 
     /// What of the spacing that does not depend on the take holds a
@@ -1399,6 +1448,7 @@ impl<'a> Director<'a> {
         kind: &Kind,
         line: &str,
         t: f64,
+        facts: &Facts,
         lines: &dyn Lines,
     ) -> Option<(Hold, f64)> {
         if let Some(h) = self.spaced(kind, t) {
@@ -1408,7 +1458,7 @@ impl<'a> Director<'a> {
             return None;
         }
         let s = &self.rules.spacing;
-        let reach = t + self.next_voiced(line, lines) + s.ahead;
+        let reach = t + self.next_voiced(line, facts, lines) + s.ahead;
         self.expected
             .iter()
             .filter(|e| e.1 >= t && e.1 < reach)
@@ -1571,16 +1621,16 @@ impl<'a> Director<'a> {
             if !p.kind.has(Tag::End) {
                 continue;
             }
-            left += self.next_voiced(&p.line, lines);
+            left += self.next_voiced(&p.line, &p.facts, lines);
         }
         left
     }
 
     /// The voiced length of the take `line` would be said with next.
-    fn next_voiced(&self, line: &str, lines: &dyn Lines) -> f64 {
+    fn next_voiced(&self, line: &str, facts: &Facts, lines: &dyn Lines) -> f64 {
         let n = self.said.get(line).copied().unwrap_or(0);
         lines
-            .peek(line, n)
+            .peek(line, n, facts)
             .map_or(0.0, |tk| tk.voiced.min(tk.length).max(0.0))
     }
 
@@ -1605,7 +1655,7 @@ impl<'a> Director<'a> {
             return;
         };
         let count = self.said.get(&p.line).copied().unwrap_or(0);
-        let Some(tk) = lines.take(&p.line, count) else {
+        let Some(tk) = lines.take(&p.line, count, &p.facts) else {
             // Gone from the voice since it was decided.
             let tried = vec![p.line.clone()];
             self.drop_entry(id, t, Reason::NoLine { tried });

@@ -351,6 +351,7 @@ pub(crate) fn load_voice(
                 v.on_heard(move |line, file| {
                     BAGS.with_borrow_mut(|b| b.heard(&turns, line, file));
                 });
+                v.set_marks(&kept.marks);
                 v.expect(wanted.iter().map(|(line, _)| *line));
             }
             // (No offline decoder: this browser cannot decode sounds ahead.)

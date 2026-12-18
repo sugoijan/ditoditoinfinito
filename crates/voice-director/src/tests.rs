@@ -11,6 +11,7 @@ fn line(id: &str, length: f64, voiced: f64) -> PackLine {
             length,
             voiced,
             sense: None,
+            when: None,
         }],
         class: None,
         sense: None,
@@ -54,6 +55,7 @@ fn m(at: f64, kind: &str) -> Moment {
         until: None,
         source: None,
         place: None,
+        facts: Facts::default(),
     }
 }
 
