@@ -149,12 +149,14 @@ struct Line {
 }
 
 /// What the roll's lines were last built of: the lines and the entries in
-/// view, the focus ([`CreditsRoll::draw`]).
+/// view, the focus, the title's place ([`CreditsRoll::draw`]; the title's
+/// place can move with the viewport where the screen's size stays).
 #[derive(Debug, PartialEq)]
 struct InView {
     lines: Vec<usize>,
     entries: Vec<usize>,
     focus: Option<usize>,
+    title: (f32, [f32; 2]),
 }
 
 /// The roll's state as the debug state shows it (`ThemeState::credits`,
@@ -656,6 +658,7 @@ impl CreditsRoll {
                 .filter(|&e| Self::span_in(self.spans[e], window))
                 .collect(),
             focus: self.focus,
+            title: self.title,
         }
     }
 
@@ -808,8 +811,9 @@ impl CreditsRoll {
     }
 
     /// The roll as it is now: its lines in view, its scrollbar. Where
-    /// the lines and the entries in view and the focus are those it was
-    /// built of, only moved (cleanup 7, efficiency 2a); else built anew.
+    /// the lines and the entries in view, the focus and the title are those
+    /// it was built of, only moved (cleanup 7, efficiency 2a); else built
+    /// anew.
     fn draw(&mut self, root: &mut Actor, cx: &mut Cx) {
         let now = self.in_view();
         #[cfg(test)]
