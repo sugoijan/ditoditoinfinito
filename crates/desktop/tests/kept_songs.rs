@@ -16,12 +16,11 @@
 mod common;
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use ddi_desktop::songs::Songs;
 use ddi_source_host::Request;
 
-use common::sources::{install, scratch};
+use common::sources::{install, kept_ids, scratch, until_kept};
 
 fn main() {
     let me = std::env::current_exe().expect("this executable");
@@ -34,41 +33,6 @@ fn main() {
             );
             println!("kept_songs: ok");
         }
-    }
-}
-
-/// The library's songs' ids from the plugin, sorted.
-fn kept_ids(songs: &Songs) -> Vec<String> {
-    let library = songs.library.borrow();
-    let mut ids: Vec<String> = library
-        .as_ref()
-        .map(|l| {
-            l.songs
-                .iter()
-                .filter(|s| s.pack == ddi_source_test_plugins::keeper::PACK)
-                .map(|s| s.entry.id.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    ids.sort();
-    ids
-}
-
-/// The kept songs looked at until their ids are `want` (the plugin's
-/// process and the store's read run on threads of their own).
-fn until_kept(songs: &Songs, want: &[&str]) {
-    let started = Instant::now();
-    loop {
-        songs.poll_kept();
-        if kept_ids(songs) == want {
-            return;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(60),
-            "never {want:?}: {:?}",
-            kept_ids(songs)
-        );
-        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -103,7 +67,7 @@ fn a_plugins_kept_songs_are_listed_and_follow_its_switch() {
     // catalog): its two songs, with its ids, from its store's folder.
     assert_eq!(kept_ids(&songs), Vec::<String>::new());
     songs.start_importer();
-    until_kept(&songs, &["k-1", "k-2"]);
+    until_kept(None, &songs, &["k-1", "k-2"]);
     let store = dir.join("home").canonicalize().unwrap();
     let song = ddi_desktop::library::song("k-1").expect("found by its id");
     assert!(
@@ -137,17 +101,17 @@ fn a_plugins_kept_songs_are_listed_and_follow_its_switch() {
         },
     );
     assert!(op > 0);
-    until_kept(&songs, &["k-1", "k-2", "k-3"]);
+    until_kept(None, &songs, &["k-1", "k-2", "k-3"]);
 
     // Switched off: out of the list, its files where they were.
     ddi_desktop::sources::plugins::switch_plugin(Some(&songs), &[], "keeper", false).unwrap();
-    until_kept(&songs, &[]);
+    until_kept(None, &songs, &[]);
     assert!(ddi_desktop::library::song("k-1").is_none());
     assert!(song.root.join("song.ssc").is_file());
 
     // On again: back, the same ids, k-2 still hidden.
     ddi_desktop::sources::plugins::switch_plugin(Some(&songs), &[], "keeper", true).unwrap();
-    until_kept(&songs, &["k-1", "k-2", "k-3"]);
+    until_kept(None, &songs, &["k-1", "k-2", "k-3"]);
     assert!(!listed(&songs).contains(&"k-2".to_string()));
     if let Some(s) = songs.sources.borrow_mut().as_mut() {
         s.host.shutdown();

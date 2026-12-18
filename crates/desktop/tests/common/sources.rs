@@ -94,3 +94,42 @@ pub fn press(h: &mut Harness, env: &Env, key: &str) {
     h.tap(PointerKind::Mouse, &format!("Item{i}"));
     h.run(0.1);
 }
+
+/// The library's songs' ids from the keeper plugin, sorted.
+pub fn kept_ids(songs: &ddi_desktop::songs::Songs) -> Vec<String> {
+    let library = songs.library.borrow();
+    let mut ids: Vec<String> = library
+        .as_ref()
+        .map(|l| {
+            l.songs
+                .iter()
+                .filter(|s| s.pack == ddi_source_test_plugins::keeper::PACK)
+                .map(|s| s.entry.id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort();
+    ids
+}
+
+/// The kept songs looked at until their ids are `want` (the plugin's
+/// process and the store's read run on threads of their own), the page
+/// of `h` run on between looks where given.
+pub fn until_kept(mut h: Option<&mut Harness>, songs: &ddi_desktop::songs::Songs, want: &[&str]) {
+    let started = std::time::Instant::now();
+    loop {
+        songs.poll_kept();
+        if kept_ids(songs) == want {
+            return;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(60),
+            "never {want:?}: {:?}",
+            kept_ids(songs)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        if let Some(h) = h.as_deref_mut() {
+            h.run(0.05);
+        }
+    }
+}

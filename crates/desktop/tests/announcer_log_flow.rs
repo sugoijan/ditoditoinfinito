@@ -29,15 +29,6 @@ use ddi_ui::state::settings::Settings;
 
 const SIZE: [u32; 2] = [640, 360];
 
-/// `seconds` of a 16-bit mono WAV tone at 48 kHz, of `hz`.
-fn wav(seconds: f64, hz: f64) -> Vec<u8> {
-    let n = (48_000.0 * seconds) as usize;
-    let samples: Vec<f32> = (0..n)
-        .map(|i| ((i as f64 * hz * std::f64::consts::TAU / 48_000.0).sin() * 0.25) as f32)
-        .collect();
-    ddi_library::wav::write(&[samples], 48_000)
-}
-
 /// The lines a play's announcer said, each with its start (context
 /// seconds), from the records since `from`.
 fn said_since(said: &common::said::Said, from: usize) -> Vec<(String, f64)> {
@@ -192,7 +183,11 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     for (i, line) in lines.iter().enumerate() {
         let dir = root.join("Announcers/Tones Log").join(line);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("a.wav"), wav(0.3 + 0.02 * i as f64, 440.0)).unwrap();
+        std::fs::write(
+            dir.join("a.wav"),
+            common::tone(0.3 + 0.02 * i as f64, 440.0, 0.25),
+        )
+        .unwrap();
     }
     ddi_desktop::library::set_extra_folders(std::slice::from_ref(&root));
     settings(Some(ddi_library::announcer::BUILT_IN));
@@ -264,7 +259,7 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     // has, the replaced one among them.
     std::fs::write(
         root.join("Announcers/Tones Log/gameplay here we go normal/a.wav"),
-        wav(0.5, 660.0),
+        common::tone(0.5, 660.0, 0.25),
     )
     .unwrap();
     let from = said.count("a play's line said");

@@ -16,15 +16,6 @@ use ddi_noteskin::params::{Value, Values};
 use ddi_platform::storage::{self, MemoryStore};
 use ddi_ui::screens::studio::Act;
 
-/// `seconds` of a 16-bit mono WAV at 48 kHz: a tone.
-fn wav(seconds: f64, hz: f64) -> Vec<u8> {
-    let n = (48_000.0 * seconds) as usize;
-    let samples: Vec<f32> = (0..n)
-        .map(|i| ((i as f64 * hz * std::f64::consts::TAU / 48_000.0).sin() * 0.3) as f32)
-        .collect();
-    ddi_library::wav::write(&[samples], 48_000)
-}
-
 struct Test {
     shell: ddi_desktop::shell::Shell,
     studio: Rc<Studio>,
@@ -55,7 +46,7 @@ impl Test {
             .enumerate()
             .map(|(i, n)| {
                 let p = dir.join(n);
-                std::fs::write(&p, wav(0.6, 300.0 + 90.0 * i as f64)).unwrap();
+                std::fs::write(&p, common::tone(0.6, 300.0 + 90.0 * i as f64, 0.3)).unwrap();
                 p
             })
             .collect();

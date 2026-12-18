@@ -29,7 +29,7 @@ use ddi_ui::screens::DESIGN;
 use ddi_ui::testing::Harness;
 use ddi_ui::{PointerKind, TextMode};
 
-use common::sources::{install, press, scratch, shows, until};
+use common::sources::{install, kept_ids, press, scratch, shows, until, until_kept};
 use common::ui::{page_has, top};
 
 const ID: &str = "danoni";
@@ -45,40 +45,6 @@ fn main() {
             );
             println!("find_songs_address: ok");
         }
-    }
-}
-
-/// The library's songs' ids from the plugin, sorted.
-fn kept_ids(songs: &Songs) -> Vec<String> {
-    let library = songs.library.borrow();
-    let mut ids: Vec<String> = library
-        .as_ref()
-        .map(|l| {
-            l.songs
-                .iter()
-                .filter(|s| s.pack == ddi_source_test_plugins::keeper::PACK)
-                .map(|s| s.entry.id.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    ids.sort();
-    ids
-}
-
-fn until_kept(h: &mut Harness, songs: &Songs, want: &[&str]) {
-    let started = Instant::now();
-    loop {
-        songs.poll_kept();
-        if kept_ids(songs) == want {
-            return;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(60),
-            "never {want:?}: {:?}",
-            kept_ids(songs)
-        );
-        std::thread::sleep(Duration::from_millis(20));
-        h.run(0.05);
     }
 }
 
@@ -171,7 +137,7 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
         )),
         "the built-in importer, where the build has it, gave its store up"
     );
-    until_kept(&mut h, &songs, &["k-1", "k-2"]);
+    until_kept(Some(&mut h), &songs, &["k-1", "k-2"]);
     let home = dir.join("home").canonicalize().unwrap();
     let song = ddi_desktop::library::song("k-1").expect("found by its id");
     assert!(
@@ -197,7 +163,7 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
     until(&mut h, "imported", |h| {
         shows(h, "Imported one song. It is in your library now.")
     });
-    until_kept(&mut h, &songs, &["k-1", "k-2", "k-3"]);
+    until_kept(Some(&mut h), &songs, &["k-1", "k-2", "k-3"]);
 
     // The same again: there already, unchanged.
     press(&mut h, &env, "button:import-address");
@@ -250,7 +216,7 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
     // Switched off: its songs leave the list, and the store goes back to
     // the built-in importer once its process is gone.
     ddi_desktop::sources::plugins::switch_plugin(Some(&songs), &[], ID, false).unwrap();
-    until_kept(&mut h, &songs, &[]);
+    until_kept(Some(&mut h), &songs, &[]);
     let started = Instant::now();
     while songs.store_given_up() {
         assert!(

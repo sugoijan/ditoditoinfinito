@@ -29,6 +29,16 @@ pub mod ui;
 use std::path::Path;
 use std::sync::Once;
 
+/// A sine of `hz` for `seconds` at `gain`, 48 kHz mono, as a WAV file's
+/// bytes.
+pub fn tone(seconds: f64, hz: f64, gain: f64) -> Vec<u8> {
+    let n = (48_000.0 * seconds) as usize;
+    let samples: Vec<f32> = (0..n)
+        .map(|i| ((i as f64 * hz * std::f64::consts::TAU / 48_000.0).sin() * gain) as f32)
+        .collect();
+    ddi_library::wav::write(&[samples], 48_000)
+}
+
 /// The system's languages English (`DDI_SYSTEM_LANGUAGES=en-US`,
 /// `ddi_desktop::shell::system_languages`) for every test of a binary
 /// that has these helpers, where the run names none: the UI speaks
