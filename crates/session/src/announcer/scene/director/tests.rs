@@ -734,3 +734,78 @@ fn a_shared_take_is_not_said_twice_in_a_row_through_two_lines() {
     let not = ddi_ui::screens::studio::Act::HearShared(shared, Line::Ready);
     assert_eq!(hear_of(not, &draft, &BTreeMap::new()), None);
 }
+
+/// Review 5 (packs L3): the draft as a voice carries what its pack's
+/// script would say of its lines and takes, as a play's voice does
+/// (`Voice::set_marks`): a line's class and sense, a take's sense and its
+/// conditions, met by the scene's own facts. A take pinned to be heard
+/// keeps its sense but not its conditions (proposed): the scene says it
+/// whatever the moment knows.
+#[test]
+fn the_draft_as_a_voice_carries_its_packs_marks() {
+    use ddi_library::announcer::kinds::{Class, Given, Sense, When};
+    use ddi_library::announcer::pool::LineMark;
+    use ddi_voice_director::when::Facts;
+    let mut draft = Draft::default();
+    let mut decoded = HashMap::new();
+    let mut add = |draft: &mut Draft, name: &str, line: Line, len: f64| {
+        let id = draft.add(name, 10, b"RIFF");
+        draft.take_mut(id).unwrap().line = Some(line);
+        decoded.insert(id, len);
+        id
+    };
+    let plain = add(&mut draft, "plain.wav", Line::Combo(100), 1.0);
+    let big = add(&mut draft, "big.wav", Line::Combo(100), 2.0);
+    add(&mut draft, "oops.wav", Line::ComboStopped, 3.0);
+    draft.take_mut(plain).unwrap().sense = Some(Sense::Neutral);
+    draft.take_mut(big).unwrap().when =
+        Some(When::read(&[("combo_at_least".into(), Given::Number(200.0))]).unwrap());
+    draft.line_marks.insert(
+        Line::ComboStopped,
+        LineMark {
+            class: Some(Class::Event),
+            sense: Some(Sense::Neutral),
+        },
+    );
+    let voice_of = |pinned: Option<u64>| {
+        draft_voice(
+            &draft,
+            |_| true,
+            &[(Line::Combo(100), 1)].into(),
+            pinned,
+            &decoded,
+            |_, s: &f64| Some(*s),
+            |s| (*s, 0.0),
+        )
+        .0
+    };
+    let voice = voice_of(None);
+    assert_eq!(
+        voice.line_marks.get(&Line::ComboStopped),
+        Some(&LineMark {
+            class: Some(Class::Event),
+            sense: Some(Sense::Neutral),
+        })
+    );
+    let said = |voice: &Voice<f64>, facts: &Facts| {
+        let at = voice.pick_given(Line::Combo(100), facts)?;
+        let sounds = &voice.lines[&Line::Combo(100)];
+        let d = &sounds[at % sounds.len()];
+        let sense = voice.mark_of(Line::Combo(100), d).and_then(|m| m.sense);
+        Some((d.buffer, sense))
+    };
+    // The big one's turn, but a combo of 100 does not meet it.
+    let hundred = Facts {
+        combo: Some(100),
+        ..Facts::default()
+    };
+    assert_eq!(said(&voice, &hundred), Some((1.0, Some(Sense::Neutral))));
+    let two_hundred = Facts {
+        combo: Some(200),
+        ..Facts::default()
+    };
+    assert_eq!(said(&voice, &two_hundred), Some((2.0, None)));
+    // Pinned, the big one is said under any facts.
+    let pinned = voice_of(Some(big));
+    assert_eq!(said(&pinned, &hundred), Some((2.0, None)));
+}

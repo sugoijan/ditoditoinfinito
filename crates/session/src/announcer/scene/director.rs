@@ -21,6 +21,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::studio as ms;
 use ddi_library::announcer::draft::{Draft, Take};
 use ddi_library::announcer::examples::Set;
+use ddi_library::announcer::pool::{LineMark, Marks, TakeMark};
 use ddi_library::announcer::{Bundled, Line, OUR_COMBOS, Spoken};
 use ddi_platform::AudioBackend;
 use ddi_platform::storage;
@@ -382,7 +383,11 @@ fn say(text: String, seconds: f64) -> Message {
 /// the line's next one (`turns`) first, each made a sound by `make`; with
 /// the first one's length and words (where it has them) of each line,
 /// each sound's length and tail by `measure` ([`voiced_from`]'s).
-/// The line of take `pinned` says it alone.
+/// The line of take `pinned` says it alone. What the pack's script would
+/// say of its lines and takes (their classes, senses and conditions)
+/// goes with it, as a play's voice has it ([`Voice::set_marks`], review
+/// 5): each condition met by the scene's own facts; the take pinned keeps
+/// its sense but not its conditions (proposed), so that it is heard.
 pub fn draft_voice<S>(
     draft: &Draft,
     which: impl Fn(Line) -> bool,
@@ -395,6 +400,15 @@ pub fn draft_voice<S>(
     let mut voice = Voice::default();
     let mut lengths = HashMap::new();
     let mut words = HashMap::new();
+    let mut marks = Marks {
+        lines: draft
+            .line_marks
+            .iter()
+            .filter(|(_, m)| **m != LineMark::default())
+            .map(|(line, m)| (line.folder(), *m))
+            .collect(),
+        ..Marks::default()
+    };
     for line in draft.lines().into_iter().filter(|l| which(*l)) {
         let mut takes: Vec<&Take> = draft
             .takes_of(line)
@@ -431,8 +445,20 @@ pub fn draft_voice<S>(
                 // a row through two of them.
                 voice.add_from(line, &format!("take/{}", t.id), b, tail);
             }
+            let mark = TakeMark {
+                sense: t.sense,
+                when: t.when.clone().filter(|_| pinned != Some(t.id)),
+            };
+            if !mark.is_empty() {
+                marks
+                    .takes
+                    .entry(line.folder())
+                    .or_default()
+                    .insert(format!("take/{}", t.id), mark);
+            }
         }
     }
+    voice.set_marks(&marks);
     (voice, lengths, words)
 }
 
