@@ -43,7 +43,7 @@ use ddi_chart::Difficulty;
 use ddi_chart::simplify::Kind as Version;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::select as msg;
-use ddi_library::announcer::{Comment, Line};
+use ddi_library::announcer::{Asked, Comment, Line};
 use ddi_library::suggest::{Kind as SuggestKind, Suggester};
 
 use super::data::{
@@ -135,13 +135,63 @@ pub const HARD_COMMENT_METER: u32 = 10;
 /// (`ScreenSelectMusic`): `repeat` when it was played in this run (its
 /// best's last play since `started`, milliseconds since the Unix epoch),
 /// `new` when it has no best under the rules in effect, `hard` from
-/// [`HARD_COMMENT_METER`], `general` otherwise.
+/// [`HARD_COMMENT_METER`], `general` otherwise. What is said where the
+/// player model is not read ([`ChartEntry::facts`]: the history not
+/// loaded yet).
 pub fn comment(chart: &ChartEntry, started: f64) -> Comment {
-    match &chart.best {
-        Some(b) if started > 0.0 && b.last_played >= started => Comment::Repeat,
+    today(
+        chart.best.as_ref().map(|b| b.last_played),
+        chart.meter,
+        started,
+    )
+}
+
+/// 5.1's order over the last play of the chart (`None`: never played).
+fn today(last_played: Option<f64>, meter: u32, started: f64) -> Comment {
+    match last_played {
+        Some(t) if started > 0.0 && t >= started => Comment::Repeat,
         None => Comment::New,
-        _ if chart.meter >= HARD_COMMENT_METER => Comment::Hard,
+        _ if meter >= HARD_COMMENT_METER => Comment::Hard,
         _ => Comment::General,
+    }
+}
+
+/// What song select says of the chart started (plan `announcer-revamp`,
+/// section 2.5, C4, step 5; on a start only, O6), where the player model
+/// is read ([`ChartEntry::facts`]), the first that applies: chasing it,
+/// a favorite song (`favorite`), a stretch or comfortable for the player
+/// where that is known, then 5.1's four, `hard` only where the stretch is
+/// unknown. New and repeat read any play of the chart under the rules in
+/// effect, assisted or not; the chase, plays of the kind started (section
+/// 2.14, item 7, settled 2026-12-16). Each of ours is asked with what
+/// 5.1's rule says of the chart after it ([`Asked`], proposed). Times in
+/// milliseconds since the Unix epoch: the run's start, now.
+pub fn start_comment(chart: &ChartEntry, favorite: bool, started: f64, now: f64) -> Asked {
+    use crate::state::history::model::Stretch;
+    let Some(f) = chart.facts else {
+        return Line::SelectMusic(comment(chart, started)).into();
+    };
+    let ours = if f.chasing(now) {
+        Some(Comment::Chasing)
+    } else if favorite {
+        Some(Comment::Favorite)
+    } else {
+        match f.stretch {
+            Stretch::Comfortable => Some(Comment::Comfortable),
+            Stretch::AStretch | Stretch::OutOfReach => Some(Comment::Stretch),
+            Stretch::Unknown | Stretch::Fair => None,
+        }
+    };
+    let today_of = today(f.last_played, chart.meter, started);
+    match ours {
+        Some(c) => Asked {
+            line: Line::SelectMusic(c),
+            or: Some(Line::SelectMusic(today_of)),
+        },
+        None if today_of == Comment::Hard && f.stretch != Stretch::Unknown => {
+            Line::SelectMusic(Comment::General).into()
+        }
+        None => Line::SelectMusic(today_of).into(),
     }
 }
 
@@ -1450,7 +1500,10 @@ impl SelectScreen {
         self.favorite = if self.favorites_apply(&data) {
             data.songs
                 .iter()
-                .map(|s| crate::state::favorites::is_favorite(&s.id))
+                .map(|s| match &data.favorites {
+                    Some(staged) => staged.contains(&s.id),
+                    None => crate::state::favorites::is_favorite(&s.id),
+                })
                 .collect()
         } else {
             Vec::new()
@@ -3339,7 +3392,7 @@ impl SelectScreen {
             self.told_shown = true;
             self.call(SelectCall::Shown(true), cx);
             // 5.1's `ScreenSelectMusic::BeginScreen`: at every showing.
-            cx.request(UiRequest::Announce(Line::SelectMusicIntro));
+            cx.request(UiRequest::Announce(Line::SelectMusicIntro.into()));
         }
         // A room's place is the picker's own list's: the song followed is
         // nobody's place (`select_room.rs`, `state::place::apply_room`).
@@ -3788,9 +3841,11 @@ impl SelectScreen {
                             return;
                         }
                         let started = ddi_platform::storage::started_ms();
-                        cx.request(UiRequest::Announce(Line::SelectMusic(comment(
-                            &chart, started,
-                        ))));
+                        let now = ddi_platform::storage::now_ms();
+                        let favorite = self.favorite.get(s).copied().unwrap_or(false);
+                        cx.request(UiRequest::Announce(start_comment(
+                            &chart, favorite, started, now,
+                        )));
                         (self.play)(&song, &chart, &env, cx);
                     }
                     None => self.status(format!("no {} charts", self.style_name())),

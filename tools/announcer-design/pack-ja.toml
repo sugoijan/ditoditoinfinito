@@ -74,6 +74,26 @@ texts = [
   "これは挑戦しがいがある！",
 ]
 
+# Song select's comments from the player's own plays (plan
+# `announcer-revamp`'s step 5): chasing a better result, a favorite song,
+# a stretch, comfortable. Drafts, to be rewritten.
+
+[[line]]
+folder = "select music comment chasing"
+texts = ["今度こそいけるかも！", "また記録を狙いにきたね！"]
+
+[[line]]
+folder = "select music comment favorite"
+texts = ["お気にいりの曲だね！", "おっ、お気にいり！"]
+
+[[line]]
+folder = "select music comment stretch"
+texts = ["ちょっと背伸びだね。がんばって！", "今日は高みを目指す？"]
+
+[[line]]
+folder = "select music comment comfortable"
+texts = ["これは気持ちよく踊れそう。", "肩の力を抜いていこう！"]
+
 # --- In play ------------------------------------------------------------------
 
 [[line]]

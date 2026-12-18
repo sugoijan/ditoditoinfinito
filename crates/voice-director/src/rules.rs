@@ -716,6 +716,10 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
         ("gameplay remark strong", &["gameplay comment hot"]),
         ("gameplay remark on fire", &["gameplay comment hot"]),
         ("gameplay spot clean first", &["gameplay spot clean"]),
+        // Song select's comments of the player model (step 5): in the
+        // game each falls back on the comment StepMania's rule gives its
+        // chart (`ddi_library::announcer::Asked`, proposed in round S5b);
+        // the study, with no chart, on general.
         (
             "select music comment chasing",
             &["select music comment general"],

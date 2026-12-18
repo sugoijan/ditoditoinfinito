@@ -411,7 +411,7 @@ texts = ["The match is a tie!", "A shared victory!"]
 
 # --- New lines: the announcer revamp's, in the game since its step 2 ------
 # The announcer revamp's new lines the game says (plan `announcer-revamp`,
-# section 2.16's steps 2 and 3), bundled as every [[line]] is, their texts
+# section 2.16's steps 2 to 5), bundled as every [[line]] is, their texts
 # drafted to be rewritten. The comment above each is its line's sheet, as
 # the study shows it, made by `cargo run -p ddi-director-study --bin
 # sheets -- --write` (edit the sheets in the study's src/sheets.rs; the
@@ -2423,6 +2423,166 @@ texts = [
   "What precision!",
 ]
 
+# Song select: chasing a better result (proposed): texts in the game since step 5, to be rewritten.
+# Said when: Proposed, in the game since step 5: When a chart is started,
+#   first in the order (section 2.5, C4): its counted plays of the kind
+#   started (with an assist or not: 2.14 item 7, settled 2026-12-16) at
+#   least three, the third last within 30 days, the best score not improved
+#   in the last three, and the best within 3 points of percent of the next
+#   letter's floor (the plain gap, O10's A, decided 2026-12-15), or the
+#   chart Fair or A stretch for the player (under DDI). Letters only where a
+#   ruleset's are the same for every chart (DDI, ITG, SM5, DDR A and the
+#   like; not DDR X, Dancing☆Onigiri, or one with a single letter). On a
+#   start only (O6, decided 2026-12-15). Built in step 5 (round S5b,
+#   player-model-v0); every number proposed.
+# What the player just did or saw: They chose a chart they have been trying
+#   to do better on lately.
+# It may not assume:
+# - That the next letter is close (a fair stretch is enough).
+# - That they will improve this time.
+# - That it is a favorite.
+# How late it can be heard: Under the draft's director: at once where the
+#   voice is free; behind any line it waits for that line's voice to end, up
+#   to 1.5 s after it is raised, then it is dropped.
+# What may be heard just before it: The end of any line it waited behind.
+# What it cuts, and what cuts it:
+# - It cuts song select's intro (a 60 ms straight fade, the new line
+#   starting as the fade starts).
+# - Under the draft's director it may be cut by urgent lines and the retort,
+#   where a mistake lands while it is said (a 60 ms straight fade, the new
+#   line starting as the fade starts), and by a quit or a restart (a 60 ms
+#   straight fade). Its text should make sense cut short.
+# Where: Told in song select.
+# Class and sense: Event, praise.
+# If a pack lacks it: select music comment chasing: the comment StepMania's
+#   rule gives the chart (repeat, new, hard or general; the study, which has
+#   no chart, says select music comment general), then silence.
+# Show me: the study's scenario show-select-comments.
+[[line]]
+folder = "select music comment chasing"
+texts = [
+  "This could be the one!",
+  "Back to chase it again!",
+]
+
+# Song select: a favorite (proposed): texts in the game since step 5, to be rewritten.
+# Said when: Proposed, in the game since step 5: When a chart is started of
+#   a song marked as a favorite (any of its charts), where chasing does not
+#   apply; under every ruleset. Never in a room or a shared song's list (no
+#   comment there). Built in step 5 (round S5b), proposed.
+# What the player just did or saw: They chose a song they have marked with a
+#   heart.
+# It may not assume:
+# - That this chart is the one they like: favorites are by song.
+# - That they played it often.
+# How late it can be heard: Under the draft's director: at once where the
+#   voice is free; behind any line it waits for that line's voice to end, up
+#   to 1.5 s after it is raised, then it is dropped.
+# What may be heard just before it: The end of any line it waited behind.
+# What it cuts, and what cuts it:
+# - It cuts song select's intro (a 60 ms straight fade, the new line
+#   starting as the fade starts).
+# - Under the draft's director it may be cut by urgent lines (a 60 ms
+#   straight fade, the new line starting as the fade starts), and by a quit
+#   or a restart (a 60 ms straight fade). Its text should make sense cut
+#   short.
+# Where: Told in song select.
+# Class and sense: Event, neutral.
+# If a pack lacks it: select music comment favorite: the comment StepMania's
+#   rule gives the chart (repeat, new, hard or general; the study, which has
+#   no chart, says select music comment general), then silence.
+# Show me: the study's scenario show-select-comments.
+[[line]]
+folder = "select music comment favorite"
+texts = [
+  "One of your favorites!",
+  "Ah, a favorite!",
+]
+
+# Song select: a stretch (proposed): texts in the game since step 5, to be rewritten.
+# Said when: Proposed, in the game since step 5: When a chart is started
+#   that the player model (player-model-v0, C2) rates A stretch or Out of
+#   reach for the player, where chasing and favorite do not apply; under DDI
+#   only (the lines are DDI's percents). The chart's own last five plays of
+#   the kind started decide where it has them: failed more often than
+#   finished, Out of reach; else the finished ones' median under 75%, A
+#   stretch. Else, unassisted, its level on the first scale it is rated on
+#   (the estimate, MSD's overall, the song's meter) where the player's level
+#   is known: their best percent on each of the last 50 charts they played
+#   under DDI without an assist and rated on that scale (a chart failed
+#   every time below both lines), a median per whole level made never rising
+#   with the level, where it crosses 90% (comfortable) and 75% (hard); A
+#   stretch up to 2 levels past the hard line, Out of reach beyond. Unknown
+#   with fewer than five charts on every scale it is rated on and no plays
+#   of its own: then today's comments, hard among them. Built in step 5
+#   (round S5b); every number proposed.
+# What the player just did or saw: They chose a chart above what they
+#   usually play comfortably.
+# It may not assume:
+# - That they will fail it.
+# - That they never played it.
+# - That the chart is hard in itself: it is hard for them.
+# How late it can be heard: Under the draft's director: at once where the
+#   voice is free; behind any line it waits for that line's voice to end, up
+#   to 1.5 s after it is raised, then it is dropped.
+# What may be heard just before it: The end of any line it waited behind.
+# What it cuts, and what cuts it:
+# - It cuts song select's intro (a 60 ms straight fade, the new line
+#   starting as the fade starts).
+# - Under the draft's director it may be cut by urgent lines (a 60 ms
+#   straight fade, the new line starting as the fade starts), and by a quit
+#   or a restart (a 60 ms straight fade). Its text should make sense cut
+#   short.
+# Where: Told in song select.
+# Class and sense: Event, neutral.
+# If a pack lacks it: select music comment stretch: the comment StepMania's
+#   rule gives the chart (repeat, new, hard or general; the study, which has
+#   no chart, says select music comment general), then silence.
+# Show me: the study's scenario show-select-comments.
+[[line]]
+folder = "select music comment stretch"
+texts = [
+  "This one's a stretch. Go for it!",
+  "Reaching higher today?",
+]
+
+# Song select: comfortable (proposed): texts in the game since step 5, to be rewritten.
+# Said when: Proposed, in the game since step 5: When a chart is started
+#   that the player model rates Comfortable for the player (as stretch's
+#   sheet says how: its own plays' median from 90%, or its level at or under
+#   their comfortable line), where chasing and favorite do not apply; under
+#   DDI only. Built in step 5 (round S5b); every number proposed.
+# What the player just did or saw: They chose a chart well within what they
+#   play comfortably.
+# It may not assume:
+# - That they played this chart before (the rating may come from the chart's
+#   level alone).
+# - That it is boring or too easy for them.
+# How late it can be heard: Under the draft's director: at once where the
+#   voice is free; behind any line it waits for that line's voice to end, up
+#   to 1.5 s after it is raised, then it is dropped.
+# What may be heard just before it: The end of any line it waited behind.
+# What it cuts, and what cuts it:
+# - It cuts song select's intro (a 60 ms straight fade, the new line
+#   starting as the fade starts).
+# - Under the draft's director it may be cut by urgent lines (a 60 ms
+#   straight fade, the new line starting as the fade starts), and by a quit
+#   or a restart (a 60 ms straight fade). Its text should make sense cut
+#   short.
+# Where: Told in song select.
+# Class and sense: Event, neutral.
+# If a pack lacks it: select music comment comfortable: the comment
+#   StepMania's rule gives the chart (repeat, new, hard or general; the
+#   study, which has no chart, says select music comment general), then
+#   silence.
+# Show me: the study's scenario show-select-comments.
+[[line]]
+folder = "select music comment comfortable"
+texts = [
+  "This one should feel good.",
+  "Right in your comfort zone.",
+]
+
 # --- Provisional: lines for moments the game does not raise yet -------------
 # PROVISIONAL placeholders for the announcer revamp's draft moments
 # (plan `announcer-revamp`, section 2.19), to be rewritten. Never
@@ -2599,151 +2759,6 @@ texts = [
   "Find your rhythm.",
   "Settle in. Take a breath.",
   "Listen to the beat.",
-]
-
-# Song select: chasing a better result (proposed): PROVISIONAL texts, to be rewritten.
-# Said when: Proposed, not in the game yet: When a chart is started (first
-#   in the proposed order): at least three comparable plays in the last 30
-#   days, the best not improved in the last three, and the next letter close
-#   (within 3 points of percent) or the chart a fair stretch or a stretch.
-#   Decided 2026-12-15: on a start only (O6); the plain gap to the next
-#   letter's floor now, the best play's next_hint later (O10). Every number
-#   is open.
-# What the player just did or saw: They chose a chart they have been trying
-#   to do better on lately.
-# It may not assume:
-# - That the next letter is close (a fair stretch is enough).
-# - That they will improve this time.
-# - That it is a favorite.
-# How late it can be heard: Under the draft's director: at once where the
-#   voice is free; behind any line it waits for that line's voice to end, up
-#   to 1.5 s after it is raised, then it is dropped.
-# What may be heard just before it: The end of any line it waited behind.
-# What it cuts, and what cuts it:
-# - It cuts song select's intro (a 60 ms straight fade, the new line
-#   starting as the fade starts).
-# - Under the draft's director it may be cut by urgent lines and the retort,
-#   where a mistake lands while it is said (a 60 ms straight fade, the new
-#   line starting as the fade starts), and by a quit or a restart (a 60 ms
-#   straight fade). Its text should make sense cut short.
-# Where: Told in song select.
-# Class and sense: Event, praise.
-# If a pack lacks it: select music comment chasing: select music comment
-#   general, then silence.
-# Show me: the study's scenario show-select-comments.
-[[provisional]]
-folder = "select music comment chasing"  # provisional
-texts = [
-  "This could be the one!",
-  "Back to chase it again!",
-  "Keep at it. It'll come!",
-]
-
-# Song select: a favorite (proposed): PROVISIONAL texts, to be rewritten.
-# Said when: Proposed, not in the game yet: When a chart is started of a
-#   song marked as a favorite (any of its charts), where chasing does not
-#   apply.
-# What the player just did or saw: They chose a song they have marked with a
-#   heart.
-# It may not assume:
-# - That this chart is the one they like: favorites are by song.
-# - That they played it often.
-# How late it can be heard: Under the draft's director: at once where the
-#   voice is free; behind any line it waits for that line's voice to end, up
-#   to 1.5 s after it is raised, then it is dropped.
-# What may be heard just before it: The end of any line it waited behind.
-# What it cuts, and what cuts it:
-# - It cuts song select's intro (a 60 ms straight fade, the new line
-#   starting as the fade starts).
-# - Under the draft's director it may be cut by urgent lines (a 60 ms
-#   straight fade, the new line starting as the fade starts), and by a quit
-#   or a restart (a 60 ms straight fade). Its text should make sense cut
-#   short.
-# Where: Told in song select.
-# Class and sense: Event, neutral.
-# If a pack lacks it: select music comment favorite: select music comment
-#   general, then silence.
-# Show me: the study's scenario show-select-comments.
-[[provisional]]
-folder = "select music comment favorite"  # provisional
-texts = [
-  "One of your favorites!",
-  "Ah, a favorite!",
-  "I know you love this one!",
-]
-
-# Song select: a stretch (proposed): PROVISIONAL texts, to be rewritten.
-# Said when: Proposed, not in the game yet: When a chart is started that the
-#   player model (C2) rates A stretch for them, where chasing and favorite
-#   do not apply. The model fits, on each scale the chart has (the song's
-#   meter, MSD, the estimate), the level where the player's best accuracy
-#   falls below a comfortable line (90% under DDI) and a hard line (75%); a
-#   chart's own recent plays decide where it has them. Unknown with fewer
-#   than five charts played on that scale: then today's comments. Where
-#   exactly A stretch begins, and what Out of reach says, is open (section
-#   2.5), as is every number.
-# What the player just did or saw: They chose a chart above what they
-#   usually play comfortably.
-# It may not assume:
-# - That they will fail it.
-# - That they never played it.
-# - That the chart is hard in itself: it is hard for them.
-# How late it can be heard: Under the draft's director: at once where the
-#   voice is free; behind any line it waits for that line's voice to end, up
-#   to 1.5 s after it is raised, then it is dropped.
-# What may be heard just before it: The end of any line it waited behind.
-# What it cuts, and what cuts it:
-# - It cuts song select's intro (a 60 ms straight fade, the new line
-#   starting as the fade starts).
-# - Under the draft's director it may be cut by urgent lines (a 60 ms
-#   straight fade, the new line starting as the fade starts), and by a quit
-#   or a restart (a 60 ms straight fade). Its text should make sense cut
-#   short.
-# Where: Told in song select.
-# Class and sense: Event, neutral.
-# If a pack lacks it: select music comment stretch: select music comment
-#   general, then silence.
-# Show me: the study's scenario show-select-comments.
-[[provisional]]
-folder = "select music comment stretch"  # provisional
-texts = [
-  "This one's a stretch. Go for it!",
-  "Reaching higher today?",
-  "A real challenge for you!",
-]
-
-# Song select: comfortable (proposed): PROVISIONAL texts, to be rewritten.
-# Said when: Proposed, not in the game yet: When a chart is started that the
-#   player model (C2) rates Comfortable for them (as stretch's sheet says
-#   how), where chasing and favorite do not apply. Open: as stretch's.
-# What the player just did or saw: They chose a chart well within what they
-#   play comfortably.
-# It may not assume:
-# - That they played this chart before (the rating may come from the chart's
-#   level alone).
-# - That it is boring or too easy for them.
-# How late it can be heard: Under the draft's director: at once where the
-#   voice is free; behind any line it waits for that line's voice to end, up
-#   to 1.5 s after it is raised, then it is dropped.
-# What may be heard just before it: The end of any line it waited behind.
-# What it cuts, and what cuts it:
-# - It cuts song select's intro (a 60 ms straight fade, the new line
-#   starting as the fade starts).
-# - Under the draft's director it may be cut by urgent lines (a 60 ms
-#   straight fade, the new line starting as the fade starts), and by a quit
-#   or a restart (a 60 ms straight fade). Its text should make sense cut
-#   short.
-# Where: Told in song select.
-# Class and sense: Event, neutral.
-# If a pack lacks it: select music comment comfortable: select music comment
-#   general, then silence.
-# Show me: the study's scenario show-select-comments.
-[[provisional]]
-folder = "select music comment comfortable"  # provisional
-texts = [
-  "This one should feel good.",
-  "Right in your comfort zone.",
-  "A nice one to settle into.",
 ]
 
 # Battle: the play's end, a mark (every shock dodged): PROVISIONAL texts, to be rewritten.

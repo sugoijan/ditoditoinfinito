@@ -136,6 +136,10 @@ pub fn name(line: Line) -> UiText {
         Line::SelectMusic(Comment::Repeat) => m::line_select_repeat(),
         Line::SelectMusic(Comment::Hard) => m::line_select_hard(),
         Line::SelectMusic(Comment::General) => m::line_select_general(),
+        Line::SelectMusic(Comment::Chasing) => m::line_select_chasing(),
+        Line::SelectMusic(Comment::Favorite) => m::line_select_favorite(),
+        Line::SelectMusic(Comment::Stretch) => m::line_select_stretch(),
+        Line::SelectMusic(Comment::Comfortable) => m::line_select_comfortable(),
         Line::Battle(b) => match b {
             Battle::MatchBegin => m::line_battle_match_begin(),
             Battle::StageBegin => m::line_battle_stage_begin(),
@@ -242,6 +246,10 @@ pub fn when(line: Line) -> UiText {
         Line::SelectMusic(Comment::Repeat) => m::when_select_repeat(),
         Line::SelectMusic(Comment::Hard) => m::when_select_hard(),
         Line::SelectMusic(Comment::General) => m::when_select_general(),
+        Line::SelectMusic(Comment::Chasing) => m::when_select_chasing(),
+        Line::SelectMusic(Comment::Favorite) => m::when_select_favorite(),
+        Line::SelectMusic(Comment::Stretch) => m::when_select_stretch(),
+        Line::SelectMusic(Comment::Comfortable) => m::when_select_comfortable(),
         Line::Battle(b) => match b {
             Battle::MatchBegin => m::when_battle_match_begin(),
             Battle::StageBegin => m::when_battle_stage_begin(),
@@ -290,6 +298,9 @@ pub fn without(line: Line, draft: &Draft) -> UiText {
     }
     match line {
         Line::FirstClear | Line::NewRecord | Line::EvaluationFullCombo(_) => m::missing_next_line(),
+        // Asked with the chart's comment by StepMania's rule
+        // (`ddi_library::announcer::Asked`).
+        Line::SelectMusic(c) if !c.stepmanias() => m::missing_select_other(),
         // A battle's moment shows on screen without a line
         // (`ddi_session::announcer::battle`).
         Line::Battle(_) => m::missing_shown(),

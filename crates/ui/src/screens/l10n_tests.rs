@@ -401,6 +401,10 @@ fn studio_texts() -> Vec<String> {
         Caption::Chosen(Comment::Hard),
         Caption::Chosen(Comment::Repeat),
         Caption::Chosen(Comment::General),
+        Caption::Chosen(Comment::Chasing),
+        Caption::Chosen(Comment::Favorite),
+        Caption::Chosen(Comment::Stretch),
+        Caption::Chosen(Comment::Comfortable),
         Caption::Quit,
         Caption::FirstClear,
         Caption::NewRecord {

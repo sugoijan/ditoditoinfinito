@@ -216,7 +216,10 @@ impl Letter {
     }
 }
 
-/// Song select's comment on the song chosen.
+/// Song select's comment on the song chosen: StepMania's four, then
+/// ours from the player model (plan `announcer-revamp`, section 2.5, C4;
+/// step 5), each falling back to what StepMania's four would have said
+/// of that chart ([`Asked`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Comment {
     /// Played this session.
@@ -226,14 +229,28 @@ pub enum Comment {
     /// Its meter is high.
     Hard,
     General,
+    /// `select music comment chasing` (ours): a chart the player has been
+    /// trying to do better on lately.
+    Chasing,
+    /// `select music comment favorite` (ours): a song marked a favorite.
+    Favorite,
+    /// `select music comment stretch` (ours): a chart above what the
+    /// player plays comfortably.
+    Stretch,
+    /// `select music comment comfortable` (ours): a chart well within it.
+    Comfortable,
 }
 
 impl Comment {
-    pub const ALL: [Comment; 4] = [
+    pub const ALL: [Comment; 8] = [
         Comment::Repeat,
         Comment::New,
         Comment::Hard,
         Comment::General,
+        Comment::Chasing,
+        Comment::Favorite,
+        Comment::Stretch,
+        Comment::Comfortable,
     ];
 
     fn name(self) -> &'static str {
@@ -242,7 +259,50 @@ impl Comment {
             Comment::New => "new",
             Comment::Hard => "hard",
             Comment::General => "general",
+            Comment::Chasing => "chasing",
+            Comment::Favorite => "favorite",
+            Comment::Stretch => "stretch",
+            Comment::Comfortable => "comfortable",
         }
+    }
+
+    /// One of StepMania's four (`ScreenSelectMusic`'s).
+    pub fn stepmanias(self) -> bool {
+        matches!(
+            self,
+            Comment::Repeat | Comment::New | Comment::Hard | Comment::General
+        )
+    }
+}
+
+/// A line asked for, with the line said where an announcer has none of
+/// its chain: song select's comments of ours ask with the one StepMania's
+/// rule gives that chart, so that a pack with StepMania's folders alone is
+/// never silent where today's comment speaks (plan `announcer-revamp`,
+/// O2's fallbacks, proposed in round S5b).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    pub line: Line,
+    /// Said, through its own chain, after the line's whole chain.
+    pub or: Option<Line>,
+}
+
+impl Asked {
+    /// The line's chain, then `or`'s, each line once.
+    pub fn chain(self) -> Vec<Line> {
+        let mut chain = self.line.chain();
+        for l in self.or.map(Line::chain).unwrap_or_default() {
+            if !chain.contains(&l) {
+                chain.push(l);
+            }
+        }
+        chain
+    }
+}
+
+impl From<Line> for Asked {
+    fn from(line: Line) -> Asked {
+        Asked { line, or: None }
     }
 }
 
@@ -650,6 +710,7 @@ impl Line {
             | Line::Letter(_)
             | Line::NearNext
             | Line::Battle(_) => Origin::Ours,
+            Line::SelectMusic(c) if !c.stepmanias() => Origin::Ours,
             Line::Combo(n) if !stepmanias_combo(n) => Origin::Ours,
             Line::Grade(Grade::Aaaaa | Grade::F) => Origin::Etterna,
             _ => Origin::StepMania,
@@ -674,7 +735,9 @@ impl Line {
     /// nothing: silence (O2; where the retort is not said, combo stopped
     /// is, where it is due). The evaluation's remarks (step 4): Even on
     /// `comment good`, Strong and On fire on `comment hot`, Rough on
-    /// nothing.
+    /// nothing. Song select's comments of ours (step 5) on nothing here:
+    /// each is asked with StepMania's comment for its chart after it
+    /// ([`Asked`]).
     pub fn chain(self) -> Vec<Line> {
         let mut chain = vec![self];
         match self {

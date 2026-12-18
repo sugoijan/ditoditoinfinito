@@ -528,6 +528,7 @@ pub fn select_data(
         import: ImportView::default(),
         autoplay: false,
         shared: None,
+        favorites: None,
     }
 }
 

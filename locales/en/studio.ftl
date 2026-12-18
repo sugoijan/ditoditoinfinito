@@ -442,6 +442,15 @@ studio-line-select-repeat = Played again
 studio-line-select-hard = A hard chart
 studio-line-select-general = Any other chart
 
+# Said as a chart is chosen on song select, from what the player's own
+# plays say of it (the four above go by the chart alone): a chart they
+# have been trying to do better on lately, a song marked as a favorite,
+# a chart above or well within what they play comfortably.
+studio-line-select-chasing = Chasing a better result
+studio-line-select-favorite = A favorite
+studio-line-select-stretch = A stretch
+studio-line-select-comfortable = Comfortable
+
 # The multiplayer battle's lines (studio-section-battle).
 studio-line-battle-match-begin = Match begins
 studio-line-battle-stage-begin = Stage begins
@@ -589,8 +598,17 @@ studio-when-cheer = 2.5 seconds after the results' line, for the third best grad
 studio-when-select-intro = Each time the song list shows, after a song too.
 studio-when-select-new = When a chart is chosen that was never played under these rules.
 studio-when-select-repeat = When a chart is chosen that was played earlier this session.
-studio-when-select-hard = When a chart of level 10 or more is chosen.
+studio-when-select-hard = When a chart of level 10 or more is chosen, where how hard it is for the player is not known yet.
 studio-when-select-general = When any other chart is chosen.
+
+# Song select's lines from the player's own plays
+# (studio-line-select-chasing and the three after it), each said in
+# place of the four above, in this order. "Grade": the letter a play is
+# graded with.
+studio-when-select-chasing = When a chart is chosen that was played at least three times in the last 30 days with no better result in the last three, where the next grade is close or the chart is a fair stretch for the player.
+studio-when-select-favorite = When a chart of a song marked as a favorite is chosen, where the one above does not apply.
+studio-when-select-stretch = Under DDI's rules, when a chart is chosen that is above what the player plays comfortably, judged from their own plays, where neither of the above applies.
+studio-when-select-comfortable = Under DDI's rules, when a chart is chosen that is well within what the player plays comfortably, judged from their own plays, where none of the above applies.
 
 # The multiplayer battle's lines (studio-section-battle).
 studio-when-battle-match-begin = As the first stage of a match starts, in place of Ready.
@@ -658,6 +676,11 @@ studio-missing-instead = Nothing yet: “{ $line }” is said instead.
 
 studio-missing-next-line = Nothing yet: the results' next line is said instead.
 studio-missing-silent = Nothing yet: the game says nothing then.
+
+# Song select's lines from the player's own plays with no recording: the
+# line the chart would get otherwise (studio-line-select-new,
+# -repeat, -hard or -general, by their names) is said.
+studio-missing-select-other = Nothing yet: the chart's other comment (A new chart, Played again, A hard chart or Any other chart) is said instead.
 
 # A multiplayer battle's line with no recording.
 studio-missing-shown = Nothing yet: the game only shows the moment on screen.
@@ -1062,6 +1085,13 @@ studio-caption-select-new = A chart never played (no best on it) is chosen.
 studio-caption-select-hard = A chart of level 10 or more, played before, is chosen.
 studio-caption-select-repeat = A chart played earlier this session is chosen.
 studio-caption-select-general = A chart played before, below level 10, is chosen.
+
+# Song select's scenes from the player's own plays
+# (studio-line-select-chasing and the three after it).
+studio-caption-select-chasing = A chart played three times lately, its best close to the next grade, is chosen.
+studio-caption-select-favorite = A chart of a song marked as a favorite is chosen.
+studio-caption-select-stretch = Under DDI's rules, a chart above what the player plays comfortably is chosen.
+studio-caption-select-comfortable = Under DDI's rules, a chart well within what the player plays comfortably is chosen.
 studio-caption-quit = The player quits partway through the song.
 studio-caption-first-clear = After the play: the chart is cleared for the first time.
 

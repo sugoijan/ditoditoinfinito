@@ -768,6 +768,43 @@ fn step_two_s_lines_fall_back_on_today_s() {
         assert_eq!(line.origin(), Origin::Ours, "{line:?}");
         assert!(Line::all().contains(&line), "{line:?}");
     }
+    // Step 5's comments (round S5b): ours, said in the menu, each alone
+    // in its chain; asked with StepMania's comment for the chart after it
+    // (`Asked`), whose own chain follows, each line once.
+    for c in [
+        Comment::Chasing,
+        Comment::Favorite,
+        Comment::Stretch,
+        Comment::Comfortable,
+    ] {
+        let line = Line::SelectMusic(c);
+        assert!(!c.stepmanias());
+        assert_eq!(Line::parse(&line.folder()), Some(line), "{line:?}");
+        assert_eq!(line.origin(), Origin::Ours, "{line:?}");
+        assert_eq!(line.spoken(), Spoken::Menu, "{line:?}");
+        assert_eq!(line.chain(), [line]);
+        assert!(Line::all().contains(&line), "{line:?}");
+        let hard = Line::SelectMusic(Comment::Hard);
+        let asked = Asked {
+            line,
+            or: Some(hard),
+        };
+        assert_eq!(asked.chain(), [line, hard]);
+        assert_eq!(Asked::from(line).chain(), [line]);
+    }
+    assert_eq!(
+        Line::parse("select music comment comfortable"),
+        Some(Line::SelectMusic(Comment::Comfortable))
+    );
+    for c in [
+        Comment::Repeat,
+        Comment::New,
+        Comment::Hard,
+        Comment::General,
+    ] {
+        assert!(c.stepmanias());
+        assert_eq!(Line::SelectMusic(c).origin(), Origin::StepMania);
+    }
 }
 
 #[test]

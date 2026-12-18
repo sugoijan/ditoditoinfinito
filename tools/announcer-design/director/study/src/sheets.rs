@@ -1035,7 +1035,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_new",
             lines: &["select music comment new"],
             when_today: Some(
-                "When a chart is started (Enter or Start, not in a room) and it has no best under the rules in effect.",
+                "When a chart is started (Enter or Start, not in a room) and it has no counted play (not autoplayed, not quit) under the rules in effect, with an assist or without (since step 5: 2.14 item 7, settled 2026-12-16), where none of the player model's comments applies (step 5, proposed); and in their place where a pack lacks theirs. Before the history is loaded, as before step 5: no best under these rules.",
             ),
             saw: "They chose a chart with no kept play under these rules and pressed Start.",
             not_assume: &[
@@ -1053,7 +1053,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_repeat",
             lines: &["select music comment repeat"],
             when_today: Some(
-                "When a chart is started and its best was last played since the app started (first in the order).",
+                "When a chart is started and it was last played (with an assist or without, since step 5: 2.14 item 7) since the app started, first of StepMania's four, where none of the player model's comments applies (step 5, proposed); and in their place where a pack lacks theirs.",
             ),
             saw: "They chose a chart they already played since the game started.",
             not_assume: &[
@@ -1071,10 +1071,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_hard",
             lines: &["select music comment hard"],
             when_today: Some(
-                "When a chart is started that has a best not played this session, and the song's own meter is 10 or more.",
-            ),
-            when_proposed: Some(
-                "Only where the player's stretch is unknown; a known stretch says stretch or comfortable instead.",
+                "When a chart is started that was played but not this session, and the song's own meter is 10 or more. Since step 5 (proposed) only where the player model's stretch is Unknown (every ruleset but DDI, and DDI with too little known): a chart Fair says general instead, Comfortable and A stretch their own lines; and in their place where a pack lacks theirs, as StepMania's rule gives it.",
             ),
             saw: "They chose a chart with a high meter.",
             not_assume: &[
@@ -1091,7 +1088,9 @@ pub fn situations() -> Vec<Situation> {
             title: "Song select: any other chart",
             kind: "comment_general",
             lines: &["select music comment general"],
-            when_today: Some("When a chart is started and none of the others apply."),
+            when_today: Some(
+                "When a chart is started and none of the others apply; and in the player model's comments' place where a pack lacks theirs (step 5, proposed).",
+            ),
             saw: "They chose a chart and pressed Start.",
             not_assume: &["Anything of the chart: it is what every other comment falls back to."],
             late_today: Some("Up to 1.5 s if its sound is not ready."),
@@ -1105,7 +1104,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_chasing",
             lines: &["select music comment chasing"],
             when_proposed: Some(
-                "When a chart is started (first in the proposed order): at least three comparable plays in the last 30 days, the best not improved in the last three, and the next letter close (within 3 points of percent) or the chart a fair stretch or a stretch. Decided 2026-12-15: on a start only (O6); the plain gap to the next letter's floor now, the best play's next_hint later (O10). Every number is open.",
+                "When a chart is started, first in the order (section 2.5, C4): its counted plays of the kind started (with an assist or not: 2.14 item 7, settled 2026-12-16) at least three, the third last within 30 days, the best score not improved in the last three, and the best within 3 points of percent of the next letter's floor (the plain gap, O10's A, decided 2026-12-15), or the chart Fair or A stretch for the player (under DDI). Letters only where a ruleset's are the same for every chart (DDI, ITG, SM5, DDR A and the like; not DDR X, Dancing☆Onigiri, or one with a single letter). On a start only (O6, decided 2026-12-15). Built in step 5 (round S5b, player-model-v0); every number proposed.",
             ),
             saw: "They chose a chart they have been trying to do better on lately.",
             not_assume: &[
@@ -1122,7 +1121,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_favorite",
             lines: &["select music comment favorite"],
             when_proposed: Some(
-                "When a chart is started of a song marked as a favorite (any of its charts), where chasing does not apply.",
+                "When a chart is started of a song marked as a favorite (any of its charts), where chasing does not apply; under every ruleset. Never in a room or a shared song's list (no comment there). Built in step 5 (round S5b), proposed.",
             ),
             saw: "They chose a song they have marked with a heart.",
             not_assume: &[
@@ -1138,7 +1137,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_stretch",
             lines: &["select music comment stretch"],
             when_proposed: Some(
-                "When a chart is started that the player model (C2) rates A stretch for them, where chasing and favorite do not apply. The model fits, on each scale the chart has (the song's meter, MSD, the estimate), the level where the player's best accuracy falls below a comfortable line (90% under DDI) and a hard line (75%); a chart's own recent plays decide where it has them. Unknown with fewer than five charts played on that scale: then today's comments. Where exactly A stretch begins, and what Out of reach says, is open (section 2.5), as is every number.",
+                "When a chart is started that the player model (player-model-v0, C2) rates A stretch or Out of reach for the player, where chasing and favorite do not apply; under DDI only (the lines are DDI's percents). The chart's own last five plays of the kind started decide where it has them: failed more often than finished, Out of reach; else the finished ones' median under 75%, A stretch. Else, unassisted, its level on the first scale it is rated on (the estimate, MSD's overall, the song's meter) where the player's level is known: their best percent on each of the last 50 charts they played under DDI without an assist and rated on that scale (a chart failed every time below both lines), a median per whole level made never rising with the level, where it crosses 90% (comfortable) and 75% (hard); A stretch up to 2 levels past the hard line, Out of reach beyond. Unknown with fewer than five charts on every scale it is rated on and no plays of its own: then today's comments, hard among them. Built in step 5 (round S5b); every number proposed.",
             ),
             saw: "They chose a chart above what they usually play comfortably.",
             not_assume: &[
@@ -1155,7 +1154,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "comment_comfortable",
             lines: &["select music comment comfortable"],
             when_proposed: Some(
-                "When a chart is started that the player model (C2) rates Comfortable for them (as stretch's sheet says how), where chasing and favorite do not apply. Open: as stretch's.",
+                "When a chart is started that the player model rates Comfortable for the player (as stretch's sheet says how: its own plays' median from 90%, or its level at or under their comfortable line), where chasing and favorite do not apply; under DDI only. Built in step 5 (round S5b); every number proposed.",
             ),
             saw: "They chose a chart well within what they play comfortably.",
             not_assume: &[
@@ -1880,22 +1879,36 @@ pub fn sheets(rules: &Rules, lines: &[LineInfo]) -> Vec<Sheet> {
 /// round S2b), or it has none of its own (a stage's grade says the
 /// results' grade lines).
 pub fn built(s: &Situation) -> bool {
-    s.decided
+    (s.decided || PROPOSED_BUILT.contains(&s.id))
         && s.lines.iter().all(|l| {
             ddi_library::announcer::Line::parse(l)
                 .is_some_and(|l| l.origin() == ddi_library::announcer::Origin::Ours)
         })
 }
 
+/// The situations the game says on the draft's proposal alone, no
+/// decision of the maintainer's: song select's comments from the player
+/// model (step 5, round S5b): built on the plan's recommendations under
+/// his standing word of 2026-12-18, "Keep the announcer front going even
+/// if I don't answer", every choice in them proposed.
+pub const PROPOSED_BUILT: [&str; 4] = [
+    "comment_chasing",
+    "comment_favorite",
+    "comment_stretch",
+    "comment_comfortable",
+];
+
 /// The step of plan `announcer-revamp` since which the game says a
 /// built situation's lines: the comeback's (round S3a) and the
 /// retort's (round S3b) since step 3, the evaluation's remarks (round
-/// S4b) since step 4, the rest since step 2.
+/// S4b) since step 4, song select's comments from the player model
+/// (round S5b) since step 5, the rest since step 2.
 pub fn since(s: &Situation) -> u8 {
     match s.id {
         _ if !built(s) => 0,
         "comeback" | "retort" => 3,
         "remark_rough" | "remark_even" | "remark_strong" | "remark_on_fire" => 4,
+        id if PROPOSED_BUILT.contains(&id) => 5,
         _ => 2,
     }
 }
@@ -1922,6 +1935,8 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             s.when_proposed.map(|w| {
                 if s.decided && built(s) {
                     format!("Decided, in the game since step {}: {w}", since(s))
+                } else if built(s) {
+                    format!("Proposed, in the game since step {}: {w}", since(s))
                 } else if s.decided {
                     format!("Decided, not in the game yet: {w}")
                 } else if draft {
@@ -2150,7 +2165,16 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
             .find(|l| l.id == *id)
             .map(|l| l.fallbacks.clone())
             .unwrap_or_default();
-        fb.push(if f.is_empty() {
+        let ours_at_select = id.starts_with("select music comment ")
+            && ddi_library::announcer::Line::parse(id)
+                .is_some_and(|l| l.origin() == ddi_library::announcer::Origin::Ours);
+        fb.push(if ours_at_select {
+            // Asked with the chart's own (`ddi_library::announcer::Asked`).
+            format!(
+                "{id}: the comment StepMania's rule gives the chart (repeat, new, hard or general; the study, which has no chart, says {}), then {last}.",
+                f.join(", then ")
+            )
+        } else if f.is_empty() {
             format!("{id}: nothing in its place; {last}.")
         } else {
             format!("{id}: {}, then {last}.", f.join(", then "))

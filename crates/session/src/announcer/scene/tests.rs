@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use ddi_engine::rules::{FullCombo, Judgement};
 use ddi_library::announcer::{Comment, Grade, Line, Spoken};
-use ddi_ui::screens::select::comment;
+use ddi_ui::screens::select::{comment, start_comment};
 
 use ddi_ui::screens::results::{ResultsActions, ResultsScreen};
 use ddi_ui::screens::select::SelectScreen;
@@ -99,7 +99,34 @@ fn each_comment_scene_opens_on_a_chart_that_gets_it() {
             .unwrap();
         let chart = &song.charts[scene.chart];
         assert_eq!(chart.style, "dance-single");
-        assert_eq!(comment(chart, STARTED), c, "{c:?}");
+        // As the screen asks it at the start: StepMania's four by their
+        // rule alone (no player model), ours each with the chart's own
+        // after it (round S5b).
+        let favorite = scene
+            .data
+            .favorites
+            .as_ref()
+            .is_some_and(|f| f.contains(&scene.song));
+        let asked = start_comment(chart, favorite, STARTED, NOW);
+        assert_eq!(asked.line, Line::SelectMusic(c), "{c:?}");
+        assert_eq!(
+            asked.or,
+            scene_or(asked.line).map(Line::SelectMusic),
+            "{c:?}"
+        );
+        if c.stepmanias() {
+            assert_eq!(comment(chart, STARTED), c, "{c:?}");
+        } else {
+            let or = scene_or(Line::SelectMusic(c)).unwrap();
+            assert_eq!(comment(chart, STARTED), or, "{c:?}");
+            assert!(is_example(Line::SelectMusic(c), Line::SelectMusic(or)));
+            assert!(!is_example(Line::SelectMusic(c), Line::SelectMusicIntro));
+        }
+        // Staged: never the player's own favorites.
+        assert_eq!(
+            scene.data.favorites.as_ref().map(Vec::len),
+            Some(usize::from(c == Comment::Favorite))
+        );
         assert_eq!(
             scene.data.resume,
             Some((scene.song.clone(), Some(scene.chart)))

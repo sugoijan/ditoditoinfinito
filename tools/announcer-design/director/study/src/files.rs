@@ -29,7 +29,7 @@ const DOC_HEAD: &str = "# The new lines' sheets
 
 The sheets of the announcer revamp's new lines, with their texts from
 `tools/announcer-design/pack.toml`: first those the game says since
-step 2 or 3 (the built-in announcer says them; texts to be rewritten), then
+steps 2 to 5 (the built-in announcer says them; texts to be rewritten), then
 the provisional ones, for moments the game does not raise yet
 (placeholders, to be rewritten, never bundled). The study's Lines tab
 shows every line's sheet.
@@ -109,7 +109,7 @@ pub fn toml_section(rules: &Rules, lines: &[Provisional]) -> Result<String, Stri
     out.push('\n');
     out.push_str(
         "# The announcer revamp's new lines the game says (plan `announcer-revamp`,
-# section 2.16's steps 2 and 3), bundled as every [[line]] is, their texts
+# section 2.16's steps 2 to 5), bundled as every [[line]] is, their texts
 # drafted to be rewritten. The comment above each is its line's sheet, as
 # the study shows it, made by `cargo run -p ddi-director-study --bin
 # sheets -- --write` (edit the sheets in the study's src/sheets.rs; the

@@ -21,7 +21,7 @@ use ddi_engine::player::Results;
 use ddi_engine::rules::ddi::Lamp as DdiLamp;
 use ddi_engine::rules::{FullCombo, GradeTable};
 use ddi_engine::transform::SplitMix64;
-use ddi_library::announcer::{Battle, Grade, Kept, Letter, Line, Remark, Spoken};
+use ddi_library::announcer::{Asked, Battle, Grade, Kept, Letter, Line, Remark, Spoken};
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
@@ -751,7 +751,13 @@ impl<B> Voice<B> {
 
     /// The line of `line`'s chain that has sounds.
     fn find(&self, line: Line) -> Option<Line> {
-        line.chain()
+        self.find_asked(line.into())
+    }
+
+    /// The line of `asked`'s chain ([`Asked::chain`]) that has sounds.
+    fn find_asked(&self, asked: Asked) -> Option<Line> {
+        asked
+            .chain()
             .into_iter()
             .find(|l| self.lines.get(l).is_some_and(|b| !b.is_empty()))
     }
@@ -849,10 +855,21 @@ impl<B> Voice<B> {
             .map(|(found, b, tail, _)| (found, b, tail))
     }
 
+    /// [`Voice::next`] of a line asked with another ([`Asked`]): the
+    /// first of its chain with sounds.
+    pub fn next_asked(&mut self, asked: Asked) -> Option<(Line, &B)> {
+        self.next_take_asked(asked)
+            .map(|(found, b, _, _)| (found, b))
+    }
+
     /// [`Voice::next_tailed`], with the sound's take: its rank among the
     /// sounds of its line asked for (the trace's).
     fn next_take(&mut self, line: Line) -> Option<(Line, &B, f64, usize)> {
-        let found = self.find(line)?;
+        self.next_take_asked(line.into())
+    }
+
+    fn next_take_asked(&mut self, asked: Asked) -> Option<(Line, &B, f64, usize)> {
+        let found = self.find_asked(asked)?;
         let at = self.pick(found);
         self.cursor.insert(found, at + 1);
         let sounds = &self.lines[&found];
@@ -893,7 +910,10 @@ pub struct MenuVoice<B> {
     key: String,
     pub voice: SharedVoice<B>,
     /// A line asked for before its sound was decoded, and when.
-    pending: Option<(Line, f64)>,
+    pending: Option<(Asked, f64)>,
+    /// The line last asked for with another ([`Asked`]): its fallbacks are
+    /// its chain, then that line's.
+    asked: Option<Asked>,
     director: Director<'static>,
     /// The takes the voice chose for the starts to come.
     taken: Vec<(Line, usize)>,
@@ -918,6 +938,7 @@ impl<B: Clone> MenuVoice<B> {
             key,
             voice,
             pending: None,
+            asked: None,
             director: Director::new(rules(), Place::Select),
             taken: Vec::new(),
             playing: None,
@@ -929,12 +950,22 @@ impl<B: Clone> MenuVoice<B> {
         &self.key
     }
 
-    /// `line` asked for at `now`, its sounds `duration` long: what to cut
-    /// and say now; a line whose sound is not there yet waits for it
-    /// ([`MenuVoice::poll`]), in place of any line waiting so.
-    pub fn ask(&mut self, line: Line, now: f64, duration: impl Fn(&B) -> f64) -> MenuSaid<B> {
+    /// `asked` at `now`, its sounds `duration` long: what to cut and say
+    /// now (the line, else the first of its chain, else the line it was
+    /// asked with, [`Asked`]); a line whose sound is not there yet waits
+    /// for it ([`MenuVoice::poll`]), in place of any line waiting so.
+    pub fn ask(
+        &mut self,
+        asked: impl Into<Asked>,
+        now: f64,
+        duration: impl Fn(&B) -> f64,
+    ) -> MenuSaid<B> {
+        let asked = asked.into();
+        if asked.or.is_some() {
+            self.asked = Some(asked);
+        }
         let first = self.director.next_id();
-        let out = self.decide(now, Some(moments::of(line, now)), &duration);
+        let out = self.decide(now, Some(moments::of(asked.line, now)), &duration);
         let unsounded = self.director.entry(first).is_some_and(|e| {
             e.steps.iter().any(|s| {
                 matches!(
@@ -946,7 +977,7 @@ impl<B: Clone> MenuVoice<B> {
                 )
             })
         });
-        self.pending = unsounded.then_some((line, now));
+        self.pending = unsounded.then_some((asked, now));
         out
     }
 
@@ -954,12 +985,12 @@ impl<B: Clone> MenuVoice<B> {
     /// is due ([`MENU_WAIT`]; dropped once it is not), and a line waiting
     /// behind another starting.
     pub fn poll(&mut self, now: f64, duration: impl Fn(&B) -> f64) -> MenuSaid<B> {
-        if let Some((line, at)) = self.pending {
+        if let Some((asked, at)) = self.pending {
             if now - at > MENU_WAIT {
                 self.pending = None;
-            } else if self.voice.borrow().find(line).is_some() {
+            } else if self.voice.borrow().find_asked(asked).is_some() {
                 self.pending = None;
-                return self.decide(now, Some(moments::of(line, now)), &duration);
+                return self.decide(now, Some(moments::of(asked.line, now)), &duration);
             }
         }
         self.decide(now, None, &duration)
@@ -988,6 +1019,7 @@ impl<B: Clone> MenuVoice<B> {
         {
             let mut lines = VoiceLines {
                 voice: &mut v,
+                asked: self.asked,
                 duration,
                 taken: &mut self.taken,
             };
@@ -1285,6 +1317,9 @@ fn comment_index(line: Line) -> usize {
 /// file just said twice).
 struct VoiceLines<'v, B> {
     voice: &'v mut Voice<B>,
+    /// A line asked with another ([`Asked`], song select's): its
+    /// fallbacks.
+    asked: Option<Asked>,
     /// A sound's whole length, seconds.
     duration: &'v dyn Fn(&B) -> f64,
     /// The takes said, in order: the line and its place among the line's
@@ -1321,7 +1356,11 @@ impl<B> Lines for VoiceLines<'_, B> {
 
     fn fallbacks(&self, line: &str) -> Vec<String> {
         Line::parse(line).map_or_else(Vec::new, |l| {
-            l.chain().into_iter().skip(1).map(Line::folder).collect()
+            let chain = match self.asked {
+                Some(a) if a.line == l => a.chain(),
+                _ => l.chain(),
+            };
+            chain.into_iter().skip(1).map(Line::folder).collect()
         })
     }
 
@@ -2002,6 +2041,7 @@ impl<B> Announcer<B> {
             let duration = |b: &B| audio.duration(b);
             let mut lines = VoiceLines {
                 voice: &mut v,
+                asked: None,
                 duration: &duration,
                 taken: &mut self.taken,
             };
@@ -2121,6 +2161,7 @@ impl<B> Announcer<B> {
             let duration = |b: &B| audio.duration(b);
             let mut lines = VoiceLines {
                 voice: &mut v,
+                asked: None,
                 duration: &duration,
                 taken: &mut self.taken,
             };
@@ -2548,6 +2589,7 @@ impl<B> Announcer<B> {
             let duration = |b: &B| a.duration(b);
             let mut lines = VoiceLines {
                 voice: &mut v,
+                asked: None,
                 duration: &duration,
                 taken: &mut self.taken,
             };

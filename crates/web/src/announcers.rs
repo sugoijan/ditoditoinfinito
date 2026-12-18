@@ -19,7 +19,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
-use ddi_library::announcer::{Bundled, Index, Kept, Line, is_bundled};
+use ddi_library::announcer::{Asked, Bundled, Index, Kept, Line, is_bundled};
 use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
@@ -560,16 +560,17 @@ pub(crate) fn stage(staged: Option<Staged>) {
     STAGED.with_borrow_mut(|s| *s = staged);
 }
 
-/// Speaks song select's `line` (`UiRequest::Announce`) where the
-/// announcer chosen has it: its sounds decoded the first time (the line
+/// Speaks song select's `asked` (`UiRequest::Announce`) where the
+/// announcer chosen has it (or the line it is asked with): its sounds decoded the first time (the line
 /// then spoken once decoded, if that is soon), on song select's sound
 /// (`crate::select_preview::speak`). The studio's voice instead while
 /// it stages song select ([`stage`]).
-pub(crate) fn announce(line: Line) {
+pub(crate) fn announce(asked: Asked) {
+    let line = asked.line;
     let staged = STAGED.with_borrow_mut(|s| {
         let s = s.as_mut()?;
         let (share, example) = (s.share, s.example);
-        let spoke = s.voice.next(line).and_then(|(found, buffer)| {
+        let spoke = s.voice.next_asked(asked).and_then(|(found, buffer)| {
             let volume = ddi_session::announcer::scene::example_volume(example, found, share);
             crate::select_preview::speak_staged(buffer, volume).map(|len| (found, len))
         });
@@ -607,7 +608,7 @@ pub(crate) fn announce(line: Line) {
         Some(
             m.as_mut()?
                 .voice
-                .ask(line, menu_now(), AudioBuffer::duration),
+                .ask(asked, menu_now(), AudioBuffer::duration),
         )
     });
     speak_menu(said, &settings);

@@ -274,6 +274,25 @@
     "Unstoppable!",
 ]
 
+# Song select's comments from the player's own plays (the announcer
+# revamp's step 5): placeholders, to be rewritten with the lines.
+"select music comment chasing" = [
+    "Keep at it. It'll come!",
+    "Let's chase it down!",
+]
+"select music comment favorite" = [
+    "I know you love this one!",
+    "A song close to your heart!",
+]
+"select music comment stretch" = [
+    "A real challenge for you!",
+    "Time to push yourself!",
+]
+"select music comment comfortable" = [
+    "A nice one to settle into.",
+    "This should flow nicely.",
+]
+
 [ja]
 "gameplay {n} combo" = [
     "{n}コンボ突破！",
@@ -521,4 +540,20 @@
 "gameplay remark on fire" = [
     "タイミングばっちり！",
     "止まらない！",
+]
+"select music comment chasing" = [
+    "あきらめずにいこう！",
+    "もう一歩、記録を狙おう！",
+]
+"select music comment favorite" = [
+    "大好きな曲だね！",
+    "この曲、好きだよね！",
+]
+"select music comment stretch" = [
+    "手ごわいぞ、楽しんで！",
+    "自分の限界に挑もう！",
+]
+"select music comment comfortable" = [
+    "リラックスしていこう！",
+    "軽やかにいこう！",
 ]

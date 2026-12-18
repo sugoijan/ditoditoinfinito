@@ -3112,7 +3112,7 @@ fn song_select_asks_for_its_intro_and_each_chosen_charts_comment() {
         h.requests
             .iter()
             .filter_map(|r| match r {
-                UiRequest::Announce(l) => Some(*l),
+                UiRequest::Announce(l) => Some(l.line),
                 _ => None,
             })
             .collect()
@@ -3156,6 +3156,134 @@ fn song_select_asks_for_its_intro_and_each_chosen_charts_comment() {
     );
     // No clock (a run that never knew when it began): nothing is this run's.
     assert_eq!(comment(&chart(9, Some(best(500.0))), 0.0), Comment::General);
+}
+
+/// Step 5 of plan `announcer-revamp` (round S5b): the comment of a chart
+/// started where the player model is read, in C4's order (chasing, a
+/// favorite, a stretch or comfortable, then 5.1's four), each of ours
+/// asked with 5.1's comment for the chart after it; an Unknown stretch
+/// keeps 5.1's rule exactly, and no model at all (the history not loaded)
+/// says 5.1's comment alone.
+#[test]
+fn a_started_chart_gets_the_player_models_comment_in_order() {
+    use super::select::start_comment;
+    use crate::state::history::model::{ChartFacts, Chase, Stretch};
+    use ddi_library::announcer::{Asked, Comment, Line};
+    const DAY: f64 = 86_400_000.0;
+    let (started, now) = (1_000.0 * DAY, 1_001.0 * DAY);
+    let earlier = started - 10.0 * DAY;
+    let chart = |meter: u32, facts: Option<ChartFacts>| ChartEntry {
+        meter,
+        best: Some(Best {
+            last_played: earlier,
+            ..Default::default()
+        }),
+        facts,
+        ..Default::default()
+    };
+    let facts = |last_played: Option<f64>, stretch: Stretch| ChartFacts {
+        last_played,
+        chase: None,
+        stretch,
+    };
+    let chase = |third_last: f64, since_best: u32, close: bool| Chase {
+        plays: 5,
+        third_last: Some(third_last),
+        since_best,
+        close,
+    };
+    let today = |c| Asked::from(Line::SelectMusic(c));
+    let ours = |c, or| Asked {
+        line: Line::SelectMusic(c),
+        or: Some(Line::SelectMusic(or)),
+    };
+    let ask = |chart: &ChartEntry, favorite| start_comment(chart, favorite, started, now);
+
+    // No model (the history not loaded): 5.1's rule on the best, alone,
+    // even for a favorite.
+    assert_eq!(ask(&chart(12, None), true), today(Comment::Hard));
+    assert_eq!(ask(&chart(9, None), false), today(Comment::General));
+    // Unknown: 5.1's four exactly, read from any play of the chart.
+    let unknown = |last| Some(facts(last, Stretch::Unknown));
+    assert_eq!(
+        ask(&chart(12, unknown(Some(earlier))), false),
+        today(Comment::Hard)
+    );
+    assert_eq!(
+        ask(&chart(9, unknown(Some(earlier))), false),
+        today(Comment::General)
+    );
+    assert_eq!(ask(&chart(12, unknown(None)), false), today(Comment::New));
+    assert_eq!(
+        ask(&chart(12, unknown(Some(started + 1.0))), false),
+        today(Comment::Repeat)
+    );
+    // Fair says nothing of its own, and never hard: the player's level
+    // is known.
+    let fair = |last| Some(facts(last, Stretch::Fair));
+    assert_eq!(
+        ask(&chart(12, fair(Some(earlier))), false),
+        today(Comment::General)
+    );
+    assert_eq!(ask(&chart(12, fair(None)), false), today(Comment::New));
+    // A stretch (and Out of reach, which says the same), comfortable.
+    for s in [Stretch::AStretch, Stretch::OutOfReach] {
+        assert_eq!(
+            ask(&chart(12, Some(facts(Some(earlier), s))), false),
+            ours(Comment::Stretch, Comment::Hard)
+        );
+    }
+    assert_eq!(
+        ask(&chart(12, Some(facts(None, Stretch::Comfortable))), false),
+        ours(Comment::Comfortable, Comment::New)
+    );
+    // A favorite before them, Unknown or known.
+    for s in [Stretch::Unknown, Stretch::Comfortable, Stretch::AStretch] {
+        assert_eq!(
+            ask(&chart(9, Some(facts(Some(earlier), s))), true),
+            ours(Comment::Favorite, Comment::General)
+        );
+    }
+    // Chasing before all: three plays in the last 30 days, the best not
+    // improved in three, and the next letter close (any ruleset with
+    // letters) or the chart Fair or A stretch.
+    let chasing = |stretch, chase| {
+        Some(ChartFacts {
+            last_played: Some(started + 1.0),
+            chase: Some(chase),
+            stretch,
+        })
+    };
+    let recent = now - 2.0 * DAY;
+    for (stretch, close) in [
+        (Stretch::Unknown, true),
+        (Stretch::Fair, false),
+        (Stretch::AStretch, false),
+        (Stretch::Comfortable, true),
+    ] {
+        assert_eq!(
+            ask(&chart(12, chasing(stretch, chase(recent, 3, close))), true),
+            ours(Comment::Chasing, Comment::Repeat),
+            "{stretch:?}, close {close}"
+        );
+    }
+    // Not chasing: the best improved within three plays, the third last
+    // play too long ago, or neither close nor a fair stretch.
+    let not = [
+        chasing(Stretch::Fair, chase(recent, 2, true)),
+        chasing(Stretch::Fair, chase(now - 31.0 * DAY, 3, true)),
+        chasing(Stretch::Comfortable, chase(recent, 3, false)),
+        chasing(Stretch::OutOfReach, chase(recent, 5, false)),
+    ];
+    let expect = [
+        today(Comment::Repeat),
+        today(Comment::Repeat),
+        ours(Comment::Comfortable, Comment::Repeat),
+        ours(Comment::Stretch, Comment::Repeat),
+    ];
+    for (f, e) in not.into_iter().zip(expect) {
+        assert_eq!(ask(&chart(12, f), false), e, "{f:?}");
+    }
 }
 
 /// The bars as the top screen draws them: the header's and the footer's

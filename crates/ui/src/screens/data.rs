@@ -714,6 +714,10 @@ pub struct SelectData {
     /// Songs shared by link (plan `shared-songs`): the list is
     /// the share's songs alone, nothing is added, edited or managed.
     pub shared: Option<SharedView>,
+    /// The favorites, by song id, in place of the kept ones
+    /// (`crate::state::favorites`): the announcer studio's scenes stage
+    /// them; `None` everywhere else.
+    pub favorites: Option<Vec<String>>,
 }
 
 /// How sharing a pack goes (plan `shared-songs`): the shell's

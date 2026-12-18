@@ -162,9 +162,10 @@ fn pack_toml_and_the_sheets_file_say_what_the_sheets_say() {
     let lines = files::provisional(&toml).unwrap();
     assert_eq!(lines.len(), 43);
     // Step 2's (round S2b), step 3's comeback (round S3a) and retort
-    // (round S3b), and step 4's remarks but Rough's (round S4b) in the
-    // game, bundled; the rest provisional.
-    assert_eq!(lines.iter().filter(|l| l.built()).count(), 34);
+    // (round S3b), step 4's remarks but Rough's (round S4b), and step 5's
+    // comments of song select (round S5b) in the game, bundled; the rest
+    // provisional.
+    assert_eq!(lines.iter().filter(|l| l.built()).count(), 38);
     let made = files::apply_toml(&toml, &files::toml_section(&rules, &lines).unwrap()).unwrap();
     assert!(
         made == toml,

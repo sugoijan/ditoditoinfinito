@@ -127,9 +127,10 @@ pub enum UiRequest {
     /// Speak an announcer's line (song select's: `select music intro`,
     /// a chosen song's comment; plan `announcers`, step 5): the
     /// shell plays it on the screen's sound where the announcer chosen
-    /// has it, and says nothing otherwise. Never asks for a context: it
-    /// speaks where one runs.
-    Announce(ddi_library::announcer::Line),
+    /// has it (or, where it lacks the line's chain, the line asked with
+    /// it: [`ddi_library::announcer::Asked`]), and says nothing otherwise.
+    /// Never asks for a context: it speaks where one runs.
+    Announce(ddi_library::announcer::Asked),
 }
 
 impl UiRequest {

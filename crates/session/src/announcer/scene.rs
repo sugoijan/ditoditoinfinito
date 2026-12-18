@@ -5,9 +5,11 @@
 //!
 //! - **Song select** ([`menu`]): the bundled songs, a few of their charts
 //!   played before ([`Best`]), so that each comment has a chart that gets
-//!   it ([`ddi_ui::screens::select::comment`]); the scene opens on that
-//!   chart and chooses it. The welcome's comes from the start menu, as
-//!   song select does.
+//!   it ([`ddi_ui::screens::select::start_comment`]); the comments of the
+//!   player model's (step 5 of plan `announcer-revamp`) with what the model
+//!   says of the chart ([`ChartFacts`]) and the favorites staged; the scene
+//!   opens on that chart and chooses it. The welcome's comes from the
+//!   start menu, as song select does.
 //! - **The results** ([`results`]): a play of a chart made for it, with
 //!   the note count of a bundled song's chart, judged by the engine under
 //!   a ruleset that gives the line (the player's where it can), each step
@@ -36,6 +38,7 @@ use ddi_ui::screens::data::{Best, ChartEntry, ResultsData, SelectData, SongEntry
 use ddi_ui::screens::play::{PlayInfo, results_data};
 use ddi_ui::screens::sample;
 use ddi_ui::screens::stage::{Caption, CheerAlso};
+use ddi_ui::state::history::model::{ChartFacts, Chase, Stretch};
 use ddi_ui::state::history::{score_text, score_value};
 
 use super::{Ending, Prior, grade_order, old_grade};
@@ -51,9 +54,23 @@ const DAY_MS: f64 = 86_400_000.0;
 pub const AROUND_EXAMPLE: f32 = 0.35;
 
 /// Whether `said` is the example of scene `asked`: the line, or what
-/// speaks in its place.
+/// speaks in its place (for a comment of the player model's, the comment
+/// its scene's chart gets by StepMania's rule, [`scene_or`]).
 pub fn is_example(asked: Line, said: Line) -> bool {
     asked.chain().contains(&said)
+        || scene_or(asked).is_some_and(|or| Line::SelectMusic(or).chain().contains(&said))
+}
+
+/// What StepMania's rule says of the chart of the scene of a comment of
+/// the player model's: what the comment is asked with
+/// ([`ddi_library::announcer::Asked`]), said where a pack lacks it.
+pub fn scene_or(line: Line) -> Option<Comment> {
+    match line {
+        Line::SelectMusic(Comment::Chasing) => Some(Comment::Repeat),
+        Line::SelectMusic(Comment::Stretch) => Some(Comment::Hard),
+        Line::SelectMusic(Comment::Favorite | Comment::Comfortable) => Some(Comment::General),
+        _ => None,
+    }
 }
 
 /// The volume `said` is spoken at in scene `asked`, of the voice's.
@@ -108,6 +125,35 @@ fn chart_of(songs: &mut [SongEntry], (song, difficulty): Pick) -> Option<&mut Ch
 /// session that began at `started` and at `now` (milliseconds since the
 /// Unix epoch, as [`ddi_platform::storage::started_ms`]).
 pub fn menu(line: Line, started: f64, now: f64) -> Option<MenuScene> {
+    let before = (started - DAY_MS).max(0.0);
+    // The player model's word on the scene's chart, for its comments:
+    // chasing the chart played this session (three plays this month, the
+    // best not improved, the next letter close); a stretch the hard one;
+    // comfortable the general one; the favorite's an unknown stretch.
+    let facts = |last_played: f64, stretch: Stretch, chase: bool| ChartFacts {
+        last_played: Some(last_played),
+        chase: chase.then_some(Chase {
+            plays: 4,
+            third_last: Some(before - DAY_MS),
+            since_best: 3,
+            close: true,
+        }),
+        stretch,
+    };
+    let (facts, favorite) = match line {
+        Line::SelectMusic(Comment::Chasing) => (Some(facts(now, Stretch::Fair, true)), None),
+        Line::SelectMusic(Comment::Stretch) => {
+            (Some(facts(before, Stretch::AStretch, false)), None)
+        }
+        Line::SelectMusic(Comment::Comfortable) => {
+            (Some(facts(before, Stretch::Comfortable, false)), None)
+        }
+        Line::SelectMusic(Comment::Favorite) => (
+            Some(facts(before, Stretch::Unknown, false)),
+            Some(GENERAL.0),
+        ),
+        _ => (None, None),
+    };
     let (pick, choose, caption, mark) = match line {
         Line::SelectMusicIntro => (GENERAL, false, Caption::SongSelect, Mark::Screen),
         Line::SelectMusic(c @ Comment::New) => (NEW, true, Caption::Chosen(c), Mark::ChartBest),
@@ -116,10 +162,21 @@ pub fn menu(line: Line, started: f64, now: f64) -> Option<MenuScene> {
             (REPEAT, true, Caption::Chosen(c), Mark::ChartBest)
         }
         Line::SelectMusic(c @ Comment::General) => (GENERAL, true, Caption::Chosen(c), Mark::Chart),
+        Line::SelectMusic(c @ Comment::Chasing) => {
+            (REPEAT, true, Caption::Chosen(c), Mark::ChartBest)
+        }
+        Line::SelectMusic(c @ Comment::Favorite) => {
+            (GENERAL, true, Caption::Chosen(c), Mark::Chart)
+        }
+        Line::SelectMusic(c @ Comment::Stretch) => {
+            (HARD, true, Caption::Chosen(c), Mark::ChartLevel)
+        }
+        Line::SelectMusic(c @ Comment::Comfortable) => {
+            (GENERAL, true, Caption::Chosen(c), Mark::ChartLevel)
+        }
         _ => return None,
     };
     let mut songs = sample::bundled();
-    let before = (started - DAY_MS).max(0.0);
     for (at, last, grade, score, lamp) in [
         (HARD, before, "A", "84.12%", ("Clear", "CLEAR")),
         (GENERAL, before, "S", "92.40%", ("FullCombo", "FC")),
@@ -138,8 +195,13 @@ pub fn menu(line: Line, started: f64, now: f64) -> Option<MenuScene> {
             });
         }
     }
+    if let Some(c) = chart_of(&mut songs, pick) {
+        c.facts = facts;
+    }
     let mut scene = select_on(songs, pick, caption, mark)?;
     scene.choose = choose;
+    // Staged, never the player's own.
+    scene.data.favorites = Some(favorite.into_iter().map(String::from).collect());
     if line == Line::SelectMusicIntro {
         scene.start = Some(Caption::Start);
     }

@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use ddi_library::announcer::{Comment, Grade};
+use ddi_library::announcer::{Asked, Comment, Grade};
 use ddi_platform::storage::{self, MemoryStore};
 use ddi_ui::event::{MenuEvent, UiEvent};
 use ddi_ui::look::Plain;
@@ -196,11 +196,12 @@ impl Test {
     }
 
     /// Song select's line, as a shell says it.
-    fn announce(&self, line: Line) {
+    fn announce(&self, asked: Asked) {
+        let line = asked.line;
         let told = {
             let mut v = self.host.0.voice.borrow_mut();
             v.as_mut().map(|s| {
-                let spoke = s.voice.next(line).map(|(found, b)| (found, *b));
+                let spoke = s.voice.next_asked(asked).map(|(found, b)| (found, *b));
                 (s.told.clone(), spoke)
             })
         };

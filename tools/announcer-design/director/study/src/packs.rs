@@ -114,6 +114,7 @@ fn join(dir: &str, rel: &str) -> String {
 pub fn lines() -> Vec<LineInfo> {
     let mut all = Line::all();
     all.extend((11..=30).map(|n| Line::Combo(n * 100)));
+    let draft = ddi_voice_director::draft_fallbacks();
     let mut out: Vec<LineInfo> = all
         .into_iter()
         .map(|l| LineInfo {
@@ -129,10 +130,21 @@ pub fn lines() -> Vec<LineInfo> {
                 Origin::Etterna => "etterna",
                 Origin::Ours => "ours",
             },
-            fallbacks: l.chain().into_iter().skip(1).map(Line::folder).collect(),
+            // Song select's comments of ours fall back in the game on the
+            // chart's own by StepMania's rule (`Asked`), which the study
+            // has no chart for: the draft's stand-in.
+            fallbacks: match l
+                .chain()
+                .into_iter()
+                .skip(1)
+                .map(Line::folder)
+                .collect::<Vec<_>>()
+            {
+                none if none.is_empty() => draft.get(&l.folder()).cloned().unwrap_or_default(),
+                chain => chain,
+            },
         })
         .collect();
-    let draft = ddi_voice_director::draft_fallbacks();
     for kind in ddi_voice_director::Rules::default().kinds {
         let Some(id) = kind.line else { continue };
         if out.iter().any(|l| l.id == id) {

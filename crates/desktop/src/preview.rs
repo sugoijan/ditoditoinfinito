@@ -22,7 +22,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use ddi_library::announcer::Line;
+use ddi_library::announcer::{Asked, Line};
 use ddi_session::announcer::MenuVoice;
 use ddi_session::announcer::scene::director::{StagedVoice, Told};
 use ddi_session::preview::{AGAIN_MS, FADE, LEAD, SETTLE_MS};
@@ -391,15 +391,18 @@ impl Player {
         }
     }
 
-    /// Song select's `line` (`UiRequest::Announce`), where the announcer
-    /// chosen has it: its sounds decoded the first time (the line spoken
-    /// once decoded, if that is soon), at its share of the volume. The
-    /// studio's voice instead while it stages song select: who to tell,
-    /// to be told outside this player's borrow.
-    pub fn announce_menu(&mut self, line: Line) -> Option<StagedLine> {
+    /// Song select's `asked` (`UiRequest::Announce`), where the announcer
+    /// chosen has it (or the line it is asked with): its sounds decoded
+    /// the first time (the line spoken once decoded, if that is soon), at
+    /// its share of the volume. The studio's voice instead while it
+    /// stages song select: who to tell, to be told outside this player's
+    /// borrow.
+    pub fn announce_menu(&mut self, asked: impl Into<Asked>) -> Option<StagedLine> {
+        let asked = asked.into();
+        let line = asked.line;
         if let Some(s) = self.staged.as_mut() {
             let told = s.told.clone();
-            let found = s.voice.next(line).map(|(f, b)| (f, b.clone()));
+            let found = s.voice.next_asked(asked).map(|(f, b)| (f, b.clone()));
             let volume = found.as_ref().map_or(s.share, |(f, _)| s.volume(*f));
             let spoke = found.map(|(found, sound)| {
                 let at = self.audio.context_time() + LEAD;
@@ -435,7 +438,7 @@ impl Player {
         let now = self.epoch.elapsed().as_secs_f64();
         let said = self.menu.as_mut().map(|(m, load)| {
             load.poll();
-            m.ask(line, now, |s: &Sound| s.duration())
+            m.ask(asked, now, |s: &Sound| s.duration())
         });
         self.speak_menu(said, settings.announcer_volume);
         None

@@ -58,6 +58,10 @@ pub fn kind(line: Line) -> &'static str {
             Comment::Repeat => "comment_repeat",
             Comment::Hard => "comment_hard",
             Comment::General => "comment_general",
+            Comment::Chasing => "comment_chasing",
+            Comment::Favorite => "comment_favorite",
+            Comment::Stretch => "comment_stretch",
+            Comment::Comfortable => "comment_comfortable",
         },
         Line::Battle(e) => battle_kind(e),
     }

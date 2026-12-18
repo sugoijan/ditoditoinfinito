@@ -460,6 +460,65 @@ fn song_select_says_another_intro_each_entering() {
     assert_eq!(distinct.len(), 6, "{said:?}");
 }
 
+/// Round S5b: song select's comments of ours are asked with StepMania's
+/// comment for the chart; a pack with StepMania's folders alone says
+/// that one, a pack with ours says ours, and a pack with neither says
+/// nothing (the comment's own chain: no general in its place).
+#[test]
+fn a_comment_of_ours_falls_back_on_stepmanias_for_the_chart() {
+    use ddi_library::announcer::{Asked, Comment};
+    let pack = |lines: &[Comment]| {
+        let voice: SharedVoice<String> = SharedVoice::default();
+        for c in lines {
+            voice
+                .borrow_mut()
+                .add(Line::SelectMusic(*c), Line::SelectMusic(*c).folder());
+        }
+        MenuVoice::new("voice".into(), voice)
+    };
+    let asked = |c, or| Asked {
+        line: Line::SelectMusic(c),
+        or: Some(Line::SelectMusic(or)),
+    };
+    let said = |m: &mut MenuVoice<String>, a: Asked| m.ask(a, 0.0, |_| 1.0).say.map(|s| s.1);
+    let stepmania = [
+        Comment::New,
+        Comment::Repeat,
+        Comment::Hard,
+        Comment::General,
+    ];
+    for (ours, or) in [
+        (Comment::Stretch, Comment::Hard),
+        (Comment::Comfortable, Comment::New),
+        (Comment::Chasing, Comment::Repeat),
+        (Comment::Favorite, Comment::General),
+    ] {
+        assert_eq!(
+            said(&mut pack(&stepmania), asked(ours, or)),
+            Some(Line::SelectMusic(or).folder()),
+            "{ours:?}"
+        );
+        let all: Vec<Comment> = stepmania.into_iter().chain([ours]).collect();
+        assert_eq!(
+            said(&mut pack(&all), asked(ours, or)),
+            Some(Line::SelectMusic(ours).folder())
+        );
+        // Asked alone (no chart's comment after it): silent without it.
+        assert_eq!(
+            said(&mut pack(&stepmania), Line::SelectMusic(ours).into()),
+            None
+        );
+    }
+    // StepMania's hard where a pack has no hard says nothing, as today.
+    assert_eq!(
+        said(
+            &mut pack(&[Comment::General]),
+            asked(Comment::Stretch, Comment::Hard)
+        ),
+        None
+    );
+}
+
 #[test]
 fn a_voice_gives_each_lines_sounds_in_turn_and_follows_the_chains() {
     let mut v: Voice<f64> = Voice::default();
@@ -1662,6 +1721,15 @@ fn the_chains_of_step_two_s_lines_are_the_draft_s() {
         let Some(line) = Line::parse(&folder) else {
             continue;
         };
+        // Step 5's comments (round S5b) fall back on the chart's own
+        // comment by StepMania's rule (`Asked`), which the draft, with no
+        // chart, stands in for with general: none in their own chains.
+        if let Line::SelectMusic(c) = line
+            && !c.stepmanias()
+        {
+            assert_eq!(line.chain(), [line], "{folder}");
+            continue;
+        }
         let chain: Vec<String> = line.chain().iter().map(|l| l.folder()).collect();
         let want: Vec<String> = std::iter::once(folder.clone()).chain(fallbacks).collect();
         assert_eq!(chain, want, "{folder}");
