@@ -480,6 +480,82 @@ fn a_job_worked_a_play_at_a_time_gives_works_answer() {
     forget();
 }
 
+/// The plays replayed on this thread so far ([`judge`]'s count).
+fn replays() -> usize {
+    REPLAYS.with(std::cell::Cell::get)
+}
+
+/// After a play is kept, a key's spots made again are those of every
+/// play judged afresh, byte for byte (the spots, the floor, `why` and
+/// what is said of them), on desktop's whole job as on the web's turns;
+/// the plays replayed for it are counted (efficiency 1).
+#[test]
+fn a_play_kept_gives_the_spots_of_every_play_judged_afresh() {
+    forget();
+    let song = song();
+    let err = Way {
+        missed: &[5, 6],
+        ..CLEAN
+    };
+    let late = Way { bias: 0.040, ..err };
+    let slip = Way {
+        missed: &[2, 5],
+        ..CLEAN
+    };
+    let ways: Vec<Way> = (0..=SPOT_PLAYS)
+        .map(|i| match i % 5 {
+            0 => slip,
+            3 => late,
+            _ => err,
+        })
+        .collect();
+    let plays = many(&song, &ways);
+    let entries: Vec<PlayEntry> = plays.iter().map(|(_, _, e)| e.clone()).collect();
+    let mut h = History::default();
+    for (id, s, _) in &plays[..SPOT_PLAYS] {
+        h.add(id.clone(), s.clone());
+    }
+    let mut finder = Finder::default();
+    let job = finder.select(&h, true, Some("s1")).expect("enough plays");
+    let before = replays();
+    let made = work(&job, &song, &entries);
+    assert_eq!(replays() - before, SPOT_PLAYS, "every play judged");
+    assert_eq!(finder.done(&h, true, made), None);
+    // The newest play kept: the oldest is no longer read.
+    let (id, s, _) = &plays[SPOT_PLAYS];
+    h.add(id.clone(), s.clone());
+    let job = finder.changed(&h, true, 1).expect("a play kept");
+    let read: Vec<PlayEntry> = entries
+        .iter()
+        .filter(|e| job.ids().contains(&e.id))
+        .cloned()
+        .collect();
+    let before = replays();
+    let made = work(&job, &song, &read);
+    let replayed = replays() - before;
+    let mut working = Working::new(job.clone(), read);
+    let turned = loop {
+        if let Some(made) = working.step(&song) {
+            break made;
+        }
+    };
+    assert_eq!(turned, made, "a play at a time as at once");
+    // Every play judged afresh.
+    forget();
+    let fresh = work(
+        &Job::of(&h, "s1", None).expect("enough plays"),
+        &song,
+        &entries,
+    );
+    assert_eq!(made, fresh);
+    assert_eq!(made[0].spots.to_string(), fresh[0].spots.to_string());
+    assert_eq!(made[0].spots.why.read, SPOT_PLAYS);
+    assert!(!made[0].spots.spots.is_empty(), "{}", made[0].spots);
+    assert!(!made[0].spots.why.left_out.is_empty(), "{}", made[0].spots);
+    assert_eq!(replayed, SPOT_PLAYS, "the plays replayed after a play kept");
+    forget();
+}
+
 /// No job begins while a play runs (the web's spots wait for its end,
 /// as desktop's are never asked then); once it is over, the job due then
 /// (code review 5, spots M3).

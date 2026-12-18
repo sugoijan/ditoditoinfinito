@@ -464,6 +464,12 @@ fn part_ticks() -> i64 {
     i64::from(ddi_room::attacks::ATTACKS.checkpoint_beats) * TICKS_PER_BEAT
 }
 
+#[cfg(test)]
+thread_local! {
+    /// TESTS ONLY: the plays replayed on this thread ([`judge`]).
+    pub(super) static REPLAYS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// `read` judged again on `song`'s chart `chart` (as stored, before any
 /// song offset), its judgments placed in the parts `bounds` makes.
 fn judge(
@@ -477,6 +483,8 @@ fn judge(
         return Err("another chart".into());
     }
     let log = PlayLog::decode(&read.entry.log).map_err(|e| e.to_string())?;
+    #[cfg(test)]
+    REPLAYS.with(|n| n.set(n.get() + 1));
     let shifted = song.shifted(by.song_offset);
     let r = replay(&shifted, chart, read.ruleset, &by.options, &log);
     let mut parts = vec![PartTally::default(); bounds.len().max(1)];
