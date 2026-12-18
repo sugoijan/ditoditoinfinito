@@ -7,13 +7,21 @@
       "at": 20.0,
       "kind": "combo_broken",
       "subject": 1,
-      "source": 1
+      "source": 1,
+      "facts": {
+        "combo": 180,
+        "broke_at": 180
+      }
     },
     {
       "at": 20.0,
       "kind": "mistake",
       "subject": 1,
-      "source": 1
+      "source": 1,
+      "facts": {
+        "combo": 180,
+        "broke_at": 180
+      }
     },
     {
       "at": 30.0,

@@ -7,13 +7,19 @@
       "at": 20.0,
       "kind": "milestone",
       "line": "gameplay 1000 combo",
-      "source": 1
+      "source": 1,
+      "facts": {
+        "combo": 1000
+      }
     },
     {
       "at": 30.0,
       "kind": "milestone",
       "line": "gameplay 1100 combo",
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 1100
+      }
     },
     {
       "at": 40.0,

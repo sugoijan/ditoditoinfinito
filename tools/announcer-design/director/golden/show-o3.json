@@ -7,19 +7,30 @@
       "at": 20.0,
       "kind": "milestone",
       "line": "gameplay 100 combo",
-      "source": 1
+      "source": 1,
+      "facts": {
+        "combo": 100
+      }
     },
     {
       "at": 20.5,
       "kind": "combo_broken",
       "subject": 2,
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 104,
+        "broke_at": 104
+      }
     },
     {
       "at": 20.5,
       "kind": "mistake",
       "subject": 2,
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 104,
+        "broke_at": 104
+      }
     }
   ],
   "phases": [

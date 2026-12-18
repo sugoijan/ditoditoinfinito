@@ -101,6 +101,12 @@ function addPack(p) {
     lines: p.scan.resolved[p.lang] || {},
     lengths: p.lengths || {},
     stepmania_only: !!p.stepmaniaOnly,
+    // A script's classes, senses and conditions (round S7a), as the game
+    // carries them to its director.
+    line_marks: p.scan.line_marks || {},
+    take_marks: Object.fromEntries((p.scan.takes || [])
+      .filter((t) => t.sense || t.when)
+      .map((t) => [t.file, { sense: t.sense, when: t.when }])),
   });
   p.director = made.pack;
   p.assumed = made.assumed;

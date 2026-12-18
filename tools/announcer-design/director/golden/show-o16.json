@@ -12,13 +12,21 @@
       "at": 20.05,
       "kind": "combo_broken",
       "subject": 2,
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 80,
+        "broke_at": 80
+      }
     },
     {
       "at": 20.05,
       "kind": "mistake",
       "subject": 2,
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 80,
+        "broke_at": 80
+      }
     }
   ],
   "phases": [

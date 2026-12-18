@@ -5,6 +5,7 @@
 //! later steps of the build order).
 
 use crate::reveal::{How, Shown, Skip};
+use ddi_voice_director::Facts as Told;
 use ddi_voice_director::{
     AbsoluteEnd, Class, EndFullCombo, Gauge, Moment, Pack, PackLine, Place, ResultsShape, Rules,
     Sense,
@@ -527,6 +528,7 @@ fn moment(at: f64, kind: &str, source: usize) -> Moment {
         until: None,
         source: Some(source),
         place: None,
+        facts: Default::default(),
     }
 }
 
@@ -588,20 +590,34 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
                 if *combo > 0 && combo.is_multiple_of(100) {
                     out.push(Moment {
                         line: Some(format!("gameplay {combo} combo")),
+                        // What a pack's `when` reads as the game tells it
+                        // (round S7a): the count.
+                        facts: Told {
+                            combo: Some(*combo),
+                            ..Told::default()
+                        },
                         ..moment(*at, "milestone", i)
                     });
                 }
             }
             Happening::Miss { at, combo } => {
                 let subject = Some(i as u32);
+                // The combo it broke at, as the game tells it (round S7a).
+                let facts = Told {
+                    combo: Some(*combo),
+                    broke_at: (*combo > 0).then_some(*combo),
+                    ..Told::default()
+                };
                 if *combo > COMBO_BROKEN_ABOVE {
                     out.push(Moment {
                         subject,
+                        facts,
                         ..moment(*at, "combo_broken", i)
                     });
                 }
                 out.push(Moment {
                     subject,
+                    facts,
                     ..moment(*at, "mistake", i)
                 });
             }

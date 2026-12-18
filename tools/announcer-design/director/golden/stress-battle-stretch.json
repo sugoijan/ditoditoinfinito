@@ -12,7 +12,10 @@
       "at": 8.0,
       "kind": "milestone",
       "line": "gameplay 100 combo",
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 100
+      }
     },
     {
       "at": 8.4,
@@ -29,13 +32,21 @@
       "at": 9.5,
       "kind": "combo_broken",
       "subject": 5,
-      "source": 5
+      "source": 5,
+      "facts": {
+        "combo": 140,
+        "broke_at": 140
+      }
     },
     {
       "at": 9.5,
       "kind": "mistake",
       "subject": 5,
-      "source": 5
+      "source": 5,
+      "facts": {
+        "combo": 140,
+        "broke_at": 140
+      }
     },
     {
       "at": 12.0,
@@ -65,7 +76,10 @@
       "at": 18.0,
       "kind": "milestone",
       "line": "gameplay 100 combo",
-      "source": 10
+      "source": 10,
+      "facts": {
+        "combo": 100
+      }
     },
     {
       "at": 18.3,
@@ -87,13 +101,21 @@
       "at": 22.0,
       "kind": "combo_broken",
       "subject": 14,
-      "source": 14
+      "source": 14,
+      "facts": {
+        "combo": 150,
+        "broke_at": 150
+      }
     },
     {
       "at": 22.0,
       "kind": "mistake",
       "subject": 14,
-      "source": 14
+      "source": 14,
+      "facts": {
+        "combo": 150,
+        "broke_at": 150
+      }
     },
     {
       "at": 24.0,

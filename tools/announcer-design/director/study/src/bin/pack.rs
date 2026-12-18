@@ -254,6 +254,8 @@ mod native {
                 lines: english,
                 lengths,
                 stepmania_only: false,
+                line_marks: BTreeMap::new(),
+                take_marks: BTreeMap::new(),
             });
             let json = serde_json::to_string_pretty(&made.pack).map_err(|e| e.to_string())?;
             std::fs::write(&path, json + "\n").map_err(|e| format!("{}: {e}", path.display()))?;

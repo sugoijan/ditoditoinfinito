@@ -62,6 +62,9 @@ pub struct Scan {
     /// (paths among the files): by language (`""` where it offers none,
     /// `mixed` for every language mixed).
     pub resolved: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// The classes and senses its script gives its lines (`pack:line`,
+    /// round S7a), by line.
+    pub line_marks: BTreeMap<String, pool::LineMark>,
     /// Known lines it has folders for that the game does not speak.
     pub unused: Vec<String>,
     /// Folders of sounds no line names.
@@ -86,6 +89,12 @@ pub struct TakeOut {
     pub lang: Option<String>,
     pub tags: Vec<String>,
     pub weight: f64,
+    /// Its sense of the pack's and its conditions (round S7a), where it
+    /// has them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sense: Option<ddi_voice_director::Sense>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub when: Option<ddi_voice_director::When>,
 }
 
 /// Every line the game knows, for the page's per-line view.
@@ -267,8 +276,11 @@ pub fn scan(input: &ScanInput) -> Scanned {
                         lang: t.lang.clone(),
                         tags: t.tags.clone(),
                         weight: t.weight,
+                        sense: t.sense,
+                        when: t.when.clone(),
                     })
                     .collect(),
+                line_marks: pool.lines.iter().map(|(l, m)| (l.folder(), *m)).collect(),
                 resolved,
                 unused: a.unused.keys().cloned().collect(),
                 unknown: a.unknown.keys().cloned().collect(),
@@ -298,6 +310,14 @@ pub struct PackInput {
     /// layout).
     #[serde(default)]
     pub stepmania_only: bool,
+    /// Its script's classes and senses for its lines, as
+    /// [`Scan::line_marks`] (round S7a).
+    #[serde(default)]
+    pub line_marks: BTreeMap<String, pool::LineMark>,
+    /// Its takes' senses and conditions by sound (paths, as `lines`'),
+    /// as [`Scan::takes`] have them.
+    #[serde(default)]
+    pub take_marks: BTreeMap<String, pool::TakeMark>,
 }
 
 /// A director's pack, and the sounds whose lengths were assumed.
@@ -327,19 +347,22 @@ pub fn make(input: &PackInput) -> Made {
                     assumed.push(f.clone());
                     ASSUMED
                 });
+                let mark = input.take_marks.get(f);
                 Take {
                     file: Some(f.clone()),
                     length,
                     voiced,
-                    sense: None,
+                    sense: mark.and_then(|m| m.sense),
+                    when: mark.and_then(|m| m.when.clone()),
                 }
             })
             .collect();
+        let mark = input.line_marks.get(id).copied().unwrap_or_default();
         lines.push(PackLine {
             id: id.clone(),
             takes,
-            class: None,
-            sense: None,
+            class: mark.class,
+            sense: mark.sense,
         });
     }
     Made {

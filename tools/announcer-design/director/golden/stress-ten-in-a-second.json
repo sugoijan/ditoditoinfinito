@@ -7,7 +7,10 @@
       "at": 60.0,
       "kind": "milestone",
       "line": "gameplay 500 combo",
-      "source": 1
+      "source": 1,
+      "facts": {
+        "combo": 500
+      }
     },
     {
       "at": 60.0,
@@ -30,13 +33,21 @@
       "at": 60.25,
       "kind": "combo_broken",
       "subject": 5,
-      "source": 5
+      "source": 5,
+      "facts": {
+        "combo": 512,
+        "broke_at": 512
+      }
     },
     {
       "at": 60.25,
       "kind": "mistake",
       "subject": 5,
-      "source": 5
+      "source": 5,
+      "facts": {
+        "combo": 512,
+        "broke_at": 512
+      }
     },
     {
       "at": 60.3,

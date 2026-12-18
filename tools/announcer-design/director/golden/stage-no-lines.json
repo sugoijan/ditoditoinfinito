@@ -12,7 +12,10 @@
       "at": 20.0,
       "kind": "milestone",
       "line": "gameplay 200 combo",
-      "source": 2
+      "source": 2,
+      "facts": {
+        "combo": 200
+      }
     },
     {
       "at": 30.0,
