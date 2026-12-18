@@ -648,7 +648,7 @@ impl Finder {
             return None;
         }
         self.songs
-            .data()
+            .lookup_data()
             .songs
             .into_iter()
             .find(|s| ddi_ui::state::room::song_key(s).as_deref() == Some(key))
@@ -999,7 +999,11 @@ impl Finder {
     /// `digest`, as the room's list is given it.
     fn library_copy(&self, digest: ddi_chart::ChartDigest) -> Option<SongEntry> {
         let id = crate::library::find_by_digest(digest)?;
-        self.songs.data().songs.into_iter().find(|s| s.id == id)
+        self.songs
+            .lookup_data()
+            .songs
+            .into_iter()
+            .find(|s| s.id == id)
     }
 
     /// How far source `id`'s songs may go by its own level (an item's may

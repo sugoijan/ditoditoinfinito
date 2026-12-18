@@ -131,7 +131,8 @@ fn a_rooms_song_select_makes_no_player_model() {
 
 /// Song select's player model is made again only where what it reads
 /// changed (cleanup 7, efficiency 3): listed again with nothing changed,
-/// none; a play kept, one; what it says of each chart the same.
+/// none; Find songs' lookups, none (and the model kept stays); a play
+/// kept, one; what it says of each chart the same.
 #[test]
 fn song_select_makes_its_player_model_again_only_where_what_it_reads_changed() {
     use ddi_ui::state::history::model::models_made_for_tests as made;
@@ -161,6 +162,18 @@ fn song_select_makes_its_player_model_again_only_where_what_it_reads_changed() {
     assert!(first.iter().any(Option::is_some), "the model read");
     assert_eq!(facts(&songs.data()), first);
     counts.push(made() - start);
+    // Find songs' lookups of one song: no model read or made.
+    let model = ddi_ui::state::history::model::kept();
+    assert!(
+        facts(&songs.lookup_data()).iter().all(Option::is_none),
+        "a lookup read the model"
+    );
+    assert!(
+        ddi_ui::state::history::model::kept()
+            .is_some_and(|m| model.is_some_and(|k| Rc::ptr_eq(&k, &m))),
+        "a lookup replaced the model kept"
+    );
+    counts.push(made() - start);
     // A play kept (in memory alone: nothing is written).
     let play = PlaySummary {
         version: 1,
@@ -184,5 +197,5 @@ fn song_select_makes_its_player_model_again_only_where_what_it_reads_changed() {
     assert_eq!(plays.adopt(vec![("cleanup-7-play".into(), play)]), 1);
     assert_eq!(facts(&songs.data()), first, "a play of no listed chart");
     counts.push(made() - start);
-    assert_eq!(counts, [1, 2, 3], "models made");
+    assert_eq!(counts, [1, 1, 1, 2], "models made");
 }

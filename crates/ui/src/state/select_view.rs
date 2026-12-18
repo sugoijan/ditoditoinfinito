@@ -309,6 +309,31 @@ fn chart_scales(songs: &[Listed<'_>]) -> HashMap<ChartDigest, Scales> {
     out
 }
 
+thread_local! {
+    /// The player model [`select_data`] made last, and the history it was
+    /// made of (its [`History::stamp`]).
+    static MADE: std::cell::RefCell<Option<(u64, std::rc::Rc<Made>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The player model of `history` with the charts' levels `scales`: the
+/// one made last where both are what it was made of (it reads nothing
+/// else; cleanup 7, efficiency 3), else made now.
+fn player_model(history: &History, scales: HashMap<ChartDigest, Scales>) -> std::rc::Rc<Made> {
+    MADE.with_borrow_mut(|last| {
+        if let Some((stamp, made)) = last.as_ref()
+            && *stamp == history.stamp()
+            && made.scales == scales
+        {
+            return made.clone();
+        }
+        let model = PlayerModel::make(history, &|d| scales.get(&d).copied().unwrap_or_default());
+        let made = std::rc::Rc::new(Made { model, scales });
+        *last = Some((history.stamp(), made.clone()));
+        made
+    })
+}
+
 /// A bundled chart's MSD from its manifest, known by its digest for the
 /// session (`crate::state::ratings`), so every screen finds it as it finds
 /// a rated one.
@@ -402,8 +427,10 @@ fn chart_name<'a>(entry: &'a ManifestEntry, c: &'a ChartInfo) -> &'a str {
 /// chart with what the player model says of it ([`PlayerModel`], made
 /// here from the history's summaries as the bests are, after the history
 /// is loaded and after each play kept, and kept for a play's outlook,
-/// [`super::history::model::kept`]); without, none (song select then
-/// says today's comments).
+/// [`super::history::model::kept`]; made again only where the history
+/// or a listed chart's levels changed since it was made last,
+/// [`player_model`]); without, none (song select then says today's
+/// comments).
 pub fn select_data(
     songs: &[Listed<'_>],
     rereadable: &dyn Fn(&str) -> bool,
@@ -422,11 +449,7 @@ pub fn select_data(
             .collect();
     let bests = history.bests();
     let played = history.played();
-    let made = player.then(|| {
-        let scales = chart_scales(songs);
-        let model = PlayerModel::make(history, &|d| scales.get(&d).copied().unwrap_or_default());
-        std::rc::Rc::new(Made { model, scales })
-    });
+    let made = player.then(|| player_model(history, chart_scales(songs)));
     // Kept for a play's outlook (its levels, round S5c).
     if let Some(m) = &made {
         super::history::model::keep(m.clone());
@@ -1102,6 +1125,6 @@ mod tests {
         assert_eq!(data(&listed(&b9), &again, true), same);
         counts.push(made() - start);
         assert!(same.songs.iter().all(|s| s.charts[0].facts.is_some()));
-        assert_eq!(counts, [1, 2, 2, 3, 4, 5, 6, 7], "models made");
+        assert_eq!(counts, [1, 1, 1, 2, 2, 3, 3, 4], "models made");
     }
 }

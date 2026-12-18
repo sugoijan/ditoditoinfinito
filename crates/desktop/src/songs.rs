@@ -850,6 +850,13 @@ impl Songs {
         self.data_at(&self.place.borrow())
     }
 
+    /// [`Songs::data`] without the player model: a lookup of one song (Find
+    /// songs adding a library song to a room) reads none, and makes none
+    /// (cleanup 7, efficiency 3).
+    pub fn lookup_data(&self) -> SelectData {
+        self.data_with(&self.place.borrow(), false)
+    }
+
     /// [`Songs::data`] at `place` (a room's song select has its own,
     /// `ddi_ui::state::place::ROOM_KEY`: [`Songs::room_data_at`]).
     pub fn data_at(&self, place: &MenuPlace) -> SelectData {

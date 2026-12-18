@@ -893,9 +893,28 @@ pub struct History {
     /// Plays whose summary is missing or does not read, until rebuilt from
     /// their records ([`Plays::load`]); listed, never dropped.
     unreadable: Vec<String>,
+    /// [`History::stamp`].
+    stamp: u64,
 }
 
+/// The next [`History::stamp`] a change takes.
+static NEXT_STAMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 impl History {
+    /// What it holds, by a number no other history's content has had this
+    /// run: taken anew at every change, the same in a clone (0: empty, as
+    /// made). Two histories of one stamp hold the same plays, so what is
+    /// made of one serves the other (song select's player model, cleanup
+    /// 7, efficiency 3).
+    pub fn stamp(&self) -> u64 {
+        self.stamp
+    }
+
+    /// It changed: a new [`History::stamp`].
+    fn changed(&mut self) {
+        self.stamp = NEXT_STAMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// From the store's `(id, summary)` pairs (`None`: a play with no
     /// summary); summaries that do not read are listed apart
     /// ([`History::unreadable`]), never dropped.
@@ -909,6 +928,7 @@ impl History {
                 None => h.unreadable.push(id),
             }
         }
+        h.changed();
         h
     }
 
@@ -944,11 +964,13 @@ impl History {
     }
 
     pub fn add(&mut self, id: String, summary: PlaySummary) {
+        self.changed();
         self.unreadable.retain(|u| *u != id);
         self.plays.insert(id, summary);
     }
 
     fn mark_unreadable(&mut self, id: String) {
+        self.changed();
         if !self.plays.contains_key(&id) && !self.unreadable.contains(&id) {
             self.unreadable.push(id);
         }
@@ -956,6 +978,7 @@ impl History {
 
     /// What was read from the store, added to what is here.
     fn merge(&mut self, read: History) {
+        self.changed();
         for (id, s) in read.plays {
             self.add(id, s);
         }
@@ -967,6 +990,7 @@ impl History {
     /// A play worked out again: as played, and under the other rules
     /// asked for (its wait for them is over).
     pub fn set_worked(&mut self, id: &str, judged: Judged) -> Option<&PlaySummary> {
+        self.changed();
         let s = self.plays.get_mut(id)?;
         s.worked = Some(judged.worked);
         s.rejudged = judged.rejudged;
@@ -982,6 +1006,7 @@ impl History {
         rules: &crate::state::settings::RuleChoice,
         only: Option<&str>,
     ) -> Vec<(String, &PlaySummary)> {
+        self.changed();
         let mut changed = Vec::new();
         for (id, s) in self.plays.iter_mut() {
             if only.is_some_and(|o| s.ruleset.id != o) || s.rejudge.as_ref() == Some(rules) {
@@ -994,6 +1019,7 @@ impl History {
     }
 
     pub fn remove(&mut self, ids: &[String]) {
+        self.changed();
         for id in ids {
             self.plays.remove(id);
         }
