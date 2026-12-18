@@ -29,7 +29,10 @@
 //! reads), [`Finder`] saying what to read and [`work`] judging it; kept
 //! in memory by its key for the session ([`keep`]), made again once a
 //! play of the chart is kept (the plays read changed: [`kept`] gives
-//! none meanwhile). Never in a play, never on a start's path: a play
+//! none meanwhile), each play judged once: those judged for a key's
+//! spots are kept with them ([`Judged`], by the play, its rules and the
+//! chart) and only the others read and judged again (cleanup 7,
+//! efficiency 1). Never in a play, never on a start's path: a play
 //! started before they are ready has none. At most the last
 //! [`SPOT_PLAYS`] plays of a key are read.
 //!
@@ -209,10 +212,17 @@ impl PartTally {
     }
 }
 
-/// A play judged again, its judgments in parts.
-#[derive(Clone, Debug)]
-struct Judged {
+/// A play judged again for a key's spots, its judgments in parts: what
+/// its record, the chart (by its digest) and the rules it is judged
+/// under give, so that it is kept with the spots ([`Made::judged`]) and
+/// never judged again for them ([`ToRead::judged`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Judged {
     id: String,
+    /// The rules it was judged under (its [`ToRead::ruleset`]).
+    ruleset: RulesetKey,
+    /// The notes judged ([`Why::judged`]'s share).
+    notes: usize,
     parts: Vec<PartTally>,
     /// Its hits' median offset, seconds (none: no hit).
     offset: Option<f64>,
@@ -292,7 +302,7 @@ impl Default for Spots {
 /// player's mean part rate, notes judged; [`Spots`]'s parts and rates.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Why {
-    /// Plays read (their records).
+    /// Plays read (their records, or judged before: [`ToRead::judged`]).
     pub read: usize,
     /// Notes judged again, over every play read.
     pub judged: usize,
@@ -414,6 +424,9 @@ impl Spots {
 pub struct ToRead {
     pub id: String,
     pub ruleset: RulesetKey,
+    /// It judged under them for the key's spots made before (kept with
+    /// them, [`Job::of`]): its record is not read, nor judged again.
+    pub judged: Option<Judged>,
 }
 
 /// `key`'s plays to read, the newest first, at most [`SPOT_PLAYS`]: not
@@ -441,6 +454,7 @@ pub fn plays_of(history: &History, key: &BestKey) -> Vec<ToRead> {
         .map(|(_, id, ruleset)| ToRead {
             id: id.to_string(),
             ruleset: ruleset.clone(),
+            judged: None,
         })
         .collect()
 }
@@ -472,12 +486,7 @@ thread_local! {
 
 /// `read` judged again on `song`'s chart `chart` (as stored, before any
 /// song offset), its judgments placed in the parts `bounds` makes.
-fn judge(
-    song: &Song,
-    chart: usize,
-    read: &Read,
-    bounds: &[i64],
-) -> Result<(Judged, usize), String> {
+fn judge(song: &Song, chart: usize, read: &Read, bounds: &[i64]) -> Result<Judged, String> {
     let by: JudgedBy = serde_json::from_str(&read.entry.record).map_err(|e| e.to_string())?;
     if by.chart.digest != song.chart_digest(chart) {
         return Err("another chart".into());
@@ -519,16 +528,15 @@ fn judge(
     let end = r
         .ended_at
         .map_or(f64::INFINITY, |e| f64::from(e) - by.song_offset);
-    Ok((
-        Judged {
-            id: read.id.to_string(),
-            parts,
-            offset: (!offsets.is_empty()).then(|| median(&mut offsets)),
-            percent,
-            end,
-        },
+    Ok(Judged {
+        id: read.id.to_string(),
+        ruleset: read.ruleset.clone(),
         notes,
-    ))
+        parts,
+        offset: (!offsets.is_empty()).then(|| median(&mut offsets)),
+        percent,
+        end,
+    })
 }
 
 /// The worst judgment still within [`FLOOR_SHARE`] of `plays`' tap-like
@@ -604,16 +612,49 @@ impl Making {
             return;
         };
         match judge(song, chart, read, &self.bounds) {
-            Ok((j, notes)) => {
-                self.why.judged += notes;
-                self.judged.push(j);
-            }
+            Ok(j) => self.judged_before(j),
             Err(_) => self.why.unread.push(read.id.to_string()),
         }
     }
 
+    /// One more play judged already (for this chart, under its rules),
+    /// counted as [`Making::judge`] counts it.
+    fn judged_before(&mut self, j: Judged) {
+        self.why.judged += j.notes;
+        self.judged.push(j);
+    }
+
+    /// A job's play `p`: as judged before ([`ToRead::judged`]), else
+    /// judged again from its record `entry`; left out where that was not
+    /// read. Whether it was judged again (a turn's work).
+    fn take(&mut self, song: &Song, p: &ToRead, entry: Option<&PlayEntry>) -> bool {
+        if let Some(j) = &p.judged {
+            self.why.read += 1;
+            match self.chart {
+                Some(_) => self.judged_before(j.clone()),
+                None => self.why.unread.push(p.id.clone()),
+            }
+            return false;
+        }
+        let Some(entry) = entry else { return false };
+        self.judge(
+            song,
+            &Read {
+                id: &p.id,
+                ruleset: &p.ruleset,
+                entry,
+            },
+        );
+        true
+    }
+
     /// The spots of the plays judged.
     pub fn finish(self, song: &Song) -> Spots {
+        self.finished(song).0
+    }
+
+    /// [`Making::finish`], and the plays judged.
+    fn finished(self, song: &Song) -> (Spots, Vec<Judged>) {
         let Making {
             chart,
             bounds,
@@ -622,12 +663,16 @@ impl Making {
             judged,
         } = self;
         let Some(chart) = chart else {
-            return Spots {
+            let spots = Spots {
                 why,
                 ..Spots::default()
             };
+            return (spots, judged);
         };
-        spots_of_judged(song, chart, &bounds, skill, why, judged)
+        (
+            spots_of_judged(song, chart, &bounds, skill, why, &judged),
+            judged,
+        )
     }
 }
 
@@ -638,7 +683,7 @@ fn spots_of_judged(
     bounds: &[i64],
     skill: Option<Skill>,
     mut why: Why,
-    judged: Vec<Judged>,
+    judged: &[Judged],
 ) -> Spots {
     let mut out: Vec<bool> = vec![false; judged.len()];
     // 1. Timing shifted.
@@ -881,10 +926,11 @@ impl Job {
         let wants: Vec<Want> = keys
             .into_iter()
             .filter_map(|key| {
-                let plays = plays_of(history, &key);
+                let mut plays = plays_of(history, &key);
                 if plays.len() < TROUBLE_REACHED || is_kept(&key, &plays) {
                     return None;
                 }
+                judged_before(&key, &mut plays);
                 let skill = made.and_then(|m| Skill::of(m, &key));
                 Some(Want { key, plays, skill })
             })
@@ -901,31 +947,30 @@ impl Job {
         })
     }
 
-    /// Every play's id to read, once.
+    /// Every play's id to read (not judged before for its key), once.
     pub fn ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = Vec::new();
         for w in &self.wants {
             for p in &w.plays {
-                if !ids.contains(&p.id) {
+                if p.judged.is_none() && !ids.contains(&p.id) {
                     ids.push(p.id.clone());
                 }
             }
         }
         ids
     }
+}
 
-    /// Each key's spots kept as none for its plays now, so that it is not
-    /// asked again until they change. (A job whose chart or records did
-    /// not read keeps nothing: [`Finder::failed`].)
-    pub fn none(&self) -> Vec<Made> {
-        self.wants
-            .iter()
-            .map(|w| Made {
-                key: w.key.clone(),
-                ids: w.plays.iter().map(|p| p.id.clone()).collect(),
-                spots: Spots::default(),
-            })
-            .collect()
+impl Want {
+    /// Its spots from `making` (its plays judged).
+    fn made(&self, making: Making, song: &Song) -> Made {
+        let (spots, judged) = making.finished(song);
+        Made {
+            key: self.key.clone(),
+            ids: self.plays.iter().map(|p| p.id.clone()).collect(),
+            spots,
+            judged,
+        }
     }
 }
 
@@ -935,31 +980,24 @@ pub struct Made {
     pub key: BestKey,
     pub ids: Vec<String>,
     pub spots: Spots,
+    /// Its plays judged, kept with the spots ([`keep`]) so that none is
+    /// judged again when they are made again.
+    pub judged: Vec<Judged>,
 }
 
 /// `job`'s spots from its song `song` (as stored) and the records read
-/// (`entries`, any order; a play missing from them is left out).
+/// (`entries`, any order; a play missing from them is left out, one
+/// judged before taken as it was).
 pub fn work(job: &Job, song: &Song, entries: &[PlayEntry]) -> Vec<Made> {
     let by_id: HashMap<&str, &PlayEntry> = entries.iter().map(|e| (e.id.as_str(), e)).collect();
     job.wants
         .iter()
         .map(|w| {
-            let reads: Vec<Read> = w
-                .plays
-                .iter()
-                .filter_map(|p| {
-                    Some(Read {
-                        id: &p.id,
-                        ruleset: &p.ruleset,
-                        entry: by_id.get(p.id.as_str())?,
-                    })
-                })
-                .collect();
-            Made {
-                key: w.key.clone(),
-                ids: w.plays.iter().map(|p| p.id.clone()).collect(),
-                spots: make(song, w.key.digest, &reads, w.skill),
+            let mut making = Making::new(song, w.key.digest, w.skill);
+            for p in &w.plays {
+                making.take(song, p, by_id.get(p.id.as_str()).copied());
             }
+            w.made(making, song)
         })
         .collect()
 }
@@ -1010,30 +1048,21 @@ impl Working {
                 .get_or_insert_with(|| Making::new(song, w.key.digest, w.skill));
             while let Some(p) = w.plays.get(self.play) {
                 self.play += 1;
-                if let Some(entry) = self.entries.get(&p.id) {
-                    let read = Read {
-                        id: &p.id,
-                        ruleset: &p.ruleset,
-                        entry,
-                    };
-                    making.judge(song, &read);
+                if making.take(song, p, self.entries.get(&p.id)) {
                     return None;
                 }
             }
             let making = self.making.take().expect("made above");
-            self.made.push(Made {
-                key: w.key.clone(),
-                ids: w.plays.iter().map(|p| p.id.clone()).collect(),
-                spots: making.finish(song),
-            });
+            self.made.push(w.made(making, song));
             self.want += 1;
             self.play = 0;
         }
     }
 }
 
-/// A key's spots kept, with the plays they were made from (their ids).
-type KeptSpots = (Vec<String>, Rc<Spots>);
+/// A key's spots kept, with the plays they were made from (their ids)
+/// and those plays judged.
+type KeptSpots = (Vec<String>, Rc<Spots>, Vec<Judged>);
 
 thread_local! {
     /// The spots made this session, by key.
@@ -1044,13 +1073,29 @@ thread_local! {
 /// screens and plays run on).
 pub fn keep(made: Made) {
     KEPT.with_borrow_mut(|k| {
-        k.insert(made.key, (made.ids, Rc::new(made.spots)));
+        k.insert(made.key, (made.ids, Rc::new(made.spots), made.judged));
+    });
+}
+
+/// Each of `plays` (of `key`) as judged for its spots kept, where it was
+/// under the same rules.
+fn judged_before(key: &BestKey, plays: &mut [ToRead]) {
+    KEPT.with_borrow(|k| {
+        let Some((_, _, judged)) = k.get(key) else {
+            return;
+        };
+        for p in plays {
+            p.judged = judged
+                .iter()
+                .find(|j| j.id == p.id && j.ruleset == p.ruleset)
+                .cloned();
+        }
     });
 }
 
 fn is_kept(key: &BestKey, plays: &[ToRead]) -> bool {
     KEPT.with_borrow(|k| {
-        k.get(key).is_some_and(|(ids, _)| {
+        k.get(key).is_some_and(|(ids, ..)| {
             ids.len() == plays.len() && ids.iter().zip(plays).all(|(a, b)| *a == b.id)
         })
     })
@@ -1063,7 +1108,7 @@ pub fn kept(history: &History, key: &BestKey) -> Option<Rc<Spots>> {
     if !is_kept(key, &plays) {
         return None;
     }
-    KEPT.with_borrow(|k| k.get(key).map(|(_, s)| s.clone()))
+    KEPT.with_borrow(|k| k.get(key).map(|(_, s, _)| s.clone()))
 }
 
 /// TESTS ONLY: forget every spot kept on this thread.

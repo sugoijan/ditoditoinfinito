@@ -379,7 +379,9 @@ fn spots_are_asked_for_kept_and_made_again_after_a_play() {
     assert!(kept(&h, &key).is_none());
     assert_eq!(finder.changed(&h, true, 1), None, "s2 is shown");
     let job = finder.select(&h, true, Some("s1")).expect("made again");
-    assert_eq!(job.ids().len(), 4);
+    // Of its four plays, only the new one read: the others judged before.
+    assert_eq!(job.wants[0].plays.len(), 4);
+    assert_eq!(job.ids(), ["p03"]);
     assert_eq!(finder.changed(&h, true, 2), None, "busy");
     let made = work(&job, &song, &entries);
     assert_eq!(finder.done(&h, true, made), None);
@@ -552,7 +554,7 @@ fn a_play_kept_gives_the_spots_of_every_play_judged_afresh() {
     assert_eq!(made[0].spots.why.read, SPOT_PLAYS);
     assert!(!made[0].spots.spots.is_empty(), "{}", made[0].spots);
     assert!(!made[0].spots.why.left_out.is_empty(), "{}", made[0].spots);
-    assert_eq!(replayed, SPOT_PLAYS, "the plays replayed after a play kept");
+    assert_eq!(replayed, 1, "the plays replayed after a play kept");
     forget();
 }
 

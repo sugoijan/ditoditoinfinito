@@ -487,6 +487,7 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
             spots: vec![spot],
             ..spots::Spots::default()
         },
+        judged: Vec::new(),
     });
     let with = Outlook::before(&h, true, &p.song, 3, &settings, false);
     let trouble = with.spots.expect("the spots kept");
