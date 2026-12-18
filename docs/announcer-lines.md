@@ -421,10 +421,23 @@ the studio's scenes, the CPU player and a battle stage say neither
 | Folder | When | Who |
 |---|---|---|
 | `select music intro` | Each time song select shows | SM |
+| `select music comment chasing` | A chart started that you have been trying to better lately: played at least three times in the last 30 days, the best not improved in the last three, and the next grade close (or the chart a fair stretch for you) | ours |
+| `select music comment favorite` | A chart started of a song marked as a favorite | ours |
+| `select music comment stretch` | Under DDI, a chart started above what you play comfortably, judged from your own plays | ours |
+| `select music comment comfortable` | Under DDI, a chart started well within what you play comfortably | ours |
 | `select music comment repeat` | A chart started (Enter or Start) that was played in this run | SM |
 | `select music comment new` | A chart started that has never been played under these rules | SM |
-| `select music comment hard` | A chart started of meter 10 or more | SM |
+| `select music comment hard` | A chart started of meter 10 or more, where how hard it is for you is not known yet | SM |
 | `select music comment general` | Any other chart started | SM |
+
+The first that applies is said, in the table's order (since
+2026-12-18). The four of ours read your plays once the game has read
+its history: before that, in a multiplayer room and in a list of songs
+shared with you, the comment is StepMania's. Where a pack lacks one of ours, the comment StepMania's
+rule gives that chart (repeat, new, hard or general) is said in its
+place, so a pack made for StepMania speaks as it always did. Where how
+hard a chart is for you is known, a chart that is neither a stretch nor
+comfortable says `general` (or `repeat`, `new`), not `hard`.
 
 A comment cuts the intro (it fades out); a line asked for while another
 speaks waits for it up to 1.5 s.

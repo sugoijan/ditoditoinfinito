@@ -492,8 +492,9 @@ mod tests {
             // Every line the game speaks, the battle's thirty-two among
             // them, step 2's (round S2b): DDI's lamps, letters and near
             // the next one, step 3's comeback (round S3a) and retort
-            // (round S3b), and step 4's remarks but Rough's (round S4b).
-            assert_eq!(kept.lines.len(), 102, "{lang}");
+            // (round S3b), step 4's remarks but Rough's (round S4b), and
+            // step 5's comments of song select (round S5b).
+            assert_eq!(kept.lines.len(), 106, "{lang}");
             let step_2 = announcer::Lamp::ALL
                 .map(announcer::Line::Lamp)
                 .into_iter()
@@ -510,6 +511,15 @@ mod tests {
                         announcer::Remark::OnFire,
                     ]
                     .map(announcer::Line::Remark),
+                )
+                .chain(
+                    [
+                        announcer::Comment::Chasing,
+                        announcer::Comment::Favorite,
+                        announcer::Comment::Stretch,
+                        announcer::Comment::Comfortable,
+                    ]
+                    .map(announcer::Line::SelectMusic),
                 );
             for line in announcer::Battle::ALL
                 .map(announcer::Line::Battle)
