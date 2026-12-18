@@ -292,11 +292,49 @@ pub fn lines<'a>(folders: impl IntoIterator<Item = &'a str>) -> Said<'static> {
 /// hash, a source's fetched song `src:<16 hex>:<n>`, the hash of its
 /// source's and item's ids, which opens nothing), a song shared by link
 /// or a room's share (`shared:<share>:<n>`) `shared:<n>`: the share's id
-/// is what reads it, never in a record. The play's and the room's
-/// records take a [`Song`], never the id as text, so that a record of
-/// one is written through this alone.
+/// is what reads it, never in a record; a song a plugin keeps in its own
+/// store whose id is the plugin's own words ([`kept_ids`]) `kept:<16
+/// hex>`, a hash of that id (code review 5, plugins L2). The play's and
+/// the room's records take a [`Song`], never the id as text, so that a
+/// record of one is written through this alone.
 pub fn song(id: &str) -> Song<'_> {
     Song(id)
+}
+
+/// The ids songs kept by plugins in stores of their own were listed
+/// with this run (the plugin's choice, up to 128 letters, digits, `.`,
+/// `_` and `-`: a title, a person's name), those that are not an id of
+/// the game's own shape: a record says each by a hash ([`song`]). Kept
+/// for the run, a plugin switched off included: its plays and replays
+/// are said the same.
+pub fn kept_ids<'a>(ids: impl IntoIterator<Item = &'a str>) {
+    let ids: Vec<&str> = ids.into_iter().filter(|id| !games_own(id)).collect();
+    if ids.is_empty() {
+        return;
+    }
+    if let Ok(mut kept) = kept().write() {
+        kept.extend(ids.into_iter().map(str::to_string));
+    }
+}
+
+fn kept() -> &'static std::sync::RwLock<std::collections::HashSet<String>> {
+    static KEPT: std::sync::OnceLock<std::sync::RwLock<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    KEPT.get_or_init(Default::default)
+}
+
+/// An id of a shape the game makes, a hash that opens nothing: an
+/// imported song's `u-<16 hex>`, the DanOni importer's `u-<64 hex>`, a
+/// fetched song's `src:…`, a share's `shared:…`.
+fn games_own(id: &str) -> bool {
+    let hex = |s: &str| {
+        s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
+    match id.strip_prefix("u-") {
+        Some(h) => (h.len() == 16 || h.len() == 64) && hex(h),
+        None => id.starts_with("src:") || id.starts_with("shared:"),
+    }
 }
 
 /// A song's library id for a record: written ([`std::fmt::Display`]) as
@@ -318,6 +356,11 @@ impl std::fmt::Display for Song<'_> {
             Some((_, n)) => write!(f, "shared:{n}"),
             // A malformed one: what follows may be an id still.
             None if self.0.starts_with("shared:") => f.write_str("shared"),
+            None if kept().read().is_ok_and(|k| k.contains(self.0)) => write!(
+                f,
+                "kept:{:016x}",
+                ddi_library::pack::fnv1a64(self.0.as_bytes())
+            ),
             None => f.write_str(self.0),
         }
     }

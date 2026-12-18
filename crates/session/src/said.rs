@@ -376,6 +376,27 @@ mod tests {
         assert_eq!(shown("u-0123456789abcdef"), "u-0123456789abcdef");
         assert_eq!(shown("src:0123456789abcdef:2"), "src:0123456789abcdef:2");
         assert_eq!(ddi_ui::said::song("shared:AbCdEf12:3").id(), "shared:AbCdEf12:3");
+        // A song a plugin keeps, its id the plugin's words (code review 5,
+        // plugins L2): by a hash; the game's own shapes as they are.
+        let danoni = format!("u-{}", "0123456789abcdef".repeat(4));
+        ddi_ui::said::kept_ids([
+            "a-persons-private-mix",
+            "u-0123456789abcdef",
+            danoni.as_str(),
+        ]);
+        assert_eq!(
+            shown("a-persons-private-mix"),
+            format!(
+                "kept:{:016x}",
+                ddi_library::pack::fnv1a64(b"a-persons-private-mix")
+            )
+        );
+        assert_eq!(shown("u-0123456789abcdef"), "u-0123456789abcdef");
+        assert_eq!(shown(&danoni), danoni);
+        assert_eq!(
+            ddi_ui::said::song("a-persons-private-mix").id(),
+            "a-persons-private-mix"
+        );
     }
 
     #[test]

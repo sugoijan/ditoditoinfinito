@@ -1370,6 +1370,8 @@ impl Library {
                 return false;
             }
         } else {
+            // Their ids are the plugin's words: records say them by a hash.
+            ddi_ui::said::kept_ids(songs.iter().map(|s| s.entry.id.as_str()));
             self.plugin_songs.insert(plugin.to_string(), songs);
         }
         self.merge_songs()
@@ -2344,6 +2346,48 @@ mod managed_merge_tests {
                 ("danoni".to_string(), "0".to_string())
             ]
         );
+    }
+
+    /// A kept song's id is its plugin's choice (a title, a person's
+    /// name): once listed, a record says it by a hash of it, never as it
+    /// is; the ids the game makes stay as they are (code review 5,
+    /// plugins L2).
+    #[test]
+    fn a_kept_songs_own_id_is_said_in_records_by_a_hash() {
+        let mut library = Library {
+            songs: Vec::new(),
+            folder_songs: Vec::new(),
+            managed_songs: Vec::new(),
+            plugin_songs: BTreeMap::new(),
+            shadowed: BTreeMap::new(),
+            shared_songs: Vec::new(),
+            report: Report::default(),
+            scanning: false,
+            from_cache: false,
+            rx: None,
+            cached_ms: None,
+            generation: Arc::new(AtomicU64::new(1)),
+            wake: Arc::new(|| {}),
+            cache: None,
+        };
+        let own = "jane-doe-private-mix-2";
+        let hashed = format!("u-{}", "0123456789abcdef".repeat(4));
+        library.set_plugin_songs("keeper", vec![song(own, "Mix"), song(&hashed, "Hashed")]);
+        let said = ddi_ui::said::song(own).to_string();
+        assert!(
+            said.starts_with("kept:") && !said.contains("jane"),
+            "{said}"
+        );
+        assert_eq!(
+            said,
+            ddi_ui::said::song(own).to_string(),
+            "the same each time"
+        );
+        assert_eq!(ddi_ui::said::song(&hashed).to_string(), hashed);
+        // Let go of, it is said the same for the rest of the run.
+        library.set_plugin_songs("keeper", Vec::new());
+        assert_eq!(ddi_ui::said::song(own).to_string(), said);
+        assert_eq!(ddi_ui::said::song(own).id(), own);
     }
 
     #[test]
