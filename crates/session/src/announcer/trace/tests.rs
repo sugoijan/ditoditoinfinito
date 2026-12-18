@@ -201,3 +201,98 @@ fn a_line_the_game_does_not_know_is_another_line() {
     assert!(!w.contains("Secret"), "{w}");
     assert!(w.contains("another line"), "{w}");
 }
+
+/// An entry holding every step the trace keeps, serialized as the
+/// debug state and desktop's records have it, and in words (cleanup 7's
+/// pin, byte for byte).
+#[test]
+fn an_entry_of_every_step_serializes_as_it_did() {
+    let mut e = Entry::raised(1.5, "gameplay comment hot".into());
+    e.id = 7;
+    e.class = Some(Class::Remark);
+    e.sense = Some(Sense::BadNews);
+    e.line = Some("gameplay comment good".into());
+    e.until = Some(9.25);
+    e.subject = Some(3);
+    e.fate = Fate::SaidThenCut;
+    e.steps = vec![
+        Step::Lowered {
+            from: Class::Urgent,
+            to: Class::Remark,
+        },
+        Step::ClassRaised {
+            from: Class::Remark,
+            to: Class::Event,
+        },
+        Step::SenseSet {
+            from: Sense::Praise,
+            to: Sense::BadNews,
+            take: true,
+        },
+        Step::FellBack {
+            wanted: "gameplay comment hot".into(),
+            said: "gameplay comment good".into(),
+        },
+        Step::Waited {
+            at: 1.5,
+            behind: 6,
+            until: Some(2.0),
+        },
+        Step::Held {
+            at: 1.6,
+            why: ddi_voice_director::Hold::Between {
+                by: 5,
+                at: 1.0,
+                changed: true,
+            },
+            until: 2.5,
+        },
+        Step::Said {
+            at: 2.5,
+            take: 2,
+            voiced_end: 3.0,
+            sound_end: 3.75,
+            sound: 4_000_000_000,
+        },
+        Step::Cut {
+            at: 2.75,
+            by: 8,
+            fade: 0.125,
+            shape: Shape::EqualPower,
+            rule: CutRule::Table,
+            next: 2.875,
+        },
+        Step::Dropped {
+            at: 4.0,
+            reason: Reason::NoLine {
+                tried: vec!["gameplay comment hot".into()],
+            },
+        },
+        Step::Noted { at: 4.5 },
+        Step::Heard {
+            at: 5.0,
+            until: 5.5,
+        },
+    ];
+    assert_eq!(
+        serde_json::to_string(&e).unwrap(),
+        concat!(
+            r#"{"id":7,"at":1.5,"kind":"gameplay comment hot","class":"remark","sense":"bad_news","line":"gameplay comment good","until":9.25,"subject":3,"steps":[{"step":"lowered","from":"urgent","to":"remark"},{"step":"class_raised","from":"remark","to":"event"},{"step":"sense_set","from":"praise","to":"bad_news","take":true},{"step":"fell_back","wanted":"gameplay comment hot","said":"gameplay comment good"},{"#,
+            r#""step":"waited","at":1.5,"behind":6,"until":2.0},{"step":"held","at":1.6,"why":{"rule":"between","by":5,"at":1.0,"changed":true},"until":2.5},{"step":"said","at":2.5,"take":2,"voiced_end":3.0,"sound_end":3.75,"sound":4000000000},{"step":"cut","at":2.75,"by":8,"fade":0.125,"shape":"equal_power","rule":"table","next":2.875},{"step":"dropped","at":4.0,"reason":{"why":"no_line","tried":["gameplay comment hot"]}},{"step":"noted","at":4.5},{"step":"heard","at":5.0,"until":5.5}],"fate":"said_then_cut"}"#
+        )
+    );
+    assert_eq!(
+        e.words(),
+        concat!(
+            "#7 at 1.500 gameplay comment hot (until 9.250): the pack's remark line, not urgent: ",
+            "raised by the pack to event, from remark: said as bad news by the pack's take, not praise: ",
+            "gameplay comment hot not there, gameplay comment good instead: ",
+            "waited from 1.500 behind #6 until 2.000 at most: ",
+            "held from 1.600 for the space after the remark #5 at 1.000, another state until 2.500: ",
+            "said at 2.500 (take 2, sound 4000000000), voiced to 3.000, sound to 3.750: ",
+            "cut at 2.750 by #8 (the class table), faded over 125 ms: ",
+            "dropped at 4.000: no sound of gameplay comment hot: noted at 4.500: ",
+            "decided at 5.000, the praise heard until 5.500",
+        )
+    );
+}
