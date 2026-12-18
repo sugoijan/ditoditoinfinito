@@ -93,17 +93,24 @@ pub fn remark_line(form: Form) -> Line {
     })
 }
 
-/// A judgment's DDI points and the most it could have given, as DDI's
-/// score counts them (`ddi_engine::rules::ddi`): a tap-like note's by its
-/// tier of 50, a hold's units of 50 earned of all its units (a hold whose
-/// head was missed is never held: its units are given nothing with the
-/// miss), a Boo's and a mine's with nothing to give.
+/// A judgment's DDI points and the most it could have given: the points
+/// as DDI's score gives them (`ddi_engine::rules::ddi::points_of`), a
+/// hold's by its units earned; the most a tap-like note's tier of 50, a
+/// hold's all its units of 50 (a hold whose head was missed is never
+/// held: its units are given nothing with the miss), a Boo's and a
+/// mine's nothing.
 pub fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
-    use ddi_engine::rules::ddi::{
-        BOO_POINTS, MINE_POINTS, MOST_TAP_POINTS, TAP_POINTS, UNIT_POINTS, hold_units, units_earned,
-    };
+    use ddi_engine::rules::ScoreCtx;
+    use ddi_engine::rules::ddi::{MOST_TAP_POINTS, UNIT_POINTS, hold_units, units_earned};
     let note = ev.note_index.and_then(|i| player.judge().note(i));
     let units = |n: &JudgedNote| hold_units(n.end_seconds - n.seconds);
+    let points = |units: u32| {
+        let ctx = ScoreCtx {
+            units,
+            ..ScoreCtx::default()
+        };
+        ddi_engine::rules::ddi::points_of(&ev.kind, &ctx)
+    };
     match ev.kind {
         JudgeEventKind::Tap(j, _) => {
             let unheld = match note {
@@ -112,10 +119,8 @@ pub fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
                 }
                 _ => 0,
             };
-            (TAP_POINTS[j.index()], MOST_TAP_POINTS + unheld)
+            (points(0), MOST_TAP_POINTS + unheld)
         }
-        JudgeEventKind::Boo => (BOO_POINTS, 0),
-        JudgeEventKind::HitMine | JudgeEventKind::HitShock => (MINE_POINTS, 0),
         JudgeEventKind::Held | JudgeEventKind::LetGo => {
             let Some(n) = note else {
                 return (0, 0);
@@ -125,12 +130,13 @@ pub fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
                 JudgeEventKind::LetGo => units_earned(n.seconds, n.end_seconds, Some(ev.song_time)),
                 _ => all,
             };
-            (
-                UNIT_POINTS * i64::from(earned),
-                UNIT_POINTS * i64::from(all),
-            )
+            (points(earned), UNIT_POINTS * i64::from(all))
         }
-        JudgeEventKind::AvoidShock | JudgeEventKind::Checkpoint { .. } => (0, 0),
+        JudgeEventKind::Boo
+        | JudgeEventKind::HitMine
+        | JudgeEventKind::HitShock
+        | JudgeEventKind::AvoidShock
+        | JudgeEventKind::Checkpoint { .. } => (points(0), 0),
     }
 }
 

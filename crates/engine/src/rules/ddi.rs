@@ -493,7 +493,7 @@ fn most_of(ctx: &ScoreCtx) -> i64 {
 }
 
 /// The points an event gives (a hold's by `ctx.units`).
-fn points_of(kind: &JudgeEventKind, ctx: &ScoreCtx) -> i64 {
+pub fn points_of(kind: &JudgeEventKind, ctx: &ScoreCtx) -> i64 {
     match kind {
         JudgeEventKind::Tap(j, _) => TAP_POINTS[j.index()],
         JudgeEventKind::Boo => BOO_POINTS,
