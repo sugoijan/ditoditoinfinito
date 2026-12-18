@@ -843,6 +843,7 @@ pub fn lost_text(lost: &draft::Lost) -> UiText {
         Lost::Weights => m::lost_weights(),
         Lost::EveryLanguage(n, lang) => m::lost_every_language(*n, draft::language_name(lang)),
         Lost::TwoLanguages(n) => m::lost_two_languages(*n),
+        Lost::Marks(n) => m::lost_marks(*n),
     }
 }
 

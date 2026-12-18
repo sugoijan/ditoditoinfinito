@@ -267,6 +267,15 @@ studio-lost-two-languages = { $count ->
     [one] One recording taken in two languages was kept in the first.
    *[other] { $count } recordings taken in two languages were kept in the first.
 }
+# Its script gives a recording said for several lines other conditions
+# (its "when") or another sense on each line; the draft keeps one of each
+# for all its lines (studio-take-conditions, studio-take-sense).
+# Variables:
+#   $count (Number) - how many recordings
+studio-lost-marks = { $count ->
+    [one] One recording said for several lines has other moments or another sense on each: it keeps the first for all of them.
+   *[other] { $count } recordings said for several lines have other moments or another sense on each: each keeps the first for all of them.
+}
 
 ## Advanced: a fold (its label about 16 letters) holding the credits, the
 ## imports and three switches, each a button and a sentence under it.

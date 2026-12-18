@@ -36,7 +36,7 @@
 //! (`Announcer.language()`); nothing of the player, the play or anything
 //! outside the pack.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -490,6 +490,10 @@ async fn run_turns_on<F: std::future::Future<Output = ()>>(
 fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
     let known: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut out = Scripted::default();
+    // Each line's files taken so far, with the take that first took each:
+    // marks are kept by line and file (`pool::Marks`), so a file taken
+    // again for one of its lines must carry the same marks.
+    let mut taken: BTreeMap<(&str, Line), usize> = BTreeMap::new();
     for record in records {
         let record = std::str::from_utf8(record).map_err(|_| "a name is not UTF-8".to_string())?;
         let fields: Vec<&str> = record.split('\0').collect();
@@ -504,6 +508,19 @@ fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
                 let mut t = take(&known, file, &list(events), lang, &list(tags), weight)?;
                 t.when = conditions(when).map_err(|e| format!("{file}: {e}"))?;
                 t.sense = read_sense(sense).map_err(|e| format!("{file}: {e}"))?;
+                if let Some(&file) = known.get(file) {
+                    for &line in &t.events {
+                        let first = *taken.entry((file, line)).or_insert(out.takes.len());
+                        if let Some(f) = out.takes.get(first)
+                            && (f.sense, &f.when) != (t.sense, &t.when)
+                        {
+                            return Err(format!(
+                                "{file} is taken twice for {} with another when or sense",
+                                line.folder()
+                            ));
+                        }
+                    }
+                }
                 out.takes.push(t);
                 if out.takes.len() > MAX_TAKES {
                     return Err(format!("more than {MAX_TAKES} takes"));

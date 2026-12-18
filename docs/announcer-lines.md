@@ -133,17 +133,17 @@ may be said for. The game still decides when a line is said.
 
 ```lua
 local pack = Announcer.pack()
--- Every sound of the language folders, for its folder's line.
+-- What a sound says besides its folder's line, by its path in the pack.
+local listed = {
+  -- One sound for two lines.
+  ["shared/awesome.ogg"] = { events = { "gameplay 100 combo", "evaluation cheer" }, lang = "en" },
+  -- A sound the player may switch off.
+  ["en/gameplay 200 combo/damn.ogg"] = { tags = { "profanity" } },
+}
+-- Every sound once: of the language folders for its folder's line, or as listed.
 for _, file in ipairs(Announcer.files()) do
-  if file:sub(1, 7) ~= "shared/" then pack:take(file) end
+  if listed[file] or file:sub(1, 7) ~= "shared/" then pack:take(file, listed[file]) end
 end
--- One sound for two lines.
-pack:take("shared/awesome.ogg", {
-  events = { "gameplay 100 combo", "evaluation cheer" },
-  lang = "en",
-})
--- A sound the player may switch off.
-pack:take("en/gameplay 200 combo/damn.ogg", { tags = { "profanity" } })
 pack:tag("profanity", { label = "Profanity", default = true })
 pack:languages({ "en", "ja" }, { mixed = true })
 return pack
@@ -166,6 +166,10 @@ return pack
   Language's value is the language chosen, or `mixed`), and
   `Announcer.language()` is the game's language.
 - Sounds outside line folders (`shared/` above) are kept for the script.
+- Take each sound once, as above: a sound taken twice for one line is
+  twice as likely, and taken a second time with another `when` or
+  `sense` (below) it refuses the script. A sound taken again with a tag
+  is still said untagged by its first take, whatever the switch.
 - Limits: the sandboxed Lua 5.1 of noteskins without anything that
   reaches outside the pack, 1,000,000 fuel, 4 MiB, a 64 KB script, 8,000
   takes, 16 tags, 256 lines given a class or sense. A script that
@@ -186,8 +190,15 @@ then; a line left with no take to say falls back as if the pack lacked
 it.
 
 ```lua
-pack:take("en/gameplay combo stopped/ouch.ogg", { when = { broke_at_least = 200 } })
-pack:take("en/gameplay combo stopped/oops.ogg", { when = { broke_below = 200 } })
+local pack = Announcer.pack()
+local listed = {
+  ["en/gameplay combo stopped/ouch.ogg"] = { when = { broke_at_least = 200 } },
+  ["en/gameplay combo stopped/oops.ogg"] = { when = { broke_below = 200 } },
+}
+for _, file in ipairs(Announcer.files()) do
+  pack:take(file, listed[file])
+end
+return pack
 ```
 
 The conditions (all must hold; a list means any one of them):
@@ -218,11 +229,18 @@ while it is said; bad news and neutral lines are not. A pack may change
 either:
 
 ```lua
--- This take of a combo count is matter-of-fact, not praise: no retort.
-pack:take("en/gameplay 100 combo/noted.ogg", { sense = "neutral" })
+local pack = Announcer.pack()
+local listed = {
+  -- This take of a combo count is matter-of-fact, not praise: no retort.
+  ["en/gameplay 100 combo/noted.ogg"] = { sense = "neutral" },
+}
+for _, file in ipairs(Announcer.files()) do
+  pack:take(file, listed[file])
+end
 -- Every take of combo stopped waits like an event instead of cutting.
 pack:line("gameplay combo stopped", { class = "event" })
 pack:line("gameplay life lost", { sense = "bad_news" })
+return pack
 ```
 
 - `sense` is `"praise"`, `"bad_news"` or `"neutral"`; a take's own comes

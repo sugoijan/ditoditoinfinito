@@ -127,6 +127,9 @@ studio-lost-every-language = { $count ->
 studio-lost-two-languages = { $count ->
    *[other] 2つの言語で使われている録音{ $count }件は、最初の言語に入れました。
 }
+studio-lost-marks = { $count ->
+   *[other] 複数のセリフに使われ、セリフごとに再生する場面や扱いが違う録音{ $count }件は、最初の設定をすべてのセリフに使います。
+}
 
 studio-advanced = 詳細設定
 

@@ -363,6 +363,8 @@ fn studio_texts() -> Vec<String> {
             Lost::EveryLanguage(1, "en".into()),
             Lost::EveryLanguage(3, "ja".into()),
             Lost::TwoLanguages(2),
+            Lost::Marks(1),
+            Lost::Marks(2),
         ] {
             out.push(studio::lost_text(&l).into());
         }

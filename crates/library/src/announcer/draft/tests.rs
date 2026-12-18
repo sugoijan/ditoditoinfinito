@@ -1317,3 +1317,41 @@ fn a_scripted_pack_is_read_into_a_draft() {
     );
     assert_eq!(plan.takes["P/gameplay cleared/b.ogg"].lang.as_deref(), Some("en"));
 }
+
+/// Review 5 (packs M1's sibling): a draft keeps one `when` and one
+/// sense a recording, the game one a line and recording; a pack whose
+/// recording says other marks for each of its lines cannot be kept as
+/// the game plays it, and its import says so.
+#[test]
+fn a_recordings_other_marks_on_other_lines_are_said_lost() {
+    let files: Vec<(String, u64)> = [
+        "P/announcer.ini",
+        "P/announcer.lua",
+        "P/en/gameplay ready/a.ogg",
+        "P/en/gameplay cleared/b.ogg",
+        "P/shared/x.ogg",
+    ]
+    .iter()
+    .map(|p| (p.to_string(), 1))
+    .collect();
+    let ini = "[Parameters]\nList=Language\n[Parameter Language]\nType=Language\nLanguages=en\n";
+    let lua = |second: &str| {
+        format!(
+            "local pack = Announcer.pack()\n\
+             pack:take('en/gameplay ready/a.ogg')\n\
+             pack:take('en/gameplay cleared/b.ogg')\n\
+             pack:take('shared/x.ogg', {{ events = {{ 'gameplay 100 combo' }}, lang = 'en', sense = 'neutral' }})\n\
+             pack:take('shared/x.ogg', {{ events = {{ 'evaluation cheer' }}, lang = 'en', {second} }})\n\
+             return pack\n"
+        )
+    };
+    let same = read_pack(&files, Some(ini), Some(&lua("sense = 'neutral'"))).unwrap();
+    assert_eq!(same.lost, [Lost::Script]);
+    let other = read_pack(
+        &files,
+        Some(ini),
+        Some(&lua("when = { plays_at_least = 2 }")),
+    )
+    .unwrap();
+    assert_eq!(other.lost, [Lost::Script, Lost::Marks(1)]);
+}

@@ -1585,3 +1585,192 @@ fn an_imported_pack_never_passes_for_ours() {
     assert_eq!(bundled_key("Clank"), BUILT_IN);
     assert!(is_bundled(&bundled_key("Clank")));
 }
+
+/// Review 5 (packs M1): marks are kept per line and file, so one file
+/// taken twice for one line with different marks would mark both copies
+/// alike (the plain take made conditional) and the studio would read
+/// other marks than the game. The reader refuses it, naming the file.
+#[test]
+fn a_file_taken_twice_for_one_line_with_other_marks_is_refused() {
+    use ddi_noteskin::params::Values;
+    for (case, second) in [
+        (
+            "a plain take and a conditioned one",
+            "{ when = { plays_at_least = 50 } }",
+        ),
+        ("a plain take and a neutral one", "{ sense = \"neutral\" }"),
+        ("two conditions", "{ when = { plays_at_least = 5 } }"),
+    ] {
+        let first = if case == "two conditions" {
+            "{ when = { plays_below = 5 } }"
+        } else {
+            "{}"
+        };
+        let script = format!(
+            "local pack = Announcer.pack()\n\
+             pack:take(\"en/gameplay ready/ready.ogg\", {first})\n\
+             pack:take(\"en/gameplay ready/ready.ogg\", {second})\n\
+             return pack"
+        );
+        let refused = scripted(&script)
+            .offered(&Values::new(), "en")
+            .refused
+            .unwrap_or_else(|| panic!("{case}: accepted"));
+        assert!(
+            refused.contains("en/gameplay ready/ready.ogg") && refused.contains("gameplay ready"),
+            "{case}: {refused}"
+        );
+    }
+    // Through a loop over every file and a take of one of them after it.
+    let refused = scripted(
+        r#"
+local pack = Announcer.pack()
+for _, f in ipairs(Announcer.files()) do
+  if f:sub(1, 7) ~= "shared/" then pack:take(f) end
+end
+pack:take("en/gameplay ready/ready.ogg", { when = { plays_at_least = 50 } })
+return pack
+"#,
+    )
+    .offered(&Values::new(), "en")
+    .refused;
+    assert!(refused.is_some_and(|r| r.contains("en/gameplay ready/ready.ogg")));
+}
+
+/// Review 5 (packs M1): the same file twice for one line with the same
+/// marks stays a heavier weight, as before; one file for two lines with
+/// a mark on each is two marks, one a line.
+#[test]
+fn a_file_taken_twice_with_the_same_marks_or_for_other_lines_stands() {
+    use ddi_noteskin::params::Values;
+    use ddi_voice_director::Sense;
+    let kept = scripted(
+        r#"
+local pack = Announcer.pack()
+pack:take("en/gameplay ready/ready.ogg", { sense = "neutral" })
+pack:take("en/gameplay ready/ready.ogg", { sense = "neutral" })
+pack:take("shared/awesome.ogg", { events = { "gameplay 100 combo" }, sense = "neutral" })
+pack:take("shared/awesome.ogg", { events = { "evaluation cheer" }, when = { plays_at_least = 2 } })
+pack:languages({ "en", "ja" }, { mixed = true })
+return pack
+"#,
+    );
+    assert_eq!(kept.offered(&Values::new(), "en").refused, None);
+    let mixed = Values::from([(
+        pool::LANGUAGE.to_string(),
+        ddi_noteskin::params::Value::Text(pool::MIXED.into()),
+    )]);
+    let resolved = kept.resolve(&mixed, "en");
+    assert_eq!(resolved.lines["gameplay ready"].len(), 2);
+    let marks = &resolved.marks;
+    assert_eq!(
+        marks
+            .take("gameplay 100 combo", "shared/awesome.ogg")
+            .map(|m| (m.sense, m.when.is_some())),
+        Some((Some(Sense::Neutral), false))
+    );
+    assert_eq!(
+        marks
+            .take("evaluation cheer", "shared/awesome.ogg")
+            .map(|m| (m.sense, m.when.is_some())),
+        Some((None, true))
+    );
+}
+
+/// The fenced Lua examples of `docs/announcer-lines.md` that are whole
+/// scripts (they return their pack), each with its leading indent cut.
+fn docs_scripts() -> Vec<String> {
+    let docs = include_str!("../../../../docs/announcer-lines.md");
+    let mut out = Vec::new();
+    let mut block: Option<(usize, Vec<&str>)> = None;
+    for line in docs.lines() {
+        let trimmed = line.trim_start();
+        match &mut block {
+            None if trimmed == "```lua" => block = Some((line.len() - trimmed.len(), Vec::new())),
+            None => {}
+            Some((indent, lines)) => {
+                if trimmed == "```" {
+                    let script = lines.join("\n");
+                    if script.contains("return pack") {
+                        out.push(script);
+                    }
+                    block = None;
+                } else {
+                    lines.push(line.get(*indent..).unwrap_or(""));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Review 5 (packs M2): every whole script the docs show is read by the
+/// game, over a pack holding the sounds it names, and does what the
+/// docs say: a take whose tag is switched off is not said, and a take
+/// given conditions is said only under them (no plain copy beside it).
+#[test]
+fn the_docs_scripts_read_and_do_what_the_docs_say() {
+    use ddi_noteskin::params::{Value, Values};
+    let scripts = docs_scripts();
+    assert!(scripts.len() >= 4, "{} scripts", scripts.len());
+    for script in scripts {
+        // The sounds the script names, and a small pack's beside them.
+        let mut listed = vec!["S/announcer.ini".to_string(), "S/announcer.lua".to_string()];
+        for lang in ["en", "ja"] {
+            for f in small("") {
+                listed.push(format!("S/{lang}/{f}"));
+            }
+        }
+        for (i, quoted) in script.split('"').enumerate() {
+            let sound = [".ogg", ".opus", ".wav", ".mp3"]
+                .iter()
+                .any(|e| quoted.ends_with(e));
+            if i % 2 == 1 && sound && quoted.contains('/') {
+                listed.push(format!("S/{quoted}"));
+            }
+        }
+        listed.sort();
+        listed.dedup();
+        let a = &find_announcers(&files(&listed, 10), "root").announcers[0];
+        let kept = Kept {
+            ini: Some("[Parameters]\nList=Language\n[Parameter Language]\nType=Language\nLanguages=en,ja\n".into()),
+            script: Some(script.clone()),
+            ..a.kept()
+        };
+        let refused = kept.offered(&Values::new(), "en").refused;
+        assert_eq!(refused, None, "the docs' script is refused:\n{script}");
+        let pool = kept.pool();
+        // Every tag switched off: no take of a tag is said.
+        let off: Values = pool
+            .tags
+            .iter()
+            .map(|t| (pool::tag_value_name(&t.name), Value::Bool(false)))
+            .collect();
+        for lang in ["en", "ja"] {
+            let resolved = kept.resolve(&off, lang);
+            for take in pool.takes.iter().filter(|t| !t.tags.is_empty()) {
+                for line in &take.events {
+                    let said = resolved.lines.get(&line.folder()).is_some_and(|files| {
+                        files.iter().any(|f| f.as_str() == take.file.as_str())
+                    });
+                    assert!(!said, "{} is said with its tag off:\n{script}", take.file);
+                }
+            }
+            // A take given conditions is said under them alone.
+            for take in pool.takes.iter().filter(|t| t.when.is_some()) {
+                for line in &take.events {
+                    let mark = resolved.marks.take(&line.folder(), take.file.as_str());
+                    if resolved.lines.contains_key(&line.folder()) && mark.is_some() {
+                        assert!(
+                            pool.takes.iter().all(|o| o.file != take.file
+                                || !o.events.contains(line)
+                                || o.when == take.when),
+                            "{} has a plain take beside its conditioned one:\n{script}",
+                            take.file
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

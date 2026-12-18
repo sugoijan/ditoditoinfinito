@@ -134,6 +134,11 @@ pub enum Lost {
     EveryLanguage(usize, String),
     /// Sounds taken in two languages, kept in the first (how many).
     TwoLanguages(usize),
+    /// Sounds whose script gives one of their lines another `when` or
+    /// sense than another (the game keeps them a line each, a draft one
+    /// a recording): how many, each kept with the first `when` and the
+    /// first sense its takes give.
+    Marks(usize),
 }
 
 /// A pack made before as its pool reads it (`super::pool`, its script
@@ -207,6 +212,7 @@ pub fn read_pack(
         plan.lost.push(Lost::Settings(settings));
     }
     let (mut weights, mut every, mut two) = (false, 0, 0);
+    let mut marked: BTreeSet<String> = BTreeSet::new();
     for t in &pool.takes {
         let path = if a.dir.as_str().is_empty() {
             t.file.to_string()
@@ -239,6 +245,9 @@ pub fn read_pack(
                 if p.lang != lang {
                     two += 1;
                 }
+                if (p.sense, &p.when) != (t.sense, &t.when) {
+                    marked.insert(path.clone());
+                }
                 p.sense = p.sense.or(t.sense);
                 if p.when.is_none() {
                     p.when = t.when.clone();
@@ -269,6 +278,9 @@ pub fn read_pack(
     }
     if two > 0 {
         plan.lost.push(Lost::TwoLanguages(two));
+    }
+    if !marked.is_empty() {
+        plan.lost.push(Lost::Marks(marked.len()));
     }
     Some(plan)
 }
