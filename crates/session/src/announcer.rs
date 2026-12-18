@@ -1844,11 +1844,14 @@ impl<B> Announcer<B> {
     /// What `outlook` says before the play, which its moments tell a
     /// pack's `when` (round S7a): the stretch where it is known, the
     /// plays of the chart and the favorite. A play with no outlook (a
-    /// replay, autoplay, a stage, a scene) knows none of them, and a
-    /// condition on them is not met.
-    pub fn knowing(mut self, outlook: &Outlook) -> Announcer<B> {
+    /// replay, autoplay, a stage, a scene: `None`) knows none of them,
+    /// and a condition on them is not met.
+    pub fn knowing<'a>(mut self, outlook: impl Into<Option<&'a Outlook>>) -> Announcer<B> {
         use ddi_ui::state::history::model::Stretch as Model;
         use ddi_voice_director::when::Stretch;
+        let Some(outlook) = outlook.into() else {
+            return self;
+        };
         self.known = Facts {
             stretch: match outlook.stretch {
                 Model::Unknown => None,
@@ -1891,13 +1894,15 @@ impl<B> Announcer<B> {
     /// The chart's trouble spots `trouble` (round S6b, C3), on
     /// `player`'s clock: each one's clean line raised at its end where no
     /// error fell inside it, and spot ahead before it where the voice has
-    /// that line.
-    pub fn with_spots(
+    /// that line. None: none watched.
+    pub fn with_spots<'a>(
         mut self,
-        trouble: &ddi_ui::state::history::spots::Trouble,
+        trouble: impl Into<Option<&'a ddi_ui::state::history::spots::Trouble>>,
         player: &ddi_engine::player::Player,
     ) -> Announcer<B> {
-        self.spots = Some(spots::Watching::new(trouble, player));
+        if let Some(trouble) = trouble.into() {
+            self.spots = Some(spots::Watching::new(trouble, player));
+        }
         self
     }
 
@@ -2065,9 +2070,11 @@ impl<B> Announcer<B> {
     /// expected ahead (the next milestone the voice has a sound for, if
     /// the combo holds; the play's end line). A staged play's: when its
     /// remarks may begin ([`ahead::Ahead::opening`]). Without one (a
-    /// stage, a replay) it makes no remarks.
-    pub fn with_ahead(mut self, ahead: ahead::Ahead) -> Announcer<B> {
-        self.ahead = Some(ahead);
+    /// stage, a replay: `None`) it makes no remarks.
+    pub fn with_ahead(mut self, ahead: impl Into<Option<ahead::Ahead>>) -> Announcer<B> {
+        if let Some(ahead) = ahead.into() {
+            self.ahead = Some(ahead);
+        }
         self
     }
 

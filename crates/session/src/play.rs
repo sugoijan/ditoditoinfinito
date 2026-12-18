@@ -3259,13 +3259,19 @@ fn announcer_for<B>(
         .filter(|n| n.judgeable && n.seconds >= song_offset)
         .map(|n| n.seconds)
         .reduce(f64::min);
+    // A play of one's own (a replay, a playtest, a studio's scene too),
+    // never a stage or calibration.
+    let own = battle.is_none() && config.opponents.is_none() && config.calibration.is_none();
+    // What the player's past says before it: never for a replay or an
+    // autoplayed play.
+    let outlook = config
+        .outlook
+        .as_ref()
+        .filter(|_| config.replay.is_none() && !auto_play);
     let announcer = Announcer::new(
         config.calibration.is_none(),
         config.voice_volume,
-        config
-            .outlook
-            .filter(|_| config.replay.is_none() && !auto_play)
-            .map(|o| o.prior),
+        outlook.map(|o| o.prior),
         timing,
         first_note,
     );
@@ -3274,57 +3280,32 @@ fn announcer_for<B>(
     } else {
         announcer
     };
-    // What the outlook says, for a pack's `when` (round S7a): a play of
-    // one's own, as its prior.
-    let announcer = match config
-        .outlook
-        .as_ref()
-        .filter(|_| config.replay.is_none() && !auto_play)
-    {
-        Some(o) => announcer.knowing(o),
-        None => announcer,
+    // What the outlook says, for a pack's `when` (round S7a): as its
+    // prior.
+    let announcer = announcer.knowing(outlook);
+    // The comeback (round S3a, O12): a play of one's own.
+    let announcer = if own {
+        announcer.with_comeback(crate::announcer::comeback_watch(player, song_offset))
+    } else {
+        announcer
     };
-    // The comeback (round S3a, O12): a play of one's own (a replay, a
-    // playtest, a studio's scene too), never a stage or calibration.
-    let announcer =
-        if battle.is_none() && config.opponents.is_none() && config.calibration.is_none() {
-            announcer.with_comeback(crate::announcer::comeback_watch(player, song_offset))
-        } else {
-            announcer
-        };
     // The hidden evaluation's remarks in place of the life's hot and good
-    // comments (round S4b, O14, O15): a play of one's own under DDI (a
-    // replay, a playtest, a studio's scene too), never a stage or
-    // calibration.
-    let announcer = if player.ruleset().is_ddi()
-        && battle.is_none()
-        && config.opponents.is_none()
-        && config.calibration.is_none()
-    {
+    // comments (round S4b, O14, O15): a play of one's own under DDI.
+    let announcer = if own && player.ruleset().is_ddi() {
         announcer.with_evaluation()
     } else {
         announcer
     };
-    let announcer = match ahead {
-        Some(a) => announcer.with_ahead(a),
-        None => announcer,
-    };
+    let announcer = announcer.with_ahead(ahead);
     // The chart's trouble spots (round S6b, C3): a play of one's own its
     // outlook hands them (never autoplay or a replay, which have none of
-    // the player's), or a studio's scene staged with some; never a stage
-    // or calibration.
+    // the player's), or a studio's scene staged with some.
     let spots = match staging {
         Some(s) => s.spots,
-        None => config
-            .outlook
-            .filter(|_| config.replay.is_none() && !auto_play)
-            .and_then(|o| o.spots),
+        None => outlook.and_then(|o| o.spots),
     }
-    .filter(|_| battle.is_none() && config.opponents.is_none() && config.calibration.is_none());
-    let announcer = match spots {
-        Some(t) => announcer.with_spots(&t, player),
-        None => announcer,
-    };
+    .filter(|_| own);
+    let announcer = announcer.with_spots(spots.as_ref(), player);
     // A play that may be kept (`Purpose::keeps`, and autoplayed ones,
     // kept as such), or a kept play's replay.
     let announcer = match told {
