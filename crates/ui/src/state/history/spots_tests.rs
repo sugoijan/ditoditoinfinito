@@ -558,6 +558,112 @@ fn a_play_kept_gives_the_spots_of_every_play_judged_afresh() {
     forget();
 }
 
+/// What a song's job reads, key by key (cleanup 7 pins it): each
+/// comparable key of the song's plays as played and as judged again, in
+/// the order the history lists them; each key's plays by its chart's
+/// digest under any song id, the newest first, not autoplayed, each under
+/// the first of its rules that is the key's; a key with too few plays
+/// left out.
+#[test]
+fn a_songs_job_reads_each_key_of_its_plays() {
+    forget();
+    let song = song();
+    let other = parse_simfile(
+        "#TITLE:Other;#OFFSET:0;#BPMS:0=120;\n#NOTES:\n dance-single:\n :\n Hard:\n 6:\n 0,0,0,0,0:\n1000\n0100\n0010\n0001\n;\n",
+        "sm",
+    )
+    .unwrap();
+    let (d0, d1) = (song.chart_digest(0), other.chart_digest(0));
+    let ddi = practice();
+    let itg = ddi_engine::rules::presets::itg().key();
+    let base = kept_play(&song, 0, CLEAN).1;
+    // (id, song id, digest, played under, judged again under, assist,
+    // autoplayed, worked out)
+    type Play<'a> = (
+        &'a str,
+        &'a str,
+        ChartDigest,
+        &'a RulesetKey,
+        Option<&'a RulesetKey>,
+        bool,
+        bool,
+        bool,
+    );
+    let plays: [Play; 13] = [
+        ("p00", "s1", d0, &ddi, None, false, false, true),
+        ("p01", "s1", d0, &ddi, None, true, false, true),
+        ("p02", "s1", d1, &ddi, None, false, false, true),
+        ("p03", "s2", d0, &ddi, None, false, false, true),
+        ("p04", "s1", d0, &itg, Some(&ddi), false, false, true),
+        ("p05", "s1", d0, &ddi, None, false, true, true),
+        ("p06", "s1", d0, &ddi, None, false, false, false),
+        ("p07", "s1", d0, &ddi, None, false, false, true),
+        ("p08", "s1", d1, &ddi, None, false, false, true),
+        ("p09", "s1", d1, &ddi, None, false, false, true),
+        ("p10", "s2", d0, &itg, None, false, false, true),
+        ("p11", "s1", d0, &ddi, Some(&itg), false, false, true),
+        ("p12", "s3", d1, &itg, None, false, false, true),
+    ];
+    let mut h = History::default();
+    for (n, (id, song_id, digest, played, again, assist, auto, worked)) in
+        plays.into_iter().enumerate()
+    {
+        let mut s = base.clone();
+        s.time = 1_760_000_000_000.0 + n as f64 * 60_000.0;
+        s.chart.song = song_id.into();
+        s.chart.digest = digest;
+        s.ruleset = played.clone();
+        s.autoplay = auto;
+        let w = s.worked.as_mut().unwrap();
+        w.assist = assist;
+        let w = w.clone();
+        s.worked = worked.then(|| w.clone());
+        s.rejudged = again.map(|r| Rejudged {
+            ruleset: r.clone(),
+            worked: Some(w),
+        });
+        h.add(id.into(), s);
+    }
+    let want = |digest: ChartDigest, key: &RulesetKey, plays: &[(&str, &RulesetKey)]| Want {
+        key: BestKey {
+            digest,
+            ruleset: key.best_key(),
+            assist: false,
+        },
+        plays: plays
+            .iter()
+            .map(|(id, r)| ToRead {
+                id: id.to_string(),
+                ruleset: (*r).clone(),
+                judged: None,
+            })
+            .collect(),
+        skill: None,
+    };
+    let expected = Job {
+        song: "s1".into(),
+        digests: vec![d0, d1, d0],
+        wants: vec![
+            want(
+                d0,
+                &ddi,
+                &[
+                    ("p11", &ddi),
+                    ("p07", &ddi),
+                    ("p04", &ddi),
+                    ("p03", &ddi),
+                    ("p00", &ddi),
+                ],
+            ),
+            want(d1, &ddi, &[("p09", &ddi), ("p08", &ddi), ("p02", &ddi)]),
+            want(d0, &itg, &[("p11", &itg), ("p10", &itg), ("p04", &itg)]),
+        ],
+    };
+    assert_eq!(Job::of(&h, "s1", None), Some(expected));
+    assert_eq!(Job::of(&h, "s3", None), None, "one play of its key");
+    forget();
+}
+
 /// No job begins while a play runs (the web's spots wait for its end,
 /// as desktop's are never asked then); once it is over, the job due then
 /// (code review 5, spots M3).
