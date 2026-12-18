@@ -2906,26 +2906,38 @@ impl<B> Announcer<B> {
                     let moment = kept::raised(&r.log.moments[l.moment as usize], at, &self.timing);
                     self.run_to(audio, &voice, at);
                     let found = Line::parse(&l.line).and_then(|line| {
-                        let v = voice.borrow();
+                        let mut v = voice.borrow_mut();
                         let slot = v.slot_of(line, &l.take)?;
                         let d = &v.lines[&line][slot];
                         let length = audio.duration(&d.buffer);
-                        Some((
-                            line,
-                            slot,
-                            TakeInfo {
-                                take: d.rank,
-                                file: None,
-                                length,
-                                voiced: voiced_length(length, d.tail),
-                                sense: None,
-                            },
-                        ))
+                        // The take's sense as the play's pack gave it (the
+                        // takes as they were: the same pack; review 5,
+                        // S2), and the file said last its (L3).
+                        let take = TakeInfo {
+                            take: d.rank,
+                            file: None,
+                            length,
+                            voiced: voiced_length(length, d.tail),
+                            sense: v.mark_of(line, d).and_then(|m| m.sense),
+                        };
+                        v.last = d.file;
+                        Some((line, slot, take))
                     });
                     match found {
                         Some((line, slot, take)) => {
                             self.taken.push((line, slot));
-                            r.entries[i] = Some(self.director.replayed(at, &moment, &l.line, take));
+                            let mut v = voice.borrow_mut();
+                            let a = &*audio;
+                            let duration = |b: &B| a.duration(b);
+                            let mut taken = Vec::new();
+                            let lines = VoiceLines {
+                                voice: &mut v,
+                                asked: None,
+                                duration: &duration,
+                                taken: &mut taken,
+                            };
+                            let entry = self.director.replayed(at, &moment, &l.line, take, &lines);
+                            r.entries[i] = Some(entry);
                         }
                         None => {
                             let tried = vec![l.line.clone()];

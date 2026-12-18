@@ -562,14 +562,25 @@ impl<'a> Director<'a> {
     /// too, as an event). Whatever comes after it is decided by the rules
     /// as after any line said (a results line over the play's end line,
     /// D2 and O17). Time is not run on: the caller runs it to `t` first
-    /// ([`Director::advance`]). Its entry.
-    pub fn replayed(&mut self, t: f64, moment: &Moment, line: &str, take: TakeInfo) -> usize {
+    /// ([`Director::advance`]). Its class and sense as the play decided
+    /// them, with `lines`' pack's (O16, O3; review 5, S2): the caller's
+    /// `lines` are the play's own pack, or one that says none. Its entry.
+    pub fn replayed(
+        &mut self,
+        t: f64,
+        moment: &Moment,
+        line: &str,
+        take: TakeInfo,
+        lines: &dyn Lines,
+    ) -> usize {
         let id = self.raise(t, None, moment);
-        let kind = self
-            .rules
-            .kind(&moment.kind)
-            .cloned()
-            .unwrap_or_else(|| Kind::unknown(&moment.kind));
+        let known = self.rules.kind(&moment.kind).cloned();
+        let kind = known.clone().unwrap_or_else(|| Kind::unknown(&moment.kind));
+        let mut class = kind.class;
+        if known.is_some() {
+            class = self.pack_class(id, class, line, lines);
+            self.trace[id].class = Some(class);
+        }
         self.trace[id].line = Some(line.to_string());
         // Whatever spoke before it has had its say: the play started this
         // one here.
@@ -577,13 +588,14 @@ impl<'a> Director<'a> {
         self.ended = None;
         self.before.clear();
         let p = Pending {
-            class: kind.class,
+            class,
             kind,
             line: line.to_string(),
             facts: moment.facts,
             by: None,
         };
-        self.start_with(id, t, false, p, take, None);
+        let sense = lines.sense(line);
+        self.start_with(id, t, false, p, take, sense);
         self.snapshot(t);
         id
     }
@@ -1133,33 +1145,7 @@ impl<'a> Director<'a> {
                 said: line.clone(),
             });
         }
-        // O16: the pack's class for its line, as the rules allow it (never
-        // the opening class, which is no pack's).
-        let mut class = kind.class;
-        if let Some(own) = lines.class(&line)
-            && own != class
-            && own != Class::Opening
-        {
-            let taken = match self.rules.choices.pack_class {
-                PackClass::LowerOrRaise => true,
-                PackClass::Lower => own < class,
-                PackClass::None => false,
-            };
-            if taken {
-                self.trace[id].steps.push(if own < class {
-                    Step::Lowered {
-                        from: class,
-                        to: own,
-                    }
-                } else {
-                    Step::ClassRaised {
-                        from: class,
-                        to: own,
-                    }
-                });
-                class = own;
-            }
-        }
+        let class = self.pack_class(id, kind.class, &line, lines);
         self.trace[id].class = Some(class);
         self.trace[id].line = Some(line.clone());
         if kind.group.at_results()
@@ -1710,6 +1696,38 @@ impl<'a> Director<'a> {
             left += self.next_voiced(&p.line, &p.facts, lines);
         }
         left
+    }
+
+    /// O16: entry `id`'s class, its kind's `class` or the pack's for its
+    /// `line` as the rules allow it (never the opening class, which is no
+    /// pack's), the trace told where the pack's is taken.
+    fn pack_class(&mut self, id: usize, class: Class, line: &str, lines: &dyn Lines) -> Class {
+        let Some(own) = lines
+            .class(line)
+            .filter(|&own| own != class && own != Class::Opening)
+        else {
+            return class;
+        };
+        let taken = match self.rules.choices.pack_class {
+            PackClass::LowerOrRaise => true,
+            PackClass::Lower => own < class,
+            PackClass::None => false,
+        };
+        if !taken {
+            return class;
+        }
+        self.trace[id].steps.push(if own < class {
+            Step::Lowered {
+                from: class,
+                to: own,
+            }
+        } else {
+            Step::ClassRaised {
+                from: class,
+                to: own,
+            }
+        });
+        own
     }
 
     /// The voiced length of the take `line` would be said with next.

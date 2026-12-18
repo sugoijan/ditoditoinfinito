@@ -2010,6 +2010,7 @@ fn a_replay_says_the_stored_lines_and_the_results_wait_for_them() {
         &m(10.0, "comment_hot"),
         "gameplay comment hot",
         take(1.9, 1.2, 3),
+        &lines,
     );
     // Another comment inside the remarks' cooldown: said, as the play said it.
     d.advance(12.0, &mut lines);
@@ -2018,6 +2019,7 @@ fn a_replay_says_the_stored_lines_and_the_results_wait_for_them() {
         &m(12.0, "comment_good"),
         "gameplay comment good",
         take(1.9, 1.3, 0),
+        &lines,
     );
     d.advance(12.5, &mut lines);
     d.replayed_cut(12.5, 0.06);
@@ -2026,12 +2028,14 @@ fn a_replay_says_the_stored_lines_and_the_results_wait_for_them() {
         &m(12.5, "a later kind"),
         "gameplay 100 combo",
         take(2.1, 1.5, 0),
+        &lines,
     );
     let end = d.replayed(
         20.0,
         &m(20.0, "cleared"),
         "gameplay cleared",
         take(2.0, 1.4, 0),
+        &lines,
     );
     let commands: Vec<Command> = d.commands().collect();
     let starts: Vec<(f64, usize)> = commands
@@ -2215,4 +2219,58 @@ fn a_take_gone_at_its_start_never_strands_what_waits_behind_it() {
     assert!(d.has_waiting());
     d.flush(&mut lines);
     assert!(!d.has_waiting(), "the cheer was left waiting");
+}
+
+/// Review 5, S2: a line said again by a replay is said with the class and
+/// the sense its pack gives it, as the play decided it (O16, O3): the
+/// trace says the pack raised it and set its sense, and a line after it
+/// is decided against that class.
+#[test]
+fn a_replayed_line_has_its_packs_class_and_sense() {
+    let rules = Rules::default();
+    let mut p = pack(false);
+    let lost = p
+        .lines
+        .iter_mut()
+        .find(|l| l.id == "gameplay life lost")
+        .unwrap();
+    lost.class = Some(Class::Urgent);
+    lost.sense = Some(Sense::Neutral);
+    let lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    let take = TakeInfo {
+        take: 0,
+        file: None,
+        length: 1.2,
+        voiced: 1.0,
+        sense: None,
+    };
+    let id = d.replayed(
+        5.0,
+        &m(5.0, "life_lost"),
+        "gameplay life lost",
+        take.clone(),
+        &lines,
+    );
+    let e = d.entry(id).unwrap();
+    assert_eq!(e.class, Some(Class::Urgent));
+    assert_eq!(e.sense, Some(Sense::Neutral));
+    assert!(e.steps.contains(&Step::ClassRaised {
+        from: Class::Event,
+        to: Class::Urgent,
+    }));
+    // A pack that says none: the kind's.
+    let plain = pack(false);
+    let lines = PackLines::new(&plain);
+    let mut d = Director::new(&rules, Place::Play);
+    let id = d.replayed(
+        5.0,
+        &m(5.0, "life_lost"),
+        "gameplay life lost",
+        take,
+        &lines,
+    );
+    let e = d.entry(id).unwrap();
+    assert_eq!(e.class, Some(Class::Event));
+    assert_eq!(e.sense, Some(Sense::BadNews));
 }

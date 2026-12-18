@@ -223,7 +223,9 @@ impl Watch {
     /// of a bar already closed counts in the bar after it, as one of a bar
     /// before the last judgment's counts in that one ([`Judged::bar`]).
     pub fn judged(&mut self, j: &Judged) -> Option<Point> {
-        let bar = self.closed.map_or(j.bar, |c| j.bar.max(c.saturating_add(1)));
+        let bar = self
+            .closed
+            .map_or(j.bar, |c| j.bar.max(c.saturating_add(1)));
         let ended = self.close_before(bar, j.at);
         self.points += j.points;
         self.most += j.most;
@@ -686,7 +688,12 @@ mod tests {
     #[test]
     fn a_judgment_of_a_bar_already_closed_is_no_bar_of_its_own() {
         let rule = Evaluation::default();
-        let j = |at: f64, bar: i64| Judged { at, bar, points: 50, most: 50 };
+        let j = |at: f64, bar: i64| Judged {
+            at,
+            bar,
+            points: 50,
+            most: 50,
+        };
         let judged = [j(0.2, 0), j(0.6, 0), j(0.99, 0), j(1.2, 1), j(1.6, 1)];
         // As the play goes: a frame at 1.001 closes bar 0 before the input at
         // 0.99 (bar 0) reaches the evaluation in the next frame.

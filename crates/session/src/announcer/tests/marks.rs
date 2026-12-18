@@ -508,3 +508,90 @@ fn a_line_whose_decoded_takes_are_conditioned_out_is_decoding_until_all_came() {
     v.set_marks(&marks);
     assert_eq!(has(&mut v), Has::No);
 }
+
+/// Review 5, S2: a kept play's replay with its own takes (the same pack)
+/// says each line with the class and the sense the play said it with,
+/// the pack's: a take's sense, a line's sense and a line's class.
+#[test]
+fn a_stored_replay_says_its_lines_with_the_packs_class_and_sense() {
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.5),
+        (Line::ComboStopped, "gameplay combo stopped/a.ogg", 1.0),
+        (Line::LifeLost, "gameplay life lost/a.ogg", 1.0),
+    ];
+    let marks = with_take(
+        Marks::default(),
+        Line::Combo(100),
+        "gameplay 100 combo/a.ogg",
+        TakeMark {
+            sense: Some(Sense::Neutral),
+            when: None,
+        },
+    );
+    let marks = with_line(
+        marks,
+        Line::LifeLost,
+        LineMark {
+            class: Some(Class::Urgent),
+            sense: Some(Sense::Neutral),
+        },
+    );
+    let made = Made::Play {
+        id: "voice".into(),
+        choice: String::new(),
+        seed: 7,
+    };
+    let played = marked(&takes, &marks, Some(made));
+    let (a, _) = play(played.clone(), 100, 0.5, true);
+    let decided = |a: &Announcer<f64>| -> Vec<_> {
+        a.trace
+            .entries()
+            .filter(|e| {
+                e.steps
+                    .iter()
+                    .any(|s| matches!(s, trace::Step::Said { .. }))
+            })
+            .map(|e| {
+                let steps: Vec<_> = e
+                    .steps
+                    .iter()
+                    .filter(|s| {
+                        matches!(
+                            s,
+                            trace::Step::SenseSet { .. }
+                                | trace::Step::ClassRaised { .. }
+                                | trace::Step::Lowered { .. }
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                (e.kind.clone(), e.class, e.sense, steps)
+            })
+            .collect()
+    };
+    let first = decided(&a);
+    assert!(
+        first.iter().any(|(k, c, s, _)| k == "gameplay life lost"
+            && *c == Some(Class::Urgent)
+            && *s == Some(Sense::Neutral)),
+        "{first:?}"
+    );
+    assert!(
+        first
+            .iter()
+            .any(|(k, _, s, _)| k == "gameplay 100 combo" && *s == Some(Sense::Neutral)),
+        "{first:?}"
+    );
+    let read = AnnouncerLog::read(&a.log().expect("a log").to_text()).expect("read back");
+    let mut audio = Fake::default();
+    let mut r = Announcer::new(true, 0.5, None, TIMING, Some(0.0)).replaying(read);
+    let stored = marked(&takes, &marks, Some(Made::Stored));
+    r.set_voice(stored.clone());
+    run(&mut r, &mut audio, 0.0, 26.0, |_| {});
+    assert_eq!(decided(&r), first);
+    // L3: the take said last is the play's, so that a line decided after
+    // them (the results') leaves out the same file.
+    let last = played.borrow().last;
+    assert!(last.is_some());
+    assert_eq!(stored.borrow().last, last);
+}
