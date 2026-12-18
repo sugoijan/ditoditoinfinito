@@ -311,7 +311,7 @@ pub fn parse(json: &str) -> Result<Credits, String> {
 
 /// A commit's first ten characters (whatever it holds: never cut inside
 /// a character).
-fn short(commit: &str) -> &str {
+pub(super) fn short(commit: &str) -> &str {
     commit
         .char_indices()
         .nth(10)
@@ -320,7 +320,7 @@ fn short(commit: &str) -> &str {
 
 /// What is not ours to translate (a title, an author, a license's name,
 /// a notice), as the page shows it.
-fn data(text: impl AsRef<str>) -> String {
+pub(super) fn data(text: impl AsRef<str>) -> String {
     UiText::data(text).into()
 }
 

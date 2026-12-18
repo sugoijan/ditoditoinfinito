@@ -17,7 +17,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm};
 
 use super::credits::{
-    AnnouncerCredit, CodeCredit, Credits, Details, PartCredit, SOURCE, privacy, terms,
+    AnnouncerCredit, CodeCredit, Credits, Details, PartCredit, SOURCE, data, privacy, short, terms,
 };
 use super::credits_roll::{
     CreditsCall, CreditsShell, CreditsSource, Entry, group_label, part_label, person_name,
@@ -58,18 +58,6 @@ pub struct Levels {
 
 /// A song's pop-up's button that goes to it in song select.
 pub const GO_TO_SONG: &str = "go-to-song:";
-
-fn data(text: impl AsRef<str>) -> String {
-    UiText::data(text).into()
-}
-
-/// A commit's first ten characters.
-fn short(commit: &str) -> &str {
-    commit
-        .char_indices()
-        .nth(10)
-        .map_or(commit, |(i, _)| &commit[..i])
-}
 
 /// Where a work's source is; at Advanced, its commit, folder and date.
 fn source(url: &str, path: &str, commit: &str, retrieved: &str) -> Vec<Block> {
