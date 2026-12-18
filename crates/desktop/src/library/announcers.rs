@@ -492,9 +492,11 @@ mod tests {
             // Every line the game speaks, the battle's thirty-two among
             // them, step 2's (round S2b): DDI's lamps, letters and near
             // the next one, step 3's comeback (round S3a) and retort
-            // (round S3b), step 4's remarks but Rough's (round S4b), and
-            // step 5's comments of song select (round S5b).
-            assert_eq!(kept.lines.len(), 106, "{lang}");
+            // (round S3b), step 4's remarks but Rough's (round S4b),
+            // step 5's comments of song select (round S5b), and step 6's
+            // spot clean and spot clean first (round S6b; spot ahead has
+            // no take, O7).
+            assert_eq!(kept.lines.len(), 108, "{lang}");
             let step_2 = announcer::Lamp::ALL
                 .map(announcer::Line::Lamp)
                 .into_iter()
@@ -503,6 +505,8 @@ mod tests {
                     announcer::Line::NearNext,
                     announcer::Line::Comeback,
                     announcer::Line::Retort,
+                    announcer::Line::SpotClean,
+                    announcer::Line::SpotCleanFirst,
                 ])
                 .chain(
                     [
