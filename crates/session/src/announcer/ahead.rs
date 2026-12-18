@@ -15,6 +15,13 @@ use ddi_engine::player::{JUDGE_LAG, PlayOptions, Player};
 use ddi_engine::rules::Ruleset;
 use ddi_voice_director::Rules;
 
+#[cfg(test)]
+thread_local! {
+    /// TESTS ONLY: the charts ahead worked out on this thread (two
+    /// perfect plays each).
+    pub(crate) static WORKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The chart ahead of a play, in song seconds.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ahead {
@@ -43,6 +50,8 @@ impl Ahead {
         options: &PlayOptions,
         director: &Rules,
     ) -> Ahead {
+        #[cfg(test)]
+        WORKED.with(|n| n.set(n.get() + 1));
         let mut p = Player::new(song, chart_index, rules.fresh(), *options);
         let mut edges = autoplay::edges(autoplay::script(p.judge().notes(), 0.0));
         autoplay::sort_edges(&mut edges);

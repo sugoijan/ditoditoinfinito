@@ -193,6 +193,58 @@ fn no_comment_is_started_into_the_end_line_however_the_play_ends() {
     }
 }
 
+/// A quick restart's chart ahead (cleanup 7, efficiency 5) is worked out
+/// again only where something it reads changed (the song, the chart, the
+/// rules, the options, the director's rules): the same table each time.
+/// The charts worked out are counted.
+#[test]
+fn the_chart_ahead_is_worked_out_again_only_where_what_it_reads_changed() {
+    use crate::announcer::ahead::{Ahead, WORKED};
+    let song = bundled("beatucada");
+    let spec = |song: &ddi_chart::Song, chart: usize, settings: &Settings| {
+        SessionConfig::from_settings(settings, true, None)
+            .player_spec(song, chart, settings)
+            .unwrap()
+    };
+    let settings = Settings::default();
+    let itg = Settings {
+        ruleset: "itg".into(),
+        ..Settings::default()
+    };
+    let director = crate::announcer::rules();
+    let mut other = director.clone();
+    other.comeback.break_after += 1.0;
+    let shifted = song.shifted(0.25).into_owned();
+    let (rules, options) = spec(&song, 2, &settings);
+    let mut faster = options;
+    faster.clock.rate = 1.5;
+    let worked = || WORKED.with(std::cell::Cell::get);
+    let start = worked();
+    let mut counts = Vec::new();
+    let first = Ahead::of(&song, 2, &rules, &options, director);
+    counts.push(worked() - start);
+    // A quick restart: the same play again, its rules built again.
+    let (again, _) = spec(&song, 2, &settings);
+    assert_eq!(Ahead::of(&song, 2, &again, &options, director), first);
+    counts.push(worked() - start);
+    // Each input changed in turn, then the first again.
+    let (one, one_options) = spec(&song, 1, &settings);
+    let (by_itg, itg_options) = spec(&song, 2, &itg);
+    let (shifted_rules, shifted_options) = spec(&shifted, 2, &settings);
+    let changed = [
+        Ahead::of(&song, 1, &one, &one_options, director),
+        Ahead::of(&song, 2, &by_itg, &itg_options, director),
+        Ahead::of(&shifted, 2, &shifted_rules, &shifted_options, director),
+        Ahead::of(&song, 2, &rules, &faster, director),
+        Ahead::of(&song, 2, &rules, &options, &other),
+    ];
+    counts.push(worked() - start);
+    assert_eq!(changed.len(), 5);
+    assert_eq!(Ahead::of(&song, 2, &rules, &options, director), first);
+    counts.push(worked() - start);
+    assert_eq!(counts, [1, 2, 7, 8], "charts ahead worked out");
+}
+
 /// What reading the chart ahead costs as a play starts (two perfect plays
 /// of its chart), by hand, never asserted on.
 /// `cargo test -p ddi-session --release --lib ahead_cost -- --ignored --nocapture`
