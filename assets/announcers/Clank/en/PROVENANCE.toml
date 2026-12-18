@@ -10,7 +10,7 @@
 name = "Mr. Clank"
 author = "すごいジャン"
 language = "British English"
-made = "2026-12-17"
+made = "2026-12-18"
 made_with = "Kokoro-82M (hexgrad, Apache-2.0), voice bm_george"
 
 [kokoro]
@@ -284,6 +284,12 @@ holders = ["すごいジャン"]
 "gameplay ready/get-ready.mp3" = "Get ready!"
 "gameplay ready/here-it-comes-ready.mp3" = "Here it comes. Ready?"
 "gameplay ready/ready.mp3" = "Ready?"
+"gameplay remark even/right-on-track.mp3" = "Right on track."
+"gameplay remark even/steady-as-you-go.mp3" = "Steady as you go."
+"gameplay remark on fire/incredible-accuracy.mp3" = "Incredible accuracy!"
+"gameplay remark on fire/what-precision.mp3" = "What precision!"
+"gameplay remark strong/looking-sharp.mp3" = "Looking sharp!"
+"gameplay remark strong/you-re-really-in-the-groove.mp3" = "You're really in the groove!"
 "gameplay restart/from-the-top.mp3" = "From the top!"
 "gameplay restart/let-s-try-that-again.mp3" = "Let's try that again."
 "gameplay restart/once-more.mp3" = "Once more!"

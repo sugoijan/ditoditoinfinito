@@ -44,11 +44,18 @@ pub struct Provisional {
 
 impl Provisional {
     /// The game says it: a line of its catalog (since step 2), bundled
-    /// as a `[[line]]`; else a `[[provisional]]` placeholder.
+    /// as a `[[line]]`; else a `[[provisional]]` placeholder, as a line
+    /// our own announcer leaves unsaid is ([`UNSAID`]).
     pub fn built(&self) -> bool {
         ddi_library::announcer::Line::parse(&self.folder).is_some()
+            && !UNSAID.contains(&self.folder.as_str())
     }
 }
+
+/// Lines of the game's catalog our own announcer has no take of: Rough's
+/// remark says nothing (plan `announcer-revamp`, 2.14 item 28, decided for
+/// now on 2026-12-18), its placeholders kept provisional.
+pub const UNSAID: [&str; 1] = ["gameplay remark rough"];
 
 #[derive(Deserialize)]
 struct PackFile {

@@ -191,7 +191,7 @@ pub fn situations() -> Vec<Situation> {
                 "Every 10 s of the gated clock while dancing, when the life gauge is full (100%). A gated clock counts the seconds of the play (from its start, before the first note, at most 0.25 s a frame) and is reset by every gated line said; so with 10 s or more before the first note, the first comment comes at the first note.",
             ),
             when_proposed: Some(
-                "Under DDI the hidden evaluation's remarks take over this line at once, with no player setting, when the evaluation is built (O14, decided 2026-12-15): it becomes what Strong and On fire say where a pack lacks their own lines. Other rulesets keep today's rule in v0. Never in a battle stage (O15, decided: left out with the evaluation).",
+                "Under DDI, in a play of one's own, the evaluation's remarks took over this line in step 4 (O14, decided 2026-12-15; the switch made 2026-12-18), with no player setting: it is what Strong and On fire say where a pack lacks their own lines. Other rulesets keep today's rule. Never in a battle stage (O15).",
             ),
             saw: "Nothing in particular just happened; their life gauge is full right now.",
             not_assume: &[
@@ -215,7 +215,7 @@ pub fn situations() -> Vec<Situation> {
                 "Every 10 s of the gated clock while dancing, when the life gauge is below full and not in danger (DDI's danger is life under 20%).",
             ),
             when_proposed: Some(
-                "Under DDI it becomes what the evaluation's Even says where a pack lacks its own line, at once when the evaluation is built (O14, decided 2026-12-15). Never in a battle stage (O15, decided).",
+                "Under DDI, in a play of one's own, it is what the evaluation's Even says where a pack lacks its own line, since step 4 (O14, decided 2026-12-15; the switch made 2026-12-18). Never in a battle stage (O15).",
             ),
             saw: "Nothing in particular; their gauge is somewhere between danger and full.",
             not_assume: &[
@@ -461,74 +461,78 @@ pub fn situations() -> Vec<Situation> {
         // ------------------------------------------------- the draft, play
         Situation {
             id: "remark_rough",
-            title: "The evaluation: rough (proposed)",
+            title: "The evaluation: rough (decided)",
             kind: "remark_rough",
             lines: &["gameplay remark rough"],
             when_proposed: Some(
-                "When the hidden evaluation enters Rough: the play's accuracy trend over the last bars has been below what is expected for two bars by at least 3 points (no expectation known: under 60%). States change only after two bars the other way. Decided 2026-12-15: DDI's hot and good move to the evaluation at once (O14), none in a stage (O15). Every number here is open.",
+                "Now and then while the evaluation's form is Rough: under 60%. Our own announcer has no line for it and says nothing then (item 28, decided for now 2026-12-18); a pack with the folder speaks it. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
-            saw: "For a little while they have been playing below their usual for this chart, or plainly inaccurately. Nothing on the screen says so.",
+            saw: "For a little while many of their steps have been off or missed. Nothing on the screen says so.",
             not_assume: &[
                 "That their life is low or that they may fail (that is danger's).",
                 "A single mistake: it is a trend over bars.",
                 "That they know they are playing badly.",
                 "What they usually score (there may be no expectation at all).",
             ],
-            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "remark_even",
-            title: "The evaluation: even (proposed)",
+            title: "The evaluation: even (decided)",
             kind: "remark_even",
             lines: &["gameplay remark even"],
             when_proposed: Some(
-                "When the hidden evaluation returns to Even (about as expected), or every 20 s of no change (today's heartbeat made slower). O14 decided 2026-12-15 (at once, under DDI); every number open.",
+                "Now and then while the evaluation's form is Even: from 60%, in comment good's place. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
-            saw: "They are playing about as they usually do on this chart.",
+            saw: "For a little while their steps have been fair to good.",
             not_assume: &[
                 "That they are doing well or badly.",
                 "That anything just happened.",
             ],
-            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "remark_strong",
-            title: "The evaluation: strong (proposed)",
+            title: "The evaluation: strong (decided)",
             kind: "remark_strong",
             lines: &["gameplay remark strong"],
             when_proposed: Some(
-                "When the hidden evaluation enters Strong: the trend above what is expected for two bars by at least 2 points. O14 and O15 decided 2026-12-15 (at once under DDI; none in a stage); every number open.",
+                "Now and then while the evaluation's form is Strong: from 89%, DDI's S (item 29, decided for now 2026-12-18), in comment hot's place. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
-            saw: "For a little while they have been playing better than usual on this chart.",
+            saw: "For a little while their steps have been very good.",
             not_assume: &[
                 "A full combo, or that the combo is long.",
                 "A best on this chart (there may be none).",
                 "That it lasts: a mistake may follow at once, and draw the retort.",
             ],
-            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
+            decided: true,
             ..BLANK
         },
         Situation {
             id: "remark_on_fire",
-            title: "The evaluation: on fire (proposed)",
+            title: "The evaluation: on fire (decided)",
             kind: "remark_on_fire",
             lines: &["gameplay remark on fire"],
             when_proposed: Some(
-                "When the hidden evaluation enters On fire: the trend above what is expected by at least 5 points for two bars, or 98% and up whatever is expected. O14 and O15 decided 2026-12-15 (at once under DDI; none in a stage); every number open.",
+                "Now and then while the evaluation's form is On fire: from 98%, in comment hot's place. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
-            saw: "They are playing far above their usual, or almost perfectly.",
+            saw: "For a little while nearly every step has been spot on.",
             not_assume: &[
                 "No mistakes at all: 98% is not 100%.",
                 "A best on this chart.",
                 "That it lasts: a mistake may follow at once, and draw the retort.",
             ],
-            before: Some("Never right after another remark: the remarks share a 10 s cooldown."),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
+            decided: true,
             ..BLANK
         },
         Situation {
@@ -1885,11 +1889,13 @@ pub fn built(s: &Situation) -> bool {
 
 /// The step of plan `announcer-revamp` since which the game says a
 /// built situation's lines: the comeback's (round S3a) and the
-/// retort's (round S3b) since step 3, the rest since step 2.
+/// retort's (round S3b) since step 3, the evaluation's remarks (round
+/// S4b) since step 4, the rest since step 2.
 pub fn since(s: &Situation) -> u8 {
     match s.id {
         _ if !built(s) => 0,
         "comeback" | "retort" => 3,
+        "remark_rough" | "remark_even" | "remark_strong" | "remark_on_fire" => 4,
         _ => 2,
     }
 }

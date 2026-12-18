@@ -203,6 +203,21 @@ texts = ["持ち直した！", "ピンチから戻ってきた！"]
 folder = "gameplay retort"
 texts = ["言うのが早かった！", "あちゃー、言わなきゃよかった！"]
 
+# How the recent steps go, under DDI (plan `announcer-revamp`'s step 4):
+# even, strong, on fire. Rough has no line: it says nothing.
+
+[[line]]
+folder = "gameplay remark even"
+texts = ["順調だね！", "安定してるよ！"]
+
+[[line]]
+folder = "gameplay remark strong"
+texts = ["キレがいいね！", "いいノリだ！"]
+
+[[line]]
+folder = "gameplay remark on fire"
+texts = ["すごい正確さ！", "ぴったり合ってる！"]
+
 [[line]]
 folder = "gameplay full combo w1"
 texts = ["完璧！一つのミスもない！", "文句なしの完璧！", "全ステップ完璧！"]

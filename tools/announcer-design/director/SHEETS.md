@@ -2371,6 +2371,193 @@ first 10 s.
 
 **Show me**: the study's scenario `draft-retort`.
 
+#### The evaluation: even (decided)
+
+Line: `gameplay remark even`.
+
+**Said when**: Decided, in the game since step 4: Now and then while the
+evaluation's form is Even: from 60%, in comment good's place. The form
+is the points of the last eight bars (four beats) that had notes against
+the most they could give; it moves only after two bars in a row end on
+the other side of a band (into the second one's). A remark is said only
+where the last bar ended agrees with the form, else it waits and says
+the form of then (item 30, decided for now 2026-12-18). Under DDI, in a
+play of one's own, at once, with no player setting (O14, decided
+2026-12-15; item 31, the switch, made 2026-12-18); never in a battle
+stage (O15), danger and oni stay the life's. Spaced as the comments are.
+Every number is provisional.
+
+**What the player just did or saw**: For a little while their steps have
+been fair to good.
+
+**It may not assume**:
+
+- That they are doing well or badly.
+- That anything just happened.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another comment or remark: the director's spacing
+  keeps them apart.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines and outcome lines (a 60 ms straight fade, the new
+line starting as the fade starts), and by a quit or a restart (a 60 ms
+straight fade). Its text should make sense cut short.
+
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and either 40 notes or 20 s of notes; 5 s after the
+last line's voice; 20 s after the last remark's start (10 s where its
+state was another); its voice ending 3 s before a milestone or the
+play's end line expected.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, neutral.
+
+**If a pack lacks it**: gameplay remark even: gameplay comment good,
+then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 4, to be rewritten):
+
+- "Right on track."
+- "Steady as you go."
+
+**Show me**: the study's scenario `draft-remarks`.
+
+#### The evaluation: strong (decided)
+
+Line: `gameplay remark strong`.
+
+**Said when**: Decided, in the game since step 4: Now and then while the
+evaluation's form is Strong: from 89%, DDI's S (item 29, decided for now
+2026-12-18), in comment hot's place. The form is the points of the last
+eight bars (four beats) that had notes against the most they could give;
+it moves only after two bars in a row end on the other side of a band
+(into the second one's). A remark is said only where the last bar ended
+agrees with the form, else it waits and says the form of then (item 30,
+decided for now 2026-12-18). Under DDI, in a play of one's own, at once,
+with no player setting (O14, decided 2026-12-15; item 31, the switch,
+made 2026-12-18); never in a battle stage (O15), danger and oni stay the
+life's. Spaced as the comments are. Every number is provisional.
+
+**What the player just did or saw**: For a little while their steps have
+been very good.
+
+**It may not assume**:
+
+- A full combo, or that the combo is long.
+- A best on this chart (there may be none).
+- That it lasts: a mistake may follow at once, and draw the retort.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another comment or remark: the director's spacing
+  keeps them apart.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines, outcome lines, and the retort, where a mistake
+lands while it is said (a 60 ms straight fade, the new line starting as
+the fade starts), and by a quit or a restart (a 60 ms straight fade).
+Its text should make sense cut short.
+
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and either 40 notes or 20 s of notes; 5 s after the
+last line's voice; 20 s after the last remark's start (10 s where its
+state was another); its voice ending 3 s before a milestone or the
+play's end line expected.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, praise.
+
+**If a pack lacks it**: gameplay remark strong: gameplay comment hot,
+then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 4, to be rewritten):
+
+- "Looking sharp!"
+- "You're really in the groove!"
+
+**Show me**: the study's scenario `draft-remarks`.
+
+#### The evaluation: on fire (decided)
+
+Line: `gameplay remark on fire`.
+
+**Said when**: Decided, in the game since step 4: Now and then while the
+evaluation's form is On fire: from 98%, in comment hot's place. The form
+is the points of the last eight bars (four beats) that had notes against
+the most they could give; it moves only after two bars in a row end on
+the other side of a band (into the second one's). A remark is said only
+where the last bar ended agrees with the form, else it waits and says
+the form of then (item 30, decided for now 2026-12-18). Under DDI, in a
+play of one's own, at once, with no player setting (O14, decided
+2026-12-15; item 31, the switch, made 2026-12-18); never in a battle
+stage (O15), danger and oni stay the life's. Spaced as the comments are.
+Every number is provisional.
+
+**What the player just did or saw**: For a little while nearly every
+step has been spot on.
+
+**It may not assume**:
+
+- No mistakes at all: 98% is not 100%.
+- A best on this chart.
+- That it lasts: a mistake may follow at once, and draw the retort.
+
+**How late it can be heard**: Under the draft's director: at once where
+the voice is free; behind opening lines, event lines, and remarks it
+waits for that line's voice to end, up to 2 s after it is raised, then
+it is dropped; behind urgent lines and outcome lines it is dropped.
+
+**What may be heard just before it**:
+
+- Never right after another comment or remark: the director's spacing
+  keeps them apart.
+- The end of one of the opening lines, event lines, and remarks it
+  waited behind.
+
+**What it cuts, and what cuts it**: Under the draft's director it may be
+cut by urgent lines, outcome lines, and the retort, where a mistake
+lands while it is said (a 60 ms straight fade, the new line starting as
+the fade starts), and by a quit or a restart (a 60 ms straight fade).
+Its text should make sense cut short.
+
+**How often**: Under the director's spacing (round S2d, proposed): not
+before 15 s of notes and either 40 notes or 20 s of notes; 5 s after the
+last line's voice; 20 s after the last remark's start (10 s where its
+state was another); its voice ending 3 s before a milestone or the
+play's end line expected.
+
+**Where**: Told in a play, a replay, and a playtest.
+
+**Class and sense**: Remark, praise.
+
+**If a pack lacks it**: gameplay remark on fire: gameplay comment hot,
+then silence.
+
+**Texts** (Mr. Clank, English, in the game since step 4, to be rewritten):
+
+- "Incredible accuracy!"
+- "What precision!"
+
+**Show me**: the study's scenario `draft-remarks`.
+
 #### Trouble spot ended clean (proposed)
 
 Line: `gameplay spot clean`.
@@ -2528,20 +2715,25 @@ silence.
 
 **Show me**: the study's scenario `spot-ahead`.
 
-#### The evaluation: rough (proposed)
+#### The evaluation: rough (decided)
 
 Line: `gameplay remark rough`.
 
-**Said when**: Proposed, not in the game yet: When the hidden evaluation
-enters Rough: the play's accuracy trend over the last bars has been
-below what is expected for two bars by at least 3 points (no expectation
-known: under 60%). States change only after two bars the other way.
-Decided 2026-12-15: DDI's hot and good move to the evaluation at once
-(O14), none in a stage (O15). Every number here is open.
+**Said when**: Decided, in the game since step 4: Now and then while the
+evaluation's form is Rough: under 60%. Our own announcer has no line for
+it and says nothing then (item 28, decided for now 2026-12-18); a pack
+with the folder speaks it. The form is the points of the last eight bars
+(four beats) that had notes against the most they could give; it moves
+only after two bars in a row end on the other side of a band (into the
+second one's). A remark is said only where the last bar ended agrees
+with the form, else it waits and says the form of then (item 30, decided
+for now 2026-12-18). Under DDI, in a play of one's own, at once, with no
+player setting (O14, decided 2026-12-15; item 31, the switch, made
+2026-12-18); never in a battle stage (O15), danger and oni stay the
+life's. Spaced as the comments are. Every number is provisional.
 
-**What the player just did or saw**: For a little while they have been
-playing below their usual for this chart, or plainly inaccurately.
-Nothing on the screen says so.
+**What the player just did or saw**: For a little while many of their
+steps have been off or missed. Nothing on the screen says so.
 
 **It may not assume**:
 
@@ -2557,7 +2749,8 @@ it is dropped; behind urgent lines and outcome lines it is dropped.
 
 **What may be heard just before it**:
 
-- Never right after another remark: the remarks share a 10 s cooldown.
+- Never right after another comment or remark: the director's spacing
+  keeps them apart.
 - The end of one of the opening lines, event lines, and remarks it
   waited behind.
 
@@ -2579,177 +2772,11 @@ play's end line expected.
 **If a pack lacks it**: gameplay remark rough: nothing in its place;
 silence.
 
-**Provisional texts** (Mr. Clank, English, to be rewritten):
+**Texts** (Mr. Clank, English, in the game since step 4, to be rewritten):
 
 - "Find your rhythm."
 - "Settle in. Take a breath."
 - "Listen to the beat."
-
-**Show me**: the study's scenario `draft-remarks`.
-
-#### The evaluation: even (proposed)
-
-Line: `gameplay remark even`.
-
-**Said when**: Proposed, not in the game yet: When the hidden evaluation
-returns to Even (about as expected), or every 20 s of no change (today's
-heartbeat made slower). O14 decided 2026-12-15 (at once, under DDI);
-every number open.
-
-**What the player just did or saw**: They are playing about as they
-usually do on this chart.
-
-**It may not assume**:
-
-- That they are doing well or badly.
-- That anything just happened.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, event lines, and remarks it
-waits for that line's voice to end, up to 2 s after it is raised, then
-it is dropped; behind urgent lines and outcome lines it is dropped.
-
-**What may be heard just before it**:
-
-- Never right after another remark: the remarks share a 10 s cooldown.
-- The end of one of the opening lines, event lines, and remarks it
-  waited behind.
-
-**What it cuts, and what cuts it**: Under the draft's director it may be
-cut by urgent lines and outcome lines (a 60 ms straight fade, the new
-line starting as the fade starts), and by a quit or a restart (a 60 ms
-straight fade). Its text should make sense cut short.
-
-**How often**: Under the director's spacing (round S2d, proposed): not
-before 15 s of notes and either 40 notes or 20 s of notes; 5 s after the
-last line's voice; 20 s after the last remark's start (10 s where its
-state was another); its voice ending 3 s before a milestone or the
-play's end line expected.
-
-**Where**: Told in a play, a replay, and a playtest.
-
-**Class and sense**: Remark, neutral.
-
-**If a pack lacks it**: gameplay remark even: gameplay comment good,
-then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Right on track."
-- "Steady as you go."
-- "Nice and even."
-
-**Show me**: the study's scenario `draft-remarks`.
-
-#### The evaluation: strong (proposed)
-
-Line: `gameplay remark strong`.
-
-**Said when**: Proposed, not in the game yet: When the hidden evaluation
-enters Strong: the trend above what is expected for two bars by at least
-2 points. O14 and O15 decided 2026-12-15 (at once under DDI; none in a
-stage); every number open.
-
-**What the player just did or saw**: For a little while they have been
-playing better than usual on this chart.
-
-**It may not assume**:
-
-- A full combo, or that the combo is long.
-- A best on this chart (there may be none).
-- That it lasts: a mistake may follow at once, and draw the retort.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, event lines, and remarks it
-waits for that line's voice to end, up to 2 s after it is raised, then
-it is dropped; behind urgent lines and outcome lines it is dropped.
-
-**What may be heard just before it**:
-
-- Never right after another remark: the remarks share a 10 s cooldown.
-- The end of one of the opening lines, event lines, and remarks it
-  waited behind.
-
-**What it cuts, and what cuts it**: Under the draft's director it may be
-cut by urgent lines, outcome lines, and the retort, where a mistake
-lands while it is said (a 60 ms straight fade, the new line starting as
-the fade starts), and by a quit or a restart (a 60 ms straight fade).
-Its text should make sense cut short.
-
-**How often**: Under the director's spacing (round S2d, proposed): not
-before 15 s of notes and either 40 notes or 20 s of notes; 5 s after the
-last line's voice; 20 s after the last remark's start (10 s where its
-state was another); its voice ending 3 s before a milestone or the
-play's end line expected.
-
-**Where**: Told in a play, a replay, and a playtest.
-
-**Class and sense**: Remark, praise.
-
-**If a pack lacks it**: gameplay remark strong: gameplay comment hot,
-then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Looking sharp!"
-- "You're really in the groove!"
-- "Strong stuff!"
-
-**Show me**: the study's scenario `draft-remarks`.
-
-#### The evaluation: on fire (proposed)
-
-Line: `gameplay remark on fire`.
-
-**Said when**: Proposed, not in the game yet: When the hidden evaluation
-enters On fire: the trend above what is expected by at least 5 points
-for two bars, or 98% and up whatever is expected. O14 and O15 decided
-2026-12-15 (at once under DDI; none in a stage); every number open.
-
-**What the player just did or saw**: They are playing far above their
-usual, or almost perfectly.
-
-**It may not assume**:
-
-- No mistakes at all: 98% is not 100%.
-- A best on this chart.
-- That it lasts: a mistake may follow at once, and draw the retort.
-
-**How late it can be heard**: Under the draft's director: at once where
-the voice is free; behind opening lines, event lines, and remarks it
-waits for that line's voice to end, up to 2 s after it is raised, then
-it is dropped; behind urgent lines and outcome lines it is dropped.
-
-**What may be heard just before it**:
-
-- Never right after another remark: the remarks share a 10 s cooldown.
-- The end of one of the opening lines, event lines, and remarks it
-  waited behind.
-
-**What it cuts, and what cuts it**: Under the draft's director it may be
-cut by urgent lines, outcome lines, and the retort, where a mistake
-lands while it is said (a 60 ms straight fade, the new line starting as
-the fade starts), and by a quit or a restart (a 60 ms straight fade).
-Its text should make sense cut short.
-
-**How often**: Under the director's spacing (round S2d, proposed): not
-before 15 s of notes and either 40 notes or 20 s of notes; 5 s after the
-last line's voice; 20 s after the last remark's start (10 s where its
-state was another); its voice ending 3 s before a milestone or the
-play's end line expected.
-
-**Where**: Told in a play, a replay, and a playtest.
-
-**Class and sense**: Remark, praise.
-
-**If a pack lacks it**: gameplay remark on fire: gameplay comment hot,
-then silence.
-
-**Provisional texts** (Mr. Clank, English, to be rewritten):
-
-- "Spot on, step after step!"
-- "Incredible accuracy!"
-- "You can't miss right now!"
 
 **Show me**: the study's scenario `draft-remarks`.
 

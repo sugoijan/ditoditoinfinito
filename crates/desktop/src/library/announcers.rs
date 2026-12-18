@@ -491,9 +491,9 @@ mod tests {
             assert_eq!(kept.bag_key(), format!("bundled:clank#{lang}"));
             // Every line the game speaks, the battle's thirty-two among
             // them, step 2's (round S2b): DDI's lamps, letters and near
-            // the next one, and step 3's comeback (round S3a) and retort
-            // (round S3b).
-            assert_eq!(kept.lines.len(), 99, "{lang}");
+            // the next one, step 3's comeback (round S3a) and retort
+            // (round S3b), and step 4's remarks but Rough's (round S4b).
+            assert_eq!(kept.lines.len(), 102, "{lang}");
             let step_2 = announcer::Lamp::ALL
                 .map(announcer::Line::Lamp)
                 .into_iter()
@@ -502,7 +502,15 @@ mod tests {
                     announcer::Line::NearNext,
                     announcer::Line::Comeback,
                     announcer::Line::Retort,
-                ]);
+                ])
+                .chain(
+                    [
+                        announcer::Remark::Even,
+                        announcer::Remark::Strong,
+                        announcer::Remark::OnFire,
+                    ]
+                    .map(announcer::Line::Remark),
+                );
             for line in announcer::Battle::ALL
                 .map(announcer::Line::Battle)
                 .into_iter()
