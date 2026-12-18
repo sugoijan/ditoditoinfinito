@@ -409,4 +409,18 @@ fn player_model_pass() {
         "{} summaries visited, {} charts read, {facts} placed: {took:?}",
         model.visited, charts
     );
+    // Before a play (round S5c): one pass over the summaries, those of
+    // the chart's content read.
+    let made = Made {
+        model,
+        scales: HashMap::new(),
+    };
+    let start = std::time::Instant::now();
+    let before = PlayerModel::before(&h, &key(7, false), Some(&made));
+    let took = start.elapsed();
+    println!(
+        "before a play: {} summaries visited, {} plays of the chart: {took:?}",
+        h.iter().count(),
+        before.plays
+    );
 }
