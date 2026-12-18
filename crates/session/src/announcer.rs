@@ -2987,7 +2987,7 @@ impl<B> Announcer<B> {
                     "expected",
                     Some(at(end)),
                     Some(Line::Cleared),
-                    Some(1),
+                    Some(ddi_voice_director::EXPECTED_END),
                 ));
             }
         }
@@ -3003,7 +3003,7 @@ impl<B> Announcer<B> {
                 "expected",
                 next.map(|(at, _)| at),
                 next.map(|(_, line)| line),
-                Some(0),
+                Some(ddi_voice_director::EXPECTED_MILESTONE),
             ));
         }
         // The evaluation's remarks wait while its last bar does not agree
@@ -3369,13 +3369,7 @@ impl<B> Announcer<B> {
 /// alone or shared, second, third, fourth or lower (a shared second is
 /// second's).
 pub fn stage_place(s: &ddi_ui::screens::results::Standing) -> Battle {
-    match (s.place, s.shared) {
-        (1, false) => Battle::StageFirst,
-        (1, true) => Battle::StageFirstShared,
-        (2, _) => Battle::StageSecond,
-        (3, _) => Battle::StageThird,
-        _ => Battle::StagePlaced,
-    }
+    Battle::stage_place(s.place, s.shared)
 }
 
 /// What the rows' slide says: on the match's final stage the place in the
@@ -3383,21 +3377,9 @@ pub fn stage_place(s: &ddi_ui::screens::results::Standing) -> Battle {
 /// stage or where the place is unchanged (up to first: the lead).
 pub fn standing_change(s: &ddi_ui::screens::results::Standing) -> Option<Battle> {
     if s.final_stage {
-        return Some(match (s.after, s.after_shared) {
-            (1, false) => Battle::MatchFirst,
-            (1, true) => Battle::MatchFirstShared,
-            (2, _) => Battle::MatchSecond,
-            (3, _) => Battle::MatchThird,
-            _ => Battle::MatchPlaced,
-        });
+        return Some(Battle::match_place(s.after, s.after_shared));
     }
-    let before = s.before?;
-    Some(match s.after.cmp(&before) {
-        std::cmp::Ordering::Equal => return None,
-        std::cmp::Ordering::Less if s.after == 1 => Battle::StandingsLead,
-        std::cmp::Ordering::Less => Battle::StandingsUp,
-        std::cmp::Ordering::Greater => Battle::StandingsDown,
-    })
+    Battle::standings(s.before, s.after)
 }
 
 /// The results' lines under DDI (plan `announcer-revamp`, section 2.21,

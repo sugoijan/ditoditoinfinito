@@ -77,10 +77,8 @@ pub fn is_marker(kind: &str) -> bool {
     super::rules().kind(kind).is_some_and(|k| k.is_marker())
 }
 
-/// A marker of the spacing (round S2d) raised at `at`: `kind`
-/// (`expected`, `remarks_open`, `danger_open`) with its time `until`
-/// (none: no longer expected), the `line` expected and its `subject` (the
-/// next milestone 0, the play's end 1).
+/// A marker of the spacing (round S2d), the core's
+/// ([`Raised::marker`]), its `line` expected by name.
 pub fn marker(
     kind: &str,
     at: f64,
@@ -88,16 +86,7 @@ pub fn marker(
     line: Option<Line>,
     subject: Option<u32>,
 ) -> Raised {
-    Raised {
-        at,
-        kind: kind.into(),
-        line: line.map(Line::folder),
-        subject,
-        until,
-        source: None,
-        place: None,
-        facts: Default::default(),
-    }
+    Raised::marker(kind, at, until, line.map(Line::folder), subject)
 }
 
 /// A mistake's moment at `at` (plan `announcer-revamp`, section 2.9):

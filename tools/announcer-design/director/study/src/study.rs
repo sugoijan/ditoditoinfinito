@@ -5,6 +5,7 @@
 //! later steps of the build order).
 
 use crate::reveal::{How, Shown, Skip};
+use ddi_library::announcer::{Battle, Lamp, Line, kinds};
 use ddi_voice_director::Facts as Told;
 use ddi_voice_director::{
     AbsoluteEnd, Class, EndFullCombo, Gauge, Moment, Pack, PackLine, Place, ResultsShape, Rules,
@@ -278,41 +279,18 @@ pub struct Standing {
 /// The stage's place's kind (a shared place said as that place, a shared
 /// first with a line of its own that falls back to first's).
 pub fn stage_place_kind(place: u16, shared: bool) -> &'static str {
-    match (place, shared) {
-        (1, true) => "stage_first_shared",
-        (1, false) => "stage_first",
-        (2, _) => "stage_second",
-        (3, _) => "stage_third",
-        _ => "stage_placed",
-    }
+    kinds::battle_kind(Battle::stage_place(place, shared))
 }
 
 /// The match's place's kind, on its final stage.
 pub fn match_place_kind(place: u16, shared: bool) -> &'static str {
-    match (place, shared) {
-        (1, true) => "match_first_shared",
-        (1, false) => "match_first",
-        (2, _) => "match_second",
-        (3, _) => "match_third",
-        _ => "match_placed",
-    }
+    kinds::battle_kind(Battle::match_place(place, shared))
 }
 
 /// The change in the standings' kind, where there is one: none on the
 /// match's first stage (no place before it) or where unchanged.
 pub fn standings_kind(before: Option<u16>, after: u16) -> Option<&'static str> {
-    let b = before?;
-    if after < b {
-        Some(if after == 1 {
-            "standings_lead"
-        } else {
-            "standings_up"
-        })
-    } else if after > b {
-        Some("standings_down")
-    } else {
-        None
-    }
+    Battle::standings(before, after).map(kinds::battle_kind)
 }
 
 /// A mark's line (`every_shock_dodged`: `battle mark every shock dodged`).
@@ -324,16 +302,7 @@ pub fn mark_line(mark: &str) -> String {
 /// (the end line says them), Absolute Dito none (the grade's line says
 /// it, one line for the top lamp and the top grade).
 pub fn lamp_line(lamp: &str) -> Option<String> {
-    let words = match lamp {
-        "break_flag" => "break flag",
-        "full_combo" => "full combo",
-        "great_flag" => "great flag",
-        "glorious_full_combo" => "glorious full combo",
-        "glorious_flag" => "glorious flag",
-        "amazing_full_combo" => "amazing full combo",
-        _ => return None,
-    };
-    Some(format!("gameplay lamp {words}"))
+    Lamp::of_word(lamp).map(|l| Line::Lamp(l).folder())
 }
 
 /// Whether a lamp is a full combo (Absolute Dito too): the play's end
@@ -870,10 +839,12 @@ fn spacing_markers(s: &Scenario, rules: &Rules) -> Vec<Moment> {
     else {
         return Vec::new();
     };
-    let marker = |at: f64, kind: &str, source: usize, until: Option<f64>| Moment {
-        until,
-        subject: (kind == "expected").then_some(0),
-        ..moment(at, kind, source)
+    let marker = |at: f64, kind: &str, source: usize, until: Option<f64>| {
+        let subject = (kind == "expected").then_some(ddi_voice_director::EXPECTED_MILESTONE);
+        Moment {
+            source: Some(source),
+            ..Moment::marker(kind, at, until, None, subject)
+        }
     };
     let mut out = Vec::new();
     let notes = notes_of(s);
@@ -895,8 +866,8 @@ fn spacing_markers(s: &Scenario, rules: &Rules) -> Vec<Moment> {
         _ => None,
     }) {
         out.push(Moment {
-            subject: Some(1),
-            line: Some("gameplay cleared".into()),
+            subject: Some(ddi_voice_director::EXPECTED_END),
+            line: Some(Line::Cleared.folder()),
             ..marker(t0, "expected", i, Some(at))
         });
     }

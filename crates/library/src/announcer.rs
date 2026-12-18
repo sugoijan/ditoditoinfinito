@@ -118,6 +118,14 @@ impl Lamp {
         Lamp::AmazingFullCombo,
     ];
 
+    /// The lamp named by `word`, its [`Lamp::name`] with underscores
+    /// (`great_flag`, as the study's scenarios write it).
+    pub fn of_word(word: &str) -> Option<Lamp> {
+        Lamp::ALL
+            .into_iter()
+            .find(|l| l.name().replace(' ', "_") == word)
+    }
+
     /// Its name in its line's folder (`gameplay lamp great flag`).
     pub fn name(self) -> &'static str {
         match self {
@@ -389,6 +397,43 @@ pub enum Battle {
 pub const SURVIVOR_MILESTONES: [u8; 2] = [4, 2];
 
 impl Battle {
+    /// A stage's place's line (a shared first with a line of its own,
+    /// which falls back to first's; another shared place said as that
+    /// place).
+    pub fn stage_place(place: u16, shared: bool) -> Battle {
+        match (place, shared) {
+            (1, false) => Battle::StageFirst,
+            (1, true) => Battle::StageFirstShared,
+            (2, _) => Battle::StageSecond,
+            (3, _) => Battle::StageThird,
+            _ => Battle::StagePlaced,
+        }
+    }
+
+    /// The match's place's line, on its final stage.
+    pub fn match_place(place: u16, shared: bool) -> Battle {
+        match (place, shared) {
+            (1, false) => Battle::MatchFirst,
+            (1, true) => Battle::MatchFirstShared,
+            (2, _) => Battle::MatchSecond,
+            (3, _) => Battle::MatchThird,
+            _ => Battle::MatchPlaced,
+        }
+    }
+
+    /// The change in the standings from place `before` to `after`: none
+    /// on the match's first stage (no place before it) or where the place
+    /// is unchanged (up to first: the lead).
+    pub fn standings(before: Option<u16>, after: u16) -> Option<Battle> {
+        let before = before?;
+        Some(match after.cmp(&before) {
+            std::cmp::Ordering::Equal => return None,
+            std::cmp::Ordering::Less if after == 1 => Battle::StandingsLead,
+            std::cmp::Ordering::Less => Battle::StandingsUp,
+            std::cmp::Ordering::Greater => Battle::StandingsDown,
+        })
+    }
+
     pub const ALL: [Battle; 32] = [
         Battle::MatchBegin,
         Battle::StageBegin,

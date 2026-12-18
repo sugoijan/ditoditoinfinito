@@ -199,6 +199,37 @@ pub struct Moment {
     pub facts: Facts,
 }
 
+/// The subject of a line expected ahead ([`Tag::Expected`]) that is the
+/// next milestone.
+pub const EXPECTED_MILESTONE: u32 = 0;
+/// The subject of a line expected ahead that is the play's end line.
+pub const EXPECTED_END: u32 = 1;
+
+impl Moment {
+    /// A marker of the spacing (round S2d) raised at `at`: `kind`
+    /// (`expected`, `remarks_open`, `danger_open`, `remarks_wait`) with
+    /// its time `until` (none: no longer expected), the `line` expected
+    /// and its `subject` ([`EXPECTED_MILESTONE`], [`EXPECTED_END`]).
+    pub fn marker(
+        kind: &str,
+        at: f64,
+        until: Option<f64>,
+        line: Option<String>,
+        subject: Option<u32>,
+    ) -> Moment {
+        Moment {
+            at,
+            kind: kind.into(),
+            line,
+            subject,
+            until,
+            source: None,
+            place: None,
+            facts: Facts::default(),
+        }
+    }
+}
+
 /// What the director asks of the voice.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
