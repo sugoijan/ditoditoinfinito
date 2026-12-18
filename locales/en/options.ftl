@@ -1578,6 +1578,13 @@ options-notice-announcer-removed = Announcer removed.
 # Variables:
 #   $error (String) - what went wrong
 options-notice-announcer-not-removed = Could not remove the announcer: { $error }
+
+# Web: the announcers to choose from could not be listed (ours not
+# fetched, or the browser's storage not read); the announcer chosen is
+# kept as it is.
+# Variables:
+#   $error (String) - what went wrong
+options-notice-announcers-not-listed = Could not load the announcers: { $error }
 options-notice-noteskin-removed = Noteskin removed.
 
 # Variables:

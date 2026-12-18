@@ -56,7 +56,7 @@ pub(crate) enum Msg {
     /// for.
     Library(Option<ManifestEntry>, usize, usize, Vec<Layout>),
     Noteskins(Result<crate::noteskins::Choices, String>),
-    Announcers(Result<Vec<ddi_library::announcer::Kept>, String>),
+    Announcers(Result<ddi_session::announcer::kept::Listed, String>),
     AnnouncerRemoved(Result<(), String>),
     /// The system's reduced motion changed (round PX-M): As the system's
     /// words and picture follow it.
@@ -233,16 +233,32 @@ impl Component for OptionsPage {
                 error = %ddi_session::said::js_error(&e),
                 "the skins to choose from were not read"
             ),
-            Msg::Announcers(Ok(list)) => {
-                s.model.borrow_mut().set_announcers_kept(&list, true);
+            // A record that did not read: the listing is not whole, and
+            // the choice stays (round R5D).
+            Msg::Announcers(Ok(listed)) => {
+                if !listed.whole {
+                    ddi_log::warn!(
+                        target: "ddi::announcer",
+                        "an announcer kept was not read"
+                    );
+                }
+                s.model
+                    .borrow_mut()
+                    .set_announcers_kept(&listed.kept, listed.whole);
                 send(s);
             }
-            // Storage could not be read: the choice stays.
-            Msg::Announcers(Err(e)) => ddi_log::warn!(
-                target: "ddi::announcer",
-                error = %ddi_session::said::js_error(&e),
-                "the announcers kept were not read"
-            ),
+            // Storage or ours could not be read: the choice stays, and the
+            // player is told (round R5D).
+            Msg::Announcers(Err(e)) => {
+                ddi_log::warn!(
+                    target: "ddi::announcer",
+                    error = %ddi_session::said::js_error(&e),
+                    "the announcers kept were not read"
+                );
+                s.model.borrow_mut().notice =
+                    m::notice_announcers_not_listed(error_text(&e)).into();
+                send(s);
+            }
             Msg::AnnouncerRemoved(r) => {
                 s.model.borrow_mut().notice = match r {
                     Ok(()) => m::notice_announcer_removed(),

@@ -746,6 +746,7 @@ options-notice-advanced-reset = { $count ->
 }
 options-notice-announcer-removed = アナウンサーを削除しました。
 options-notice-announcer-not-removed = アナウンサーを削除できませんでした：{ $error }
+options-notice-announcers-not-listed = アナウンサーを読み込めませんでした：{ $error }
 options-notice-noteskin-removed = ノートスキンを削除しました。
 options-notice-noteskin-not-removed = ノートスキンを削除できませんでした：{ $error }
 options-notice-songs-removed = インポートした曲を削除しました。

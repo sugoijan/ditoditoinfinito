@@ -23,7 +23,7 @@ use ddi_library::announcer::{Asked, Bundled, Index, Kept, Line, is_bundled};
 use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
-use ddi_session::announcer::kept::{self, Plan, ReplayAsk, StoredTakes, Takes};
+use ddi_session::announcer::kept::{self, Listed, Plan, ReplayAsk, StoredTakes, Takes};
 use ddi_session::announcer::scene::director::StagedVoice;
 use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice, TakeId};
 use wasm_bindgen::JsValue;
@@ -62,14 +62,14 @@ pub(crate) fn store(kept: &Kept, sounds: Vec<(String, Blob)>) -> Result<Vec<Writ
     Ok(writes)
 }
 
-/// Every imported announcer.
-pub(crate) async fn all(db: &Db) -> Result<Vec<Kept>, String> {
-    Ok(db
-        .entries(idb::ANNOUNCERS)
-        .await?
-        .into_iter()
-        .filter_map(|(_, v)| serde_json::from_str(&v.as_string()?).ok())
-        .collect())
+/// Every imported announcer whose record reads, and whether all did.
+pub(crate) async fn all(db: &Db) -> Result<Listed, String> {
+    Ok(Listed::of_records(
+        db.entries(idb::ANNOUNCERS)
+            .await?
+            .into_iter()
+            .map(|(_, v)| v.as_string()),
+    ))
 }
 
 thread_local! {
@@ -92,16 +92,21 @@ pub(crate) async fn bundled() -> Result<Vec<Bundled>, String> {
 }
 
 /// The announcers one can choose: ours and the imported (Options orders
-/// them), each as kept. An error (storage or ours unread) keeps the
-/// choice as it is.
-pub(crate) async fn choices() -> Result<Vec<Kept>, String> {
+/// them), each as kept, whole where every record read. An error
+/// (storage or ours unread) is no listing: the choice stays as it is, and
+/// a replay asks for its own announcer (round R5D, [`Listed`]).
+pub(crate) async fn choices() -> Result<Listed, String> {
     let ours = bundled().await?;
     let db = Db::open().await?;
-    Ok(ours
-        .into_iter()
-        .map(|b| b.kept)
-        .chain(all(&db).await?)
-        .collect())
+    let imported = all(&db).await?;
+    Ok(Listed {
+        kept: ours
+            .into_iter()
+            .map(|b| b.kept)
+            .chain(imported.kept)
+            .collect(),
+        whole: imported.whole,
+    })
 }
 
 /// The game's language now, as an announcer's Language follows it.
@@ -298,15 +303,18 @@ pub(crate) fn load_voice(
         let mut key = key;
         let started = async {
             let (key, takes, choice) = match replay {
-                // The play's own where it is installed ([`choices`]).
+                // The play's own unless the listing says it is gone
+                // ([`choices`]; one that failed says nothing of it).
                 Some(r) => {
-                    let installed: Vec<String> = choices()
-                        .await
-                        .map(|all| all.iter().map(Kept::key).collect())
-                        .unwrap_or_default();
-                    r.decide(std::mem::take(&mut key), |k| {
-                        installed.iter().any(|i| i == k)
-                    })
+                    let listing = choices().await;
+                    if let Err(e) = &listing {
+                        ddi_log::warn!(
+                            target: "ddi::announcer",
+                            error = %ddi_session::said::js_error(e),
+                            "the announcers were not listed for a replay"
+                        );
+                    }
+                    r.decide_listed(std::mem::take(&mut key), &listing)
                 }
                 None => (std::mem::take(&mut key), takes, None),
             };
@@ -408,7 +416,19 @@ pub(crate) fn load_voice(
                     wasm_bindgen_futures::spawn_local(load.clone().run());
                 }
             }
-            Err((kind, key)) => ddi_session::announcer::not_read(&key, kind, None),
+            Err((kind, key)) => {
+                ddi_session::announcer::not_read(&key, kind, None);
+                // Song select's voice not opened (ours not listed, the
+                // storage not read: round R5D) is made again at its next
+                // line, as one whose script the clock stopped.
+                if kind == "not opened" && of == For::Menu {
+                    MENU.with_borrow_mut(|m| {
+                        if let Some(m) = m.as_mut().filter(|m| Rc::ptr_eq(&m.alive, &alive)) {
+                            m.again = true;
+                        }
+                    });
+                }
+            }
         }
     });
 }

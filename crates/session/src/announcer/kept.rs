@@ -335,6 +335,60 @@ impl ReplayAsk {
     }
 }
 
+/// The announcers a shell listed: those whose records read, and whether
+/// it read every one it holds (round R5D). A listing that failed is not
+/// an empty one, nor one that left a record unread a whole one: an
+/// announcer missing from either may well be installed, and nothing is
+/// decided as if it were not (the player's choice let go of, a replay
+/// told by another announcer than its own).
+#[derive(Clone, Debug, Default)]
+pub struct Listed {
+    pub kept: Vec<Kept>,
+    /// Every record read.
+    pub whole: bool,
+}
+
+impl Listed {
+    /// The announcers of `records` as a store keeps them, each its
+    /// JSON (`None`: not text): whole where every one reads.
+    pub fn of_records(records: impl IntoIterator<Item = Option<String>>) -> Listed {
+        let mut whole = true;
+        let kept = records
+            .into_iter()
+            .filter_map(|r| {
+                let read = serde_json::from_str(&r?).ok();
+                whole &= read.is_some();
+                read
+            })
+            .collect();
+        Listed { kept, whole }
+    }
+
+    /// Whether announcer `key` is known not to be installed by
+    /// `listing` (`Err`: the listing failed, why): only a whole listing
+    /// without it says so.
+    pub fn lacks(listing: &Result<Listed, String>, key: &str) -> bool {
+        listing
+            .as_ref()
+            .is_ok_and(|l| l.whole && !l.kept.iter().any(|k| k.key() == key))
+    }
+}
+
+impl ReplayAsk {
+    /// [`ReplayAsk::decide`] by a shell's `listing` of its announcers
+    /// (the web's): the play's own announcer asked for unless the
+    /// listing says it is gone ([`Listed::lacks`]); where it cannot be
+    /// opened after all, the voice is not loaded, and said so as any
+    /// voice's failure is.
+    pub fn decide_listed(
+        self,
+        current: String,
+        listing: &Result<Listed, String>,
+    ) -> (String, Takes, Option<String>) {
+        self.decide(current, |k| !Listed::lacks(listing, k))
+    }
+}
+
 /// A play's voice, as both shells ask for it: announcer `key`'s sounds
 /// `of` the play, drawn as `takes` says; a kept play's `replay` decided
 /// where the announcers are looked for ([`ReplayAsk::decide`]).
@@ -804,6 +858,78 @@ mod tests {
             assert_eq!(takes, want_takes, "case {i}");
             assert_eq!(choice.as_deref(), want_choice, "case {i}");
         }
+    }
+
+    /// Round R5D: a listing of the announcers that failed is not an
+    /// empty one, nor one that left a record unread a whole one: a
+    /// replay asks for its own announcer where the listing cannot say it
+    /// is gone (its voice failing to load is said as such, never another
+    /// announcer's lines told in its place), and the player's choice is
+    /// never let go of for a record that did not read.
+    #[test]
+    fn a_listing_that_failed_is_not_an_empty_one() {
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        use ddi_ui::state::settings::Settings;
+        let named = |name: &str| Kept {
+            name: name.into(),
+            choice: "en".into(),
+            ..Kept::default()
+        };
+        let record = |name: &str| Some(serde_json::to_string(&named(name)).unwrap());
+        let own = named("Own").key();
+        let mut log = AnnouncerLog::new(
+            9,
+            "voice-director-v0",
+            LogAnnouncer {
+                id: own.clone(),
+                choice: "en".into(),
+            },
+        );
+        log.lines.push(LogLine {
+            moment: 0,
+            line: "gameplay ready".into(),
+            take: TakeId::of("gameplay ready/1.ogg", b"take"),
+            start: 1.0,
+            end: None,
+            cut: None,
+        });
+        let its_own = Takes::Replay {
+            seed: 9,
+            stored: Some(stored_takes(&log)),
+        };
+        let decide = |listing: &Result<Listed, String>| {
+            let ask = ReplayAsk {
+                log: Some(log.clone()),
+                own: Some(own.clone()),
+            };
+            let (key, takes, _) = ask.decide_listed("mine".into(), listing);
+            (key, takes)
+        };
+        // Listed with it: its own, its stored takes.
+        let listed = Ok(Listed::of_records([record("Own")]));
+        assert_eq!(decide(&listed), (own.clone(), its_own.clone()));
+        // Listed whole without it: the player's.
+        let without = Ok(Listed::of_records([record("Other")]));
+        assert_eq!(decide(&without).0, "mine");
+        // The listing failed: its own still, not the player's.
+        let failed = Err("NetworkError: fetch failed".to_string());
+        assert_eq!(decide(&failed), (own.clone(), its_own.clone()));
+        // A record that did not read: the listing is not whole; its own
+        // still, and Options keeps the choice.
+        let unread = Listed::of_records([record("Other"), Some("{\"name\":".into()), None]);
+        assert_eq!((unread.kept.len(), unread.whole), (1, false));
+        assert_eq!(decide(&Ok(unread.clone())), (own.clone(), its_own));
+        let settings = Settings {
+            announcer: Some(own.clone()),
+            ..Settings::default()
+        };
+        let mut m = OptionsModel::new(settings, World::default());
+        m.set_announcers_kept(&unread.kept, unread.whole);
+        assert_eq!(m.settings.announcer.as_deref(), Some(own.as_str()));
+        // A whole listing without it lets it go (as before).
+        let whole = Listed::of_records([record("Other")]);
+        m.set_announcers_kept(&whole.kept, whole.whole);
+        assert_ne!(m.settings.announcer.as_deref(), Some(own.as_str()));
     }
 
     /// A play's voice as both shells asked for it: a stage's the battle's
