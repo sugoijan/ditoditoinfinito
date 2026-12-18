@@ -2724,18 +2724,21 @@ texts = [
 # sheets in the study's src/sheets.rs; the texts here are kept).
 
 # The evaluation: rough (decided): texts in the game since step 4, to be rewritten.
-# Said when: Decided, in the game since step 4: Now and then while the
-#   evaluation's form is Rough: under 60%. Our own announcer has no line for
-#   it and says nothing then (item 28, decided for now 2026-12-18); a pack
-#   with the folder speaks it. The form is the points of the last eight bars
-#   (four beats) that had notes against the most they could give; it moves
-#   only after two bars in a row end on the other side of a band (into the
-#   second one's). A remark is said only where the last bar ended agrees
-#   with the form, else it waits and says the form of then (item 30, decided
-#   for now 2026-12-18). Under DDI, in a play of one's own, at once, with no
-#   player setting (O14, decided 2026-12-15; item 31, the switch, made
-#   2026-12-18); never in a battle stage (O15), danger and oni stay the
-#   life's. Spaced as the comments are. Every number is provisional.
+# Said when: Decided, in the game since step 4: Once in each stretch while
+#   the evaluation's form is Rough: under 60%, from the form settling in
+#   Rough until it settles in another band (item 28, decided 2026-12-18; a
+#   long bad passage gets one word of encouragement and then quiet). Our own
+#   announcer has no line for it and says nothing then; a pack with the
+#   folder speaks it, under the same rule. The form is the points of the
+#   last eight bars (four beats) that had notes against the most they could
+#   give; it moves only after two bars in a row end on the other side of a
+#   band (into the second one's). A remark is said only where the last bar
+#   ended agrees with the form, else it waits and says the form of then
+#   (item 30, decided for now 2026-12-18). Under DDI, in a play of one's
+#   own, at once, with no player setting (O14, decided 2026-12-15; item 31,
+#   the switch, made 2026-12-18); never in a battle stage (O15), danger and
+#   oni stay the life's. Spaced as the comments are. Every number is
+#   provisional.
 # What the player just did or saw: For a little while many of their steps
 #   have been off or missed. Nothing on the screen says so.
 # It may not assume:
@@ -2756,11 +2759,16 @@ texts = [
 #   by urgent lines and outcome lines (a 60 ms straight fade, the new line
 #   starting as the fade starts), and by a quit or a restart (a 60 ms
 #   straight fade). Its text should make sense cut short.
-# How often: Under the director's spacing (round S2d, proposed): not before
-#   15 s of notes and either 40 notes or 20 s of notes; 5 s after the last
-#   line's voice; 20 s after the last remark's start (10 s where its state
-#   was another); its voice ending 3 s before a milestone or the play's end
-#   line expected.
+# How often:
+# - Under the director's spacing (round S2d, proposed): not before 15 s of
+#   notes and either 40 notes or 20 s of notes; 5 s after the last line's
+#   voice; 20 s after the last remark's start (10 s where its state was
+#   another); its voice ending 3 s before a milestone or the play's end line
+#   expected.
+# - Once a stretch of its form (2.14 item 28, decided 2026-12-18): from the
+#   form settling in it until it settles in another band; raised again in
+#   the same stretch, it is not said. One raised and not said (held, then
+#   its place taken; behind another line) leaves the stretch as it was.
 # Where: Told in a play, a replay, and a playtest.
 # Class and sense: Remark, bad news.
 # If a pack lacks it: gameplay remark rough: nothing in its place; silence.

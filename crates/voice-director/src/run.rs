@@ -347,6 +347,9 @@ pub struct Director<'a> {
     /// Since when the evaluation does not agree with itself
     /// ([`Tag::Unsettled`], round S4b): its remarks wait.
     unsettled: Option<f64>,
+    /// Each kind said once a stretch ([`Tag::OnceAStretch`], round S9):
+    /// the stretch it was last said in, and by which entry.
+    stretch_said: BTreeMap<String, (u32, usize)>,
     /// A remark the spacing holds back.
     held: Option<Held>,
     /// A marker changed the spacing in this frame: a remark held is
@@ -412,6 +415,7 @@ impl<'a> Director<'a> {
             last_remark: None,
             expected: Vec::new(),
             unsettled: None,
+            stretch_said: BTreeMap::new(),
             held: None,
             respaced: false,
         }
@@ -956,7 +960,14 @@ impl<'a> Director<'a> {
         }
         for (i, m) in frame {
             let id = self.raise(t, i, &m);
-            if let Some(&by) = m.subject.and_then(|s| told.get(&s)) {
+            // A subject names a mistake only on a mistake's moments (a
+            // rough remark's is its stretch, round S9).
+            let about_a_mistake = rules.kind(&m.kind).is_some_and(|k| k.has(Tag::Mistake));
+            if let Some(&by) = m
+                .subject
+                .filter(|_| about_a_mistake)
+                .and_then(|s| told.get(&s))
+            {
                 self.drop_entry(id, t, Reason::ToldBy { by });
                 continue;
             }
@@ -1205,6 +1216,18 @@ impl<'a> Director<'a> {
                 return;
             }
         };
+        // Round S9 (2.14 item 28, decided 2026-12-18): said once a stretch
+        // of its form; another of the stretch takes the place of a remark
+        // held, as one with no line does, and is dropped.
+        if kind.has(Tag::OnceAStretch)
+            && let Some(by) = self.said_this_stretch(&kind.id, m.subject)
+        {
+            if let Some(h) = self.held.take() {
+                self.drop_entry(h.entry, t, Reason::Replaced { by: id });
+            }
+            self.drop_entry(id, t, Reason::SaidThisStretch { by });
+            return;
+        }
         if line != wanted {
             self.trace[id].steps.push(Step::FellBack {
                 wanted,
@@ -1465,6 +1488,16 @@ impl<'a> Director<'a> {
             }
         }
         self.respaced = true;
+    }
+
+    /// The entry that said a moment of kind `kind` in stretch `stretch`
+    /// already ([`Tag::OnceAStretch`]); none for a moment with no stretch.
+    fn said_this_stretch(&self, kind: &str, stretch: Option<u32>) -> Option<usize> {
+        let stretch = stretch?;
+        self.stretch_said
+            .get(kind)
+            .filter(|(s, _)| *s == stretch)
+            .map(|&(_, by)| by)
     }
 
     /// Entry `id` held back by the spacing from `t`, for `why`, until
@@ -1890,6 +1923,11 @@ impl<'a> Director<'a> {
         }
         if p.kind.has(Tag::Spaced) {
             self.last_remark = Some((t, id, p.kind.id.clone()));
+        }
+        if p.kind.has(Tag::OnceAStretch)
+            && let Some(stretch) = self.trace[id].subject
+        {
+            self.stretch_said.insert(p.kind.id.clone(), (stretch, id));
         }
         let own = p.kind.sense;
         let (sense, of_take) = self.sense_of(own, tk.sense, line_sense);

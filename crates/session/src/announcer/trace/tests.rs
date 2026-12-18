@@ -296,3 +296,30 @@ fn an_entry_of_every_step_serializes_as_it_did() {
         )
     );
 }
+
+/// Round S9: a rough remark dropped as said already in its stretch, as
+/// the debug state and the records have it, and in words.
+#[test]
+fn a_remark_said_this_stretch_already_is_said_so() {
+    let mut e = Entry::raised(40.0, "gameplay remark rough".into());
+    e.id = 9;
+    e.subject = Some(2);
+    e.fate = Fate::Dropped;
+    e.steps = vec![Step::Dropped {
+        at: 40.0,
+        reason: Reason::SaidThisStretch { by: 4 },
+    }];
+    let json = serde_json::to_string(&e).unwrap();
+    assert!(
+        json.contains(
+            r#"{"step":"dropped","at":40.0,"reason":{"why":"said_this_stretch","by":4}}"#
+        ),
+        "{json}"
+    );
+    assert!(
+        e.words()
+            .ends_with("dropped at 40.000: already said this stretch, by #4"),
+        "{}",
+        e.words()
+    );
+}

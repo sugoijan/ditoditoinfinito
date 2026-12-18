@@ -275,6 +275,10 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     "Dropped at {t:.2}: still held back by the spacing as the play ended ({}).",
                     name(trace, *by)
                 ),
+                Reason::SaidThisStretch { by } => format!(
+                    "Dropped at {t:.2}: already said this stretch, by {}: said once in each stretch of its form (2.14 item 28, decided 2026-12-18).",
+                    name(trace, *by)
+                ),
                 Reason::PraiseTaken { by } => format!(
                     "Dropped at {t:.2}: {} took the praise it waited to cut first; never said after it.",
                     name(trace, *by)

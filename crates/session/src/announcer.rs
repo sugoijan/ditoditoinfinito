@@ -1709,10 +1709,11 @@ struct Stage {
     ending: Option<(bool, FullCombo, Option<DdiLamp>)>,
 }
 
-/// A comment tried and not said for want of a sound: on a battery gauge
-/// or not, the life's line, and what the voice held then (not tried
-/// again until one of them changes).
-type Tried = (bool, Line, (usize, usize));
+/// A comment tried and not said for want of a sound, or said already in
+/// its stretch (round S9): on a battery gauge or not, the life's line,
+/// what the voice held then, and the evaluation's stretch where the line
+/// is said once a stretch (not tried again until one of them changes).
+type Tried = (bool, Line, (usize, usize), Option<u32>);
 
 /// When each line speaks in a play and on its results: the director
 /// (`ddi_voice_director`, its rules [`rules`]) deciding the moments the
@@ -2903,10 +2904,23 @@ impl<B> Announcer<B> {
         let first = self.decide(audio, t, &batch);
         if let Some((i, tried)) = comment {
             self.comment = self.entry_of(first, i);
+            // Not said for want of a sound, or said already in its stretch
+            // (round S9): not raised again until what was tried changes.
             let missing = self
                 .comment
                 .and_then(|id| self.director.entry(id))
-                .is_some_and(|e| e.unsounded());
+                .is_some_and(|e| {
+                    e.unsounded()
+                        || e.steps.iter().any(|s| {
+                            matches!(
+                                s,
+                                DStep::Dropped {
+                                    reason: Reason::SaidThisStretch { .. },
+                                    ..
+                                }
+                            )
+                        })
+                });
             self.unsaid = missing.then_some(tried);
         }
         self.batch = batch;
@@ -3144,6 +3158,7 @@ impl<B> Announcer<B> {
                             Reason::NoLine { .. }
                                 | Reason::NotDecoded { .. }
                                 | Reason::Replaced { .. }
+                                | Reason::SaidThisStretch { .. }
                         ))
                         .then_some(*at),
                         _ => None,
@@ -3162,7 +3177,8 @@ impl<B> Announcer<B> {
         // line.
         let oni = m.lives.is_some();
         let held_now = self.voice.as_ref()?.borrow().held();
-        let tried = (oni, life, held_now);
+        let stretch = self.stretch_of(life);
+        let tried = (oni, life, held_now, stretch);
         if Some(tried) == self.unsaid {
             return None;
         }
@@ -3189,9 +3205,21 @@ impl<B> Announcer<B> {
         }
         batch.push(Raised {
             facts: now,
+            subject: stretch.filter(|_| line == life),
             ..moments::of(line, t)
         });
         Some((batch.len() - 1, tried))
+    }
+
+    /// The evaluation's stretch a remark of `line` is of, where its kind
+    /// is said once a stretch (round S9, 2.14 item 28: Rough's,
+    /// [`ddi_voice_director::Tag::OnceAStretch`]): its moment's subject.
+    fn stretch_of(&self, line: Line) -> Option<u32> {
+        let e = self.evaluation.as_ref()?;
+        rules()
+            .kind(moments::kind(line))?
+            .has(ddi_voice_director::Tag::OnceAStretch)
+            .then(|| e.stretch())
     }
 
     /// The results' line as their grade lands ([`Landed`]), by 5.1's

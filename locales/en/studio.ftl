@@ -544,7 +544,10 @@ studio-when-comment-oni = Every 10 seconds on a life gauge of lives (a battery).
 # The remarks under DDI's rules (studio-line-remark-*): "now and then",
 # as the comments are, while the play of one's own goes so; never in a
 # battle.
-studio-when-remark-rough = Under DDI's rules, now and then while many of the recent steps are off or missed. The game's own announcers have no line for it and say nothing then.
+# Rough's is said once in each rough stretch (since 2026-12-18): once,
+# then not again until the play has settled in another band (gone
+# better for a while) and turned rough again.
+studio-when-remark-rough = Under DDI's rules, once while many of the recent steps are off or missed, and not again until the play has gone better for a while and turned rough again. The game's own announcers have no line for it and say nothing then.
 studio-when-remark-even = Under DDI's rules, now and then while the recent steps are fair to good.
 studio-when-remark-strong = Under DDI's rules, now and then while the recent steps are very good.
 studio-when-remark-on-fire = Under DDI's rules, now and then while nearly every recent step is spot on.

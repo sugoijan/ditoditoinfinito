@@ -465,7 +465,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_rough",
             lines: &["gameplay remark rough"],
             when_proposed: Some(
-                "Now and then while the evaluation's form is Rough: under 60%. Our own announcer has no line for it and says nothing then (item 28, decided for now 2026-12-18); a pack with the folder speaks it. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
+                "Once in each stretch while the evaluation's form is Rough: under 60%, from the form settling in Rough until it settles in another band (item 28, decided 2026-12-18; a long bad passage gets one word of encouragement and then quiet). Our own announcer has no line for it and says nothing then; a pack with the folder speaks it, under the same rule. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
             saw: "For a little while many of their steps have been off or missed. Nothing on the screen says so.",
             not_assume: &[
@@ -2117,6 +2117,11 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
                 seconds(p.ahead)
             )
         });
+    }
+    if kind.has(Tag::OnceAStretch) {
+        often.push(
+            "Once a stretch of its form (2.14 item 28, decided 2026-12-18): from the form settling in it until it settles in another band; raised again in the same stretch, it is not said. One raised and not said (held, then its place taken; behind another line) leaves the stretch as it was.".into(),
+        );
     }
     if kind.has(Tag::Retort) {
         let r = &rules.retort;
