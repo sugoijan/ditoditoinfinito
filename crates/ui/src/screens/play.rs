@@ -622,7 +622,7 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
 /// `ruleset`'s grades its results climb, worst first, each with its
 /// floor where it has one.
 pub fn grade_ladder(ruleset: &Ruleset) -> Vec<(String, Option<f64>)> {
-    use ddi_engine::rules::{GradeRule, ddi};
+    use ddi_engine::rules::ddi;
     let table = &ruleset.grades;
     let mut ladder: Vec<(String, Option<f64>)> = table
         .tiers
@@ -632,7 +632,7 @@ pub fn grade_ladder(ruleset: &Ruleset) -> Vec<(String, Option<f64>)> {
         .collect();
     ladder.extend(table.all_w2.iter().map(|g| (g.clone(), None)));
     ladder.extend(table.all_w1.iter().map(|g| (g.clone(), None)));
-    if table.rule == Some(GradeRule::Ddi) {
+    if table.is_ddi() {
         ladder.push((ddi::ABSOLUTE_DITO.to_string(), None));
     }
     ladder
@@ -653,12 +653,12 @@ pub fn grade_reveal(
     stats: usize,
 ) -> Option<super::data::GradeReveal> {
     use super::data::{CountForm, Counted, GradeReveal};
-    use ddi_engine::rules::{GradeBasis, GradeRule, ddi};
+    use ddi_engine::rules::{GradeBasis, ddi};
     if r.failed || r.quit || r.grade.is_empty() {
         return None;
     }
     let table = &ruleset.grades;
-    let is_ddi = table.rule == Some(GradeRule::Ddi);
+    let is_ddi = table.is_ddi();
     let ladder = grade_ladder(ruleset);
     // A bot's best is a bot's (an autoplay graded so as it played,
     // `Player::set_bot`, or a record kept as autoplayed).

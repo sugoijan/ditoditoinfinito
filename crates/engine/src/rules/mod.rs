@@ -764,12 +764,17 @@ pub enum GradeRule {
 }
 
 impl GradeTable {
+    /// Whether these are DDI's grades ([`GradeRule::Ddi`]).
+    pub fn is_ddi(&self) -> bool {
+        self.rule == Some(GradeRule::Ddi)
+    }
+
     /// Grade string for a play.
     pub fn grade(&self, view: &ScoreView, tally: &Tally, failed: bool) -> String {
         if failed && let Some(f) = &self.failed {
             return f.clone();
         }
-        if self.rule == Some(GradeRule::Ddi) {
+        if self.is_ddi() {
             return ddi::grade(view, tally, failed).to_string();
         }
         let clean = tally.let_go == 0

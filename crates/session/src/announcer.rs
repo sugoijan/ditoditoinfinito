@@ -355,7 +355,7 @@ pub fn wanted(
 /// Whether `settings` play `chart` under DDI: its lamp, letters and the
 /// lines of step 2 that say them ([`For::Play`]).
 pub fn plays_ddi(settings: &ddi_ui::state::settings::Settings, chart: &ddi_chart::Chart) -> bool {
-    settings.ruleset_for(chart).grades.rule == Some(ddi_engine::rules::GradeRule::Ddi)
+    settings.ruleset_for(chart).grades.is_ddi()
 }
 
 /// Song select's sounds to decode: up to [`MENU_VARIANTS`] of each of
@@ -3168,11 +3168,10 @@ impl<B> Announcer<B> {
             Landed::Covered => batch.push(moments::landing("covered", t, place)),
             Landed::Revealed => {}
         }
-        let ddi = grades.rule == Some(ddi_engine::rules::GradeRule::Ddi);
         if self.stage.is_some() {
             if r.quit {
                 batch.push(moments::at_place(Line::Quit, t, Place::Results));
-            } else if ddi {
+            } else if grades.is_ddi() {
                 // The stage's grade, as it lands (decided 2026-12-16).
                 let lines = ddi_results_lines(None, r, grades);
                 if let Some(&line) = lines.first() {
@@ -3182,23 +3181,23 @@ impl<B> Announcer<B> {
                     });
                 }
             }
-        } else if ddi {
-            batch.extend(
-                ddi_results_lines(self.prior, r, grades)
-                    .into_iter()
-                    .map(|l| moments::at_place(l, t, place)),
-            );
         } else {
-            let lines = results_lines(self.prior, r, grades);
-            if let Some(&wanted) = lines.first() {
-                let line = lines
-                    .iter()
-                    .copied()
-                    .find(|&l| self.length(audio, l).is_some())
-                    .unwrap_or(wanted);
-                batch.push(moments::at_place(line, t, place));
-                if cheers(r, grades) && self.length(audio, line).is_some() {
-                    batch.push(moments::at_place(Line::Cheer, t, place));
+            match results_said(self.prior, r, grades) {
+                ResultsSaid::Each(lines) => {
+                    batch.extend(lines.into_iter().map(|l| moments::at_place(l, t, place)))
+                }
+                ResultsSaid::FirstOf(lines) => {
+                    if let Some(&wanted) = lines.first() {
+                        let line = lines
+                            .iter()
+                            .copied()
+                            .find(|&l| self.length(audio, l).is_some())
+                            .unwrap_or(wanted);
+                        batch.push(moments::at_place(line, t, place));
+                        if cheers(r, grades) && self.length(audio, line).is_some() {
+                            batch.push(moments::at_place(Line::Cheer, t, place));
+                        }
+                    }
                 }
             }
         }
@@ -3467,18 +3466,40 @@ pub fn ddi_results_lines(prior: Option<Prior>, r: &Ending, grades: &GradeTable) 
     lines
 }
 
+/// The results' lines of a play ending as `r` ([`results_said`]).
+pub(crate) enum ResultsSaid {
+    /// Each in turn (DDI's, [`ddi_results_lines`]).
+    Each(Vec<Line>),
+    /// The first the voice has, the cheer after it where it
+    /// [`cheers`] ([`results_lines`]).
+    FirstOf(Vec<Line>),
+}
+
+/// The results' lines of a play ending as `r`, as the grade lands
+/// ([`Announcer::results_landed`]) and as the play's log keeps their
+/// takes ([`results_may_say`]): DDI's each in turn, else the first of
+/// the others the voice has. `prior`: what the history said before the
+/// play.
+pub(crate) fn results_said(prior: Option<Prior>, r: &Ending, grades: &GradeTable) -> ResultsSaid {
+    if grades.is_ddi() {
+        ResultsSaid::Each(ddi_results_lines(prior, r, grades))
+    } else {
+        ResultsSaid::FirstOf(results_lines(prior, r, grades))
+    }
+}
+
 /// Every line the results of a play ending as `r` may say, each with
 /// the lines it falls back on: [`ddi_results_lines`]'s under DDI, else
 /// [`results_lines`]' and the cheer (the play's log keeps their takes,
 /// [`Announcer::log_ending`]). `prior`: what the history said before
 /// the play.
 pub fn results_may_say(prior: Option<Prior>, r: &Ending, grades: &GradeTable) -> BTreeSet<Line> {
-    let lines = if grades.rule == Some(ddi_engine::rules::GradeRule::Ddi) {
-        ddi_results_lines(prior, r, grades)
-    } else {
-        let mut lines = results_lines(prior, r, grades);
-        lines.push(Line::Cheer);
-        lines
+    let lines = match results_said(prior, r, grades) {
+        ResultsSaid::Each(lines) => lines,
+        ResultsSaid::FirstOf(mut lines) => {
+            lines.push(Line::Cheer);
+            lines
+        }
     };
     lines.into_iter().flat_map(Line::chain).collect()
 }
@@ -3551,7 +3572,7 @@ pub fn old_grade(grades: &GradeTable, grade: &str, failed: bool) -> Option<Grade
     if failed {
         return Some(Grade::E);
     }
-    if grades.rule == Some(ddi_engine::rules::GradeRule::Ddi) {
+    if grades.is_ddi() {
         use ddi_engine::rules::ddi;
         if grade == ddi::ABSOLUTE_DITO || grade == ddi::ABSOLUTE_BOT {
             return Some(Grade::Aaaa);
