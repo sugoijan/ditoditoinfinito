@@ -2843,8 +2843,9 @@ impl<B> Announcer<B> {
         if let Some(line) = spot.clean {
             batch.push(of(line));
         }
-        // Spot ahead only where the voice has it (O7: no bundled announcer
-        // does): its voice to end before the spot's first note.
+        // Spot ahead only where the voice has it (O7: silent where a pack
+        // has no line; our own's since round R5D without a switch): its
+        // voice to end before the spot's first note.
         if let Some(first) = spot.ahead
             && self
                 .voice

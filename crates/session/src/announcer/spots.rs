@@ -6,9 +6,10 @@
 //! `gameplay spot clean`, or `gameplay spot clean first` where no kept
 //! play went through it clean before; a spot gone wrong says nothing (no
 //! line rubs a known weakness in). Ahead of a spot's first note, `gameplay
-//! spot ahead` (O7: supported, silent: no bundled announcer has it),
-//! raised [`AHEAD`] before it and said only where its voice ends before
-//! that note.
+//! spot ahead` (O7: supported, silent where a pack has no line; one of
+//! our own announcer's main lines since round R5D, proposed), raised
+//! [`AHEAD`] before it and said only where its voice ends before that
+//! note.
 //!
 //! An error is what the spots counted (`ddi_ui::state::history::spots`):
 //! a tap-like note judged worse than the player's floor on the chart, a
