@@ -130,8 +130,9 @@ fn lines_of(speaks: fn(Line) -> bool, stage: bool, counts: &[Line]) -> Vec<Line>
             !step_2(l)
         }
     };
-    // Step 3's (rounds S3a and S3b), last.
-    let step_3 = |l: &Line| matches!(l, Line::Comeback | Line::Retort);
+    // Step 3's (rounds S3a and S3b) and step 4's remarks (round S4b),
+    // last.
+    let step_3 = |l: &Line| matches!(l, Line::Comeback | Line::Retort | Line::Remark(_));
     let all: Vec<Line> = Line::all()
         .into_iter()
         .filter(|l| speaks(*l) && !step_3(l))

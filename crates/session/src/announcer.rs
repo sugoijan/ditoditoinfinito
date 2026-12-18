@@ -21,7 +21,7 @@ use ddi_engine::player::Results;
 use ddi_engine::rules::ddi::Lamp as DdiLamp;
 use ddi_engine::rules::{FullCombo, GradeTable};
 use ddi_engine::transform::SplitMix64;
-use ddi_library::announcer::{Battle, Grade, Kept, Letter, Line, Spoken};
+use ddi_library::announcer::{Battle, Grade, Kept, Letter, Line, Remark, Spoken};
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
@@ -30,6 +30,7 @@ use ddi_voice_director::{
 
 pub mod ahead;
 pub mod battle;
+pub mod evaluation;
 pub mod kept;
 pub mod log;
 pub mod moments;
@@ -54,7 +55,7 @@ pub fn speaks(line: Line) -> bool {
 }
 
 /// How many of a line's sounds a play decodes (decision 8: at most
-/// four): the comments, the combo past 1000 and a battle's attacks speak
+/// four): the comments and the evaluation's remarks, the combo past 1000 and a battle's attacks speak
 /// again and again, a broken combo, the comeback, the retort and a
 /// stage's steps now and then, the rest once a play.
 pub fn variants(line: Line) -> usize {
@@ -63,6 +64,7 @@ pub fn variants(line: Line) -> usize {
         | Line::CommentGood
         | Line::CommentDanger
         | Line::CommentOni
+        | Line::Remark(_)
         | Line::ComboOverflow
         | Line::Battle(Battle::AttackIncoming | Battle::AttackLaunched) => 4,
         // The comeback (O12) and the retort (C6) at most twice a play: a
@@ -322,8 +324,8 @@ impl Draw for Shuffles {
 
 /// The sounds a play of a chart of `notes` notes decodes: those of the
 /// lines it can speak ([`speaks`]; no combo it cannot reach; DDI's own
-/// lines, its lamps, letters and near the next one, only under DDI,
-/// `ddi`), up to [`variants`] of each, the next of each line's bag, its
+/// lines, its lamps, letters and near the next one, and the evaluation's
+/// remarks, only under DDI, `ddi`), up to [`variants`] of each, the next of each line's bag, its
 /// opening's first.
 pub fn wanted(
     kept: &Kept,
@@ -336,7 +338,7 @@ pub fn wanted(
             && match line {
                 Line::Combo(n) => n <= notes,
                 Line::ComboOverflow => notes > 1000,
-                Line::Lamp(_) | Line::Letter(_) | Line::NearNext => ddi,
+                Line::Lamp(_) | Line::Letter(_) | Line::NearNext | Line::Remark(_) => ddi,
                 _ => true,
             }
     })
@@ -1246,12 +1248,17 @@ pub const COMMENT_RETRY: f64 = 2.0;
 /// number, for a cut: the last started.
 const SOUNDS: usize = 8;
 
-/// The comments, as [`Announcer::remarks_from`] keeps them.
-const COMMENTS: [Line; 4] = [
+/// The comments, as [`Announcer::remarks_from`] keeps them: the life's,
+/// then the evaluation's remarks (under DDI since round S4b).
+const COMMENTS: [Line; 8] = [
     Line::CommentDanger,
     Line::CommentOni,
     Line::CommentHot,
     Line::CommentGood,
+    Line::Remark(Remark::Rough),
+    Line::Remark(Remark::Even),
+    Line::Remark(Remark::Strong),
+    Line::Remark(Remark::OnFire),
 ];
 
 /// The comment of the life in `m`: hot at full life, danger in danger,
@@ -1401,7 +1408,7 @@ pub struct Announcer<B> {
     /// director's spacing, as last read from it
     /// ([`Director::remarks_from`], read again whenever it decided
     /// something): a frame before them raises none.
-    remarks_from: [f64; 4],
+    remarks_from: [f64; COMMENTS.len()],
     /// The chart ahead (a play of one's own: [`ahead::Ahead`]), for the
     /// spacing's markers (round S2d): when the remarks may begin, the
     /// next milestone, the end.
@@ -1426,6 +1433,11 @@ pub struct Announcer<B> {
     /// Battle lines due ahead, raised with the next frame.
     dues: Vec<f64>,
     director: Director<'static>,
+    /// The hidden evaluation (round S4b, step 4): under DDI, in a play of
+    /// one's own, its remarks in place of the life's hot and good comments
+    /// ([`Announcer::with_evaluation`]), fed each frame's judgments
+    /// ([`Announcer::judged`]).
+    pub(crate) evaluation: Option<evaluation::Evaluating>,
     /// The takes the voice chose for the starts to come.
     taken: Vec<(Line, usize)>,
     /// The director's sounds and the shell's, the last started.
@@ -1447,23 +1459,17 @@ pub struct Announcer<B> {
     /// desktop's records, the studio's scenes): every moment's entry and
     /// the line last started ([`trace`]).
     pub trace: Trace,
-    /// Round S4a's comparison, in tests alone (`play/tests/stage/
-    /// compare.rs`): the comment due each frame worked out from the
-    /// frame's judgments ([`Announcer::evaluate`]) in place of the
-    /// life's. Nothing a player can reach sets it.
+    /// The comparison's look at each frame's judgments, in tests alone
+    /// (`play/tests/stage/compare.rs`, [`Announcer::judged`]).
     #[cfg(test)]
-    pub(crate) remarks: Option<Remarks>,
-    /// What `remarks` last said.
-    #[cfg(test)]
-    evaluated: Option<Line>,
+    pub(crate) observe: Option<Observe>,
 }
 
-/// Round S4a's comparison (tests alone): the comment due after a frame's
-/// judgments (`player`'s, `events`, judged to song second `t`).
+/// A test's look at a frame's judgments (`player`'s, `events`, judged to
+/// song second `t`).
 #[cfg(test)]
-pub(crate) type Remarks = Box<
-    dyn FnMut(&ddi_engine::player::Player, &[ddi_engine::judge::JudgeEvent], f64) -> Line,
->;
+pub(crate) type Observe =
+    Box<dyn FnMut(&ddi_engine::player::Player, &[ddi_engine::judge::JudgeEvent], f64)>;
 
 /// A director of `place` for a play on the music's `timing`: its play
 /// starts where the music's does (the retort's first seconds counted
@@ -1512,7 +1518,7 @@ impl<B> Announcer<B> {
             play: moments::Play::default(),
             comment: None,
             comment_retry: f64::NEG_INFINITY,
-            remarks_from: [f64::NEG_INFINITY; 4],
+            remarks_from: [f64::NEG_INFINITY; COMMENTS.len()],
             ahead: None,
             marked: false,
             expected: None,
@@ -1524,6 +1530,7 @@ impl<B> Announcer<B> {
             director: director(Place::Play, &timing),
             taken: Vec::new(),
             sounds: VecDeque::with_capacity(SOUNDS),
+            evaluation: None,
             synced: 0,
             batch: Vec::new(),
             skipped_by: None,
@@ -1531,9 +1538,7 @@ impl<B> Announcer<B> {
             replayed: None,
             trace: Trace::default(),
             #[cfg(test)]
-            remarks: None,
-            #[cfg(test)]
-            evaluated: None,
+            observe: None,
         }
     }
 
@@ -1544,30 +1549,38 @@ impl<B> Announcer<B> {
         self
     }
 
-    /// Round S4a's comparison (tests alone): the comment due after this
-    /// frame's judgments, from [`Announcer::remarks`] where a test set it.
-    #[cfg(test)]
-    pub(crate) fn evaluate(
+    /// The hidden evaluation's remarks in place of the life's hot and
+    /// good comments (round S4b, O14): a play of one's own under DDI.
+    pub fn with_evaluation(mut self) -> Announcer<B> {
+        self.evaluation = Some(evaluation::Evaluating::new());
+        self
+    }
+
+    /// This frame's judgments (`player`'s, `events`, judged to song second
+    /// `t`), for the evaluation where there is one.
+    pub fn judged(
         &mut self,
         player: &ddi_engine::player::Player,
         events: &[ddi_engine::judge::JudgeEvent],
         t: f64,
     ) {
-        if let Some(remarks) = self.remarks.as_mut() {
-            self.evaluated = Some(remarks(player, events, t));
+        if let Some(e) = self.evaluation.as_mut() {
+            e.judged(player, events, t);
+        }
+        #[cfg(test)]
+        if let Some(observe) = self.observe.as_mut() {
+            observe(player, events, t);
         }
     }
 
-    /// The comment due in `m`: the life's ([`life_line`]); in round S4a's
-    /// comparison (tests alone) the evaluation's, danger still the life's.
-    fn comment_line(&self, m: &Moment) -> Line {
-        #[cfg(test)]
-        if let Some(line) = self.evaluated
-            && !m.danger
-        {
-            return line;
+    /// The comment due in `m`: the life's ([`life_line`]); under the
+    /// evaluation (round S4b) its remark where it agrees with itself
+    /// (none: it waits), danger and a battery's comment still the life's.
+    fn comment_line(&self, m: &Moment) -> Option<Line> {
+        match &self.evaluation {
+            Some(e) if !m.danger && m.lives.is_none() => e.remark(),
+            _ => Some(life_line(m)),
         }
-        life_line(m)
     }
 
     /// Tests: what it sees and says kept for a log whatever the play
@@ -2345,13 +2358,15 @@ impl<B> Announcer<B> {
             && dancing
             && !m.ended
             && self.ahead.is_some()
-            && match self.director.held() {
-                Some((_, kind)) => {
-                    let now = moments::kind(self.comment_line(m));
+            && match (self.director.held(), self.comment_line(m)) {
+                // None due: the evaluation's remark waits (round S4b).
+                (_, None) => false,
+                (Some((_, kind)), Some(now)) => {
+                    let now = moments::kind(now);
                     kind != now && !(m.lives.is_some() && kind == moments::kind(Line::CommentOni))
                 }
-                None => {
-                    let mut from = self.remarks_from[comment_index(self.comment_line(m))];
+                (None, Some(now)) => {
+                    let mut from = self.remarks_from[comment_index(now)];
                     if m.lives.is_some() {
                         from = from.min(self.remarks_from[comment_index(Line::CommentOni)]);
                     }
@@ -2368,7 +2383,11 @@ impl<B> Announcer<B> {
             && (!self.marked
                 || f.combo.is_some_and(|l| l != Line::ComboStopped)
                 || m.combo < old_combo
-                || self.expected.is_some_and(|(at, _)| t > at + late));
+                || self.expected.is_some_and(|(at, _)| t > at + late)
+                || self
+                    .evaluation
+                    .as_ref()
+                    .is_some_and(|e| e.unsettled() != e.told_unsettled));
         if f.life.is_none()
             && f.combo.is_none()
             && f.ended.is_none()
@@ -2618,6 +2637,21 @@ impl<B> Announcer<B> {
                 Some(0),
             ));
         }
+        // The evaluation's remarks wait while its last bar does not agree
+        // with its form (round S4b, 2.14 item 30): from now, or no longer.
+        if let Some(e) = self.evaluation.as_mut() {
+            let unsettled = e.unsettled();
+            if unsettled != e.told_unsettled {
+                e.told_unsettled = unsettled;
+                batch.push(moments::marker(
+                    "remarks_wait",
+                    t,
+                    unsettled.then_some(t),
+                    None,
+                    None,
+                ));
+            }
+        }
     }
 
     /// The comment due at the voice's time `t`, if one is: once the
@@ -2666,7 +2700,8 @@ impl<B> Announcer<B> {
                 return None;
             }
         }
-        let life = self.comment_line(m);
+        // None due: the evaluation's remark waits (round S4b).
+        let life = self.comment_line(m)?;
         // On a battery gauge `oni` (5.1's in courses), else the life's
         // line.
         let oni = m.lives.is_some();

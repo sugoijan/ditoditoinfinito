@@ -534,6 +534,9 @@ fn held(why: &ddi_voice_director::Hold) -> String {
             if *changed { ", another state" } else { "" }
         ),
         Hold::Ahead { line, at } => format!("{line} expected at {at:.3}"),
+        Hold::Unsettled { since } => {
+            format!("the evaluation's last bar not agreeing with it since {since:.3}")
+        }
     }
 }
 

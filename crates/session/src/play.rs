@@ -1868,6 +1868,10 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 &mut *self.audio,
             );
         }
+        // The hidden evaluation (round S4b) fed every frame's judgments,
+        // whether its voice is decoded yet or not.
+        let judged_to = self.player.judge_time(HostTime(judge_now));
+        self.announcer.judged(&self.player, &events, judged_to);
         // The announcer's lines due now (the moment read only for one
         // that speaks: it is off by default).
         if self.announcer.speaking() {
@@ -1878,10 +1882,6 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             moment.mistake = events
                 .iter()
                 .any(|ev| crate::announcer::moments::mistake(rules, ev));
-            // Round S4a's comparison, in tests alone.
-            #[cfg(test)]
-            self.announcer
-                .evaluate(&self.player, &events, moment.song_time);
             self.announcer.tick(&mut *self.audio, &moment);
         }
         if self.battle.is_some() {
@@ -3258,6 +3258,19 @@ fn announcer_for<B>(
         } else {
             announcer
         };
+    // The hidden evaluation's remarks in place of the life's hot and good
+    // comments (round S4b, O14, O15): a play of one's own under DDI (a
+    // replay, a playtest, a studio's scene too), never a stage or
+    // calibration.
+    let announcer = if player.ruleset().is_ddi()
+        && battle.is_none()
+        && config.opponents.is_none()
+        && config.calibration.is_none()
+    {
+        announcer.with_evaluation()
+    } else {
+        announcer
+    };
     let announcer = match ahead {
         Some(a) => announcer.with_ahead(a),
         None => announcer,

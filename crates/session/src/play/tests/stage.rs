@@ -675,12 +675,14 @@ fn a_stage_speaks_its_battle_moments_once_and_none_of_a_play_s_routine() {
             [opening, "gameplay here we go normal"],
             "{said:?}"
         );
-        for routine in ["comment", "failed", "cheer", "record"] {
+        for routine in ["comment", "remark", "failed", "cheer", "record"] {
             assert!(
                 !said.iter().any(|l| l.contains(routine)),
                 "{routine}: {said:?}"
             );
         }
+        // Never the evaluation's remarks in a stage, under DDI too (O15).
+        assert!(s.announcer.evaluation.is_none());
         // The play's end, then the grade's line on the results.
         let n = said.len();
         assert_eq!(

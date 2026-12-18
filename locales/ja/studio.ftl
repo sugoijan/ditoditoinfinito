@@ -179,6 +179,11 @@ studio-line-comment-danger = ピンチ
 
 studio-line-comment-oni = ライフ制
 
+studio-line-remark-rough = 苦戦
+studio-line-remark-even = 安定
+studio-line-remark-strong = 好調
+studio-line-remark-on-fire = 神がかり
+
 studio-line-combo = { $combo }コンボ
 
 studio-line-combo-overflow = さらにコンボ
@@ -259,10 +264,14 @@ studio-line-battle-match-placed = 対戦：4位以下
 studio-when-ready = 曲が始まるときに再生します。
 studio-when-here-we-go = 最初のノーツの直前に再生し、その0.5秒前に言い終わります。
 studio-when-restart = 曲をすぐにリスタートしたときに再生します（Rを長押し、または2回押し）。
-studio-when-comment-hot = ライフが満タンの間、10秒ごとに再生します。
-studio-when-comment-good = それ以外のとき、10秒ごとに再生します。
+studio-when-comment-hot = ライフが満タンの間、ときどき再生します。DDIのルールでは、「好調」や「神がかり」がないアナウンサーで、その代わりにだけ再生します。
+studio-when-comment-good = それ以外のとき、ときどき再生します。DDIのルールでは、「安定」がないアナウンサーで、その代わりにだけ再生します。
 studio-when-comment-danger = ライフが尽きそうな間、10秒ごとに再生します。
 studio-when-comment-oni = ライフを個数で数えるゲージ（バッテリー）では、10秒ごとに再生します。
+studio-when-remark-rough = DDIのルールで、最近のステップにずれやミスが多い間、ときどき再生します。このゲームのアナウンサーにはこのセリフがなく、そのときは何も言いません。
+studio-when-remark-even = DDIのルールで、最近のステップがまずまずの間、ときどき再生します。
+studio-when-remark-strong = DDIのルールで、最近のステップがとても良い間、ときどき再生します。
+studio-when-remark-on-fire = DDIのルールで、最近のステップがほぼすべてぴったりの間、ときどき再生します。
 
 studio-when-combo = { $count }ノーツ連続でつないだときに再生します。
 
@@ -554,6 +563,10 @@ studio-caption-restart = プレイヤーが曲をリスタートします（Rを
 studio-caption-full-life = ライフ満タンのままプレイが続きます。
 studio-caption-below-full = ライフが満タンより少ないままプレイが続きます。
 studio-caption-danger = ライフが危険な状態のままプレイが続きます。
+studio-caption-remark-rough = DDIのルールで、ずれたステップの多いままプレイが続きます。
+studio-caption-remark-even = DDIのルールで、まずまずのステップのままプレイが続きます。
+studio-caption-remark-strong = DDIのルールで、とても良いステップのままプレイが続きます。
+studio-caption-remark-on-fire = DDIのルールで、ほぼすべてぴったりのステップのままプレイが続きます。
 studio-caption-battery = バッテリーゲージでプレイが続きます。
 studio-caption-combo = コンボが{ $count }に達します。
 studio-caption-combo-past = コンボが1000を超えて{ $count }に達します。

@@ -276,10 +276,11 @@ pub fn opens_on_prompt(line: Line) -> bool {
 /// What play line `line` is said for, ringed in its scene (`None`: not
 /// one said in play): the gauge for what is said of the life, the combo
 /// for what is said of it (a broken one vanishes inside the ring), the
-/// receptors for the play's opening.
+/// receptors for the play's opening and for the evaluation's remarks (how
+/// the steps are hit there).
 pub fn mark(line: Line) -> Option<Mark> {
     Some(match line {
-        Line::Ready | Line::HereWeGo | Line::Restart => Mark::Receptors,
+        Line::Ready | Line::HereWeGo | Line::Restart | Line::Remark(_) => Mark::Receptors,
         Line::CommentHot
         | Line::CommentGood
         | Line::CommentDanger

@@ -230,6 +230,12 @@ pub enum Tag {
     /// it holds, the evaluation's remarks ([`Tag::Evaluation`]) wait
     /// ([`crate::Hold::Unsettled`]).
     Unsettled,
+    /// A remark of the evaluation's form (round S4b; `remark_rough` to
+    /// `remark_on_fire`): one the pack has no line for still takes the
+    /// place of a remark held back (the state of then has nothing to say:
+    /// Rough, 2.14 item 28, decided 2026-12-18 "for now"), and is not
+    /// said.
+    Form,
 }
 
 /// How far apart the remarks are (round S2d, the maintainer's of
@@ -1048,22 +1054,28 @@ fn kinds() -> Vec<Kind> {
             Draft,
             BadNews,
             "gameplay remark rough",
-            &[ev],
+            &[ev, Tag::Form],
         ),
-        remark("remark_even", Draft, Neutral, "gameplay remark even", &[ev]),
+        remark(
+            "remark_even",
+            Draft,
+            Neutral,
+            "gameplay remark even",
+            &[ev, Tag::Form],
+        ),
         remark(
             "remark_strong",
             Draft,
             Praise,
             "gameplay remark strong",
-            &[ev],
+            &[ev, Tag::Form],
         ),
         remark(
             "remark_on_fire",
             Draft,
             Praise,
             "gameplay remark on fire",
-            &[ev],
+            &[ev, Tag::Form],
         ),
         kind(
             "spot_clean",

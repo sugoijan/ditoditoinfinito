@@ -85,6 +85,9 @@ pub enum Caption {
     Danger,
     /// The play goes on, on a battery gauge.
     Battery,
+    /// Under DDI, the play goes on as the evaluation rates it (its
+    /// remark, step 4).
+    Remark(ddi_library::announcer::Remark),
     /// The combo reaches `count` (`past`: past 1000, by another hundred).
     Combo { count: u32, past: bool },
     /// A combo of more than 50 is broken.
@@ -148,6 +151,15 @@ impl Caption {
             Caption::BelowFull => m::caption_below_full(),
             Caption::Danger => m::caption_danger(),
             Caption::Battery => m::caption_battery(),
+            Caption::Remark(r) => {
+                use ddi_library::announcer::Remark;
+                match r {
+                    Remark::Rough => m::caption_remark_rough(),
+                    Remark::Even => m::caption_remark_even(),
+                    Remark::Strong => m::caption_remark_strong(),
+                    Remark::OnFire => m::caption_remark_on_fire(),
+                }
+            }
             Caption::Combo { count, past: false } => m::caption_combo(*count),
             Caption::Combo { count, past: true } => m::caption_combo_past(*count),
             Caption::ComboBroken => m::caption_combo_broken(),

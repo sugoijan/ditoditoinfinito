@@ -740,10 +740,28 @@ fn step_two_s_lines_fall_back_on_today_s() {
     // And the retort (round S3b, C6).
     assert_eq!(Line::Retort.chain(), [Line::Retort]);
     assert_eq!(Line::Retort.spoken(), Spoken::Play);
+    // Step 4's remarks (round S4b, O2's chains): Even on good, Strong and
+    // On fire on hot, Rough on nothing.
+    assert_eq!(
+        Line::Remark(Remark::Even).chain(),
+        [Line::Remark(Remark::Even), Line::CommentGood]
+    );
+    for r in [Remark::Strong, Remark::OnFire] {
+        assert_eq!(Line::Remark(r).chain(), [Line::Remark(r), Line::CommentHot]);
+    }
+    assert_eq!(
+        Line::Remark(Remark::Rough).chain(),
+        [Line::Remark(Remark::Rough)]
+    );
+    assert_eq!(
+        Line::Remark(Remark::OnFire).folder(),
+        "gameplay remark on fire"
+    );
     for line in Lamp::ALL
         .map(Line::Lamp)
         .into_iter()
         .chain(Letter::ALL.map(Line::Letter))
+        .chain(Remark::ALL.map(Line::Remark))
         .chain([Line::NearNext, Line::Comeback, Line::Retort])
     {
         assert_eq!(Line::parse(&line.folder()), Some(line), "{line:?}");

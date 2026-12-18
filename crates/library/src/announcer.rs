@@ -131,6 +131,34 @@ impl Lamp {
     }
 }
 
+/// How the play is going as the hidden evaluation rates it, as its
+/// remark's line names it (`gameplay remark …`, ours; plan
+/// `announcer-revamp`, section 2.6, step 4): said under DDI in a play of
+/// one's own in place of the hot and good comments (O14). Rough's line
+/// is in the catalog alone: no bundled announcer has it (2.14 item 28,
+/// decided 2026-12-18 "for now": Rough says nothing).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Remark {
+    Rough,
+    Even,
+    Strong,
+    OnFire,
+}
+
+impl Remark {
+    pub const ALL: [Remark; 4] = [Remark::Rough, Remark::Even, Remark::Strong, Remark::OnFire];
+
+    /// Its name in its line's folder (`gameplay remark on fire`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Remark::Rough => "rough",
+            Remark::Even => "even",
+            Remark::Strong => "strong",
+            Remark::OnFire => "on fire",
+        }
+    }
+}
+
 /// A results grade of DDI's own letters, as its line names it
 /// (`evaluation grade …`, ours; plan `announcer-revamp`, section 2.21):
 /// D to SSS, and Absolute Dito's (Absolute Bot's too), which says the top
@@ -400,6 +428,10 @@ pub enum Line {
     CommentDanger,
     /// `gameplay comment oni`: the periodic comment on a battery gauge.
     CommentOni,
+    /// `gameplay remark <form>` (ours): the hidden evaluation's remark,
+    /// under DDI in place of the hot and good comments (plan
+    /// `announcer-revamp`, section 2.6, step 4).
+    Remark(Remark),
     /// `gameplay <N> combo`: StepMania's each hundred to 1000; ours any
     /// other count (past 1000, or a pack counting by 64s).
     Combo(u32),
@@ -497,6 +529,7 @@ impl Line {
             Line::CommentDanger,
             Line::CommentOni,
         ];
+        all.extend(Remark::ALL.map(Line::Remark));
         all.extend((1..=10).map(|n| Line::Combo(n * 100)));
         all.extend([
             Line::ComboOverflow,
@@ -538,6 +571,7 @@ impl Line {
             Line::CommentGood => "gameplay comment good",
             Line::CommentDanger => "gameplay comment danger",
             Line::CommentOni => "gameplay comment oni",
+            Line::Remark(r) => return format!("gameplay remark {}", r.name()),
             Line::Combo(n) => return format!("gameplay {n} combo"),
             Line::ComboOverflow => "gameplay combo overflow",
             Line::ComboStopped => "gameplay combo stopped",
@@ -609,6 +643,7 @@ impl Line {
             | Line::LifeLost
             | Line::Comeback
             | Line::Retort
+            | Line::Remark(_)
             | Line::Quit
             | Line::FirstClear
             | Line::Lamp(_)
@@ -637,7 +672,9 @@ impl Line {
     /// cleared; a grade of DDI's letters on the folder today's game says
     /// for it. The comeback (step 3, O12) and the retort (step 3, C6) on
     /// nothing: silence (O2; where the retort is not said, combo stopped
-    /// is, where it is due).
+    /// is, where it is due). The evaluation's remarks (step 4): Even on
+    /// `comment good`, Strong and On fire on `comment hot`, Rough on
+    /// nothing.
     pub fn chain(self) -> Vec<Line> {
         let mut chain = vec![self];
         match self {
@@ -688,6 +725,8 @@ impl Line {
             }
             Line::Letter(l) => chain.push(Line::Grade(l.old())),
             Line::Combo(n) if past_1000(n) => chain.push(Line::ComboOverflow),
+            Line::Remark(Remark::Even) => chain.push(Line::CommentGood),
+            Line::Remark(Remark::Strong | Remark::OnFire) => chain.push(Line::CommentHot),
             Line::Restart => chain.push(Line::Ready),
             Line::FullComboW(_) => chain.push(Line::FullCombo),
             Line::Grade(Grade::Aaaaa) => chain.push(Line::Grade(Grade::Aaaa)),
@@ -707,7 +746,10 @@ impl Line {
     /// broken ([`Line::ComboStopped`]). Not the full combos, which are
     /// the play's end (a stage speaks those too, `battle-voice-v3`).
     pub fn is_combo(self) -> bool {
-        matches!(self, Line::Combo(_) | Line::ComboOverflow | Line::ComboStopped)
+        matches!(
+            self,
+            Line::Combo(_) | Line::ComboOverflow | Line::ComboStopped
+        )
     }
 }
 
@@ -1417,7 +1459,10 @@ pub fn find_announcers<S: AsRef<str>>(files: &[(S, u64)], root: &str) -> Found {
             let parts: Vec<&str> = rel.as_str().split('/').collect();
             match parts.as_slice() {
                 [folder, file] if is_audio(file) => {
-                    folders.entry((None, folder)).or_default().push((path, *bytes));
+                    folders
+                        .entry((None, folder))
+                        .or_default()
+                        .push((path, *bytes));
                 }
                 [lang, folder, file] if declares && pool::is_language(lang) && is_audio(file) => {
                     folders
@@ -1506,9 +1551,9 @@ pub mod draft;
 pub mod examples;
 pub mod pool;
 pub mod script;
-pub mod tidy;
 pub mod stadium;
 pub mod tail;
+pub mod tidy;
 
 #[cfg(test)]
 mod tests;

@@ -175,10 +175,15 @@ fn no_comment_is_started_into_the_end_line_however_the_play_ends() {
                 at >= expected - 1e-6 && at < expected + 4.0 * FRAME,
                 "{what}: the end line at {at}, expected at {expected}"
             );
-            // Comments were said in this play, and none was cut.
+            // Comments (under DDI the evaluation's remarks, round S4b)
+            // were said in this play, and none was cut.
             let comments: Vec<_> = trace
                 .iter()
-                .filter(|e| e.kind.starts_with("gameplay comment") && said(e))
+                .filter(|e| {
+                    (e.kind.starts_with("gameplay comment")
+                        || e.kind.starts_with("gameplay remark"))
+                        && said(e)
+                })
                 .collect();
             assert!(!comments.is_empty(), "{what}: no comment said");
             for e in comments {

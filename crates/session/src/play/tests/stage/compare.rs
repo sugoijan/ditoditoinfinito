@@ -1,21 +1,21 @@
-//! Today's comments and the evaluation's remarks, side by side on the
+//! The life's comments and the evaluation's remarks, side by side on the
 //! same plays (plan `announcer-revamp`, section 2.6, O14: owed before
-//! step 4; round S4a). The game does not change: nothing a player can
-//! reach uses the evaluation.
+//! step 4, round S4a; since round S4b the game's own under DDI).
 //!
 //! Each play is pressed from a generated script (a fixed seed, a profile
 //! of how well each note is hit) and run twice through the real session
-//! and director, the same presses each time: once as the game is, its
-//! comments read from the life (`comment hot` at full life, `comment good`
-//! below it, `comment danger` in danger), and once with the evaluation
-//! ([`ddi_voice_director::evaluate`], fixed bands) choosing the comment in
-//! the life's place ([`crate::announcer::Announcer::remarks`]): Strong and
-//! On fire say `comment hot`, Even `comment good`, danger is still the
-//! life's. Rough says nothing (its line is step 4's, and no pack has it
-//! yet): it is raised as a remark the voice lacks, `comment oni` (never
-//! said under DDI's life bar), so that, as a Rough remark of a pack
-//! without the line would, it takes the place of a remark held back and
-//! is dropped. The S2d spacing holds for both.
+//! and director, the same presses each time: once with the comments read
+//! from the life, as the game had them under DDI before round S4b
+//! (`comment hot` at full life, `comment good` below it, `comment danger`
+//! in danger: the session's evaluation taken away), and once as the game
+//! is, the evaluation ([`ddi_voice_director::EvaluationWatch`], fixed
+//! bands) choosing the remark ([`crate::announcer::evaluation`]): Strong
+//! `remark strong`, On fire `remark on fire`, Even `remark even` (each
+//! `comment hot` or `good` where the voice lacks it), danger still the
+//! life's; Rough `remark rough`, which no bundled voice has: not said,
+//! and in place of a remark held back (2.14 item 28, decided 2026-12-18).
+//! A remark is said only where the last ended bar agrees with the form,
+//! else it waits (item 30). The S2d spacing holds for both.
 //!
 //! [`the_evaluation_chooses_only_the_comment`] checks what the comparison
 //! rests on, on a short play with a made-up voice. The comparison itself,
@@ -25,70 +25,14 @@
 //! cargo test -p ddi-session --lib compare_today -- --ignored`).
 
 use super::*;
-use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
+use crate::announcer::evaluation::{bar_at, points_of, remark_line};
+use ddi_engine::judge::JudgeEvent;
 use ddi_engine::player::Player;
-use ddi_library::announcer::Line;
+use ddi_library::announcer::{Line, Remark};
 use ddi_voice_director::{Evaluation, EvaluationPoint, EvaluationWatch, Form, Judged};
 
 /// The lanes' keys of a four-lane chart.
 const KEYS: [&str; 4] = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"];
-
-/// The comment the comparison raises for a form: Strong and On fire
-/// `comment hot`, Even `comment good`; Rough, or no form yet, the stand-in
-/// the voice lacks (the module's header).
-fn comment_of(form: Option<Form>) -> Line {
-    match form {
-        Some(Form::OnFire | Form::Strong) => Line::CommentHot,
-        Some(Form::Even) => Line::CommentGood,
-        Some(Form::Rough) | None => Line::CommentOni,
-    }
-}
-
-/// A judgment's DDI points and the most it could have given, as DDI's
-/// score counts them (`ddi_engine::rules::ddi`): a tap-like note's by its
-/// tier of 50, a hold's units of 50 earned of all its units (a hold whose
-/// head was missed is never held: its units are given nothing with the
-/// miss), a Boo's and a mine's with nothing to give.
-fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
-    use ddi_engine::rules::ddi::{
-        BOO_POINTS, MINE_POINTS, MOST_TAP_POINTS, TAP_POINTS, UNIT_POINTS, hold_units, units_earned,
-    };
-    let note = ev.note_index.and_then(|i| player.judge().note(i));
-    let units = |n: &ddi_engine::judge::JudgedNote| hold_units(n.end_seconds - n.seconds);
-    match ev.kind {
-        JudgeEventKind::Tap(j, _) => {
-            let unheld = match note {
-                Some(n) if j.is_miss() && n.note.kind.is_long() => {
-                    UNIT_POINTS * i64::from(units(n))
-                }
-                _ => 0,
-            };
-            (TAP_POINTS[j.index()], MOST_TAP_POINTS + unheld)
-        }
-        JudgeEventKind::Boo => (BOO_POINTS, 0),
-        JudgeEventKind::HitMine | JudgeEventKind::HitShock => (MINE_POINTS, 0),
-        JudgeEventKind::Held | JudgeEventKind::LetGo => {
-            let Some(n) = note else {
-                return (0, 0);
-            };
-            let all = units(n);
-            let earned = match ev.kind {
-                JudgeEventKind::LetGo => units_earned(n.seconds, n.end_seconds, Some(ev.song_time)),
-                _ => all,
-            };
-            (
-                UNIT_POINTS * i64::from(earned),
-                UNIT_POINTS * i64::from(all),
-            )
-        }
-        JudgeEventKind::AvoidShock | JudgeEventKind::Checkpoint { .. } => (0, 0),
-    }
-}
-
-/// The bar (four beats) song second `t` falls in.
-fn bar_at(player: &Player, t: f64) -> i64 {
-    (player.timing().beat_at(t) / 4.0).floor() as i64
-}
 
 /// One sample of the play for the page.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,8 +54,9 @@ struct Seen {
     next_sample: f64,
     /// Every judgment's points and most, summed.
     sums: (i64, i64),
-    /// The comment chosen at each frame it changed: song second, line.
-    chosen: Vec<(f64, Line)>,
+    /// The remark due at each frame it changed (none: it waits, or no
+    /// form yet): song second, line.
+    chosen: Vec<(f64, Option<Line>)>,
 }
 
 impl Seen {
@@ -126,8 +71,8 @@ impl Seen {
         }
     }
 
-    /// A frame: its judgments, judged to song second `t`; the comment due.
-    fn frame(&mut self, player: &Player, events: &[JudgeEvent], t: f64) -> Line {
+    /// A frame: its judgments, judged to song second `t`.
+    fn frame(&mut self, player: &Player, events: &[JudgeEvent], t: f64) {
         for ev in events {
             let (points, most) = points_of(player, ev);
             if points == 0 && most == 0 {
@@ -155,11 +100,10 @@ impl Seen {
             });
             self.next_sample = (t / SAMPLE).floor() * SAMPLE + SAMPLE;
         }
-        let line = comment_of(self.watch.form());
+        let line = self.watch.settled().map(remark_line);
         if self.chosen.last().is_none_or(|&(_, l)| l != line) {
             self.chosen.push((t, line));
         }
-        line
     }
 }
 
@@ -464,7 +408,7 @@ fn settings() -> Settings {
 }
 
 /// One side of a play: the session at its end, what the evaluation saw
-/// (where it chose the comment), the presses' song seconds' host offset.
+/// (where it chose the remark), the presses' song seconds' host offset.
 struct Side {
     session: PlaySession<FakeAudio, FakeInputs>,
     seen: Option<Rc<RefCell<Seen>>>,
@@ -476,7 +420,8 @@ struct Side {
 }
 
 /// `song`'s chart `chart` pressed by `profile` from `seed`, with `voice`;
-/// the evaluation choosing the comment where `evaluated`.
+/// the evaluation choosing the remark where `evaluated` (as the game
+/// does under DDI), else the life's comments as before round S4b.
 fn play_side(
     song: &Song,
     chart: usize,
@@ -485,7 +430,20 @@ fn play_side(
     voice: crate::announcer::SharedVoice<f64>,
     evaluated: bool,
 ) -> Side {
-    let settings = settings();
+    play_under(song, chart, profile, seed, voice, evaluated, &settings())
+}
+
+/// [`play_side`] under `settings`' rules.
+fn play_under(
+    song: &Song,
+    chart: usize,
+    profile: Profile,
+    seed: u64,
+    voice: crate::announcer::SharedVoice<f64>,
+    evaluated: bool,
+    settings: &Settings,
+) -> Side {
+    let settings = settings.clone();
     let clock: Clock = Rc::new(RefCell::new(100.0));
     let mut config = SessionConfig::from_settings(&settings, false, None);
     config.seed = 7;
@@ -501,10 +459,18 @@ fn play_side(
     .unwrap();
     s.set_voice(voice);
     s.announcer.keep_log();
+    assert_eq!(
+        s.announcer.evaluation.is_some(),
+        settings.ruleset == ddi_engine::rules::ddi::ID,
+        "the game's under DDI alone"
+    );
+    if !evaluated {
+        s.announcer.evaluation = None;
+    }
     let seen = evaluated.then(|| Rc::new(RefCell::new(Seen::new())));
     if let Some(seen) = &seen {
         let seen = seen.clone();
-        s.announcer.remarks = Some(Box::new(move |player, events, t| {
+        s.announcer.observe = Some(Box::new(move |player, events, t| {
             seen.borrow_mut().frame(player, events, t)
         }));
     }
@@ -531,16 +497,23 @@ fn play_side(
 }
 
 /// A made-up voice: every line a play says, each two takes of lengths of
-/// their own, the stand-in for Rough left out (as in the built-in voice's
-/// for the comparison).
+/// their own, Rough's left out (as no bundled voice has it).
 fn made_up_voice() -> crate::announcer::SharedVoice<f64> {
+    voice_where(|_| true)
+}
+
+/// [`made_up_voice`]'s lines that `keep` keeps.
+fn voice_where(keep: fn(Line) -> bool) -> crate::announcer::SharedVoice<f64> {
     let mut v = crate::announcer::Voice::default();
     for (i, line) in Line::all()
         .into_iter()
-        .filter(|l| crate::announcer::speaks(*l) && *l != Line::CommentOni)
+        .filter(|l| crate::announcer::speaks(*l) && *l != Line::Remark(Remark::Rough))
         .chain([Line::Combo(100), Line::Combo(200), Line::Combo(300)])
         .enumerate()
     {
+        if !keep(line) {
+            continue;
+        }
         v.expect([line]);
         for k in 0..2 {
             let path = format!("en/{}/{k}.mp3", line.folder());
@@ -573,10 +546,10 @@ fn said(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<(f64, String, String)> {
 
 /// What the comparison rests on, on a middling play of beatucada's
 /// Medium chart: the same presses judge alike on both sides; the
-/// evaluation's points are DDI's; its comments follow its form (hot only
-/// while Strong or On fire, good only while Even, nothing while Rough or
-/// before a form) while today's follow the life; every other line's rules
-/// are the director's on both.
+/// evaluation's points are DDI's; its remarks follow its form where the
+/// last bar agrees with it (nothing said while Rough, while they differ,
+/// or before a form) while the life's comments follow the life; every
+/// other line's rules are the director's on both.
 #[test]
 fn the_evaluation_chooses_only_the_comment() {
     let song = bundled("beatucada");
@@ -623,21 +596,26 @@ fn the_evaluation_chooses_only_the_comment() {
             .any(|f| matches!(f, Some(Form::Even | Form::Rough))),
         "{forms:?}"
     );
-    // Its comments are its form's at the frame they were raised.
+    // Its remarks are its settled form's at the frame they were raised.
     let log = eval.session.announcer_log().unwrap();
     let chosen_at = |t: f64| {
         seen.chosen
             .iter()
             .take_while(|&&(at, _)| at <= t + 1e-9)
             .last()
-            .map(|&(_, l)| l)
+            .and_then(|&(_, l)| l)
     };
     let mut comments = 0;
     for m in &log.moments {
+        assert!(
+            !matches!(m.kind.as_str(), "comment_hot" | "comment_good" | "oni"),
+            "{m:?}"
+        );
         let line = match m.kind.as_str() {
-            "comment_hot" => Line::CommentHot,
-            "comment_good" => Line::CommentGood,
-            "oni" => Line::CommentOni,
+            "remark_rough" => Line::Remark(Remark::Rough),
+            "remark_even" => Line::Remark(Remark::Even),
+            "remark_strong" => Line::Remark(Remark::Strong),
+            "remark_on_fire" => Line::Remark(Remark::OnFire),
             _ => continue,
         };
         comments += 1;
@@ -653,8 +631,12 @@ fn the_evaluation_chooses_only_the_comment() {
         );
     }
     assert!(comments > 0);
-    // The stand-in for Rough is never said.
-    assert!(said(&eval.session).iter().all(|(_, kind, _)| kind != "oni"));
+    // Rough is never said.
+    assert!(
+        said(&eval.session)
+            .iter()
+            .all(|(_, kind, _)| kind != "remark_rough")
+    );
     // Today's hot comments come at full life, as the game has them.
     for (t, kind, _) in said(&today.session) {
         if kind == "comment_hot" {
@@ -668,7 +650,10 @@ fn the_evaluation_chooses_only_the_comment() {
         let log = s.announcer_log().unwrap();
         log.moments
             .iter()
-            .filter(|m| !matches!(m.kind.as_str(), "comment_hot" | "comment_good" | "oni"))
+            .filter(|m| {
+                !matches!(m.kind.as_str(), "comment_hot" | "comment_good" | "oni")
+                    && !m.kind.starts_with("remark_")
+            })
             .map(|m| (m.kind.clone(), m.line.clone(), (m.at * 1e3).round() as i64))
             .collect::<Vec<_>>()
     };
@@ -684,10 +669,101 @@ fn the_evaluation_chooses_only_the_comment() {
     assert!(today.lead > 0.0 && today.music_zero.is_finite());
 }
 
+/// The kinds of the remarks and comments said in `s`'s play, each with
+/// the folder said for it.
+fn remarks_said(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<(String, String)> {
+    said(s)
+        .into_iter()
+        .filter(|(_, kind, _)| {
+            kind.starts_with("remark_") || matches!(kind.as_str(), "comment_hot" | "comment_good")
+        })
+        .map(|(_, kind, line)| (kind, line))
+        .collect()
+}
+
+/// A voice of StepMania's own lines alone (no line of ours: no remarks).
+fn stepmania_voice() -> crate::announcer::SharedVoice<f64> {
+    voice_where(|l| l.origin() == ddi_library::announcer::Origin::StepMania)
+}
+
+/// Round S4b (the switch, O14, 2.14 items 28 to 31): under DDI a play of
+/// one's own says the evaluation's remarks, never the life's hot and good
+/// comments; a pack without the remarks' folders says `comment hot` for
+/// Strong and On fire and `comment good` for Even (O2's chains); Rough
+/// says nothing; another ruleset says the life's comments as before, and
+/// tells the director nothing of the evaluation.
+#[test]
+fn under_ddi_the_remarks_are_the_evaluation_s() {
+    let song = bundled("beatucada");
+    let chart = chart_of(&song, ddi_chart::Difficulty::Medium);
+    // Good, then falling apart.
+    let profile: Profile = |p, _| {
+        if p < 0.4 {
+            Hit::new(10.0, 0.0)
+        } else if p < 0.7 {
+            Hit::new(45.0, 0.01)
+        } else {
+            Hit::new(70.0, 0.08)
+        }
+    };
+    let ours = play_side(&song, chart, profile, 0x54b1, made_up_voice(), true);
+    let said = remarks_said(&ours.session);
+    assert!(!said.is_empty());
+    for (kind, line) in &said {
+        let form = kind.strip_prefix("remark_").expect(kind);
+        assert_eq!(*line, format!("gameplay remark {}", form.replace('_', " ")));
+    }
+    assert!(said.iter().any(|(k, _)| k == "remark_even"), "{said:?}");
+    assert!(
+        said.iter()
+            .any(|(k, _)| k == "remark_on_fire" || k == "remark_strong"),
+        "{said:?}"
+    );
+    let log = ours.session.announcer_log().unwrap();
+    assert!(log.moments.iter().any(|m| m.kind == "remarks_wait"));
+    // Rough raised, never said.
+    assert!(
+        log.moments.iter().any(|m| m.kind == "remark_rough"),
+        "{:?}",
+        log.moments.iter().map(|m| &m.kind).collect::<Vec<_>>()
+    );
+    assert!(said.iter().all(|(k, _)| k != "remark_rough"), "{said:?}");
+    // A pack of StepMania's folders alone: the same moments, today's
+    // lines said for them.
+    let sm = play_side(&song, chart, profile, 0x54b1, stepmania_voice(), true);
+    let fell_back = remarks_said(&sm.session);
+    assert!(!fell_back.is_empty());
+    for (kind, line) in &fell_back {
+        let want = match kind.as_str() {
+            "remark_even" => "gameplay comment good",
+            "remark_strong" | "remark_on_fire" => "gameplay comment hot",
+            k => panic!("{k}"),
+        };
+        assert_eq!(line, want, "{fell_back:?}");
+    }
+    // Under ITG: the life's, as before, and no marker of the evaluation.
+    let itg = Settings {
+        ruleset: "itg".into(),
+        ..settings()
+    };
+    let theirs = play_under(&song, chart, profile, 0x54b1, made_up_voice(), true, &itg);
+    let said = remarks_said(&theirs.session);
+    assert!(!said.is_empty());
+    assert!(
+        said.iter().all(|(k, _)| k.starts_with("comment_")),
+        "{said:?}"
+    );
+    let log = theirs.session.announcer_log().unwrap();
+    assert!(
+        log.moments
+            .iter()
+            .all(|m| !m.kind.starts_with("remark_") && m.kind != "remarks_wait")
+    );
+}
+
 /// The built-in English voice for the comparison: each line's takes as a
 /// play decodes them (the first four of its folder by name, as round
-/// S3b's listening files had them), each its decoded length and its tail;
-/// the stand-in for Rough (`comment oni`) left out.
+/// S3b's listening files had them), each its decoded length and its tail.
 fn clank() -> crate::announcer::SharedVoice<f64> {
     let dir =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers/Clank/en");
@@ -701,7 +777,7 @@ fn clank() -> crate::announcer::SharedVoice<f64> {
     folders.sort();
     for d in folders {
         let folder = d.file_name().unwrap().to_string_lossy().into_owned();
-        let Some(line) = Line::parse(&folder).filter(|l| *l != Line::CommentOni) else {
+        let Some(line) = Line::parse(&folder) else {
             continue;
         };
         v.expect([line]);
@@ -731,14 +807,15 @@ fn clank() -> crate::announcer::SharedVoice<f64> {
 }
 
 /// The comments counted as contradicting how the play was going, on
-/// both sides alike: `comment hot` (praise) started while the accuracy
-/// over the last eight bars was under Strong's edge, `comment good`
-/// while it was under Even's (the proposed bands, [`ddi_voice_director::Bands`]).
+/// both sides alike: `comment hot`, `remark strong` and `on fire` (praise)
+/// started while the accuracy over the last eight bars was under Strong's
+/// edge, `comment good` and `remark even` while it was under Even's (the
+/// bands, [`ddi_voice_director::Bands`]).
 fn contradicts(kind: &str, trend: Option<f64>) -> bool {
     let bands = ddi_voice_director::Bands::default();
     match (kind, trend) {
-        ("comment_hot", Some(t)) => t < bands.strong,
-        ("comment_good", Some(t)) => t < bands.even,
+        ("comment_hot" | "remark_strong" | "remark_on_fire", Some(t)) => t < bands.strong,
+        ("comment_good" | "remark_even", Some(t)) => t < bands.even,
         _ => false,
     }
 }
@@ -832,10 +909,10 @@ fn compare_today_and_the_evaluation() {
                 .enumerate()
                 .filter(|(i, m)| {
                     !said.contains(&(*i as u32))
-                        && matches!(
+                        && (matches!(
                             m.kind.as_str(),
                             "comment_hot" | "comment_good" | "danger" | "oni"
-                        )
+                        ) || m.kind.starts_with("remark_"))
                 })
                 .map(|(_, m)| json!({"at": m.at, "kind": m.kind}))
                 .collect();

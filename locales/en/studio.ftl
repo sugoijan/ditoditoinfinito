@@ -360,6 +360,14 @@ studio-line-comment-danger = In danger
 # The comment on a life gauge of lives (a battery).
 studio-line-comment-oni = On lives
 
+# Remarks said now and then under DDI's rules, by how well the recent
+# steps went (not by the life): in place of Doing great and Doing fine
+# there.
+studio-line-remark-rough = Going rough
+studio-line-remark-even = Going steady
+studio-line-remark-strong = Going strong
+studio-line-remark-on-fire = On fire
+
 # A combo reached: a count of notes in a row (each hundred, or any other
 # count a pack has a line for).
 # Variables:
@@ -498,10 +506,18 @@ studio-line-battle-match-placed = Match: fourth or lower
 studio-when-ready = As a song starts.
 studio-when-here-we-go = Just before the first note: it ends half a second before it.
 studio-when-restart = As a song starts again at once (R held, or pressed twice).
-studio-when-comment-hot = Every 10 seconds while the life is full.
-studio-when-comment-good = Every 10 seconds otherwise.
+studio-when-comment-hot = Now and then while the life is full. Under DDI's rules, only in place of Going strong or On fire where the announcer lacks them.
+studio-when-comment-good = Now and then otherwise. Under DDI's rules, only in place of Going steady where the announcer lacks it.
 studio-when-comment-danger = Every 10 seconds while the life is about to run out.
 studio-when-comment-oni = Every 10 seconds on a life gauge of lives (a battery).
+
+# The remarks under DDI's rules (studio-line-remark-*): "now and then",
+# as the comments are, while the play of one's own goes so; never in a
+# battle.
+studio-when-remark-rough = Under DDI's rules, now and then while many of the recent steps are off or missed. The game's own announcers have no line for it and say nothing then.
+studio-when-remark-even = Under DDI's rules, now and then while the recent steps are fair to good.
+studio-when-remark-strong = Under DDI's rules, now and then while the recent steps are very good.
+studio-when-remark-on-fire = Under DDI's rules, now and then while nearly every recent step is spot on.
 
 # A combo line.
 # Variables:
@@ -1097,6 +1113,12 @@ studio-caption-restart = The player restarts the song (R twice).
 studio-caption-full-life = The play goes on at full life.
 studio-caption-below-full = The play goes on below full life.
 studio-caption-danger = The play goes on with the life in danger.
+
+# The remarks' scenes, played under DDI's rules (studio-line-remark-*).
+studio-caption-remark-rough = Under DDI's rules, the play goes on with many steps off.
+studio-caption-remark-even = Under DDI's rules, the play goes on with fair to good steps.
+studio-caption-remark-strong = Under DDI's rules, the play goes on with very good steps.
+studio-caption-remark-on-fire = Under DDI's rules, the play goes on with nearly every step spot on.
 
 # A battery gauge counts lives (misses take one each) in place of a bar.
 studio-caption-battery = The play goes on, on a battery gauge.

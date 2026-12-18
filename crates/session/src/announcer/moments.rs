@@ -11,7 +11,7 @@ use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
 use ddi_engine::rules::FullCombo;
 use ddi_engine::rules::ddi::Lamp as DdiLamp;
 use ddi_engine::rules::{Judgement, Ruleset};
-use ddi_library::announcer::{Battle, Comment, Lamp, Line};
+use ddi_library::announcer::{Battle, Comment, Lamp, Line, Remark};
 use ddi_voice_director::{Moment as Raised, Place};
 
 /// A combo of at least this many broken says `gameplay combo stopped`
@@ -29,6 +29,12 @@ pub fn kind(line: Line) -> &'static str {
         Line::CommentGood => "comment_good",
         Line::CommentDanger => "danger",
         Line::CommentOni => "oni",
+        Line::Remark(r) => match r {
+            Remark::Rough => "remark_rough",
+            Remark::Even => "remark_even",
+            Remark::Strong => "remark_strong",
+            Remark::OnFire => "remark_on_fire",
+        },
         Line::Combo(_) | Line::ComboOverflow => "milestone",
         Line::ComboStopped => "combo_broken",
         Line::FullCombo | Line::FullComboW(_) => "full_combo",
@@ -141,7 +147,10 @@ pub fn step_due(at: f64, due: f64) -> Raised {
 
 /// Whether `kind` is one of the spacing's markers ([`marker`]).
 pub fn is_marker(kind: &str) -> bool {
-    matches!(kind, "expected" | "remarks_open" | "danger_open")
+    matches!(
+        kind,
+        "expected" | "remarks_open" | "danger_open" | "remarks_wait"
+    )
 }
 
 /// A marker of the spacing (round S2d) raised at `at`: `kind`

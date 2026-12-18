@@ -974,6 +974,14 @@ impl<'a> Director<'a> {
         let line = match self.resolve(&wanted, lines) {
             Ok(line) => line,
             Err(reason) => {
+                // Round S4b: the evaluation's remark with no line still
+                // takes the place of one held (the state of then).
+                if kind.has(Tag::Form)
+                    && matches!(reason, Reason::NoLine { .. })
+                    && let Some(h) = self.held.take()
+                {
+                    self.drop_entry(h.entry, t, Reason::Replaced { by: id });
+                }
                 self.drop_entry(id, t, reason);
                 return;
             }

@@ -407,6 +407,58 @@ fn the_evaluation_s_remarks_wait_while_it_is_unsettled() {
     assert_eq!(said_at(&r, 2), Some(30.0));
 }
 
+/// Round S4b (2.14 item 28): Rough, a remark of the evaluation's form
+/// the pack has no line for, is not said and takes the place of a remark
+/// held (the state of then); today's comments keep theirs.
+#[test]
+fn a_rough_remark_with_no_line_takes_the_held_one_s_place() {
+    let open = marker(0.0, "remarks_open", Some(20.0), None);
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            open.clone(),
+            m(10.0, "remark_even"),
+            m(14.0, "remark_rough"),
+        ],
+    );
+    assert!(matches!(
+        r.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Replaced { by: 2 },
+            ..
+        })
+    ));
+    assert!(matches!(
+        r.trace[2].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::NoLine { .. },
+            ..
+        })
+    ));
+    // Even said with comment good, its fallback, where nothing replaces
+    // it.
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[open.clone(), m(10.0, "remark_even")],
+    );
+    assert_eq!(said_at(&r, 1), Some(20.0));
+    assert_eq!(r.trace[1].line.as_deref(), Some("gameplay comment good"));
+    // Today's comment with no line leaves the held one as it was.
+    let mut no_hot = pack(false);
+    no_hot.lines.retain(|l| l.id != "gameplay comment hot");
+    let r = run(
+        &Rules::default(),
+        &no_hot,
+        Place::Play,
+        &[open, m(10.0, "comment_good"), m(14.0, "comment_hot")],
+    );
+    assert_eq!(said_at(&r, 1), Some(20.0));
+}
+
 /// Round S2d: a remark is not started where its voice and the space
 /// ahead reach a line expected; it is held, said after that line (and
 /// the space after it), or at once where the line is no longer

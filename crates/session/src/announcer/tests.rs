@@ -1652,8 +1652,8 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
 fn the_chains_of_step_two_s_lines_are_the_draft_s() {
     let mut checked = 0;
     for (folder, fallbacks) in ddi_voice_director::draft_fallbacks() {
-        // (Lines of later steps: remarks, spots, song select's new
-        // comments, the marks.)
+        // (Lines of later steps: spots, song select's new comments, the
+        // marks.)
         let Some(line) = Line::parse(&folder) else {
             continue;
         };
@@ -1662,12 +1662,14 @@ fn the_chains_of_step_two_s_lines_are_the_draft_s() {
         assert_eq!(chain, want, "{folder}");
         checked += 1;
     }
-    // The lamps, the letters and the places; the standings' change and
-    // near the next letter have none in the draft, and none here.
-    assert_eq!(checked, 25);
+    // The lamps, the letters and the places, and step 4's remarks (round
+    // S4b); the standings' change, near the next letter and Rough's
+    // remark have none in the draft, and none here.
+    assert_eq!(checked, 28);
     let drafted = ddi_voice_director::draft_fallbacks();
     for line in [
         Line::NearNext,
+        Line::Remark(ddi_library::announcer::Remark::Rough),
         Line::Battle(Battle::StandingsLead),
         Line::Battle(Battle::StandingsUp),
         Line::Battle(Battle::StandingsDown),

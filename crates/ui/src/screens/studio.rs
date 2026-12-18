@@ -15,7 +15,7 @@ use ddi_l10n::msg::studio as m;
 use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take};
 use ddi_library::announcer::examples::{self, Set};
 use ddi_library::announcer::{
-    Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Spoken, past_1000,
+    Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken, past_1000,
 };
 use ddi_platform::storage::{self, Area};
 
@@ -102,6 +102,10 @@ pub fn name(line: Line) -> UiText {
         Line::CommentGood => m::line_comment_good(),
         Line::CommentDanger => m::line_comment_danger(),
         Line::CommentOni => m::line_comment_oni(),
+        Line::Remark(Remark::Rough) => m::line_remark_rough(),
+        Line::Remark(Remark::Even) => m::line_remark_even(),
+        Line::Remark(Remark::Strong) => m::line_remark_strong(),
+        Line::Remark(Remark::OnFire) => m::line_remark_on_fire(),
         Line::Combo(n) => m::line_combo(n.to_string()),
         Line::ComboOverflow => m::line_combo_overflow(),
         Line::ComboStopped => m::line_combo_stopped(),
@@ -187,6 +191,10 @@ pub fn when(line: Line) -> UiText {
         Line::CommentGood => m::when_comment_good(),
         Line::CommentDanger => m::when_comment_danger(),
         Line::CommentOni => m::when_comment_oni(),
+        Line::Remark(Remark::Rough) => m::when_remark_rough(),
+        Line::Remark(Remark::Even) => m::when_remark_even(),
+        Line::Remark(Remark::Strong) => m::when_remark_strong(),
+        Line::Remark(Remark::OnFire) => m::when_remark_on_fire(),
         Line::Combo(n) if past_1000(n) => m::when_combo_past_1000(n),
         Line::Combo(n) => m::when_combo(n),
         Line::ComboOverflow => m::when_combo_overflow(),
