@@ -477,6 +477,9 @@ impl Entry {
                         }
                         Reason::Replaced { by } => format!("held, its place taken by #{by}"),
                         Reason::HeldAtEnd { by } => format!("still held at the end, #{by}"),
+                        Reason::SaidThisStretch { by } => {
+                            format!("already said this stretch, by #{by}")
+                        }
                         Reason::PraiseTaken { by } => {
                             format!("#{by} took the praise first")
                         }

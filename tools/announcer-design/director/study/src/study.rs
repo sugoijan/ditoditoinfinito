@@ -173,7 +173,9 @@ pub enum Happening {
     /// danger or oni).
     Comment { at: f64, which: String },
     /// The draft's hidden evaluation came to a state (rough, even,
-    /// strong, on_fire): its remark.
+    /// strong, on_fire): its remark. The same state again goes on with
+    /// its stretch; another begins a new one (round S9: Rough's remark
+    /// is said once a stretch).
     Evaluation { at: f64, state: String },
     /// A trouble spot ended clean (C3).
     SpotClean {
@@ -553,6 +555,7 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
     // StepMania's full combo rule) are left for the earlier proposals.
     let lamp_end = facts_of(s).filter(|_| rules.choices.results_shape == ResultsShape::LampAtEnd);
     let mut ended = false;
+    let mut stretches = ddi_voice_director::Stretches::default();
     for (i, h) in s.happenings.iter().enumerate() {
         match h {
             Happening::Hit { at, combo } => {
@@ -618,7 +621,21 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
                 out.push(moment(*at, &kind, i));
             }
             Happening::Evaluation { at, state } => {
-                out.push(moment(*at, &format!("remark_{state}"), i))
+                // A state the evaluation came to: its stretch numbered as
+                // the game's watch numbers them (round S9), the subject
+                // of a remark said once a stretch (Rough's).
+                let kind = format!("remark_{state}");
+                let stretch = ddi_voice_director::Form::ALL
+                    .into_iter()
+                    .find(|f| f.kind() == kind)
+                    .map(|f| stretches.settled(f));
+                let once = rules
+                    .kind(&kind)
+                    .is_some_and(|k| k.has(ddi_voice_director::Tag::OnceAStretch));
+                out.push(Moment {
+                    subject: stretch.filter(|_| once),
+                    ..moment(*at, &kind, i)
+                })
             }
             Happening::SpotClean { at, first } => {
                 let kind = if *first {

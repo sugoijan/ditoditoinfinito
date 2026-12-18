@@ -606,6 +606,215 @@ fn a_rough_remark_with_no_line_takes_the_held_one_s_place() {
     assert_eq!(said_at(&r, 1), Some(20.0));
 }
 
+/// A pack with Rough's remark (round S9), and a rough remark of stretch
+/// `stretch` raised at `at`.
+fn with_rough() -> Pack {
+    let mut p = pack(true);
+    p.lines.push(line("gameplay remark rough", 1.4, 0.9));
+    p
+}
+
+fn rough(at: f64, stretch: u32) -> Moment {
+    Moment {
+        subject: Some(stretch),
+        ..m(at, "remark_rough")
+    }
+}
+
+/// The rough remarks said in `r`, by their time.
+fn roughs_said(r: &Run) -> Vec<f64> {
+    r.trace
+        .iter()
+        .filter(|e| e.kind == "remark_rough")
+        .filter_map(|e| said_at(r, e.id))
+        .collect()
+}
+
+/// Round S9 (2.14 item 28, decided 2026-12-18): the rough remark is said
+/// once a rough stretch. Three raised in one stretch, each far enough
+/// from the last by the spacing, say one; another stretch, after an even
+/// remark, says it again; the later ones of a stretch are dropped as
+/// already said, the even remark between them as today.
+#[test]
+fn the_rough_remark_is_said_once_a_stretch() {
+    let open = marker(0.0, "remarks_open", Some(5.0), None);
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[
+            open.clone(),
+            rough(10.0, 1),
+            rough(40.0, 1),
+            rough(70.0, 1),
+            m(85.0, "remark_even"),
+            rough(110.0, 2),
+            rough(140.0, 2),
+        ],
+    );
+    assert_eq!(roughs_said(&r), [10.0, 110.0], "{:#?}", fates(&r));
+    for id in [2, 3, 6] {
+        assert_eq!(r.trace[id].fate, Fate::Dropped, "{id}");
+        assert!(
+            matches!(
+                r.trace[id].steps.last(),
+                Some(Step::Dropped {
+                    reason: Reason::SaidThisStretch { by: 1 | 5 },
+                    ..
+                })
+            ),
+            "{:?}",
+            r.trace[id].steps
+        );
+    }
+    // The even remark is said where it was before.
+    let mut no_rule = Rules::default();
+    for k in &mut no_rule.kinds {
+        k.tags.retain(|t| *t != Tag::OnceAStretch);
+    }
+    let before = run(
+        &no_rule,
+        &with_rough(),
+        Place::Play,
+        &[open, rough(10.0, 1), m(85.0, "remark_even")],
+    );
+    assert_eq!(said_at(&r, 4), said_at(&before, 2));
+    // Its words say why.
+    assert!(
+        r.trace[2]
+            .words
+            .iter()
+            .any(|w| w.contains("already said this stretch")),
+        "{:?}",
+        r.trace[2].words
+    );
+}
+
+/// Round S9: a rough remark held by the spacing and then said uses its
+/// stretch up; one that could not be said (held, then its place taken
+/// by danger's comment) does not, and the next of the stretch is said.
+#[test]
+fn a_rough_remark_counts_once_it_is_said() {
+    // Held from 10 until the remarks open at 20, said then.
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            rough(10.0, 1),
+            rough(45.0, 1),
+        ],
+    );
+    assert!(matches!(r.trace[1].steps[0], Step::Held { .. }));
+    assert_eq!(roughs_said(&r), [20.0]);
+    // Held, then danger's comment takes its place: the stretch is not
+    // used up.
+    let mut p = with_rough();
+    p.lines.push(line("gameplay comment danger", 1.9, 1.3));
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            rough(10.0, 1),
+            m(15.0, "danger"),
+            rough(40.0, 1),
+        ],
+    );
+    assert!(
+        matches!(
+            r.trace[1].steps.last(),
+            Some(Step::Dropped {
+                reason: Reason::Replaced { by: 2 },
+                ..
+            })
+        ),
+        "{:?}",
+        r.trace[1].steps
+    );
+    assert_eq!(roughs_said(&r), [40.0]);
+}
+
+/// Round S9: a pack without Rough's line hears nothing of the rule:
+/// every rough remark is dropped for want of a line, takes a held
+/// remark's place, and no remark after it is held back for it.
+#[test]
+fn a_pack_without_the_rough_line_hears_nothing_of_the_rule() {
+    let moments = [
+        marker(0.0, "remarks_open", Some(20.0), None),
+        m(10.0, "remark_even"),
+        rough(14.0, 1),
+        rough(40.0, 1),
+        rough(70.0, 1),
+        m(80.0, "remark_even"),
+        rough(95.0, 2),
+    ];
+    let mut no_rule = Rules::default();
+    for k in &mut no_rule.kinds {
+        k.tags.retain(|t| *t != Tag::OnceAStretch);
+    }
+    let now = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    let before = run(&no_rule, &pack(true), Place::Play, &moments);
+    assert_eq!(now.trace, before.trace);
+    assert_eq!(now.commands, before.commands);
+    assert!(matches!(
+        now.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Replaced { by: 2 },
+            ..
+        })
+    ));
+    for id in [2, 3, 4, 6] {
+        assert!(now.trace[id].unsounded(), "{id}");
+    }
+    assert_eq!(said_at(&now, 5), Some(80.0));
+}
+
+/// Round S9: the rough remark is bad news, so a mistake while it is said
+/// draws no retort (the retort answers praise alone); and a rough
+/// remark whose stretch's number is a mistake's, in the frame the
+/// retort tells that mistake, is not told by it (a subject names a
+/// mistake only on a mistake's moments).
+#[test]
+fn the_rough_remark_never_brings_the_retort() {
+    let open = marker(0.0, "remarks_open", Some(5.0), None);
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[open.clone(), rough(30.0, 1), about(30.4, "mistake", 1)],
+    );
+    assert_eq!(r.trace[1].sense, Some(Sense::BadNews));
+    assert_eq!(roughs_said(&r), [30.0]);
+    assert!(
+        r.trace.iter().all(|e| e.kind != "retort"),
+        "{:#?}",
+        fates(&r)
+    );
+    // Praise speaking, mistake 1 draws the retort; the rough remark of
+    // stretch 1 in its frame is its own.
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[
+            open,
+            m(30.0, "comment_hot"),
+            about(30.8, "mistake", 1),
+            rough(30.8, 1),
+        ],
+    );
+    assert!(
+        r.trace.iter().any(|e| e.kind == "retort"),
+        "{:#?}",
+        fates(&r)
+    );
+    let e = r.trace.iter().find(|e| e.kind == "remark_rough").unwrap();
+    assert_ne!(e.fate, Fate::Told, "{:?}", e.steps);
+}
+
 /// Round S2d: a remark is not started where its voice and the space
 /// ahead reach a line expected; it is held, said after that line (and
 /// the space after it), or at once where the line is no longer

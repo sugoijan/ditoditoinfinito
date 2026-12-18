@@ -271,6 +271,18 @@ pub enum Tag {
     /// Rough, 2.14 item 28, decided 2026-12-18 "for now"), and is not
     /// said.
     Form,
+    /// Said at most once in a stretch of the evaluation's form (round S9,
+    /// 2.14 item 28, decided by the maintainer 2026-12-18: Rough's remark,
+    /// "a long bad passage gets one word of encouragement and then
+    /// quiet"): the moment's [`crate::Moment::subject`] numbers its
+    /// stretch ([`crate::Stretches`]). Once a moment of the kind has been
+    /// said (started, cut or not), another of the same stretch is dropped
+    /// ([`crate::Reason::SaidThisStretch`]) and takes the place of a
+    /// remark held, as one with no line does ([`Tag::Form`]). One raised
+    /// and not said (held, then replaced or dropped at the end; behind
+    /// another line) leaves its stretch as it was. A moment with no
+    /// subject (a log kept before the rule) is not held to it.
+    OnceAStretch,
 }
 
 /// How far apart the remarks are (round S2d, the maintainer's of
@@ -1033,12 +1045,14 @@ fn kinds() -> Vec<Kind> {
             "gameplay comment good",
             &[ev],
         ),
+        // Said once a rough stretch (round S9, 2.14 item 28, decided
+        // 2026-12-18).
         remark(
             "remark_rough",
             Draft,
             BadNews,
             "gameplay remark rough",
-            &[ev, Tag::Form],
+            &[ev, Tag::Form, Tag::OnceAStretch],
         ),
         remark(
             "remark_even",

@@ -39,7 +39,7 @@ mod words;
 
 pub use comeback::{Comebacks, Gauge, Watch, comebacks};
 pub use evaluation::{
-    Bands, EVALUATION, Evaluation, Form, Judged, Point as EvaluationPoint,
+    Bands, EVALUATION, Evaluation, Form, Judged, Point as EvaluationPoint, Stretches,
     Watch as EvaluationWatch, evaluate,
 };
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
@@ -518,6 +518,10 @@ pub enum Reason {
     /// A retort waiting for its praise to be heard (round S3c): entry
     /// `by` (an urgent line, an outcome) took the praise first.
     PraiseTaken { by: usize },
+    /// A remark said once a stretch of the evaluation's form
+    /// ([`crate::Tag::OnceAStretch`], round S9: Rough's) was said in this
+    /// stretch already, by entry `by`.
+    SaidThisStretch { by: usize },
 }
 
 /// A moment's end, in one word.

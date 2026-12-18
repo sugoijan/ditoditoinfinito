@@ -1,0 +1,582 @@
+{
+  "assumed": [
+    "gameplay remark rough"
+  ],
+  "moments": [
+    {
+      "at": 20.0,
+      "kind": "remark_rough",
+      "subject": 1,
+      "source": 1
+    },
+    {
+      "at": 42.0,
+      "kind": "remark_rough",
+      "subject": 1,
+      "source": 2
+    },
+    {
+      "at": 70.0,
+      "kind": "remark_even",
+      "source": 3
+    },
+    {
+      "at": 95.0,
+      "kind": "remark_rough",
+      "subject": 3,
+      "source": 4
+    },
+    {
+      "at": 117.0,
+      "kind": "remark_rough",
+      "subject": 3,
+      "source": 5
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 20.0,
+      "region": "evaluation",
+      "phase": "eval_rough"
+    },
+    {
+      "at": 70.0,
+      "region": "evaluation",
+      "phase": "eval_even"
+    },
+    {
+      "at": 95.0,
+      "region": "evaluation",
+      "phase": "eval_rough"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 20.0,
+        "line": "gameplay remark rough",
+        "take": 0,
+        "voiced_end": 20.9,
+        "sound_end": 21.5
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 2,
+        "at": 70.0,
+        "line": "gameplay comment good",
+        "take": 0,
+        "file": "Clank/en/gameplay comment good/good-keep-going.mp3",
+        "voiced_end": 71.26,
+        "sound_end": 71.933
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 3,
+        "at": 95.0,
+        "line": "gameplay remark rough",
+        "take": 0,
+        "voiced_end": 95.9,
+        "sound_end": 96.5
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 20.0,
+        "kind": "remark_rough",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay remark rough",
+        "until": 22.0,
+        "subject": 1,
+        "steps": [
+          {
+            "step": "said",
+            "at": 20.0,
+            "take": 0,
+            "voiced_end": 20.9,
+            "sound_end": 21.5,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 20.00 (take 1): its voice to 20.90, its sound to 21.50."
+        ],
+        "state": {
+          "at": 20.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 42.0,
+        "kind": "remark_rough",
+        "moment": 1,
+        "source": 2,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 1,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 42.0,
+            "reason": {
+              "why": "said_this_stretch",
+              "by": 0
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 42.00: already said this stretch, by #0 remark_rough: said once in each stretch of its form (2.14 item 28, decided 2026-12-18)."
+        ],
+        "state": {
+          "at": 42.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 70.0,
+        "kind": "remark_even",
+        "moment": 2,
+        "source": 3,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "gameplay comment good",
+        "until": 72.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "gameplay remark even",
+            "said": "gameplay comment good"
+          },
+          {
+            "step": "said",
+            "at": 70.0,
+            "take": 0,
+            "voiced_end": 71.26,
+            "sound_end": 71.933,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "The pack has no \"gameplay remark even\"; its fallback \"gameplay comment good\" is said instead.",
+          "Said at 70.00 (take 1): its voice to 71.26, its sound to 71.93."
+        ],
+        "state": {
+          "at": 70.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 95.0,
+        "kind": "remark_rough",
+        "moment": 3,
+        "source": 4,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay remark rough",
+        "until": 97.0,
+        "subject": 3,
+        "steps": [
+          {
+            "step": "said",
+            "at": 95.0,
+            "take": 0,
+            "voiced_end": 95.9,
+            "sound_end": 96.5,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 95.00 (take 1): its voice to 95.90, its sound to 96.50."
+        ],
+        "state": {
+          "at": 95.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 117.0,
+        "kind": "remark_rough",
+        "moment": 4,
+        "source": 5,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 3,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 117.0,
+            "reason": {
+              "why": "said_this_stretch",
+              "by": 3
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "Dropped at 117.00: already said this stretch, by #3 remark_rough: said once in each stretch of its form (2.14 item 28, decided 2026-12-18)."
+        ],
+        "state": {
+          "at": 117.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 20.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "remark_rough",
+          "line": "gameplay remark rough",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 20.0,
+          "voiced_end": 20.9,
+          "sound_end": 21.5
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 20.9,
+        "speaking": {
+          "entry": 0,
+          "kind": "remark_rough",
+          "line": "gameplay remark rough",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 20.0,
+          "voiced_end": 20.9,
+          "sound_end": 21.5
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 21.5,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 42.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 70.0,
+        "speaking": {
+          "entry": 2,
+          "kind": "remark_even",
+          "line": "gameplay comment good",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 70.0,
+          "voiced_end": 71.26,
+          "sound_end": 71.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 71.26,
+        "speaking": {
+          "entry": 2,
+          "kind": "remark_even",
+          "line": "gameplay comment good",
+          "class": "remark",
+          "sense": "neutral",
+          "start": 70.0,
+          "voiced_end": 71.26,
+          "sound_end": 71.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 71.933,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 95.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "remark_rough",
+          "line": "gameplay remark rough",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 95.0,
+          "voiced_end": 95.9,
+          "sound_end": 96.5
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 95.9,
+        "speaking": {
+          "entry": 3,
+          "kind": "remark_rough",
+          "line": "gameplay remark rough",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 95.0,
+          "voiced_end": 95.9,
+          "sound_end": 96.5
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 96.5,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 117.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

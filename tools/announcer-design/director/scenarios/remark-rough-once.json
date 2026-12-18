@@ -1,0 +1,50 @@
+{
+  "id": "remark-rough-once",
+  "title": "Item 28 decided: Rough's remark once a rough stretch",
+  "place": "play",
+  "from": 0,
+  "to": 130,
+  "about": "2.14 item 28 (decided 2026-12-18; scripted): a long rough stretch from 20.0 hears its remark once; raised again at 42.0 in the same stretch, it is dropped as already said, and the game raises it no more in that stretch. Even settles at 70.0 (its remark said as ever); Rough again at 95.0 is a new stretch, its remark said; raised again at 117.0, dropped. Rough's line is assumed where the pack lacks it.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "evaluation",
+      "at": 20.0,
+      "state": "rough"
+    },
+    {
+      "what": "evaluation",
+      "at": 42.0,
+      "state": "rough"
+    },
+    {
+      "what": "evaluation",
+      "at": 70.0,
+      "state": "even"
+    },
+    {
+      "what": "evaluation",
+      "at": 95.0,
+      "state": "rough"
+    },
+    {
+      "what": "evaluation",
+      "at": 117.0,
+      "state": "rough"
+    }
+  ],
+  "assumes": [
+    {
+      "id": "gameplay remark rough",
+      "takes": [
+        {
+          "length": 1.5,
+          "voiced": 0.9
+        }
+      ]
+    }
+  ]
+}

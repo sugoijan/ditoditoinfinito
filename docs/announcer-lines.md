@@ -352,7 +352,7 @@ silence.
 | `gameplay remark even` | Under DDI (since 2026-12-18), in place of `comment good`: now and then while the recent steps are fair to good (below) | `gameplay comment good` | ours |
 | `gameplay remark strong` | Under DDI, the same while they are very good | `gameplay comment hot` | ours |
 | `gameplay remark on fire` | Under DDI, the same while nearly every one is spot on | `gameplay comment hot` | ours |
-| `gameplay remark rough` | Under DDI, the same while many are off or missed. Our own announcers have none: they say nothing then | nothing | ours |
+| `gameplay remark rough` | Under DDI, while many are off or missed: once in each rough stretch (below). Our own announcers have none: they say nothing then | nothing | ours |
 | `gameplay comment danger` | The same, while the gauge is in danger (never with failing off), spaced by numbers of its own | nothing | SM |
 | `gameplay comment oni` | The same, on a gauge of lives (StepMania's battery, DDR's LIFE4 and RISKY) | the life's comment above | SM |
 | `gameplay 100 combo` … `gameplay 1000 combo` | The combo reaching each hundred | nothing | SM |
@@ -414,6 +414,19 @@ one's), and a remark is said only where the last bar ended agrees with
 the state; otherwise it waits, and says the state as it is when it
 agrees. `comment danger` and `comment oni` stay the life's, and a
 battle says none of the remarks.
+
+`remark rough` is said once a rough stretch (since 2026-12-18), in
+every pack that has the folder, ours or yours: a stretch runs from the
+state settling in rough until it settles in another band (a bar or two
+of another band in between, with rough again after it, is the same
+stretch). After your rough line has been said once, the rough remarks
+raised again in that stretch are not said, and nothing else waits for
+them; the next stretch says it again, spaced as above. A rough remark
+that was raised and could not be said (held by the spacing and then
+replaced, or still held when the play ended) does not use the stretch
+up. So write it as one word of encouragement for a long bad passage,
+not something to hear again and again. A pack without the folder says
+nothing then, as before.
 
 Under DDI (since 2026-12-16) the play's end says its lamp's line alone,
 as the end comes (the last note judged, or the song's end where the

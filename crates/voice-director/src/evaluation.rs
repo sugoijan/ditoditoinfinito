@@ -24,6 +24,12 @@
 //!   and waits otherwise (2.14 item 30, the maintainer's of 2026-12-18,
 //!   "for now"). The hysteresis is unchanged.
 //!
+//! - **Stretches** ([`Stretches`], [`Watch::stretch`]): from the form
+//!   settling in a band until it settles in another, numbered in turn, so
+//!   that a remark said once a stretch (Rough's, round S9, 2.14 item 28,
+//!   decided 2026-12-18) knows which it is in. A stretch is not ended by
+//!   a while unsettled: settling back in the same band goes on with it.
+//!
 //! Every number PROPOSED (round S4a), named here, to be tuned:
 //! [`EVALUATION`]. A bar is four beats; the caller says which bar a
 //! judgment falls in (the bar of the time it was judged, so that bars
@@ -132,6 +138,38 @@ impl Form {
     }
 }
 
+/// The stretches of the evaluation's settled form (round S9, 2.14 item
+/// 28, decided by the maintainer 2026-12-18): a stretch runs from the
+/// form settling in a band ([`Watch::settled`]) until it settles in
+/// another; each is numbered, from 1, as it begins. A while unsettled
+/// between two settlings in the same band does not end it. The game's
+/// watch keeps one ([`Watch::stretch`]); the study numbers its scripted
+/// states with one, so that both number them alike.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stretches {
+    /// The band the form last settled in.
+    form: Option<Form>,
+    /// The number of the stretch it is in (0: none yet).
+    count: u32,
+}
+
+impl Stretches {
+    /// The form settled in `form`: the number of the stretch it is in now,
+    /// a new one where it last settled in another band.
+    pub fn settled(&mut self, form: Form) -> u32 {
+        if self.form != Some(form) {
+            self.form = Some(form);
+            self.count = self.count.saturating_add(1);
+        }
+        self.count
+    }
+
+    /// The number of the stretch now; 0 before the form first settled.
+    pub fn now(&self) -> u32 {
+        self.count
+    }
+}
+
 /// One judgment.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Judged {
@@ -198,6 +236,8 @@ pub struct Watch {
     band: Option<Form>,
     /// How many bars ended with judgments, of all.
     count: u32,
+    /// The stretches its settled form went through (round S9).
+    stretches: Stretches,
 }
 
 impl Watch {
@@ -215,6 +255,7 @@ impl Watch {
             side: None,
             band: None,
             count: 0,
+            stretches: Stretches::default(),
         }
     }
 
@@ -261,6 +302,9 @@ impl Watch {
         let band = self.rule.bands.of(trend);
         self.band = Some(band);
         self.settle(band);
+        if let Some(form) = self.settled() {
+            self.stretches.settled(form);
+        }
         Some(Point {
             at,
             bar: ended.bar,
@@ -333,6 +377,13 @@ impl Watch {
     /// with it: a remark waits ([`Watch::settled`]).
     pub fn unsettled(&self) -> bool {
         self.form.is_some() && self.settled().is_none()
+    }
+
+    /// The number of the stretch the settled form is in ([`Stretches`],
+    /// round S9): from 1, each time the form settles in a band other than
+    /// the last it settled in; 0 before it first settled.
+    pub fn stretch(&self) -> u32 {
+        self.stretches.now()
     }
 
     /// How many bars with judgments have ended.
@@ -649,6 +700,50 @@ mod tests {
         feed(&mut w, 0.70);
         feed(&mut w, 0.40);
         assert_eq!(w.settled(), Some(Form::Rough));
+    }
+
+    /// Round S9: a stretch runs from the form settling in a band until it
+    /// settles in another; a while unsettled between two settlings in one
+    /// band goes on with the same stretch.
+    #[test]
+    fn a_stretch_lasts_until_the_form_settles_in_another_band() {
+        let rule = Evaluation {
+            bars: 1,
+            ..Evaluation::default()
+        };
+        let mut w = Watch::new(&rule);
+        let (mut t, mut bar) = (0.0, 0);
+        let mut feed = |w: &mut Watch, share: f64| {
+            let points = (share * 500.0).round() as i64;
+            for k in 0..10 {
+                w.judged(&Judged {
+                    at: t,
+                    bar,
+                    points: points / 10 + i64::from(k < points % 10),
+                    most: 50,
+                });
+                t += 0.1;
+            }
+            bar += 1;
+            w.close_before(bar, t);
+            (w.settled(), w.stretch())
+        };
+        assert_eq!(feed(&mut w, 0.40), (None, 0));
+        assert_eq!(feed(&mut w, 0.40), (Some(Form::Rough), 1));
+        // One bar of Even: unsettled, the same stretch; back in Rough, it
+        // goes on.
+        assert_eq!(feed(&mut w, 0.70), (None, 1));
+        assert_eq!(feed(&mut w, 0.45), (Some(Form::Rough), 1));
+        // Settled in Even: a new stretch; Rough again, another.
+        assert_eq!(feed(&mut w, 0.70), (None, 1));
+        assert_eq!(feed(&mut w, 0.70), (Some(Form::Even), 2));
+        assert_eq!(feed(&mut w, 0.40), (None, 2));
+        assert_eq!(feed(&mut w, 0.40), (Some(Form::Rough), 3));
+        // The study's numbering of its scripted states is the same rule.
+        let mut s = Stretches::default();
+        let forms = [Form::Rough, Form::Rough, Form::Even, Form::Rough];
+        assert_eq!(forms.map(|f| s.settled(f)), [1, 1, 2, 3]);
+        assert_eq!(s.now(), 3);
     }
 
     /// The failing play of round S4a's comparison: a trend at 47.8% under
