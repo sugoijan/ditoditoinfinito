@@ -1362,7 +1362,7 @@ impl SelectScreen {
             {
                 let (charts, _) = self.charts();
                 if let Some(k) = charts.iter().position(|c| c.index == *chart) {
-                    self.preferred = charts[k].difficulty;
+                    self.chart_says_difficulty(charts[k].difficulty);
                     self.pick = Some(k);
                 }
             }

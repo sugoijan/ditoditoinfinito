@@ -308,6 +308,9 @@ pub struct SelectPlace {
     pub song: Option<String>,
     pub chart: Option<usize>,
     pub style: String,
+    /// The difficulty the player chose (kept as theirs: the chart shown
+    /// may be another, the closest the song has).
+    pub difficulty: Option<Difficulty>,
     pub search: String,
     /// The packs closed, by name (`None`: the bundled songs).
     pub closed: Vec<Option<String>>,
@@ -926,7 +929,13 @@ pub struct SelectScreen {
     /// Each song's search text, folded.
     haystacks: Vec<String>,
     style: usize,
+    /// The difficulty the player chose: only their own choice of a chart
+    /// changes it (a song without it shows the closest chart it has).
     preferred: Difficulty,
+    /// The place kept the difficulty chosen (`SelectData::preferred`), or
+    /// the player chose one here: a chart restored is shown and no more
+    /// ([`SelectScreen::chart_says_difficulty`]).
+    preferred_kept: bool,
     /// The ladder's chart picked for the song shown.
     pick: Option<usize>,
     /// The one pack open (a search shows every pack's matches); the
@@ -1091,6 +1100,7 @@ impl SelectScreen {
             enter: EnterKey::Search,
             max_chars: Some(80),
         };
+        let preferred_kept = data.preferred.is_some();
         let preferred = data.preferred.unwrap_or(Difficulty::Hard);
         let notices = data.notices.clone();
         let import = Rc::new(RefCell::new(data.import.clone()));
@@ -1104,6 +1114,7 @@ impl SelectScreen {
             haystacks: Vec::new(),
             style: 0,
             preferred,
+            preferred_kept,
             pick: None,
             open_pack: None,
             packs_version: 0,
@@ -1437,12 +1448,23 @@ impl SelectScreen {
         self.call(SelectCall::WatchPlay(id), cx);
     }
 
+    /// A chart restored (the start song's, a place's) says the difficulty
+    /// chosen only where the place kept none (one kept before it kept
+    /// it), and once: after that only the player's own choice of a chart
+    /// changes it, never a song that lacks it and shows another.
+    pub(super) fn chart_says_difficulty(&mut self, of_chart: Difficulty) {
+        if !self.preferred_kept {
+            self.preferred = of_chart;
+            self.preferred_kept = true;
+        }
+    }
+
     /// The chart to show first for the start song (the last one started).
     pub fn with_chart(mut self, index: usize) -> SelectScreen {
         self.follow();
         let (charts, _) = self.charts();
         if let Some(k) = charts.iter().position(|c| c.index == index) {
-            self.preferred = charts[k].difficulty;
+            self.chart_says_difficulty(charts[k].difficulty);
             self.pick = Some(k);
         }
         self
@@ -1616,7 +1638,7 @@ impl SelectScreen {
                 if let Some(chart) = chart {
                     let (charts, _) = self.charts();
                     if let Some(k) = charts.iter().position(|c| c.index == chart) {
-                        self.preferred = charts[k].difficulty;
+                        self.chart_says_difficulty(charts[k].difficulty);
                         self.pick = Some(k);
                     }
                 }
@@ -3416,6 +3438,7 @@ impl SelectScreen {
             song: self.place_song().cloned(),
             chart,
             style: self.style_id().to_string(),
+            difficulty: Some(self.preferred),
             search: self.search.text.clone(),
             closed: self.place_closed().cloned().collect(),
         };
@@ -3454,6 +3477,7 @@ impl SelectScreen {
             && told.song.as_ref() == self.place_song()
             && told.chart == chart
             && told.style == self.style_id()
+            && told.difficulty == Some(self.preferred)
             && told.search == self.search.text
     }
 
@@ -3760,6 +3784,7 @@ impl SelectScreen {
             return;
         }
         self.preferred = charts[to].difficulty;
+        self.preferred_kept = true;
         self.pick = Some(to);
         self.room_remember_chart();
         self.fill_charts(root);
@@ -3783,6 +3808,7 @@ impl SelectScreen {
             return;
         }
         self.preferred = charts[to].difficulty;
+        self.preferred_kept = true;
         self.pick = Some(to);
         self.room_remember_chart();
         self.fill_charts(root);
