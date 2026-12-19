@@ -62,17 +62,17 @@ are labels only.
   `crates/hand-pose/` the dancing hand.
 - `crates/opus-worker/`, `crates/svg-worker/`, `crates/msd-worker/` the
   web's workers (the Ogg Opus fallback, skins' SVG images, chart ratings);
-  `crates/share-protocol/`, `crates/source-protocol/`,
-  `crates/importer-protocol/` wire contracts; `crates/source-host/` the
+  `crates/share-protocol/`, `crates/source-protocol/` wire contracts;
+  `crates/source-host/` the
   desktop's host for song source plugins; `crates/source-sdk/` the kit
   for writing one, and `crates/source-test-plugins/` the synthetic ones
   the host's tests run (neither packaged); `crates/voice-director/` the
   announcer director's core; `crates/icon/` the brand icon's compositor.
 - `xtask/` generators and build steps; `tools/` development tools and
-  studies, `tools/package/` the desktop's packaging,
-  `tools/danoni-importer/` and `tools/danoni-dump/` the Dancing☆Onigiri URL
-  importer; `video/` the software video decoder (FFmpeg, never linked into
-  the game).
+  studies, `tools/package/` the desktop's packaging; `video/` the software
+  video decoder (FFmpeg, never linked into the game). The Dancing☆Onigiri
+  URL importer is no longer here: it is the song source plugin `danoni`,
+  built from a repository of its own against this checkout beside it.
 - `assets/` bundled songs, noteskins, fonts, announcers and emotes, each
   with its `PROVENANCE.toml`; `credits/` the credits and their records;
   `site/` the web page; `docs/` the README's pictures and
@@ -80,13 +80,9 @@ are labels only.
 
 ## Commands
 
-- `cargo build` builds the game without the Dancing☆Onigiri URL importer,
-  an extra on macOS and x86_64 Linux: `--features danoni-importer` (a JDK,
-  CMake and Python 3.11+ at build time; the first build fetches pinned
-  public build inputs). Songs it imported are listed only by a build that
-  has it. With the feature, `DDI_IMPORTER_TEST_ONLY=1` skips the
-  preparation in debug unit/check builds, leaves import unavailable and
-  cannot be packaged.
+- `cargo build` builds the game. The songs the game's former built-in
+  URL importer kept (the data folder's `danoni/`) are left as they are
+  and listed by the plugin `danoni`, which the game gives that store.
 - `cargo run` opens the desktop app on our theme's silent start menu
   (`--profile desktop` for smooth frames: `release` is the wasm bundle's,
   tuned for size and aborting on panics). **Agents' runs of the app set

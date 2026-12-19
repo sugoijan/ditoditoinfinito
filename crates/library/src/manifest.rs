@@ -215,7 +215,8 @@ pub fn with_chart_variants(entry: &ManifestEntry, song: &Song) -> ManifestEntry 
 }
 
 /// The entry a store kept outside the library's folders admitted (the
-/// DanOni importer's, its `.ssc` text `ssc`), as the game lists it: the
+/// DanOni importer's, its `.ssc` text `ssc`; that plugin's tests check
+/// its songs with it), as the game lists it: the
 /// admitted charts each still the chart they were, none of them a derived
 /// version, and the chart variants added after them
 /// ([`with_chart_variants`]). Why not, in English for the log.

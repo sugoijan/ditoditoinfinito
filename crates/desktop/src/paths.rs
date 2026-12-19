@@ -356,7 +356,7 @@ pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// The folders a package keeps the game's own files in (`assets/`,
-/// `video/`, `danoni-importer/`), nearest first: the executable's folder
+/// `video/`), nearest first: the executable's folder
 /// (the relocatable folder, a build's profile folder) and, for an
 /// executable in a macOS app's `Contents/MacOS/`, the app's
 /// `Contents/Helpers/` (executables) and `Contents/Resources/` (the rest;

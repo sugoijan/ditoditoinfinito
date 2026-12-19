@@ -535,9 +535,9 @@ impl Host {
 
     /// Holds `plugin` back, or lets it go: while held, nothing is started
     /// in it (what it is asked is kept, as while quiet, and started once
-    /// it is let go). For another program on the folders it is given (the
-    /// game's own DanOni importer on the store the plugin `danoni` is
-    /// given, round DN3): never two programs on one store.
+    /// it is let go). For another program on the folders it is given
+    /// (the game's former built-in DanOni importer on the store the plugin
+    /// `danoni` is given, round DN3): never two programs on one store.
     pub fn hold(&mut self, plugin: &str, held: bool) {
         if held {
             self.held.insert(plugin.to_string());

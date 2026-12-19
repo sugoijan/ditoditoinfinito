@@ -61,8 +61,8 @@ geometry, satin highlights and convex Space crown.
 
 `preview.rs` is the reusable offscreen capture fixture: copy it temporarily
 into `crates/desktop/tests/keycap_preview.rs`, build that test with
-`DDI_IMPORTER_TEST_ONLY=1 cargo test -p ddi-desktop --no-default-features
---test keycap_preview --no-run`, then run its executable through the repository
+`cargo test -p ddi-desktop --no-default-features --test keycap_preview
+--no-run`, then run its executable through the repository
 watchdog with an isolated `DDI_HOME` and `DDI_OFFSCREEN_PPM` naming its output.
 Omit `DDI_KEYCAP_MATERIAL` for the app default, or set it to `A1`, `A2`, `LIGHT`
 or `GRAY` for an earlier alternative. Remove the temporary test afterward.

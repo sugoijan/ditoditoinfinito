@@ -406,8 +406,7 @@ pub enum ImportReportView {
         report: ddi_library::report::ImportReport,
         details: bool,
     },
-    /// Worded by its importer (desktop's URL import), in messages of
-    /// its own.
+    /// Worded by the shell, in messages of its own.
     Worded {
         summary: String,
         error: bool,

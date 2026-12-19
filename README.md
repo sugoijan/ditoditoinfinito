@@ -39,8 +39,7 @@ Tasks (`just --list` shows them all):
 - `cargo run` — the desktop app (`--profile desktop` for a fast build; add
   song folders under Settings → Songs). Its default build also builds FFmpeg for
   the movie decoder's helper (not on Windows); `--no-default-features` leaves
-  it out. `--features danoni-importer` adds the Dancing☆Onigiri URL importer on
-  macOS and x86_64 Linux (a JDK, CMake and Python 3.11+). On Linux it builds against
+  it out. On Linux it builds against
   ALSA, udev and OpenSSL: `libasound2-dev`, `libudev-dev`, `libssl-dev`
 
 Generated files: `cargo run -p xtask -- gen-songs` writes `target/songs/index.json`
@@ -66,7 +65,9 @@ Workspace layout: the Rust crates live in `crates/`:
   private server too), `share-protocol/` (songs shared by link), `chat/`
   (a room host's Twitch chat);
 - song sources on desktop: `source-protocol/` (the plugins' protocol),
-  `source-host/` (the desktop's host for them);
+  `source-host/` (the desktop's host for them), `source-sdk/` (the kit
+  for writing one) and `source-test-plugins/` (the synthetic ones the
+  host's tests run);
 - chart ratings: `msd/` (Etterna's MSD for four keys), `rating/` (the
   game's own difficulty estimate);
 - the dancing hand: `character/`, `hand-plan/`, `hand-pose/`,
@@ -74,12 +75,10 @@ Workspace layout: the Rust crates live in `crates/`:
 - the shells: `app/` (the game: the web shell on wasm, the desktop shell
   natively), `web/` (web shell), `desktop/` (desktop shell), and the web's
   workers `opus-worker/`, `svg-worker/` and `msd-worker/`;
-- build support: `icon/` (the app icon), `importer-protocol/` (the
-  desktop's DanOni importer helper's messages).
+- build support: `icon/` (the app icon).
 
 Beside them: `site/` (the web page Trunk builds), `video/` (the movie
-decoder), `tools/` (the DanOni importer and SDK, packaging, design
-studies), `xtask/` (SEO fragments, song manifest, indexes, credits).
+decoder), `tools/` (packaging, design studies), `xtask/` (SEO fragments, song manifest, indexes, credits).
 `AGENTS.md` has more.
 
 ## Bundled songs
