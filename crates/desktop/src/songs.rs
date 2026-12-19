@@ -224,6 +224,12 @@ impl KeptRead {
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
             };
             let (plugin, generation, _) = self.running.remove(i);
+            if stores.is_none() {
+                // The registry unreadable: not known to be listed, so read
+                // again once it can be read (review 6, item 7).
+                self.forget(&plugin, generation);
+                continue;
+            }
             if current(&plugin) != Some(generation) {
                 continue;
             }
@@ -287,6 +293,16 @@ impl KeptRead {
             self.start(plugin, *generation, songs.clone(), taken, wake.clone());
         }
         polled
+    }
+
+    /// `plugin`'s read of `generation` ended unlisted while the registry
+    /// could not be read: the store is read again on the next look that
+    /// can read it.
+    fn forget(&mut self, plugin: &str, generation: u64) {
+        if self.read.get(plugin) == Some(&generation) {
+            self.read.remove(plugin);
+        }
+        self.seen = None;
     }
 
     /// `plugin`'s store (`songs`, at `generation`) read on a thread of
@@ -2261,6 +2277,44 @@ mod kept_tests {
         );
         assert_eq!(kept_hook::reads(plugin), 4);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A read that ends, or is lost, while the stores cannot be read is
+    /// not kept as listed: once they can be read again at the same
+    /// generation, the store is read again and its songs listed (review
+    /// 6, item 7: they were dropped with `read` keeping their generation,
+    /// so the store stayed unlisted until its next admission).
+    #[test]
+    fn a_kept_read_ended_while_the_stores_are_unreadable_is_read_again() {
+        for (plugin, fail) in [
+            ("unreadable-done", None),
+            ("unreadable-lost", Some(kept_hook::Fail::Die)),
+        ] {
+            let (root, songs) = store(plugin);
+            if let Some(how) = fail {
+                kept_hook::fail(plugin, how, 1);
+            }
+            let mut kept = KeptRead::default();
+            let at = stores(plugin, 1, &songs);
+            let polled = kept.poll(Some(&at), HashSet::new, None);
+            assert!(polled.done.is_empty() && kept.running.len() == 1);
+            // The read ends while the registry cannot be read.
+            let started = std::time::Instant::now();
+            while !kept.running.is_empty() {
+                assert!(kept.poll(None, HashSet::new, None).done.is_empty());
+                assert!(
+                    started.elapsed() < std::time::Duration::from_secs(60),
+                    "a read never ended"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert_eq!(
+                until_idle(&mut kept, &at),
+                [(1, vec!["k-1".to_string(), "k-2".to_string()])],
+                "{plugin}"
+            );
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 
     /// After a store's admission, only the songs whose folders read
