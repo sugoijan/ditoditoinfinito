@@ -378,7 +378,7 @@ pub fn plays_ddi(settings: &ddi_ui::state::settings::Settings, chart: &ddi_chart
 /// Song select's sounds to decode: up to [`MENU_VARIANTS`] of each of
 /// its lines, the next of each line's bag, its intro's first. Song select
 /// keeps them for the session and speaks each line's in turn
-/// ([`Voice::next`]), so entering it again says another of the intro's
+/// ([`Voice::next_asked`]), so entering it again says another of the intro's
 /// sounds (round D, 2026-11-14: with one sound a line, as before, every
 /// entering said the same sound, heard as the line said twice).
 ///
@@ -710,12 +710,11 @@ pub struct Voice<B> {
     /// Its pack's classes and senses for its lines (round S7a).
     line_marks: BTreeMap<Line, LineMark>,
     /// Its pack's senses and conditions for its takes, by line and file
-    /// ([`file_id`]).
-    take_marks: HashMap<(Line, u64), TakeMark>,
-    /// A file several takes of a line share with other marks (round FD,
-    /// item 1, `Marks::each`): each of its sounds' marks in order, its
-    /// `k`th sound the voice holds for the line saying the `k`th.
-    each_marks: HashMap<(Line, u64), Vec<TakeMark>>,
+    /// ([`file_id`]): a take's one mark; a file several takes of a line
+    /// share with other marks (round FD, item 1, `Marks::each`), each of
+    /// its sounds' marks in order, its `k`th sound the voice holds for
+    /// the line saying the `k`th.
+    marks: HashMap<(Line, u64), Vec<TakeMark>>,
     /// Each of [`Mended::replaced`]'s places among the stored takes, as
     /// found ([`Voice::mend`]).
     mend_order: Vec<usize>,
@@ -742,8 +741,7 @@ impl<B> Default for Voice<B> {
             made: None,
             heard: None,
             line_marks: BTreeMap::new(),
-            take_marks: HashMap::new(),
-            each_marks: HashMap::new(),
+            marks: HashMap::new(),
             mend_order: Vec::new(),
         }
     }
@@ -818,26 +816,26 @@ impl<B> Voice<B> {
             .iter()
             .filter_map(|(folder, m)| Some((Line::parse(folder)?, *m)))
             .collect();
-        self.take_marks = marks
-            .takes
-            .iter()
-            .filter_map(|(folder, takes)| Some((Line::parse(folder)?, takes)))
-            .flat_map(|(line, takes)| {
-                takes
-                    .iter()
-                    .map(move |(file, m)| ((line, file_id(file)), m.clone()))
-            })
+        // A take's mark, a shared file's marks over it where it has some
+        // ([`Marks::take_at`]).
+        fn by_line<T: Clone>(
+            map: &BTreeMap<String, BTreeMap<String, T>>,
+        ) -> HashMap<(Line, u64), T> {
+            (map.iter())
+                .filter_map(|(folder, files)| Some((Line::parse(folder)?, files)))
+                .flat_map(|(line, files)| {
+                    (files.iter()).map(move |(file, m)| ((line, file_id(file)), m.clone()))
+                })
+                .collect()
+        }
+        self.marks = (by_line(&marks.takes).into_iter())
+            .map(|(k, m)| (k, vec![m]))
             .collect();
-        self.each_marks = marks
-            .each
-            .iter()
-            .filter_map(|(folder, files)| Some((Line::parse(folder)?, files)))
-            .flat_map(|(line, files)| {
-                files
-                    .iter()
-                    .map(move |(file, m)| ((line, file_id(file)), m.clone()))
-            })
-            .collect();
+        for (k, each) in by_line(&marks.each) {
+            if !each.is_empty() {
+                self.marks.insert(k, each);
+            }
+        }
         // Said as the voice is made, the pack read (round FD, item 1).
         for t in &marks.twice {
             ddi_log::info!(
@@ -852,20 +850,19 @@ impl<B> Voice<B> {
     /// The pack's mark for `line`'s decoded sound `d`, if it has one: of
     /// a file several takes of the line share with other marks, the
     /// mark of the take its place among the file's sounds the voice
-    /// holds for the line says ([`Voice::each_marks`]).
+    /// holds for the line says ([`Voice::marks`], [`Marks::kth`]).
     fn mark_of(&self, line: Line, d: &Decoded<B>) -> Option<&TakeMark> {
         let file = d.file?;
-        if let Some(each) = self.each_marks.get(&(line, file)).filter(|e| !e.is_empty()) {
-            let k = self
-                .lines
-                .get(&line)?
-                .iter()
+        let marks = self.marks.get(&(line, file))?;
+        let k = if marks.len() > 1 {
+            (self.lines.get(&line)?.iter())
                 .take_while(|o| !std::ptr::eq(*o, d))
                 .filter(|o| o.file == Some(file))
-                .count();
-            return each.get(k % each.len());
-        }
-        self.take_marks.get(&(line, file))
+                .count()
+        } else {
+            0
+        };
+        Marks::kth(marks, k)
     }
 
     /// `line`'s decoded sound `d`, `length` seconds long, as the director
@@ -1143,12 +1140,15 @@ impl<B> Voice<B> {
         Some(next + first)
     }
 
-    /// The sound `line` (or the first of its chain decoded) speaks next.
+    /// TESTS: the sound `line` (or the first of its chain decoded) speaks
+    /// next.
+    #[cfg(test)]
     pub fn peek(&self, line: Line) -> Option<(Line, &B)> {
         self.peek_tailed(line).map(|(found, b, _)| (found, b))
     }
 
-    /// [`Voice::peek`], with the sound's tail (seconds).
+    /// The sound `line` (or the first of its chain decoded) speaks next,
+    /// with its tail (seconds).
     pub fn peek_tailed(&self, line: Line) -> Option<(Line, &B, f64)> {
         let found = self.find(line)?;
         let sounds = &self.lines[&found];
@@ -1172,39 +1172,23 @@ impl<B> Voice<B> {
         let sounds = &self.lines[&found];
         let at = self.pick_given(found, facts)?;
         let d = &sounds[at % sounds.len()];
-        Some(voiced_length(duration(&d.buffer), d.tail))
+        Some(self.info(found, d, duration(&d.buffer)).voiced)
     }
 
-    /// [`Voice::peek`], the line's next sound then the one after.
+    /// TESTS: [`Voice::next_asked`] of `line` alone.
+    #[cfg(test)]
     pub fn next(&mut self, line: Line) -> Option<(Line, &B)> {
-        self.next_tailed(line).map(|(found, b, _)| (found, b))
+        self.next_asked(line.into())
     }
 
-    /// [`Voice::next`], with the sound's tail (seconds).
-    pub fn next_tailed(&mut self, line: Line) -> Option<(Line, &B, f64)> {
-        self.next_take(line)
-            .map(|(found, b, tail, _)| (found, b, tail))
-    }
-
-    /// [`Voice::next`] of a line asked with another ([`Asked`]): the
-    /// first of its chain with sounds.
+    /// The sound a line asked with another ([`Asked`]) speaks next, of
+    /// the first of its chain with sounds ([`Voice::peek_tailed`]'s), its
+    /// turn moved past it.
     pub fn next_asked(&mut self, asked: Asked) -> Option<(Line, &B)> {
-        self.next_take_asked(asked)
-            .map(|(found, b, _, _)| (found, b))
-    }
-
-    /// [`Voice::next_tailed`], with the sound's take: its rank among the
-    /// sounds of its line asked for (the trace's).
-    fn next_take(&mut self, line: Line) -> Option<(Line, &B, f64, usize)> {
-        self.next_take_asked(line.into())
-    }
-
-    fn next_take_asked(&mut self, asked: Asked) -> Option<(Line, &B, f64, usize)> {
         let found = self.find_asked(asked)?;
         let at = self.pick(found);
         let slot = self.took(found, at);
-        let d = &self.lines[&found][slot];
-        Some((found, &d.buffer, d.tail, d.rank))
+        Some((found, &self.lines[&found][slot].buffer))
     }
 }
 

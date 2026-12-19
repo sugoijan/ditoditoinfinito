@@ -1017,3 +1017,86 @@ fn a_file_taken_twice_keeps_both_its_takes_through_the_plan() {
         "(seed, the file's sounds held, its conditioned take held): {missing:?}"
     );
 }
+
+/// Which mark each decoded sound has (cleanup 8, pinned before the
+/// voice's two maps of them became one): a take's own; of a file several
+/// takes of the line share with other marks, its `k`th sound the `k`th
+/// mark, wrapping, its other files' sounds between not counted; such a
+/// file's marks over its take's; an empty list its take's; none for a
+/// file with none, nor for a file of another line's marks.
+#[test]
+fn each_sound_s_mark_is_its_take_s_or_its_place_among_its_file_s() {
+    use ddi_voice_director::when::Given;
+    let line = Line::ComboStopped;
+    let path = |name: &str| format!("{}/{name}.ogg", line.folder());
+    let (plain, shared, both, empty, none) = (
+        path("plain"),
+        path("shared"),
+        path("both"),
+        path("empty"),
+        path("none"),
+    );
+    let mark = |sense: Sense, broke: Option<f64>| TakeMark {
+        sense: Some(sense),
+        when: broke.map(|n| when(&[("broke_at_least", Given::Number(n))])),
+    };
+    let mut marks = Marks::default();
+    for (file, m) in [
+        (&plain, mark(Sense::Praise, None)),
+        (&both, mark(Sense::Neutral, None)),
+        (&empty, mark(Sense::BadNews, Some(200.0))),
+    ] {
+        marks = with_take(marks, line, file, m);
+    }
+    let each = marks.each.entry(line.folder()).or_default();
+    each.insert(
+        shared.clone(),
+        vec![mark(Sense::Neutral, Some(200.0)), mark(Sense::Praise, None)],
+    );
+    each.insert(both.clone(), vec![mark(Sense::BadNews, None)]);
+    each.insert(empty.clone(), Vec::new());
+    let takes = [
+        (line, shared.as_str(), 1.0),
+        (line, plain.as_str(), 1.0),
+        (line, shared.as_str(), 1.0),
+        (line, both.as_str(), 1.0),
+        (line, shared.as_str(), 1.0),
+        (line, empty.as_str(), 1.0),
+        (line, none.as_str(), 1.0),
+        (Line::Combo(100), plain.as_str(), 1.0),
+    ];
+    let voice = marked(&takes, &marks, None);
+    let v = voice.borrow();
+    let of = |l: Line| -> Vec<Option<TakeMark>> {
+        v.lines[&l]
+            .iter()
+            .map(|d| v.mark_of(l, d).cloned())
+            .collect()
+    };
+    assert_eq!(
+        of(line),
+        [
+            Some(mark(Sense::Neutral, Some(200.0))),
+            Some(mark(Sense::Praise, None)),
+            Some(mark(Sense::Praise, None)),
+            Some(mark(Sense::BadNews, None)),
+            Some(mark(Sense::Neutral, Some(200.0))),
+            Some(mark(Sense::BadNews, Some(200.0))),
+            None,
+        ]
+    );
+    assert_eq!(of(Line::Combo(100)), [None]);
+    // Which a moment's conditions allow: a break of 100, then of 250.
+    let allowed = |broke: u32| -> Vec<bool> {
+        let facts = Facts {
+            broke_at: Some(broke),
+            ..Facts::default()
+        };
+        v.lines[&line]
+            .iter()
+            .map(|d| v.meets(line, d, &facts))
+            .collect()
+    };
+    assert_eq!(allowed(100), [false, true, true, true, false, false, true]);
+    assert_eq!(allowed(250), [true; 7]);
+}

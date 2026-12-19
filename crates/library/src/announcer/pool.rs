@@ -193,9 +193,16 @@ impl Marks {
     /// ([`Marks::each`]); else [`Marks::take`]'s.
     pub fn take_at(&self, folder: &str, file: &str, k: usize) -> Option<&TakeMark> {
         match self.each.get(folder).and_then(|e| e.get(file)) {
-            Some(marks) if !marks.is_empty() => marks.get(k % marks.len()),
+            Some(marks) if !marks.is_empty() => Marks::kth(marks, k),
             _ => self.take(folder, file),
         }
+    }
+
+    /// The mark of the `k`th sound of a file whose takes are `marks`, in
+    /// order, from 0: the `k`th, wrapping; none where there are none (a
+    /// voice's, `ddi_session`'s, too).
+    pub fn kth(marks: &[TakeMark], k: usize) -> Option<&TakeMark> {
+        (!marks.is_empty()).then(|| &marks[k % marks.len()])
     }
 
     /// Whether any take of `line` (by folder) is said only under
