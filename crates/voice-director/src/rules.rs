@@ -906,15 +906,14 @@ impl Rules {
     }
 }
 
-/// The draft's fallbacks for its new lines (section 2.10), by line id:
-/// today's lines fall back as `ddi_library::announcer::Line::chain` says,
-/// which a pack's builder gives beside these.
+/// The draft's fallbacks for the lines the game has no chain for
+/// (section 2.10), by line id: every line the game knows falls back as
+/// `ddi_library::announcer::Line::chain` says, the one table of them,
+/// which a pack's builder gives beside these (round EA, B2: the lamps',
+/// the letters', the places', the remarks' and spot clean first's left
+/// this copy of it).
 pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
     [
-        ("gameplay remark even", &["gameplay comment good"][..]),
-        ("gameplay remark strong", &["gameplay comment hot"]),
-        ("gameplay remark on fire", &["gameplay comment hot"]),
-        ("gameplay spot clean first", &["gameplay spot clean"]),
         // Song select's comments of the player model (step 5): in the
         // game each falls back on the comment StepMania's rule gives its
         // chart (`ddi_library::announcer::Asked`, proposed in round S5b);
@@ -935,102 +934,6 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
             "select music comment comfortable",
             &["select music comment general"],
         ),
-        // Proposed (round AV5): the results' grade by DDI's own letters,
-        // each falling back to the folder today's game says for it
-        // (`session:old_grade`); the best to Etterna's `aaaaa` first.
-        ("evaluation grade d", &["evaluation d"]),
-        ("evaluation grade c", &["evaluation d"]),
-        ("evaluation grade b", &["evaluation c"]),
-        ("evaluation grade a", &["evaluation b"]),
-        ("evaluation grade s", &["evaluation a"]),
-        ("evaluation grade ss", &["evaluation aa"]),
-        ("evaluation grade sss", &["evaluation aaa"]),
-        (
-            "evaluation grade absolute",
-            &["evaluation aaaaa", "evaluation aaaa"],
-        ),
-        // The lamp's line (round AV6, the maintainer's idea; said at the
-        // play's end since his decision of 2026-12-15, alone since
-        // 2026-12-16, named `gameplay lamp …` since then). A flag falls
-        // back first to the lamp's line of the full combo below it (round
-        // AV6: one judgment short of the full combo above it, so it is
-        // that one), then, as decided on 2026-12-16, to StepMania's play
-        // lines for that full combo's kind (`gameplay full combo w1` to
-        // `w3`, then `gameplay full combo`), then its results folder
-        // (`evaluation full combo w1` to `w3`), and at last to cleared. A
-        // Break Flag is no full combo: cleared.
-        ("gameplay lamp break flag", &["gameplay cleared"][..]),
-        (
-            "gameplay lamp full combo",
-            &[
-                "gameplay full combo w3",
-                "gameplay full combo",
-                "evaluation full combo w3",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp great flag",
-            &[
-                "gameplay lamp full combo",
-                "gameplay full combo w3",
-                "gameplay full combo",
-                "evaluation full combo w3",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp glorious full combo",
-            &[
-                "gameplay full combo w2",
-                "gameplay full combo",
-                "evaluation full combo w2",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp glorious flag",
-            &[
-                "gameplay lamp glorious full combo",
-                "gameplay full combo w2",
-                "gameplay full combo",
-                "evaluation full combo w2",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp amazing full combo",
-            &[
-                "gameplay full combo w1",
-                "gameplay full combo",
-                "evaluation full combo w1",
-                "gameplay cleared",
-            ],
-        ),
-        // A battle stage's end (decided 2026-12-16): until a pack has the
-        // places' lines, first falls back to today's won, a shared first
-        // to its first's line, then today's drawn, every other place to
-        // today's not won, in the stage and in the match. Outlasting
-        // everyone says last one standing in place of today's stage won,
-        // which it falls back to. The change in the standings has no
-        // fallback: silent where a pack has no line.
-        ("battle stage first", &["battle stage won"]),
-        (
-            "battle stage first shared",
-            &["battle stage first", "battle stage drawn"],
-        ),
-        ("battle stage second", &["battle stage not won"]),
-        ("battle stage third", &["battle stage not won"]),
-        ("battle stage placed", &["battle stage not won"]),
-        ("battle last one standing", &["battle stage won"]),
-        ("battle match first", &["battle match won"]),
-        (
-            "battle match first shared",
-            &["battle match first", "battle match drawn"],
-        ),
-        ("battle match second", &["battle match not won"]),
-        ("battle match third", &["battle match not won"]),
-        ("battle match placed", &["battle match not won"]),
         // A battle stage's mark (decided 2026-12-16, the marks a design of
         // their own), said at the play's end in place of cleared: where a
         // pack has no line for it, cleared.

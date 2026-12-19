@@ -42,8 +42,40 @@ fn pack(with_retort: bool) -> Pack {
     Pack {
         name: "test".into(),
         lines,
-        fallbacks: draft_fallbacks(),
+        fallbacks: fallbacks(),
     }
+}
+
+/// The test pack's fallbacks: the draft's, and those of the game's lines
+/// these tests ask for as the game's chains give them
+/// (`ddi_library::announcer::Line::chain`, the one table of them since
+/// round EA, B2).
+fn fallbacks() -> BTreeMap<String, Vec<String>> {
+    let mut f = draft_fallbacks();
+    let cleared = "gameplay cleared";
+    let glorious = [
+        "gameplay full combo w2",
+        "gameplay full combo",
+        "evaluation full combo w2",
+        cleared,
+    ];
+    let flag = std::iter::once("gameplay lamp glorious full combo").chain(glorious);
+    for (line, chain) in [
+        ("gameplay remark even", vec!["gameplay comment good"]),
+        ("gameplay remark strong", vec!["gameplay comment hot"]),
+        ("gameplay remark on fire", vec!["gameplay comment hot"]),
+        ("gameplay lamp break flag", vec![cleared]),
+        ("gameplay lamp glorious full combo", glorious.to_vec()),
+        ("gameplay lamp glorious flag", flag.collect()),
+        ("evaluation grade sss", vec!["evaluation aaa"]),
+        ("battle stage second", vec!["battle stage not won"]),
+    ] {
+        f.insert(
+            line.to_string(),
+            chain.into_iter().map(str::to_string).collect(),
+        );
+    }
+    f
 }
 
 fn m(at: f64, kind: &str) -> Moment {

@@ -1716,47 +1716,37 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     assert_eq!(comment.say.map(|s| s.0), Some(general));
 }
 
-/// The game's chains of step 2's lines (`Line::chain`, round S2b) are
-/// the director's draft fallbacks (`ddi_voice_director::draft_fallbacks`,
-/// plan `announcer-revamp`, section 2.21) for every line the game has:
-/// the line, then each fallback in the draft's order.
+/// The game's fallbacks are one table, the library's chains
+/// (`Line::chain`): the director's draft (`ddi_voice_director::
+/// draft_fallbacks`, which the study reads) names only the lines that have
+/// none there (round EA, B2): the marks, which the library does not know,
+/// and step 5's comments (round S5b), which fall back on the chart's own
+/// comment by StepMania's rule (`Asked`) and which the draft, with no
+/// chart, stands in for with general.
 #[test]
-fn the_chains_of_step_two_s_lines_are_the_draft_s() {
-    let mut checked = 0;
-    for (folder, fallbacks) in ddi_voice_director::draft_fallbacks() {
-        // (Lines of later steps: the marks.)
-        let Some(line) = Line::parse(&folder) else {
-            continue;
-        };
-        // Step 5's comments (round S5b) fall back on the chart's own
-        // comment by StepMania's rule (`Asked`), which the draft, with no
-        // chart, stands in for with general: none in their own chains.
-        if let Line::SelectMusic(c) = line
-            && !c.stepmanias()
-        {
+fn the_draft_s_fallbacks_are_only_for_lines_without_a_chain() {
+    let drafted: Vec<String> = ddi_voice_director::draft_fallbacks()
+        .into_keys()
+        .filter_map(|folder| {
+            let line = Line::parse(&folder)?;
             assert_eq!(line.chain(), [line], "{folder}");
-            continue;
-        }
-        let chain: Vec<String> = line.chain().iter().map(|l| l.folder()).collect();
-        let want: Vec<String> = std::iter::once(folder.clone()).chain(fallbacks).collect();
-        assert_eq!(chain, want, "{folder}");
-        checked += 1;
-    }
-    // The lamps, the letters and the places, step 4's remarks (round
-    // S4b) and step 6's spot clean first (round S6b); the standings'
-    // change, near the next letter and Rough's remark have none in the
-    // draft, and none here.
-    assert_eq!(checked, 29);
-    let drafted = ddi_voice_director::draft_fallbacks();
-    for line in [
-        Line::NearNext,
-        Line::Remark(ddi_library::announcer::Remark::Rough),
-        Line::Battle(Battle::StandingsLead),
-        Line::Battle(Battle::StandingsUp),
-        Line::Battle(Battle::StandingsDown),
-    ] {
-        assert!(!drafted.contains_key(&line.folder()));
-        assert_eq!(line.chain(), [line]);
+            Some(folder)
+        })
+        .collect();
+    assert_eq!(
+        drafted,
+        [
+            "select music comment chasing",
+            "select music comment comfortable",
+            "select music comment favorite",
+            "select music comment stretch",
+        ]
+    );
+    for folder in &drafted {
+        assert!(
+            matches!(Line::parse(folder), Some(Line::SelectMusic(c)) if !c.stepmanias()),
+            "{folder}"
+        );
     }
 }
 
