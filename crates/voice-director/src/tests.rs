@@ -563,6 +563,30 @@ fn a_remark_waits_out_a_quiet_stretch() {
     assert_eq!(said_at(&r, 1), Some(33.0));
 }
 
+/// Review 6 (item 7): the quiet stretch's marker is told as what it is,
+/// never as a mistake's marker: from when to when no remark starts, and
+/// that a stretch ended early lets them go.
+#[test]
+fn the_quiet_stretch_s_marker_says_what_it_is() {
+    let quiet = |at: f64, until: Option<f64>| marker(at, "remarks_quiet", until, None);
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[quiet(29.0, Some(40.0)), quiet(33.0, None)],
+    );
+    assert_eq!(
+        r.trace[0].words,
+        [
+            "At 29.00: no remark starts until 40.00 (a trouble spot from its warning to its end); those about failing may."
+        ]
+    );
+    assert_eq!(
+        r.trace[1].words,
+        ["At 33.00: the quiet stretch ended early; the remarks may be said."]
+    );
+}
+
 /// Round S4b (2.14 item 30): while the evaluation does not agree with
 /// itself its remarks wait, with no time of their own, and are said once
 /// it agrees again; danger is not held by it; the play's end drops one

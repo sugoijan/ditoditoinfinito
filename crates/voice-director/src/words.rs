@@ -408,6 +408,16 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
                             "At {t:.2}: the evaluation's last bar agrees with how it rates the play again; its remarks may be said."
                         ),
                     }
+                } else if has(Tag::Quiet) {
+                    // Round FD's quiet stretch (review 6: its own words).
+                    match e.until {
+                        Some(u) => format!(
+                            "At {t:.2}: no remark starts until {u:.2} (a trouble spot from its warning to its end); those about failing may."
+                        ),
+                        None => format!(
+                            "At {t:.2}: the quiet stretch ended early; the remarks may be said."
+                        ),
+                    }
                 } else if has(Tag::Silence) {
                     format!(
                         "At {t:.2} Settings opened over the results (D4): the line speaking fades, everything waiting is dropped, nothing more is said there."
