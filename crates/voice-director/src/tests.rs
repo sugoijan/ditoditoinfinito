@@ -2965,3 +2965,37 @@ fn at_sparse_a_break_after_praise_says_combo_broken_itself() {
     assert_eq!(f[2].1, Fate::Noted);
     assert_eq!(sparse.states.last().unwrap().retort.used, 0);
 }
+
+/// The words tell a kind by the rules' tags, never by its id (round EA,
+/// B5): a marker noted, whatever its name, says what its tags make it.
+#[test]
+fn the_words_tell_a_kind_by_its_tags() {
+    struct Plain;
+    impl Names for Plain {
+        fn entry(&self, id: usize) -> String {
+            format!("#{id}")
+        }
+        fn class(&self, _id: usize) -> &'static str {
+            "unknown"
+        }
+    }
+    let steps = [Step::Noted { at: 1.0 }];
+    let said = |tags: &[Tag]| {
+        let about = About {
+            tags,
+            class: None,
+            until: Some(2.0),
+            line: None,
+            steps: &steps,
+        };
+        sentences(&about, &Plain, Place::Play).remove(0)
+    };
+    assert!(said(&[Tag::Stop]).contains("quit or restarted"));
+    assert!(said(&[Tag::Skip]).contains("skipped the results' reveal"));
+    assert!(said(&[Tag::Silence]).contains("Settings opened over the results"));
+    assert!(said(&[Tag::Due]).contains("a step's line became due at 2.00"));
+    assert!(said(&[Tag::Opens]).contains("the play's remarks begin at 2.00"));
+    assert!(said(&[Tag::Opens, Tag::Failing]).contains("the remarks about failing begin"));
+    assert!(said(&[Tag::Unsettled]).contains("does not agree"));
+    assert!(said(&[]).contains("a mistake's marker"));
+}

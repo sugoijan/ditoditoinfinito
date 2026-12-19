@@ -390,14 +390,14 @@ impl Entry {
         if let Some(until) = self.until {
             out.push_str(&format!(" (until {until:.3})"));
         }
-        // Its kind's id where its line has one (the director's own
-        // moments with no line are named by it already).
+        // Its kind's tags, by its kind's id where its line has one (the
+        // director's own moments with no line are named by it already).
         let kind: &str = match ddi_library::announcer::Line::parse(&self.kind) {
             Some(l) => super::moments::kind(l),
             None => &self.kind,
         };
         let about = About {
-            kind,
+            tags: super::rules().kind(kind).map_or(&[], |k| &k.tags),
             class: self.class,
             until: self.until,
             line: self.line.as_deref(),

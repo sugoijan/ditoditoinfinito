@@ -2100,7 +2100,7 @@ impl<'a> Director<'a> {
         if self.trace.first == 0 {
             for i in 0..trace.len() {
                 let at = trace[i].place.unwrap_or(self.started);
-                let words = crate::words::words(&trace[i], &trace, at);
+                let words = crate::words::words(&trace[i], &trace, at, self.rules);
                 trace[i].words = words;
             }
         }

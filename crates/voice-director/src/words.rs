@@ -4,7 +4,7 @@
 //! ([`sentences`], each entry and line named as its caller names them):
 //! one set of words for both.
 
-use crate::rules::{Class, Sense, Shape};
+use crate::rules::{Class, Sense, Shape, Tag};
 use crate::{CutRule, Entry, Hold, Place, Reason, Step};
 
 /// How the words name what an entry's steps point at: another entry of
@@ -25,11 +25,12 @@ pub trait Names {
     }
 }
 
-/// What the words read of an entry: its kind's id (a kind of the rules,
-/// or its line's folder where it has none), its class, its window's
-/// end, its line after fallbacks and its steps.
+/// What the words read of an entry: its kind's tags (what the words tell
+/// it by, never its id, round EA, B5: none for a kind the rules do not
+/// know), its class, its window's end, its line after fallbacks and its
+/// steps.
 pub struct About<'a> {
-    pub kind: &'a str,
+    pub tags: &'a [Tag],
     pub class: Option<Class>,
     pub until: Option<f64>,
     pub line: Option<&'a str>,
@@ -63,9 +64,9 @@ fn sense(s: Sense) -> &'static str {
     s.name()
 }
 
-pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
+pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place, rules: &crate::Rules) -> Vec<String> {
     let about = About {
-        kind: &e.kind,
+        tags: rules.kind(&e.kind).map_or(&[], |k| &k.tags),
         class: e.class,
         until: e.until,
         line: e.line.as_deref(),
@@ -80,6 +81,7 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
     let name = |id: usize| names.entry(id);
     let class = |id: usize| names.class(id);
     let mine = e.class.map_or("unknown", Class::name);
+    let has = |t: Tag| e.tags.contains(&t);
     let mut out = Vec::new();
     for step in e.steps {
         out.push(match step {
@@ -238,13 +240,13 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
                 Reason::NotHere => format!(
                     "Dropped at {t:.2}: not told in {}{}.",
                     place(at),
-                    if at == Place::Stage && e.kind.starts_with("remark_") {
+                    if at == Place::Stage && has(Tag::Form) {
                         " (O15: the evaluation is off in a stage)"
                     } else if at == Place::Stage
-                        && (e.kind == "comment_hot" || e.kind == "comment_good")
+                        && has(Tag::Evaluation)
                     {
                         " (O15: the hot and good comments are left out of a stage with the evaluation that takes them over)"
-                    } else if at == Place::Stage && e.kind == "comeback" {
+                    } else if at == Place::Stage && has(Tag::Comeback) {
                         " (O12: not in a battle stage for now)"
                     } else {
                         ""
@@ -364,20 +366,20 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
                 "Decided at {at:.2}, it lets the praise be heard first: it cuts in at {until:.2}, once the rules' part of the praise's voice is heard (round S3c)."
             ),
             Step::Noted { at: t } => {
-                if e.kind == "stop" {
+                if has(Tag::Stop) {
                     format!(
                         "At {t:.2} the play was quit or restarted: the line speaking fades, everything waiting is dropped."
                     )
-                } else if e.kind == "skip" {
+                } else if has(Tag::Skip) {
                     format!(
                         "At {t:.2} a press skipped the results' reveal (D3): the line speaking fades, everything waiting is dropped; the grade lands now."
                     )
-                } else if e.kind == "step_due" {
+                } else if has(Tag::Due) {
                     format!(
                         "At {t:.2} a step's line became due at {}: the stage's play lines are kept from speaking over it.",
                         e.until.map_or("a time ahead".to_string(), |u| format!("{u:.2}"))
                     )
-                } else if e.kind == "expected" {
+                } else if has(Tag::Expected) {
                     match (e.line, e.until) {
                         (Some(line), Some(u)) => format!(
                             "At {t:.2} {} became expected at {u:.2}: no remark is started whose voice would end too close to it.",
@@ -385,8 +387,8 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
                         ),
                         _ => format!("At {t:.2} a line expected ahead is no longer expected."),
                     }
-                } else if e.kind == "remarks_open" || e.kind == "danger_open" {
-                    let which = if e.kind == "danger_open" {
+                } else if has(Tag::Opens) {
+                    let which = if has(Tag::Failing) {
                         "the remarks about failing"
                     } else {
                         "the play's remarks"
@@ -397,7 +399,7 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
                         ),
                         None => format!("At {t:.2}: {which} begin at once."),
                     }
-                } else if e.kind == "remarks_wait" {
+                } else if has(Tag::Unsettled) {
                     match e.until {
                         Some(u) => format!(
                             "At {t:.2}: since {u:.2} the evaluation's last bar does not agree with how it rates the play; its remarks wait until they agree."
@@ -406,7 +408,7 @@ pub fn sentences(e: &About, names: &dyn Names, at: Place) -> Vec<String> {
                             "At {t:.2}: the evaluation's last bar agrees with how it rates the play again; its remarks may be said."
                         ),
                     }
-                } else if e.kind == "covered" {
+                } else if has(Tag::Silence) {
                     format!(
                         "At {t:.2} Settings opened over the results (D4): the line speaking fades, everything waiting is dropped, nothing more is said there."
                     )
