@@ -7,8 +7,8 @@
 //! gradients, masks, clip paths, and filters of a few primitives (blur and
 //! drop shadow, offset, flood, composite, merge, blend, color matrix and
 //! component transfer, morphology), the ones shadows and glows are made
-//! of; no text, embedded images, styles, scripts, animation, entities or
-//! references outside the file. Both shells draw it with resvg; where the
+//! of; no text, embedded images, styles, scripts, animation, entities,
+//! references outside the file or gradients and masks in linear RGB. Both shells draw it with resvg; where the
 //! web's SVG worker cannot start the browser draws it, which draws the
 //! same subset closely. The root `<svg>` gives its size in `width` and
 //! `height` (pixels, as an image's): that is the size the skin sees, as a
@@ -433,6 +433,16 @@ fn check_attribute(element: &str, name: &str, value: &str) -> Result<(), String>
             ));
         }
     }
+    // Gradients and masks in linear RGB: resvg from 0.51 draws such a
+    // gradient with up to 256 times its stops, each one a test at every
+    // pixel it fills, and such a mask with a pass more (0.50 ignored the
+    // property), so what a file's shapes cost would grow past what the
+    // count of drawn elements bounds.
+    if lower == "color-interpolation" && value.trim().eq_ignore_ascii_case("linearRGB") {
+        return Err(format!(
+            "<{element}>: color-interpolation=\"{value}\" is not allowed"
+        ));
+    }
     let bound = match (element, name) {
         ("feGaussianBlur" | "feDropShadow", "stdDeviation") => Some(MAX_DEVIATION),
         ("feMorphology", "radius") => Some(MAX_RADIUS),
@@ -570,6 +580,8 @@ mod tests {
             r##"<svg width="1" height="1"><filter id="f"><feGaussianBlur stdDeviation="33"/></filter></svg>"##,
             r##"<svg width="1" height="1"><filter id="f"><feGaussianBlur stdDeviation="2 x"/></filter></svg>"##,
             r##"<svg width="1" height="1"><filter id="f"><feMorphology radius="9"/></filter></svg>"##,
+            r##"<svg width="1" height="1"><linearGradient id="g" color-interpolation="linearRGB"/></svg>"##,
+            r##"<svg width="1" height="1" color-interpolation=" LinearRGB "><mask id="m"/></svg>"##,
         ] {
             assert!(check(bad).is_err(), "{bad}");
         }
