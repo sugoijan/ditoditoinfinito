@@ -56,6 +56,14 @@ pub(crate) const LEAD: f64 = 0.03;
 /// them late, and a quit within it has little to take back.
 pub const REPLAY_AHEAD: f64 = 0.25;
 
+/// The most sounds a stored replay keeps on the audio clock ahead of the
+/// frames that reach them (review 6, M1, proposed): a kept play's log is
+/// data an import brings in, and one made to start thousands of lines at
+/// once would put them all there. A play's log starts a line or two in
+/// [`REPLAY_AHEAD`]; one past this is started by its frame, as a line was
+/// before round EA.
+pub const AHEAD_AT_MOST: usize = 16;
+
 /// How late a stored replay may still say a line whose take was not
 /// ready at its time (round EA, A2, proposed), where it still ends
 /// before the next line its log starts: half a second.
@@ -3296,6 +3304,10 @@ impl<B> Announcer<B> {
                     // Its sound put on the audio clock ahead (round EA,
                     // A1): the director's start takes it where it is the
                     // take found now; else it is taken back.
+                    #[cfg(test)]
+                    {
+                        r.work += r.ahead.len();
+                    }
                     let ahead = r.ahead.iter().position(|a| a.line == i);
                     let ahead = ahead.map(|k| r.ahead.remove(k));
                     match self.say_stored(audio, &mut r, &voice, i, at, ahead) {
@@ -3325,6 +3337,13 @@ impl<B> Announcer<B> {
         self.start_ahead(audio, &mut r, &voice, t);
         self.replayed = Some(r);
         self.decide(audio, t, &[]);
+    }
+
+    /// TESTS: what a stored replay's lines ahead cost so far
+    /// ([`kept::Replayed::work`]).
+    #[cfg(test)]
+    pub(crate) fn replay_work(&self) -> usize {
+        self.replayed.as_ref().map_or(0, |r| r.work)
     }
 
     /// Stored line `i`'s moment raised again at `at` (the audio clock).
@@ -3361,11 +3380,9 @@ impl<B> Announcer<B> {
         {
             self.director.replayed_cut(at, self.rules.cut.fade);
         }
-        let l = &r.log.lines[i];
-        let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
-        let line = Line::parse(&l.line);
         let mut v = voice.borrow_mut();
-        let found = line.and_then(|line| Some((line, v.stored_slot(line, &l.take, said)?)));
+        let found = r.sound_of(&v, i);
+        let l = &r.log.lines[i];
         let (line, slot) = match found {
             Some((line, Replacement::At(slot))) => (line, slot),
             Some(_) | None => {
@@ -3422,17 +3439,16 @@ impl<B> Announcer<B> {
         };
         let first = self.director.next_id();
         let l = &r.log.lines[i];
-        let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
-        let ready = Line::parse(&l.line).and_then(|line| {
+        let ready = {
             let v = voice.borrow();
-            Some(match v.stored_slot(line, &l.take, said)? {
-                Replacement::At(slot) => {
+            r.sound_of(&v, i).map(|found| match found {
+                (line, Replacement::At(slot)) => {
                     let d = &v.lines[&line][slot];
                     Some(voiced_length(audio.duration(&d.buffer), d.tail))
                 }
                 _ => None,
             })
-        });
+        };
         // The log's next step (a line started, or cut).
         let following =
             (r.steps.get(r.next_step)).map_or(f64::INFINITY, |&(s, _)| self.timing.at(s));
@@ -3489,35 +3505,56 @@ impl<B> Announcer<B> {
             return;
         }
         let v = voice.borrow();
-        for &(at, ref step) in &r.steps[r.next_step..] {
+        // From the first step not on the clock for good (review 6, M1),
+        // never more than [`AHEAD_AT_MOST`] looked at or on the clock:
+        // a frame's work is bounded whatever the log holds.
+        let mut k = r.looked.max(r.next_step);
+        r.looked = k;
+        let mut settled = true;
+        let mut looks = 0;
+        while let Some((at, step)) = r.steps.get(k).cloned() {
             let at = self.timing.at(at);
-            if at > t + REPLAY_AHEAD {
+            if at > t + REPLAY_AHEAD || looks == AHEAD_AT_MOST || r.ahead.len() == AHEAD_AT_MOST {
                 break;
             }
-            let kept::Step::Start(i) = *step else {
+            let kept::Step::Start(i) = step else {
                 break;
             };
-            if r.ahead.iter().any(|a| a.line == i) {
-                continue;
+            looks += 1;
+            #[cfg(test)]
+            {
+                r.work += 1 + r.ahead.len();
             }
-            let l = &r.log.lines[i];
-            let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
-            let Some(line) = Line::parse(&l.line) else {
-                continue;
-            };
-            let Some(Replacement::At(slot)) = v.stored_slot(line, &l.take, said) else {
-                continue;
-            };
-            let d = &v.lines[&line][slot];
-            if let Ok(sound) = audio.play_voice(&d.buffer, at, self.volume_of(line)) {
-                r.ahead.push(kept::Ahead {
-                    line: i,
-                    take: d.take.clone(),
-                    sound,
-                    at,
-                });
+            let mut done = r.ahead.iter().any(|a| a.line == i);
+            let mut replaced = false;
+            if !done {
+                match r.sound_of(&v, i) {
+                    Some((line, Replacement::At(slot))) => {
+                        let d = &v.lines[&line][slot];
+                        if let Ok(sound) = audio.play_voice(&d.buffer, at, self.volume_of(line)) {
+                            r.ahead.push(kept::Ahead {
+                                line: i,
+                                take: d.take.clone(),
+                                sound,
+                                at,
+                            });
+                            done = true;
+                        }
+                        replaced = v.slot_of(line, &r.log.lines[i].take).is_none();
+                    }
+                    // Its line has no take any more: never on the clock.
+                    Some(_) => done = true,
+                    // Not decoded yet (or no line): looked at again.
+                    None => {}
+                }
             }
-            if v.slot_of(line, &l.take).is_none() {
+            if settled && done {
+                r.looked = k + 1;
+            } else {
+                settled = false;
+            }
+            k += 1;
+            if replaced {
                 break;
             }
         }
@@ -3531,6 +3568,7 @@ impl<B> Announcer<B> {
             for a in r.ahead.drain(..) {
                 audio.stop(a.sound, 0.0);
             }
+            r.looked = r.next_step;
         }
     }
 

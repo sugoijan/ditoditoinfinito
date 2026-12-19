@@ -173,6 +173,18 @@ pub(super) struct Replayed {
     /// The stored line waiting for its take not decoded at its time
     /// (round EA, A2): its index in the log and its audio time.
     pub(super) late: Option<(usize, f64)>,
+    /// Each line's saying of its folder, from 0: how many lines before it
+    /// the log says it (review 6, M1: worked out once, never per frame).
+    said: Vec<usize>,
+    /// The first step not put on the audio clock ahead for good
+    /// ([`super::Announcer::start_ahead`]'s cursor; review 6, M1): those
+    /// before it from [`Replayed::next_step`] are on the clock, or never
+    /// will be.
+    pub(super) looked: usize,
+    /// TESTS: the steps [`super::Announcer::start_ahead`] looked at and
+    /// the sounds ahead looked through, every frame summed.
+    #[cfg(test)]
+    pub(super) work: usize,
 }
 
 /// A stored line put on the audio clock ahead ([`super::REPLAY_AHEAD`]):
@@ -206,8 +218,18 @@ impl Replayed {
             a.0.total_cmp(&b.0)
                 .then_with(|| matches!(b.1, Step::Cut(_)).cmp(&matches!(a.1, Step::Cut(_))))
         });
+        let mut sayings = std::collections::HashMap::<&str, usize>::new();
+        let said = (log.lines.iter())
+            .map(|l| {
+                let n = sayings.entry(l.line.as_str()).or_default();
+                *n += 1;
+                *n - 1
+            })
+            .collect();
         Replayed {
             entries: vec![None; log.lines.len()],
+            said,
+            looked: 0,
             log,
             steps,
             next_step: 0,
@@ -217,7 +239,23 @@ impl Replayed {
             ahead: Vec::new(),
             ahead_volume: f32::NAN,
             late: None,
+            #[cfg(test)]
+            work: 0,
         }
+    }
+
+    /// What says stored line `i` on `voice` (the one place a stored
+    /// replay asks; review 6, M1): its line and its take as it was, or
+    /// what replaces it in this saying ([`super::Voice::stored_slot`]);
+    /// `None` where its folder is no line or its take is not decoded yet.
+    pub(super) fn sound_of<B>(
+        &self,
+        voice: &super::Voice<B>,
+        i: usize,
+    ) -> Option<(Line, super::Replacement)> {
+        let l = &self.log.lines[i];
+        let line = Line::parse(&l.line)?;
+        Some((line, voice.stored_slot(line, &l.take, self.said[i])?))
     }
 
     /// The play opened with a quick restart's line (a moment of a kind

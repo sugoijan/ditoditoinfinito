@@ -235,3 +235,67 @@ fn a_line_ahead_follows_the_volume_moved_before_it_starts() {
     assert_eq!(asked[i].gain, 0.2, "line {i}");
     assert!(asked[..i].iter().all(|a| a.gain != 0.2));
 }
+
+/// Review 6, M1: a kept play's log is data an import brings in, so a
+/// crafted one of many lines at one instant (each line `i`, its take and
+/// its time; within the reader's bounds) puts at most
+/// [`crate::announcer::AHEAD_AT_MOST`] sounds on the clock ahead, and
+/// each frame looks at a bounded number of steps: no scan of the lines
+/// ahead, nor of the lines before for each one's saying. Every line is
+/// still said, at its time. Work and sounds are counted, never time.
+#[test]
+fn a_crafted_log_of_many_lines_at_once_is_replayed_in_bounded_work() {
+    const N: usize = 2000;
+    let (p, log, i) = kept();
+    let mut big = log.clone();
+    let mut line = log.lines[i].clone();
+    line.cut = None;
+    big.lines = vec![line; N];
+    let text = big.to_text();
+    assert_eq!(AnnouncerLog::read(&text).map(|l| l.lines.len()), Some(N));
+    let (mut s, clock) = replay_session(
+        &p,
+        |r| r["announcer"] = serde_json::Value::String(text),
+        Some(voice(Made::Stored, None, 0.0)),
+        &voiced(),
+        0.04,
+    );
+    let latency = s.audio().latency;
+    let at = s.timing.at(log.lines[i].start);
+    let mut frames = 0;
+    let mut most = 0;
+    loop {
+        let next = *clock.borrow() + 1.0 / FPS;
+        *clock.borrow_mut() = next;
+        let (_, event) = s.tick(HostTime(next));
+        assert!(event.is_none(), "the replay goes on past the lines");
+        let now = next + EPOCH + latency;
+        if now > at - crate::announcer::REPLAY_AHEAD - 0.1 {
+            frames += 1;
+            most = most.max(s.announcer.replay_work());
+        }
+        if now > at + 0.1 {
+            break;
+        }
+    }
+    let asked = asked(s.audio());
+    let ahead = asked
+        .iter()
+        .filter(|a| a.at == at && a.asked < at - crate::announcer::LEAD - 1e-9)
+        .count();
+    assert!(
+        ahead <= crate::announcer::AHEAD_AT_MOST,
+        "{ahead} sounds put on the clock ahead"
+    );
+    assert_eq!(
+        asked.iter().filter(|a| a.at == at).count(),
+        N,
+        "every line said"
+    );
+    let work = s.announcer.replay_work();
+    let bound = 4 * N + frames * 2 * crate::announcer::AHEAD_AT_MOST.pow(2);
+    assert!(
+        work <= bound,
+        "{work} looked at over {frames} frames (most {most}), bound {bound}"
+    );
+}
