@@ -111,10 +111,6 @@ fn warning_text(w: &Warning, line: Line) -> UiText {
     }
 }
 
-/// The classes a line may be given in the studio, as a script may give
-/// them (never the opening class), most pressing first.
-const CHOSEN_CLASSES: [Class; 4] = [Class::Urgent, Class::Outcome, Class::Event, Class::Remark];
-
 /// A line's moment, its class and sense, and the pack's where its script
 /// gives others (round S7b): with the details on, or wherever the pack
 /// changes them. With the details on (Advanced), the pack's are chosen
@@ -1507,7 +1503,7 @@ fn sense_of(id: &str) -> Option<Option<Sense>> {
     if id == "moment" {
         return Some(None);
     }
-    Sense::ALL.into_iter().find(|s| s.word() == id).map(Some)
+    Sense::of_word(id).map(Some)
 }
 
 /// The dialog of a take's Tags…: the tags the draft uses, then those the
@@ -1597,7 +1593,7 @@ pub fn class_dialog(
         .filter(|&c| c != moment);
     let items: Vec<(String, String)> = std::iter::once(None)
         .chain(
-            CHOSEN_CLASSES
+            Class::GIVEN
                 .into_iter()
                 .filter(|&c| c != moment)
                 .map(Some),
@@ -1615,7 +1611,7 @@ pub fn class_dialog(
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
         if id == "moment" {
             on_pick(None, cx);
-        } else if let Some(c) = CHOSEN_CLASSES.into_iter().find(|c| c.word() == id) {
+        } else if let Some(c) = Class::of_word(id).filter(|c| Class::GIVEN.contains(c)) {
             on_pick(Some(c), cx);
         }
     });

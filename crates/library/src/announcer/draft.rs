@@ -1397,7 +1397,7 @@ impl Draft {
     pub fn set_line_class(&mut self, line: Line, class: Option<Class>) -> bool {
         let moment = super::kinds::moment(line).map(|(c, _)| c);
         let class = class.filter(|c| Some(*c) != moment);
-        if class == Some(Class::Opening) {
+        if class.is_some_and(|c| !Class::GIVEN.contains(&c)) {
             return false;
         }
         self.set_line_mark(line, |m| m.class = class)

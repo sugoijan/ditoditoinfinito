@@ -34,6 +34,16 @@ impl Class {
         Class::Remark,
     ];
 
+    /// The classes a pack's script (and the studio) may give a line, most
+    /// pressing first: every one but the opening, the play's start's
+    /// alone (plan `announcer-revamp`, section 2.3).
+    pub const GIVEN: [Class; 4] = [Class::Urgent, Class::Outcome, Class::Event, Class::Remark];
+
+    /// The class whose [`Class::word`] is `word`.
+    pub fn of_word(word: &str) -> Option<Class> {
+        Class::ALL.into_iter().find(|c| c.word() == word)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Class::Remark => "Remark",
@@ -68,6 +78,11 @@ pub enum Sense {
 
 impl Sense {
     pub const ALL: [Sense; 3] = [Sense::Praise, Sense::BadNews, Sense::Neutral];
+
+    /// The sense whose [`Sense::word`] is `word`.
+    pub fn of_word(word: &str) -> Option<Sense> {
+        Sense::ALL.into_iter().find(|s| s.word() == word)
+    }
 
     /// Its word, as serialized: the announcer log's, a pack script's and
     /// the studio's (`bad_news`).

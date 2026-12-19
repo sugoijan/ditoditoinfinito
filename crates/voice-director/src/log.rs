@@ -210,14 +210,6 @@ pub fn to_us(s: f64) -> f64 {
     us(s) as f64 / 1e6
 }
 
-fn class_of(name: &str) -> Option<Class> {
-    Class::ALL.into_iter().find(|c| c.word() == name)
-}
-
-fn sense_of(name: &str) -> Option<Sense> {
-    Sense::ALL.into_iter().find(|s| s.word() == name)
-}
-
 /// Strings numbered as first used.
 #[derive(Default)]
 struct Table<'a> {
@@ -501,12 +493,12 @@ impl AnnouncerLog {
                 return None;
             }
             let class = if flags & 1 != 0 {
-                Some(class_of(&s(&mut r)?))
+                Some(Class::of_word(&s(&mut r)?))
             } else {
                 None
             };
             let sense = if flags & 2 != 0 {
-                Some(sense_of(&s(&mut r)?))
+                Some(Sense::of_word(&s(&mut r)?))
             } else {
                 None
             };

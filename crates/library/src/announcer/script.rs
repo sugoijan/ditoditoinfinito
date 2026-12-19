@@ -631,7 +631,7 @@ pub fn read_sense(word: &str) -> Result<Option<Sense>, String> {
     if word.is_empty() {
         return Ok(None);
     }
-    match Sense::ALL.into_iter().find(|s| s.word() == word) {
+    match Sense::of_word(word) {
         Some(s) => Ok(Some(s)),
         None => Err(format!(
             "sense \"{}\" is not praise, bad_news or neutral",
@@ -644,9 +644,9 @@ pub fn read_sense(word: &str) -> Result<Option<Sense>, String> {
 /// [`Class::word`]; none: not given). Never the opening class: it is the
 /// play's start's alone (plan `announcer-revamp`, section 2.3).
 pub fn read_class(word: &str) -> Result<Option<Class>, String> {
-    match Class::ALL.into_iter().find(|c| c.word() == word) {
-        Some(Class::Opening) => Err("class opening is the play's start's alone".to_string()),
-        Some(c) => Ok(Some(c)),
+    match Class::of_word(word) {
+        Some(c) if Class::GIVEN.contains(&c) => Ok(Some(c)),
+        Some(_) => Err("class opening is the play's start's alone".to_string()),
         None if word.is_empty() => Ok(None),
         None => Err(format!(
             "class \"{}\" is not urgent, outcome, event or remark",

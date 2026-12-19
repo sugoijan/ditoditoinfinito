@@ -1562,3 +1562,104 @@ fn every_line_a_plays_end_may_say_is_warned_of_past_the_landing() {
     assert!(reaches(&both, Line::FullCombo));
     assert!(!reaches(&both, Line::EvaluationFullCombo(3)));
 }
+
+/// Each class and sense a draft's line may be given, as its script writes
+/// it and as a script is read (cleanup 8, pinned byte for byte before the
+/// words were looked up in one place): the opening class never given and
+/// refused, an unknown word refused, none given none.
+#[test]
+fn a_line_s_class_and_sense_are_written_and_read_as_their_words() {
+    use crate::announcer::script::{read_class, read_sense};
+    use ddi_voice_director::{Class, Sense};
+    let written = |class: Option<Class>, sense: Option<Sense>| -> Option<String> {
+        let mut d = Draft {
+            name: "Words".into(),
+            tidy: false,
+            ..Draft::default()
+        };
+        d.add("gameplay combo stopped.mp3", 9, MP3);
+        let given = d.set_line_class(Line::ComboStopped, class);
+        d.set_line_sense(Line::ComboStopped, sense);
+        let e = d.export();
+        // No script where nothing is said of the line.
+        let script = e.text(crate::announcer::script::SCRIPT).unwrap_or_default();
+        let line = script.lines().find(|l| l.starts_with("pack:line("));
+        assert_eq!(given, line.is_some_and(|l| l.contains("class")), "{script}");
+        line.map(str::to_string)
+    };
+    let classes: Vec<Option<String>> = [
+        Class::Opening,
+        Class::Urgent,
+        Class::Outcome,
+        Class::Event,
+        Class::Remark,
+    ]
+    .into_iter()
+    .map(|c| written(Some(c), None))
+    .collect();
+    assert_eq!(
+        classes,
+        [
+            None,
+            None,
+            Some("pack:line(\"gameplay combo stopped\", { class = \"outcome\" })".into()),
+            Some("pack:line(\"gameplay combo stopped\", { class = \"event\" })".into()),
+            Some("pack:line(\"gameplay combo stopped\", { class = \"remark\" })".into()),
+        ],
+        "combo stopped's own class is urgent"
+    );
+    let senses: Vec<Option<String>> = [Sense::Praise, Sense::BadNews, Sense::Neutral]
+        .into_iter()
+        .map(|s| written(Some(Class::Remark), Some(s)))
+        .collect();
+    assert_eq!(
+        senses,
+        [
+            Some(
+                "pack:line(\"gameplay combo stopped\", { class = \"remark\", sense = \"praise\" })"
+                    .into()
+            ),
+            Some("pack:line(\"gameplay combo stopped\", { class = \"remark\" })".into()),
+            Some(
+                "pack:line(\"gameplay combo stopped\", { class = \"remark\", sense = \"neutral\" })"
+                    .into()
+            ),
+        ],
+        "combo stopped's own sense is bad news"
+    );
+    let read: Vec<Result<Option<Class>, String>> = [
+        "urgent", "outcome", "event", "remark", "opening", "", "Remark", "loud",
+    ]
+    .into_iter()
+    .map(read_class)
+    .collect();
+    assert_eq!(
+        read,
+        [
+            Ok(Some(Class::Urgent)),
+            Ok(Some(Class::Outcome)),
+            Ok(Some(Class::Event)),
+            Ok(Some(Class::Remark)),
+            Err("class opening is the play's start's alone".into()),
+            Ok(None),
+            Err("class \"Remark\" is not urgent, outcome, event or remark".into()),
+            Err("class \"loud\" is not urgent, outcome, event or remark".into()),
+        ]
+    );
+    let read: Vec<Result<Option<Sense>, String>> =
+        ["praise", "bad_news", "neutral", "", "bad news", "Praise"]
+            .into_iter()
+            .map(read_sense)
+            .collect();
+    assert_eq!(
+        read,
+        [
+            Ok(Some(Sense::Praise)),
+            Ok(Some(Sense::BadNews)),
+            Ok(Some(Sense::Neutral)),
+            Ok(None),
+            Err("sense \"bad news\" is not praise, bad_news or neutral".into()),
+            Err("sense \"Praise\" is not praise, bad_news or neutral".into()),
+        ]
+    );
+}
