@@ -21,6 +21,7 @@
 use std::collections::VecDeque;
 
 use ddi_platform::SoundId;
+use ddi_voice_director::{About, Names, Place};
 pub use ddi_voice_director::{Class, CutRule, Fate, Reason, Sense, Shape, Step};
 use serde::Serialize;
 
@@ -52,6 +53,10 @@ pub struct Entry {
     /// clock's time.
     pub steps: Vec<Step>,
     pub fate: Fate,
+    /// Where it was decided (its words say a moment not told there so):
+    /// not in its serialized form, which is pinned.
+    #[serde(skip)]
+    pub place: Place,
 }
 
 /// Whether the announcer's report counted it among the lines passed over
@@ -307,7 +312,7 @@ impl Trace {
     fn noted(&self, entry: &Entry) {
         ddi_log::debug!(
             target: "ddi::announcer",
-            entry = %crate::said::trace_entry(entry),
+            entry = %crate::said::trace_entry(self, entry),
             "an announcer's moment"
         );
     }
@@ -328,6 +333,7 @@ impl Entry {
             subject: None,
             steps: Vec::new(),
             fate: Fate::Dropped,
+            place: Place::Play,
         }
     }
 
@@ -368,185 +374,111 @@ impl Entry {
         })
     }
 
-    /// The entry in a line of English (the debug overlay's, desktop's
-    /// record's, the golden traces'): its number, when it was raised, the
-    /// line asked for, then each step. Lines by folder (as
+    /// The entry in a line of English, naming the entries it points at
+    /// by number alone (the trace's own, [`Trace::words`], names them
+    /// by their lines too): its number, when it was raised, the line
+    /// asked for, then each step in the director's words
+    /// ([`ddi_voice_director::sentences`], one set of words with the
+    /// study's since round EA, B4). Lines by folder (as
     /// `ddi_ui::said::line` names them), times in context seconds.
     pub fn words(&self) -> String {
-        // A folder by its line; a moment of the director's own with no
-        // line (a battle line due ahead) by its kind's name.
-        let line = |f: &str| {
-            if super::rules().kind(f).is_some() {
-                f.to_string()
-            } else {
-                ddi_ui::said::line(f).as_str().to_string()
-            }
-        };
-        let lines = |fs: &[String]| fs.iter().map(|f| line(f)).collect::<Vec<_>>().join(", ");
+        self.words_named(&Alone)
+    }
+
+    fn words_named(&self, names: &dyn Names) -> String {
         let mut out = format!("#{} at {:.3} {}", self.id, self.at, line(&self.kind));
         if let Some(until) = self.until {
             out.push_str(&format!(" (until {until:.3})"));
         }
-        for step in &self.steps {
-            let words = match step {
-                // Never kept (`super::Announcer::entry`).
-                Step::Raised { .. } => continue,
-                Step::Lowered { from, to } => {
-                    format!("the pack's {} line, not {}", to.word(), from.word())
-                }
-                Step::ClassRaised { from, to } => {
-                    format!("raised by the pack to {}, from {}", to.word(), from.word())
-                }
-                Step::SenseSet { from, to, take } => format!(
-                    "said as {} by the pack's {}, not {}",
-                    to.name(),
-                    if *take { "take" } else { "line" },
-                    from.name()
-                ),
-                Step::FellBack { wanted, said } => {
-                    format!("{} not there, {} instead", line(wanted), line(said))
-                }
-                Step::Waited { at, behind, until } => format!(
-                    "waited from {at:.3} behind #{behind}{}",
-                    until.map_or(String::new(), |u| format!(" until {u:.3} at most"))
-                ),
-                Step::Held { at, why, until } => {
-                    format!("held from {at:.3} for {} until {until:.3}", held(why))
-                }
-                Step::Said {
-                    at,
-                    take,
-                    voiced_end,
-                    sound_end,
-                    sound,
-                } => format!(
-                    "said at {at:.3} (take {take}, sound {sound}), voiced to {voiced_end:.3}, sound to {sound_end:.3}"
-                ),
-                Step::Cut {
-                    at, by, fade, rule, ..
-                } => format!(
-                    "cut at {at:.3} by #{by} ({}), faded over {:.0} ms",
-                    cut_rule(*rule),
-                    fade * 1000.0
-                ),
-                Step::Noted { at } => format!("noted at {at:.3}"),
-                Step::Heard { at, until } => {
-                    format!("decided at {at:.3}, the praise heard until {until:.3}")
-                }
-                Step::Aimed { end, before, beats } => format!(
-                    "aimed to end by {end:.3}, {before:.3} s before the spot ({} beats there {beats:.3} s{})",
-                    super::spots::AIM_BEATS,
-                    if (before - beats).abs() < 0.0005 {
-                        String::new()
-                    } else if before > beats {
-                        ", the least".to_string()
-                    } else {
-                        ", the most".to_string()
-                    }
-                ),
-                Step::Dropped { at, reason } => format!(
-                    "dropped at {at:.3}: {}",
-                    match reason {
-                        Reason::Cooldown { family, until } => {
-                            format!("{family} until {until:.3}")
-                        }
-                        Reason::Outranked { by, class } => {
-                            format!("#{by}, {} line, speaking", class.word())
-                        }
-                        Reason::WindowPassed {
-                            until,
-                            free_at,
-                            behind,
-                        } => format!(
-                            "the voice free at {free_at:.3} behind #{behind}, past {until:.3}"
-                        ),
-                        Reason::DueOver { due } => {
-                            format!("a battle line due at {due:.3} over it")
-                        }
-                        Reason::OutcomeTold { by: Some(by) } => {
-                            format!("the outcome told by #{by}")
-                        }
-                        Reason::OutcomeTold { by: None } => {
-                            "the outcome to be told by the results".into()
-                        }
-                        Reason::Late { until } => {
-                            format!("its latest start {until:.3} already past")
-                        }
-                        Reason::NoRoom { start, by } => {
-                            format!("no room from {start:.3} to end by {by:.3}")
-                        }
-                        Reason::NoLine { tried } => format!("no sound of {}", lines(tried)),
-                        Reason::NotDecoded { tried } => {
-                            format!("not decoded yet: {}", lines(tried))
-                        }
-                        Reason::NotHere => "not for this purpose".into(),
-                        Reason::ToldBy { by } => format!("told by #{by}"),
-                        Reason::UnknownKind => "a moment the rules do not know".into(),
-                        Reason::Stopped { by } => format!("stopped by #{by}"),
-                        Reason::Skipped { by } => format!("the reveal skipped by #{by}"),
-                        Reason::Silenced { by } => format!("Settings over the results, #{by}"),
-                        Reason::BehindEndLine { by, left } => {
-                            format!("#{by}, the play's end line, had {left:.3} s left")
-                        }
-                        Reason::EndLineCut { by } => {
-                            format!("the play's end line cut by #{by}")
-                        }
-                        Reason::ResultsFull { most } => {
-                            format!("{most} results lines already")
-                        }
-                        Reason::NoTime { by, voiced } => {
-                            format!("its {voiced:.3} s could not end by {by:.3}")
-                        }
-                        Reason::Replaced { by } => format!("held, its place taken by #{by}"),
-                        Reason::HeldAtEnd { by } => format!("still held at the end, #{by}"),
-                        Reason::SaidThisStretch { by } => {
-                            format!("already said this stretch, by #{by}")
-                        }
-                        Reason::PraiseTaken { by } => {
-                            format!("#{by} took the praise first")
-                        }
-                        Reason::LeftOut { level } => format!("left out at {}", level.name()),
-                    }
-                ),
-            };
-            out.push_str(": ");
-            out.push_str(&words);
+        // Its kind's id where its line has one (the director's own
+        // moments with no line are named by it already).
+        let kind: &str = match ddi_library::announcer::Line::parse(&self.kind) {
+            Some(l) => super::moments::kind(l),
+            None => &self.kind,
+        };
+        let about = About {
+            kind,
+            class: self.class,
+            until: self.until,
+            line: self.line.as_deref(),
+            steps: &self.steps,
+        };
+        let sentences = ddi_voice_director::sentences(&about, names, self.place);
+        for (i, s) in sentences.iter().enumerate() {
+            out.push_str(if i == 0 { ": " } else { " " });
+            out.push_str(s);
         }
         out
     }
 }
 
-/// What held a remark back, in a few words.
-fn held(why: &ddi_voice_director::Hold) -> String {
-    use ddi_voice_director::Hold;
-    match why {
-        Hold::Start { from } => format!("the play's start, its remarks from {from:.3}"),
-        Hold::AfterLine { by, end } => format!("the space after #{by}, voiced to {end:.3}"),
-        Hold::Between { by, at, changed } => format!(
-            "the space after the remark #{by} at {at:.3}{}",
-            if *changed { ", another state" } else { "" }
-        ),
-        Hold::Ahead { line, at } => format!("{line} expected at {at:.3}"),
-        Hold::Unsettled { since } => {
-            format!("the evaluation's last bar not agreeing with it since {since:.3}")
-        }
-        Hold::Quiet { until } => format!("quiet over a trouble spot until {until:.3}"),
+/// A folder by its line, as a record may carry it; a moment of the
+/// director's own with no line (a battle line due ahead) by its kind's
+/// name.
+fn line(f: &str) -> String {
+    if super::rules().kind(f).is_some() {
+        f.to_string()
+    } else {
+        ddi_ui::said::line(f).as_str().to_string()
     }
 }
 
-/// A cut's rule, in a few words.
-fn cut_rule(rule: CutRule) -> &'static str {
-    match rule {
-        CutRule::Table => "the class table",
-        CutRule::HigherOrder => "a higher order",
-        CutRule::BattleOverMilestone => "a battle line over a milestone",
-        CutRule::CommentOverIntro => "the comment over the intro",
-        CutRule::Retort => "the retort",
-        CutRule::Stop => "a stop",
-        CutRule::Skip => "the reveal skipped",
-        CutRule::Covered => "Settings over the results",
-        CutRule::EndLine => "a results line over the end line",
-        CutRule::Replayed => "where the kept play cut it",
+/// Names for an entry alone: the entries it points at by number.
+struct Alone;
+
+impl Names for Alone {
+    fn entry(&self, id: usize) -> String {
+        format!("#{id}")
+    }
+
+    fn class(&self, _id: usize) -> &'static str {
+        "unknown"
+    }
+
+    fn line(&self, folder: &str) -> String {
+        format!("{:?}", line(folder))
+    }
+
+    fn sound(&self, sound: usize) -> Option<String> {
+        Some(format!("sound {sound}"))
+    }
+}
+
+/// Names for an entry of a trace: the entries it points at by number
+/// and line, where the trace still holds them.
+struct Named<'a>(&'a Trace);
+
+impl Names for Named<'_> {
+    fn entry(&self, id: usize) -> String {
+        match self.0.entries().find(|e| e.id == id) {
+            Some(e) => format!("#{id} {}", line(&e.kind)),
+            None => format!("#{id}"),
+        }
+    }
+
+    fn class(&self, id: usize) -> &'static str {
+        self.0
+            .entries()
+            .find(|e| e.id == id)
+            .and_then(|e| e.class)
+            .map_or("unknown", Class::name)
+    }
+
+    fn line(&self, folder: &str) -> String {
+        format!("{:?}", line(folder))
+    }
+
+    fn sound(&self, sound: usize) -> Option<String> {
+        Some(format!("sound {sound}"))
+    }
+}
+
+impl Trace {
+    /// Entry `e` in a line of English ([`Entry::words`]), the entries it
+    /// points at named by their lines where this trace holds them: the
+    /// debug overlay's, desktop's record's, the golden traces'.
+    pub fn words(&self, e: &Entry) -> String {
+        e.words_named(&Named(self))
     }
 }
 

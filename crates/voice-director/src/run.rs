@@ -441,6 +441,12 @@ impl<'a> Director<'a> {
         self.place
     }
 
+    /// Where it began deciding: an entry's place where it has none of
+    /// its own ([`crate::Entry::place`]).
+    pub fn started(&self) -> Place {
+        self.started
+    }
+
     /// The commands given since the last call, in order.
     pub fn commands(&mut self) -> std::vec::Drain<'_, Command> {
         self.commands.drain(..)

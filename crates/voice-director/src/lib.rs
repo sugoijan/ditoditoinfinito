@@ -51,6 +51,7 @@ pub use rules::{
 pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
 pub use spacing::opens;
 pub use when::{Facts, When};
+pub use words::{About, Names, sentences};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

@@ -1459,7 +1459,7 @@ impl GameLoop {
             text.push('\n');
             text.push_str(&ddi_ui::debug_overlay::announcer_line(
                 trace.speaking_at(now).map(|w| w.line).as_deref(),
-                trace.last_decision().map(|e| e.words()).as_deref(),
+                trace.last_decision().map(|e| trace.words(e)).as_deref(),
             ));
         }
         if let Some(g) = self.session.as_ref().and_then(|s| s.gamepads()) {

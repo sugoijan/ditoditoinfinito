@@ -187,8 +187,8 @@ fn each_entry_is_a_debug_record_of_its_words() {
     assert_eq!(
         words,
         [
-            "#0 at 10.000 gameplay 100 combo: said at 10.030 (take 0, sound 8), voiced to 11.030, sound to 11.430",
-            "#1 at 10.500 gameplay combo stopped: dropped at 10.500: combo_broken until 12.000",
+            "#0 at 10.000 gameplay 100 combo: Said at 10.03 (take 1, sound 8): its voice to 11.03, its sound to 11.43.",
+            "#1 at 10.500 gameplay combo stopped: Dropped at 10.50: its family \"combo_broken\" cools down until 12.00.",
         ]
     );
 }
@@ -284,15 +284,18 @@ fn an_entry_of_every_step_serializes_as_it_did() {
     assert_eq!(
         e.words(),
         concat!(
-            "#7 at 1.500 gameplay comment hot (until 9.250): the pack's remark line, not urgent: ",
-            "raised by the pack to event, from remark: said as bad news by the pack's take, not praise: ",
-            "gameplay comment hot not there, gameplay comment good instead: ",
-            "waited from 1.500 behind #6 until 2.000 at most: ",
-            "held from 1.600 for the space after the remark #5 at 1.000, another state until 2.500: ",
-            "said at 2.500 (take 2, sound 4000000000), voiced to 3.000, sound to 3.750: ",
-            "cut at 2.750 by #8 (the class table), faded over 125 ms: ",
-            "dropped at 4.000: no sound of gameplay comment hot: noted at 4.500: ",
-            "decided at 5.000, the praise heard until 5.500",
+            "#7 at 1.500 gameplay comment hot (until 9.250): ",
+            "The pack makes this line Remark instead of Urgent (O16). ",
+            "The pack makes this line Event instead of Remark (O16, decided 2026-12-15: a pack may raise a line's class too; the studio warns of it). ",
+            "The pack gives this take the sense bad news instead of praise (O3, decided 2026-12-15: any sense; the studio warns of a sense other than a praise line's take made neutral). ",
+            "The pack has no \"gameplay comment hot\"; its fallback \"gameplay comment good\" is said instead. ",
+            "At 1.50, #6 (unknown) was speaking: a new Remark waits for its voiced end, still worth saying until 2.00. ",
+            "At 1.60 held back: the last remark, #5, started at 1.00 in another state (the spacing between remarks); looked at again at 2.50. ",
+            "Said at 2.50 (take 3, sound 4000000000): its voice to 3.00, its sound to 3.75. ",
+            "Cut at 2.75 by #8: the table cuts a Remark line for a new unknown; faded over 125 ms (equal-power); the next line starts as the fade ends. ",
+            "Dropped at 4.00: the pack has none of \"gameplay comment hot\". ",
+            "Noted at 4.50, never said itself: a mistake's marker, which may draw the retort. ",
+            "Decided at 5.00, it lets the praise be heard first: it cuts in at 5.50, once the rules' part of the praise's voice is heard (round S3c).",
         )
     );
 }
@@ -317,8 +320,9 @@ fn a_remark_said_this_stretch_already_is_said_so() {
         "{json}"
     );
     assert!(
-        e.words()
-            .ends_with("dropped at 40.000: already said this stretch, by #4"),
+        e.words().ends_with(
+            "Dropped at 40.00: already said this stretch, by #4: said once in each stretch of its form (2.14 item 28, decided 2026-12-18)."
+        ),
         "{}",
         e.words()
     );
@@ -345,7 +349,7 @@ fn a_kind_the_level_leaves_out_is_said_so() {
         "{json}"
     );
     assert!(
-        e.words().ends_with("dropped at 40.000: left out at Sparse"),
+        e.words().ends_with("Dropped at 40.00: left out at Sparse."),
         "{}",
         e.words()
     );
@@ -372,19 +376,19 @@ fn spot_ahead_s_aim_is_said_in_its_trace() {
     );
     assert_eq!(
         e.words(),
-        "#3 at 40.000 gameplay spot ahead (until 42.500): aimed to end by 42.400, 1.600 s before the spot (4 beats there 1.600 s)"
+        "#3 at 40.000 gameplay spot ahead (until 42.500): Raised for its voice, said at once, to end at 42.40: 1.60 s before where it must have ended (the beats counted there take 1.60 s)."
     );
     e.steps = vec![aimed(2.0, 2.8)];
     assert!(
         e.words()
-            .ends_with("2.000 s before the spot (4 beats there 2.800 s, the most)"),
+            .ends_with("(the beats counted there take 2.80 s, kept to the most, 2.00 s)."),
         "{}",
         e.words()
     );
     e.steps = vec![aimed(1.0, 0.8)];
     assert!(
         e.words()
-            .ends_with("1.000 s before the spot (4 beats there 0.800 s, the least)"),
+            .ends_with("(the beats counted there take 0.80 s, kept to the least, 1.00 s)."),
         "{}",
         e.words()
     );
