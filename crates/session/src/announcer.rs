@@ -32,6 +32,7 @@ use ddi_voice_director::{
 
 pub mod ahead;
 pub mod battle;
+pub mod cache;
 pub mod evaluation;
 pub mod kept;
 pub mod log;

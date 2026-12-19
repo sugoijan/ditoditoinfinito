@@ -23,9 +23,10 @@ use ddi_library::announcer::{Asked, Bundled, Index, Kept, Line, is_bundled};
 use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
+use ddi_session::announcer::cache::{self, Scope, Sounds};
 use ddi_session::announcer::kept::{self, Listed, Plan, Read, Reading, ReplayAsk, Takes};
 use ddi_session::announcer::scene::director::StagedVoice;
-use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice};
+use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice, TakeId};
 use wasm_bindgen::JsValue;
 use web_sys::AudioBuffer;
 use web_sys::Blob;
@@ -277,6 +278,16 @@ thread_local! {
     ));
 }
 
+thread_local! {
+    /// The sounds kept decoded from one play to the next, for the session
+    /// of the page (round EA, B7, proposed: `ddi_session::announcer::cache`,
+    /// at most [`cache::BOUND`] bytes).
+    static SOUNDS: RefCell<Sounds<AudioBuffer>> = RefCell::new(Sounds::new(cache::BOUND));
+}
+
+/// The rate an announcer's sounds are decoded at, in Hz.
+const RATE: u32 = 48_000;
+
 /// How many of an announcer's sounds are read and decoded at once.
 const AT_ONCE: usize = 4;
 
@@ -325,6 +336,18 @@ pub(crate) fn load_voice(
             let (kept, source, clock) = open_with(&key, given.as_ref())
                 .await
                 .map_err(|_| ("not opened", key.clone()))?;
+            // What the sounds kept from earlier plays must have been
+            // decoded for (round EA, B7).
+            let settings = crate::settings::Settings::load();
+            let values = given.unwrap_or_else(|| settings.announcer_params(&key));
+            let scope = Scope {
+                key: key.clone(),
+                files: Scope::files_of(&kept),
+                choices: format!("{} {values:?}", kept.choice),
+                level: format!("{:?}", settings.announcer_lines),
+                language: game_language().to_string(),
+                rate: RATE,
+            };
             // Round SF: song select's voice made on a script the clock
             // alone stopped is made again at its next line.
             if clock && of == For::Menu {
@@ -357,15 +380,23 @@ pub(crate) fn load_voice(
                 v.expect_sounds(wanted.iter().map(|(line, files)| (*line, files.len())));
             }
             // (No offline decoder: this browser cannot decode sounds ahead.)
-            let decoder = crate::web::audio::AudioDecoder::offline(48_000.0)
+            let decoder = crate::web::audio::AudioDecoder::offline(RATE as f32)
                 .ok_or(("not decoded", key.clone()))?;
-            Ok::<_, (&'static str, String)>((key, takes.named(), source, decoder, plan.reading()))
+            Ok::<_, (&'static str, String)>((
+                key,
+                takes.named(),
+                source,
+                decoder,
+                plan.reading(),
+                scope,
+            ))
         }
         .await;
         match started {
-            Ok((key, named, source, decoder, reading)) => {
+            Ok((key, named, source, decoder, reading, scope)) => {
                 let load = Rc::new(Load {
                     key,
+                    scope,
                     of,
                     named,
                     voice,
@@ -398,6 +429,8 @@ pub(crate) fn load_voice(
 /// An announcer's sounds being read and decoded ([`load_voice`]).
 struct Load {
     key: String,
+    /// What its sounds are kept decoded for ([`SOUNDS`]).
+    scope: Scope,
     of: For,
     /// Each sound's take is named ([`Takes::named`]).
     named: bool,
@@ -426,12 +459,29 @@ impl Load {
             let bytes = sound(&self.source, &self.key, &path).await.ok();
             let read = (self.reading.borrow_mut()).read(&job, bytes.as_deref(), self.named);
             let decoded = match (read, bytes) {
-                (Read::Decode(take), Some(bytes)) => self
-                    .decoder
-                    .decode(&bytes, Default::default())
-                    .await
-                    .map(|buffer| (buffer, take))
-                    .map_err(|_| "not decoded"),
+                (Read::Decode(take), Some(bytes)) => {
+                    // Kept from an earlier play where its bytes are the
+                    // same, else decoded and kept (round EA, B7).
+                    let id = TakeId::of(&path, &bytes);
+                    match SOUNDS.with_borrow_mut(|s| s.get(&self.scope, &id)) {
+                        Some((buffer, tail)) => Ok((buffer, tail, take)),
+                        None => self
+                            .decoder
+                            .decode(&bytes, Default::default())
+                            .await
+                            .map(|buffer| {
+                                let tail = tail(&buffer);
+                                let size = buffer.length() as usize
+                                    * buffer.number_of_channels() as usize
+                                    * std::mem::size_of::<f32>();
+                                SOUNDS.with_borrow_mut(|s| {
+                                    s.put(&self.scope, id, buffer.clone(), tail, size)
+                                });
+                                (buffer, tail, take)
+                            })
+                            .map_err(|_| "not decoded"),
+                    }
+                }
                 (Read::Mend(mend), _) => {
                     self.voice.borrow_mut().mend(&mend);
                     continue;
@@ -439,8 +489,7 @@ impl Load {
                 _ => Err("not read"),
             };
             match decoded {
-                Ok((buffer, take)) => {
-                    let tail = tail(&buffer);
+                Ok((buffer, tail, take)) => {
                     let mut voice = self.voice.borrow_mut();
                     voice.add_sound(line, Some(rank), Some(&path), take, buffer, tail);
                 }

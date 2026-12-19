@@ -11,6 +11,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use ddi_library::announcer::Line;
+use ddi_session::announcer::cache::{self, Scope, Sounds};
 use ddi_session::announcer::kept::{self, Plan, Read, ReplayAsk, Takes};
 use ddi_session::announcer::{Bags, For, Made, SharedVoice, TakeId};
 
@@ -26,10 +27,34 @@ static BAGS: LazyLock<Mutex<Bags>> = LazyLock::new(|| {
     Mutex::new(Bags::new(seed))
 });
 
+/// The sounds kept decoded from one play to the next, for the run of
+/// the game (round EA, B7, proposed: [`cache`], at most
+/// [`cache::BOUND`] bytes).
+static SOUNDS: LazyLock<Mutex<Sounds<Sound>>> =
+    LazyLock::new(|| Mutex::new(Sounds::new(cache::BOUND)));
+
 thread_local! {
     /// TESTING ONLY: this thread's own turns ([`seed_for_tests`]).
     static TEST_BAGS: std::cell::RefCell<Option<Arc<Mutex<Bags>>>> =
         const { std::cell::RefCell::new(None) };
+    /// TESTING ONLY: this thread's own sounds kept ([`sounds_for_tests`]).
+    static TEST_SOUNDS: std::cell::RefCell<Option<Arc<Mutex<Sounds<Sound>>>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// TESTING ONLY: the voices this thread loads from now on keep their
+/// sounds decoded in a store of their own, which is returned, rather
+/// than the run's (shared by every thread).
+#[cfg(test)]
+pub fn sounds_for_tests() -> Arc<Mutex<Sounds<Sound>>> {
+    let own = Arc::new(Mutex::new(Sounds::new(cache::BOUND)));
+    TEST_SOUNDS.with_borrow_mut(|s| *s = Some(own.clone()));
+    own
+}
+
+/// A decoded sound's size in bytes: its samples, 32 bits each.
+fn size(sound: &Sound) -> usize {
+    sound.data.len() * std::mem::size_of::<f32>()
 }
 
 /// TESTING ONLY: the voices this thread loads from now on take their
@@ -137,6 +162,11 @@ impl VoiceLoad {
         let (tx, rx) = mpsc::channel();
         let test_bags = TEST_BAGS.with_borrow(Clone::clone);
         let own_bags = test_bags.clone();
+        let test_sounds = TEST_SOUNDS.with_borrow(Clone::clone);
+        let level = format!(
+            "{:?}",
+            ddi_ui::state::settings::Settings::cached().announcer_lines
+        );
         // The player's choices for each announcer (its language), read
         // here: the game's language is this thread's.
         let params = ddi_ui::state::settings::Settings::cached()
@@ -199,6 +229,18 @@ impl VoiceLoad {
                 let read =
                     |file: &ddi_library::path::RelPath| reader.read(&a.name_in_reader(file)).ok();
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
+                // The sounds kept from earlier plays, for this announcer,
+                // its files, the player's choices, the level and the
+                // language (round EA, B7).
+                let sounds: &Mutex<Sounds<Sound>> = test_sounds.as_deref().unwrap_or(&SOUNDS);
+                let scope = Scope {
+                    key: key.clone(),
+                    files: Scope::files_of(&kept),
+                    choices: format!("{} {values:?}", kept.choice),
+                    level: level.clone(),
+                    language: game.clone(),
+                    rate,
+                };
                 let plan = Plan::make(&takes, &key, &kept, of, |draw| match bags.lock() {
                     Ok(mut bags) => {
                         draw(&mut bags);
@@ -228,16 +270,28 @@ impl VoiceLoad {
                         Read::Decode(take) => bytes
                             .ok_or("not read")
                             .and_then(|bytes| {
-                                crate::audio::decoder::sound(
+                                // Kept from an earlier play where its bytes
+                                // are the same, else decoded and kept.
+                                let id = TakeId::of(job.file.as_str(), &bytes);
+                                if let Some(kept) =
+                                    sounds.lock().ok().and_then(|mut s| s.get(&scope, &id))
+                                {
+                                    return Ok(kept);
+                                }
+                                let s = crate::audio::decoder::sound(
                                     bytes,
                                     job.file.extension(),
                                     Default::default(),
                                     rate,
                                 )
-                                .map_err(|_| "not decoded")
-                            })
-                            .map_or_else(Arrived::Failed, |s| {
+                                .map_err(|_| "not decoded")?;
                                 let tail = tail(&s);
+                                if let Ok(mut kept) = sounds.lock() {
+                                    kept.put(&scope, id, s.clone(), tail, size(&s));
+                                }
+                                Ok((s, tail))
+                            })
+                            .map_or_else(Arrived::Failed, |(s, tail)| {
                                 Arrived::Sound(
                                     job.line,
                                     job.rank,
@@ -414,6 +468,54 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A play's voice decoded, then another play's of the same announcer
+    /// (its files, the player's choices, the level and the language the
+    /// same): the second decodes none of the sounds the first did, and
+    /// says them all (round EA, B7). Counted by the sounds decoded, never
+    /// by how long it took.
+    #[test]
+    fn a_second_play_s_voice_decodes_none_of_the_sounds_kept() {
+        let kept = super::sounds_for_tests();
+        let load = || {
+            super::seed_for_tests(7);
+            let mut load = super::VoiceLoad::start(
+                ddi_library::announcer::BUILT_IN.to_string(),
+                Vec::new(),
+                ddi_session::announcer::For::Play {
+                    notes: 100,
+                    ddi: true,
+                },
+                ddi_session::announcer::kept::Takes::Play,
+                None,
+                48_000,
+                None,
+            );
+            while !load.done() {
+                load.poll();
+                std::thread::yield_now();
+            }
+            load.sounds()
+        };
+        let first = load();
+        let decoded = kept.lock().unwrap().decoded();
+        assert!(
+            first > 0 && decoded == first,
+            "{first} sounds, {decoded} decoded"
+        );
+        let again = load();
+        assert_eq!(again, first, "the second play's sounds");
+        assert_eq!(
+            kept.lock().unwrap().decoded(),
+            decoded,
+            "none decoded again"
+        );
+        let bytes = kept.lock().unwrap().bytes();
+        assert!(
+            bytes > 0 && bytes <= ddi_session::announcer::cache::BOUND,
+            "{bytes}"
+        );
     }
 
     /// The built-in announcer as desktop decodes it for a play: every
