@@ -23,9 +23,9 @@ use ddi_library::announcer::{Asked, Bundled, Index, Kept, Line, is_bundled};
 use ddi_library::path::RelPathBuf;
 use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
-use ddi_session::announcer::kept::{self, Listed, Plan, ReplayAsk, StoredTakes, Takes};
+use ddi_session::announcer::kept::{self, Listed, Plan, Read, Reading, ReplayAsk, Takes};
 use ddi_session::announcer::scene::director::StagedVoice;
-use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice, TakeId};
+use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice};
 use wasm_bindgen::JsValue;
 use web_sys::AudioBuffer;
 use web_sys::Blob;
@@ -334,37 +334,16 @@ pub(crate) fn load_voice(
                     }
                 });
             }
-            // A replay's own announcer: its stored takes, where each reads
-            // as it was (plan `announcer-revamp`, section 2.22).
-            let mut read = BTreeMap::new();
-            if let Takes::Replay {
-                stored: Some(takes),
-                ..
-            } = &takes
-            {
-                for (_, t) in takes {
-                    if let Ok(b) = sound(&source, &key, &t.path).await {
-                        read.insert(t.path.clone(), b);
-                    }
-                }
-            }
-            let Plan {
-                made,
-                wanted,
-                stored,
-            } = Plan::make(
-                &takes,
-                &key,
-                &kept,
-                of,
-                |p| read.remove(p),
-                |draw| {
-                    BAGS.with_borrow_mut(|b| draw(b));
-                    true
-                },
-            )
+            // A replay's own announcer: its stored takes, each checked as
+            // it is read (plan `announcer-revamp`, section 2.22; round EA,
+            // A2).
+            let plan = Plan::make(&takes, &key, &kept, of, |draw| {
+                BAGS.with_borrow_mut(|b| draw(b));
+                true
+            })
             .ok_or(("not opened", key.clone()))?;
-            loaded(&kept, of, &wanted);
+            let (made, wanted) = (plan.made.clone(), &plan.wanted);
+            loaded(&kept, of, wanted);
             {
                 let mut v = voice.borrow_mut();
                 if let Some(made) = made {
@@ -380,27 +359,11 @@ pub(crate) fn load_voice(
             // (No offline decoder: this browser cannot decode sounds ahead.)
             let decoder = crate::web::audio::AudioDecoder::offline(48_000.0)
                 .ok_or(("not decoded", key.clone()))?;
-            let queue = wanted
-                .into_iter()
-                .flat_map(|(line, files)| {
-                    files
-                        .into_iter()
-                        .enumerate()
-                        .map(move |(rank, f)| (line, rank, f))
-                })
-                .collect();
-            Ok::<_, (&'static str, String)>((
-                key,
-                takes.named(),
-                source,
-                decoder,
-                queue,
-                stored,
-            ))
+            Ok::<_, (&'static str, String)>((key, takes.named(), source, decoder, plan.reading()))
         }
         .await;
         match started {
-            Ok((key, named, source, decoder, queue, stored)) => {
+            Ok((key, named, source, decoder, reading)) => {
                 let load = Rc::new(Load {
                     key,
                     of,
@@ -409,8 +372,7 @@ pub(crate) fn load_voice(
                     alive,
                     source,
                     decoder,
-                    queue: RefCell::new(queue),
-                    stored: RefCell::new(stored),
+                    reading: RefCell::new(reading),
                 });
                 for _ in 0..AT_ONCE {
                     wasm_bindgen_futures::spawn_local(load.clone().run());
@@ -444,10 +406,9 @@ struct Load {
     source: Source,
     decoder: crate::web::audio::AudioDecoder,
     /// The sounds not asked for yet, in the order asked for, each with
-    /// its rank among its line's: their decodes finish in any order.
-    queue: RefCell<VecDeque<(Line, usize, RelPathBuf)>>,
-    /// A replay's stored takes, read already.
-    stored: RefCell<StoredTakes>,
+    /// its rank among its line's (their decodes finish in any order), a
+    /// replay's stored takes checked as each is read (round EA, A2).
+    reading: RefCell<Reading>,
 }
 
 impl Load {
@@ -455,31 +416,30 @@ impl Load {
     /// is.
     async fn run(self: Rc<Load>) {
         while self.alive.get() {
-            let Some((line, rank, file)) = self.queue.borrow_mut().pop_front() else {
+            let Some(job) = self.reading.borrow_mut().next_job() else {
                 return;
             };
-            let path = file.to_string();
+            let (line, rank) = (job.line, job.rank);
+            let path = job.file.to_string();
             // What failed in a word or two, never what was said of it,
             // which names an imported pack's file (round BT2).
-            let stored = self.stored.borrow_mut().take(&path);
-            let (bytes, mut take) = match stored {
-                Some((b, take)) => (Ok(b), Some(take)),
-                None => (sound(&self.source, &self.key, &path).await, None),
-            };
-            let decoded = match bytes {
-                Ok(bytes) => {
-                    if self.named && take.is_none() {
-                        take = Some(TakeId::of(&path, &bytes));
-                    }
-                    self.decoder
-                        .decode(&bytes, Default::default())
-                        .await
-                        .map_err(|_| "not decoded")
+            let bytes = sound(&self.source, &self.key, &path).await.ok();
+            let read = (self.reading.borrow_mut()).read(&job, bytes.as_deref(), self.named);
+            let decoded = match (read, bytes) {
+                (Read::Decode(take), Some(bytes)) => self
+                    .decoder
+                    .decode(&bytes, Default::default())
+                    .await
+                    .map(|buffer| (buffer, take))
+                    .map_err(|_| "not decoded"),
+                (Read::Mend(mend), _) => {
+                    self.voice.borrow_mut().mend(&mend);
+                    continue;
                 }
-                Err(_) => Err("not read"),
+                _ => Err("not read"),
             };
             match decoded {
-                Ok(buffer) => {
+                Ok((buffer, take)) => {
                     let tail = tail(&buffer);
                     let mut voice = self.voice.borrow_mut();
                     voice.add_sound(line, Some(rank), Some(&path), take, buffer, tail);
