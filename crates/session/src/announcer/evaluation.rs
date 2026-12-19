@@ -6,7 +6,10 @@
 //! as before.
 //!
 //! The maintainer's answers of 2026-12-18 to section 2.14's items 28 to
-//! 31, "for now": Rough says nothing (no bundled announcer has its line);
+//! 31, "for now": Rough says nothing (no bundled announcer had its line;
+//! since round S9, decided 2026-12-18, said once a rough stretch,
+//! [`Evaluating::stretch`] its moment's subject, and our own announcer
+//! has it);
 //! Strong from DDI's S (`ddi_voice_director::Bands`); a remark is said
 //! only where the last ended bar's band agrees with the form, else it
 //! waits ([`Evaluating::unsettled`], the director's
@@ -75,6 +78,13 @@ impl Evaluating {
     /// the evaluation's remarks wait.
     pub fn unsettled(&self) -> bool {
         self.watch.unsettled()
+    }
+
+    /// The number of the stretch its settled form is in (round S9,
+    /// [`ddi_voice_director::Stretches`]): a rough remark's subject, said
+    /// once a stretch.
+    pub fn stretch(&self) -> u32 {
+        self.watch.stretch()
     }
 
     /// The watch, for a test's look.

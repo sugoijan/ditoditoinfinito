@@ -294,12 +294,6 @@ fn play_branches(evaluated: bool) -> Vec<Branch> {
             "under DDI, the play's lamp above Clear, Absolute Dito apart: its line alone, cleared its last fallback (decided 2026-12-15 and 2026-12-16)",
             true,
         ),
-        branch(
-            &["cleared"],
-            "end_silent",
-            "under DDI, Absolute Dito with its end set silent (the earlier assumption; decided 2026-12-16: cleared, the cleared branch)",
-            true,
-        ),
         branch(&["failed"], "failed", "life runs out", false),
         branch(
             &["quit"],

@@ -16,7 +16,7 @@ use super::{
     RECORD_VERSION, RulesetKey, Worked, find_chart, replay, score_text_as,
 };
 use crate::screens::data::PlayRow;
-use crate::state::settings::{BUNDLED, INFINITO, Settings, SongEnding};
+use crate::state::settings::{AnnouncerLines, BUNDLED, INFINITO, Settings, SongEnding};
 
 /// A kept play, read back to be watched again or its results shown.
 #[derive(Clone, Debug, PartialEq)]
@@ -463,6 +463,16 @@ impl Replay {
         // installed (the shells look), else the viewer's.
         if current.announcer.is_none() {
             s.announcer = None;
+        }
+        // How much it says ("Announcer lines", plan `announcer-revamp`,
+        // section 2.24): the play's own as its snapshot kept it (one kept
+        // before the setting: Normal); the viewer's None silences it as
+        // Off does.
+        if !read {
+            s.announcer_lines = AnnouncerLines::Normal;
+        }
+        if current.announcer_lines == AnnouncerLines::None {
+            s.announcer_lines = AnnouncerLines::None;
         }
         // How it ends is the play's (review 5, M3): as its snapshot kept
         // it, so that the replay ends where the play did, its announcer

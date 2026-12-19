@@ -1508,6 +1508,65 @@ fn the_place_comes_back() {
     h.push(screen.with_chart(medium));
     h.run(0.3);
     assert_eq!(state.borrow().chart.as_deref(), Some("Medium 10"));
+    // The difficulty chosen (the sample's place keeps Hard) is not the
+    // chart's to change.
+    assert_eq!(state.borrow().preferred, "Hard");
+    // A place kept before it kept the difficulty chosen: the chart last
+    // started says it, once.
+    let env = self::env();
+    let state = env.state.clone();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let mut old = library();
+    old.preferred = None;
+    let screen = SelectScreen::new(
+        env,
+        old,
+        Some("some-things-must"),
+        Rc::new(|_, _, _: &Env, _| {}),
+        Rc::new(|_, _| {}),
+    );
+    h.push(screen.with_chart(medium));
+    h.run(0.3);
+    assert_eq!(state.borrow().chart.as_deref(), Some("Medium 10"));
+    assert_eq!(state.borrow().preferred, "Medium");
+}
+
+/// The difficulty the player chose is theirs alone to change (the
+/// maintainer's of 2026-12-19): a song that lacks it shows the closest
+/// chart it has, and coming back to the list on that chart (after its
+/// play, a restart, the library read again) leaves the choice as it was.
+#[test]
+fn a_chart_shown_for_want_of_the_difficulty_chosen_never_changes_the_choice() {
+    // Challenge chosen; the start song has a Hard chart alone, and it is
+    // the chart last started.
+    let mut d = library();
+    d.preferred = Some(Difficulty::Challenge);
+    d.resume = Some(("u-one".into(), Some(0)));
+    let (mut h, s, calls, feed) = shelled(d.clone(), Some("u-one"));
+    assert_eq!(s.borrow().chart.as_deref(), Some("Hard 9"));
+    assert_eq!(s.borrow().preferred, "Challenge");
+    // The place told keeps the choice beside the chart shown.
+    let place = last_place(&calls);
+    assert_eq!(place.song.as_deref(), Some("u-one"));
+    assert_eq!(place.chart, Some(0));
+    assert_eq!(place.difficulty, Some(Difficulty::Challenge));
+    // The library read again with the same place: still the choice.
+    feed.borrow_mut().data = Some(d);
+    h.ui.broadcast(crate::Message::new(FEED));
+    h.run(0.3);
+    assert_eq!(s.borrow().chart.as_deref(), Some("Hard 9"));
+    assert_eq!(s.borrow().preferred, "Challenge");
+    // The player's own choice of a chart changes it.
+    let (mut h, s, calls, _) = shelled(library(), Some("some-things-must"));
+    let before = s.borrow().preferred.clone();
+    double_arrow(&mut h, "ArrowLeft");
+    h.run(0.2);
+    let after = s.borrow().preferred.clone();
+    assert_ne!(before, after);
+    assert_eq!(
+        last_place(&calls).difficulty.map(|d| d.name().to_string()),
+        Some(after)
+    );
 }
 
 #[test]

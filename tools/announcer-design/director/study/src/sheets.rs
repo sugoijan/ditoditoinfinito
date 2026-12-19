@@ -465,7 +465,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "remark_rough",
             lines: &["gameplay remark rough"],
             when_proposed: Some(
-                "Now and then while the evaluation's form is Rough: under 60%. Our own announcer has no line for it and says nothing then (item 28, decided for now 2026-12-18); a pack with the folder speaks it. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
+                "Once in each stretch while the evaluation's form is Rough: under 60%, from the form settling in Rough until it settles in another band (item 28, decided 2026-12-18; a long bad passage gets one word of encouragement and then quiet). Our own announcer has mild, encouraging takes for it since round S9; a pack without the folder says nothing then, and every pack with it is held to the same rule. The form is the points of the last eight bars (four beats) that had notes against the most they could give; it moves only after two bars in a row end on the other side of a band (into the second one's). A remark is said only where the last bar ended agrees with the form, else it waits and says the form of then (item 30, decided for now 2026-12-18). Under DDI, in a play of one's own, at once, with no player setting (O14, decided 2026-12-15; item 31, the switch, made 2026-12-18); never in a battle stage (O15), danger and oni stay the life's. Spaced as the comments are. Every number is provisional.",
             ),
             saw: "For a little while many of their steps have been off or missed. Nothing on the screen says so.",
             not_assume: &[
@@ -475,7 +475,7 @@ pub fn situations() -> Vec<Situation> {
                 "What they usually score (there may be no expectation at all).",
             ],
             before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
-            show: "draft-remarks",
+            show: "remark-rough-once",
             decided: true,
             ..BLANK
         },
@@ -541,7 +541,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_clean",
             lines: &["gameplay spot clean"],
             when_proposed: Some(
-                "At the end of a trouble spot of this chart with no error inside it, once its last step can no longer be missed. An error is relative to the player (O9, decided 2026-12-15): any judgment worse than their usual floor on this chart (the worst judgment still within 90% of its notes over their last five plays of it, never below the lowest hit: a miss is always an error), and a hold let go or a mine stepped on always; clean is relative the same way. A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. The kept plays are the last 20 of this chart under the same rules, judged again from their inputs off the frame when song select shows the song, each counted up to where it ended, a clear, a fail or a quit, its last passage included; a play is left out only as an outlier (O8, decided): its timing shifted far from the others', its errors far above its own usual, or its score far below the player's skill where that is known. A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart, the worst kept. In a play of one's own, not an autoplay, a replay's fresh telling, a battle or calibration. Before a spot, the warning (O7, decided: supported, silent where a pack has no line); for a spot failed, nothing. Every number here is proposed (round S6, `trouble-spots-v0`).",
+                "At the end of a trouble spot of this chart with no error inside it, once its last step can no longer be missed. An error is relative to the player (O9, decided 2026-12-15): any judgment worse than their usual floor on this chart (the worst judgment still within 90% of its notes over their last five plays of it, never below the lowest hit: a miss is always an error), and a hold let go or a mine stepped on always; clean is relative the same way. A four-beat part is a trouble part where at least three kept plays reached it, two of the last three that did had an error in it, and its error rate is at least twice the player's mean part rate on this chart. The kept plays are the last 20 of this chart under the same rules, judged again from their inputs off the frame when song select shows the song, each counted up to where it ended, a clear, a fail or a quit, its last passage included; a play is left out only as an outlier (O8, decided): its timing shifted far from the others', its errors far above its own usual, or its score far below the player's skill where that is known. A spot is two or more trouble parts in a row (joined across one clean part), at most 16 beats; at most three spots a chart, the worst kept. In a play of one's own, not an autoplay, a replay's fresh telling, a battle or calibration. Before a spot, the warning (O7, decided: supported, silent where a pack has no line); for a spot failed, nothing. A mistake after it, while it is said or just after, never draws the retort (round S9B, the maintainer's of 2026-12-19: the spot was cleared, which a later mistake does not take back): it is told as with no praise before it, the combo stopped cutting it where the combo was long enough. Every number here is proposed (round S6, `trouble-spots-v0`).",
             ),
             saw: "They have just played cleanly through a part of this chart where they usually make mistakes. The screen does not mark the part.",
             not_assume: &[
@@ -559,7 +559,7 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_clean_first",
             lines: &["gameplay spot clean first"],
             when_proposed: Some(
-                "As spot clean, when none of the plays read for it (the last 20 kept) went through this spot clean. Where a pack lacks it, spot clean. Proposed: as spot clean's.",
+                "As spot clean, when none of the plays read for it (the last 20 kept) went through this spot clean. Where a pack lacks it, spot clean. As spot clean, never answered by the retort (round S9B). Proposed: as spot clean's.",
             ),
             saw: "For the first time in their kept plays, they got through a part of this chart that always tripped them.",
             not_assume: &[
@@ -576,9 +576,9 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_ahead",
             lines: &["gameplay spot ahead"],
             when_proposed: Some(
-                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), raised a little ahead of it, and said only where its voice ends before the spot's first note: it waits behind another line no later than the spot less its own voice, else it is not said. Its own line, no fallback: silent where a pack has none; our own announcer says it as one of its main lines, with no switch (round R5D, proposed: the maintainer's lean of 2026-12-18; from round S6c it was said only with an Extra lines parameter on, off by default). In the game since step 6 (round S6b): raised 4 s before the spot's first note, and only where the voice has the line (no moment otherwise); never where a play has no spots (a battle stage, a playtest). How far ahead it is raised, and its class (event) and sense (neutral), are the draft's proposal (plan section 2.14).",
+                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), timed so that its voice ends four beats before the spot's first note, counted by the chart's own timing there (a tempo change, a stop or a delay among those beats counts as the chart has it), but never less than 1.0 s nor more than 2.0 s before it as heard: a fast tempo or a warp over the beats gives 1.0 s, a slow tempo or a stop among them 2.0 s, and after a stop longer than that right before the spot the voice ends inside the stop (round S9B, the maintainer's feedback of 2026-12-19, \"measure from when the spoken line is expected to end and maybe use the beats to help (but not replace) with the time count\"; the rule accepted by them that day, its numbers theirs to tune by ear). It is raised that far ahead and the length of the voice of the take it would be said with more, so a longer take starts earlier. Behind another line it waits no later than the spot less its own voice, else it is not said; a spot too near the play's start is warned as the steps begin where it can still end before the spot, else not at all. Its own line, no fallback: silent where a pack has none; our own announcer says it as one of its main lines, with no switch (round R5D, proposed: the maintainer's lean of 2026-12-18; from round S6c it was said only with an Extra lines parameter on, off by default). In the game since step 6 (round S6b; until round S9B raised 4 s before the spot's first note), only where the voice has the line (no moment otherwise); never where a play has no spots (a battle stage, a playtest). Its class (event) and sense (neutral) are the draft's proposal (plan section 2.14).",
             ),
-            saw: "Nothing yet: they are a few seconds from a part of this chart where they usually make mistakes. The screen does not mark it.",
+            saw: "Nothing yet: they are a second or two from a part of this chart where they usually make mistakes. The screen does not mark it.",
             not_assume: &[
                 "Which part it is, or how long: never name it.",
                 "That they will fail it, or that they know it is coming.",
@@ -614,11 +614,11 @@ pub fn situations() -> Vec<Situation> {
             kind: "retort",
             lines: &["gameplay retort"],
             when_proposed: Some(
-                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5, decided 2026-12-15). Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4, decided 2026-12-15), with the cut's fade, but never before half the praise's voice has been heard (round S3c, the maintainer's \"halfway\" of 2026-12-18, a number to adjust): a mistake earlier draws it then, and it waits till that point; an urgent line or the play's end coming meanwhile takes the praise and the retort is not said.",
+                "Raised by the director when a mistake (what breaks the combo; under DDI also a life loss of 10 or more) lands while a praise line is being said, or up to 0.4 s after its voice ends (O5, decided 2026-12-15); never a trouble spot's clean line, spot clean or spot clean first (round S9B, the maintainer's of 2026-12-19: the spot was cleared all the same), whatever sense a pack gives it. Where it is due and the pack has it, it is said instead of combo stopped (one mistake, one line). It cuts the praise line (O4, decided 2026-12-15), with the cut's fade, but never before half the praise's voice has been heard (round S3c, the maintainer's \"halfway\" of 2026-12-18, a number to adjust): a mistake earlier draws it then, and it waits till that point; an urgent line or the play's end coming meanwhile takes the praise and the retort is not said.",
             ),
             saw: "They made a mistake while the announcer was praising them; that praise line has just been cut short, at least half of it heard.",
             not_assume: &[
-                "Which praise it answers: a milestone, a strong remark, a spot clean, a full combo line.",
+                "Which praise it answers: a milestone, a strong remark, a full combo line (never a spot clean, since round S9B).",
                 "What the mistake was (a miss, a hold let go, a mine).",
                 "That the combo was long, or broken at all (a life lost under DDI draws it too).",
                 "That the praise line was heard to its end: it was cut, or had just ended.",
@@ -1841,16 +1841,7 @@ fn end_line_before(rules: &Rules, kind: &Kind, results: bool) -> String {
                 "it waits for the end line's voice to end where at most {bound} is left, else is dropped (O17: drop)"
             ),
         };
-        use ddi_voice_director::{EndFullCombo, ResultsShape};
-        let ends = match c.results_shape {
-            ResultsShape::LampAtEnd => {
-                "under DDI the lamp's line alone, cleared for a plain Clear and for Absolute Dito, in a battle stage the highest mark in cleared's place, or failed; today's game says the full combo's line then cleared, cleared, or failed"
-            }
-            ResultsShape::LampThenGrade if c.end_full_combo == EndFullCombo::LampWaits => {
-                "cleared or failed; under DDI's lamp then grade, the full combo's line waits for the lamp's (O20: the lamp waits), and today's game says it before cleared"
-            }
-            _ => "cleared, the full combo's line then cleared, or failed",
-        };
+        let ends = "under DDI the lamp's line alone, cleared for a plain Clear and for Absolute Dito, in a battle stage the highest mark in cleared's place, or failed; today's game says the full combo's line then cleared, cleared, or failed";
         format!(
             "The play's end line ({ends}), begun at the last note (with Song ending, at the end moment): it may still be being said where nothing is revealed (a replay, a fail's results). A press that skips the reveal fades it (D3). Today this line then plays over it; under the draft's director the two never speak at once (D2): {rule}."
         )
@@ -2117,6 +2108,11 @@ fn sheet(s: &Situation, rules: &Rules, lines: &[LineInfo]) -> Option<Sheet> {
                 seconds(p.ahead)
             )
         });
+    }
+    if kind.has(Tag::OnceAStretch) {
+        often.push(
+            "Once a stretch of its form (2.14 item 28, decided 2026-12-18): from the form settling in it until it settles in another band; raised again in the same stretch, it is not said. One raised and not said (held, then its place taken; behind another line) leaves the stretch as it was.".into(),
+        );
     }
     if kind.has(Tag::Retort) {
         let r = &rules.retort;

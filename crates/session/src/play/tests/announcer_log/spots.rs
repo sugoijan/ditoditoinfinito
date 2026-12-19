@@ -176,8 +176,8 @@ fn a_spot_played_clean_says_so_and_one_gone_wrong_says_nothing() {
 /// Spot ahead (O7: supported, silent): no moment where the voice lacks
 /// the line (every bundled announcer: their plays' logs stay as they
 /// were); with it, said before the spot's first step, its voice ending
-/// before it; a take too long to end before it is dropped for want of
-/// time.
+/// before it; a take of six seconds raised the earlier for it (round
+/// S9B: before, raised 4 s ahead, it was dropped for want of time).
 #[test]
 fn spot_ahead_is_said_only_where_the_voice_has_it_and_it_ends_in_time() {
     let (trouble, inside) = spot(false, 8);
@@ -240,10 +240,11 @@ fn spot_ahead_is_said_only_where_the_voice_has_it_and_it_ends_in_time() {
         .expect("said");
     let at = s.timing.song_at(*at);
     assert!(
-        at < first_step && at > first_step - crate::announcer::spots::AHEAD - 0.5,
+        at < first_step && at > first_step - crate::announcer::spots::AIM_MOST - 1.5,
         "{at} {first_step}"
     );
-    // A take of six seconds cannot end before it: dropped.
+    // A take of six seconds: raised six seconds earlier than its aim,
+    // said whole, its voice ending at the aim (a frame after at most).
     let long = voice(
         Made::Play {
             id: KEY.into(),
@@ -260,14 +261,18 @@ fn spot_ahead_is_said_only_where_the_voice_has_it_and_it_ends_in_time() {
         .filter(|e| e.kind == "gameplay spot ahead")
         .collect();
     assert_eq!(ahead.len(), 1);
+    let aim = ahead[0].steps.iter().find_map(|st| match *st {
+        ddi_voice_director::Step::Aimed { end, .. } => Some(end),
+        _ => None,
+    });
+    let said = ahead[0].speaking().expect("said");
+    let aim = aim.expect("its aim noted");
     assert!(
-        matches!(
-            ahead[0].dropped(),
-            Some(ddi_voice_director::Reason::NoTime { .. })
-        ),
+        said.voiced_end >= aim && said.voiced_end < aim + 1.0 / 60.0,
         "{:?}",
         ahead[0].steps
     );
+    assert!(said.voiced_end - said.start > 5.0, "said whole: {said:?}");
 }
 
 /// Our own announcer as the game reads it from `assets/announcers/`,
@@ -382,7 +387,7 @@ fn our_announcer_says_spot_ahead_whatever_its_old_switch_stored() {
             .unwrap_or_else(|| panic!("{on:?}: said"));
         let at = s.timing.song_at(*at);
         assert!(
-            at < first_step - 1.0 && at > first_step - crate::announcer::spots::AHEAD - 0.5,
+            at < first_step - 1.0 && at > first_step - crate::announcer::spots::AIM_MOST - 1.5,
             "{on:?}: {at} {first_step}"
         );
     }
@@ -403,11 +408,24 @@ fn a_play_s_spot_lines_replay_from_its_log_with_no_outlook() {
     );
     let log = log_of(&p);
     assert_eq!(AnnouncerLog::unpack(&log.pack()).as_ref(), Some(&log));
+    // Spot ahead among them (round S9B: aimed at its voice's end).
+    let ahead = p
+        .said
+        .iter()
+        .position(|f| f == "gameplay spot ahead")
+        .expect("spot ahead said");
     for made in [Made::Stored, Made::Seeded] {
         let name = format!("{made:?}");
-        let (_, said, s) = replay(&p, |_| {}, Some(voice(made, None, 0.0)), &voiced(), 0.0);
+        let (heard, said, s) = replay(&p, |_| {}, Some(voice(made, None, 0.0)), &voiced(), 0.0);
         assert_eq!(said, p.said, "{name}");
         assert!(s.announcer.spots().is_none());
+        // Where the play said it, to the frame.
+        assert!(
+            (heard[ahead].1 - p.heard[ahead].1).abs() < 1e-6,
+            "{name}: {:?} {:?}",
+            heard[ahead],
+            p.heard[ahead]
+        );
     }
 }
 
@@ -674,5 +692,61 @@ fn a_spot_holding_the_charts_last_step_is_told_by_the_plays_end() {
             wrong.said
         );
     }
+}
+
+/// Round S9B (the maintainer's of 2026-12-19): a mistake after the spot's
+/// clean line, while it is said or just after its voice ends within the
+/// retort's window, draws no retort: the line is about the spot cleared,
+/// which the mistake does not take back. It is told as with no praise
+/// before it: the combo stopped, which cuts the clean line where it still
+/// speaks (an urgent line over an event, as the classes say).
+#[test]
+fn a_mistake_after_a_spot_s_clean_line_draws_no_retort() {
+    let (trouble, _) = spot(false, 8);
+    let clean = played(trouble, &[]);
+    let log = log_of(&clean);
+    let i = log
+        .lines
+        .iter()
+        .position(|l| log.moments[l.moment as usize].kind == "spot_clean")
+        .expect("spot clean said");
+    let (length, start, _) = clean.heard[i];
+    // Its voice's end: its take's length less its tail ([`voice`]: a
+    // quarter second on every third line).
+    let n = crate::announcer::play_lines()
+        .position(|l| l == Line::SpotClean)
+        .unwrap();
+    let end = start + length - if n % 3 == 0 { 0.25 } else { 0.0 };
+    // A step missed is known once its window has closed, as judged.
+    let (steps, miss, _) = steps_and_miss_window(CHART);
+    let known = miss + ddi_engine::player::JUDGE_LAG;
+    let window = crate::announcer::rules().retort.window;
+    let step_in = |from: f64, to: f64| {
+        steps
+            .iter()
+            .map(|s| s.1)
+            .find(|&s| s + known > from && s + known < to)
+    };
+    let while_said = step_in(start + 0.3, end - 0.1).expect("a step while it is said");
+    let after = step_in(end + 0.02, end + window - 0.02).expect("a step just after it");
+    let mut retorted = Vec::new();
+    for (name, miss) in [("while it is said", while_said), ("just after it", after)] {
+        let p = played(trouble, &[miss]);
+        assert!(
+            p.said.iter().any(|f| f == "gameplay spot clean"),
+            "{name}: {:?}",
+            p.said
+        );
+        if p.said.iter().any(|f| f == "gameplay retort") {
+            retorted.push((name, p.said));
+            continue;
+        }
+        assert!(
+            p.said.iter().any(|f| f == "gameplay combo stopped"),
+            "{name}: {:?}",
+            p.said
+        );
+    }
+    assert!(retorted.is_empty(), "{retorted:#?}");
 }
 

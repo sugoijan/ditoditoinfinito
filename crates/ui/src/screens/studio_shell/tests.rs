@@ -301,6 +301,55 @@ fn fields_and_dialogs_change_the_draft() {
     assert_eq!(host.state.draft.borrow().take(take).unwrap().tags, ["calm", "rude"]);
 }
 
+/// Round FD, item 1: a pack whose script takes one recording twice for a
+/// line with other marks, imported: the line says so with its other
+/// warnings (which file, how the two differ), and no other line does.
+#[test]
+fn a_recording_a_pack_took_twice_for_a_line_is_warned_of_on_that_line() {
+    use ddi_library::announcer::draft::{Adopted, PackPlan};
+    use ddi_library::announcer::pool::Twice;
+    ddi_l10n::set_language("en");
+    let state = StudioState::new(Draft::default(), String::new());
+    let twice = Twice {
+        file: "en/gameplay ready/ready.ogg".into(),
+        line: Line::Ready,
+        tags: false,
+        when: true,
+        sense: true,
+    };
+    let plan = PackPlan {
+        twice: vec![twice.clone()],
+        ..PackPlan::default()
+    };
+    state.adopt(Adopted::new("P".into(), None).with_plan(Some(plan)));
+    let note = m::warn_taken_twice(
+        ddi_l10n::UiText::data("en/gameplay ready/ready.ogg"),
+        "when-sense",
+    )
+    .to_string();
+    assert_eq!(studio::twice_text(&twice).to_string(), note);
+    // In one zone alone, its line's (its name the zone's heading).
+    let zones: Vec<String> = state
+        .doc(Default::default())
+        .blocks
+        .iter()
+        .map(|b| format!("{b:?}"))
+        .filter(|z| z.contains(&note))
+        .collect();
+    assert_eq!(zones.len(), 1, "{zones:#?}");
+    assert!(
+        zones[0].contains(&studio::name(Line::Ready).to_string()),
+        "{}",
+        zones[0]
+    );
+    assert_eq!(
+        format!("{:?}", state.doc(Default::default()).blocks)
+            .matches(&note)
+            .count(),
+        1
+    );
+}
+
 /// A pack made before with a script, picked: its pool's places taken by
 /// its sounds, its languages and switches by the draft, and what it says
 /// that the draft cannot carry over shown under the status.
@@ -492,4 +541,83 @@ fn a_lines_class_and_a_takes_sense_are_chosen_over_the_page() {
         !names.iter().any(|n| n.starts_with("Item.sense:")),
         "{names:?}"
     );
+}
+
+/// Round FD, item 3: in the studio's lists (a line's Kind… and Tone…, a
+/// recording's Tags…, Move… and Also for…) Close is out of the grid of
+/// choices: below every one of them, on a row of its own, as the other
+/// dialogs have their foot; still the last a key reaches.
+#[test]
+fn close_sits_under_the_studios_lists_not_among_their_choices() {
+    ddi_l10n::set_language("en");
+    let host = Fake::new();
+    let take = host
+        .state
+        .draft
+        .borrow_mut()
+        .add("gameplay combo stopped.mp3", 1, MP3);
+    host.state.view.borrow_mut().details = true;
+    let shell: super::super::page::PageShell = {
+        let weak = Rc::downgrade(&host);
+        Rc::new(move |c, cx| call(&weak.upgrade()?, c, cx))
+    };
+    let feed: super::super::page::PageFeed = Rc::default();
+    let page = PageScreen::new(host.env.clone(), studio::NAME, doc_of(&*host))
+        .with_shell(shell, feed.clone());
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(page);
+    h.run(0.3);
+    for id in [
+        "class:gameplay combo stopped".to_string(),
+        "sense:gameplay combo stopped".to_string(),
+        format!("tags:{take}"),
+        format!("move:{take}"),
+        format!("also:{take}"),
+    ] {
+        let items = host.env.state.borrow().page_items.clone();
+        let at = items
+            .iter()
+            .position(|i| *i == format!("button:{id}"))
+            .unwrap_or_else(|| panic!("{id} not in {items:?}")) as i32;
+        for _ in 0..items.len() {
+            let focus = host.env.state.borrow().page_focus;
+            if focus == at {
+                break;
+            }
+            let key = if focus < at { "ArrowDown" } else { "ArrowUp" };
+            h.key(key, key);
+        }
+        h.key("Enter", "Enter");
+        h.run(0.3);
+        assert_eq!(
+            h.ui.layers().last().map(|l| l.name.clone()).as_deref(),
+            Some("editor-actions"),
+            "{id}"
+        );
+        let names: Vec<String> = host.env.state.borrow().page_items.clone();
+        assert_eq!(names.last().map(String::as_str), Some("Close"), "{id}");
+        let close = h.ui.bounds("Close").expect("Close");
+        let lowest = names
+            .iter()
+            .filter(|n| n.as_str() != "Close")
+            .map(|n| h.ui.bounds(n).unwrap_or_else(|| panic!("{id}: no {n}"))[3])
+            .fold(f32::MIN, f32::max);
+        assert!(
+            close[1] > lowest,
+            "{id}: Close {close:?} among the choices (lowest ends at {lowest})"
+        );
+        // Close closes, back on the page.
+        h.key("Escape", "Escape");
+        h.run(0.3);
+        *feed.borrow_mut() = Some(doc_of(&*host));
+        h.ui.broadcast(crate::message::Message::new(
+            super::super::page::PAGE_CHANGED,
+        ));
+        h.run(0.3);
+        assert_ne!(
+            h.ui.layers().last().map(|l| l.name.clone()).as_deref(),
+            Some("editor-actions"),
+            "{id}"
+        );
+    }
 }

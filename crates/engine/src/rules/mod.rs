@@ -1211,14 +1211,28 @@ impl RulesetKey {
 
     /// The ruleset this key was taken from, for `chart`.
     pub fn build(&self, chart: &ddi_chart::Chart) -> Ruleset {
+        self.build_for(Some(chart))
+    }
+
+    /// [`RulesetKey::build`], or with no chart: its names, windows, stray
+    /// presses and the grades it has for every chart (DDR X's for no
+    /// difficulty, a StepMania preset's holds not ticked,
+    /// Dancing☆Onigiri's rules for no chart), which is all a kept play's
+    /// summary reads of it (`ddi_ui::screens::results_summary`). An id
+    /// no preset has builds ITG's, with or without a chart.
+    pub fn build_for(&self, chart: Option<&ddi_chart::Chart>) -> Ruleset {
         match self.id.as_str() {
             "danoni" => match &self.danoni {
-                Some(options) => danoni::ruleset(Some(chart), options),
+                Some(options) => danoni::ruleset(chart, options),
                 None => presets::danoni(),
             },
             "calibration" => presets::calibration(),
             ddi::ID => ddi::ruleset(&self.ddi.unwrap_or_default()),
-            id => presets::stepmania(id, self.holds, chart).with_stepmania(&self.stepmania),
+            id => match chart {
+                Some(chart) => presets::stepmania(id, self.holds, chart),
+                None => presets::by_id(id).unwrap_or_else(presets::itg),
+            }
+            .with_stepmania(&self.stepmania),
         }
     }
 

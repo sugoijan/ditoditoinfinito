@@ -1631,6 +1631,78 @@ fn lane_covers_move_and_hide_in_play_and_replay_alike() {
     assert_eq!(Settings::load().lane_cover, sudden(31));
 }
 
+/// Round FD, item 5 (round S9 saw 240 grade lines in a scripted
+/// session): a play ends once. A session ticked a hundred times past its
+/// end gives its end's event once and says the results' line once: no
+/// later tick announces or builds the results again. A cleared play, a
+/// failed one (its end after the fail's hold) and a quit.
+#[test]
+fn a_play_ticked_past_its_end_ends_once() {
+    let song = bundled("beatucada");
+    let settings = Settings {
+        announcer: Some("voice".into()),
+        ..Settings::default()
+    };
+    for (what, chart, auto, quit) in [
+        ("cleared", 3, true, false),
+        ("failed", 1, false, false),
+        ("quit", 3, true, true),
+    ] {
+        let clock: Clock = Rc::new(RefCell::new(100.0));
+        let mut inputs = FakeInputs::new(&clock);
+        if quit {
+            inputs.key(130.0, "Escape", true);
+            inputs.key(130.0 + 1.5, "Escape", false);
+        }
+        let config = SessionConfig::from_settings(&settings, auto, None);
+        let mut s = PlaySession::start(
+            &song,
+            chart,
+            &settings,
+            config,
+            FakeAudio::new(&clock, 0.0),
+            110.0,
+            inputs,
+        )
+        .unwrap();
+        s.set_voice(full_voice());
+        let mut ends = Vec::new();
+        let mut after = 0;
+        while after < 100 {
+            *clock.borrow_mut() += 1.0 / 60.0;
+            let now = *clock.borrow();
+            let (_, event) = s.tick(HostTime(now));
+            if let Some(e) = event {
+                ends.push(e);
+            }
+            if !ends.is_empty() {
+                after += 1;
+            }
+            assert!(now < 400.0, "{what}: no end");
+        }
+        assert_eq!(ends.len(), 1, "{what}");
+        let kind = match &ends[0] {
+            SessionEvent::Finished { .. } => "finished",
+            SessionEvent::Aborted { .. } => "aborted",
+            _ => "other",
+        };
+        assert_eq!(kind, if quit { "aborted" } else { "finished" }, "{what}");
+        let results: Vec<String> = s
+            .announcer_trace()
+            .spoken()
+            .iter()
+            .map(|(f, _)| f.clone())
+            .filter(|f| f.starts_with("evaluation"))
+            .collect();
+        let want: &[&str] = match what {
+            "cleared" => &["evaluation aaaaa", "evaluation cheer"],
+            "failed" => &["evaluation e"],
+            _ => &["evaluation quit"],
+        };
+        assert_eq!(results, want, "{what}");
+    }
+}
+
 /// A voice of every line a play speaks, each one sound 0.8 s long.
 fn full_voice() -> crate::announcer::SharedVoice<f64> {
     use ddi_library::announcer::{Grade, Line};

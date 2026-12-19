@@ -18,6 +18,7 @@ use ddi_ui::state::history::{
     Ghost, GhostDelta, GhostRun, InputDevice, PlayLog, Replay, Replaying, RulesetKey,
 };
 use ddi_ui::state::settings::Settings;
+use ddi_voice_director::Level;
 
 use crate::announcer::battle::{BATTLE_VOICE_V3, Told, VoicePolicy};
 use crate::announcer::{Announcer, AnnouncerLog, Ending, Moment, Outlook, SharedVoice, Timing};
@@ -174,6 +175,12 @@ pub struct SessionConfig {
     /// The announcer's gain (`Settings::voice_volume`;
     /// plan `announcers`).
     pub voice_volume: f32,
+    /// How much the announcer says ("Announcer lines", plan
+    /// `announcer-revamp`, section 2.24): the player's own, from the
+    /// settings (a replay's: its play's, as its record's settings kept
+    /// it), never a match rule; a studio's scene is Normal's whatever
+    /// this says ([`SessionConfig::announcer_level`]).
+    pub announcer_lines: Level,
     /// What the play is handed before it starts (round S5c): what the
     /// history says of the chart, for the results' first clear and new
     /// record, and what the player model says of it (`None`: nothing to
@@ -255,6 +262,7 @@ impl SessionConfig {
             ghost: None,
             start: None,
             voice_volume: settings.voice_volume(),
+            announcer_lines: settings.lines(),
             outlook: None,
             restart: false,
             staging: None,
@@ -266,6 +274,16 @@ impl SessionConfig {
             results_line_waits: false,
             song_id: None,
             song_ending: Some(SongEndChoice::from_settings(settings)),
+        }
+    }
+
+    /// The level the announcer speaks at: the player's
+    /// ([`SessionConfig::announcer_lines`]), Normal's in a studio's scene
+    /// (its lines are the scene's, plan `announcer-revamp`, section 2.24).
+    pub fn announcer_level(&self) -> Level {
+        match &self.staging {
+            Some(s) if s.example.is_some() => Level::Normal,
+            _ => self.announcer_lines,
         }
     }
 
@@ -1022,7 +1040,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         // of one's own with an announcer (not a stage, calibration, a
         // studio's scene or a watched stage; a play staged for a test,
         // with no example, is one's own).
-        let ahead = (settings.announcer.is_some()
+        let ahead = (settings.voice().is_some()
             && config.opponents.is_none()
             && config.calibration.is_none()
             && staging.as_ref().is_none_or(|s| s.example.is_none()))
@@ -1032,7 +1050,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 chart_index,
                 &ruleset,
                 &options,
-                crate::announcer::rules(),
+                crate::announcer::rules_at(config.announcer_level()),
             )
         });
         let mut player = Player::new(song, chart_index, ruleset, options);
@@ -1437,8 +1455,16 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
     }
 
-    /// Advance to the current host time. Returns judge events for effects.
+    /// Advance to the current host time. Returns judge events for effects,
+    /// and the play's end once, as it ends. Past it (round FD) a tick does
+    /// nothing and gives nothing: the end's event was given, its results
+    /// announced and its facts kept once; neither shell ticks a session
+    /// past its event (the web's view stops stepping it, desktop leaves
+    /// the play), so nothing is lost by it.
     pub fn tick(&mut self, host_now: HostTime) -> (Vec<JudgeEvent>, Option<SessionEvent>) {
+        if self.over {
+            return (Vec::new(), None);
+        }
         // Round SD: the room's chat as it is now (the host may change it
         // while the stage plays), then the chat on the host's clock,
         // beside the play and apart from it.
@@ -3215,13 +3241,25 @@ fn announcer_for<B>(
         .outlook
         .as_ref()
         .filter(|_| config.replay.is_none() && !auto_play);
+    // Its director's place by what the play is for (round EA, B5,
+    // proposed): a replay's, a calibration test's (which says nothing),
+    // else a play's (a stage's, below).
+    let place = if config.calibration.is_some() {
+        ddi_voice_director::Place::Calibration
+    } else if config.replay.is_some() {
+        ddi_voice_director::Place::Replay
+    } else {
+        ddi_voice_director::Place::Play
+    };
     let announcer = Announcer::new(
         config.calibration.is_none(),
         config.voice_volume,
-        outlook.map(|o| o.prior),
+        outlook.and_then(|o| o.prior),
         timing,
         first_note,
-    );
+    )
+    .deciding_in(place)
+    .at_level(config.announcer_level());
     let announcer = if config.restart {
         announcer.restarted()
     } else {

@@ -347,6 +347,11 @@ pub struct Director<'a> {
     /// Since when the evaluation does not agree with itself
     /// ([`Tag::Unsettled`], round S4b): its remarks wait.
     unsettled: Option<f64>,
+    /// Until when the remarks keep quiet ([`Tag::Quiet`], round FD).
+    quiet: Option<f64>,
+    /// Each kind said once a stretch ([`Tag::OnceAStretch`], round S9):
+    /// the stretch it was last said in, and by which entry.
+    stretch_said: BTreeMap<String, (u32, usize)>,
     /// A remark the spacing holds back.
     held: Option<Held>,
     /// A marker changed the spacing in this frame: a remark held is
@@ -412,6 +417,8 @@ impl<'a> Director<'a> {
             last_remark: None,
             expected: Vec::new(),
             unsettled: None,
+            quiet: None,
+            stretch_said: BTreeMap::new(),
             held: None,
             respaced: false,
         }
@@ -434,6 +441,12 @@ impl<'a> Director<'a> {
         self.place
     }
 
+    /// Where it began deciding: an entry's place where it has none of
+    /// its own ([`crate::Entry::place`]).
+    pub fn started(&self) -> Place {
+        self.started
+    }
+
     /// The commands given since the last call, in order.
     pub fn commands(&mut self) -> std::vec::Drain<'_, Command> {
         self.commands.drain(..)
@@ -447,6 +460,17 @@ impl<'a> Director<'a> {
     /// Entry `id`, while it is kept.
     pub fn entry(&self, id: usize) -> Option<&Entry> {
         self.trace.get(id)
+    }
+
+    /// Entry `id` (a warning ahead the game raised for its voice to end
+    /// at an aim of its own, round S9B) notes that aim, before what came
+    /// of it ([`Step::Aimed`]).
+    pub fn aimed(&mut self, id: usize, end: f64, before: f64, beats: f64) {
+        if self.trace.get(id).is_some() {
+            self.trace[id]
+                .steps
+                .insert(0, Step::Aimed { end, before, beats });
+        }
     }
 
     /// The entries kept from number `id` on.
@@ -956,7 +980,14 @@ impl<'a> Director<'a> {
         }
         for (i, m) in frame {
             let id = self.raise(t, i, &m);
-            if let Some(&by) = m.subject.and_then(|s| told.get(&s)) {
+            // A subject names a mistake only on a mistake's moments (a
+            // rough remark's is its stretch, round S9).
+            let about_a_mistake = rules.kind(&m.kind).is_some_and(|k| k.has(Tag::Mistake));
+            if let Some(&by) = m
+                .subject
+                .filter(|_| about_a_mistake)
+                .and_then(|s| told.get(&s))
+            {
                 self.drop_entry(id, t, Reason::ToldBy { by });
                 continue;
             }
@@ -1006,6 +1037,7 @@ impl<'a> Director<'a> {
         let r = &self.rules.retort;
         let kind = self.rules.kinds.iter().find(|k| k.has(Tag::Retort))?;
         if !r.enabled
+            || self.rules.leaves_out(&kind.id)
             || t - self.play_from < r.not_before
             || self.retorts >= r.per_play
             || self.retort_wait.is_some()
@@ -1023,7 +1055,10 @@ impl<'a> Director<'a> {
             Place::Results | Place::Select | Place::Watched | Place::Calibration => false,
         };
         let line = kind.line.as_deref()?;
-        if !allowed || n.sense != Sense::Praise || self.resolve(line, facts, lines).is_err() {
+        // Praise for something done (round S9B): never answered.
+        let done = self.rules.kind(&n.kind).is_some_and(|k| k.has(Tag::Done));
+        if !allowed || n.sense != Sense::Praise || done || self.resolve(line, facts, lines).is_err()
+        {
             return None;
         }
         (t >= n.start && t <= n.voiced_end + r.window).then_some((kind, n.entry))
@@ -1171,6 +1206,16 @@ impl<'a> Director<'a> {
                 return;
             }
         }
+        if self.rules.leaves_out(&kind.id) {
+            self.drop_entry(
+                id,
+                t,
+                Reason::LeftOut {
+                    level: self.rules.level,
+                },
+            );
+            return;
+        }
         if !self.rules.told_in(&kind, self.place) {
             self.drop_entry(id, t, Reason::NotHere);
             return;
@@ -1205,6 +1250,18 @@ impl<'a> Director<'a> {
                 return;
             }
         };
+        // Round S9 (2.14 item 28, decided 2026-12-18): said once a stretch
+        // of its form; another of the stretch takes the place of a remark
+        // held, as one with no line does, and is dropped.
+        if kind.has(Tag::OnceAStretch)
+            && let Some(by) = self.said_this_stretch(&kind.id, m.subject)
+        {
+            if let Some(h) = self.held.take() {
+                self.drop_entry(h.entry, t, Reason::Replaced { by: id });
+            }
+            self.drop_entry(id, t, Reason::SaidThisStretch { by });
+            return;
+        }
         if line != wanted {
             self.trace[id].steps.push(Step::FellBack {
                 wanted,
@@ -1456,6 +1513,8 @@ impl<'a> Director<'a> {
             self.opens[usize::from(kind.has(Tag::Failing))] = m.until;
         } else if kind.has(Tag::Unsettled) {
             self.unsettled = m.until;
+        } else if kind.has(Tag::Quiet) {
+            self.quiet = m.until;
         } else {
             let subject = m.subject.unwrap_or(0);
             self.expected.retain(|e| e.0 != subject);
@@ -1465,6 +1524,16 @@ impl<'a> Director<'a> {
             }
         }
         self.respaced = true;
+    }
+
+    /// The entry that said a moment of kind `kind` in stretch `stretch`
+    /// already ([`Tag::OnceAStretch`]); none for a moment with no stretch.
+    fn said_this_stretch(&self, kind: &str, stretch: Option<u32>) -> Option<usize> {
+        let stretch = stretch?;
+        self.stretch_said
+            .get(kind)
+            .filter(|(s, _)| *s == stretch)
+            .map(|&(_, by)| by)
     }
 
     /// Entry `id` held back by the spacing from `t`, for `why`, until
@@ -1522,6 +1591,12 @@ impl<'a> Director<'a> {
         // agree with itself.
         if let Some(since) = self.unsettled.filter(|_| kind.has(Tag::Evaluation)) {
             later(Hold::Unsettled { since }, crate::UNSETTLED);
+        }
+        // Round FD (proposed): none over a quiet stretch, but about
+        // failing, nor `late` after it, so that a line due as it ends
+        // (a spot's clean line) comes first.
+        if let Some(until) = self.quiet.filter(|_| !failing) {
+            later(Hold::Quiet { until }, until + s.late);
         }
         if let Some((end, by)) = self.last_end {
             let after = if failing {
@@ -1891,6 +1966,11 @@ impl<'a> Director<'a> {
         if p.kind.has(Tag::Spaced) {
             self.last_remark = Some((t, id, p.kind.id.clone()));
         }
+        if p.kind.has(Tag::OnceAStretch)
+            && let Some(stretch) = self.trace[id].subject
+        {
+            self.stretch_said.insert(p.kind.id.clone(), (stretch, id));
+        }
         let own = p.kind.sense;
         let (sense, of_take) = self.sense_of(own, tk.sense, line_sense);
         let e = &mut self.trace[id];
@@ -2020,7 +2100,7 @@ impl<'a> Director<'a> {
         if self.trace.first == 0 {
             for i in 0..trace.len() {
                 let at = trace[i].place.unwrap_or(self.started);
-                let words = crate::words::words(&trace[i], &trace, at);
+                let words = crate::words::words(&trace[i], &trace, at, self.rules);
                 trace[i].words = words;
             }
         }

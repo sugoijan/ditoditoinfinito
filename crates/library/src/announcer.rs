@@ -142,9 +142,9 @@ impl Lamp {
 /// How the play is going as the hidden evaluation rates it, as its
 /// remark's line names it (`gameplay remark …`, ours; plan
 /// `announcer-revamp`, section 2.6, step 4): said under DDI in a play of
-/// one's own in place of the hot and good comments (O14). Rough's line
-/// is in the catalog alone: no bundled announcer has it (2.14 item 28,
-/// decided 2026-12-18 "for now": Rough says nothing).
+/// one's own in place of the hot and good comments (O14). Rough's is
+/// said once a rough stretch (2.14 item 28, decided 2026-12-18; our own
+/// announcer has it since round S9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Remark {
     Rough,
@@ -792,8 +792,10 @@ impl Line {
     /// rest on nothing (an attack's two, a step's two and the standings'
     /// changes among them: no play has that moment). The lines of plan
     /// `announcer-revamp`'s step 2 (section 2.21) fall back as the
-    /// director's draft has them (`ddi_voice_director::draft_fallbacks`,
-    /// flat lists): a lamp's on the full combo lines of its kind, then
+    /// director's draft had them (flat lists; this is the one table of
+    /// them since round EA, B2, `ddi_voice_director::draft_fallbacks`
+    /// naming only the lines with none here): a lamp's on the full combo
+    /// lines of its kind, then
     /// cleared; a grade of DDI's letters on the folder today's game says
     /// for it. The comeback (step 3, O12) and the retort (step 3, C6) on
     /// nothing: silence (O2; where the retort is not said, combo stopped
@@ -1221,11 +1223,14 @@ impl Kept {
             && (self.script.is_none() || self.others.is_empty())
     }
 
-    /// Its sounds for `line`, from the first of [`Line::chain`] it has.
+    /// Its sounds for `line`, from the first of [`Line::chain`] it has a
+    /// sound of (a line kept with none left passed over, as the studio's
+    /// scenes did: round EA, B6).
     pub fn files(&self, line: Line) -> Option<(Line, &[RelPathBuf])> {
-        line.chain()
-            .into_iter()
-            .find_map(|l| self.lines.get(&l.folder()).map(|f| (l, f.as_slice())))
+        line.chain().into_iter().find_map(|l| {
+            let files = self.lines.get(&l.folder())?;
+            (!files.is_empty()).then_some((l, files.as_slice()))
+        })
     }
 
     /// The sound Options speaks when it is chosen: one of `select music

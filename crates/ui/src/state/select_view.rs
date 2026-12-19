@@ -538,7 +538,7 @@ pub fn select_data(
         songs: list,
         mods,
         rules,
-        preferred: None,
+        preferred: place.difficulty.as_deref().and_then(Difficulty::from_name),
         packs,
         closed,
         resume: place.song.clone().map(|song| {
@@ -948,6 +948,20 @@ mod tests {
             &place,
         );
         assert_eq!(d.resume, Some(("u-1".into(), Some(1))));
+        // The difficulty chosen is the place's, not the chart's: none
+        // kept (a place from before it was), none said.
+        assert_eq!(d.preferred, None);
+        place.difficulty = Some("Challenge".into());
+        let chosen = select_data(
+            &songs,
+            &|_| false,
+            &Settings::default(),
+            &History::default(),
+            false,
+            &place,
+        );
+        assert_eq!(chosen.preferred, Some(Difficulty::Challenge));
+        assert_eq!(chosen.resume, d.resume);
         assert_eq!(d.resume_pack.as_deref(), Some("pack:pack"));
         assert_eq!(d.search, "");
         assert_eq!(d.style.as_deref(), Some("dance-single"));

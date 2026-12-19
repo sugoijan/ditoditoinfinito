@@ -51,6 +51,10 @@ pub struct View {
     /// What the pack imported last says that the draft could not carry
     /// over ([`lost_text`]), shown under the status.
     pub lost: Vec<String>,
+    /// The sounds the pack imported last took twice for one line with
+    /// other marks or tags (round FD, item 1), each said on its line
+    /// with its other warnings.
+    pub twice: Vec<ddi_library::announcer::pool::Twice>,
     /// How long after a play's end its results' grade lands at the
     /// earliest, under the theme's reveal ([`earliest_landing`], set by
     /// the shell); none: under the reveal's defaults.
@@ -76,10 +80,13 @@ pub fn earliest_landing(timing: &super::results_reveal::RevealTiming) -> f64 {
 
 /// What a warning of `line`'s says ([`Draft::warnings`]).
 fn warning_text(w: &Warning, line: Line) -> UiText {
-    // What a sense set changes: the retort, in a play alone.
+    // What a sense set changes: the retort, in a play alone; nothing for
+    // praise the retort never answers (round S9B).
     let change = |moment: Sense, pack: Sense| {
         let play = line.spoken() == Spoken::Play;
-        if play && pack == Sense::Praise && moment != Sense::Praise {
+        if play && kinds::done(line) {
+            "done"
+        } else if play && pack == Sense::Praise && moment != Sense::Praise {
             "retort"
         } else if play && moment == Sense::Praise && pack != Sense::Praise {
             "no-retort"
@@ -117,13 +124,34 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     let Some((class, sense)) = kinds::moment(line) else {
         return;
     };
+    // Praise the retort never answers, said so (round S9B).
+    let sense_word = if sense == Sense::Praise && kinds::done(line) {
+        "done"
+    } else {
+        sense.word()
+    };
     let mark = draft.line_marks.get(&line).copied().unwrap_or_default();
     let class_yours = mark.class.filter(|&c| c != class);
     let sense_yours = mark.sense.filter(|&s| s != sense);
     if view.details {
         let folder = line.folder();
-        out.push(Block::Muted(m::line_class(class.word()).into()));
-        out.push(Block::Muted(m::line_sense(sense.word()).into()));
+        // The sentences say the line as chosen, and the moment's own
+        // where the choice differs (round FD). A sense given to praise
+        // the retort never answers changes nothing (round S9B): its
+        // sentence stays, the warning says so.
+        out.push(Block::Muted(
+            m::line_class(class_yours.unwrap_or(class).word()).into(),
+        ));
+        if class_yours.is_some() {
+            out.push(Block::Muted(m::line_class_moment(class.word()).into()));
+        }
+        match sense_yours.filter(|_| sense_word != "done") {
+            Some(s) => {
+                out.push(Block::Muted(m::line_sense(s.word()).into()));
+                out.push(Block::Muted(m::line_sense_moment(sense_word).into()));
+            }
+            None => out.push(Block::Muted(m::line_sense(sense_word).into())),
+        }
         out.push(Block::Actions(vec![
             Action::new(
                 format!("class:{folder}"),
@@ -143,7 +171,7 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     if let Some(c) = class_yours {
         out.push(Block::Muted(m::line_class_yours(c.word()).into()));
     }
-    out.push(Block::Muted(m::line_sense(sense.word()).into()));
+    out.push(Block::Muted(m::line_sense(sense_word).into()));
     if let Some(s) = sense_yours {
         out.push(Block::Muted(m::line_sense_yours(s.word()).into()));
     }
@@ -652,6 +680,9 @@ fn line_zone(
     for w in warnings.iter().filter(|w| w.take().is_none()) {
         body.push(Block::Note(warning_text(w, line).into()));
     }
+    for t in view.twice.iter().filter(|t| t.line == line) {
+        body.push(Block::Note(twice_text(t).into()));
+    }
     // Which languages have it, where there are several.
     if draft.languages.len() > 1 {
         let langs = draft.languages_of(line);
@@ -835,6 +866,22 @@ fn language_blocks(draft: &Draft) -> Vec<Block> {
         out.extend(switch("mixed", m::mixed(state(draft.mixed)), m::mixed_description()));
     }
     out
+}
+
+/// A sound the pack imported took twice for one line with other marks
+/// or tags, in a sentence (round FD, item 1): which file, how the takes
+/// differ.
+pub fn twice_text(t: &ddi_library::announcer::pool::Twice) -> UiText {
+    let differ = match (t.tags, t.when, t.sense) {
+        (true, false, false) => "tags",
+        (false, true, false) => "when",
+        (false, false, true) => "sense",
+        (true, true, false) => "tags-when",
+        (true, false, true) => "tags-sense",
+        (false, true, true) => "when-sense",
+        _ => "all",
+    };
+    m::warn_taken_twice(UiText::data(t.file.clone()), differ)
 }
 
 /// What a pack imported says that the draft could not carry over, in a
@@ -1374,7 +1421,11 @@ pub fn line_picker(env: Env, draft: &Draft, take: u64, on_pick: LineFn) -> Optio
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
         on_pick(take, Line::parse(id), cx);
     });
-    Some(ActionsDialog::new(env, &p.title, p.items, pick).with_note(&p.note))
+    Some(
+        ActionsDialog::new(env, &p.title, p.items, pick)
+            .with_note(&p.note)
+            .close_apart(),
+    )
 }
 
 /// Whether a press of `id` needs the press itself: a picker, a sound,
@@ -1417,7 +1468,8 @@ pub fn also_picker(env: Env, draft: &Draft, take: u64, on_pick: LineFn) -> Optio
     });
     Some(
         ActionsDialog::new(env, &m::also_title(), items, pick)
-            .with_note(&m::also_note(t.file_name())),
+            .with_note(&m::also_note(t.file_name()))
+            .close_apart(),
     )
 }
 
@@ -1511,7 +1563,8 @@ pub fn tags_dialog(
     });
     Some(
         ActionsDialog::new(env, &m::tags_title(t.file_name()), items, pick)
-            .with_note(&m::tags_note()),
+            .with_note(&m::tags_note())
+            .close_apart(),
     )
 }
 
@@ -1560,7 +1613,8 @@ pub fn class_dialog(
     });
     Some(
         ActionsDialog::new(env, &m::class_title(name(line)), items, pick)
-            .with_note(&m::class_note(moment.word())),
+            .with_note(&m::class_note(moment.word()))
+            .close_apart(),
     )
 }
 
@@ -1601,7 +1655,8 @@ pub fn sense_dialog(
     });
     Some(
         ActionsDialog::new(env, &m::sense_title(name(line)), items, pick)
-            .with_note(&m::sense_note(moment.word())),
+            .with_note(&m::sense_note(moment.word()))
+            .close_apart(),
     )
 }
 
@@ -1642,7 +1697,9 @@ pub fn language_dialog(env: Env, draft: &Draft, on_pick: LanguageFn) -> ActionsD
     } else {
         (m::language_title_add(), m::language_note_add())
     };
-    ActionsDialog::new(env, &title, items, pick).with_note(&note)
+    ActionsDialog::new(env, &title, items, pick)
+        .with_note(&note)
+        .close_apart()
 }
 
 /// What adding combo line `n` does: whether it was not listed already.
@@ -2762,6 +2819,99 @@ mod tests {
         let ready = class_dialog(env, &d, Line::Ready, Rc::new(|_, _| {})).unwrap();
         let ids: Vec<&str> = ready.items().iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(ids, ["moment", "urgent", "outcome", "event", "remark"]);
+    }
+
+    /// Round FD, item 3: with the details on, a line's own sentences
+    /// follow the class and sense chosen for it, and say the moment's own
+    /// where the choice differs from it; as its moment, as before.
+    #[test]
+    fn a_lines_sentences_follow_the_class_and_sense_chosen() {
+        ddi_l10n::set_language("en");
+        let view = View {
+            details: true,
+            ..View::default()
+        };
+        let label = |t: UiText| String::from(t);
+        let mut d = Draft::default();
+        add_read(&mut d, "gameplay combo stopped.mp3");
+        d.takes[0].line = Some(Line::ComboStopped);
+        let muted = |d: &Draft| -> Vec<String> {
+            zone_texts(d, &view, Line::ComboStopped)
+                .into_iter()
+                .filter(|(k, _)| k == "muted")
+                .map(|(_, t)| t)
+                .collect()
+        };
+        let as_moment = muted(&d);
+        assert!(
+            as_moment.contains(&label(m::line_class("urgent"))),
+            "{as_moment:#?}"
+        );
+        assert!(
+            as_moment.contains(&label(m::line_sense("bad_news"))),
+            "{as_moment:#?}"
+        );
+        assert!(d.set_line_class(Line::ComboStopped, Some(Class::Event)));
+        assert!(d.set_line_sense(Line::ComboStopped, Some(Sense::Neutral)));
+        let chosen = muted(&d);
+        for (has, text) in [
+            (true, m::line_class("event")),
+            (true, m::line_class_moment("urgent")),
+            (false, m::line_class("urgent")),
+            (true, m::line_sense("neutral")),
+            (true, m::line_sense_moment("bad_news")),
+            (false, m::line_sense("bad_news")),
+        ] {
+            assert_eq!(
+                chosen.contains(&label(text.clone())),
+                has,
+                "{text}: {chosen:#?}"
+            );
+        }
+        // As its moment again: as before.
+        assert!(d.set_line_class(Line::ComboStopped, None));
+        assert!(d.set_line_sense(Line::ComboStopped, None));
+        assert_eq!(muted(&d), as_moment);
+    }
+
+    /// Round S9B: a trouble spot's clean line is praise the retort never
+    /// answers (a mistake after it does not take the spot back): its
+    /// sense says so with the details on, and a sense the pack gives it
+    /// changes nothing in a play; a combo count made neutral still no
+    /// longer brings the retort.
+    #[test]
+    fn a_spot_s_clean_line_is_praise_the_retort_never_answers() {
+        ddi_l10n::set_language("en");
+        let view = View {
+            details: true,
+            ..View::default()
+        };
+        let label = |t: UiText| String::from(t);
+        for (file, line) in [
+            ("gameplay spot clean.mp3", Line::SpotClean),
+            ("gameplay spot clean first.mp3", Line::SpotCleanFirst),
+            ("gameplay 100 combo.mp3", Line::Combo(100)),
+        ] {
+            let mut d = Draft::default();
+            add_read(&mut d, file);
+            d.takes[0].line = Some(line);
+            let done = line != Line::Combo(100);
+            let texts = |d: &Draft| zone_texts(d, &view, line);
+            let sense = label(m::line_sense(if done { "done" } else { "praise" }));
+            assert!(
+                texts(&d).contains(&("muted".to_string(), sense.clone())),
+                "{line:?}: {sense} not in {:#?}",
+                texts(&d)
+            );
+            assert!(d.set_line_sense(line, Some(Sense::Neutral)));
+            let notes: Vec<String> = texts(&d)
+                .into_iter()
+                .filter(|(k, _)| k == "note")
+                .map(|(_, t)| t)
+                .collect();
+            let want = m::warn_sense(if done { "done" } else { "no-retort" });
+            assert_eq!(notes, [label(want)], "{line:?}");
+        }
     }
 
     /// Round S8: a take's sense in its Tags dialog, with the details on

@@ -5006,9 +5006,10 @@ fn a_card_picture_makes_one_tile() {
     // card's tile made for it (one fewer everywhere,
     // ((18, 55, 23), (30, 30, 37), (4, 6, 9)) before). Round SE:
     // Gameplay's Song ending (its card's diagram a tile) and its fade's
-    // dial, ((17, 54, 22), …) before.
+    // dial, ((17, 54, 22), …) before. Round S10: Sound's Announcer
+    // lines, one more row copied in the drag there, (3, 5, 8) before.
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((18, 55, 24), (29, 29, 36), (3, 5, 8)));
+    assert_eq!(made, ((18, 55, 24), (29, 29, 36), (3, 5, 9)));
 }
 
 /// Start countdown's picture cuts no word and no control at any size it
@@ -5112,8 +5113,9 @@ fn the_find_field_folds_its_names_once() {
     // 602, 602]), every name folded again at each key and the rows shown
     // made once more for the index. Round PC: a controller's card is
     // named (its short name), one text more. Round SE: Song ending and
-    // its fade, their group's name and words (606 before).
-    assert_eq!((first, keys), ((616, 4), vec![1, 1, 1]));
+    // its fade, their group's name and words (606 before). Round S10:
+    // Announcer lines, its name and its four values (616 before).
+    assert_eq!((first, keys), ((621, 4), vec![1, 1, 1]));
 }
 
 /// Settings' cards lay their bands out once an arrow less (the state's
@@ -5713,4 +5715,141 @@ fn drawing_ahead_never_reads_an_imported_skin_not_chosen() {
     assert!(drawn_with("idb:mine") > 0, "the chosen one too");
     assert_eq!(drawn_with("idb:other"), 0, "never another imported one");
     r.h.run(0.1);
+}
+
+/// Announcer lines (round S10, plan `announcer-revamp`, section 2.24) as
+/// its neighbors in Sound: a key opens its chooser of four, a pad's
+/// arrows and confirm pick, a tap on its card and on a tile picks; each
+/// stored at once; a level that speaks says a sample in the gesture, None
+/// says none, its voice kept.
+#[test]
+fn announcer_lines_take_keys_a_pad_and_a_pointer() {
+    use crate::state::settings::{AnnouncerLines, BUILT_IN_ANNOUNCER};
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Sound");
+    r.row("announcer_lines");
+    assert_eq!(r.state.borrow().value, "Normal");
+    // A key: Enter opens the chooser, Left and Enter pick Sparse.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let c = chooser(&r).expect("Announcer lines' chooser");
+    assert_eq!(c.tiles, ["None", "Sparse", "Normal", "Noisy"]);
+    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(stored().announcer_lines, AnnouncerLines::Sparse);
+    assert!(
+        r.logged(&format!("announce {BUILT_IN_ANNOUNCER}")),
+        "{:?}",
+        r.fake.log.borrow()
+    );
+    // A pad: its confirm opens it, Right twice and the confirm: Noisy.
+    r.h.run(0.3);
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.2);
+    assert!(chooser(&r).is_some(), "the chooser, by pad");
+    for _ in 0..2 {
+        r.h.pad(MenuAction::Right, true);
+        r.h.pad(MenuAction::Right, false);
+    }
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.3);
+    assert_eq!(stored().announcer_lines, AnnouncerLines::Noisy);
+    // A pointer: a tap on its card, a tap on None.
+    r.h.run(0.3);
+    let i = r
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == "announcer_lines")
+        .unwrap();
+    r.fake.log.borrow_mut().clear();
+    r.h.tap(PointerKind::Mouse, &format!("Option{i}"));
+    r.h.run(0.2);
+    assert!(chooser(&r).is_some(), "the chooser, by a tap");
+    r.h.tap(PointerKind::Mouse, "Tile0");
+    r.h.run(0.3);
+    let s = stored();
+    assert_eq!(
+        (s.announcer_lines, s.announcer.as_deref()),
+        (AnnouncerLines::None, Some(BUILT_IN_ANNOUNCER))
+    );
+    assert!(!r.logged("announce"), "{:?}", r.fake.log.borrow());
+    // At None the voice's rows are gone, the voice's own row stays.
+    let rows = r.state.borrow().option_rows.clone();
+    assert!(rows.iter().any(|o| o == "announcer"), "{rows:?}");
+    assert!(!rows.iter().any(|o| o == "announcer_volume"), "{rows:?}");
+}
+
+/// A band's heading never lies under a card (round S10): Sound with the
+/// built-in announcer listed with its languages has the announcer's band
+/// wrap to a second line (the voice, Announcer lines, Language, the
+/// volume, then Your own announcer), and the band after it starts beside
+/// that card, its heading in the gap over a line that had no heading
+/// row; it starts a line of its own instead, every heading clear of
+/// every card, in every section.
+#[test]
+fn no_heading_lies_under_a_card() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    let kept = ddi_library::announcer::Kept {
+        name: "Clank".into(),
+        bundled: true,
+        ini: Some(include_str!("../../../../assets/announcers/Clank/announcer.ini").into()),
+        voices: ["en", "ja"]
+            .into_iter()
+            .map(|l| {
+                (
+                    l.to_string(),
+                    [(
+                        "select music intro".to_string(),
+                        vec![format!("{l}/select music intro/a.mp3").into()],
+                    )]
+                    .into_iter()
+                    .collect(),
+                )
+            })
+            .collect(),
+        ..Default::default()
+    };
+    r.model.borrow_mut().set_announcers_kept(&[kept], true);
+    *r.feed.borrow_mut() = Some(r.model.borrow().data());
+    r.h.ui
+        .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+    r.h.run(0.3);
+    // Bounds are [left, top, right, bottom].
+    let overlap =
+        |a: [f32; 4], b: [f32; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    let mut sections = Vec::new();
+    for _ in 0..12 {
+        let name = r.state.borrow().section.clone();
+        if sections.contains(&name) {
+            break;
+        }
+        r.h.run(0.3);
+        let rows = r.state.borrow().option_rows.clone();
+        if name == "Sound" {
+            assert!(rows.iter().any(|o| o == "announcer.language"), "{rows:?}");
+        }
+        let cards: Vec<[f32; 4]> = (0..rows.len())
+            .filter_map(|i| r.h.ui.bounds(&format!("Option{i}")))
+            .collect();
+        for b in 0..24 {
+            let Some(head) = r.h.ui.bounds(&format!("Band{b}")) else {
+                continue;
+            };
+            for (i, c) in cards.iter().enumerate() {
+                assert!(
+                    !overlap(head, *c),
+                    "{name}: band {b}'s heading {head:?} under card {i} {c:?}"
+                );
+            }
+        }
+        sections.push(name);
+        r.h.key("Tab", "Tab");
+        r.h.run(0.05);
+    }
+    assert!(sections.iter().any(|s| s == "Sound"), "{sections:?}");
 }

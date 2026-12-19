@@ -39,18 +39,19 @@ mod words;
 
 pub use comeback::{Comebacks, Gauge, Watch, comebacks};
 pub use evaluation::{
-    Bands, EVALUATION, Evaluation, Form, Judged, Point as EvaluationPoint,
+    Bands, EVALUATION, Evaluation, Form, Judged, Point as EvaluationPoint, Stretches,
     Watch as EvaluationWatch, evaluate,
 };
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndFullCombo,
-    EndLine, Group, Kind, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort, Rules,
-    Sense, Shape, Spacing, Start, Tag, draft_fallbacks,
+    Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndLine, Group, Kind, Level,
+    Origin, PackClass, PackSense, PlaceRule, Retort, Rules, Sense, Shape, Spacing, Start, Tag,
+    draft_fallbacks,
 };
 pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
 pub use spacing::opens;
 pub use when::{Facts, When};
+pub use words::{About, Names, sentences};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -204,6 +205,9 @@ pub struct Moment {
 pub const EXPECTED_MILESTONE: u32 = 0;
 /// The subject of a line expected ahead that is the play's end line.
 pub const EXPECTED_END: u32 = 1;
+/// The subject of a line expected ahead that is a trouble spot's warning
+/// (round FD, proposed): its start, the voice's aim less its take.
+pub const EXPECTED_SPOT: u32 = 2;
 
 impl Moment {
     /// A marker of the spacing (round S2d) raised at `at`: `kind`
@@ -391,6 +395,17 @@ pub enum Step {
         at: f64,
         until: f64,
     },
+    /// A warning ahead of a time ([`crate::Tag::Ahead`]) raised by the
+    /// game for its voice, said at once, to end at `end`: `before` seconds
+    /// before the time it must have ended by, where the beats the game
+    /// counts there take `beats` seconds (round S9B: a trouble spot's
+    /// warning, aimed four beats before the spot within one to two
+    /// seconds). Noted by the game ([`crate::Director::aimed`]).
+    Aimed {
+        end: f64,
+        before: f64,
+        beats: f64,
+    },
 }
 
 /// What holds a remark back (round S2d, [`crate::Spacing`]).
@@ -414,6 +429,9 @@ pub enum Hold {
     /// agreed with its form since `since` ([`crate::Tag::Unsettled`],
     /// round S4b): until they agree again ([`UNSETTLED`]).
     Unsettled { since: f64 },
+    /// A stretch the remarks keep quiet over until `until` ([`crate::Tag::Quiet`],
+    /// round FD, proposed: a trouble spot from its warning to its end).
+    Quiet { until: f64 },
 }
 
 /// The time a remark held by [`Hold::Unsettled`] is looked at again: none
@@ -518,6 +536,13 @@ pub enum Reason {
     /// A retort waiting for its praise to be heard (round S3c): entry
     /// `by` (an urgent line, an outcome) took the praise first.
     PraiseTaken { by: usize },
+    /// A remark said once a stretch of the evaluation's form
+    /// ([`crate::Tag::OnceAStretch`], round S9: Rough's) was said in this
+    /// stretch already, by entry `by`.
+    SaidThisStretch { by: usize },
+    /// Its kind is one `level` leaves out ([`crate::Rules::leaves_out`],
+    /// plan `announcer-revamp`, section 2.24).
+    LeftOut { level: Level },
 }
 
 /// A moment's end, in one word.

@@ -313,6 +313,13 @@ options-announcer-description = { $platform ->
     [web] プレイにコメントし、評価を読み上げる声です。ゲームに付属のものか、「曲を追加」でインポートしたアナウンサーパック（StepManiaやその派生のもの）を選べます。
    *[desktop] プレイにコメントし、評価を読み上げる声です。ゲームに付属のものか、曲フォルダーのAnnouncersフォルダーにあるアナウンサーパック（StepManiaやその派生のもの）を選べます。
 }
+options-announcer-description-silent = アナウンサーが話す声です。「アナウンサーのセリフ」が「なし」の間は話しません。そこで別の設定を選ぶと、ここで選んだ声が話します。
+options-announcer-lines = アナウンサーのセリフ
+options-announcer-lines-description = プレイ中にアナウンサーが話す量です。「なし」にするとどこでも話さなくなり、選んだ声はそのまま残ります。
+options-announcer-lines-none = なし
+options-announcer-lines-sparse = 少なめ
+options-announcer-lines-normal = ノーマル
+options-announcer-lines-noisy = 多め
 options-announcer-language = 言語
 options-announcer-language-game = ゲームの言語に合わせる（{ $language }）
 options-announcer-language-mixed = ミックス
@@ -1074,8 +1081,11 @@ options-explain-score-percent = 完璧なプレイにどれだけ近いかを100
 options-explain-video-auto = 動画が流れます。ゲームを重くする動画は、その曲の残りの間は止まります。
 options-explain-video-on = 動画は常に流れます。
 options-explain-video-off = 動画は流れず、曲の画像が出ます。
-options-explain-announcer-off = 声はありません。
 options-explain-announcer-bundled = ゲームに同梱されています。
+options-explain-announcer-lines-none = アナウンサーは何も話しません。プレイ中も、それ以外でも話しません。選んだ声は残ります。
+options-explain-announcer-lines-sparse = コメントが少なくなり、静かな時間が長くなります。曲の始まり、コンボ、コンボが途切れたとき、曲の終わりは今までどおり伝えます。
+options-explain-announcer-lines-normal = ゲームの標準どおりのアナウンサーです。曲の間にコメントし、状況が変わると声をかけます。
+options-explain-announcer-lines-noisy = コメントが多くなり、間隔が短く、曲の早いうちから話し始めます。
 options-explain-language-system = このデバイスの言語に合わせます。
 options-explain-graphics-auto = ブラウザーにあればWebGPU、なければWebGL2です。
 options-explain-graphics-webgl2 = 常にWebGL2です。WebGPUがうまく動かないブラウザー向けです。

@@ -424,7 +424,7 @@ studio-line-spot-clean = Trouble spot cleared
 # mistake before.
 studio-line-spot-clean-first = Trouble spot cleared, first time
 
-# Said a few seconds before a trouble spot begins.
+# Said just before a trouble spot begins.
 studio-line-spot-ahead = Trouble spot ahead
 studio-line-cleared = Cleared
 studio-line-failed = Failed
@@ -544,7 +544,10 @@ studio-when-comment-oni = Every 10 seconds on a life gauge of lives (a battery).
 # The remarks under DDI's rules (studio-line-remark-*): "now and then",
 # as the comments are, while the play of one's own goes so; never in a
 # battle.
-studio-when-remark-rough = Under DDI's rules, now and then while many of the recent steps are off or missed. The game's own announcers have no line for it and say nothing then.
+# Rough's is said once in each rough stretch (since 2026-12-18): once,
+# then not again until the play has settled in another band (gone
+# better for a while) and turned rough again.
+studio-when-remark-rough = Under DDI's rules, once while many of the recent steps are off or missed, and not again until the play has gone better for a while and turned rough again.
 studio-when-remark-even = Under DDI's rules, now and then while the recent steps are fair to good.
 studio-when-remark-strong = Under DDI's rules, now and then while the recent steps are very good.
 studio-when-remark-on-fire = Under DDI's rules, now and then while nearly every recent step is spot on.
@@ -569,14 +572,14 @@ studio-when-full-combo-w3 = As the last note is hit, every note at the third jud
 studio-when-last-life = When one life is left on a gauge of lives.
 studio-when-life-lost = When a life is lost on a gauge of lives.
 studio-when-comeback = When the life, after nearly running out, has climbed back above half and stayed there for a while, with notes coming. At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle.
-studio-when-retort = When a mistake, such as a missed step, comes while a line of praise is being said or just after it: the praise is cut short, and this is said in place of the broken combo's line. At most twice a play, a while apart, never just as a play begins.
+studio-when-retort = When a mistake, such as a missed step, comes while a line of praise is being said or just after it: the praise is cut short, and this is said in place of the broken combo's line. Never after a trouble spot cleared: the spot was played through all the same. At most twice a play, a while apart, never just as a play begins.
 studio-when-cleared = As the last note is judged.
 
 # The trouble spots (studio-line-spot-*): worked out from the player's
 # own recent plays of the chart, before the play.
 studio-when-spot-clean = At the end of a passage where the player's recent plays of this chart keep going wrong, when it is played through with no mistake. At most three passages a chart, in a play of one's own of a chart played a few times before.
 studio-when-spot-clean-first = The same, where none of the player's plays of the chart got through that passage with no mistake before. Where the announcer lacks it, Trouble spot cleared is said.
-studio-when-spot-ahead = A few seconds before such a passage begins, only where the line ends before its first step. The game's own announcers have no line for it and say nothing then.
+studio-when-spot-ahead = Just before such a passage begins, timed to end four beats before its first step, but never less than one second nor more than two seconds before it: a longer recording starts earlier. While another line is being said it waits, and is said only where it still ends before that step.
 
 # The play's end under DDI's rules, by the words the results show beside
 # the grade (in capitals, never translated). A slip: a Good or worse, a
@@ -826,9 +829,10 @@ studio-line-class-yours = { $class ->
 
 # The sense of the line's moment.
 # Variables:
-#   $sense (String) - "praise", "bad_news" or "neutral"
+#   $sense (String) - "praise", "done" (praise for a part gone through, which the retort never answers), "bad_news" or "neutral"
 studio-line-sense = { $sense ->
     [praise] Said as praise: a mistake while it is said brings the retort.
+    [done] Said as praise for a part played through: a mistake after it does not take that back, so it never brings the retort.
     [bad_news] Said as bad news.
    *[neutral] Said as neither praise nor bad news.
 }
@@ -840,6 +844,31 @@ studio-line-sense-yours = { $sense ->
     [praise] Your pack's script has it said as praise.
     [bad_news] Your pack's script has it said as bad news.
    *[neutral] Your pack's script has it said as neither praise nor bad news.
+}
+
+# With the details on, under studio-line-class where a class other than
+# its moment's is chosen for the line (studio-choose-class): that
+# studio-line-class now says the chosen class, and this says the
+# moment's own. One muted line.
+# Variables:
+#   $class (String) - the moment's class: "opening", "urgent", "outcome", "event" or "remark"
+studio-line-class-moment = { $class ->
+    [opening] Chosen for your pack: as its moment it is an opening line.
+    [urgent] Chosen for your pack: as its moment it is an urgent line.
+    [outcome] Chosen for your pack: as its moment it is an outcome line.
+    [event] Chosen for your pack: as its moment it is an event line.
+   *[remark] Chosen for your pack: as its moment it is a remark.
+}
+
+# With the details on, under studio-line-sense where another tone is
+# chosen for the line (studio-choose-sense): that studio-line-sense now
+# says the chosen tone, and this says the moment's own. One muted line.
+# Variables:
+#   $sense (String) - the moment's: "praise", "bad_news" or "neutral"
+studio-line-sense-moment = { $sense ->
+    [praise] Chosen for your pack: as its moment it is said as praise.
+    [bad_news] Chosen for your pack: as its moment it is said as bad news.
+   *[neutral] Chosen for your pack: as its moment it is said as neither praise nor bad news.
 }
 
 # Under a recording the pack's script gives a sense of its own.
@@ -996,10 +1025,11 @@ studio-warn-class-higher = More pressing than its moment: it now cuts short line
 # A sense the pack's script gives the line or this recording, other than
 # its moment's: what that changes.
 # Variables:
-#   $change (String) - "retort" (a mistake now brings the retort), "no-retort" (no longer brings it) or "same" (nothing changes)
+#   $change (String) - "retort" (a mistake now brings the retort), "no-retort" (no longer brings it), "done" (nothing changes: a line the retort never answers) or "same" (nothing changes)
 studio-warn-sense = { $change ->
     [retort] A mistake while this is said now brings the retort, which cuts it short.
     [no-retort] A mistake while this is said no longer brings the retort.
+    [done] This changes nothing in a play: a mistake after this line never brings the retort.
    *[same] This changes nothing in a play: only praise brings the retort.
 }
 
@@ -1015,6 +1045,26 @@ studio-warn-long-urgent = At { $seconds } s this is long for an urgent line (ove
 #   $seconds (String) - how long its voice lasts, seconds, one decimal ("3.4")
 #   $landing (String) - when the grade can first appear after the play ends, seconds, one decimal ("3.2")
 studio-warn-reaches-landing = At { $seconds } s it is still being said when the results' grade can first appear ({ $landing } s after the play ends): the grade's line waits for it, or cuts it short if it runs on much longer.
+
+# Beside a line, after a pack made before was imported: its script used
+# one recording twice for this line, the two told apart by other tags,
+# other moments (its script's "when") or another way of being said
+# (praise, bad news or neither). Allowed (a stand-in for a recording not
+# made yet, say): the game says each as its own; the draft keeps the
+# recording once, with the first moments and the first way of being
+# said either take gives.
+# Variables:
+#   $file (String) - the recording's path in the pack (data)
+#   $differ (String) - how the two differ: "tags", "when", "sense", "tags-when", "tags-sense", "when-sense" or "all"
+studio-warn-taken-twice = { $differ ->
+    [tags] The pack uses { $file } twice for this line, with other tags. The game says each as a recording of its own; the draft keeps it as one recording, with the tags of both.
+    [when] The pack uses { $file } twice for this line, at other moments. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [sense] The pack uses { $file } twice for this line, said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [tags-when] The pack uses { $file } twice for this line, with other tags and at other moments. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [tags-sense] The pack uses { $file } twice for this line, with other tags and said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [when-sense] The pack uses { $file } twice for this line, at other moments and said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+   *[all] The pack uses { $file } twice for this line, with other tags, at other moments and said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+}
 
 ## With the details on: what tidying did to a recording (one line, muted).
 

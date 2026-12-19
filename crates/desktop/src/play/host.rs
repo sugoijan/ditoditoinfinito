@@ -1588,7 +1588,14 @@ impl Host {
                         told(&r.request.song, &loaded.song);
                     }
                     // The announcer's sounds, decoded behind the prompt.
-                    if let Some(key) = r.settings().announcer.filter(|_| r.scene.is_none()) {
+                    // None of the lines (plan `announcer-revamp`, 2.24):
+                    // none, as Off.
+                    if let Some(key) = r
+                        .settings()
+                        .voice()
+                        .map(str::to_string)
+                        .filter(|_| r.scene.is_none())
+                    {
                         let ask = PlayVoice::of_play(
                             key,
                             &r.settings(),
@@ -2697,6 +2704,7 @@ impl Host {
             dropped = a.dropped(),
             not_decoded = %ddi_session::said::lines(missing.iter().map(String::as_str)),
             not_in_the_pack = %ddi_session::said::lines(absent.iter().map(String::as_str)),
+            replaced = %ddi_session::said::lines(a.replaced().iter().map(|(l, _)| l.as_str())),
             "the play's announcer"
         );
     }

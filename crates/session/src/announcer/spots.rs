@@ -7,26 +7,64 @@
 //! play went through it clean before; a spot gone wrong says nothing (no
 //! line rubs a known weakness in). Ahead of a spot's first note, `gameplay
 //! spot ahead` (O7: supported, silent where a pack has no line; one of
-//! our own announcer's main lines since round R5D, proposed), raised
-//! [`AHEAD`] before it and said only where its voice ends before that
-//! note.
+//! our own announcer's main lines since round R5D, proposed), its voice
+//! aimed to end [`AIM_BEATS`] before that note by the chart's own timing,
+//! kept between [`AIM_LEAST`] and [`AIM_MOST`] seconds before it ([`Aim`],
+//! round S9B), and said only where its voice ends before that note.
 //!
 //! An error is what the spots counted (`ddi_ui::state::history::spots`):
 //! a tap-like note judged worse than the player's floor on the chart, a
 //! miss, a hold let go, a mine stepped on; placed by its note's time.
 //! Nothing allocates once made: at most three spots, each a few numbers.
 
-use ddi_chart::Tick;
+use ddi_chart::{TICKS_PER_BEAT, Tick};
 use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
 use ddi_engine::player::{JUDGE_LAG, Player};
 use ddi_engine::rules::Judgement;
 use ddi_library::announcer::Line;
 use ddi_ui::state::history::spots::{PLACE_SLACK, Trouble};
 
-/// Proposed (section 2.14, item 14): spot ahead is raised this long
-/// before the spot's first note, seconds: time for a line of one to two
-/// seconds to wait behind another and still end before it.
-pub const AHEAD: f64 = 4.0;
+/// Spot ahead's voice is aimed to end this many beats before its spot's
+/// first note, counted by the chart's own timing there (a tempo change, a
+/// stop or a delay among them counted as the chart has it), within
+/// [`AIM_LEAST`] and [`AIM_MOST`] seconds as heard: the beats help the
+/// time count, they do not replace it (the maintainer's of 2026-12-19,
+/// round S9B; accepted by them that day, the numbers theirs to tune by
+/// ear).
+pub const AIM_BEATS: i64 = 4;
+/// Spot ahead's voice ends at least this long before the spot's first
+/// note, seconds as heard (a fast tempo, a warp over the beats).
+pub const AIM_LEAST: f64 = 1.0;
+/// Spot ahead's voice ends at most this long before the spot's first
+/// note, seconds as heard (a slow tempo, a stop among the beats: a stop
+/// longer than this right before the spot has the voice end inside it).
+pub const AIM_MOST: f64 = 2.0;
+
+/// Where a spot's warning is aimed (round S9B): its first note and how
+/// long the [`AIM_BEATS`] before it take, song seconds; and the spot's
+/// end or its clean line's time where later, which the remarks keep quiet
+/// until from the warning on (round FD, proposed).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Aim {
+    pub first_note: f64,
+    pub beats: f64,
+    pub end: f64,
+}
+
+impl Aim {
+    /// How long before the first note the voice is to end, seconds as
+    /// heard at `rate` (the music's): the beats' time within
+    /// [`AIM_LEAST`] and [`AIM_MOST`] (the most where the chart's timing
+    /// gives no number).
+    pub fn before(&self, rate: f64) -> f64 {
+        let heard = self.beats / rate.max(1e-6);
+        if heard.is_finite() {
+            heard.clamp(AIM_LEAST, AIM_MOST)
+        } else {
+            AIM_MOST
+        }
+    }
+}
 
 /// One spot as the play goes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +74,9 @@ struct Live {
     to: f64,
     /// Its first note's song second.
     first_note: f64,
+    /// How long the [`AIM_BEATS`] before its first note take, song
+    /// seconds.
+    beats: f64,
     /// When its clean line is due: once its last step can no longer be
     /// missed (its time plus the miss window; a hold's or a roll's end,
     /// and a mine's window, where later and inside the spot), its end
@@ -53,8 +94,8 @@ struct Live {
 pub struct Due {
     /// A spot gone through with no error: its line.
     pub clean: Option<Line>,
-    /// A spot's first note ahead: its song second.
-    pub ahead: Option<f64>,
+    /// A spot's first note ahead: where its warning is aimed.
+    pub ahead: Option<Aim>,
 }
 
 impl Due {
@@ -102,10 +143,13 @@ impl Watching {
                     })
                     .reduce(f64::max)
                     .unwrap_or(to);
+                let first_note = at(s.first_note);
                 Live {
                     from,
                     to,
-                    first_note: at(s.first_note),
+                    first_note,
+                    beats: first_note
+                        - timing.seconds_at(Tick(s.first_note.0 - AIM_BEATS * TICKS_PER_BEAT)),
                     due: last + JUDGE_LAG,
                     first_time: s.first_time,
                     erred: false,
@@ -139,9 +183,10 @@ impl Watching {
     }
 
     /// What came due by song second `t`: a spot's clean line (one a
-    /// frame), and a spot ahead within [`AHEAD`] of its first note (one a
-    /// frame; each spot's once).
-    pub fn due(&mut self, t: f64) -> Due {
+    /// frame), and a spot ahead whose warning `raise` says is due now, of
+    /// its [`Aim`] (one a frame; each spot's once; none once its first
+    /// note has come).
+    pub fn due(&mut self, t: f64, raise: impl Fn(&Aim) -> bool) -> Due {
         let mut out = Due::default();
         for s in self.spots.iter_mut() {
             if out.clean.is_none() && !s.told && t > s.due {
@@ -154,14 +199,37 @@ impl Watching {
                     });
                 }
             }
-            if out.ahead.is_none() && !s.warned && t >= s.first_note - AHEAD {
-                s.warned = true;
-                if t < s.first_note {
-                    out.ahead = Some(s.first_note);
+            if out.ahead.is_none() && !s.warned {
+                let aim = Aim {
+                    first_note: s.first_note,
+                    beats: s.beats,
+                    end: s.to.max(s.due),
+                };
+                if t >= s.first_note {
+                    s.warned = true;
+                } else if raise(&aim) {
+                    s.warned = true;
+                    out.ahead = Some(aim);
                 }
             }
         }
         out
+    }
+
+    /// The next spot whose warning has not come by song second `t`
+    /// ([`Watching::due`]: not raised, its first note not come yet), of
+    /// its [`Aim`]: the one whose first note comes first (round FD, its
+    /// warning's start expected ahead by the remarks' spacing).
+    pub fn next_ahead(&self, t: f64) -> Option<Aim> {
+        self.spots
+            .iter()
+            .filter(|s| !s.warned && s.first_note > t)
+            .min_by(|a, b| a.first_note.total_cmp(&b.first_note))
+            .map(|s| Aim {
+                first_note: s.first_note,
+                beats: s.beats,
+                end: s.to.max(s.due),
+            })
     }
 
     /// What is still due once the play has ended past its last note (not

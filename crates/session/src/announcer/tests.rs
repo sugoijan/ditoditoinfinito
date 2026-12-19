@@ -1716,47 +1716,37 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
     assert_eq!(comment.say.map(|s| s.0), Some(general));
 }
 
-/// The game's chains of step 2's lines (`Line::chain`, round S2b) are
-/// the director's draft fallbacks (`ddi_voice_director::draft_fallbacks`,
-/// plan `announcer-revamp`, section 2.21) for every line the game has:
-/// the line, then each fallback in the draft's order.
+/// The game's fallbacks are one table, the library's chains
+/// (`Line::chain`): the director's draft (`ddi_voice_director::
+/// draft_fallbacks`, which the study reads) names only the lines that have
+/// none there (round EA, B2): the marks, which the library does not know,
+/// and step 5's comments (round S5b), which fall back on the chart's own
+/// comment by StepMania's rule (`Asked`) and which the draft, with no
+/// chart, stands in for with general.
 #[test]
-fn the_chains_of_step_two_s_lines_are_the_draft_s() {
-    let mut checked = 0;
-    for (folder, fallbacks) in ddi_voice_director::draft_fallbacks() {
-        // (Lines of later steps: the marks.)
-        let Some(line) = Line::parse(&folder) else {
-            continue;
-        };
-        // Step 5's comments (round S5b) fall back on the chart's own
-        // comment by StepMania's rule (`Asked`), which the draft, with no
-        // chart, stands in for with general: none in their own chains.
-        if let Line::SelectMusic(c) = line
-            && !c.stepmanias()
-        {
+fn the_draft_s_fallbacks_are_only_for_lines_without_a_chain() {
+    let drafted: Vec<String> = ddi_voice_director::draft_fallbacks()
+        .into_keys()
+        .filter_map(|folder| {
+            let line = Line::parse(&folder)?;
             assert_eq!(line.chain(), [line], "{folder}");
-            continue;
-        }
-        let chain: Vec<String> = line.chain().iter().map(|l| l.folder()).collect();
-        let want: Vec<String> = std::iter::once(folder.clone()).chain(fallbacks).collect();
-        assert_eq!(chain, want, "{folder}");
-        checked += 1;
-    }
-    // The lamps, the letters and the places, step 4's remarks (round
-    // S4b) and step 6's spot clean first (round S6b); the standings'
-    // change, near the next letter and Rough's remark have none in the
-    // draft, and none here.
-    assert_eq!(checked, 29);
-    let drafted = ddi_voice_director::draft_fallbacks();
-    for line in [
-        Line::NearNext,
-        Line::Remark(ddi_library::announcer::Remark::Rough),
-        Line::Battle(Battle::StandingsLead),
-        Line::Battle(Battle::StandingsUp),
-        Line::Battle(Battle::StandingsDown),
-    ] {
-        assert!(!drafted.contains_key(&line.folder()));
-        assert_eq!(line.chain(), [line]);
+            Some(folder)
+        })
+        .collect();
+    assert_eq!(
+        drafted,
+        [
+            "select music comment chasing",
+            "select music comment comfortable",
+            "select music comment favorite",
+            "select music comment stretch",
+        ]
+    );
+    for folder in &drafted {
+        assert!(
+            matches!(Line::parse(folder), Some(Line::SelectMusic(c)) if !c.stepmanias()),
+            "{folder}"
+        );
     }
 }
 
@@ -2085,15 +2075,199 @@ fn frame_cost() {
     }
 }
 
+/// Round S10: each level's rules as the game runs them, serialized, byte
+/// for byte as pinned; Normal's are [`the_rules_serialize_as_pinned`]'s.
+#[test]
+fn the_levels_rules_serialize_as_pinned() {
+    use ddi_voice_director::Level;
+    assert!(std::ptr::eq(rules_at(Level::Normal), rules()));
+    // Each with its pin now, before round EA's restart tag (B5), before
+    // its B3 (the study's switches gone), and before round FD's quiet
+    // marker (proposed), which alone moved them.
+    let pins = [
+        (
+            Level::None,
+            (14167, "dc50ae85d6ba3cf586e8ad60674ca78b"),
+            (14148, "d298a3cb0cd496cbc6bd860dbe46ff6f"),
+            (14551, "039c76eea5c850540575279bcefa6922"),
+            "672c1d8d763c9543ee1813c88165e7c3",
+        ),
+        (
+            Level::Sparse,
+            (14226, "2c0e2c3b3a18b0c22ae0d9fe82843029"),
+            (14207, "dce904b28ba3285d90404a92befd6935"),
+            (14610, "6b5925a7894bad17fcd25107aef2dcda"),
+            "4acc9a3ac08b9be7c6275f8230b4b1cb",
+        ),
+        (
+            Level::Noisy,
+            (14166, "7b3e23d5ae41210663787e7a803a110d"),
+            (14147, "cca0c949bc6653fc0c037ff6c18f28f9"),
+            (14550, "964d8c58564c5430d4e26bc65dc7dc18"),
+            "45051abb6e5d27293a20e8eb31452b11",
+        ),
+    ];
+    let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
+    for (level, now, b3, (len, hash), before) in pins {
+        let json = serde_json::to_string(rules_at(level)).unwrap();
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (now.0, now.1.to_string()),
+            "{level:?}"
+        );
+        let json = without_restart_tag(&json);
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (b3.0, b3.1.to_string()),
+            "{level:?} before round EA's restart tag"
+        );
+        // Before round EA, B3: the study's switches back, and nothing
+        // else.
+        let json = with_study_switches(&json);
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (len, hash.to_string()),
+            "{level:?} before round EA"
+        );
+        let was = json.replacen(&format!(",{quiet}"), "", 1);
+        let h = TakeId::of("", was.as_bytes()).hash;
+        assert_eq!(format!("{h:032x}"), before, "{level:?} before round FD");
+    }
+}
+
+/// The switches only the study read are gone from the rules (round EA,
+/// B3): O21's results' shape, O20's end's full combo and Absolute Dito's
+/// end, decided as the game says them (the lamp at the play's end;
+/// cleared for Absolute Dito), and their markers, which only their
+/// earlier proposals raised. Rules written with them still read.
+/// A quick restart's opening is the one kind tagged so (round EA, B5),
+/// at every level: a kept play that opened with it is replayed as one.
+#[test]
+fn a_quick_restart_is_the_one_kind_tagged_restart() {
+    use ddi_voice_director::{Level, Tag};
+    for level in [Level::None, Level::Sparse, Level::Normal, Level::Noisy] {
+        let tagged: Vec<&str> = rules_at(level)
+            .kinds
+            .iter()
+            .filter(|k| k.has(Tag::Restart))
+            .map(|k| k.id.as_str())
+            .collect();
+        assert_eq!(tagged, ["restart"], "{level:?}");
+    }
+}
+
+#[test]
+fn the_rules_keep_no_switch_only_the_study_read() {
+    let r = ddi_voice_director::Rules::default();
+    let json = serde_json::to_value(&r).unwrap();
+    for gone in ["results_shape", "end_full_combo", "absolute_end"] {
+        assert!(json["choices"].get(gone).is_none(), "{gone}");
+    }
+    for gone in ["end_silent", "full_combo_waits", "lamp_told"] {
+        assert!(r.kind(gone).is_none(), "{gone}");
+    }
+    let mut old = json.clone();
+    old["choices"]["results_shape"] = "lamp_then_grade".into();
+    old["choices"]["end_full_combo"] = "both".into();
+    old["choices"]["absolute_end"] = "silent".into();
+    let read: ddi_voice_director::Rules = serde_json::from_value(old).unwrap();
+    assert_eq!(read, r);
+}
+
+/// Serialized rules as they were before round EA's restart tag (B5).
+fn without_restart_tag(json: &str) -> String {
+    json.replacen(
+        r#""line":"gameplay restart","tags":["restart"]"#,
+        r#""line":"gameplay restart""#,
+        1,
+    )
+}
+
+/// Serialized rules as they were before round EA, B3: the choices' three
+/// switches only the study read, at their decided values, and the three
+/// markers only their earlier proposals raised, each in its place.
+fn with_study_switches(json: &str) -> String {
+    let outcome = |id: &str, group: &str, tags: &str| {
+        format!(
+            r#"{{"id":"{id}","group":"{group}","origin":"draft","class":"outcome","sense":"neutral","order":0{tags}}}"#
+        )
+    };
+    let lamp = r#"{"id":"lamp","group":"results","origin":"draft","class":"outcome","sense":"praise","order":0,"tags":["lamp"]}"#;
+    json.replacen(
+        r#""results_at_most":null}"#,
+        r#""results_at_most":null,"results_shape":"lamp_at_end","end_full_combo":"lamp_waits","absolute_end":"cleared"}"#,
+        1,
+    )
+    .replacen(
+        r#""tags":["end","lamp"]}"#,
+        &format!(r#""tags":["end","lamp"]}},{}"#, outcome("end_silent", "play", "")),
+        1,
+    )
+    .replacen(
+        lamp,
+        &format!(
+            "{lamp},{},{}",
+            outcome("full_combo_waits", "play", ""),
+            outcome("lamp_told", "results", r#","tags":["lamp"]"#)
+        ),
+        1,
+    )
+}
+
 /// The director's rules as the game runs them, serialized (the study's
 /// and the debug state's form): byte for byte as pinned (cleanup 7: the
-/// kinds' table rewritten by a builder, the tags given in it).
+/// kinds' table rewritten by a builder, the tags given in it; round S9:
+/// Rough's remark tagged `once_a_stretch`, 17 bytes more, nothing else;
+/// round S9B: the spots' clean lines tagged `done`, 32 bytes more, nothing
+/// else; round FD: the marker `remarks_quiet`, 116 bytes more, nothing
+/// else).
 #[test]
 fn the_rules_serialize_as_pinned() {
     let json = serde_json::to_string(rules()).unwrap();
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),
-        (14366, "017d214936380c5d25d9ae05b9128ddf".to_string())
+        (14147, "f4a08d4e92eb26d8700f3b042a9cff52".to_string())
+    );
+    // Round EA, B5: a quick restart's tag, and nothing else.
+    let json = without_restart_tag(&json);
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14128, "5bb6060559559a2e75823e4333ca0f98".to_string())
+    );
+    // Round EA, B3: the three switches only the study read and their
+    // three markers, and nothing else.
+    let json = with_study_switches(&json);
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14531, "7a9782b9c333dfa455102ee031d91a27".to_string())
+    );
+    // Round FD (proposed): the quiet marker's kind, and nothing else.
+    let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
+    let s9b = json.replacen(&format!(",{quiet}"), "", 1);
+    assert_eq!(
+        (
+            s9b.len(),
+            format!("{:032x}", TakeId::of("", s9b.as_bytes()).hash)
+        ),
+        (14415, "efa4df4486ad0b713acf4d6ad00385c6".to_string())
+    );
+    let s9 = s9b.replace(r#","tags":["done"]"#, "");
+    assert_eq!(
+        (
+            s9.len(),
+            format!("{:032x}", TakeId::of("", s9.as_bytes()).hash)
+        ),
+        (14383, "40638d5d6f46fe27f9b7a30206142d1a".to_string())
+    );
+    let before = s9.replacen(r#","once_a_stretch""#, "", 1);
+    assert_eq!(
+        format!("{:032x}", TakeId::of("", before.as_bytes()).hash),
+        "017d214936380c5d25d9ae05b9128ddf"
     );
 }

@@ -24,7 +24,7 @@ pub fn thread<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'sta
     spawn_waking(name, None, f)
 }
 
-fn spawn_waking<T: Send + 'static>(
+pub fn spawn_waking<T: Send + 'static>(
     name: &str,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
     f: impl FnOnce() -> T + Send + 'static,

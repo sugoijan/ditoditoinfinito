@@ -831,6 +831,7 @@ pub fn studio() -> (
         lost: vec![
             super::studio::lost_text(&ddi_library::announcer::draft::Lost::Script).into(),
         ],
+        twice: Vec::new(),
         landing: None,
     };
     let mut kept = Kept {

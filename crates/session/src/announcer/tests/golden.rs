@@ -26,7 +26,7 @@ fn written(out: &mut String, title: &str, a: &Announcer<f64>, probes: &[f64]) {
     use std::fmt::Write;
     let _ = writeln!(out, "== {title}");
     for e in a.trace.entries() {
-        let _ = writeln!(out, "  {}", e.words());
+        let _ = writeln!(out, "  {}", a.trace.words(e));
     }
     for &t in probes {
         let now = match a.speaking_at(t) {

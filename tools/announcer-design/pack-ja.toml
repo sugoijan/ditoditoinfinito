@@ -242,7 +242,13 @@ folder = "gameplay spot ahead"
 texts = ["あそこ、来るよ。", "例の部分だよ。"]
 
 # How the recent steps go, under DDI (plan `announcer-revamp`'s step 4):
-# even, strong, on fire. Rough has no line: it says nothing.
+# rough, even, strong, on fire. Rough's, said once a rough stretch, mild
+# and encouraging, since round S9 (2.14 item 28, decided 2026-12-18).
+# Drafts, to be rewritten.
+
+[[line]]
+folder = "gameplay remark rough"
+texts = ["気にしない、気にしない。", "ここから、ここから。", "リズムを取り戻そう。", "落ち着いていこう。"]
 
 [[line]]
 folder = "gameplay remark even"

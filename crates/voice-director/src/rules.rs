@@ -218,10 +218,10 @@ pub enum Tag {
     Ahead,
     /// A lamp's line: what the play's judgments came to (DDI's
     /// `ddi::Lamp`: Break Flag, Full Combo...). Decided on 2026-12-15:
-    /// said at the play's end in place of today's full combo line
-    /// ([`ResultsShape::LampAtEnd`]), and on 2026-12-16 alone, cleared
-    /// only its last fallback; round AV6's proposal said it on the
-    /// results as the grade lands, before the grade's line.
+    /// said at the play's end in place of today's full combo line, and on
+    /// 2026-12-16 alone, cleared only its last fallback; round AV6's
+    /// proposal said it on the results as the grade lands, before the
+    /// grade's line.
     Lamp,
     /// Says how a battle stage ended for the player (out of it, won, not
     /// won, drawn; the match's): once such a line has started in a stage,
@@ -265,12 +265,40 @@ pub enum Tag {
     /// it holds, the evaluation's remarks ([`Tag::Evaluation`]) wait
     /// ([`crate::Hold::Unsettled`]).
     Unsettled,
+    /// A stretch the remarks keep quiet over (round FD, **proposed**: a
+    /// trouble spot from its warning to its end): a marker, never said,
+    /// the moment's [`crate::Moment::until`] the stretch's end (none: no
+    /// longer). Until then and the spacing's `late` after it no remark
+    /// starts ([`crate::Hold::Quiet`]); those about failing
+    /// ([`Tag::Failing`]) are not held.
+    Quiet,
+    /// A quick restart's opening (`gameplay restart`): a kept play that
+    /// opened with it is replayed as one (round EA, B5, in place of its
+    /// id).
+    Restart,
     /// A remark of the evaluation's form (round S4b; `remark_rough` to
     /// `remark_on_fire`): one the pack has no line for still takes the
     /// place of a remark held back (the state of then has nothing to say:
-    /// Rough, 2.14 item 28, decided 2026-12-18 "for now"), and is not
-    /// said.
+    /// Rough in a pack without its line), and is not said.
     Form,
+    /// Said at most once in a stretch of the evaluation's form (round S9,
+    /// 2.14 item 28, decided by the maintainer 2026-12-18: Rough's remark,
+    /// "a long bad passage gets one word of encouragement and then
+    /// quiet"): the moment's [`crate::Moment::subject`] numbers its
+    /// stretch ([`crate::Stretches`]). Once a moment of the kind has been
+    /// said (started, cut or not), another of the same stretch is dropped
+    /// ([`crate::Reason::SaidThisStretch`]) and takes the place of a
+    /// remark held, as one with no line does ([`Tag::Form`]). One raised
+    /// and not said (held, then replaced or dropped at the end; behind
+    /// another line) leaves its stretch as it was. A moment with no
+    /// subject (a log kept before the rule) is not held to it.
+    OnceAStretch,
+    /// Praise for something done (round S9B, the maintainer's of
+    /// 2026-12-19: a trouble spot gone through clean): a mistake after it
+    /// does not take it back, so the retort never answers it, while it is
+    /// said or after, whatever sense the pack gives the line or its take;
+    /// the mistake is told as with no praise before it.
+    Done,
 }
 
 /// How far apart the remarks are (round S2d, the maintainer's of
@@ -382,73 +410,6 @@ pub enum AfterSkip {
     Nothing,
 }
 
-/// O21: where the lamp's line is said and the order of the results'
-/// lines a landing raises, under DDI. Read by whoever raises them (the
-/// game's caller; in the study, its scenarios' plays with their facts),
-/// not by the director. Decided on 2026-12-15: [`ResultsShape::LampAtEnd`];
-/// the earlier proposals stay selectable for comparison.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ResultsShape {
-    /// The maintainer's decision of 2026-12-15: the lamp's line at the
-    /// play's end, in place of today's full combo line, alone (2026-12-16:
-    /// cleared only where the pack has no line for the lamp, as its last
-    /// fallback; Absolute Dito as [`Choices::absolute_end`] says); as the
-    /// grade lands, the grade's line (Absolute Dito's own), then first
-    /// clear or new record, then near the next letter where it applies
-    /// (2026-12-16: no longer at most one of the three), then the cheer.
-    /// No lamp line on the results.
-    LampAtEnd,
-    /// An earlier proposal (round AV5): the grade's line by our own
-    /// letters first, then at most one of first clear, new record or near
-    /// the next letter, then the cheer; the full combo left to the play's
-    /// end line.
-    GradeFirst,
-    /// An earlier proposal (the maintainer's of 2026-12-14, round AV6):
-    /// the lamp's line on the results, then the grade's (Absolute Dito,
-    /// both the top lamp and the top grade, one line), then at most one
-    /// of first clear, new record or near the next letter, then the
-    /// cheer.
-    LampThenGrade,
-}
-
-/// O20 (round AV6): the play's end line against the results' lamp line,
-/// where both would say the full combo. Read by whoever raises them, not
-/// by the director, and only under [`ResultsShape::LampThenGrade`]: it
-/// fell away with the decision of 2026-12-15 (no lamp line on the
-/// results), and stays for comparing that earlier proposal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EndFullCombo {
-    /// The end says the full combo's line (then cleared) as today, and
-    /// the results' lamp line says it again.
-    Both,
-    /// The end says it as today; the results leave the lamp line out
-    /// where the end raised a full combo's line (a Break Flag keeps it).
-    ResultsLeave,
-    /// The end says only cleared; the full combo waits for the lamp's
-    /// line as the grade lands (it is not on the field at the play's end).
-    LampWaits,
-}
-
-/// Under [`ResultsShape::LampAtEnd`], what the play's end says for
-/// Absolute Dito, which has no lamp line there (the maintainer,
-/// 2026-12-15: "maybe it's good to build that suspense"). Read by whoever
-/// raises the end's lines, not by the director. Decided on 2026-12-16:
-/// [`AbsoluteEnd::Cleared`] ("B makes sense now").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AbsoluteEnd {
-    /// Nothing: cleared is not said either, and the landing's grade line
-    /// is the first word of it. Assumed from 2026-12-15 until the
-    /// maintainer's decision of 2026-12-16; kept for comparing.
-    Silent,
-    /// Cleared, as for a plain Clear (decided 2026-12-16), or in a battle
-    /// stage the play's highest mark where it has one; the grade's own
-    /// line says the rest as it lands.
-    Cleared,
-}
-
 /// O3 (decided 2026-12-15: B, [`PackSense::Any`]): what a pack may say
 /// of the sense of its own takes and lines. Wherever a pack's sense is
 /// not its moment's own, and is not a praise line's take made neutral,
@@ -530,18 +491,6 @@ impl Default for Comeback {
     }
 }
 
-fn default_results_shape() -> ResultsShape {
-    ResultsShape::LampAtEnd
-}
-
-fn default_absolute_end() -> AbsoluteEnd {
-    AbsoluteEnd::Cleared
-}
-
-fn default_end_full_combo() -> EndFullCombo {
-    EndFullCombo::LampWaits
-}
-
 /// A kind of moment.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Kind {
@@ -577,7 +526,10 @@ impl Kind {
     /// expected ahead, when the remarks open, while they wait): noted,
     /// never said.
     pub fn is_marker(&self) -> bool {
-        self.has(Tag::Expected) || self.has(Tag::Opens) || self.has(Tag::Unsettled)
+        self.has(Tag::Expected)
+            || self.has(Tag::Opens)
+            || self.has(Tag::Unsettled)
+            || self.has(Tag::Quiet)
     }
 
     /// A play's opening line (ready, here we go, a quick restart's):
@@ -655,8 +607,10 @@ pub struct Retort {
 
 /// The draft's choices that change what the director does, each the
 /// maintainer's decision where he made one (O3, O4, O5, O13, O15 and O16
-/// among these, and O17, O18, O19 and O21, all on 2026-12-15; Absolute
-/// Dito's end on 2026-12-16), else the draft's recommendation.
+/// among these, and O17, O18 and O19, all on 2026-12-15), else the
+/// draft's recommendation. (O21, O20 and Absolute Dito's end, which only
+/// the study read, left them in round EA, B3: the game says the lamp at
+/// the play's end and cleared for Absolute Dito, as decided.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
     /// O13 (decided 2026-12-15: no): in a stage, a battle line cuts a
@@ -687,26 +641,78 @@ pub struct Choices {
     /// results lines of one landing are said, in the order they are
     /// raised, the cheer apart; none: every one that applies, as a queue.
     pub results_at_most: Option<u32>,
-    /// O21 (round AV6; decided 2026-12-15: the lamp at the play's end):
-    /// where the lamp is said and the results' order under DDI, for the
-    /// caller.
-    #[serde(default = "default_results_shape")]
-    pub results_shape: ResultsShape,
-    /// O20 (round AV6; fallen away 2026-12-15): the end's full combo
-    /// against the results' lamp line, for the caller, under
-    /// [`ResultsShape::LampThenGrade`] alone.
-    #[serde(default = "default_end_full_combo")]
-    pub end_full_combo: EndFullCombo,
-    /// Under [`ResultsShape::LampAtEnd`], Absolute Dito's end (decided
-    /// 2026-12-16: cleared), for the caller.
-    #[serde(default = "default_absolute_end")]
-    pub absolute_end: AbsoluteEnd,
+}
+
+/// How much the announcer says while one plays: the player's own
+/// setting ("Announcer lines", plan `announcer-revamp`, section 2.24;
+/// the maintainer's of 2026-12-18, its sets decided 2026-12-18 and
+/// 2026-12-19), never a match rule and never sent to peers. Each level is
+/// named rules ([`Rules::at`]): a level moves how often lines are said and
+/// which kinds speak, never what a line means.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    /// Nothing said: the only Off (decided 2026-12-19, "A").
+    None,
+    /// The opening, the milestones, combo stopped, a life lost and the
+    /// last life, the spot ahead, the end line and the results' lines,
+    /// the remarks at most every 45 s.
+    Sparse,
+    /// The game as it is.
+    #[default]
+    Normal,
+    /// Every kind Normal has, the remarks spaced closer.
+    Noisy,
+}
+
+impl Level {
+    pub const ALL: [Level; 4] = [Level::None, Level::Sparse, Level::Normal, Level::Noisy];
+
+    /// Its word, as stored and in the rules' name (`sparse`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Level::None => "none",
+            Level::Sparse => "sparse",
+            Level::Normal => "normal",
+            Level::Noisy => "noisy",
+        }
+    }
+
+    /// Its name in a sentence (the trace's words: `Sparse`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Level::None => "None",
+            Level::Sparse => "Sparse",
+            Level::Normal => "Normal",
+            Level::Noisy => "Noisy",
+        }
+    }
+
+    /// Normal, the default (not stored where it is).
+    pub fn is_normal(&self) -> bool {
+        *self == Level::Normal
+    }
+
+    /// Anything is said at all (all but None).
+    pub fn speaks(self) -> bool {
+        self != Level::None
+    }
 }
 
 /// Everything the director decides by.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Rules {
+    /// The rules' name for the record ([`crate::RULES`]), a level's
+    /// joined to it (`voice-director-v0/sparse`; Normal's as it was).
     pub name: String,
+    /// The level these rules are ([`Rules::at`]).
+    #[serde(default, skip_serializing_if = "Level::is_normal")]
+    pub level: Level,
+    /// The kinds the level leaves out, by id, wherever they would be
+    /// told: dropped as they are raised ([`crate::Reason::LeftOut`]), the
+    /// retort never raised; read by [`Rules::leaves_out`] alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
     /// What a new moment of a class (outer) does to the line speaking of
     /// a class (inner).
     pub table: ByClass<ByClass<Action>>,
@@ -737,6 +743,64 @@ pub struct Rules {
 }
 
 impl Rules {
+    /// The rules of `level` (plan `announcer-revamp`, section 2.24):
+    /// Normal's the defaults as they are; Sparse's and Noisy's built from
+    /// them with the sets measured in round S8 and decided by the
+    /// maintainer; None's Normal's with every kind left out.
+    pub fn at(level: Level) -> Rules {
+        let mut r = Rules::default();
+        if level.is_normal() {
+            return r;
+        }
+        r.name = format!("{}/{}", crate::RULES, level.word());
+        r.level = level;
+        let s = &mut r.spacing;
+        match level {
+            Level::Normal | Level::None => {}
+            // Decided 2026-12-19 ("B", the measured set (b) "wide"): the
+            // remarks at most every 45 s; combo stopped and a life lost
+            // kept (the maintainer: "the "Combo broken" is actually
+            // useful"); the retort and the spot gone through clean left
+            // out (the coordinator's reading, told to the maintainer and
+            // not objected to), so a break after praise says combo
+            // stopped itself.
+            Level::Sparse => {
+                s.start.seconds = 30.0;
+                s.start.notes = 80;
+                s.start.or_seconds = 40.0;
+                s.after_line = 10.0;
+                s.between = 45.0;
+                s.between_changed = 30.0;
+                s.danger.after_line = 5.0;
+                r.left_out = ["retort", "spot_clean", "spot_clean_first"]
+                    .map(str::to_string)
+                    .to_vec();
+            }
+            // Decided 2026-12-19 ("A", as measured): every kind Normal
+            // has, spaced closer.
+            Level::Noisy => {
+                s.start.seconds = 8.0;
+                s.start.notes = 20;
+                s.start.or_seconds = 12.0;
+                s.after_line = 2.5;
+                s.between = 10.0;
+                s.between_changed = 5.0;
+                s.ahead = 2.0;
+                s.danger.start.seconds = 3.0;
+                s.danger.start.notes = 6;
+                s.danger.start.or_seconds = 5.0;
+                s.danger.after_line = 1.0;
+            }
+        }
+        r
+    }
+
+    /// Whether the level leaves kind `id` out ([`Rules::left_out`]; at
+    /// None, every kind).
+    pub fn leaves_out(&self, id: &str) -> bool {
+        self.level == Level::None || self.left_out.iter().any(|k| k == id)
+    }
+
     pub fn kind(&self, id: &str) -> Option<&Kind> {
         self.kinds.iter().find(|k| k.id == id)
     }
@@ -755,15 +819,14 @@ impl Rules {
     }
 }
 
-/// The draft's fallbacks for its new lines (section 2.10), by line id:
-/// today's lines fall back as `ddi_library::announcer::Line::chain` says,
-/// which a pack's builder gives beside these.
+/// The draft's fallbacks for the lines the game has no chain for
+/// (section 2.10), by line id: every line the game knows falls back as
+/// `ddi_library::announcer::Line::chain` says, the one table of them,
+/// which a pack's builder gives beside these (round EA, B2: the lamps',
+/// the letters', the places', the remarks' and spot clean first's left
+/// this copy of it).
 pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
     [
-        ("gameplay remark even", &["gameplay comment good"][..]),
-        ("gameplay remark strong", &["gameplay comment hot"]),
-        ("gameplay remark on fire", &["gameplay comment hot"]),
-        ("gameplay spot clean first", &["gameplay spot clean"]),
         // Song select's comments of the player model (step 5): in the
         // game each falls back on the comment StepMania's rule gives its
         // chart (`ddi_library::announcer::Asked`, proposed in round S5b);
@@ -784,102 +847,6 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
             "select music comment comfortable",
             &["select music comment general"],
         ),
-        // Proposed (round AV5): the results' grade by DDI's own letters,
-        // each falling back to the folder today's game says for it
-        // (`session:old_grade`); the best to Etterna's `aaaaa` first.
-        ("evaluation grade d", &["evaluation d"]),
-        ("evaluation grade c", &["evaluation d"]),
-        ("evaluation grade b", &["evaluation c"]),
-        ("evaluation grade a", &["evaluation b"]),
-        ("evaluation grade s", &["evaluation a"]),
-        ("evaluation grade ss", &["evaluation aa"]),
-        ("evaluation grade sss", &["evaluation aaa"]),
-        (
-            "evaluation grade absolute",
-            &["evaluation aaaaa", "evaluation aaaa"],
-        ),
-        // The lamp's line (round AV6, the maintainer's idea; said at the
-        // play's end since his decision of 2026-12-15, alone since
-        // 2026-12-16, named `gameplay lamp …` since then). A flag falls
-        // back first to the lamp's line of the full combo below it (round
-        // AV6: one judgment short of the full combo above it, so it is
-        // that one), then, as decided on 2026-12-16, to StepMania's play
-        // lines for that full combo's kind (`gameplay full combo w1` to
-        // `w3`, then `gameplay full combo`), then its results folder
-        // (`evaluation full combo w1` to `w3`), and at last to cleared. A
-        // Break Flag is no full combo: cleared.
-        ("gameplay lamp break flag", &["gameplay cleared"][..]),
-        (
-            "gameplay lamp full combo",
-            &[
-                "gameplay full combo w3",
-                "gameplay full combo",
-                "evaluation full combo w3",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp great flag",
-            &[
-                "gameplay lamp full combo",
-                "gameplay full combo w3",
-                "gameplay full combo",
-                "evaluation full combo w3",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp glorious full combo",
-            &[
-                "gameplay full combo w2",
-                "gameplay full combo",
-                "evaluation full combo w2",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp glorious flag",
-            &[
-                "gameplay lamp glorious full combo",
-                "gameplay full combo w2",
-                "gameplay full combo",
-                "evaluation full combo w2",
-                "gameplay cleared",
-            ],
-        ),
-        (
-            "gameplay lamp amazing full combo",
-            &[
-                "gameplay full combo w1",
-                "gameplay full combo",
-                "evaluation full combo w1",
-                "gameplay cleared",
-            ],
-        ),
-        // A battle stage's end (decided 2026-12-16): until a pack has the
-        // places' lines, first falls back to today's won, a shared first
-        // to its first's line, then today's drawn, every other place to
-        // today's not won, in the stage and in the match. Outlasting
-        // everyone says last one standing in place of today's stage won,
-        // which it falls back to. The change in the standings has no
-        // fallback: silent where a pack has no line.
-        ("battle stage first", &["battle stage won"]),
-        (
-            "battle stage first shared",
-            &["battle stage first", "battle stage drawn"],
-        ),
-        ("battle stage second", &["battle stage not won"]),
-        ("battle stage third", &["battle stage not won"]),
-        ("battle stage placed", &["battle stage not won"]),
-        ("battle last one standing", &["battle stage won"]),
-        ("battle match first", &["battle match won"]),
-        (
-            "battle match first shared",
-            &["battle match first", "battle match drawn"],
-        ),
-        ("battle match second", &["battle match not won"]),
-        ("battle match third", &["battle match not won"]),
-        ("battle match placed", &["battle match not won"]),
         // A battle stage's mark (decided 2026-12-16, the marks a design of
         // their own), said at the play's end in place of cleared: where a
         // pack has no line for it, cleared.
@@ -995,7 +962,7 @@ fn kinds() -> Vec<Kind> {
             .tags(&[Tag::Stop]),
         opening("ready", "gameplay ready"),
         opening("here_we_go", "gameplay here we go normal"),
-        opening("restart", "gameplay restart"),
+        opening("restart", "gameplay restart").tags(&[Tag::Restart]),
         Kind::new("milestone", Play, Remark, Praise)
             .worth(1.0)
             .line("gameplay 100 combo")
@@ -1033,12 +1000,14 @@ fn kinds() -> Vec<Kind> {
             "gameplay comment good",
             &[ev],
         ),
+        // Said once a rough stretch (round S9, 2.14 item 28, decided
+        // 2026-12-18).
         remark(
             "remark_rough",
             Draft,
             BadNews,
             "gameplay remark rough",
-            &[ev, Tag::Form],
+            &[ev, Tag::Form, Tag::OnceAStretch],
         ),
         remark(
             "remark_even",
@@ -1064,11 +1033,13 @@ fn kinds() -> Vec<Kind> {
         Kind::new("spot_clean", Play, Event, Praise)
             .origin(Draft)
             .worth(1.5)
-            .line("gameplay spot clean"),
+            .line("gameplay spot clean")
+            .tags(&[Tag::Done]),
         Kind::new("spot_clean_first", Play, Event, Praise)
             .origin(Draft)
             .worth(1.5)
-            .line("gameplay spot clean first"),
+            .line("gameplay spot clean first")
+            .tags(&[Tag::Done]),
         // O7 (decided 2026-12-15: supported, silent, later): a warning
         // before a trouble spot, said only where its voice ends before the
         // spot's first note (the moment's `until`). Its class and sense
@@ -1104,10 +1075,6 @@ fn kinds() -> Vec<Kind> {
         Kind::new("end_lamp", Play, Outcome, Praise)
             .origin(Draft)
             .tags(&[Tag::End, Tag::Lamp]),
-        // Absolute Dito's end under the lamp at the play's end, silent
-        // (`Choices::absolute_end`: assumed until 2026-12-16, when the
-        // maintainer decided on cleared): a marker, never said.
-        Kind::new("end_silent", Play, Outcome, Neutral).origin(Draft),
     ];
     k.extend([
         Kind::new("attack_incoming", Battle, Urgent, BadNews)
@@ -1304,13 +1271,6 @@ fn kinds() -> Vec<Kind> {
         Kind::new("lamp", Results, Outcome, Praise)
             .origin(Draft)
             .tags(&[Tag::Lamp]),
-        // O20's markers (lamp then grade only), never said: the end's full
-        // combo left for the lamp (lamp_waits), the lamp left out for the
-        // end's (results_leave).
-        Kind::new("full_combo_waits", Play, Outcome, Neutral).origin(Draft),
-        Kind::new("lamp_told", Results, Outcome, Neutral)
-            .origin(Draft)
-            .tags(&[Tag::Lamp]),
         result("quit", Neutral, "evaluation quit"),
         Kind::new("skip", Results, Opening, Neutral)
             .origin(Draft)
@@ -1374,6 +1334,9 @@ fn kinds() -> Vec<Kind> {
         // Round S4b's: the evaluation's remarks wait while its last bar
         // does not agree with its form (2.14 item 30).
         marker("remarks_wait", &[Tag::Unsettled]),
+        // Round FD's (proposed): no remark from a trouble spot's warning
+        // to the spot's end.
+        marker("remarks_quiet", &[Tag::Quiet]),
     ]);
     k
 }
@@ -1390,6 +1353,8 @@ impl Default for Rules {
         };
         Rules {
             name: crate::RULES.to_string(),
+            level: Level::Normal,
+            left_out: Vec::new(),
             table: ByClass {
                 opening: row(Wait, Wait, Wait, Wait, Wait),
                 urgent: row(Wait, Wait, Wait, Cut, Cut),
@@ -1437,9 +1402,6 @@ impl Default for Rules {
                 end_line_bound: 3.0,
                 after_skip: AfterSkip::First,
                 results_at_most: None,
-                results_shape: default_results_shape(),
-                end_full_combo: default_end_full_combo(),
-                absolute_end: default_absolute_end(),
             },
             comeback: Comeback::default(),
             spacing: Spacing::default(),

@@ -207,7 +207,12 @@ fn a_takes_sense_stops_a_retort() {
             })),
         "{milestone:?}"
     );
-    assert!(milestone.unwrap().words().contains("said as neutral by the pack's take"));
+    assert!(
+        milestone
+            .unwrap()
+            .words()
+            .contains("The pack gives this take the sense neutral")
+    );
     let bad = with_line(
         Marks::default(),
         Line::Combo(100),
@@ -295,7 +300,11 @@ fn a_lines_class_lowered_waits_and_raised_cuts() {
             from: Class::Event,
             to: Class::Urgent,
         })));
-    assert!(e.unwrap().words().contains("raised by the pack to urgent"));
+    assert!(
+        e.unwrap()
+            .words()
+            .contains("The pack makes this line Urgent instead of")
+    );
 }
 
 /// A play whose pack's takes have conditions, kept: its log names the
@@ -826,5 +835,112 @@ fn each_moment_knows_what_it_did() {
         (seen.len(), format!("{hash:032x}")),
         (38, "379c975b8b14f36b3a7f65931b8e7dd5".to_string()),
         "{all}"
+    );
+}
+
+/// Round FD, item 1 (the maintainer, 2026-12-19: a file taken twice for
+/// one line is allowed, "maybe to have a placeholder while a final line
+/// isn't recorded yet"): one file taken twice for combo stopped is two
+/// takes, each said by its own marks, never merged (review 5's M1 would
+/// have made the plain take conditioned too): its first said only past
+/// a 200 combo broken, its second plain and neutral. A break at 100: the
+/// second said (the voice's second sound of the file). A stored replay
+/// names a take by its path and bytes, the same for both: it decodes the
+/// file once and says it at its time, the sound the same; its marks
+/// those of the file's first take (its sense the moment's own, where the
+/// play's was the second take's neutral).
+#[test]
+fn a_file_taken_twice_for_one_line_is_two_takes_each_with_its_own_marks() {
+    use ddi_voice_director::when::Given;
+    let file = "gameplay combo stopped/f.ogg";
+    let takes = [
+        (Line::Combo(100), "gameplay 100 combo/a.ogg", 1.0),
+        (Line::ComboStopped, file, 1.0),
+        (Line::ComboStopped, file, 1.0),
+    ];
+    let mut marks = Marks::default();
+    marks
+        .each
+        .entry(Line::ComboStopped.folder())
+        .or_default()
+        .insert(
+            file.to_string(),
+            vec![
+                TakeMark {
+                    sense: None,
+                    when: Some(when(&[("broke_at_least", Given::Number(200.0))])),
+                },
+                TakeMark {
+                    sense: Some(Sense::Neutral),
+                    when: None,
+                },
+            ],
+        );
+    let made = Made::Play {
+        id: "voice".into(),
+        choice: String::new(),
+        seed: 7,
+    };
+    let (a, _) = play(marked(&takes, &marks, Some(made.clone())), 100, 1.5, false);
+    let stopped = |a: &Announcer<f64>| {
+        a.trace
+            .entries()
+            .filter(|e| e.kind == "gameplay combo stopped")
+            .map(|e| {
+                (
+                    e.line.clone(),
+                    e.sense,
+                    e.steps.iter().find_map(|s| match s {
+                        trace::Step::Said { take, .. } => Some(*take),
+                        _ => None,
+                    }),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let said = stopped(&a);
+    assert_eq!(
+        said,
+        [(
+            Some("gameplay combo stopped".into()),
+            Some(Sense::Neutral),
+            Some(1)
+        )],
+        "the plain take, its own sense"
+    );
+    // Past 200: the first meets its condition too, and is said.
+    let (big, _) = play(marked(&takes, &marks, Some(made)), 250, 1.5, false);
+    assert_eq!(stopped(&big).len(), 1);
+    assert!(stopped(&big)[0].2.is_some(), "{:?}", stopped(&big));
+    // The stored replay: the file once, at its time.
+    let log = AnnouncerLog::read(&a.log().expect("a log").to_text()).expect("read back");
+    let stored_takes = crate::announcer::kept::stored_takes(&log);
+    assert_eq!(
+        stored_takes
+            .iter()
+            .filter(|(l, _)| *l == Line::ComboStopped)
+            .count(),
+        1,
+        "named once: {stored_takes:?}"
+    );
+    let stored = voice_of(
+        stored_takes
+            .into_iter()
+            .map(|(line, take)| (line, Sound::take(take, 1.6, 0.6))),
+    );
+    stored.borrow_mut().set_marks(&marks);
+    stored.borrow_mut().set_made(Made::Stored);
+    let mut audio = Fake::default();
+    let mut r = Announcer::new(true, 0.5, None, TIMING, Some(0.0)).replaying(log);
+    r.set_voice(stored);
+    run(&mut r, &mut audio, 0.0, 26.0, |_| {});
+    let again = stopped(&r);
+    assert_eq!(again.len(), 1, "{again:?}");
+    assert_eq!(again[0].0, said[0].0);
+    assert_eq!(again[0].2, Some(0), "the file's one sound");
+    assert_ne!(
+        again[0].1,
+        Some(Sense::Neutral),
+        "the first take's marks: {again:?}"
     );
 }

@@ -26,12 +26,13 @@ use ddi_library::announcer::{Asked, Battle, Grade, Kept, Letter, Line, Remark, S
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
-    Class, Command, Director, Facts, Has, Lines, Moment as Raised, Place, Sense, Step as DStep,
-    TakeInfo, When,
+    Class, Command, Director, Facts, Has, Level, Lines, Moment as Raised, Place, Sense,
+    Step as DStep, TakeInfo, When,
 };
 
 pub mod ahead;
 pub mod battle;
+pub mod cache;
 pub mod evaluation;
 pub mod kept;
 pub mod log;
@@ -48,6 +49,17 @@ pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, GO_BEFORE};
 /// A line starts this far ahead of now on the audio clock, so its start
 /// is never in the past by the time it is scheduled.
 pub(crate) const LEAD: f64 = 0.03;
+
+/// How far ahead of the voice's time a stored replay puts its log's
+/// lines on the audio clock (round EA, A1, proposed): fifteen frames at
+/// 60 Hz, so a frame that stalls up to about this long starts none of
+/// them late, and a quit within it has little to take back.
+pub const REPLAY_AHEAD: f64 = 0.25;
+
+/// How late a stored replay may still say a line whose take was not
+/// ready at its time (round EA, A2, proposed), where it still ends
+/// before the next line its log starts: half a second.
+pub const LATE_AT_MOST: f64 = 0.5;
 
 /// The lines a play speaks: in play and on its results.
 pub fn speaks(line: Line) -> bool {
@@ -448,14 +460,19 @@ fn take_each(
             let (plain, conditioned) = count(line);
             let picks = if kept.marks.has_conditions(folder) {
                 // Walked in its turn's order, each kind counted apart (a
-                // take whose `when` asks nothing is plain).
+                // take whose `when` asks nothing is plain); a file several
+                // takes share, its `k`th sound kept the `k`th's (round FD,
+                // as the voice marks it: `Marks::take_at`).
                 let (mut p, mut c) = (0, 0);
+                let mut kept_of: HashMap<&str, usize> = HashMap::new();
                 bags.draw(&key, line, files, files.len())
                     .into_iter()
                     .filter(|&i| {
+                        let file = files[i].as_str();
+                        let k = kept_of.get(file).copied().unwrap_or(0);
                         let always = kept
                             .marks
-                            .take(folder, files[i].as_str())
+                            .take_at(folder, file, k)
                             .and_then(|m| m.when.as_ref())
                             .is_none_or(When::is_always);
                         let (n, most) = if always {
@@ -464,7 +481,11 @@ fn take_each(
                             (&mut c, conditioned)
                         };
                         *n += 1;
-                        *n <= most
+                        let keep = *n <= most;
+                        if keep {
+                            *kept_of.entry(file).or_default() += 1;
+                        }
+                        keep
                     })
                     .collect()
             } else {
@@ -588,14 +609,48 @@ pub enum Made {
         choice: String,
         seed: u64,
     },
-    /// A replay's: the kept play's own takes, each found as it was: its
-    /// lines said again as it said them.
+    /// A replay's: the kept play's own takes, its lines said again as it
+    /// said them; each take checked as it is read (round EA, A2), and
+    /// [`Made::Mended`] from the first found gone or changed
+    /// ([`Voice::mend`]).
     Stored,
+    /// A replay's: [`Made::Stored`], some of the kept play's takes gone
+    /// or changed since (round FD, item 6): each found as it was said as
+    /// it was, the others replaced ([`Mended`]); every line at its time.
+    Mended(Mended),
     /// A replay's: takes drawn from shuffles of the kept play's seed
     /// ([`Shuffles`]),
     /// its moments told by the director of the day (another announcer, or
     /// a take gone or changed).
     Seeded,
+}
+
+/// A stored voice's takes gone or changed since the play, and what says
+/// their lines instead ([`Made::Mended`], round FD, item 6, the
+/// maintainer's C4 "B"): each such line's takes as a replay with another
+/// announcer draws them (from shuffles of the play's seed, resolved with
+/// the play's own choices: [`kept::Plan::make`]), its `k`th saying in
+/// the log said by the `k`th of them, wrapping; a line with none any
+/// more not said there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mended {
+    /// Each stored take not found as it was, by line, in the order first
+    /// said.
+    pub replaced: Vec<(Line, TakeId)>,
+    /// Each line of [`Mended::replaced`]'s takes in the order drawn, by
+    /// path in the pack.
+    pub drawn: Vec<(Line, Vec<String>)>,
+}
+
+/// What says a stored take's line where its take is not found as it was
+/// ([`Voice::replacement`]).
+enum Replacement {
+    /// Not a take replaced ([`Made::Mended`]): not decoded yet.
+    None,
+    /// Its line has no take any more: not said.
+    Gone,
+    /// The sound at this place among its line's.
+    At(usize),
 }
 
 /// The announcer's sounds as decoded, by line.
@@ -624,6 +679,13 @@ pub struct Voice<B> {
     /// Its pack's senses and conditions for its takes, by line and file
     /// ([`file_id`]).
     take_marks: HashMap<(Line, u64), TakeMark>,
+    /// A file several takes of a line share with other marks (round FD,
+    /// item 1, `Marks::each`): each of its sounds' marks in order, its
+    /// `k`th sound the voice holds for the line saying the `k`th.
+    each_marks: HashMap<(Line, u64), Vec<TakeMark>>,
+    /// Each of [`Mended::replaced`]'s places among the stored takes, as
+    /// found ([`Voice::mend`]).
+    mend_order: Vec<usize>,
 }
 
 /// What a voice tells of each take as its line starts: the line and the
@@ -648,6 +710,8 @@ impl<B> Default for Voice<B> {
             heard: None,
             line_marks: BTreeMap::new(),
             take_marks: HashMap::new(),
+            each_marks: HashMap::new(),
+            mend_order: Vec::new(),
         }
     }
 }
@@ -671,6 +735,39 @@ impl<B> Voice<B> {
     /// What the shell made it of ([`Made`]), once known.
     pub fn set_made(&mut self, made: Made) {
         self.made = Some(made);
+    }
+
+    /// A stored voice's take found gone or changed as it was read (round
+    /// EA, A2): replaced for its own sayings as `mend` says, its line's
+    /// takes drawn for it to come ([`Made::Mended`], as a voice made with
+    /// every take read first had it: each list in the order first said).
+    pub fn mend(&mut self, mend: &kept::Mend) {
+        let mut m = match self.made.take() {
+            Some(Made::Stored) => Mended::default(),
+            Some(Made::Mended(m)) => m,
+            other => {
+                self.made = other;
+                return;
+            }
+        };
+        let pair = (mend.line, mend.take.clone());
+        if !m.replaced.contains(&pair) {
+            let at = self.mend_order.partition_point(|&o| o < mend.order);
+            self.mend_order.insert(at, mend.order);
+            m.replaced.insert(at, pair);
+        }
+        if !m.drawn.iter().any(|(l, _)| *l == mend.line) {
+            m.drawn.push((mend.line, mend.drawn.clone()));
+        }
+        let first = |line: &Line| m.replaced.iter().position(|(l, _)| l == line);
+        let mut drawn = std::mem::take(&mut m.drawn);
+        drawn.sort_by_key(|(l, _)| first(l));
+        m.drawn = drawn;
+        if mend.more > 0 {
+            self.expected.insert(mend.line);
+            *self.coming.entry(mend.line).or_default() += mend.more;
+        }
+        self.made = Some(Made::Mended(m));
     }
 
     /// What the shell made it of, if it said.
@@ -698,11 +795,44 @@ impl<B> Voice<B> {
                     .map(move |(file, m)| ((line, file_id(file)), m.clone()))
             })
             .collect();
+        self.each_marks = marks
+            .each
+            .iter()
+            .filter_map(|(folder, files)| Some((Line::parse(folder)?, files)))
+            .flat_map(|(line, files)| {
+                files
+                    .iter()
+                    .map(move |(file, m)| ((line, file_id(file)), m.clone()))
+            })
+            .collect();
+        // Said as the voice is made, the pack read (round FD, item 1).
+        for t in &marks.twice {
+            ddi_log::info!(
+                target: "ddi::announcer",
+                line = %crate::said::line(&t.line.folder()),
+                differ = t.differ(),
+                "a sound is taken twice for one line: each take is its own"
+            );
+        }
     }
 
-    /// The pack's mark for `line`'s decoded sound `d`, if it has one.
+    /// The pack's mark for `line`'s decoded sound `d`, if it has one: of
+    /// a file several takes of the line share with other marks, the
+    /// mark of the take its place among the file's sounds the voice
+    /// holds for the line says ([`Voice::each_marks`]).
     fn mark_of(&self, line: Line, d: &Decoded<B>) -> Option<&TakeMark> {
-        self.take_marks.get(&(line, d.file?))
+        let file = d.file?;
+        if let Some(each) = self.each_marks.get(&(line, file)).filter(|e| !e.is_empty()) {
+            let k = self
+                .lines
+                .get(&line)?
+                .iter()
+                .take_while(|o| !std::ptr::eq(*o, d))
+                .filter(|o| o.file == Some(file))
+                .count();
+            return each.get(k % each.len());
+        }
+        self.take_marks.get(&(line, file))
     }
 
     /// `line`'s decoded sound `d`, `length` seconds long, as the director
@@ -828,6 +958,42 @@ impl<B> Voice<B> {
             .position(|d| d.take.as_ref() == Some(take))
     }
 
+    /// What says `line`'s stored `take` in its `said`th saying (from 0)
+    /// where the take is not found as it was ([`Mended`]).
+    fn replacement(&self, line: Line, take: &TakeId, said: usize) -> Replacement {
+        let Some(Made::Mended(m)) = &self.made else {
+            return Replacement::None;
+        };
+        if !m.replaced.iter().any(|(l, t)| *l == line && t == take) {
+            return Replacement::None;
+        }
+        let drawn = m.drawn.iter().find(|(l, _)| *l == line).map(|(_, d)| d);
+        let Some(path) = drawn.and_then(|d| d.get(said % d.len().max(1))) else {
+            return Replacement::Gone;
+        };
+        self.lines
+            .get(&line)
+            .and_then(|sounds| {
+                sounds
+                    .iter()
+                    .position(|d| d.take.as_ref().is_some_and(|t| t.path == *path))
+            })
+            .map_or(Replacement::None, Replacement::At)
+    }
+
+    /// Where a stored replay says `line`'s stored `take` in its `said`th
+    /// saying (from 0): the take as it was, else its replacement
+    /// ([`Voice::replacement`]); `None` where not decoded yet.
+    fn stored_slot(&self, line: Line, take: &TakeId, said: usize) -> Option<Replacement> {
+        match self.slot_of(line, take) {
+            Some(slot) => Some(Replacement::At(slot)),
+            None => match self.replacement(line, take, said) {
+                Replacement::None => None,
+                r => Some(r),
+            },
+        }
+    }
+
     /// The sounds decoded so far.
     pub fn decoded(&self) -> usize {
         self.lines.values().map(Vec::len).sum()
@@ -903,16 +1069,8 @@ impl<B> Voice<B> {
     /// next in turn, past any of the file last spoken where it has
     /// another.
     fn pick(&self, found: Line) -> usize {
-        let sounds = &self.lines[&found];
-        let next = self.cursor.get(&found).copied().unwrap_or(0);
-        if self.last.is_some() {
-            for skip in 0..sounds.len() {
-                if sounds[(next + skip) % sounds.len()].file != self.last {
-                    return next + skip;
-                }
-            }
-        }
-        next
+        self.pick_where(found, |_| true)
+            .unwrap_or_else(|| self.cursor.get(&found).copied().unwrap_or(0))
     }
 
     /// [`Voice::pick`] among the sounds whose conditions `facts` meet
@@ -920,10 +1078,27 @@ impl<B> Voice<B> {
     /// spoken where there is another; none where none does. With no
     /// conditions, exactly [`Voice::pick`].
     fn pick_given(&self, found: Line, facts: &Facts) -> Option<usize> {
+        self.pick_where(found, |d| self.meets(found, d, facts))
+    }
+
+    /// The `at`th take of `found` (wrapping) taken: its turn moved past
+    /// it and its file the one said last. Its slot among the line's.
+    fn took(&mut self, found: Line, at: usize) -> usize {
+        self.cursor.insert(found, at + 1);
+        let sounds = &self.lines[&found];
+        let slot = at % sounds.len();
+        self.last = sounds[slot].file;
+        slot
+    }
+
+    /// The next in turn of `found`'s sounds that `keep` keeps, past any of
+    /// the file last spoken where there is another; none where none is
+    /// kept ([`Voice::pick`] keeps every one, round EA, B5).
+    fn pick_where(&self, found: Line, keep: impl Fn(&Decoded<B>) -> bool) -> Option<usize> {
         let sounds = self.lines.get(&found)?;
         let n = sounds.len();
         let next = self.cursor.get(&found).copied().unwrap_or(0);
-        let meets = |skip: usize| self.meets(found, &sounds[(next + skip) % n], facts);
+        let meets = |skip: usize| keep(&sounds[(next + skip) % n]);
         let first = (0..n).find(|&skip| meets(skip))?;
         if self.last.is_some() {
             for skip in first..n {
@@ -946,6 +1121,23 @@ impl<B> Voice<B> {
         let sounds = &self.lines[&found];
         let d = &sounds[self.pick(found) % sounds.len()];
         Some((found, &d.buffer, d.tail))
+    }
+
+    /// How long the take `line` (or the first of its chain decoded) would
+    /// be said with next, for a moment that knows `facts`, is voiced,
+    /// seconds, its sound's length by `duration` (as the director's
+    /// [`Lines::peek`] has it): none where it has none for them.
+    pub fn next_voiced(
+        &self,
+        line: Line,
+        facts: &Facts,
+        duration: impl Fn(&B) -> f64,
+    ) -> Option<f64> {
+        let found = self.find(line)?;
+        let sounds = &self.lines[&found];
+        let at = self.pick_given(found, facts)?;
+        let d = &sounds[at % sounds.len()];
+        Some(voiced_length(duration(&d.buffer), d.tail))
     }
 
     /// [`Voice::peek`], the line's next sound then the one after.
@@ -975,10 +1167,8 @@ impl<B> Voice<B> {
     fn next_take_asked(&mut self, asked: Asked) -> Option<(Line, &B, f64, usize)> {
         let found = self.find_asked(asked)?;
         let at = self.pick(found);
-        self.cursor.insert(found, at + 1);
-        let sounds = &self.lines[&found];
-        let d = &sounds[at % sounds.len()];
-        self.last = d.file;
+        let slot = self.took(found, at);
+        let d = &self.lines[&found][slot];
         Some((found, &d.buffer, d.tail, d.rank))
     }
 }
@@ -1162,7 +1352,7 @@ const MENU_TRACE: usize = 16;
 /// holds): made once by both shells for a play that is kept, never
 /// changed during it. A replay, a playtest, calibration, a stage, a CPU's
 /// play and the studio's scenes have none. What is not known is none:
-/// the history not loaded yet leaves the model's part out.
+/// the history not loaded yet leaves the prior and the model's part out.
 ///
 /// Since round S6b, the chart's trouble spots where they were made before
 /// the play (when the song was shown on song select, off the frame). Not
@@ -1171,8 +1361,10 @@ const MENU_TRACE: usize = 16;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Outlook {
     /// What the history says of the chart, as before round S5c (the
-    /// results' first clear, new record and near the next letter).
-    pub prior: Prior,
+    /// results' first clear and new record); none where the history does
+    /// not know (not loaded yet, its read failed, no store: round FD, as
+    /// [`Outlook::plays`]), and neither line is said.
+    pub prior: Option<Prior>,
     /// Counting plays of the chart of this kind (its rules, the assist),
     /// fails among them; none where the history does not know (not
     /// loaded yet, its read failed, no store: review 5), which a pack's
@@ -1197,7 +1389,7 @@ pub struct Outlook {
 impl From<Prior> for Outlook {
     fn from(prior: Prior) -> Outlook {
         Outlook {
-            prior,
+            prior: Some(prior),
             ..Outlook::default()
         }
     }
@@ -1205,8 +1397,8 @@ impl From<Prior> for Outlook {
 
 impl Outlook {
     /// The outlook of `song`'s chart `chart` played under `settings`,
-    /// before the play to come: [`Prior::before`] from `history`, and
-    /// where it is `loaded`, what the player model says of the chart
+    /// before the play to come, where `history` is `loaded`:
+    /// [`Prior::before`] from it, and what the player model says of the chart
     /// ([`ddi_ui::state::history::model::PlayerModel::before`], the levels
     /// of song select's model where it made one); `favorite`: the song is
     /// a favorite. The chart's trouble spots where they were made for
@@ -1221,7 +1413,7 @@ impl Outlook {
         favorite: bool,
     ) -> Outlook {
         use ddi_ui::state::history::{History, model, spots};
-        let prior = Prior::before(history, song, chart, settings);
+        let prior = loaded.then(|| Prior::before(history, song, chart, settings));
         let key = History::key_of_play(song, chart, settings).filter(|_| loaded);
         let before = key
             .as_ref()
@@ -1512,21 +1704,26 @@ pub(crate) fn play_lines() -> impl Iterator<Item = Line> {
     ])
 }
 
-/// The rules the game's announcer runs: the director core's
+/// The rules the game's announcer runs at Normal: the director core's
 /// ([`ddi_voice_director::RULES`], its defaults as decided), the same the
 /// library's studio warns by.
-#[cfg(not(test))]
-pub use ddi_library::announcer::kinds::rules;
-
-/// The rules the game's announcer runs; in this crate's own tests, those
-/// a test put in place on its thread ([`with_rules`]: the announcer
-/// levels' measurement, plan `announcer-revamp`, section 2.24), else the
-/// game's.
-#[cfg(test)]
 pub fn rules() -> &'static ddi_voice_director::Rules {
+    rules_at(Level::Normal)
+}
+
+/// The rules of `level` ("Announcer lines", plan `announcer-revamp`,
+/// section 2.24): the library's, one value a level.
+#[cfg(not(test))]
+pub use ddi_library::announcer::kinds::rules_at;
+
+/// The rules of `level`; in this crate's own tests, those a test put in
+/// place on its thread ([`with_rules`]: round S9's comparison of Rough's
+/// rule before and after), else the game's.
+#[cfg(test)]
+pub fn rules_at(level: Level) -> &'static ddi_voice_director::Rules {
     TEST_RULES
         .with(std::cell::Cell::get)
-        .unwrap_or_else(ddi_library::announcer::kinds::rules)
+        .unwrap_or_else(|| ddi_library::announcer::kinds::rules_at(level))
 }
 
 #[cfg(test)]
@@ -1685,10 +1882,9 @@ impl<B> Lines for VoiceLines<'_, B> {
             return None;
         }
         let at = self.voice.pick_given(l, facts)?;
-        self.voice.cursor.insert(l, at + 1);
-        self.voice.last = self.voice.lines[&l][at % n].file;
-        self.taken.push((l, at % n));
-        Some(self.info(l, &self.voice.lines[&l][at % n]))
+        let slot = self.voice.took(l, at);
+        self.taken.push((l, slot));
+        Some(self.info(l, &self.voice.lines[&l][slot]))
     }
 }
 
@@ -1709,10 +1905,11 @@ struct Stage {
     ending: Option<(bool, FullCombo, Option<DdiLamp>)>,
 }
 
-/// A comment tried and not said for want of a sound: on a battery gauge
-/// or not, the life's line, and what the voice held then (not tried
-/// again until one of them changes).
-type Tried = (bool, Line, (usize, usize));
+/// A comment tried and not said for want of a sound, or said already in
+/// its stretch (round S9): on a battery gauge or not, the life's line,
+/// what the voice held then, and the evaluation's stretch where the line
+/// is said once a stretch (not tried again until one of them changes).
+type Tried = (bool, Line, (usize, usize), Option<u32>);
 
 /// When each line speaks in a play and on its results: the director
 /// (`ddi_voice_director`, its rules [`rules`]) deciding the moments the
@@ -1720,6 +1917,9 @@ type Tried = (bool, Line, (usize, usize));
 /// voice's bus, its trace kept ([`Trace`]).
 pub struct Announcer<B> {
     voice: Option<SharedVoice<B>>,
+    /// The rules of the player's level ([`Announcer::at_level`]; Normal's
+    /// by default), its director's and its log's.
+    rules: &'static ddi_voice_director::Rules,
     /// The voice's gain ([`ddi_ui::state::settings::Settings::voice_volume`]).
     volume: f32,
     /// `None`: nothing to tell first clears and records from (autoplay,
@@ -1727,6 +1927,9 @@ pub struct Announcer<B> {
     prior: Option<Prior>,
     /// Off in calibration (nothing may cue the player).
     on: bool,
+    /// Where its director decides the play ([`Announcer::deciding_in`]):
+    /// a play's place, a replay's, a battle stage's.
+    place: Place,
     timing: Timing,
     /// The first note's song second.
     first_note: Option<f64>,
@@ -1764,6 +1967,9 @@ pub struct Announcer<B> {
     /// time and line as last raised.
     marked: bool,
     expected: Option<(f64, Line)>,
+    /// The next trouble spot's warning's start as last raised, expected
+    /// ahead by the remarks' spacing (round FD, proposed).
+    spot_expected: Option<f64>,
     /// The comeback worked out as the play goes (round S3a, O12): a play
     /// that can have one (not a stage, nor calibration), fed the life
     /// each frame ([`Announcer::with_comeback`]).
@@ -1772,6 +1978,11 @@ pub struct Announcer<B> {
     /// of one's own handed them by its outlook, or a studio's scene
     /// ([`Announcer::with_spots`]), fed each frame's judgments.
     spots: Option<spots::Watching>,
+    /// Spot ahead's moment in the frame's batch and its aim (round S9B):
+    /// the voice's end, how long before the spot's first note, how long
+    /// the beats counted there take (seconds as heard), noted on its
+    /// entry as it is decided ([`Announcer::decide`]).
+    aimed: Option<(usize, f64, f64, f64)>,
     /// The play's mistakes so far, each one's number its moments' subject
     /// (round S3b: one mistake, one line).
     mistakes: u32,
@@ -1793,6 +2004,9 @@ pub struct Announcer<B> {
     taken: Vec<(Line, usize)>,
     /// The director's sounds and the shell's, the last started.
     sounds: VecDeque<(usize, SoundId)>,
+    /// A stored replay's line the director is starting whose sound is on
+    /// the audio clock already (round EA, A1): its entry and the sound.
+    claimed: Option<(usize, SoundId)>,
     /// The first entry of the director's not yet converted for the trace.
     synced: usize,
     /// Those before it that may still change, as the last converted were
@@ -1835,8 +2049,12 @@ pub(crate) type Observe =
 /// A director of `place` for a play on the music's `timing`: its play
 /// starts where the music's does (the retort's first seconds counted
 /// from there, round S3b).
-fn director(place: Place, timing: &Timing) -> Director<'static> {
-    let mut d = Director::new(rules(), place);
+fn director(
+    rules: &'static ddi_voice_director::Rules,
+    place: Place,
+    timing: &Timing,
+) -> Director<'static> {
+    let mut d = Director::new(rules, place);
     d.play_starts_at(timing.start);
     d
 }
@@ -1864,11 +2082,14 @@ impl<B> Announcer<B> {
         timing: Timing,
         first_note: Option<f64>,
     ) -> Announcer<B> {
+        let rules = rules();
         Announcer {
             voice: None,
+            rules,
             volume,
             prior,
             on,
+            place: Place::Play,
             timing,
             first_note,
             example: None,
@@ -1883,15 +2104,18 @@ impl<B> Announcer<B> {
             ahead: None,
             marked: false,
             expected: None,
+            spot_expected: None,
             comeback: None,
             spots: None,
+            aimed: None,
             mistakes: 0,
             unsaid: None,
             stage: None,
             dues: Vec::new(),
-            director: director(Place::Play, &timing),
+            director: director(rules, Place::Play, &timing),
             taken: Vec::new(),
             sounds: VecDeque::with_capacity(SOUNDS),
+            claimed: None,
             evaluation: None,
             synced: 0,
             unsettled: Vec::new(),
@@ -1906,6 +2130,36 @@ impl<B> Announcer<B> {
             #[cfg(test)]
             observe: None,
         }
+    }
+
+    /// Decided by the rules of `level` (the player's "Announcer lines",
+    /// plan `announcer-revamp`, section 2.24): its director, the remarks'
+    /// spacing, the kinds it leaves out (never raised), its log's rules'
+    /// name. Set before the play's other parts (a stage's place).
+    pub fn at_level(mut self, level: Level) -> Announcer<B> {
+        self.rules = rules_at(level);
+        self.director = director(self.rules, self.place, &self.timing);
+        self
+    }
+
+    /// Its director deciding the play at `place`: what the play is for
+    /// (round EA, B5, proposed: a replay's, a calibration test's), which
+    /// tells what a play's does but for what it reads of earlier plays.
+    pub fn deciding_in(mut self, place: Place) -> Announcer<B> {
+        self.place = place;
+        self.director = director(self.rules, place, &self.timing);
+        self
+    }
+
+    /// The rules it runs (its level's).
+    pub fn rules(&self) -> &'static ddi_voice_director::Rules {
+        self.rules
+    }
+
+    /// Whether a moment of `line` is raised at all: its kind not one the
+    /// level leaves out (`ddi_voice_director::Rules::leaves_out`).
+    fn raises(&self, line: Line) -> bool {
+        !self.rules.leaves_out(moments::kind(line))
     }
 
     /// A play that may be kept: what it sees and says is kept for its
@@ -2046,7 +2300,7 @@ impl<B> Announcer<B> {
         let voice = self.voice.as_ref()?.borrow();
         self.recorder
             .as_ref()?
-            .log(voice.made(), voice.results_takes())
+            .log(&self.rules.name, voice.made(), voice.results_takes())
     }
 
     /// [`Announcer::log`] of a play ending as `r` (its `grades`),
@@ -2057,7 +2311,9 @@ impl<B> Announcer<B> {
         let may = results_may_say(self.prior, r, grades);
         let mut takes = voice.results_takes();
         takes.retain(|(line, _)| may.contains(line));
-        self.recorder.as_ref()?.log(voice.made(), takes)
+        self.recorder
+            .as_ref()?
+            .log(&self.rules.name, voice.made(), takes)
     }
 
     /// What its lines come of, in a word, for the records and the
@@ -2085,7 +2341,7 @@ impl<B> Announcer<B> {
         let voice = self.voice.as_ref().map(|v| v.borrow());
         Some(match voice.as_ref().and_then(|v| v.made()) {
             None => ReplayMode::Waiting,
-            Some(Made::Stored) => ReplayMode::Stored,
+            Some(Made::Stored | Made::Mended(_)) => ReplayMode::Stored,
             Some(Made::Seeded) => ReplayMode::Seeded,
             Some(Made::Play { .. }) => ReplayMode::Fresh,
         })
@@ -2102,7 +2358,8 @@ impl<B> Announcer<B> {
             opened: None,
             ending: None,
         });
-        self.director = Director::new(rules(), Place::Stage);
+        self.place = Place::Stage;
+        self.director = Director::new(self.rules, Place::Stage);
         self
     }
 
@@ -2192,9 +2449,8 @@ impl<B> Announcer<B> {
     /// Decided in `place` from the start (the director study's
     /// scenarios, compared with its run in `ddi-director-study`'s tests).
     #[doc(hidden)]
-    pub fn director_in(mut self, place: Place) -> Announcer<B> {
-        self.director = director(place, &self.timing);
-        self
+    pub fn director_in(self, place: Place) -> Announcer<B> {
+        self.deciding_in(place)
     }
 
     /// The director's `moments` of the voice's instant `t`, raised as
@@ -2316,6 +2572,7 @@ impl<B> Announcer<B> {
             subject: e.subject,
             steps,
             fate: e.fate,
+            place: e.place.unwrap_or(self.director.started()),
         }
     }
 
@@ -2386,6 +2643,7 @@ impl<B> Announcer<B> {
         t: f64,
         moments: &[Raised],
     ) -> usize {
+        let aimed = self.aimed.take();
         // A frame that raises nothing while nothing comes due: no work.
         if moments.is_empty() && self.dues.is_empty() && !self.director.changes_by(t) {
             return self.director.next_id();
@@ -2417,6 +2675,17 @@ impl<B> Announcer<B> {
                 changed = true;
             }
         }
+        // Spot ahead's aim noted on its entry (round S9B).
+        if let Some((i, end, before, beats)) = aimed {
+            let id = self
+                .director
+                .entries_from(first)
+                .find(|e| e.moment == Some(i))
+                .map(|e| e.id);
+            if let Some(id) = id {
+                self.director.aimed(id, end, before, beats);
+            }
+        }
         if let Some(r) = self.recorder.as_mut()
             && !moments.is_empty()
         {
@@ -2443,6 +2712,15 @@ impl<B> Announcer<B> {
             }
         }
         first
+    }
+
+    /// The gain `line` is said at: the voice's, a studio scene's line
+    /// not its example quieter.
+    fn volume_of(&self, line: Line) -> f32 {
+        match self.example {
+            Some(example) => scene::example_volume(example, line, self.volume),
+            None => self.volume,
+        }
     }
 
     /// The director's commands carried out: a start, the take the voice
@@ -2477,13 +2755,15 @@ impl<B> Announcer<B> {
                             &self.timing,
                         );
                     }
-                    let volume = match self.example {
-                        Some(example) => scene::example_volume(example, line, self.volume),
-                        None => self.volume,
+                    // On the audio clock already (a stored replay's,
+                    // round EA, A1): that sound; else started now. Not
+                    // played (the web's node refused): its entry says it
+                    // was, on sound 0.
+                    let id = match self.claimed.take_if(|(e, _)| *e == entry) {
+                        Some((_, id)) => Ok(id),
+                        None => audio.play_voice(&d.buffer, at, self.volume_of(line)),
                     };
-                    // Not played (the web's node refused): its entry says
-                    // it was, on sound 0.
-                    if let Ok(id) = audio.play_voice(&d.buffer, at, volume) {
+                    if let Ok(id) = id {
                         if self.sounds.len() == SOUNDS {
                             self.sounds.pop_front();
                         }
@@ -2514,6 +2794,7 @@ impl<B> Announcer<B> {
         if !self.speaking() {
             return;
         }
+        self.take_back_ahead(audio);
         let t = now + LEAD;
         let stop = Raised {
             place: None,
@@ -2526,6 +2807,7 @@ impl<B> Announcer<B> {
     /// the lines waiting started as the voice comes free, for the times
     /// ahead, or dropped as their windows pass ([`Director::flush`]).
     pub fn flush<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) {
+        self.take_back_ahead(audio);
         let Some(voice) = self.voice.clone() else {
             return;
         };
@@ -2716,6 +2998,18 @@ impl<B> Announcer<B> {
         let replay = self.replay_mode().filter(|m| *m != ReplayMode::Fresh);
         if let Some(mode @ (ReplayMode::Stored | ReplayMode::Seeded)) = replay {
             if let Some(r) = self.replayed.as_mut() {
+                // Which stored takes were replaced (round FD), as each is
+                // found (round EA, A2).
+                if let Some(v) = self.voice.as_ref().map(|v| v.borrow())
+                    && let Some(Made::Mended(mended)) = v.made()
+                    && mended.replaced.len() != self.trace.replaced.len()
+                {
+                    self.trace.replaced = mended
+                        .replaced
+                        .iter()
+                        .map(|(l, t)| (l.folder(), t.path.clone()))
+                        .collect();
+                }
                 r.begin(m.now, &self.timing);
             }
             // The stored lines open it as they opened the play.
@@ -2759,9 +3053,28 @@ impl<B> Announcer<B> {
             .is_some_and(|w| !w.life(m.song_time, f64::from(m.life)).is_empty());
         // The trouble spots (round S6b): one gone through clean, one ahead;
         // at the latest at the play's end past its last note (review 5:
-        // a spot holding the chart's last step), never after a fail.
+        // a spot holding the chart's last step), never after a fail. Spot
+        // ahead raised where the take it would be said with, started now,
+        // would end its voice by its aim (round S9B; none where the voice
+        // has no take of it for the moment now).
+        let facts = self
+            .spots
+            .as_ref()
+            .filter(|_| dancing && !in_stage)
+            .map(|_| self.facts_now(m, None));
+        let (voice, timing) = (&self.voice, self.timing);
         let spot = match self.spots.as_mut() {
-            Some(s) if dancing && !in_stage => s.due(m.song_time),
+            Some(s) if dancing && !in_stage => s.due(m.song_time, |aim| {
+                let voiced = facts.as_ref().and_then(|f| {
+                    voice.as_ref().and_then(|v| {
+                        v.borrow()
+                            .next_voiced(Line::SpotAhead, f, |b| audio.duration(b))
+                    })
+                });
+                voiced.is_some_and(|voiced| {
+                    t + voiced >= timing.at(aim.first_note) - aim.before(timing.rate)
+                })
+            }),
             Some(s) if !in_stage && !m.failed && (m.outro || m.ended) => s.ended(),
             _ => spots::Due::default(),
         };
@@ -2798,7 +3111,7 @@ impl<B> Announcer<B> {
         // The spacing's markers (round S2d): at the first frame; as a
         // milestone is reached, the combo breaks, or the milestone
         // expected passed without coming.
-        let late = rules().spacing.late;
+        let late = self.rules.spacing.late;
         let marks = !in_stage
             && !self.play.ended
             && self.ahead.is_some()
@@ -2806,6 +3119,7 @@ impl<B> Announcer<B> {
                 || f.combo.is_some_and(|l| l != Line::ComboStopped)
                 || m.combo < old_combo
                 || self.expected.is_some_and(|(at, _)| t > at + late)
+                || self.spot_expected.is_some_and(|at| t > at + late)
                 || self
                     .evaluation
                     .as_ref()
@@ -2848,10 +3162,14 @@ impl<B> Announcer<B> {
             ..moments::of(l, t)
         };
         if marks {
-            self.markers(&mut batch, t, m, now);
+            self.markers(audio, &mut batch, t, m, now);
         }
-        batch.extend(f.life.map(of));
-        match (mistake, f.combo) {
+        // What the level leaves out is never raised (plan section 2.24):
+        // a mistake whose combo line is left out keeps its marker.
+        let rules = self.rules;
+        let says = |l: &Line| !rules.leaves_out(moments::kind(*l));
+        batch.extend(f.life.filter(says).map(of));
+        match (mistake, f.combo.filter(says)) {
             (Some(n), Some(Line::ComboStopped)) => batch.push(Raised {
                 subject: Some(n),
                 ..of(Line::ComboStopped)
@@ -2865,25 +3183,40 @@ impl<B> Announcer<B> {
             }
             (None, line) => batch.extend(line.map(of)),
         }
-        if comeback {
+        if comeback && says(&Line::Comeback) {
             batch.push(of(Line::Comeback));
         }
-        if let Some(line) = spot.clean {
+        if let Some(line) = spot.clean.filter(says) {
             batch.push(of(line));
         }
         // Spot ahead only where the voice has it (O7: silent where a pack
         // has no line; our own's since round R5D without a switch): its
-        // voice to end before the spot's first note.
-        if let Some(first) = spot.ahead
+        // voice aimed to end by its aim (round S9B), and to end before the
+        // spot's first note at the latest, where it waits behind another.
+        if let Some(aim) = spot.ahead
+            && says(&Line::SpotAhead)
             && self
                 .voice
                 .as_ref()
                 .is_some_and(|v| v.borrow().find(Line::SpotAhead).is_some())
         {
+            let by = self.timing.at(aim.first_note);
+            let before = aim.before(self.timing.rate);
+            let beats = aim.beats / self.timing.rate.max(1e-6);
+            self.aimed = Some((batch.len(), by - before, before, beats));
             batch.push(Raised {
-                until: Some(self.timing.at(first)),
+                until: Some(by),
                 ..of(Line::SpotAhead)
             });
+            // No remark from the warning to the spot's end (round FD,
+            // proposed).
+            batch.push(moments::marker(
+                "remarks_quiet",
+                t,
+                Some(self.timing.at(aim.end)),
+                None,
+                None,
+            ));
         }
         let comment = if may_comment {
             self.comment(audio, &mut batch, t, m, now)
@@ -2896,6 +3229,7 @@ impl<B> Announcer<B> {
                 None => batch.extend(
                     moments::end_lines_of(failed, full, m.lamp)
                         .into_iter()
+                        .filter(says)
                         .map(of),
                 ),
             }
@@ -2903,10 +3237,23 @@ impl<B> Announcer<B> {
         let first = self.decide(audio, t, &batch);
         if let Some((i, tried)) = comment {
             self.comment = self.entry_of(first, i);
+            // Not said for want of a sound, or said already in its stretch
+            // (round S9): not raised again until what was tried changes.
             let missing = self
                 .comment
                 .and_then(|id| self.director.entry(id))
-                .is_some_and(|e| e.unsounded());
+                .is_some_and(|e| {
+                    e.unsounded()
+                        || e.steps.iter().any(|s| {
+                            matches!(
+                                s,
+                                DStep::Dropped {
+                                    reason: Reason::SaidThisStretch { .. },
+                                    ..
+                                }
+                            )
+                        })
+                });
             self.unsaid = missing.then_some(tried);
         }
         self.batch = batch;
@@ -2915,20 +3262,24 @@ impl<B> Announcer<B> {
     /// A replay's stored lines due by the voice's time `t` said again as
     /// the kept play said them ([`Made::Stored`]): each started at its
     /// time with its take, cut where it was cut; a take not decoded by
-    /// then left out. Time run on to `t` (the results' lines after them
-    /// decided as after any line).
+    /// then waits for it a little ([`Announcer::said_late`]). Time run on
+    /// to `t` (the results' lines after them decided as after any line).
     fn replay_stored<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, t: f64) {
         let (Some(mut r), Some(voice)) = (self.replayed.take(), self.voice.clone()) else {
             return;
         };
+        self.said_late(audio, &mut r, &voice, t, None);
         while let Some(&(at, ref step)) = r.steps.get(r.next_step) {
-            let at = self.timing.at(at);
+            let (at, step) = (self.timing.at(at), step.clone());
             if at > t {
                 break;
             }
             r.next_step += 1;
+            // Never out of order: a line still waiting for its take is
+            // left out before the next step.
+            self.said_late(audio, &mut r, &voice, t, Some(at));
             let first = self.director.next_id();
-            match *step {
+            match step {
                 kept::Step::Cut(i) => {
                     let speaking = self.director.speaking().map(|s| s.entry);
                     let Some(cut) = r.log.lines[i].cut else {
@@ -2941,33 +3292,25 @@ impl<B> Announcer<B> {
                     self.director.replayed_cut(at, cut.fade);
                 }
                 kept::Step::Start(i) => {
-                    let l = &r.log.lines[i];
-                    let moment = kept::raised(&r.log.moments[l.moment as usize], at, &self.timing);
                     self.run_to(audio, &voice, at);
-                    let found = Line::parse(&l.line).and_then(|line| {
-                        let mut v = voice.borrow_mut();
-                        let slot = v.slot_of(line, &l.take)?;
-                        let d = &v.lines[&line][slot];
-                        // The take's sense as the play's pack gave it (the
-                        // takes as they were: the same pack; review 5,
-                        // S2), and the file said last its (L3).
-                        let take = v.info(line, d, audio.duration(&d.buffer));
-                        v.last = d.file;
-                        Some((line, slot, take))
-                    });
-                    match found {
-                        Some((line, slot, take)) => {
-                            self.taken.push((line, slot));
-                            let mut v = voice.borrow_mut();
-                            let a = &*audio;
-                            let duration = |b: &B| a.duration(b);
-                            let mut taken = Vec::new();
-                            let lines = VoiceLines::of(&mut v, &duration, &mut taken);
-                            let entry = self.director.replayed(at, &moment, &l.line, take, &lines);
-                            r.entries[i] = Some(entry);
+                    // Its sound put on the audio clock ahead (round EA,
+                    // A1): the director's start takes it where it is the
+                    // take found now; else it is taken back.
+                    let ahead = r.ahead.iter().position(|a| a.line == i);
+                    let ahead = ahead.map(|k| r.ahead.remove(k));
+                    match self.say_stored(audio, &mut r, &voice, i, at, ahead) {
+                        Some(true) => {}
+                        Some(false) => {
+                            let tried = vec![r.log.lines[i].line.clone()];
+                            let moment = self.stored_moment(&r, i, at);
+                            self.director.dropped(at, &moment, Reason::NoLine { tried });
                         }
+                        // Not decoded yet: it waits (round EA, A2), where
+                        // the frame is not later than it may wait.
+                        None if t <= at + LATE_AT_MOST => r.late = Some((i, at)),
                         None => {
-                            let tried = vec![l.line.clone()];
+                            let tried = vec![r.log.lines[i].line.clone()];
+                            let moment = self.stored_moment(&r, i, at);
                             self.director
                                 .dropped(at, &moment, Reason::NotDecoded { tried });
                         }
@@ -2975,11 +3318,220 @@ impl<B> Announcer<B> {
                 }
             }
             self.carry_out(audio, &voice);
+            self.claimed = None;
             self.sync(first, &[]);
             self.director.trim(TRACE_ENTRIES);
         }
+        self.start_ahead(audio, &mut r, &voice, t);
         self.replayed = Some(r);
         self.decide(audio, t, &[]);
+    }
+
+    /// Stored line `i`'s moment raised again at `at` (the audio clock).
+    fn stored_moment(&self, r: &kept::Replayed, i: usize, at: f64) -> Raised {
+        let l = &r.log.lines[i];
+        kept::raised(&r.log.moments[l.moment as usize], at, &self.timing)
+    }
+
+    /// Stored line `i` said at `at` (the audio clock), the director run on
+    /// to `at` already, as the kept play said it: with its take, or the
+    /// take that replaces it (round FD, item 6), a replaced take still
+    /// speaking past `at` cut first as the rules cut; the sound put on the
+    /// clock for it `ahead` taken as its sound where it is that take, else
+    /// taken back. `Some(true)`: started; `Some(false)`: its line has no
+    /// take any more; `None`: not decoded yet.
+    fn say_stored<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        r: &mut kept::Replayed,
+        voice: &SharedVoice<B>,
+        i: usize,
+        at: f64,
+        ahead: Option<kept::Ahead>,
+    ) -> Option<bool> {
+        let moment = self.stored_moment(r, i, at);
+        // A take replaced (round FD, item 6) still speaking where the log
+        // starts the next line (its take longer than the play's): cut
+        // there as the rules cut, the next line at its time.
+        if let Some(by) = r.replacing.take()
+            && self
+                .director
+                .speaking()
+                .is_some_and(|s| s.entry == by && s.voiced_end > at)
+        {
+            self.director.replayed_cut(at, self.rules.cut.fade);
+        }
+        let l = &r.log.lines[i];
+        let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
+        let line = Line::parse(&l.line);
+        let mut v = voice.borrow_mut();
+        let found = line.and_then(|line| Some((line, v.stored_slot(line, &l.take, said)?)));
+        let (line, slot) = match found {
+            Some((line, Replacement::At(slot))) => (line, slot),
+            Some(_) | None => {
+                if let Some(a) = ahead {
+                    audio.stop(a.sound, 0.0);
+                }
+                return found.map(|_| false);
+            }
+        };
+        let replaced = v.slot_of(line, &l.take).is_none();
+        let d = &v.lines[&line][slot];
+        // The take's sense as the play's pack gave it (the takes as they
+        // were: the same pack; review 5, S2), and the file said last its
+        // (L3).
+        let take = v.info(line, d, audio.duration(&d.buffer));
+        let (file, id) = (d.file, d.take.clone());
+        v.last = file;
+        self.taken.push((line, slot));
+        let a = &*audio;
+        let duration = |b: &B| a.duration(b);
+        let mut taken = Vec::new();
+        let lines = VoiceLines::of(&mut v, &duration, &mut taken);
+        let entry = self.director.replayed(at, &moment, &l.line, take, &lines);
+        drop(v);
+        r.entries[i] = Some(entry);
+        if replaced {
+            r.replacing = Some(entry);
+        }
+        match ahead {
+            Some(a) if a.take == id => self.claimed = Some((entry, a.sound)),
+            Some(a) => audio.stop(a.sound, 0.0),
+            None => {}
+        }
+        Some(true)
+    }
+
+    /// The stored line waiting for its take (round EA, A2, proposed) at
+    /// the voice's time `t`: said now where its take is ready, it is at
+    /// most [`LATE_AT_MOST`] late and it would end before the log's next
+    /// step (a line started or cut); left out where it no longer can be (the trace
+    /// saying it was not decoded in time, or that its line has no take
+    /// any more), at the latest as the next stored step comes due (`next`:
+    /// that step's time, now).
+    fn said_late<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        r: &mut kept::Replayed,
+        voice: &SharedVoice<B>,
+        t: f64,
+        next: Option<f64>,
+    ) {
+        let Some((i, at)) = r.late else {
+            return;
+        };
+        let first = self.director.next_id();
+        let l = &r.log.lines[i];
+        let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
+        let ready = Line::parse(&l.line).and_then(|line| {
+            let v = voice.borrow();
+            Some(match v.stored_slot(line, &l.take, said)? {
+                Replacement::At(slot) => {
+                    let d = &v.lines[&line][slot];
+                    Some(voiced_length(audio.duration(&d.buffer), d.tail))
+                }
+                _ => None,
+            })
+        });
+        // The log's next step (a line started, or cut).
+        let following =
+            (r.steps.get(r.next_step)).map_or(f64::INFINITY, |&(s, _)| self.timing.at(s));
+        let reason = match (next, ready) {
+            (None, Some(Some(voiced))) if t <= at + LATE_AT_MOST && t + voiced <= following => {
+                r.late = None;
+                self.run_to(audio, voice, t);
+                self.say_stored(audio, r, voice, i, t, None);
+                None
+            }
+            (None, None) if t <= at + LATE_AT_MOST => return,
+            (_, Some(None)) => Some(Reason::NoLine {
+                tried: vec![l.line.clone()],
+            }),
+            _ => Some(Reason::NotDecoded {
+                tried: vec![l.line.clone()],
+            }),
+        };
+        if let Some(reason) = reason {
+            r.late = None;
+            let when = next.unwrap_or(t).min(at + LATE_AT_MOST).max(at);
+            let moment = self.stored_moment(r, i, at);
+            self.director.dropped(when, &moment, reason);
+        }
+        self.carry_out(audio, voice);
+        self.claimed = None;
+        self.sync(first, &[]);
+        self.director.trim(TRACE_ENTRIES);
+    }
+
+    /// A stored replay's lines due within [`REPLAY_AHEAD`] of the voice's
+    /// time `t` put on the audio clock at their times, each with the take
+    /// the frame that reaches it would find (round EA, A1, proposed): the
+    /// director is told of none of them before that frame, which takes
+    /// its sound ([`Announcer::carry_out`]). None past a stored cut or a
+    /// replaced take, whose cut at the next line's start is the frame's:
+    /// a cut is carried out as before, in the frame that reaches it. Those
+    /// on the clock and not started yet follow the voice's gain.
+    fn start_ahead<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        r: &mut kept::Replayed,
+        voice: &SharedVoice<B>,
+        t: f64,
+    ) {
+        let now = t - LEAD;
+        if r.ahead_volume != self.volume {
+            r.ahead_volume = self.volume;
+            for a in r.ahead.iter().filter(|a| a.at > now) {
+                audio.set_volume(a.sound, self.volume, 0.0);
+            }
+        }
+        if r.replacing.is_some() {
+            return;
+        }
+        let v = voice.borrow();
+        for &(at, ref step) in &r.steps[r.next_step..] {
+            let at = self.timing.at(at);
+            if at > t + REPLAY_AHEAD {
+                break;
+            }
+            let kept::Step::Start(i) = *step else {
+                break;
+            };
+            if r.ahead.iter().any(|a| a.line == i) {
+                continue;
+            }
+            let l = &r.log.lines[i];
+            let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
+            let Some(line) = Line::parse(&l.line) else {
+                continue;
+            };
+            let Some(Replacement::At(slot)) = v.stored_slot(line, &l.take, said) else {
+                continue;
+            };
+            let d = &v.lines[&line][slot];
+            if let Ok(sound) = audio.play_voice(&d.buffer, at, self.volume_of(line)) {
+                r.ahead.push(kept::Ahead {
+                    line: i,
+                    take: d.take.clone(),
+                    sound,
+                    at,
+                });
+            }
+            if v.slot_of(line, &l.take).is_none() {
+                break;
+            }
+        }
+    }
+
+    /// What a stored replay put on the audio clock ahead and no frame
+    /// started taken back (round EA, A1): the replay stopped or ended
+    /// before their times.
+    fn take_back_ahead<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) {
+        if let Some(r) = self.replayed.as_mut() {
+            for a in r.ahead.drain(..) {
+                audio.stop(a.sound, 0.0);
+            }
+        }
     }
 
     /// The director run on to `at` (a line waiting started, a window
@@ -3046,7 +3598,14 @@ impl<B> Announcer<B> {
     /// sound for, when it comes if the combo holds, where that changed
     /// (none: no longer one expected). Each knowing the frame's facts
     /// `now`, a milestone expected its count.
-    fn markers(&mut self, batch: &mut Vec<Raised>, t: f64, m: &Moment, now: Facts) {
+    fn markers<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &A,
+        batch: &mut Vec<Raised>,
+        t: f64,
+        m: &Moment,
+        now: Facts,
+    ) {
         let Some(ahead) = &self.ahead else { return };
         let at = |song: f64| self.timing.at(song) + LEAD;
         let marker = |kind, until, line: Option<Line>, subject| Raised {
@@ -3098,6 +3657,33 @@ impl<B> Announcer<B> {
                 Some(ddi_voice_director::EXPECTED_MILESTONE),
             ));
         }
+        // The next trouble spot's warning, where the voice says it (round
+        // FD, proposed): its start (its aim less the take it would say)
+        // expected ahead, so that a remark keeps clear of it as of a
+        // milestone.
+        let spot = self
+            .spots
+            .as_ref()
+            .filter(|_| !self.rules.leaves_out(moments::kind(Line::SpotAhead)))
+            .and_then(|s| s.next_ahead(m.song_time))
+            .and_then(|aim| {
+                let voiced =
+                    self.voice
+                        .as_ref()?
+                        .borrow()
+                        .next_voiced(Line::SpotAhead, &now, |b| audio.duration(b))?;
+                let at = self.timing.at(aim.first_note) - aim.before(self.timing.rate) - voiced;
+                Some(at)
+            });
+        if spot != self.spot_expected {
+            self.spot_expected = spot;
+            batch.push(marker(
+                "expected",
+                spot,
+                spot.map(|_| Line::SpotAhead),
+                Some(ddi_voice_director::EXPECTED_SPOT),
+            ));
+        }
         // The evaluation's remarks wait while its last bar does not agree
         // with its form (round S4b, 2.14 item 30): from now, or no longer.
         if let Some(e) = self.evaluation.as_mut() {
@@ -3144,6 +3730,7 @@ impl<B> Announcer<B> {
                             Reason::NoLine { .. }
                                 | Reason::NotDecoded { .. }
                                 | Reason::Replaced { .. }
+                                | Reason::SaidThisStretch { .. }
                         ))
                         .then_some(*at),
                         _ => None,
@@ -3162,7 +3749,8 @@ impl<B> Announcer<B> {
         // line.
         let oni = m.lives.is_some();
         let held_now = self.voice.as_ref()?.borrow().held();
-        let tried = (oni, life, held_now);
+        let stretch = self.stretch_of(life);
+        let tried = (oni, life, held_now, stretch);
         if Some(tried) == self.unsaid {
             return None;
         }
@@ -3187,11 +3775,27 @@ impl<B> Announcer<B> {
         } else if t < self.remarks_from[comment_index(line)] {
             return None;
         }
+        // A comment the level leaves out: never raised (plan section 2.24).
+        if !self.raises(line) {
+            return None;
+        }
         batch.push(Raised {
             facts: now,
+            subject: stretch.filter(|_| line == life),
             ..moments::of(line, t)
         });
         Some((batch.len() - 1, tried))
+    }
+
+    /// The evaluation's stretch a remark of `line` is of, where its kind
+    /// is said once a stretch (round S9, 2.14 item 28: Rough's,
+    /// [`ddi_voice_director::Tag::OnceAStretch`]): its moment's subject.
+    fn stretch_of(&self, line: Line) -> Option<u32> {
+        let e = self.evaluation.as_ref()?;
+        self.rules
+            .kind(moments::kind(line))?
+            .has(ddi_voice_director::Tag::OnceAStretch)
+            .then(|| e.stretch())
     }
 
     /// The results' line as their grade lands ([`Landed`]), by 5.1's

@@ -78,6 +78,7 @@
     {
       "at": 60.9,
       "kind": "remark_rough",
+      "subject": 1,
       "source": 11
     }
   ],
@@ -919,7 +920,7 @@
         "sense": "bad_news",
         "line": null,
         "until": null,
-        "subject": null,
+        "subject": 1,
         "steps": [
           {
             "step": "dropped",

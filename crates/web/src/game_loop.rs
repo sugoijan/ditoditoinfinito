@@ -1459,7 +1459,7 @@ impl GameLoop {
             text.push('\n');
             text.push_str(&ddi_ui::debug_overlay::announcer_line(
                 trace.speaking_at(now).map(|w| w.line).as_deref(),
-                trace.last_decision().map(|e| e.words()).as_deref(),
+                trace.last_decision().map(|e| trace.words(e)).as_deref(),
             ));
         }
         if let Some(g) = self.session.as_ref().and_then(|s| s.gamepads()) {
@@ -1865,6 +1865,9 @@ fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
         "soundEnd": said.iter().map(|l| l.sound_end).collect::<Vec<_>>(),
         "missing": a.missing(),
         "absent": a.absent(),
+        // A replay's stored takes gone or changed since its play, each
+        // its line and path (round FD).
+        "replaced": a.replaced(),
         "dropped": a.dropped(),
         "trace": a.entries().collect::<Vec<_>>(),
         "speaking": a.now_speaking(),

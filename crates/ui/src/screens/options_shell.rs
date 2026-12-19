@@ -500,7 +500,7 @@ fn call_with(
             if effect == Effect::Announce {
                 let (key, volume, share) = {
                     let s = &model.borrow().settings;
-                    (s.announcer.clone(), s.volume, s.announcer_volume)
+                    (s.voice().map(str::to_string), s.volume, s.announcer_volume)
                 };
                 // From a key, a pad or a tap (a drag's moves are no
                 // gesture; its release is).

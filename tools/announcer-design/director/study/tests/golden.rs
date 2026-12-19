@@ -303,6 +303,30 @@ fn the_decisions_of_round_av9_come_out_as_decided() {
         ]
     );
     assert!(v["run"]["trace"][1]["until"].as_f64().unwrap() <= 20.0);
+    // 2.14 item 28 (decided 2026-12-18): Rough's remark once a rough
+    // stretch; Even's between as ever.
+    let v = run("remark-rough-once", None);
+    assert_eq!(
+        fates(&v)
+            .into_iter()
+            .filter(|(k, _)| k.starts_with("remark_"))
+            .collect::<Vec<_>>(),
+        vec![
+            p("remark_rough", "said"),
+            p("remark_rough", "dropped"),
+            p("remark_even", "said"),
+            p("remark_rough", "said"),
+            p("remark_rough", "dropped"),
+        ]
+    );
+    let why: Vec<&str> = v["run"]["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["fate"] == "dropped")
+        .filter_map(|e| e["steps"].as_array()?.last()?["reason"]["why"].as_str())
+        .collect();
+    assert_eq!(why, ["said_this_stretch", "said_this_stretch"]);
     // O16: raised, life lost cuts the comment; lower only, it waits for
     // the comment's voice. Lowered, last life is cut by failed; with no class of
     // the pack's, failed waits for it.
@@ -350,8 +374,8 @@ fn the_decisions_of_round_av9_come_out_as_decided() {
 /// The maintainer's follow-ups of 2026-12-16 (round AV10), as the new
 /// scenarios show them under the defaults: the lamp's line alone and its
 /// fallbacks, the landing's order, a battle stage's end, a mark in place
-/// of cleared, a faded end; and Absolute Dito's earlier silent end, still
-/// selectable.
+/// of cleared, a faded end (Absolute Dito's earlier silent end, a switch
+/// until round EA, B3, is no more).
 #[test]
 fn the_decisions_of_2026_12_16_come_out_as_decided() {
     let dir = dir();
@@ -513,12 +537,4 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
     let v = run("stage-mark", None);
     assert_eq!(trace(&v)[0].0, "end_mark");
     assert!(kinds(&v).iter().all(|(k, _)| k != "cleared"));
-    // Absolute Dito's earlier silent end, still a switch.
-    assert_eq!(
-        kinds(&run(
-            "lamp-absolute",
-            Some(("absolute_end", "silent".into()))
-        ))[0],
-        p("end_silent", "noted")
-    );
 }

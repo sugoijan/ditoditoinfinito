@@ -1,8 +1,9 @@
 //! The announcer log (plan `announcer-revamp`, section 2.22; round S2c):
 //! a play keeps what its announcer saw and said with its record, and its
 //! replay asks the platform for the same sounds at the same song times
-//! with the same announcer and takes; with another, or a take changed,
-//! the stored moments are told again by the director of the day; a log
+//! with the same announcer and takes (a take gone or changed since
+//! replaced take by take, round FD: `mended`); with another, the stored
+//! moments are told again by the director of the day; a log
 //! that does not read, or a play judged differently now, replays as one
 //! kept before the log. Every record here goes through both shells'
 //! stores' forms: the web's (the record's text as kept,
@@ -14,6 +15,7 @@ use crate::announcer::{AnnouncerLog, Made, SharedVoice, TakeId, Timing};
 use ddi_library::announcer::Line;
 use ddi_platform::history::{MemoryPlayStore, PlayEntry, PlayStore};
 use ddi_ui::state::history::{PlayRecord, Replay, new_entry, play_id};
+use ddi_ui::state::settings::AnnouncerLines;
 
 /// The announcer the plays here speak with.
 const KEY: &str = "bundled:voice";
@@ -212,6 +214,26 @@ fn replay(
     current: &Settings,
     latency: f64,
 ) -> (Heard, Vec<String>, PlaySession<FakeAudio, FakeInputs>) {
+    let (mut s, clock) = replay_session(p, edit, voice, current, latency);
+    run(&mut s, &clock, 60.0, 300.0).expect("the replay ends");
+    let said = s
+        .announcer_trace()
+        .spoken()
+        .into_iter()
+        .map(|(f, _)| f)
+        .filter(|f| !f.starts_with("evaluation"))
+        .collect();
+    (heard(s.audio(), &s.timing), said, s)
+}
+
+/// [`replay`]'s session, started and not yet run, and its clock.
+fn replay_session(
+    p: &Played,
+    edit: impl FnOnce(&mut serde_json::Value),
+    voice: Option<SharedVoice<f64>>,
+    current: &Settings,
+    latency: f64,
+) -> (PlaySession<FakeAudio, FakeInputs>, Clock) {
     let mut entry = p.entry.clone();
     let mut json: serde_json::Value = serde_json::from_str(&entry.record).unwrap();
     edit(&mut json);
@@ -234,18 +256,11 @@ fn replay(
         FakeInputs::new(&clock),
     )
     .unwrap();
-    if let Some(v) = voice.filter(|_| settings.announcer.is_some()) {
+    // As the shells load it: none at None of the lines, as Off.
+    if let Some(v) = voice.filter(|_| settings.voice().is_some()) {
         s.set_voice(v);
     }
-    run(&mut s, &clock, 60.0, 300.0).expect("the replay ends");
-    let said = s
-        .announcer_trace()
-        .spoken()
-        .into_iter()
-        .map(|(f, _)| f)
-        .filter(|f| !f.starts_with("evaluation"))
-        .collect();
-    (heard(s.audio(), &s.timing), said, s)
+    (s, clock)
 }
 
 fn voiced() -> Settings {
@@ -340,10 +355,37 @@ fn a_replay_says_the_kept_plays_lines_at_their_song_times() {
     }
 }
 
-/// Another announcer (the play's not installed), or a take of the play's
-/// own replaced since: the stored moments told by the director of the
-/// day, its takes drawn as the voice has them. With the same sounds,
-/// the same lines are said; with one longer, its own sound is.
+/// A replay's lines are decided in the director's place for a replay
+/// (round EA, B5, proposed: the core's place chosen from what the play
+/// is for), which tells what a play's does (no earlier plays read): its
+/// entries say so, the results' at the results.
+#[test]
+fn a_replay_is_decided_in_a_replay_s_place() {
+    use ddi_voice_director::Place;
+    let (_, p) = plays().into_iter().next().unwrap();
+    for made in [Made::Stored, Made::Seeded] {
+        let (_, said, s) = replay(
+            &p,
+            |_| {},
+            Some(voice(made.clone(), None, 0.0)),
+            &voiced(),
+            0.04,
+        );
+        assert_eq!(said, p.said, "{made:?}");
+        let places: Vec<Place> = s.announcer_trace().entries().map(|e| e.place).collect();
+        assert!(places.contains(&Place::Replay), "{made:?}: {places:?}");
+        assert!(
+            places.iter().all(|&at| matches!(at, Place::Replay | Place::Results)),
+            "{made:?}: {places:?}"
+        );
+    }
+}
+
+/// Another announcer (the play's not installed): the stored moments told
+/// by the director of the day, its takes drawn as the voice has them.
+/// With the same sounds, the same lines are said; with one longer, its
+/// own sound is. (Until round FD a take of the play's own replaced since
+/// was told so too; now `mended`'s.)
 #[test]
 fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
     let p = play(3, &voiced(), true, &[], |_| {});
@@ -408,8 +450,8 @@ fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
     );
 }
 
-/// The outlook (round S5c): its prior is [`crate::announcer::Prior::before`]'s,
-/// as before it; where the history is loaded, the player model's part
+/// The outlook (round S5c): where the history is loaded, its prior is
+/// [`crate::announcer::Prior::before`]'s (none before, round FD), and the player model's part
 /// (the chart's plays of the kind, the expected accuracy as a share of
 /// the most points, the stretch); the favorite as the shell says; the
 /// chart's trouble spots where they were made (round S6b).
@@ -427,6 +469,7 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     assert_eq!(
         empty,
         Outlook {
+            prior: Some(Prior::default()),
             plays: Some(0),
             ..Outlook::default()
         }
@@ -441,20 +484,19 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
         h.add(format!("p{i}"), s);
     }
     let o = Outlook::before(&h, true, &p.song, 3, &settings, true);
-    assert_eq!(o.prior, Prior::before(&h, &p.song, 3, &settings));
-    assert!(o.prior.played && o.prior.cleared);
+    assert_eq!(o.prior, Some(Prior::before(&h, &p.song, 3, &settings)));
+    assert!(o.prior.is_some_and(|p| p.played && p.cleared));
     assert_eq!(
         (o.plays, o.stretch, o.favorite),
         (Some(3), Stretch::Comfortable, true)
     );
     assert!((o.expected.unwrap() - 0.90).abs() < 1e-12, "{o:?}");
-    // The history not loaded yet: the prior alone, as before; the plays
-    // unknown (review 5), not none.
+    // The history not loaded yet: the prior unknown (round FD) as the
+    // plays are (review 5), not none.
     let unloaded = Outlook::before(&h, false, &p.song, 3, &settings, true);
     assert_eq!(
         unloaded,
         Outlook {
-            prior: o.prior,
             favorite: true,
             ..Outlook::default()
         }
@@ -615,6 +657,81 @@ fn a_retort_is_kept_in_the_log_and_said_again_by_the_replay() {
         .filter(|e| e.kind == retort)
         .collect();
     assert_eq!(told.len(), 1);
+}
+
+/// Round S10 (plan `announcer-revamp`, section 2.24): a play at Sparse
+/// says combo stopped where Normal's retort answered the praise, its log
+/// names its level's rules; its replay says what its log says whatever
+/// the viewer's level (stored, or its moments told again with another
+/// voice); one worked out from its inputs (no log) at the level its
+/// record's settings kept; the viewer's None silences it as Off does.
+#[test]
+fn a_play_at_sparse_and_its_replays_say_what_it_said() {
+    let (_, missed) = hundred_and_next(3, &voiced());
+    let sparse = Settings {
+        announcer_lines: AnnouncerLines::Sparse,
+        ..voiced()
+    };
+    let staged = |c: &mut SessionConfig| {
+        c.staging = Some(Staging {
+            touches: vec![Touch::miss(missed - 0.01, missed + 0.01)],
+            ..Staging::default()
+        })
+    };
+    let normal = play(3, &voiced(), true, &[], staged);
+    let p = play(3, &sparse, true, &[], staged);
+    let retort = "gameplay retort".to_string();
+    let stopped = "gameplay combo stopped".to_string();
+    assert!(normal.said.contains(&retort) && !normal.said.contains(&stopped));
+    assert!(!p.said.contains(&retort), "{:?}", p.said);
+    assert!(p.said.contains(&stopped), "{:?}", p.said);
+    let log = log_of(&p);
+    assert_eq!(log.rules, "voice-director-v0/sparse");
+    assert_eq!(log_of(&normal).rules, "voice-director-v0");
+    assert_eq!(p.record.settings["announcer_lines"], "sparse");
+    assert!(normal.record.settings.get("announcer_lines").is_none());
+    // Its replay, the viewer at Normal or Noisy: what its log says.
+    for viewer in [AnnouncerLines::Normal, AnnouncerLines::Noisy] {
+        let current = Settings {
+            announcer_lines: viewer,
+            ..voiced()
+        };
+        let (_, said, _) = replay(
+            &p,
+            |_| {},
+            Some(voice(Made::Stored, None, 0.0)),
+            &current,
+            0.0,
+        );
+        assert_eq!(said, p.said, "stored, {viewer:?}");
+        let (_, said, _) = replay(
+            &p,
+            |_| {},
+            Some(voice(Made::Seeded, None, 0.0)),
+            &current,
+            0.0,
+        );
+        assert_eq!(said, p.said, "told again, {viewer:?}");
+        // No log: worked out from its inputs at its own level.
+        let (_, said, s) = replay(
+            &p,
+            |r| {
+                r.as_object_mut().unwrap().remove("announcer");
+            },
+            Some(play_voice()),
+            &current,
+            0.0,
+        );
+        assert_eq!(s.announcer_told(), "worked out");
+        assert_eq!(said, p.said, "worked out, {viewer:?}");
+    }
+    // The viewer's None: nothing said, the voice kept.
+    let none = Settings {
+        announcer_lines: AnnouncerLines::None,
+        ..voiced()
+    };
+    let (heard, said, _) = replay(&p, |_| {}, Some(voice(Made::Stored, None, 0.0)), &none, 0.0);
+    assert!(heard.is_empty() && said.is_empty(), "{said:?}");
 }
 
 /// A log that does not read (damaged, of a later version, not text), or
@@ -1088,4 +1205,36 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     assert_ne!(results_said(&seeded), in_play);
 }
 
+mod hitch;
+mod loading;
+mod mended;
+mod spot_aim;
+mod spot_clear;
 mod spots;
+
+/// Round S10: a studio's scene plays its lines at Normal whatever the
+/// player's level (plan `announcer-revamp`, section 2.24: the studio stays
+/// Normal's); a play staged with no example (a test's) at the player's.
+#[test]
+fn a_studio_scene_is_normals_whatever_the_level() {
+    let sparse = Settings {
+        announcer_lines: AnnouncerLines::Sparse,
+        ..voiced()
+    };
+    let mut config = SessionConfig::from_settings(&sparse, true, None);
+    assert_eq!(config.announcer_level(), AnnouncerLines::Sparse);
+    config.staging = Some(Staging::default());
+    assert_eq!(config.announcer_level(), AnnouncerLines::Sparse);
+    config.staging = Some(Staging {
+        example: Some(Line::ComboStopped),
+        ..Staging::default()
+    });
+    assert_eq!(config.announcer_level(), AnnouncerLines::Normal);
+    // A stored Off plays as None.
+    let off = Settings {
+        announcer: None,
+        ..voiced()
+    };
+    let config = SessionConfig::from_settings(&off, true, None);
+    assert_eq!(config.announcer_level(), AnnouncerLines::None);
+}

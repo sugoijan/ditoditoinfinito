@@ -691,7 +691,8 @@ fn the_evaluation_chooses_only_the_comment() {
         );
     }
     assert!(comments > 0);
-    // Rough is never said.
+    // Rough is never said (the made-up voice has no line for it; once a
+    // stretch where a voice has it: `compare::rough`).
     assert!(
         said(&eval.session)
             .iter()
@@ -781,7 +782,7 @@ fn under_ddi_the_remarks_are_the_evaluation_s() {
     );
     let log = ours.session.announcer_log().unwrap();
     assert!(log.moments.iter().any(|m| m.kind == "remarks_wait"));
-    // Rough raised, never said.
+    // Rough raised, never said (the made-up voice has no line for it).
     assert!(
         log.moments.iter().any(|m| m.kind == "remark_rough"),
         "{:?}",
@@ -1040,3 +1041,5 @@ fn compare_today_and_the_evaluation() {
 }
 
 mod levels;
+mod prior;
+mod rough;

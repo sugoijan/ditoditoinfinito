@@ -587,7 +587,7 @@ mod tests {
     fn words(a: &super::super::Announcer<f64>) -> String {
         a.trace
             .entries()
-            .map(|e| e.words())
+            .map(|e| a.trace.words(e))
             .collect::<Vec<_>>()
             .join("\n")
     }

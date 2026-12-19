@@ -38,6 +38,11 @@ pub struct MenuPlace {
     pub song: Option<String>,
     pub style: Option<String>,
     pub closed: Option<Vec<String>>,
+    /// The difficulty the player chose (its name), which only their own
+    /// choice of a chart changes: a song without it shows the closest
+    /// chart and leaves it as it is. `None`: a place kept before it was
+    /// (the chart last selected says it, once).
+    pub difficulty: Option<String>,
 }
 
 impl MenuPlace {
@@ -55,6 +60,9 @@ impl MenuPlace {
         self.known = true;
         self.open = open;
         self.style = Some(place.style.clone());
+        if let Some(d) = place.difficulty {
+            self.difficulty = Some(d.name().to_string());
+        }
         self.search = place.search.clone();
         self.searched = place.search.clone();
         self.closed = Some(
@@ -250,6 +258,35 @@ mod tests {
         assert!(resumed.is_closed(None) && !resumed.is_closed(Some("My Pack")));
     }
 
+    /// The difficulty chosen is kept as the screen reports it, beside the
+    /// chart shown (which may be another, the closest the song has); a
+    /// report without one leaves it, and a place kept before it was reads
+    /// with none.
+    #[test]
+    fn the_difficulty_chosen_is_kept_beside_the_chart_shown() {
+        use crate::screens::data::Difficulty;
+        let mut place = MenuPlace::default();
+        let mut report = crate::screens::select::SelectPlace {
+            song: Some("u-song".into()),
+            chart: Some(2),
+            style: "dance-single".into(),
+            difficulty: Some(Difficulty::Challenge),
+            ..Default::default()
+        };
+        place.remember(&report);
+        assert_eq!(place.difficulty.as_deref(), Some("Challenge"));
+        assert_eq!(place.chart, Some(("u-song".into(), 2)));
+        report.difficulty = None;
+        report.chart = Some(1);
+        place.remember(&report);
+        assert_eq!(place.difficulty.as_deref(), Some("Challenge"));
+        let old: MenuPlace =
+            serde_json::from_str(r#"{"known":true,"song":"u-song","chart":["u-song",2]}"#).unwrap();
+        assert_eq!(old.difficulty, None);
+        let kept = serde_json::to_string(&place).unwrap();
+        assert_eq!(serde_json::from_str::<MenuPlace>(&kept).unwrap(), place);
+    }
+
     #[test]
     fn a_committed_place_keeps_its_style_as_the_settings_and_saves_changes_only() {
         use crate::state::settings::{KEY as SETTINGS, Settings};
@@ -309,6 +346,7 @@ mod tests {
             open: Some(pack_key(Some("Room Pack"))),
             search: "room".into(),
             closed: vec![None],
+            difficulty: None,
         };
         apply_room(&moved, &mut room);
         room_picked("picked", 3);

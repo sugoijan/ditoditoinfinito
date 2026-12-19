@@ -42,8 +42,40 @@ fn pack(with_retort: bool) -> Pack {
     Pack {
         name: "test".into(),
         lines,
-        fallbacks: draft_fallbacks(),
+        fallbacks: fallbacks(),
     }
+}
+
+/// The test pack's fallbacks: the draft's, and those of the game's lines
+/// these tests ask for as the game's chains give them
+/// (`ddi_library::announcer::Line::chain`, the one table of them since
+/// round EA, B2).
+fn fallbacks() -> BTreeMap<String, Vec<String>> {
+    let mut f = draft_fallbacks();
+    let cleared = "gameplay cleared";
+    let glorious = [
+        "gameplay full combo w2",
+        "gameplay full combo",
+        "evaluation full combo w2",
+        cleared,
+    ];
+    let flag = std::iter::once("gameplay lamp glorious full combo").chain(glorious);
+    for (line, chain) in [
+        ("gameplay remark even", vec!["gameplay comment good"]),
+        ("gameplay remark strong", vec!["gameplay comment hot"]),
+        ("gameplay remark on fire", vec!["gameplay comment hot"]),
+        ("gameplay lamp break flag", vec![cleared]),
+        ("gameplay lamp glorious full combo", glorious.to_vec()),
+        ("gameplay lamp glorious flag", flag.collect()),
+        ("evaluation grade sss", vec!["evaluation aaa"]),
+        ("battle stage second", vec!["battle stage not won"]),
+    ] {
+        f.insert(
+            line.to_string(),
+            chain.into_iter().map(str::to_string).collect(),
+        );
+    }
+    f
 }
 
 fn m(at: f64, kind: &str) -> Moment {
@@ -484,6 +516,53 @@ fn the_start_holds_remarks_and_a_newer_takes_the_older_s_place() {
     ));
 }
 
+/// Round FD (proposed): over a quiet stretch (a trouble spot from its
+/// warning to its end) a remark waits until its end and the spacing's
+/// `late` (0.5 s) and is said then;
+/// danger, about failing, is not held by it; a stretch ended early
+/// (`until` none) lets the remark go at once.
+#[test]
+fn a_remark_waits_out_a_quiet_stretch() {
+    let quiet = |at: f64, until: Option<f64>| marker(at, "remarks_quiet", until, None);
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[quiet(29.0, Some(40.0)), m(30.0, "comment_good")],
+    );
+    assert!(matches!(
+        r.trace[1].steps[0],
+        Step::Held {
+            why: Hold::Quiet { until: 40.0 },
+            until: 40.5,
+            ..
+        }
+    ));
+    assert_eq!(said_at(&r, 1), Some(40.5));
+    let mut with_danger = pack(false);
+    with_danger
+        .lines
+        .push(line("gameplay comment danger", 1.9, 1.3));
+    let r = run(
+        &Rules::default(),
+        &with_danger,
+        Place::Play,
+        &[quiet(29.0, Some(40.0)), m(31.0, "danger")],
+    );
+    assert_eq!(said_at(&r, 1), Some(31.0));
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            quiet(29.0, Some(40.0)),
+            m(30.0, "comment_good"),
+            quiet(33.0, None),
+        ],
+    );
+    assert_eq!(said_at(&r, 1), Some(33.0));
+}
+
 /// Round S4b (2.14 item 30): while the evaluation does not agree with
 /// itself its remarks wait, with no time of their own, and are said once
 /// it agrees again; danger is not held by it; the play's end drops one
@@ -604,6 +683,293 @@ fn a_rough_remark_with_no_line_takes_the_held_one_s_place() {
         &[open, m(10.0, "comment_good"), m(14.0, "comment_hot")],
     );
     assert_eq!(said_at(&r, 1), Some(20.0));
+}
+
+/// A pack with Rough's remark (round S9), and a rough remark of stretch
+/// `stretch` raised at `at`.
+fn with_rough() -> Pack {
+    let mut p = pack(true);
+    p.lines.push(line("gameplay remark rough", 1.4, 0.9));
+    p
+}
+
+fn rough(at: f64, stretch: u32) -> Moment {
+    Moment {
+        subject: Some(stretch),
+        ..m(at, "remark_rough")
+    }
+}
+
+/// The rough remarks said in `r`, by their time.
+fn roughs_said(r: &Run) -> Vec<f64> {
+    r.trace
+        .iter()
+        .filter(|e| e.kind == "remark_rough")
+        .filter_map(|e| said_at(r, e.id))
+        .collect()
+}
+
+/// Round S9 (2.14 item 28, decided 2026-12-18): the rough remark is said
+/// once a rough stretch. Three raised in one stretch, each far enough
+/// from the last by the spacing, say one; another stretch, after an even
+/// remark, says it again; the later ones of a stretch are dropped as
+/// already said, the even remark between them as today.
+#[test]
+fn the_rough_remark_is_said_once_a_stretch() {
+    let open = marker(0.0, "remarks_open", Some(5.0), None);
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[
+            open.clone(),
+            rough(10.0, 1),
+            rough(40.0, 1),
+            rough(70.0, 1),
+            m(85.0, "remark_even"),
+            rough(110.0, 2),
+            rough(140.0, 2),
+        ],
+    );
+    assert_eq!(roughs_said(&r), [10.0, 110.0], "{:#?}", fates(&r));
+    for id in [2, 3, 6] {
+        assert_eq!(r.trace[id].fate, Fate::Dropped, "{id}");
+        assert!(
+            matches!(
+                r.trace[id].steps.last(),
+                Some(Step::Dropped {
+                    reason: Reason::SaidThisStretch { by: 1 | 5 },
+                    ..
+                })
+            ),
+            "{:?}",
+            r.trace[id].steps
+        );
+    }
+    // The even remark is said where it was before.
+    let mut no_rule = Rules::default();
+    for k in &mut no_rule.kinds {
+        k.tags.retain(|t| *t != Tag::OnceAStretch);
+    }
+    let before = run(
+        &no_rule,
+        &with_rough(),
+        Place::Play,
+        &[open, rough(10.0, 1), m(85.0, "remark_even")],
+    );
+    assert_eq!(said_at(&r, 4), said_at(&before, 2));
+    // Its words say why.
+    assert!(
+        r.trace[2]
+            .words
+            .iter()
+            .any(|w| w.contains("already said this stretch")),
+        "{:?}",
+        r.trace[2].words
+    );
+}
+
+/// Round S9: a rough remark held by the spacing and then said uses its
+/// stretch up; one that could not be said (held, then its place taken
+/// by danger's comment) does not, and the next of the stretch is said.
+#[test]
+fn a_rough_remark_counts_once_it_is_said() {
+    // Held from 10 until the remarks open at 20, said then.
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            rough(10.0, 1),
+            rough(45.0, 1),
+        ],
+    );
+    assert!(matches!(r.trace[1].steps[0], Step::Held { .. }));
+    assert_eq!(roughs_said(&r), [20.0]);
+    // Held, then danger's comment takes its place: the stretch is not
+    // used up.
+    let mut p = with_rough();
+    p.lines.push(line("gameplay comment danger", 1.9, 1.3));
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Play,
+        &[
+            marker(0.0, "remarks_open", Some(20.0), None),
+            rough(10.0, 1),
+            m(15.0, "danger"),
+            rough(40.0, 1),
+        ],
+    );
+    assert!(
+        matches!(
+            r.trace[1].steps.last(),
+            Some(Step::Dropped {
+                reason: Reason::Replaced { by: 2 },
+                ..
+            })
+        ),
+        "{:?}",
+        r.trace[1].steps
+    );
+    assert_eq!(roughs_said(&r), [40.0]);
+}
+
+/// Round S9: a pack without Rough's line hears nothing of the rule:
+/// every rough remark is dropped for want of a line, takes a held
+/// remark's place, and no remark after it is held back for it.
+#[test]
+fn a_pack_without_the_rough_line_hears_nothing_of_the_rule() {
+    let moments = [
+        marker(0.0, "remarks_open", Some(20.0), None),
+        m(10.0, "remark_even"),
+        rough(14.0, 1),
+        rough(40.0, 1),
+        rough(70.0, 1),
+        m(80.0, "remark_even"),
+        rough(95.0, 2),
+    ];
+    let mut no_rule = Rules::default();
+    for k in &mut no_rule.kinds {
+        k.tags.retain(|t| *t != Tag::OnceAStretch);
+    }
+    let now = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    let before = run(&no_rule, &pack(true), Place::Play, &moments);
+    assert_eq!(now.trace, before.trace);
+    assert_eq!(now.commands, before.commands);
+    assert!(matches!(
+        now.trace[1].steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::Replaced { by: 2 },
+            ..
+        })
+    ));
+    for id in [2, 3, 4, 6] {
+        assert!(now.trace[id].unsounded(), "{id}");
+    }
+    assert_eq!(said_at(&now, 5), Some(80.0));
+}
+
+/// Round S9: the rough remark is bad news, so a mistake while it is said
+/// draws no retort (the retort answers praise alone); and a rough
+/// remark whose stretch's number is a mistake's, in the frame the
+/// retort tells that mistake, is not told by it (a subject names a
+/// mistake only on a mistake's moments).
+#[test]
+fn the_rough_remark_never_brings_the_retort() {
+    let open = marker(0.0, "remarks_open", Some(5.0), None);
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[open.clone(), rough(30.0, 1), about(30.4, "mistake", 1)],
+    );
+    assert_eq!(r.trace[1].sense, Some(Sense::BadNews));
+    assert_eq!(roughs_said(&r), [30.0]);
+    assert!(
+        r.trace.iter().all(|e| e.kind != "retort"),
+        "{:#?}",
+        fates(&r)
+    );
+    // Praise speaking, mistake 1 draws the retort; the rough remark of
+    // stretch 1 in its frame is its own.
+    let r = run(
+        &Rules::default(),
+        &with_rough(),
+        Place::Play,
+        &[
+            open,
+            m(30.0, "comment_hot"),
+            about(30.8, "mistake", 1),
+            rough(30.8, 1),
+        ],
+    );
+    assert!(
+        r.trace.iter().any(|e| e.kind == "retort"),
+        "{:#?}",
+        fates(&r)
+    );
+    let e = r.trace.iter().find(|e| e.kind == "remark_rough").unwrap();
+    assert_ne!(e.fate, Fate::Told, "{:?}", e.steps);
+}
+
+/// Round S9B (the maintainer's of 2026-12-19: "when succeeding a trouble
+/// spot, the spoken line shouldn't count to trigger a retort"): a spot
+/// gone through clean is praise for something done, which a later
+/// mistake does not take back. A mistake while spot clean or spot clean
+/// first is said, or just after its voice ends within the retort's
+/// window, draws no retort: it is told as with no praise before it (the
+/// combo stopped, an urgent line, cutting it where it still speaks).
+/// Also where the pack makes the line or its take praise. A milestone's
+/// praise before the same mistake still draws it.
+#[test]
+fn a_spot_gone_through_clean_never_draws_the_retort() {
+    let mut p = pack(true);
+    p.lines.push(line("gameplay spot clean", 1.9, 1.3));
+    p.lines.push(line("gameplay spot clean first", 1.9, 1.3));
+    let mut marked = p.clone();
+    for l in &mut marked.lines {
+        if l.id == "gameplay spot clean" {
+            l.sense = Some(Sense::Praise);
+        }
+        if l.id == "gameplay spot clean first" {
+            l.takes[0].sense = Some(Sense::Praise);
+        }
+    }
+    for (pack, name) in [(&p, "the pack as it is"), (&marked, "praise by the pack")] {
+        for praise in ["spot_clean", "spot_clean_first"] {
+            // While it is said (0.8 s in, past half its voice), and 0.2 s
+            // after its voice ends (inside the retort's 0.4 s).
+            for after in [0.8, 1.5] {
+                let r = run(
+                    &Rules::default(),
+                    pack,
+                    Place::Play,
+                    &[
+                        m(40.0, praise),
+                        about(40.0 + after, "combo_broken", 1),
+                        about(40.0 + after, "mistake", 1),
+                    ],
+                );
+                let what = format!("{name}, {praise}, {after} s on");
+                assert!(
+                    r.trace.iter().all(|e| e.kind != "retort"),
+                    "{what}: {:#?}",
+                    fates(&r)
+                );
+                let broken = r.trace.iter().find(|e| e.kind == "combo_broken").unwrap();
+                assert_eq!(broken.fate, Fate::Said, "{what}");
+                // Still speaking: the combo stopped cuts it, as the
+                // classes say (urgent over an event).
+                let cut = after < 1.3;
+                assert_eq!(
+                    r.trace[0].fate == Fate::SaidThenCut,
+                    cut,
+                    "{what}: {:?}",
+                    r.trace[0].steps
+                );
+            }
+        }
+    }
+    // A milestone's or a remark's praise, the same mistake: the retort.
+    for praise in ["milestone", "comment_hot"] {
+        let r = run(
+            &Rules::default(),
+            &p,
+            Place::Play,
+            &[
+                m(40.0, praise),
+                about(40.8, "combo_broken", 1),
+                about(40.8, "mistake", 1),
+            ],
+        );
+        assert!(
+            r.trace.iter().any(|e| e.kind == "retort"),
+            "{praise}: {:#?}",
+            fates(&r)
+        );
+    }
 }
 
 /// Round S2d: a remark is not started where its voice and the space
@@ -886,6 +1252,49 @@ fn o3_a_pack_may_set_any_sense() {
             .steps
             .iter()
             .all(|s| !matches!(s, Step::SenseSet { .. }))
+    );
+}
+
+/// Round S9B: the game notes the aim it raised a warning ahead for on its
+/// entry, before what came of it, and the trace says it in words.
+#[test]
+fn a_warning_ahead_notes_the_aim_the_game_raised_it_for() {
+    let rules = Rules::default();
+    let mut p = pack(false);
+    p.lines.push(line("gameplay spot ahead", 1.8, 1.2));
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    let first = d.next_id();
+    d.frame(
+        20.8,
+        &[Moment {
+            until: Some(24.0),
+            ..m(20.8, "spot_ahead")
+        }],
+        &mut lines,
+    );
+    d.aimed(first, 22.0, 2.0, 2.8);
+    // An entry no longer (or never) kept: nothing.
+    d.aimed(first + 5, 1.0, 1.0, 1.0);
+    let r = d.finish();
+    assert!(
+        matches!(
+            r.trace[0].steps[..],
+            [
+                Step::Aimed {
+                    end: 22.0,
+                    before: 2.0,
+                    beats: 2.8
+                },
+                Step::Said { .. }
+            ]
+        ),
+        "{:?}",
+        r.trace[0].steps
+    );
+    assert_eq!(
+        r.trace[0].words[0],
+        "Raised for its voice, said at once, to end at 22.00: 2.00 s before where it must have ended (the beats counted there take 2.80 s, kept to the most, 2.00 s)."
     );
 }
 
@@ -1717,31 +2126,8 @@ fn a_lamp_line_falls_back_to_the_play_s_full_combo_then_the_results_then_cleared
     ));
 }
 
-#[test]
-fn o20s_markers_are_noted_and_never_said() {
-    let r = run(
-        &Rules::default(),
-        &pack(false),
-        Place::Play,
-        &[
-            m(30.0, "full_combo_waits"),
-            m(30.0, "cleared"),
-            Moment {
-                place: Some(Place::Results),
-                ..m(35.0, "lamp_told")
-            },
-        ],
-    );
-    let f = fates(&r);
-    assert_eq!(f[0], ("full_combo_waits".into(), Fate::Noted));
-    assert_eq!(f[1], ("cleared".into(), Fate::Said));
-    assert_eq!(f[2], ("lamp_told".into(), Fate::Noted));
-    assert!(r.commands.len() == 1, "only cleared is said");
-}
-
 /// The maintainer's decisions of 2026-12-15 are the defaults: O17 cut
-/// past 3 s, O18 the first line, O19 no cap, O21 the lamp at the play's
-/// end; and of 2026-12-16, Absolute Dito's end says cleared.
+/// past 3 s, O18 the first line, O19 no cap.
 #[test]
 fn the_results_decisions_are_the_defaults() {
     let c = Rules::default().choices;
@@ -1749,8 +2135,6 @@ fn the_results_decisions_are_the_defaults() {
     assert_eq!(c.end_line_bound, 3.0);
     assert_eq!(c.after_skip, AfterSkip::First);
     assert_eq!(c.results_at_most, None);
-    assert_eq!(c.results_shape, ResultsShape::LampAtEnd);
-    assert_eq!(c.absolute_end, AbsoluteEnd::Cleared);
 }
 
 /// The lamp's line at the play's end is an end line: a results line
@@ -1818,32 +2202,6 @@ fn the_lamps_line_at_the_end_is_an_end_line() {
         ]
     );
     assert_eq!(said_at(&r, 2), Some(30.1));
-}
-
-#[test]
-fn absolute_ditos_silent_end_is_noted_and_never_said() {
-    let r = run(
-        &Rules::default(),
-        &pack(false),
-        Place::Play,
-        &[
-            m(30.0, "end_silent"),
-            Moment {
-                line: Some("evaluation aaa".into()),
-                place: Some(Place::Results),
-                ..m(36.0, "grade")
-            },
-        ],
-    );
-    assert_eq!(
-        fates(&r),
-        [
-            ("end_silent".into(), Fate::Noted),
-            ("grade".into(), Fate::Said)
-        ]
-    );
-    assert_eq!(r.commands.len(), 1, "only the grade's line is said");
-    assert!(r.trace[0].words.iter().any(|w| w.contains("2026-12-16")));
 }
 
 /// A battle stage's results (decided 2026-12-16) are told in the stage's
@@ -2470,4 +2828,174 @@ fn class_and_sense_words_are_their_serialized_names() {
         );
     }
     assert_eq!(crate::log::AnnouncerLog::unpack(&packed), Some(log));
+}
+
+/// Plan section 2.24 (decided 2026-12-18 and 2026-12-19): the levels are
+/// named rules, Normal's the defaults as they are; Sparse's and Noisy's
+/// built from them with the measured sets (Sparse's remarks at most
+/// every 45 s, "B"; Noisy's spaced closer, "A"), each named for the log.
+#[test]
+fn the_levels_are_named_rules_built_from_normal() {
+    assert_eq!(Rules::at(Level::Normal), Rules::default());
+    assert_eq!(Rules::default().level, Level::Normal);
+    assert_eq!(Rules::default().name, RULES);
+    let normal = Spacing::default();
+    let sparse = Rules::at(Level::Sparse);
+    assert_eq!(sparse.name, "voice-director-v0/sparse");
+    assert_eq!(sparse.level, Level::Sparse);
+    let s = &sparse.spacing;
+    assert_eq!(
+        (s.start.seconds, s.start.notes, s.start.or_seconds),
+        (30.0, 80, 40.0)
+    );
+    assert_eq!(
+        (
+            s.after_line,
+            s.between,
+            s.between_changed,
+            s.danger.after_line
+        ),
+        (10.0, 45.0, 30.0, 5.0)
+    );
+    assert_eq!(
+        (s.ahead, s.late, &s.danger.start),
+        (normal.ahead, normal.late, &normal.danger.start)
+    );
+    assert_eq!(
+        sparse.left_out,
+        ["retort", "spot_clean", "spot_clean_first"]
+    );
+    let noisy = Rules::at(Level::Noisy);
+    assert_eq!(noisy.name, "voice-director-v0/noisy");
+    assert!(noisy.left_out.is_empty());
+    let s = &noisy.spacing;
+    assert_eq!(
+        (s.start.seconds, s.start.notes, s.start.or_seconds),
+        (8.0, 20, 12.0)
+    );
+    assert_eq!(
+        (s.after_line, s.between, s.between_changed, s.ahead, s.late),
+        (2.5, 10.0, 5.0, 2.0, normal.late)
+    );
+    assert_eq!(
+        (
+            s.danger.start.seconds,
+            s.danger.start.notes,
+            s.danger.start.or_seconds,
+            s.danger.after_line
+        ),
+        (3.0, 6, 5.0, 1.0)
+    );
+    // Nothing else of Normal's moves at either level.
+    for mut r in [sparse, noisy] {
+        r.name = RULES.into();
+        r.level = Level::Normal;
+        r.left_out.clear();
+        r.spacing = Spacing::default();
+        assert_eq!(r, Rules::default());
+    }
+    // None leaves every kind out; the others leave out only their own.
+    let none = Rules::at(Level::None);
+    assert!(none.kinds.iter().all(|k| none.leaves_out(&k.id)));
+    let sparse = Rules::at(Level::Sparse);
+    for k in &Rules::default().kinds {
+        assert!(!Rules::default().leaves_out(&k.id));
+        assert!(!Rules::at(Level::Noisy).leaves_out(&k.id));
+        assert_eq!(
+            sparse.leaves_out(&k.id),
+            ["retort", "spot_clean", "spot_clean_first"].contains(&k.id.as_str()),
+            "{}",
+            k.id
+        );
+    }
+}
+
+/// At Sparse a kind the level leaves out is dropped as it is raised, the
+/// trace saying so in its own words; at Normal it is said.
+#[test]
+fn a_kind_a_level_leaves_out_is_dropped_in_its_own_words() {
+    let mut p = pack(false);
+    p.lines.push(line("gameplay spot clean", 1.9, 1.3));
+    let moments = [m(40.0, "spot_clean")];
+    let normal = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(normal.trace[0].fate, Fate::Said);
+    let sparse = run(&Rules::at(Level::Sparse), &p, Place::Play, &moments);
+    let e = &sparse.trace[0];
+    assert_eq!(e.fate, Fate::Dropped);
+    assert_eq!(
+        e.steps.last(),
+        Some(&Step::Dropped {
+            at: 40.0,
+            reason: Reason::LeftOut {
+                level: Level::Sparse
+            }
+        })
+    );
+    assert_eq!(e.words, ["Dropped at 40.00: left out at Sparse."]);
+    assert!(sparse.commands.is_empty());
+}
+
+/// At Sparse the retort is never raised (the coordinator's reading, told
+/// to the maintainer and not objected to): a break after praise says
+/// "Combo broken" itself, which cuts the praise as an urgent line does.
+#[test]
+fn at_sparse_a_break_after_praise_says_combo_broken_itself() {
+    let moments = [
+        m(40.0, "comment_hot"),
+        about(40.8, "combo_broken", 7),
+        about(40.8, "mistake", 7),
+    ];
+    let normal = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    assert!(normal.trace.iter().any(|e| e.kind == "retort"));
+    let sparse = run(
+        &Rules::at(Level::Sparse),
+        &pack(true),
+        Place::Play,
+        &moments,
+    );
+    assert!(
+        sparse.trace.iter().all(|e| e.kind != "retort"),
+        "{:#?}",
+        fates(&sparse)
+    );
+    let f = fates(&sparse);
+    assert_eq!(f[0], ("comment_hot".into(), Fate::SaidThenCut));
+    assert_eq!(f[1], ("combo_broken".into(), Fate::Said));
+    // The mistake's marker, as where a pack has no retort.
+    assert_eq!(f[2].1, Fate::Noted);
+    assert_eq!(sparse.states.last().unwrap().retort.used, 0);
+}
+
+/// The words tell a kind by the rules' tags, never by its id (round EA,
+/// B5): a marker noted, whatever its name, says what its tags make it.
+#[test]
+fn the_words_tell_a_kind_by_its_tags() {
+    struct Plain;
+    impl Names for Plain {
+        fn entry(&self, id: usize) -> String {
+            format!("#{id}")
+        }
+        fn class(&self, _id: usize) -> &'static str {
+            "unknown"
+        }
+    }
+    let steps = [Step::Noted { at: 1.0 }];
+    let said = |tags: &[Tag]| {
+        let about = About {
+            tags,
+            class: None,
+            until: Some(2.0),
+            line: None,
+            steps: &steps,
+        };
+        sentences(&about, &Plain, Place::Play).remove(0)
+    };
+    assert!(said(&[Tag::Stop]).contains("quit or restarted"));
+    assert!(said(&[Tag::Skip]).contains("skipped the results' reveal"));
+    assert!(said(&[Tag::Silence]).contains("Settings opened over the results"));
+    assert!(said(&[Tag::Due]).contains("a step's line became due at 2.00"));
+    assert!(said(&[Tag::Opens]).contains("the play's remarks begin at 2.00"));
+    assert!(said(&[Tag::Opens, Tag::Failing]).contains("the remarks about failing begin"));
+    assert!(said(&[Tag::Unsettled]).contains("does not agree"));
+    assert!(said(&[]).contains("a mistake's marker"));
 }

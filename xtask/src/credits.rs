@@ -772,7 +772,7 @@ fn collect(root: &Path) -> Result<CreditsJson> {
         components_all,
         rust_all: crate::rust_credits::collect(root)?,
         rust: None,
-        rust_std: roll::std_credit(),
+        rust_std: Some(roll::std_credit()?),
         roll: Roll::default(),
         roll_key: String::new(),
         all_skins,
@@ -1293,8 +1293,10 @@ fn write_if_changed(path: &Path, content: &str) -> Result<()> {
 /// MIT's copyright line to fill in (`LICENSES/MIT.txt`).
 const MIT_HOLDERS: &str = "Copyright (c) <year> <copyright holders>";
 
-/// MIT's notice `template` with a copyright line for each of `holders`.
-fn fill_mit(template: &str, holders: &[String]) -> String {
+/// MIT's notice `template` with a copyright line for each of `holders`
+/// (the third-party code's, the roll's people's, a crate's that ships no
+/// MIT text).
+pub(crate) fn fill_mit(template: &str, holders: &[String]) -> String {
     let lines = holders
         .iter()
         .map(|h| format!("Copyright (c) {h}"))

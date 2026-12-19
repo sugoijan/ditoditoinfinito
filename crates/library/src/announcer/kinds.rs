@@ -9,7 +9,7 @@ use ddi_voice_director::Rules;
 /// A moment's class and sense, for those reading the library alone (the
 /// studio's screen).
 pub use ddi_voice_director::when::{self, Given, When};
-pub use ddi_voice_director::{Class, LONG_URGENT, Sense};
+pub use ddi_voice_director::{Class, LONG_URGENT, Level, Sense};
 
 /// The core's kind for a moment that asks for `line`.
 pub fn kind(line: Line) -> &'static str {
@@ -99,10 +99,18 @@ pub fn battle_kind(e: Battle) -> &'static str {
     }
 }
 
-/// The core's rules, as the game's director keeps them.
+/// The core's rules, as the game's director keeps them: Normal's.
 pub fn rules() -> &'static Rules {
-    static RULES: std::sync::LazyLock<Rules> = std::sync::LazyLock::new(Rules::default);
-    &RULES
+    rules_at(Level::Normal)
+}
+
+/// The rules of `level` ("Announcer lines", plan `announcer-revamp`,
+/// section 2.24), one value a level, built once.
+pub fn rules_at(level: Level) -> &'static Rules {
+    static RULES: std::sync::LazyLock<[Rules; 4]> =
+        std::sync::LazyLock::new(|| Level::ALL.map(Rules::at));
+    // `Level::ALL` is in the levels' own order.
+    &RULES[level as usize]
 }
 
 /// The class and sense of `line`'s moment, by the core's rules; none for
@@ -111,9 +119,30 @@ pub fn moment(line: Line) -> Option<(Class, Sense)> {
     rules().kind(kind(line)).map(|k| (k.class, k.sense))
 }
 
+/// Whether `line`'s moment is praise for something done, which the
+/// retort never answers whatever sense a pack gives it (round S9B: a
+/// trouble spot gone through clean).
+pub fn done(line: Line) -> bool {
+    rules()
+        .kind(kind(line))
+        .is_some_and(|k| k.has(ddi_voice_director::Tag::Done))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One rules value a level, each the level's own, Normal's the
+    /// core's defaults.
+    #[test]
+    fn each_level_keeps_its_own_rules() {
+        for level in Level::ALL {
+            assert_eq!(rules_at(level).level, level);
+            assert!(std::ptr::eq(rules_at(level), rules_at(level)));
+        }
+        assert!(std::ptr::eq(rules(), rules_at(Level::Normal)));
+        assert_eq!(*rules(), Rules::default());
+    }
 
     /// Every line the game says is a kind the rules know.
     #[test]

@@ -39,9 +39,15 @@ Announcers/
   short counts; a line not said does not). A play keeps the sounds it
   said and those its results were going to say with it (each by its
   path in the pack and its bytes), so that its replay says the same
-  sounds at the same moments. A sound replaced or removed since, or the
-  pack gone, and the replay tells the play's moments again with the
-  sounds there are.
+  sounds at the same moments. A sound replaced or removed since (since
+  2026-12-19): the replay still says every other sound as it was, each
+  at its moment, and says another sound of the same line where that one
+  was said (as a replay with another announcer would choose it), or
+  nothing there where the line has no sound left; a sound that is longer
+  than the one it stands for is cut short where the play's next line
+  began. Adding sounds changes nothing in a replay. The pack gone, and
+  the replay tells the play's moments again with the announcer there
+  is.
 - **Names** are matched without regard to case. The announcer's name is
   its folder's.
 - **A folder with no sound in it is no line.** StepMania treats a folder
@@ -166,10 +172,18 @@ return pack
   Language's value is the language chosen, or `mixed`), and
   `Announcer.language()` is the game's language.
 - Sounds outside line folders (`shared/` above) are kept for the script.
-- Take each sound once, as above: a sound taken twice for one line is
-  twice as likely, and taken a second time with another `when` or
-  `sense` (below) it refuses the script. A sound taken again with a tag
-  is still said untagged by its first take, whatever the switch.
+- Take each sound once, as above: a sound taken twice for one line with
+  the same `tags`, `when` and `sense` (below) is twice as likely. Taken
+  a second time with other tags, another `when` or another `sense` (a
+  stand-in, say, for a recording you have not made yet), it is two
+  takes, each said by its own: each has its own conditions and sense,
+  and each is left out only by its own tags (a sound also taken without
+  the tag is still said by that take, whatever the switch). The game
+  says so in its log as it reads the pack, and the studio beside the
+  line when you import it (since 2026-12-19; until then another `when`
+  or `sense` refused the script). A replay names a sound by its file and
+  its bytes, so it cannot tell the two takes apart: it says the same
+  sound at the same moment, with the first take's sense.
 - Limits: the sandboxed Lua 5.1 of noteskins without anything that
   reaches outside the pack, 1,000,000 fuel, 4 MiB, a 64 KB script, 8,000
   takes, 16 tags, 256 lines given a class or sense. A script that
@@ -225,8 +239,10 @@ a take with conditions is never said there.
 **`sense` on a take, `class` and `sense` on a line.** Each moment has a
 class (see "When two lines meet") and a sense: praise, bad news or
 neutral. A praise line can be cut by `retort` when a mistake lands
-while it is said; bad news and neutral lines are not. A pack may change
-either:
+while it is said; bad news and neutral lines are not, and neither are
+`spot clean` and `spot clean first` (since 2026-12-19: the spot was
+played through, which a later mistake does not take back), whatever
+sense a pack gives them. A pack may change either:
 
 ```lua
 local pack = Announcer.pack()
@@ -352,7 +368,7 @@ silence.
 | `gameplay remark even` | Under DDI (since 2026-12-18), in place of `comment good`: now and then while the recent steps are fair to good (below) | `gameplay comment good` | ours |
 | `gameplay remark strong` | Under DDI, the same while they are very good | `gameplay comment hot` | ours |
 | `gameplay remark on fire` | Under DDI, the same while nearly every one is spot on | `gameplay comment hot` | ours |
-| `gameplay remark rough` | Under DDI, the same while many are off or missed. Our own announcers have none: they say nothing then | nothing | ours |
+| `gameplay remark rough` | Under DDI, while many are off or missed: once in each rough stretch (below). Ours has it since 2026-12-18 | nothing | ours |
 | `gameplay comment danger` | The same, while the gauge is in danger (never with failing off), spaced by numbers of its own | nothing | SM |
 | `gameplay comment oni` | The same, on a gauge of lives (StepMania's battery, DDR's LIFE4 and RISKY) | the life's comment above | SM |
 | `gameplay 100 combo` … `gameplay 1000 combo` | The combo reaching each hundred | nothing | SM |
@@ -363,10 +379,10 @@ silence.
 | `gameplay life lost` | A life lost on a gauge of lives | nothing | ours |
 | `gameplay last life` | One life left | nothing | ours |
 | `gameplay comeback` | Back from nearly failing (since 2026-12-16): the life was below the gauge's danger line for 4 s within 15 s, or fell below 10% at any point (since 2026-12-17), then climbed above half, however long that took, and stayed there for 8 s, counting only while notes are coming (a gap of more than 2 s between two notes stops the counts). At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle | nothing | ours |
-| `gameplay retort` | A mistake while praise (a combo count, `comment hot`, `comeback`) is being said, or within 0.4 s after its voice ends (since 2026-12-17): a step missed or anything else that breaks the combo, and under DDI also a life lost of 10 or more. It cuts the praise and is said in place of `combo stopped` (one mistake, one line), never before half the praise's voice has been heard (since 2026-12-18): a mistake earlier waits till then, and an urgent line or the play's end coming meanwhile takes the praise, the retort left unsaid. At most twice a play, 60 s apart, never in a play's first 10 s; in a battle only against your own combo lines | nothing (`combo stopped` where it is due) | ours |
+| `gameplay retort` | A mistake while praise (a combo count, `comment hot`, `comeback`; never `spot clean` or `spot clean first`, since 2026-12-19) is being said, or within 0.4 s after its voice ends (since 2026-12-17): a step missed or anything else that breaks the combo, and under DDI also a life lost of 10 or more. It cuts the praise and is said in place of `combo stopped` (one mistake, one line), never before half the praise's voice has been heard (since 2026-12-18): a mistake earlier waits till then, and an urgent line or the play's end coming meanwhile takes the praise, the retort left unsaid. At most twice a play, 60 s apart, never in a play's first 10 s; in a battle only against your own combo lines | nothing (`combo stopped` where it is due) | ours |
 | `gameplay spot clean` | A trouble spot of the chart gone through with no mistake (since 2026-12-18): a passage where your recent plays of this chart keep going wrong, said at its end. The game works the spots out from your last 20 kept plays of the chart under the same rules (as song select shows the song), each counted up to where it ended: a four-beat part is trouble where at least three plays reached it, two of the last three that did went wrong in it, and it goes wrong at least twice as often as the chart's parts do; a spot is two or more such parts in a row (one clean part between them allowed), 16 beats at most, three spots a chart at most. A mistake is a step judged worse than your usual worst on the chart (the worst judgment still within 90% of the steps of your last five plays of it), a miss, a hold let go or a mine stepped on. Only in a play of your own (not autoplay or a battle); a spot gone wrong says nothing | nothing | ours |
 | `gameplay spot clean first` | The same, where none of those plays went through it with no mistake | `gameplay spot clean` | ours |
-| `gameplay spot ahead` | About 4 s before a trouble spot's first step, only where its voice ends before that step (else it is not said) | nothing | ours |
+| `gameplay spot ahead` | Before a trouble spot, timed so that its voice ends four beats before the spot's first step, but never less than 1 s nor more than 2 s before it (since 2026-12-19; until then about 4 s before the step): the beats are counted as the chart has them there, so a stop or a slower tempo among them makes them longer, and a fast tempo shorter. It starts as long before that as your take of it lasts, so a longer take starts earlier. Where another line is being said it waits, and is said only where its voice still ends before the spot's first step (else it is not said); a spot just after the first steps is warned as soon as they begin, where it can still end in time | nothing | ours |
 | `gameplay full combo w1`, `w2`, `w3` | As the last note is judged, the full combo of that kind kept (W1: nothing worse than the first judgment, and so on); under rules other than DDI | `gameplay full combo` | ours |
 | `gameplay full combo` | As the last note is judged, a full combo kept; under rules other than DDI | nothing | ours |
 | `gameplay lamp break flag` | Under DDI, as the play ends: one break from a full combo | `gameplay cleared` | ours |
@@ -394,9 +410,12 @@ voice of the last line said (of any kind) has ended, and 20 s after the
 last comment started (10 s where the life is in another state: full,
 otherwise, in danger). Nor is one started where its voice and 3 s more
 would reach a line the game expects: the next combo count the pack has
-a folder for (the time its step comes, if the combo holds) or the
-play's end line; it waits for that line instead, and says the life as
-it is then. `comment danger` comes sooner: from 5 s of notes and
+a folder for (the time its step comes, if the combo holds), the play's
+end line, or `spot ahead` where the pack has it (the time its voice
+starts, since 2026-12-19); it waits for that line instead, and says the
+life as it is then. Nor is one started from `spot ahead` to the end of
+the spot it warns of (since 2026-12-19): one due then waits for the
+spot's end. `comment danger` comes sooner: from 5 s of notes and
 either 10 notes or 8 s of notes, 2 s after the last line's voice, and neither another comment
 nor a line expected holds it back. `combo stopped` and `life lost` are
 each not said again within 2 s of the last. Beyond that there is no
@@ -414,6 +433,19 @@ one's), and a remark is said only where the last bar ended agrees with
 the state; otherwise it waits, and says the state as it is when it
 agrees. `comment danger` and `comment oni` stay the life's, and a
 battle says none of the remarks.
+
+`remark rough` is said once a rough stretch (since 2026-12-18), in
+every pack that has the folder, ours or yours: a stretch runs from the
+state settling in rough until it settles in another band (a bar or two
+of another band in between, with rough again after it, is the same
+stretch). After your rough line has been said once, the rough remarks
+raised again in that stretch are not said, and nothing else waits for
+them; the next stretch says it again, spaced as above. A rough remark
+that was raised and could not be said (held by the spacing and then
+replaced, or still held when the play ended) does not use the stretch
+up. So write it as one word of encouragement for a long bad passage,
+not something to hear again and again. A pack without the folder says
+nothing then, as before.
 
 Under DDI (since 2026-12-16) the play's end says its lamp's line alone,
 as the end comes (the last note judged, or the song's end where the
@@ -462,6 +494,38 @@ fade begins. `retort` meets the praise it answers otherwise (since
 2026-12-17): it cuts it, whatever their classes, once half its voice
 has been heard (since 2026-12-18).
 
+### How much it says (since 2026-12-19)
+
+The player chooses how much the announcer says in Settings → Sound,
+"Announcer lines": None, Sparse, Normal (the default) or Noisy. The
+level moves how often lines are said in a play and which kinds speak;
+it never changes what a line means or when its moment comes, and a pack
+needs nothing new for it: the same folders, the same takes, at every
+level.
+
+- **None**: nothing is said anywhere (plays, song select, the results,
+  a battle), as the announcer turned off was before. The voice chosen
+  is kept for when the lines come back.
+- **Sparse**: the remarks (the comments and the remarks above) wait
+  longer: none before 30 s of notes and 80 notes or 40 s, 10 s after
+  any line, 45 s from one remark to the next of the same state and
+  30 s to one of another; a remark about failing waits 5 s after a
+  line. `retort`, `spot clean` and `spot clean first` are not said, so
+  a combo broken after praise says `combo stopped` itself. Everything
+  else is said as at Normal: the openings, the combo counts, `combo
+  stopped`, `life lost`, `last life`, `spot ahead`, the play's end and
+  the results' lines.
+- **Normal**: as the rest of this page says.
+- **Noisy**: the remarks come sooner and closer: from 8 s of notes and
+  20 notes or 12 s, 2.5 s after any line, 10 s apart (5 s where the
+  state changed), started as long as they end 2 s before a line
+  expected; a remark about failing from 3 s and 6 notes or 5 s, 1 s
+  after a line.
+
+Song select's lines, the results' lines and a battle's lines are the
+same at Sparse, Normal and Noisy. A replay says what its play said,
+whatever the level of whoever watches it, unless that is None.
+
 ### On the results
 
 Exactly one of these, the first in this order that applies and that the
@@ -507,7 +571,9 @@ dropped), and by place for the rest, rounded as StepMania 5.1 does (ITG's
 ★★★★ and ★★★ are `aaaa`, ★★ and ★ `aaa`, and so on). FFR's rules have no
 grades, so no grade line. Autoplay, replays, playtests, calibration,
 the studio's scenes, the CPU player and a battle stage say neither
-`first clear` nor `new record`.
+`first clear` nor `new record`; nor does a play before the game has read
+the player's history (the web page just opened, a history that could not
+be read): it cannot tell a first clear from a fifth.
 
 ### On song select
 
