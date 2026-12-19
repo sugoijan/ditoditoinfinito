@@ -1205,6 +1205,7 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     assert_ne!(results_said(&seeded), in_play);
 }
 
+mod flushed;
 mod hitch;
 mod loading;
 mod mended;
