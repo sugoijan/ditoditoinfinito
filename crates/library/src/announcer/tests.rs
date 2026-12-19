@@ -408,6 +408,26 @@ fn what_is_kept_reads_back_and_follows_the_chains() {
     let later = json.replace("gameplay ready", "gameplay someday");
     let read: Kept = serde_json::from_str(&later).unwrap();
     assert_eq!(read.files(Line::Ready), None);
+    // A line kept with no sound left is passed over for the next of its
+    // chain, as the studio's scenes did (round EA, B6), and Options'
+    // sample takes the first line with one.
+    let mut emptied = Kept::default();
+    emptied.lines.insert("gameplay restart".into(), Vec::new());
+    emptied
+        .lines
+        .insert("select music intro".into(), Vec::new());
+    emptied
+        .lines
+        .insert("gameplay ready".into(), vec!["gameplay ready/a.ogg".into()]);
+    assert_eq!(
+        emptied.files(Line::Restart).map(|(l, f)| (l, f.len())),
+        Some((Line::Ready, 1))
+    );
+    assert_eq!(emptied.files(Line::SelectMusicIntro), None);
+    assert_eq!(
+        emptied.sample(0).map(|p| p.as_str()),
+        Some("gameplay ready/a.ogg")
+    );
     let summary = found.announcers[0].said().summary;
     assert_eq!(
         (
