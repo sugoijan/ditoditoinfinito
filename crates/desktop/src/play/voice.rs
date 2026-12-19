@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use ddi_library::announcer::Line;
-use ddi_session::announcer::kept::{self, Plan, ReplayAsk, Takes};
+use ddi_session::announcer::kept::{self, Plan, Read, ReplayAsk, Takes};
 use ddi_session::announcer::{Bags, For, Made, SharedVoice, TakeId};
 
 use crate::audio::Sound;
@@ -53,10 +53,14 @@ enum Arrived {
     /// What its script says of its lines and takes beyond their sounds
     /// (round S7a: classes, senses, conditions).
     Marks(Box<ddi_library::announcer::pool::Marks>),
-    /// A sound of a line, from its file (its path in the announcer), and
-    /// its tail (`ddi_library::announcer::tail`, measured on the thread);
-    /// its take where a play's log names it ([`Takes::named`]).
-    Sound(Line, String, Sound, f64, Option<TakeId>),
+    /// A sound of a line, its rank among the line's asked for, from its
+    /// file (its path in the announcer), and its tail
+    /// (`ddi_library::announcer::tail`, measured on the thread); its take
+    /// where a play's log names it ([`Takes::named`]).
+    Sound(Line, usize, String, Sound, f64, Option<TakeId>),
+    /// A replay's stored take found gone or changed as it was read
+    /// (round EA, A2): what replaces it.
+    Mend(kept::Mend),
     /// A sound, or every one, not read: in a word or two (`not found`,
     /// `not opened`, `not read`, `not decoded`), for the log, never what
     /// was said of it (a file's path may be in it).
@@ -195,29 +199,17 @@ impl VoiceLoad {
                 let read =
                     |file: &ddi_library::path::RelPath| reader.read(&a.name_in_reader(file)).ok();
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
-                let plan = Plan::make(
-                    &takes,
-                    &key,
-                    &kept,
-                    of,
-                    |path| read(ddi_library::path::RelPath::new(path)),
-                    |draw| match bags.lock() {
-                        Ok(mut bags) => {
-                            draw(&mut bags);
-                            true
-                        }
-                        Err(_) => false,
-                    },
-                );
-                let Some(Plan {
-                    made,
-                    wanted,
-                    mut stored,
-                }) = plan
-                else {
+                let plan = Plan::make(&takes, &key, &kept, of, |draw| match bags.lock() {
+                    Ok(mut bags) => {
+                        draw(&mut bags);
+                        true
+                    }
+                    Err(_) => false,
+                });
+                let Some(plan) = plan else {
                     return;
                 };
-                if let Some(made) = made {
+                if let Some(made) = plan.made.clone() {
                     let _ = tx.send(Arrived::Made(made));
                 }
                 let _ = tx.send(Arrived::Turns(kept.bag_key()));
@@ -225,44 +217,45 @@ impl VoiceLoad {
                     let _ = tx.send(Arrived::Marks(Box::new(kept.marks.clone())));
                 }
                 let _ = tx.send(Arrived::Expect(
-                    wanted.iter().map(|(l, f)| (*l, f.len())).collect(),
+                    plan.wanted.iter().map(|(l, f)| (*l, f.len())).collect(),
                 ));
-                for (line, files) in wanted {
-                    for file in files {
-                        let (bytes, take) = match stored.take(file.as_str()) {
-                            Some((bytes, take)) => (Some(bytes), Some(take)),
-                            None => {
-                                let bytes = read(&file);
-                                let take = bytes
-                                    .as_ref()
-                                    .filter(|_| takes.named())
-                                    .map(|b| TakeId::of(file.as_str(), b));
-                                (bytes, take)
-                            }
-                        };
-                        let sound = bytes.ok_or("not read").and_then(|bytes| {
-                            crate::audio::decoder::sound(
-                                bytes,
-                                file.extension(),
-                                Default::default(),
-                                rate,
-                            )
-                            .map_err(|_| "not decoded")
-                        });
-                        let sent = tx.send(match sound {
-                            Ok(s) => {
+                // Each read and decoded in turn, a replay's stored takes
+                // checked as each is read (round EA, A2).
+                let mut reading = plan.reading();
+                while let Some(job) = reading.next_job() {
+                    let bytes = read(&job.file);
+                    let arrived = match reading.read(&job, bytes.as_deref(), takes.named()) {
+                        Read::Decode(take) => bytes
+                            .ok_or("not read")
+                            .and_then(|bytes| {
+                                crate::audio::decoder::sound(
+                                    bytes,
+                                    job.file.extension(),
+                                    Default::default(),
+                                    rate,
+                                )
+                                .map_err(|_| "not decoded")
+                            })
+                            .map_or_else(Arrived::Failed, |s| {
                                 let tail = tail(&s);
-                                Arrived::Sound(line, file.to_string(), s, tail, take)
-                            }
-                            Err(kind) => Arrived::Failed(kind),
-                        });
-                        // The play went: no more.
-                        if sent.is_err() {
-                            return;
-                        }
-                        if let Some(w) = &wake {
-                            w();
-                        }
+                                Arrived::Sound(
+                                    job.line,
+                                    job.rank,
+                                    job.file.to_string(),
+                                    s,
+                                    tail,
+                                    take,
+                                )
+                            }),
+                        Read::Mend(m) => Arrived::Mend(m),
+                        Read::Failed => Arrived::Failed("not read"),
+                    };
+                    // The play went: no more.
+                    if tx.send(arrived).is_err() {
+                        return;
+                    }
+                    if let Some(w) = &wake {
+                        w();
                     }
                 }
             });
@@ -292,11 +285,12 @@ impl VoiceLoad {
                 }
                 Ok(Arrived::Expect(lines)) => self.voice.borrow_mut().expect_sounds(lines),
                 Ok(Arrived::Marks(marks)) => self.voice.borrow_mut().set_marks(&marks),
-                Ok(Arrived::Sound(line, file, sound, tail, take)) => {
+                Ok(Arrived::Sound(line, rank, file, sound, tail, take)) => {
                     self.sounds += 1;
                     let mut voice = self.voice.borrow_mut();
-                    voice.add_sound(line, None, Some(&file), take, sound, tail);
+                    voice.add_sound(line, Some(rank), Some(&file), take, sound, tail);
                 }
+                Ok(Arrived::Mend(mend)) => self.voice.borrow_mut().mend(&mend),
                 Ok(Arrived::Failed(kind)) => {
                     ddi_log::warn!(target: "ddi::announcer", kind, "the announcer's sounds were not read")
                 }

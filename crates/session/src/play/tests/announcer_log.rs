@@ -1180,6 +1180,7 @@ fn a_replay_says_the_results_lines_the_play_drew() {
 }
 
 mod hitch;
+mod loading;
 mod mended;
 mod spot_aim;
 mod spot_clear;

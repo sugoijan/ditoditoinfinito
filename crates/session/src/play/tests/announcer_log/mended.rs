@@ -10,13 +10,13 @@
 //! written as version 1 (no voices' ends, no results' takes).
 
 use super::*;
-use crate::announcer::kept::{Plan, PlayVoice, Takes, stored_takes};
+use crate::announcer::kept::{Plan, PlayVoice, Read, Takes, stored_takes};
 use crate::announcer::{Bags, LEAD, Voice};
 use ddi_library::path::RelPathBuf;
 
 /// How the pack has changed since the play.
 #[derive(Clone, Copy, Debug)]
-enum Day {
+pub(super) enum Day {
     /// Not at all.
     Same,
     /// Each line has a take more.
@@ -42,7 +42,7 @@ fn new_length(i: usize) -> f64 {
 }
 
 /// The pack as `day` has it: each line's files, and each file's bytes.
-fn pack_of(day: Day) -> (ddi_library::announcer::Kept, Vec<(String, String)>) {
+pub(super) fn pack_of(day: Day) -> (ddi_library::announcer::Kept, Vec<(String, String)>) {
     let mut kept = ddi_library::announcer::Kept {
         name: "Voice".into(),
         choice: "en".into(),
@@ -79,7 +79,7 @@ fn pack_of(day: Day) -> (ddi_library::announcer::Kept, Vec<(String, String)>) {
 
 /// The sound of a file of `bytes` (`take i`, `take i again`, `new i`):
 /// its length and tail.
-fn sound_of(bytes: &str) -> (f64, f64) {
+pub(super) fn sound_of(bytes: &str) -> (f64, f64) {
     let words: Vec<&str> = bytes.split(' ').collect();
     let i: usize = words[1].parse().unwrap();
     match (words[0], words.len()) {
@@ -105,7 +105,7 @@ fn planned(p: &Played, log: &AnnouncerLog, day: Day) -> (SharedVoice<f64>, Optio
         stored: Some(stored_takes(log)),
     };
     let mut run = Bags::new(1);
-    let mut plan = Plan::make(&takes, KEY, &kept, of, read, |draw| {
+    let plan = Plan::make(&takes, KEY, &kept, of, |draw| {
         draw(&mut run);
         true
     })
@@ -115,21 +115,22 @@ fn planned(p: &Played, log: &AnnouncerLog, day: Day) -> (SharedVoice<f64>, Optio
         v.set_made(made);
     }
     v.expect_sounds(plan.wanted.iter().map(|(l, f)| (*l, f.len())));
-    for (line, files) in &plan.wanted {
-        for f in files {
-            let (b, take) = match plan.stored.take(f.as_str()) {
-                Some((b, take)) => (b, take),
-                None => {
-                    let Some(b) = read(f.as_str()) else { continue };
-                    let take = TakeId::of(f.as_str(), &b);
-                    (b, take)
-                }
-            };
-            let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());
-            v.add_take(*line, take, len, tail);
+    let mut reading = plan.reading();
+    while let Some(job) = reading.next_job() {
+        let b = read(job.file.as_str());
+        match reading.read(&job, b.as_deref(), true) {
+            Read::Decode(take) => {
+                let b = b.unwrap();
+                let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());
+                let path = job.file.as_str();
+                v.add_sound(job.line, Some(job.rank), Some(path), take, len, tail);
+            }
+            Read::Mend(m) => v.mend(&m),
+            Read::Failed => {}
         }
     }
-    (Rc::new(RefCell::new(v)), plan.made)
+    let made = v.made().cloned();
+    (Rc::new(RefCell::new(v)), made)
 }
 
 /// The play, its log with its line `j`'s next line moved to start as line
