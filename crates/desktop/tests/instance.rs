@@ -261,8 +261,7 @@ fn utilities_and_other_folders_run_beside_the_app() {
         "--share pack:Mine",
         "--delete-share abc",
         "--video-check movie.mp4",
-        "--danoni-bundle-info",
-        "--danoni-importer-check",
+        "--package-info",
     ] {
         let mut utility = App::start(&home, args, false);
         let started = utility.started();

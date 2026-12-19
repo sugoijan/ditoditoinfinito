@@ -35,9 +35,8 @@ pub const EXIT_RUNNING: i32 = 3;
 
 /// The runs that open no window, by the flag that makes them one and
 /// whether it takes a value (as `crate::run` reads them, in its order).
-const UTILITIES: [(&str, bool); 8] = [
-    ("--danoni-bundle-info", false),
-    ("--danoni-importer-check", false),
+const UTILITIES: [(&str, bool); 7] = [
+    ("--package-info", false),
     ("--source-check", false),
     ("--mp-bots", false),
     ("--video-check", false),
@@ -348,8 +347,7 @@ mod tests {
     fn the_runs_without_a_window_are_utilities() {
         let args = |s: &str| -> Vec<String> { s.split_whitespace().map(String::from).collect() };
         for (line, flag) in [
-            ("--danoni-bundle-info", "--danoni-bundle-info"),
-            ("--danoni-importer-check", "--danoni-importer-check"),
+            ("--package-info", "--package-info"),
             ("--source-check", "--source-check"),
             ("--mp-bots --host --guests 2", "--mp-bots"),
             ("--mp-bots --help", "--mp-bots"),

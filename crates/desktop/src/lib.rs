@@ -272,12 +272,15 @@ pub fn block_on<F: std::future::Future>(f: F) -> F::Output {
 /// declared as JSON ([`sources`]). `--sources on|off` switches "This
 /// computer" on or off, the tentative song source built in that searches
 /// folders without adding them to the library (saved; song select's More
-/// offers Find songs while it, or a plugin, is on).
+/// offers Find songs while it, or a plugin, is on). `--package-info`
+/// prints what the packaging asks of the build as JSON: its icon's
+/// variant and whether it plays movies through the helper
+/// (`tools/package/package.py`).
 ///
 /// A run that opens the window takes its data folder's lock first and
 /// does not start where another app has it; the runs that open none
-/// (`--danoni-bundle-info`, `--danoni-importer-check`, `--source-check`,
-/// `--mp-bots`, `--video-check`, `--share`, `--shares`, `--delete-share`)
+/// (`--package-info`, `--source-check`, `--mp-bots`, `--video-check`,
+/// `--share`, `--shares`, `--delete-share`)
 /// take none, run beside an open app, and only read the settings
 /// ([`instance`]).
 pub fn run() {
@@ -425,15 +428,13 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
             return None;
         }
     };
-    if a.has("--danoni-bundle-info") {
-        let mut info = serde_json::json!({"enabled":false});
-        info["iconVariant"] = env!("DDI_ICON_VARIANT").into();
+    if a.has("--package-info") {
+        let info = serde_json::json!({
+            "iconVariant": env!("DDI_ICON_VARIANT"),
+            "video": cfg!(feature = "video"),
+        });
         println!("{info}");
         return None;
-    }
-    if a.has("--danoni-importer-check") {
-        eprintln!("This build has no supported DanOni importer");
-        std::process::exit(2);
     }
     if a.has("--source-check") {
         // The plugins' caches in use by this run's plugins: an app open on

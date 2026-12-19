@@ -2,8 +2,8 @@
 """Package the desktop game (plan `packaging`).
 
 `folder` makes the relocatable folder: the executable with its assets, the
-generated credits, the video decoder helper with its LGPL payload, the
-licenses and, where the build has one, the URL importer's bundle.
+generated credits, the video decoder helper with its LGPL payload and the
+licenses.
 `dist` makes it, then the system's archive in an output directory: a
 signed (ad hoc) `.app` in a zip and a `.dmg` on macOS, a tarball with a
 desktop entry and its icon on Linux, a zip on Windows. CI's release
@@ -91,10 +91,6 @@ def native_dependencies(binary, target):
     return re.sub(r'\s+\(0x[0-9a-f]+\)', '', out.replace(str(binary), binary.name))
 
 
-def is_hash(value):
-    return isinstance(value, str) and len(value) == 64 and all(c in '0123456789abcdef' for c in value)
-
-
 def folder(app, output, without_video_helper=False):
     """The relocatable folder at `output` (a fresh directory) for the
     executable `app`, as built by Cargo (assets and the helper staged
@@ -102,26 +98,13 @@ def folder(app, output, without_video_helper=False):
     app = app.resolve(strict=True)
     output = output.resolve()
     env = dict(os.environ)
-    info = json.loads(run([app, '--danoni-bundle-info'], env, capture=True))
+    # What the build is (`--package-info`): its icon, and whether it
+    # plays movies through the helper.
+    info = json.loads(run([app, '--package-info'], env, capture=True))
     icon_variant = info.get('iconVariant', 'release')
     if icon_variant not in ('dev', 'release'):
         raise ValueError(f'Unknown compiled icon variant: {icon_variant!r}')
-    importer = None
-    if info.get('enabled'):
-        # The importer's build driver checks its bundle (an extra, Unix only).
-        sys.path.insert(0, str(ROOT / 'tools/danoni-importer'))
-        from build import verify
-        if not is_hash(info.get('id')) or not is_hash(info.get('manifestSha256')):
-            raise ValueError('Application has no prepared production importer binding')
-        source = app.parent / 'danoni-importer' / info['id']
-        manifest, digest = verify(source)
-        if digest != info['manifestSha256']:
-            raise ValueError('Application and staged importer differ')
-        importer = (source, manifest, digest)
-        target = manifest['target']
-    else:
-        # The importer is an extra (`--features danoni-importer`).
-        target = host_target()
+    target = host_target()
     windows = target.endswith('windows-msvc')
     app_dependencies = None if windows else native_dependencies(app, target)
     if output.exists():
@@ -129,9 +112,6 @@ def folder(app, output, without_video_helper=False):
     output.mkdir(parents=True)
     try:
         shutil.copy2(app, output / app.name)
-        if importer:
-            source, manifest, _ = importer
-            shutil.copytree(source, output / 'danoni-importer' / manifest['id'])
         shutil.copytree(ROOT / 'assets', output / 'assets')
         for name in ['songs', 'noteskins', 'announcers']:
             index = ROOT / 'target' / name / 'index.json'
@@ -185,18 +165,12 @@ def folder(app, output, without_video_helper=False):
         for name in ['CREDITS.md', 'THIRD_PARTY_RUST.md']:
             shutil.copy2(ROOT / 'credits' / name, output / name)
         readme = [f'Run ./{app.name}' if not windows else f'Run {app.name}',
-                  'Keep assets/, LICENSES/' + (', video/' if (output / 'video').exists() else '')
-                  + (' and danoni-importer/' if importer else '') + ' beside the executable.']
+                  'Keep assets/, LICENSES/' + (' and video/' if (output / 'video').exists() else '')
+                  + ' beside the executable.']
         package_info = {'schema': 'ddi-desktop-distribution/1', 'version': version(), 'target': target,
                         'iconVariant': icon_variant,
                         'appSha256': sha(app.read_bytes()), 'appNativeDependencies': app_dependencies,
                         'videoHelper': (output / 'video').exists()}
-        if importer:
-            source, manifest, digest = importer
-            run([output / 'danoni-importer' / manifest['id'] / manifest['executable'], '--check-bundle'], env, cwd=output)
-            package_info.update(importerId=manifest['id'], manifestSha256=digest)
-            readme += ['The importer is self-contained native code; Java/Python/Cargo are build tools only.',
-                       f'See danoni-importer/{manifest["id"]}/runtime/notices/manifest.json for exact helper/SDK/worker dependency and embedded-font notices.']
         (output / 'PACKAGE.json').write_bytes(encoded(package_info))
         (output / 'README.txt').write_text('\n'.join(readme) + '\n')
     except BaseException:
@@ -261,15 +235,10 @@ def desktop_entry(destination):
     destination.write_text('\n'.join(lines) + '\n')
 
 
-def is_macho(path):
-    with path.open('rb') as file:
-        return file.read(4) in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe')
-
-
 def macos_app(source, app):
     """The `.app` from the folder at `source`: the game in Contents/MacOS,
     the video helper in Contents/Helpers/video, everything else (assets,
-    the importer's bundle, the helper's notices and sources, licenses) in
+    the helper's notices and sources, licenses) in
     Contents/Resources, where crates/desktop/src/paths.rs looks; then
     signed ad hoc, inside out."""
     contents = app / 'Contents'
@@ -291,13 +260,7 @@ def macos_app(source, app):
         helper = contents / 'Helpers' / 'video' / HELPER
     metadata = json.loads((source / 'PACKAGE.json').read_bytes())
     macos_icon(resources / 'AppIcon.icns', metadata.get('iconVariant', 'release'))
-    # The importer's executables keep the ad hoc signature the linker gave
-    # them: the app and the importer check their bytes (manifest hashes), so
-    # signing them again would make the bundle "damaged". The app's seal
-    # covers them as resources.
-    importer = [p for p in sorted((resources / 'danoni-importer').rglob('*')) if p.is_file() and is_macho(p)] \
-        if (resources / 'danoni-importer').exists() else []
-    executables = [contents / 'MacOS' / EXE] + ([helper] if helper.exists() else []) + importer
+    executables = [contents / 'MacOS' / EXE] + ([helper] if helper.exists() else [])
     with (HERE / 'macos/Info.plist').open('rb') as file:
         plist = plistlib.load(file)
     short = re.match(r'\d+(\.\d+){0,2}', version()).group(0)
@@ -308,16 +271,14 @@ def macos_app(source, app):
         plistlib.dump(plist, file)
     (contents / 'PkgInfo').write_text('APPL????')
     # Finder's and the quarantine's attributes would break the seal. A
-    # read-only file's (the importer's runtime executables are 0500) can
-    # only be cleared with the owner's write, given for that only.
+    # read-only file's can only be cleared with the owner's write, given
+    # for that only.
     modes = {path: path.lstat().st_mode for path in [app, *app.rglob('*')] if not path.is_symlink()}
     for path, mode in modes.items():
         path.chmod(stat.S_IMODE(mode) | stat.S_IWUSR)
     subprocess.run(['/usr/bin/xattr', '-cr', str(app)], check=True)
     for path, mode in modes.items():
         path.chmod(stat.S_IMODE(mode))
-    for executable in importer:
-        subprocess.run(['codesign', '--verify', '--strict', str(executable)], check=True)
     if helper.exists():
         subprocess.run(['codesign', '--force', '--sign', '-', '--identifier', BUNDLE_ID + '.video-helper',
                         str(helper)], check=True)
@@ -328,19 +289,17 @@ def macos_app(source, app):
 
 def check_app(executable, helper):
     """The packaged game's headless checks: the helper's sandbox holds and
-    the importer answers through the game's own client (no window, no
-    sound device, no network), from a scratch home."""
+    the game itself says what it is (no window, no sound device, no
+    network), from a scratch home."""
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, DDI_HOME=home)
         if helper and helper.exists():
             check = run([helper, '--sandbox-check'], env, capture=True).decode()
             if 'holds' not in check:
                 raise ValueError('Packaged video helper sandbox check failed: ' + check)
-        info = json.loads(run([executable, '--danoni-bundle-info'], env, capture=True))
-        if info.get('enabled'):
-            result = json.loads(run([executable, '--danoni-importer-check'], env, capture=True))
-            if not result.get('ready') or not result.get('bundledSongs'):
-                raise ValueError(f'Packaged importer check failed: {result}')
+        info = json.loads(run([executable, '--package-info'], env, capture=True))
+        if info.get('iconVariant') not in ('dev', 'release'):
+            raise ValueError(f'Packaged game check failed: {info}')
 
 
 def write_zip(source, archive, root_name):

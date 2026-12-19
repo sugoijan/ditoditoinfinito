@@ -1,5 +1,5 @@
 """The packaging script's own checks, run where nothing but the script and
-the workspace's Cargo.toml is present (no importer, no build):
+the workspace's Cargo.toml is present (no other tool, no build):
 `python3 -m unittest discover -s tools/package -p 'test_*.py'`."""
 import hashlib
 import importlib.util
@@ -56,6 +56,21 @@ class Alone(unittest.TestCase):
             listed = package.native_dependencies(Path('/bin/ls'), 'aarch64-apple-darwin')
             self.assertTrue(listed.startswith('ls:'))
             self.assertIn('/usr/lib/libSystem', listed)
+
+    @unittest.skipIf(sys.platform == 'win32', 'a shell script stands for the game')
+    def test_the_packaged_game_is_asked_what_it_is(self):
+        with tempfile.TemporaryDirectory() as directory:
+            package = load(alone(Path(directory)))
+            game = Path(directory, 'game')
+            for answer, good in [('{"iconVariant":"dev","video":false}', True),
+                                 ('{"enabled":false}', False)]:
+                game.write_text(f"#!/bin/sh\n[ \"$1\" = --package-info ] || exit 9\necho '{answer}'\n")
+                game.chmod(0o755)
+                if good:
+                    package.check_app(game, None)
+                else:
+                    with self.assertRaises(ValueError):
+                        package.check_app(game, None)
 
 
 if __name__ == '__main__':

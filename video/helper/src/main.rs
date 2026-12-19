@@ -7,7 +7,7 @@
 //! arena, enters the sandbox, checks it holds, answers `Hello` on stdout
 //! and then serves requests from stdin one at a time. `--sandbox-check`
 //! enters the sandbox and runs the self-test alone (what the desktop's
-//! tests and `--danoni-importer-check`-style diagnostics run).
+//! tests and the packaging's checks run).
 //! `--version` says what is inside.
 
 mod arena;
