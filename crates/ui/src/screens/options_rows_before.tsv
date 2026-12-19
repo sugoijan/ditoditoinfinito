@@ -54,7 +54,8 @@ full-Web-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(6
 full-Web-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Web-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	aefe333d7d79d9ee	in Sound
 full-Web-ddi	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	c0eadf6aafc8681a	in Sound
-full-Web-ddi	Advanced	announcer	Basic	Announcer	Off|Mine	1	Some(2)	5eeca216a7f557ed	in Sound
+full-Web-ddi	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Web-ddi	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	4659429ac958c732	in Sound
 full-Web-ddi	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	2ce7ca3ebf1a57e6	in Sound
 full-Web-ddi	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	3925f2ee4704825e	in Sound
 full-Web-ddi	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	14ce0d2ed23df7e8	in Sound
@@ -137,6 +138,7 @@ full-Web-ddi	Basic	volume
 full-Web-ddi	Basic	sample
 full-Web-ddi	Basic	assist_clap
 full-Web-ddi	Basic	announcer
+full-Web-ddi	Basic	announcer_lines
 full-Web-ddi	Basic	announcer_volume
 full-Web-ddi	Basic	announcer.remove
 full-Web-ddi	Basic	announcer.studio
@@ -236,7 +238,8 @@ full-Web-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(6
 full-Web-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Web-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	08b83ed1f6da909d	in Sound
 full-Web-itg	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	1e752e19d0596979	in Sound
-full-Web-itg	Advanced	announcer	Basic	Announcer	Off|Mine	1	Some(2)	202fccc4352cafe6	in Sound
+full-Web-itg	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Web-itg	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	d23fb2939af9c171	in Sound
 full-Web-itg	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	18f252e168580a35	in Sound
 full-Web-itg	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	ea98183cf9e13e6d	in Sound
 full-Web-itg	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	639398bf59be079b	in Sound
@@ -315,6 +318,7 @@ full-Web-itg	Basic	volume
 full-Web-itg	Basic	sample
 full-Web-itg	Basic	assist_clap
 full-Web-itg	Basic	announcer
+full-Web-itg	Basic	announcer_lines
 full-Web-itg	Basic	announcer_volume
 full-Web-itg	Basic	announcer.remove
 full-Web-itg	Basic	announcer.studio
@@ -410,7 +414,8 @@ full-Desktop-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	So
 full-Desktop-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Desktop-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	aefe333d7d79d9ee	in Sound
 full-Desktop-ddi	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	c0eadf6aafc8681a	in Sound
-full-Desktop-ddi	Advanced	announcer	Basic	Announcer	Off|Mine	1	Some(2)	5eeca216a7f557ed	in Sound
+full-Desktop-ddi	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Desktop-ddi	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	4659429ac958c732	in Sound
 full-Desktop-ddi	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	2ce7ca3ebf1a57e6	in Sound
 full-Desktop-ddi	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	3925f2ee4704825e	in Sound
 full-Desktop-ddi	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	14ce0d2ed23df7e8	in Sound
@@ -493,6 +498,7 @@ full-Desktop-ddi	Basic	volume
 full-Desktop-ddi	Basic	sample
 full-Desktop-ddi	Basic	assist_clap
 full-Desktop-ddi	Basic	announcer
+full-Desktop-ddi	Basic	announcer_lines
 full-Desktop-ddi	Basic	announcer_volume
 full-Desktop-ddi	Basic	announcer.studio
 full-Desktop-ddi	Basic	bind_layout
@@ -591,7 +597,8 @@ full-Desktop-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	So
 full-Desktop-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Desktop-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	08b83ed1f6da909d	in Sound
 full-Desktop-itg	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	1e752e19d0596979	in Sound
-full-Desktop-itg	Advanced	announcer	Basic	Announcer	Off|Mine	1	Some(2)	202fccc4352cafe6	in Sound
+full-Desktop-itg	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Desktop-itg	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	d23fb2939af9c171	in Sound
 full-Desktop-itg	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	18f252e168580a35	in Sound
 full-Desktop-itg	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	ea98183cf9e13e6d	in Sound
 full-Desktop-itg	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	639398bf59be079b	in Sound
@@ -670,6 +677,7 @@ full-Desktop-itg	Basic	volume
 full-Desktop-itg	Basic	sample
 full-Desktop-itg	Basic	assist_clap
 full-Desktop-itg	Basic	announcer
+full-Desktop-itg	Basic	announcer_lines
 full-Desktop-itg	Basic	announcer_volume
 full-Desktop-itg	Basic	announcer.studio
 full-Desktop-itg	Basic	bind_layout
@@ -768,7 +776,8 @@ new-Web	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	9e
 new-Web	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 new-Web	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	ccb2ae3ca4ff6f95	in Sound
 new-Web	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	696d091f98d94405	in Sound
-new-Web	Advanced	announcer	Basic	Announcer	Off|Mr. Clank	1	Some(1)	87f07cedc6a06482	in Sound
+new-Web	Advanced	announcer	Basic	Announcer	Mr. Clank	0	Some(0)	-	in Sound
+new-Web	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	e828ef55d68693a5	in Sound
 new-Web	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	55d61939e6aae6b7	in Sound
 new-Web	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
 new-Web	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	4b8849544fda2bf4	in Controls
@@ -831,6 +840,7 @@ new-Web	Basic	volume
 new-Web	Basic	sample
 new-Web	Basic	assist_clap
 new-Web	Basic	announcer
+new-Web	Basic	announcer_lines
 new-Web	Basic	announcer_volume
 new-Web	Basic	announcer.studio
 new-Web	Basic	bind_layout
@@ -918,7 +928,8 @@ new-Desktop	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69
 new-Desktop	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 new-Desktop	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	ccb2ae3ca4ff6f95	in Sound
 new-Desktop	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	696d091f98d94405	in Sound
-new-Desktop	Advanced	announcer	Basic	Announcer	Off|Mr. Clank	1	Some(1)	87f07cedc6a06482	in Sound
+new-Desktop	Advanced	announcer	Basic	Announcer	Mr. Clank	0	Some(0)	-	in Sound
+new-Desktop	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	e828ef55d68693a5	in Sound
 new-Desktop	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	55d61939e6aae6b7	in Sound
 new-Desktop	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
 new-Desktop	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	4b8849544fda2bf4	in Controls
@@ -982,6 +993,7 @@ new-Desktop	Basic	volume
 new-Desktop	Basic	sample
 new-Desktop	Basic	assist_clap
 new-Desktop	Basic	announcer
+new-Desktop	Basic	announcer_lines
 new-Desktop	Basic	announcer_volume
 new-Desktop	Basic	announcer.studio
 new-Desktop	Basic	bind_layout

@@ -417,6 +417,17 @@ const ROWS: &[Row] = &[
         draws: Draws::Nothing,
     },
     Row {
+        key: "announcer_lines",
+        size: WORDS,
+        says: Says::Each(&[
+            m::explain_announcer_lines_none,
+            m::explain_announcer_lines_sparse,
+            m::explain_announcer_lines_normal,
+            m::explain_announcer_lines_noisy,
+        ]),
+        draws: Draws::Nothing,
+    },
+    Row {
         key: "language",
         size: WORDS,
         says: Says::Made(languages),
@@ -635,14 +646,14 @@ fn languages(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
         .collect()
 }
 
-/// The announcer's tiles' lines: none for Off, where each came from for
-/// the rest.
+/// The announcer's tiles' lines: where each came from (Off is Announcer
+/// lines' None since round S10, never a tile).
 fn announcers(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
     let n = row.values().len();
     settings_each(model, &row.id, n)
         .iter()
         .map(|s| match s.announcer.as_deref() {
-            None => String::from(m::explain_announcer_off()),
+            None => String::new(),
             Some(k) if k.starts_with("bundled:") => String::from(m::explain_announcer_bundled()),
             Some(_) => String::from(m::chooser_imported(model.world.platform.l10n())),
         })

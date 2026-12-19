@@ -5006,9 +5006,10 @@ fn a_card_picture_makes_one_tile() {
     // card's tile made for it (one fewer everywhere,
     // ((18, 55, 23), (30, 30, 37), (4, 6, 9)) before). Round SE:
     // Gameplay's Song ending (its card's diagram a tile) and its fade's
-    // dial, ((17, 54, 22), …) before.
+    // dial, ((17, 54, 22), …) before. Round S10: Sound's Announcer
+    // lines, one more row copied in the drag there, (3, 5, 8) before.
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((18, 55, 24), (29, 29, 36), (3, 5, 8)));
+    assert_eq!(made, ((18, 55, 24), (29, 29, 36), (3, 5, 9)));
 }
 
 /// Start countdown's picture cuts no word and no control at any size it
@@ -5112,8 +5113,9 @@ fn the_find_field_folds_its_names_once() {
     // 602, 602]), every name folded again at each key and the rows shown
     // made once more for the index. Round PC: a controller's card is
     // named (its short name), one text more. Round SE: Song ending and
-    // its fade, their group's name and words (606 before).
-    assert_eq!((first, keys), ((616, 4), vec![1, 1, 1]));
+    // its fade, their group's name and words (606 before). Round S10:
+    // Announcer lines, its name and its four values (616 before).
+    assert_eq!((first, keys), ((621, 4), vec![1, 1, 1]));
 }
 
 /// Settings' cards lay their bands out once an arrow less (the state's
@@ -5713,4 +5715,71 @@ fn drawing_ahead_never_reads_an_imported_skin_not_chosen() {
     assert!(drawn_with("idb:mine") > 0, "the chosen one too");
     assert_eq!(drawn_with("idb:other"), 0, "never another imported one");
     r.h.run(0.1);
+}
+
+/// Announcer lines (round S10, plan `announcer-revamp`, section 2.24) as
+/// its neighbors in Sound: a key opens its chooser of four, a pad's
+/// arrows and confirm pick, a tap on its card and on a tile picks; each
+/// stored at once; a level that speaks says a sample in the gesture, None
+/// says none, its voice kept.
+#[test]
+fn announcer_lines_take_keys_a_pad_and_a_pointer() {
+    use crate::state::settings::{AnnouncerLines, BUILT_IN_ANNOUNCER};
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Sound");
+    r.row("announcer_lines");
+    assert_eq!(r.state.borrow().value, "Normal");
+    // A key: Enter opens the chooser, Left and Enter pick Sparse.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let c = chooser(&r).expect("Announcer lines' chooser");
+    assert_eq!(c.tiles, ["None", "Sparse", "Normal", "Noisy"]);
+    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(stored().announcer_lines, AnnouncerLines::Sparse);
+    assert!(
+        r.logged(&format!("announce {BUILT_IN_ANNOUNCER}")),
+        "{:?}",
+        r.fake.log.borrow()
+    );
+    // A pad: its confirm opens it, Right twice and the confirm: Noisy.
+    r.h.run(0.3);
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.2);
+    assert!(chooser(&r).is_some(), "the chooser, by pad");
+    for _ in 0..2 {
+        r.h.pad(MenuAction::Right, true);
+        r.h.pad(MenuAction::Right, false);
+    }
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.3);
+    assert_eq!(stored().announcer_lines, AnnouncerLines::Noisy);
+    // A pointer: a tap on its card, a tap on None.
+    r.h.run(0.3);
+    let i = r
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == "announcer_lines")
+        .unwrap();
+    r.fake.log.borrow_mut().clear();
+    r.h.tap(PointerKind::Mouse, &format!("Option{i}"));
+    r.h.run(0.2);
+    assert!(chooser(&r).is_some(), "the chooser, by a tap");
+    r.h.tap(PointerKind::Mouse, "Tile0");
+    r.h.run(0.3);
+    let s = stored();
+    assert_eq!(
+        (s.announcer_lines, s.announcer.as_deref()),
+        (AnnouncerLines::None, Some(BUILT_IN_ANNOUNCER))
+    );
+    assert!(!r.logged("announce"), "{:?}", r.fake.log.borrow());
+    // At None the voice's rows are gone, the voice's own row stays.
+    let rows = r.state.borrow().option_rows.clone();
+    assert!(rows.iter().any(|o| o == "announcer"), "{rows:?}");
+    assert!(!rows.iter().any(|o| o == "announcer_volume"), "{rows:?}");
 }

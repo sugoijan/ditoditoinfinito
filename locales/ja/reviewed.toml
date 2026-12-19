@@ -5085,12 +5085,6 @@ text = "3051de6a003e92cf"
 by = "agent"
 date = "2026-12-01"
 
-[options-explain-announcer-off]
-source = "bb830ec7be46a4b3"
-text = "4f81cab8ec9a6a06"
-by = "agent"
-date = "2026-12-01"
-
 [options-explain-bans-bans]
 source = "ab9854ba12dcf528"
 text = "9e688d277554e069"

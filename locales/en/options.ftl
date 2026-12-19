@@ -668,6 +668,23 @@ options-announcer-description = { $platform ->
    *[desktop] A voice that comments on your plays and calls your grade: one that comes with the game, or an announcer pack (StepMania's, or its forks') in a song folder's Announcers folder.
 }
 
+# The announcer's description while Announcer lines (below) is None: the
+# voice can still be chosen, and stays silent.
+options-announcer-description-silent = The voice the announcer speaks with. It stays silent while Announcer lines is set to None; the voice chosen here speaks once you choose another setting there.
+
+# How much the announcer says while one plays: a row beside the announcer
+# in Settings → Sound. Its four values follow, each a word or two.
+options-announcer-lines = Announcer lines
+options-announcer-lines-description = How much the announcer says while you play. None keeps it silent everywhere and keeps the voice chosen for later.
+# The announcer says nothing (in plays, in song select, on the results).
+options-announcer-lines-none = None
+# Fewer comments, with longer quiet stretches.
+options-announcer-lines-sparse = Sparse
+# As the game has it by default.
+options-announcer-lines-normal = Normal
+# More comments, closer together.
+options-announcer-lines-noisy = Noisy
+
 # The language the chosen announcer speaks in, where it speaks several
 # (the built-in one: English and Japanese).
 options-announcer-language = Language
@@ -2294,11 +2311,15 @@ options-explain-score-percent = How near a perfect play you came, out of 100.
 options-explain-video-auto = Videos play; one that slows the game stops for the rest of its song.
 options-explain-video-on = Videos always play.
 options-explain-video-off = No videos: the song's picture instead.
-# The announcer: under Off; under one that comes with the game. (An
-# imported one says "Imported" or "In your song folders", as the arrows'
-# tiles do.)
-options-explain-announcer-off = No voice.
+# The announcer: under one that comes with the game. (An imported one
+# says "Imported" or "In your song folders", as the arrows' tiles do.)
 options-explain-announcer-bundled = Comes with the game.
+# Announcer lines: under each of its four values (None, Sparse, Normal,
+# Noisy), a sentence or two.
+options-explain-announcer-lines-none = The announcer says nothing, in plays or anywhere else. The voice you chose is kept.
+options-explain-announcer-lines-sparse = Fewer comments, with long quiet stretches between them. It still opens the song, calls your combo, a broken combo and the end.
+options-explain-announcer-lines-normal = The announcer as the game has it: comments through the song, and a word when things change.
+options-explain-announcer-lines-noisy = More comments, closer together, starting sooner in the song.
 # Language: under its first choice, "As the system (English)".
 options-explain-language-system = Follows this device's language.
 # Graphics (Advanced): Automatic, WebGL2 (the browsers' two ways of

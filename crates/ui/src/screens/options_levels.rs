@@ -94,6 +94,7 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("assist_clap", Basic),
     ("mine_sound", Advanced),
     ("announcer", Basic),
+    ("announcer_lines", Basic),
     ("announcer.language", Basic),
     ("announcer.tag.", Advanced),
     ("announcer.param.", Advanced),
