@@ -3241,6 +3241,16 @@ fn announcer_for<B>(
         .outlook
         .as_ref()
         .filter(|_| config.replay.is_none() && !auto_play);
+    // Its director's place by what the play is for (round EA, B5,
+    // proposed): a replay's, a calibration test's (which says nothing),
+    // else a play's (a stage's, below).
+    let place = if config.calibration.is_some() {
+        ddi_voice_director::Place::Calibration
+    } else if config.replay.is_some() {
+        ddi_voice_director::Place::Replay
+    } else {
+        ddi_voice_director::Place::Play
+    };
     let announcer = Announcer::new(
         config.calibration.is_none(),
         config.voice_volume,
@@ -3248,6 +3258,7 @@ fn announcer_for<B>(
         timing,
         first_note,
     )
+    .deciding_in(place)
     .at_level(config.announcer_level());
     let announcer = if config.restart {
         announcer.restarted()

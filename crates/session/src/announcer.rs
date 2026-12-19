@@ -1919,6 +1919,9 @@ pub struct Announcer<B> {
     prior: Option<Prior>,
     /// Off in calibration (nothing may cue the player).
     on: bool,
+    /// Where its director decides the play ([`Announcer::deciding_in`]):
+    /// a play's place, a replay's, a battle stage's.
+    place: Place,
     timing: Timing,
     /// The first note's song second.
     first_note: Option<f64>,
@@ -2078,6 +2081,7 @@ impl<B> Announcer<B> {
             volume,
             prior,
             on,
+            place: Place::Play,
             timing,
             first_note,
             example: None,
@@ -2126,7 +2130,16 @@ impl<B> Announcer<B> {
     /// name. Set before the play's other parts (a stage's place).
     pub fn at_level(mut self, level: Level) -> Announcer<B> {
         self.rules = rules_at(level);
-        self.director = director(self.rules, Place::Play, &self.timing);
+        self.director = director(self.rules, self.place, &self.timing);
+        self
+    }
+
+    /// Its director deciding the play at `place`: what the play is for
+    /// (round EA, B5, proposed: a replay's, a calibration test's), which
+    /// tells what a play's does but for what it reads of earlier plays.
+    pub fn deciding_in(mut self, place: Place) -> Announcer<B> {
+        self.place = place;
+        self.director = director(self.rules, place, &self.timing);
         self
     }
 
@@ -2337,6 +2350,7 @@ impl<B> Announcer<B> {
             opened: None,
             ending: None,
         });
+        self.place = Place::Stage;
         self.director = Director::new(self.rules, Place::Stage);
         self
     }
@@ -2427,9 +2441,8 @@ impl<B> Announcer<B> {
     /// Decided in `place` from the start (the director study's
     /// scenarios, compared with its run in `ddi-director-study`'s tests).
     #[doc(hidden)]
-    pub fn director_in(mut self, place: Place) -> Announcer<B> {
-        self.director = director(self.rules, place, &self.timing);
-        self
+    pub fn director_in(self, place: Place) -> Announcer<B> {
+        self.deciding_in(place)
     }
 
     /// The director's `moments` of the voice's instant `t`, raised as

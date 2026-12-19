@@ -355,6 +355,32 @@ fn a_replay_says_the_kept_plays_lines_at_their_song_times() {
     }
 }
 
+/// A replay's lines are decided in the director's place for a replay
+/// (round EA, B5, proposed: the core's place chosen from what the play
+/// is for), which tells what a play's does (no earlier plays read): its
+/// entries say so, the results' at the results.
+#[test]
+fn a_replay_is_decided_in_a_replay_s_place() {
+    use ddi_voice_director::Place;
+    let (_, p) = plays().into_iter().next().unwrap();
+    for made in [Made::Stored, Made::Seeded] {
+        let (_, said, s) = replay(
+            &p,
+            |_| {},
+            Some(voice(made.clone(), None, 0.0)),
+            &voiced(),
+            0.04,
+        );
+        assert_eq!(said, p.said, "{made:?}");
+        let places: Vec<Place> = s.announcer_trace().entries().map(|e| e.place).collect();
+        assert!(places.contains(&Place::Replay), "{made:?}: {places:?}");
+        assert!(
+            places.iter().all(|&at| matches!(at, Place::Replay | Place::Results)),
+            "{made:?}: {places:?}"
+        );
+    }
+}
+
 /// Another announcer (the play's not installed): the stored moments told
 /// by the director of the day, its takes drawn as the voice has them.
 /// With the same sounds, the same lines are said; with one longer, its
