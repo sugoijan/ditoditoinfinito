@@ -14,11 +14,11 @@ use ddi_chart::Tick;
 use ddi_ui::state::history::spots::{Span, Trouble};
 
 /// The first beat with a step.
-const FIRST_STEP: i64 = 8;
+pub(super) const FIRST_STEP: i64 = 8;
 
 /// A chart of `timing`'s tags (`#BPMS`, `#STOPS`, `#DELAYS`...), a step
 /// on every beat from [`FIRST_STEP`] to beat 191.
-fn chart(timing: &str) -> Song {
+pub(super) fn chart(timing: &str) -> Song {
     let rows = ["1000", "0100", "0010", "0001"];
     let mut text = format!(
         "#TITLE:Aim;#OFFSET:0;{timing}\n#NOTES:\n dance-single:\n :\n Hard:\n 9:\n 0,0,0,0,0:\n"
@@ -39,7 +39,7 @@ fn chart(timing: &str) -> Song {
 }
 
 /// A spot of `beats` beats from beat `from`.
-fn span(from: i64, beats: i64) -> Span {
+pub(super) fn span(from: i64, beats: i64) -> Span {
     Span {
         from: Tick::from_beats(from),
         first_note: Tick::from_beats(from),
@@ -102,7 +102,7 @@ fn said(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<(f64, f64)> {
 /// A frame of the tests' 60 a second: the moment is raised in the first
 /// frame at or past its time, so the voice ends at the aim or up to a
 /// frame after it.
-const FRAME: f64 = 1.0 / 60.0;
+pub(super) const FRAME: f64 = 1.0 / 60.0;
 
 /// On `timing`'s chart, a spot from beat 120 warned by a take of `take`
 /// seconds: its voice ends `gap` seconds before the spot's first note

@@ -347,6 +347,8 @@ pub struct Director<'a> {
     /// Since when the evaluation does not agree with itself
     /// ([`Tag::Unsettled`], round S4b): its remarks wait.
     unsettled: Option<f64>,
+    /// Until when the remarks keep quiet ([`Tag::Quiet`], round FD).
+    quiet: Option<f64>,
     /// Each kind said once a stretch ([`Tag::OnceAStretch`], round S9):
     /// the stretch it was last said in, and by which entry.
     stretch_said: BTreeMap<String, (u32, usize)>,
@@ -415,6 +417,7 @@ impl<'a> Director<'a> {
             last_remark: None,
             expected: Vec::new(),
             unsettled: None,
+            quiet: None,
             stretch_said: BTreeMap::new(),
             held: None,
             respaced: false,
@@ -1504,6 +1507,8 @@ impl<'a> Director<'a> {
             self.opens[usize::from(kind.has(Tag::Failing))] = m.until;
         } else if kind.has(Tag::Unsettled) {
             self.unsettled = m.until;
+        } else if kind.has(Tag::Quiet) {
+            self.quiet = m.until;
         } else {
             let subject = m.subject.unwrap_or(0);
             self.expected.retain(|e| e.0 != subject);
@@ -1580,6 +1585,12 @@ impl<'a> Director<'a> {
         // agree with itself.
         if let Some(since) = self.unsettled.filter(|_| kind.has(Tag::Evaluation)) {
             later(Hold::Unsettled { since }, crate::UNSETTLED);
+        }
+        // Round FD (proposed): none over a quiet stretch, but about
+        // failing, nor `late` after it, so that a line due as it ends
+        // (a spot's clean line) comes first.
+        if let Some(until) = self.quiet.filter(|_| !failing) {
+            later(Hold::Quiet { until }, until + s.late);
         }
         if let Some((end, by)) = self.last_end {
             let after = if failing {
