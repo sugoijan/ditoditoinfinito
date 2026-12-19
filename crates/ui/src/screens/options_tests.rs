@@ -5783,3 +5783,73 @@ fn announcer_lines_take_keys_a_pad_and_a_pointer() {
     assert!(rows.iter().any(|o| o == "announcer"), "{rows:?}");
     assert!(!rows.iter().any(|o| o == "announcer_volume"), "{rows:?}");
 }
+
+/// A band's heading never lies under a card (round S10): Sound with the
+/// built-in announcer listed with its languages has the announcer's band
+/// wrap to a second line (the voice, Announcer lines, Language, the
+/// volume, then Your own announcer), and the band after it starts beside
+/// that card, its heading in the gap over a line that had no heading
+/// row; it starts a line of its own instead, every heading clear of
+/// every card, in every section.
+#[test]
+fn no_heading_lies_under_a_card() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    let kept = ddi_library::announcer::Kept {
+        name: "Clank".into(),
+        bundled: true,
+        ini: Some(include_str!("../../../../assets/announcers/Clank/announcer.ini").into()),
+        voices: ["en", "ja"]
+            .into_iter()
+            .map(|l| {
+                (
+                    l.to_string(),
+                    [(
+                        "select music intro".to_string(),
+                        vec![format!("{l}/select music intro/a.mp3").into()],
+                    )]
+                    .into_iter()
+                    .collect(),
+                )
+            })
+            .collect(),
+        ..Default::default()
+    };
+    r.model.borrow_mut().set_announcers_kept(&[kept], true);
+    *r.feed.borrow_mut() = Some(r.model.borrow().data());
+    r.h.ui
+        .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+    r.h.run(0.3);
+    // Bounds are [left, top, right, bottom].
+    let overlap =
+        |a: [f32; 4], b: [f32; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    let mut sections = Vec::new();
+    for _ in 0..12 {
+        let name = r.state.borrow().section.clone();
+        if sections.contains(&name) {
+            break;
+        }
+        r.h.run(0.3);
+        let rows = r.state.borrow().option_rows.clone();
+        if name == "Sound" {
+            assert!(rows.iter().any(|o| o == "announcer.language"), "{rows:?}");
+        }
+        let cards: Vec<[f32; 4]> = (0..rows.len())
+            .filter_map(|i| r.h.ui.bounds(&format!("Option{i}")))
+            .collect();
+        for b in 0..24 {
+            let Some(head) = r.h.ui.bounds(&format!("Band{b}")) else {
+                continue;
+            };
+            for (i, c) in cards.iter().enumerate() {
+                assert!(
+                    !overlap(head, *c),
+                    "{name}: band {b}'s heading {head:?} under card {i} {c:?}"
+                );
+            }
+        }
+        sections.push(name);
+        r.h.key("Tab", "Tab");
+        r.h.run(0.05);
+    }
+    assert!(sections.iter().any(|s| s == "Sound"), "{sections:?}");
+}

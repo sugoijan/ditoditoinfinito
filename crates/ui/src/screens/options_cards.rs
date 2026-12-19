@@ -424,6 +424,10 @@ impl OptionsScreen {
                     line += 1;
                     line_y = Some(y);
                     col = 0;
+                    // A band's second line has no heading row: a band
+                    // after it starts a line of its own (round S10).
+                    line_head = false;
+                    line_lead = false;
                 }
                 line_h = card_h;
                 let ly = line_y.unwrap_or(y);
