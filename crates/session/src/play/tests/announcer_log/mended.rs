@@ -119,7 +119,7 @@ fn planned(p: &Played, log: &AnnouncerLog, day: Day) -> (SharedVoice<f64>, Optio
     while let Some(job) = reading.next_job() {
         let b = read(job.file.as_str());
         match reading.read(&job, b.as_deref(), true) {
-            Read::Decode(take) => {
+            Read::Decode { take, .. } => {
                 let b = b.unwrap();
                 let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());
                 let path = job.file.as_str();

@@ -635,8 +635,11 @@ pub struct Job {
 /// What a sound read is ([`Reading::read`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Read {
-    /// To decode, with its take where named.
-    Decode(Option<TakeId>),
+    /// To decode: its file's take, worked out once from its bytes (the
+    /// shells' key for the sounds kept decoded, [`super::cache`]), and
+    /// again as `take` where named ([`Takes::named`]; a stored take
+    /// checked always).
+    Decode { id: TakeId, take: Option<TakeId> },
     /// A stored take not as it was: replaced so (its line's takes drawn
     /// asked for next).
     Mend(Mend),
@@ -693,7 +696,11 @@ impl Reading {
     pub fn read(&mut self, job: &Job, bytes: Option<&[u8]>, named: bool) -> Read {
         let Some(k) = job.check else {
             return match bytes {
-                Some(b) => Read::Decode(named.then(|| TakeId::of(job.file.as_str(), b))),
+                Some(b) => {
+                    let id = TakeId::of(job.file.as_str(), b);
+                    let take = named.then(|| id.clone());
+                    Read::Decode { id, take }
+                }
                 None => Read::Failed,
             };
         };
@@ -702,7 +709,10 @@ impl Reading {
         let (line, take) = c.stored[k].clone();
         if bytes.is_some_and(|b| TakeId::of(&take.path, b) == take) {
             c.found[k] = true;
-            return Read::Decode(Some(take));
+            return Read::Decode {
+                id: take.clone(),
+                take: Some(take),
+            };
         }
         let files = (c.draws.iter())
             .find(|(l, _)| *l == line)
@@ -1214,7 +1224,7 @@ mod tests {
             asked.push(job.file.to_string());
             let b = read(job.file.as_str());
             match reading.read(&job, b.as_deref(), true) {
-                Read::Decode(take) => {
+                Read::Decode { take, .. } => {
                     let path = job.file.as_str();
                     v.add_sound(job.line, Some(job.rank), Some(path), take, (), 0.0);
                     decoded.push((job.line, job.rank, path.to_string()));
@@ -1332,6 +1342,49 @@ mod tests {
         .unwrap();
         assert!(matches!(plan.made, Some(Made::Play { .. })));
         assert!(Plan::make(&Takes::Run, "own", &kept, OF, |_| false).is_none());
+    }
+
+    /// Every sound to decode carries its file's take, the one key the
+    /// shells keep its decoded sound by ([`super::super::cache`]): a
+    /// replay's stored take found as it was, a drawn one, a run's (not
+    /// named) alike; `take` is that id where named, else none.
+    #[test]
+    fn every_sound_to_decode_carries_its_file_s_take() {
+        let kept = pack();
+        let bytes = |p: &str| format!("{p}!").into_bytes();
+        let stored = vec![
+            (
+                Line::Ready,
+                TakeId::of("gameplay ready/2.ogg", &bytes("gameplay ready/2.ogg")),
+            ),
+            (
+                Line::CommentHot,
+                TakeId::of("gameplay comment hot/4.ogg", b"changed"),
+            ),
+        ];
+        let replay = Takes::Replay {
+            seed: 5,
+            stored: Some(stored),
+        };
+        let mut run = Bags::new(42);
+        for (takes, named) in [(replay, true), (Takes::Play, true), (Takes::Run, false)] {
+            let plan = Plan::make(&takes, "own", &kept, OF, |draw| {
+                draw(&mut run);
+                true
+            })
+            .unwrap();
+            let mut reading = plan.reading();
+            let mut decoded = 0;
+            while let Some(job) = reading.next_job() {
+                let b = bytes(job.file.as_str());
+                if let Read::Decode { id, take } = reading.read(&job, Some(&b), named) {
+                    assert_eq!(id, TakeId::of(job.file.as_str(), &b), "{takes:?}");
+                    assert_eq!(take, named.then_some(id), "{takes:?}");
+                    decoded += 1;
+                }
+            }
+            assert!(decoded > 0, "{takes:?}");
+        }
     }
 
     /// Takes read as they come in any order (the web reads a few at

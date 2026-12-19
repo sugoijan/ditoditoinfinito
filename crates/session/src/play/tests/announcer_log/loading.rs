@@ -55,7 +55,7 @@ fn loader(p: &Played, log: &AnnouncerLog, day: Day, never: Option<Line>) -> VecD
         steps.push_back(Box::new(|_| {}));
         let line = job.line;
         steps.push_back(Box::new(move |v| match read {
-            Read::Decode(take) if Some(line) != never => {
+            Read::Decode { take, .. } if Some(line) != never => {
                 let b = b.unwrap();
                 let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());
                 let path = job.file.as_str();

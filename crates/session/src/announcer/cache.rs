@@ -16,6 +16,10 @@
 //!   and the web's [`BOUND`]); past it the sounds used least recently are
 //!   dropped first.
 
+use ddi_library::announcer::Kept;
+use ddi_ui::state::settings::Values;
+use ddi_voice_director::Level;
+
 use super::TakeId;
 
 /// The bytes of decoded sound kept at most (proposed): 64 MiB, about
@@ -34,9 +38,8 @@ pub struct Scope {
     /// The player's choices it was resolved with (`Kept::choice`), and
     /// the values given for them.
     pub choices: String,
-    /// The announcer's level, as each shell writes the player's
-    /// `announcer_lines` (its `Debug` form, `Normal`, `Sparse`…).
-    pub level: String,
+    /// The announcer's level, the player's `announcer_lines`.
+    pub level: Level,
     /// The game's language (its tag).
     pub language: String,
     /// The rate the sounds are decoded at, in Hz.
@@ -44,9 +47,31 @@ pub struct Scope {
 }
 
 impl Scope {
+    /// What announcer `key`'s sounds are decoded for, both shells': its
+    /// pack's files resolved as `kept` (with the player's values
+    /// `values`), the level `level`, the game's language `language`, the
+    /// rate `rate` in Hz.
+    pub fn new(
+        key: &str,
+        kept: &Kept,
+        values: &Values,
+        level: Level,
+        language: &str,
+        rate: u32,
+    ) -> Scope {
+        Scope {
+            key: key.to_string(),
+            files: Scope::files_of(kept),
+            choices: format!("{} {values:?}", kept.choice),
+            level,
+            language: language.to_string(),
+            rate,
+        }
+    }
+
     /// A fingerprint of `kept`'s files: every list of sounds' paths, in
     /// order, and their bytes and count in all.
-    pub fn files_of(kept: &ddi_library::announcer::Kept) -> u64 {
+    pub fn files_of(kept: &Kept) -> u64 {
         let mut text = format!("{} {}\n", kept.files, kept.bytes);
         for (line, files) in &kept.lines {
             text.push_str(line);
@@ -196,7 +221,7 @@ mod tests {
             key: key.into(),
             files: 1,
             choices: String::new(),
-            level: "normal".into(),
+            level: Level::Normal,
             language: "en".into(),
             rate: 48_000,
         }
@@ -272,7 +297,7 @@ mod tests {
                 ..base.clone()
             },
             Scope {
-                level: "sparse".into(),
+                level: Level::Sparse,
                 ..base.clone()
             },
             Scope {

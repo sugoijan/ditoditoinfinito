@@ -990,7 +990,7 @@ fn a_file_taken_twice_keeps_both_its_takes_through_the_plan() {
         let mut reading = plan.reading();
         while let Some(job) = reading.next_job() {
             let path = job.file.as_str();
-            if let Read::Decode(take) = reading.read(&job, Some(path.as_bytes()), true) {
+            if let Read::Decode { take, .. } = reading.read(&job, Some(path.as_bytes()), true) {
                 v.add_sound(job.line, Some(job.rank), Some(path), take, 1.0, 0.0);
             }
         }

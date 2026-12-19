@@ -382,7 +382,7 @@ fn a_line_ahead_past_a_take_replaced_by_a_longer_one_is_taken_back() {
         let r = reading.read(&job, b.as_deref(), true);
         let line = job.line;
         let step: Step = Box::new(move |v| match r {
-            Read::Decode(take) => {
+            Read::Decode { take, .. } => {
                 let b = b.unwrap();
                 let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());
                 v.add_sound(

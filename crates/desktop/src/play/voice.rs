@@ -187,10 +187,7 @@ impl VoiceLoad {
         let test_bags = TEST_BAGS.with_borrow(Clone::clone);
         let own_bags = test_bags.clone();
         let test_sounds = TEST_SOUNDS.with_borrow(Clone::clone);
-        let level = format!(
-            "{:?}",
-            ddi_ui::state::settings::Settings::cached().announcer_lines
-        );
+        let level = ddi_ui::state::settings::Settings::cached().announcer_lines;
         // The player's choices for each announcer (its language), read
         // here: the game's language is this thread's.
         let params = ddi_ui::state::settings::Settings::cached()
@@ -260,14 +257,7 @@ impl VoiceLoad {
                 // its files, the player's choices, the level and the
                 // language (round EA, B7).
                 let sounds: &Mutex<Sounds<Sound>> = test_sounds.as_deref().unwrap_or(&SOUNDS);
-                let scope = Scope {
-                    key: key.clone(),
-                    files: Scope::files_of(&kept),
-                    choices: format!("{} {values:?}", kept.choice),
-                    level: level.clone(),
-                    language: game.clone(),
-                    rate,
-                };
+                let scope = Scope::new(&key, &kept, &values, level, &game, rate);
                 let plan = Plan::make(&takes, &key, &kept, of, |draw| match bags.lock() {
                     Ok(mut bags) => {
                         draw(&mut bags);
@@ -294,12 +284,11 @@ impl VoiceLoad {
                 while let Some(job) = reading.next_job() {
                     let bytes = read(&job.file);
                     let arrived = match reading.read(&job, bytes.as_deref(), takes.named()) {
-                        Read::Decode(take) => bytes
+                        Read::Decode { id, take } => bytes
                             .ok_or("not read")
                             .and_then(|bytes| {
                                 // Kept from an earlier play where its bytes
                                 // are the same, else decoded and kept.
-                                let id = TakeId::of(job.file.as_str(), &bytes);
                                 if let Some(kept) =
                                     sounds.lock().ok().and_then(|mut s| s.get(&scope, &id))
                                 {

@@ -26,7 +26,7 @@ use ddi_platform::AudioBackend;
 use ddi_session::announcer::cache::{self, Scope, Sounds};
 use ddi_session::announcer::kept::{self, Listed, Plan, Read, Reading, ReplayAsk, Takes};
 use ddi_session::announcer::scene::director::StagedVoice;
-use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice, TakeId};
+use ddi_session::announcer::{Bags, For, MenuSaid, MenuVoice, SharedVoice};
 use wasm_bindgen::JsValue;
 use web_sys::AudioBuffer;
 use web_sys::Blob;
@@ -347,14 +347,14 @@ pub(crate) fn load_voice(
             // decoded for (round EA, B7).
             let settings = crate::settings::Settings::load();
             let values = given.unwrap_or_else(|| settings.announcer_params(&key));
-            let scope = Scope {
-                key: key.clone(),
-                files: Scope::files_of(&kept),
-                choices: format!("{} {values:?}", kept.choice),
-                level: format!("{:?}", settings.announcer_lines),
-                language: game_language().to_string(),
-                rate: RATE,
-            };
+            let scope = Scope::new(
+                &key,
+                &kept,
+                &values,
+                settings.announcer_lines,
+                game_language(),
+                RATE,
+            );
             // Round SF: song select's voice made on a script the clock
             // alone stopped is made again at its next line.
             if clock && of == For::Menu {
@@ -466,10 +466,9 @@ impl Load {
             let bytes = sound(&self.source, &self.key, &path).await.ok();
             let read = (self.reading.borrow_mut()).read(&job, bytes.as_deref(), self.named);
             let decoded = match (read, bytes) {
-                (Read::Decode(take), Some(bytes)) => {
+                (Read::Decode { id, take }, Some(bytes)) => {
                     // Kept from an earlier play where its bytes are the
                     // same, else decoded and kept (round EA, B7).
-                    let id = TakeId::of(&path, &bytes);
                     match SOUNDS.with_borrow_mut(|s| s.get(&self.scope, &id)) {
                         Some((buffer, tail)) => Ok((buffer, tail, take)),
                         None => self
