@@ -2081,37 +2081,47 @@ fn frame_cost() {
 fn the_levels_rules_serialize_as_pinned() {
     use ddi_voice_director::Level;
     assert!(std::ptr::eq(rules_at(Level::Normal), rules()));
-    // Each with its pin now, before round EA's B3 (the study's switches
-    // gone), and before round FD's quiet marker (proposed), which alone
-    // moved them.
+    // Each with its pin now, before round EA's restart tag (B5), before
+    // its B3 (the study's switches gone), and before round FD's quiet
+    // marker (proposed), which alone moved them.
     let pins = [
         (
             Level::None,
+            (14167, "dc50ae85d6ba3cf586e8ad60674ca78b"),
             (14148, "d298a3cb0cd496cbc6bd860dbe46ff6f"),
             (14551, "039c76eea5c850540575279bcefa6922"),
             "672c1d8d763c9543ee1813c88165e7c3",
         ),
         (
             Level::Sparse,
+            (14226, "2c0e2c3b3a18b0c22ae0d9fe82843029"),
             (14207, "dce904b28ba3285d90404a92befd6935"),
             (14610, "6b5925a7894bad17fcd25107aef2dcda"),
             "4acc9a3ac08b9be7c6275f8230b4b1cb",
         ),
         (
             Level::Noisy,
+            (14166, "7b3e23d5ae41210663787e7a803a110d"),
             (14147, "cca0c949bc6653fc0c037ff6c18f28f9"),
             (14550, "964d8c58564c5430d4e26bc65dc7dc18"),
             "45051abb6e5d27293a20e8eb31452b11",
         ),
     ];
     let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
-    for (level, now, (len, hash), before) in pins {
+    for (level, now, b3, (len, hash), before) in pins {
         let json = serde_json::to_string(rules_at(level)).unwrap();
         let h = TakeId::of("", json.as_bytes()).hash;
         assert_eq!(
             (json.len(), format!("{h:032x}")),
             (now.0, now.1.to_string()),
             "{level:?}"
+        );
+        let json = without_restart_tag(&json);
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (b3.0, b3.1.to_string()),
+            "{level:?} before round EA's restart tag"
         );
         // Before round EA, B3: the study's switches back, and nothing
         // else.
@@ -2133,6 +2143,22 @@ fn the_levels_rules_serialize_as_pinned() {
 /// end, decided as the game says them (the lamp at the play's end;
 /// cleared for Absolute Dito), and their markers, which only their
 /// earlier proposals raised. Rules written with them still read.
+/// A quick restart's opening is the one kind tagged so (round EA, B5),
+/// at every level: a kept play that opened with it is replayed as one.
+#[test]
+fn a_quick_restart_is_the_one_kind_tagged_restart() {
+    use ddi_voice_director::{Level, Tag};
+    for level in [Level::None, Level::Sparse, Level::Normal, Level::Noisy] {
+        let tagged: Vec<&str> = rules_at(level)
+            .kinds
+            .iter()
+            .filter(|k| k.has(Tag::Restart))
+            .map(|k| k.id.as_str())
+            .collect();
+        assert_eq!(tagged, ["restart"], "{level:?}");
+    }
+}
+
 #[test]
 fn the_rules_keep_no_switch_only_the_study_read() {
     let r = ddi_voice_director::Rules::default();
@@ -2149,6 +2175,15 @@ fn the_rules_keep_no_switch_only_the_study_read() {
     old["choices"]["absolute_end"] = "silent".into();
     let read: ddi_voice_director::Rules = serde_json::from_value(old).unwrap();
     assert_eq!(read, r);
+}
+
+/// Serialized rules as they were before round EA's restart tag (B5).
+fn without_restart_tag(json: &str) -> String {
+    json.replacen(
+        r#""line":"gameplay restart","tags":["restart"]"#,
+        r#""line":"gameplay restart""#,
+        1,
+    )
 }
 
 /// Serialized rules as they were before round EA, B3: the choices' three
@@ -2192,6 +2227,13 @@ fn with_study_switches(json: &str) -> String {
 #[test]
 fn the_rules_serialize_as_pinned() {
     let json = serde_json::to_string(rules()).unwrap();
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14147, "f4a08d4e92eb26d8700f3b042a9cff52".to_string())
+    );
+    // Round EA, B5: a quick restart's tag, and nothing else.
+    let json = without_restart_tag(&json);
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),

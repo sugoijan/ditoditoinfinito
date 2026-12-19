@@ -272,6 +272,10 @@ pub enum Tag {
     /// starts ([`crate::Hold::Quiet`]); those about failing
     /// ([`Tag::Failing`]) are not held.
     Quiet,
+    /// A quick restart's opening (`gameplay restart`): a kept play that
+    /// opened with it is replayed as one (round EA, B5, in place of its
+    /// id).
+    Restart,
     /// A remark of the evaluation's form (round S4b; `remark_rough` to
     /// `remark_on_fire`): one the pack has no line for still takes the
     /// place of a remark held back (the state of then has nothing to say:
@@ -958,7 +962,7 @@ fn kinds() -> Vec<Kind> {
             .tags(&[Tag::Stop]),
         opening("ready", "gameplay ready"),
         opening("here_we_go", "gameplay here we go normal"),
-        opening("restart", "gameplay restart"),
+        opening("restart", "gameplay restart").tags(&[Tag::Restart]),
         Kind::new("milestone", Play, Remark, Praise)
             .worth(1.0)
             .line("gameplay 100 combo")
