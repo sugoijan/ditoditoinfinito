@@ -489,13 +489,13 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
     let line = |v: &serde_json::Value, kind: &str| -> Option<String> {
         trace(v).into_iter().find(|t| t.0 == kind).and_then(|t| t.2)
     };
-    // The lamp alone: a pack without the lamp's lines says StepMania's
-    // play line for the full combo, then nothing more at the end.
+    // The lamp alone: the Great Flag's line, then nothing more at the end
+    // (the pack has the lamp's lines now, so no fallback is taken).
     let v = run("lamp-alone-fallback", None);
     assert_eq!(kinds(&v), [p("end_lamp", "said"), p("grade", "said")]);
     assert_eq!(
         line(&v, "end_lamp").as_deref(),
-        Some("gameplay full combo w3")
+        Some("gameplay lamp great flag")
     );
     // The landing: the grade's, the record's, then near next.
     let v = run("record-near-next", None);
