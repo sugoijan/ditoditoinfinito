@@ -358,11 +358,7 @@ pub(crate) fn load_voice(
             // Round SF: song select's voice made on a script the clock
             // alone stopped is made again at its next line.
             if clock && of == For::Menu {
-                MENU.with_borrow_mut(|m| {
-                    if let Some(m) = m.as_mut().filter(|m| Rc::ptr_eq(&m.alive, &alive)) {
-                        m.again = true;
-                    }
-                });
+                menu_again(&alive);
             }
             // A replay's own announcer: its stored takes, each checked as
             // it is read (plan `announcer-revamp`, section 2.22; round EA,
@@ -422,13 +418,19 @@ pub(crate) fn load_voice(
                 // storage not read: round R5D) is made again at its next
                 // line, as one whose script the clock stopped.
                 if kind == "not opened" && of == For::Menu {
-                    MENU.with_borrow_mut(|m| {
-                        if let Some(m) = m.as_mut().filter(|m| Rc::ptr_eq(&m.alive, &alive)) {
-                            m.again = true;
-                        }
-                    });
+                    menu_again(&alive);
                 }
             }
+        }
+    });
+}
+
+/// Song select's voice whose load is `alive`, where it is still the one
+/// kept, made again at its next line (round SF; round R5D).
+fn menu_again(alive: &Rc<Cell<bool>>) {
+    MENU.with_borrow_mut(|m| {
+        if let Some(m) = m.as_mut().filter(|m| Rc::ptr_eq(&m.alive, alive)) {
+            m.again = true;
         }
     });
 }
