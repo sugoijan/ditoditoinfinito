@@ -574,16 +574,16 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
     // room confirmed, the later: confirmed 6 s in, at 37.3 and 38.35.
     let t = trace(&run("stage-confirmed-late", None));
     assert_eq!((t[2].3, t[3].3), (Some(37.3), Some(38.35)));
-    // A pack without the new lines: today's not won, in the stage and the
-    // match.
+    // Fourth: placed, in the stage and the match (the pack has the new
+    // lines now, so today's not won, their fallback, is not taken).
     let v = run("stage-no-lines", None);
     assert_eq!(
         line(&v, "stage_placed").as_deref(),
-        Some("battle stage not won")
+        Some("battle stage placed")
     );
     assert_eq!(
         line(&v, "match_placed").as_deref(),
-        Some("battle match not won")
+        Some("battle match placed")
     );
     // A press: the grade's line alone (O18).
     assert_eq!(
