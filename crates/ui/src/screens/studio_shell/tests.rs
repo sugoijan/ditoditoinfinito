@@ -493,3 +493,82 @@ fn a_lines_class_and_a_takes_sense_are_chosen_over_the_page() {
         "{names:?}"
     );
 }
+
+/// Round FD, item 3: in the studio's lists (a line's Kind… and Tone…, a
+/// recording's Tags…, Move… and Also for…) Close is out of the grid of
+/// choices: below every one of them, on a row of its own, as the other
+/// dialogs have their foot; still the last a key reaches.
+#[test]
+fn close_sits_under_the_studios_lists_not_among_their_choices() {
+    ddi_l10n::set_language("en");
+    let host = Fake::new();
+    let take = host
+        .state
+        .draft
+        .borrow_mut()
+        .add("gameplay combo stopped.mp3", 1, MP3);
+    host.state.view.borrow_mut().details = true;
+    let shell: super::super::page::PageShell = {
+        let weak = Rc::downgrade(&host);
+        Rc::new(move |c, cx| call(&weak.upgrade()?, c, cx))
+    };
+    let feed: super::super::page::PageFeed = Rc::default();
+    let page = PageScreen::new(host.env.clone(), studio::NAME, doc_of(&*host))
+        .with_shell(shell, feed.clone());
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(page);
+    h.run(0.3);
+    for id in [
+        "class:gameplay combo stopped".to_string(),
+        "sense:gameplay combo stopped".to_string(),
+        format!("tags:{take}"),
+        format!("move:{take}"),
+        format!("also:{take}"),
+    ] {
+        let items = host.env.state.borrow().page_items.clone();
+        let at = items
+            .iter()
+            .position(|i| *i == format!("button:{id}"))
+            .unwrap_or_else(|| panic!("{id} not in {items:?}")) as i32;
+        for _ in 0..items.len() {
+            let focus = host.env.state.borrow().page_focus;
+            if focus == at {
+                break;
+            }
+            let key = if focus < at { "ArrowDown" } else { "ArrowUp" };
+            h.key(key, key);
+        }
+        h.key("Enter", "Enter");
+        h.run(0.3);
+        assert_eq!(
+            h.ui.layers().last().map(|l| l.name.clone()).as_deref(),
+            Some("editor-actions"),
+            "{id}"
+        );
+        let names: Vec<String> = host.env.state.borrow().page_items.clone();
+        assert_eq!(names.last().map(String::as_str), Some("Close"), "{id}");
+        let close = h.ui.bounds("Close").expect("Close");
+        let lowest = names
+            .iter()
+            .filter(|n| n.as_str() != "Close")
+            .map(|n| h.ui.bounds(n).unwrap_or_else(|| panic!("{id}: no {n}"))[3])
+            .fold(f32::MIN, f32::max);
+        assert!(
+            close[1] > lowest,
+            "{id}: Close {close:?} among the choices (lowest ends at {lowest})"
+        );
+        // Close closes, back on the page.
+        h.key("Escape", "Escape");
+        h.run(0.3);
+        *feed.borrow_mut() = Some(doc_of(&*host));
+        h.ui.broadcast(crate::message::Message::new(
+            super::super::page::PAGE_CHANGED,
+        ));
+        h.run(0.3);
+        assert_ne!(
+            h.ui.layers().last().map(|l| l.name.clone()).as_deref(),
+            Some("editor-actions"),
+            "{id}"
+        );
+    }
+}

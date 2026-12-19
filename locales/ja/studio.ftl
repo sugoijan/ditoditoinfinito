@@ -458,6 +458,20 @@ studio-line-sense-yours = { $sense ->
    *[neutral] パックのスクリプトで、ほめ言葉でも悪い知らせでもないものとして再生します。
 }
 
+studio-line-class-moment = { $class ->
+    [opening] パックで選んだ扱いです。本来は開始のセリフです。
+    [urgent] パックで選んだ扱いです。本来は緊急のセリフです。
+    [outcome] パックで選んだ扱いです。本来は結果のセリフです。
+    [event] パックで選んだ扱いです。本来はイベントのセリフです。
+   *[remark] パックで選んだ扱いです。本来は一言です。
+}
+
+studio-line-sense-moment = { $sense ->
+    [praise] パックで選んだ扱いです。本来はほめ言葉として再生します。
+    [bad_news] パックで選んだ扱いです。本来は悪い知らせとして再生します。
+   *[neutral] パックで選んだ扱いです。本来はほめ言葉でも悪い知らせでもないものとして再生します。
+}
+
 studio-take-sense = { $sense ->
     [praise] この録音は、ほめ言葉として再生します。
     [bad_news] この録音は、悪い知らせとして再生します。
