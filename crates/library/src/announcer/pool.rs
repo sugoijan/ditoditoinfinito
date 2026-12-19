@@ -121,11 +121,58 @@ pub struct Marks {
     /// By the line's folder, then the take's path.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub takes: BTreeMap<String, BTreeMap<String, TakeMark>>,
+    /// A file taken for one line by several takes with other marks
+    /// (round FD, item 1): by the line's folder, then the file's path,
+    /// each of its sounds' marks in the order the line lists them
+    /// ([`Kept::lines`]: each take's, as many times as its weight); such
+    /// a file is not in [`Marks::takes`] for that line. Its `k`th sound
+    /// the voice holds says the `k`th, wrapping ([`Marks::take_at`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub each: BTreeMap<String, BTreeMap<String, Vec<TakeMark>>>,
+    /// The files its script takes twice for one line with other marks
+    /// or tags ([`Twice`]): what the log says as its voice is made.
+    #[serde(skip)]
+    pub twice: Vec<Twice>,
+}
+
+/// A file a pack's script takes twice for one line with another `when`,
+/// sense or tags (round FD, item 1, the maintainer, 2026-12-19: allowed,
+/// "maybe to have a placeholder while a final line isn't recorded yet",
+/// and the author warned): two takes, each with its own marks; which
+/// differ.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Twice {
+    /// Its path in the pack.
+    pub file: String,
+    pub line: Line,
+    pub tags: bool,
+    pub when: bool,
+    pub sense: bool,
+}
+
+impl Twice {
+    /// How its takes differ, in the log's fixed words (`tags`, `when`,
+    /// `sense`, apart by commas).
+    pub fn differ(&self) -> String {
+        [
+            (self.tags, "tags"),
+            (self.when, "when"),
+            (self.sense, "sense"),
+        ]
+        .iter()
+        .filter(|(d, _)| *d)
+        .map(|(_, w)| *w)
+        .collect::<Vec<_>>()
+        .join(",")
+    }
 }
 
 impl Marks {
     pub fn is_empty(&self) -> bool {
-        self.lines.is_empty() && self.takes.is_empty()
+        self.lines.is_empty()
+            && self.takes.is_empty()
+            && self.each.is_empty()
+            && self.twice.is_empty()
     }
 
     /// The pack's mark for `line` (by folder), if it gave one.
@@ -133,9 +180,22 @@ impl Marks {
         self.lines.get(folder)
     }
 
-    /// The pack's mark for take `file` of `line` (by folder).
+    /// The pack's mark for take `file` of `line` (by folder): a file
+    /// several takes of the line share with other marks has none here
+    /// ([`Marks::take_at`]).
     pub fn take(&self, folder: &str, file: &str) -> Option<&TakeMark> {
         self.takes.get(folder).and_then(|t| t.get(file))
+    }
+
+    /// The pack's mark for the `k`th sound of file `file` of `line` (by
+    /// folder) a voice holds, from 0: of a file several takes of the line
+    /// share with other marks, the `k`th of theirs, wrapping
+    /// ([`Marks::each`]); else [`Marks::take`]'s.
+    pub fn take_at(&self, folder: &str, file: &str, k: usize) -> Option<&TakeMark> {
+        match self.each.get(folder).and_then(|e| e.get(file)) {
+            Some(marks) if !marks.is_empty() => marks.get(k % marks.len()),
+            _ => self.take(folder, file),
+        }
     }
 
     /// Whether any take of `line` (by folder) is said only under
@@ -144,6 +204,10 @@ impl Marks {
         self.takes
             .get(folder)
             .is_some_and(|t| t.values().any(|m| m.when.is_some()))
+            || self
+                .each
+                .get(folder)
+                .is_some_and(|e| e.values().flatten().any(|m| m.when.is_some()))
     }
 }
 
@@ -170,6 +234,9 @@ pub struct Pool {
     /// Its script's classes and senses for its lines (`pack:line`), by
     /// line, in the order given.
     pub lines: Vec<(Line, LineMark)>,
+    /// The files its script takes twice for one line with other marks or
+    /// tags (round FD, item 1).
+    pub twice: Vec<Twice>,
 }
 
 /// What `announcer.ini` declares: the pack's names, its Language
@@ -427,6 +494,7 @@ impl Pool {
             languages,
             tags: Vec::new(),
             lines: Vec::new(),
+            twice: Vec::new(),
         }
     }
 
@@ -463,6 +531,7 @@ impl Pool {
             languages,
             tags: scripted.tags,
             lines: scripted.lines,
+            twice: scripted.twice,
         }
     }
 
@@ -503,6 +572,9 @@ impl Pool {
         let mixed = languages.len() > 1;
         let mut lines: BTreeMap<String, Vec<RelPathBuf>> = BTreeMap::new();
         let mut marks = Marks::default();
+        // Each line's files' sounds' marks, in the order listed (round FD:
+        // a file several takes share keeps each take's own).
+        let mut sounds: BTreeMap<(String, String), Vec<TakeMark>> = BTreeMap::new();
         for take in &self.takes {
             if take
                 .lang
@@ -522,19 +594,32 @@ impl Pool {
             let mark = TakeMark::of(take);
             for &event in &take.events {
                 let folder = event.folder();
-                if copies > 0 && !mark.is_empty() {
-                    marks
-                        .takes
-                        .entry(folder.clone())
-                        .or_default()
-                        .insert(take.file.to_string(), mark.clone());
-                }
+                let of = sounds
+                    .entry((folder.clone(), take.file.to_string()))
+                    .or_default();
                 let files = lines.entry(folder).or_default();
                 for _ in 0..copies {
                     files.push(take.file.clone());
+                    of.push(mark.clone());
                 }
             }
         }
+        for ((folder, file), of) in sounds {
+            match of.first() {
+                Some(first) if of.iter().any(|m| m != first) => {
+                    marks.each.entry(folder).or_default().insert(file, of);
+                }
+                Some(first) if !first.is_empty() => {
+                    marks
+                        .takes
+                        .entry(folder)
+                        .or_default()
+                        .insert(file, first.clone());
+                }
+                _ => {}
+            }
+        }
+        marks.twice = self.twice.clone();
         lines.retain(|_, f| !f.is_empty());
         for (line, mark) in &self.lines {
             if *mark != LineMark::default() {

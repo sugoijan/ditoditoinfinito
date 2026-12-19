@@ -1046,6 +1046,26 @@ studio-warn-long-urgent = At { $seconds } s this is long for an urgent line (ove
 #   $landing (String) - when the grade can first appear after the play ends, seconds, one decimal ("3.2")
 studio-warn-reaches-landing = At { $seconds } s it is still being said when the results' grade can first appear ({ $landing } s after the play ends): the grade's line waits for it, or cuts it short if it runs on much longer.
 
+# Beside a line, after a pack made before was imported: its script used
+# one recording twice for this line, the two told apart by other tags,
+# other moments (its script's "when") or another way of being said
+# (praise, bad news or neither). Allowed (a stand-in for a recording not
+# made yet, say): the game says each as its own; the draft keeps the
+# recording once, with the first moments and the first way of being
+# said either take gives.
+# Variables:
+#   $file (String) - the recording's path in the pack (data)
+#   $differ (String) - how the two differ: "tags", "when", "sense", "tags-when", "tags-sense", "when-sense" or "all"
+studio-warn-taken-twice = { $differ ->
+    [tags] The pack uses { $file } twice for this line, with other tags. The game says each as a recording of its own; the draft keeps it as one recording, with the tags of both.
+    [when] The pack uses { $file } twice for this line, at other moments. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [sense] The pack uses { $file } twice for this line, said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [tags-when] The pack uses { $file } twice for this line, with other tags and at other moments. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [tags-sense] The pack uses { $file } twice for this line, with other tags and said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+    [when-sense] The pack uses { $file } twice for this line, at other moments and said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+   *[all] The pack uses { $file } twice for this line, with other tags, at other moments and said as other news. The game says each as a recording of its own; the draft keeps it as one recording, with the first moments and the first news either gives.
+}
+
 ## With the details on: what tidying did to a recording (one line, muted).
 
 studio-tidied-as-recorded = As recorded

@@ -281,6 +281,9 @@ pub struct Scripted {
     /// The classes and senses it gives its lines (`pack:line`, round
     /// S7a), in the order given.
     pub lines: Vec<(Line, LineMark)>,
+    /// The files it takes twice for one line with another `when`, sense
+    /// or tags (round FD, item 1): kept, each take its own, and said.
+    pub twice: Vec<super::pool::Twice>,
 }
 
 /// The shell's clock and a seed only it knows, for scripts' runs: the
@@ -501,8 +504,9 @@ fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
     let known: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut out = Scripted::default();
     // Each line's files taken so far, with the take that first took each:
-    // marks are kept by line and file (`pool::Marks`), so a file taken
-    // again for one of its lines must carry the same marks.
+    // a file taken again for one of its lines with other marks or tags is
+    // two takes, each its own (round FD, item 1; refused whole since
+    // review 5 until then, its marks once merged unseen), and said.
     let mut taken: BTreeMap<(&str, Line), usize> = BTreeMap::new();
     for record in records {
         let record = std::str::from_utf8(record).map_err(|_| "a name is not UTF-8".to_string())?;
@@ -521,13 +525,35 @@ fn read(records: &[Vec<u8>], files: &[String]) -> Result<Scripted, String> {
                 if let Some(&file) = known.get(file) {
                     for &line in &t.events {
                         let first = *taken.entry((file, line)).or_insert(out.takes.len());
-                        if let Some(f) = out.takes.get(first)
-                            && (f.sense, &f.when) != (t.sense, &t.when)
+                        let Some(f) = out.takes.get(first) else {
+                            continue;
+                        };
+                        let (tags, when, sense) = (
+                            f.tags.iter().collect::<BTreeSet<_>>()
+                                != t.tags.iter().collect::<BTreeSet<_>>(),
+                            f.when != t.when,
+                            f.sense != t.sense,
+                        );
+                        if !(tags || when || sense) {
+                            continue;
+                        }
+                        match out
+                            .twice
+                            .iter_mut()
+                            .find(|w| w.file == file && w.line == line)
                         {
-                            return Err(format!(
-                                "{file} is taken twice for {} with another when or sense",
-                                line.folder()
-                            ));
+                            Some(w) => {
+                                w.tags |= tags;
+                                w.when |= when;
+                                w.sense |= sense;
+                            }
+                            None => out.twice.push(super::pool::Twice {
+                                file: file.to_string(),
+                                line,
+                                tags,
+                                when,
+                                sense,
+                            }),
                         }
                     }
                 }

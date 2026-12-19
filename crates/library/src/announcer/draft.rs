@@ -154,6 +154,10 @@ pub struct PackPlan {
     /// The classes and senses its script gives its lines (round S7b).
     pub lines: Vec<(Line, LineMark)>,
     pub lost: Vec<Lost>,
+    /// The sounds its script takes twice for one line with other marks
+    /// or tags (round FD, item 1): the game keeps them two takes, the
+    /// draft one recording (the first take's), each said on its line.
+    pub twice: Vec<super::pool::Twice>,
 }
 
 /// A declared pack among `listed` (paths and sizes) read through the
@@ -190,6 +194,7 @@ pub fn read_pack(
             })
             .collect(),
         lines: pool.lines.clone(),
+        twice: pool.twice.clone(),
         ..PackPlan::default()
     };
     match refused {
@@ -245,7 +250,14 @@ pub fn read_pack(
                 if p.lang != lang {
                     two += 1;
                 }
-                if (p.sense, &p.when) != (t.sense, &t.when) {
+                // A file taken twice for its own line alone is said on that
+                // line instead (round FD, `PackPlan::twice`).
+                let own = |l: &Line| {
+                    pool.twice
+                        .iter()
+                        .any(|w| w.file == t.file.as_str() && w.line == *l)
+                };
+                if (p.sense, &p.when) != (t.sense, &t.when) && !t.events.iter().all(own) {
                     marked.insert(path.clone());
                 }
                 p.sense = p.sense.or(t.sense);
@@ -1983,6 +1995,7 @@ impl Draft {
                 })
                 .collect(),
             lines: self.written_marks(),
+            twice: Vec::new(),
         }
     }
 

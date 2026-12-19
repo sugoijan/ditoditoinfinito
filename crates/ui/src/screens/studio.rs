@@ -51,6 +51,10 @@ pub struct View {
     /// What the pack imported last says that the draft could not carry
     /// over ([`lost_text`]), shown under the status.
     pub lost: Vec<String>,
+    /// The sounds the pack imported last took twice for one line with
+    /// other marks or tags (round FD, item 1), each said on its line
+    /// with its other warnings.
+    pub twice: Vec<ddi_library::announcer::pool::Twice>,
     /// How long after a play's end its results' grade lands at the
     /// earliest, under the theme's reveal ([`earliest_landing`], set by
     /// the shell); none: under the reveal's defaults.
@@ -676,6 +680,9 @@ fn line_zone(
     for w in warnings.iter().filter(|w| w.take().is_none()) {
         body.push(Block::Note(warning_text(w, line).into()));
     }
+    for t in view.twice.iter().filter(|t| t.line == line) {
+        body.push(Block::Note(twice_text(t).into()));
+    }
     // Which languages have it, where there are several.
     if draft.languages.len() > 1 {
         let langs = draft.languages_of(line);
@@ -859,6 +866,22 @@ fn language_blocks(draft: &Draft) -> Vec<Block> {
         out.extend(switch("mixed", m::mixed(state(draft.mixed)), m::mixed_description()));
     }
     out
+}
+
+/// A sound the pack imported took twice for one line with other marks
+/// or tags, in a sentence (round FD, item 1): which file, how the takes
+/// differ.
+pub fn twice_text(t: &ddi_library::announcer::pool::Twice) -> UiText {
+    let differ = match (t.tags, t.when, t.sense) {
+        (true, false, false) => "tags",
+        (false, true, false) => "when",
+        (false, false, true) => "sense",
+        (true, true, false) => "tags-when",
+        (true, false, true) => "tags-sense",
+        (false, true, true) => "when-sense",
+        _ => "all",
+    };
+    m::warn_taken_twice(UiText::data(t.file.clone()), differ)
 }
 
 /// What a pack imported says that the draft could not carry over, in a

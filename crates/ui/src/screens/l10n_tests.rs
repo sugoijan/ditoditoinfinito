@@ -463,6 +463,26 @@ fn studio_texts() -> Vec<String> {
         ] {
             out.push(studio::lost_text(&l).into());
         }
+        // Round FD: a recording a pack took twice for a line, each way the
+        // two may differ.
+        for (tags, when, sense) in [
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+            (true, true, false),
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+        ] {
+            let t = ddi_library::announcer::pool::Twice {
+                file: "en/gameplay ready/ready.ogg".into(),
+                line: Line::Ready,
+                tags,
+                when,
+                sense,
+            };
+            out.push(studio::twice_text(&t).into());
+        }
         let mut tagged = draft.clone();
         let restart = tagged.add("gameplay restart.mp3", 1, b"ID3");
         tagged.toggle_tag(restart, "calm");

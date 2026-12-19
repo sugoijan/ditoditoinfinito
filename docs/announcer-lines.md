@@ -172,10 +172,18 @@ return pack
   Language's value is the language chosen, or `mixed`), and
   `Announcer.language()` is the game's language.
 - Sounds outside line folders (`shared/` above) are kept for the script.
-- Take each sound once, as above: a sound taken twice for one line is
-  twice as likely, and taken a second time with another `when` or
-  `sense` (below) it refuses the script. A sound taken again with a tag
-  is still said untagged by its first take, whatever the switch.
+- Take each sound once, as above: a sound taken twice for one line with
+  the same `tags`, `when` and `sense` (below) is twice as likely. Taken
+  a second time with other tags, another `when` or another `sense` (a
+  stand-in, say, for a recording you have not made yet), it is two
+  takes, each said by its own: each has its own conditions and sense,
+  and each is left out only by its own tags (a sound also taken without
+  the tag is still said by that take, whatever the switch). The game
+  says so in its log as it reads the pack, and the studio beside the
+  line when you import it (since 2026-12-19; until then another `when`
+  or `sense` refused the script). A replay names a sound by its file and
+  its bytes, so it cannot tell the two takes apart: it says the same
+  sound at the same moment, with the first take's sense.
 - Limits: the sandboxed Lua 5.1 of noteskins without anything that
   reaches outside the pack, 1,000,000 fuel, 4 MiB, a 64 KB script, 8,000
   takes, 16 tags, 256 lines given a class or sense. A script that

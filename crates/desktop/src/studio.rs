@@ -814,6 +814,7 @@ impl Studio {
     /// given.
     fn add(&self, picked: Vec<PathBuf>, line: Option<Line>, script: Option<u64>) {
         self.state.view.borrow_mut().lost.clear();
+        self.state.view.borrow_mut().twice.clear();
         self.set_status(ms::status_adding(picked.len()));
         let (tx, rx) = mpsc::sync_channel(READ_AHEAD);
         let full = Arc::new(AtomicBool::new(false));

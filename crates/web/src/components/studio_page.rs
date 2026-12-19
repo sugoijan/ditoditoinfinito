@@ -669,6 +669,7 @@ impl Studio {
             }
             let count = picked.len();
             this.state.view.borrow_mut().lost.clear();
+            this.state.view.borrow_mut().twice.clear();
             this.status(ms::status_adding(count));
             let mut files: Vec<(String, Blob)> = Vec::new();
             for p in picked {

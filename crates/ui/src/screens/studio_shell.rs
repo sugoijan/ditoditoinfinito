@@ -78,6 +78,7 @@ impl StudioState {
             .flat_map(|p| &p.lost)
             .map(|l| studio::lost_text(l).into())
             .collect();
+        self.view.borrow_mut().twice = plan.iter().flat_map(|p| p.twice.clone()).collect();
         self.draft.borrow_mut().adopt(pack);
         plan
     }

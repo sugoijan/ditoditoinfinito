@@ -301,6 +301,55 @@ fn fields_and_dialogs_change_the_draft() {
     assert_eq!(host.state.draft.borrow().take(take).unwrap().tags, ["calm", "rude"]);
 }
 
+/// Round FD, item 1: a pack whose script takes one recording twice for a
+/// line with other marks, imported: the line says so with its other
+/// warnings (which file, how the two differ), and no other line does.
+#[test]
+fn a_recording_a_pack_took_twice_for_a_line_is_warned_of_on_that_line() {
+    use ddi_library::announcer::draft::{Adopted, PackPlan};
+    use ddi_library::announcer::pool::Twice;
+    ddi_l10n::set_language("en");
+    let state = StudioState::new(Draft::default(), String::new());
+    let twice = Twice {
+        file: "en/gameplay ready/ready.ogg".into(),
+        line: Line::Ready,
+        tags: false,
+        when: true,
+        sense: true,
+    };
+    let plan = PackPlan {
+        twice: vec![twice.clone()],
+        ..PackPlan::default()
+    };
+    state.adopt(Adopted::new("P".into(), None).with_plan(Some(plan)));
+    let note = m::warn_taken_twice(
+        ddi_l10n::UiText::data("en/gameplay ready/ready.ogg"),
+        "when-sense",
+    )
+    .to_string();
+    assert_eq!(studio::twice_text(&twice).to_string(), note);
+    // In one zone alone, its line's (its name the zone's heading).
+    let zones: Vec<String> = state
+        .doc(Default::default())
+        .blocks
+        .iter()
+        .map(|b| format!("{b:?}"))
+        .filter(|z| z.contains(&note))
+        .collect();
+    assert_eq!(zones.len(), 1, "{zones:#?}");
+    assert!(
+        zones[0].contains(&studio::name(Line::Ready).to_string()),
+        "{}",
+        zones[0]
+    );
+    assert_eq!(
+        format!("{:?}", state.doc(Default::default()).blocks)
+            .matches(&note)
+            .count(),
+        1
+    );
+}
+
 /// A pack made before with a script, picked: its pool's places taken by
 /// its sounds, its languages and switches by the draft, and what it says
 /// that the draft cannot carry over shown under the status.
