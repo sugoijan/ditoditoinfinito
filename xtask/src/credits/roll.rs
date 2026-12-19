@@ -99,7 +99,7 @@ pub(super) fn has_tier(kind: &str) -> bool {
 }
 
 /// The groups of "Built with" an entry of `THIRD_PARTY.toml` is named on.
-const GROUPS: [&str; 5] = ["code", "importer", "emoji", "hand", "mark"];
+const GROUPS: [&str; 4] = ["code", "emoji", "hand", "mark"];
 
 /// Checks an entry's kind and group.
 pub(super) fn check_entry(what: &str, kind: &str, group: &str, trademark: &str) -> Result<()> {
@@ -688,7 +688,7 @@ pub(super) fn roll(s: &Sources, people: &People, tools: &Tools) -> Result<Roll> 
         names: video,
         items: Vec::new(),
     });
-    for group in ["code", "importer", "emoji", "hand"] {
+    for group in ["code", "emoji", "hand"] {
         let items: Vec<usize> = s
             .code
             .iter()

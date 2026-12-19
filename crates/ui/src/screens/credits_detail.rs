@@ -616,7 +616,7 @@ fn group(
                 blocks: b,
             })
         }
-        ("code" | "importer" | "emoji" | "hand", None) => {
+        ("code" | "emoji" | "hand", None) => {
             if let [only] = g.items.as_slice() {
                 let k = c.code.get(*only)?;
                 return Some(Node {
@@ -650,7 +650,7 @@ fn group(
                 blocks: b,
             })
         }
-        ("code" | "importer" | "emoji" | "hand", Some(s)) => {
+        ("code" | "emoji" | "hand", Some(s)) => {
             let k = c.code.get(*g.items.get(num(s, "item:")?)?)?;
             Some(Node {
                 title: path(&k.name),

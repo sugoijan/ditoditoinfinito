@@ -244,7 +244,6 @@ pages-credits-roll-libraries = ライブラリー
 pages-credits-roll-tools = ツール
 pages-credits-roll-speech = 音声合成
 pages-credits-roll-assistants = コーディングアシスタント
-pages-credits-roll-importer = 曲のインポーター
 
 pages-credits-roll-from = { $collection }とその貢献者の作品
 

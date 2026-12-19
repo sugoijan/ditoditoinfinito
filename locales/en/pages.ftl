@@ -502,8 +502,6 @@ pages-credits-roll-tools = Tools
 pages-credits-roll-speech = Speech synthesis
 # The programs that helped write the game's code (Claude, Codex).
 pages-credits-roll-assistants = Coding assistants
-# The desktop app's importer of songs from web pages.
-pages-credits-roll-importer = Song importer
 
 # After the songs: where they all come from.
 # Variables:

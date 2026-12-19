@@ -1513,7 +1513,6 @@ pub(crate) fn group_label(group: &str) -> String {
         "fonts" => pm::credits_roll_fonts().into(),
         "video" => pm::credits_roll_video().into(),
         "code" => pm::credits_roll_code().into(),
-        "importer" => pm::credits_roll_importer().into(),
         "emoji" => pm::credits_roll_emoji().into(),
         "hand" => pm::credits_roll_hand().into(),
         "libraries" => pm::credits_roll_libraries().into(),
