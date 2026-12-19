@@ -312,3 +312,148 @@ fn a_line_claimed_in_the_frame_after_the_volume_moved_follows_it() {
     assert_eq!(asked[i].gain, 0.2, "line {i}");
     assert!(asked[..i].iter().all(|a| a.gain != 0.2));
 }
+
+/// Review 6, L3: stored lines `j` and `j + 1` 0.15 s apart (the log
+/// edited so), `j`'s take still being read as `j + 1` is put on the
+/// clock; the read finds it changed, and its replacement, half a second
+/// longer than the play's take, is decoded before `j`'s time and said
+/// then; a frame then stalls 200 ms over `j + 1`'s time. `j + 1` waits
+/// for the frame that cuts the replacement, as after any replaced take:
+/// the two never sound together beyond the cut. Before, `j + 1` started
+/// on time from the clock under the replacement till the late frame.
+#[test]
+fn a_line_ahead_past_a_take_replaced_by_a_longer_one_is_taken_back() {
+    use super::mended::{Day, pack_of, sound_of};
+    use crate::announcer::Voice;
+    use crate::announcer::kept::{Plan, PlayVoice, Read, Takes, stored_takes};
+    let p = play(3, &voiced(), true, &[], |_| {});
+    let played = log_of(&p);
+    let cut_at = |t: f64| (played.lines.iter()).any(|l| l.cut.is_some_and(|c| c.at == t));
+    let first = |j: usize| {
+        played.lines[..j]
+            .iter()
+            .all(|l| l.line != played.lines[j].line)
+    };
+    let j = (2..played.lines.len() - 1)
+        .find(|&j| {
+            played.lines[j].start > 10.0
+                && !cut_at(played.lines[j].start)
+                && first(j)
+                && played.lines[j + 1].line != played.lines[j].line
+        })
+        .expect("a line well into the chart, its line's first saying");
+    let mut log = played.clone();
+    let moved = played.lines[j + 1].start - (played.lines[j].start + 0.15);
+    log.lines[j].cut = None;
+    let next = &mut log.lines[j + 1];
+    next.start -= moved;
+    next.end = next.end.map(|e| e - moved);
+    next.cut = None;
+    assert!(!cut_at(log.lines[j + 1].start));
+    let log = AnnouncerLog::read(&log.to_text()).expect("it reads");
+    // The voice: every take read and decoded at once but line `j`'s,
+    // whose read (it finds it changed) and replacement come later.
+    let changed = Line::parse(&log.lines[j].line).unwrap();
+    let (kept, bytes) = pack_of(Day::Changed(changed));
+    let read = |path: &str| {
+        (bytes.iter())
+            .find(|(f, _)| f == path)
+            .map(|(_, b)| b.clone().into_bytes())
+    };
+    let of = PlayVoice::of_play(KEY.into(), &voiced(), &p.song, 3, false, None, || None).of;
+    let takes = Takes::Replay {
+        seed: log.seed,
+        stored: Some(stored_takes(&log)),
+    };
+    let plan = Plan::make(&takes, KEY, &kept, of, |_| true).expect("planned");
+    let voice: SharedVoice<f64> = Default::default();
+    {
+        let mut v = voice.borrow_mut();
+        if let Some(made) = plan.made.clone() {
+            v.set_made(made);
+        }
+        v.expect_sounds(plan.wanted.iter().map(|(l, f)| (*l, f.len())));
+    }
+    type Step = Box<dyn FnOnce(&mut Voice<f64>)>;
+    let mut held: Vec<Step> = Vec::new();
+    let mut reading = plan.reading();
+    while let Some(job) = reading.next_job() {
+        let b = read(job.file.as_str());
+        let r = reading.read(&job, b.as_deref(), true);
+        let line = job.line;
+        let step: Step = Box::new(move |v| match r {
+            Read::Decode(take) => {
+                let b = b.unwrap();
+                let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());
+                v.add_sound(
+                    line,
+                    Some(job.rank),
+                    Some(job.file.as_str()),
+                    take,
+                    len,
+                    tail,
+                );
+            }
+            Read::Mend(m) => v.mend(&m),
+            Read::Failed => {}
+        });
+        if line == changed {
+            held.push(step);
+        } else {
+            step(&mut voice.borrow_mut());
+        }
+    }
+    assert!(!held.is_empty());
+    let text = log.to_text();
+    let (mut s, clock) = replay_session(
+        &p,
+        |r| r["announcer"] = serde_json::Value::String(text),
+        Some(voice.clone()),
+        &voiced(),
+        0.04,
+    );
+    let latency = s.audio().latency;
+    let (at, then) = (
+        s.timing.at(log.lines[j].start),
+        s.timing.at(log.lines[j + 1].start),
+    );
+    let mut stalled = false;
+    loop {
+        let now = *clock.borrow() + 1.0 / FPS;
+        *clock.borrow_mut() = now;
+        let heard = now + EPOCH + latency;
+        // Line `j`'s take ready 80 ms before its time: `j + 1` is on the
+        // clock already (put there from 130 ms before `j`).
+        if !held.is_empty() && heard >= at - 0.08 {
+            for step in held.drain(..) {
+                step(&mut voice.borrow_mut());
+            }
+        }
+        let (_, event) = s.tick(HostTime(now));
+        assert!(event.is_none(), "the replay goes on past line {}", j + 1);
+        if !stalled && heard >= then - 0.05 {
+            stalled = true;
+            *clock.borrow_mut() += 0.2;
+        }
+        if heard > then + 1.0 {
+            break;
+        }
+    }
+    assert_eq!(s.announcer_trace().replaced().len(), 1);
+    let asked = asked(s.audio());
+    let heard = |t: f64| {
+        asked
+            .iter()
+            .filter(|a| a.at == t && a.heard())
+            .collect::<Vec<_>>()
+    };
+    let (replacement, following) = (heard(at), heard(then));
+    assert_eq!((replacement.len(), following.len()), (1, 1), "{asked:?}");
+    let cut = replacement[0].stopped.expect("the replacement cut");
+    assert!(
+        cut <= following[0].starts() + 1e-9,
+        "the replacement cut at {cut:.3}, line {} starting under it at {:.3}",
+        j + 1,
+        following[0].starts()
+    );
+}

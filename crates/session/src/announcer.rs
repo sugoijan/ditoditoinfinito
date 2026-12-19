@@ -3425,6 +3425,13 @@ impl<B> Announcer<B> {
         r.entries[i] = Some(entry);
         if replaced {
             r.replacing = Some(entry);
+            // Nothing on the clock past a replaced take (review 6, L3):
+            // put there before its take was found replaced, the next line
+            // is started by its frame, which cuts the replacement first.
+            for a in r.ahead.extract_if(.., |a| a.line > i) {
+                audio.stop(a.sound, 0.0);
+            }
+            r.looked = r.next_step;
         }
         match ahead {
             Some(a) if a.take == id => self.claimed = Some((entry, a.sound)),
@@ -3556,8 +3563,11 @@ impl<B> Announcer<B> {
             {
                 r.work += 1 + r.ahead.len();
             }
-            let mut done = r.ahead.iter().any(|a| a.line == i);
-            let mut replaced = false;
+            // One on the clock already with a take replaced: none past
+            // it (L3).
+            let on = r.ahead.iter().find(|a| a.line == i);
+            let mut done = on.is_some();
+            let mut replaced = on.is_some_and(|a| a.take.as_ref() != Some(&r.log.lines[i].take));
             if !done {
                 match r.sound_of(&v, i) {
                     Some((line, Replacement::At(slot))) => {
