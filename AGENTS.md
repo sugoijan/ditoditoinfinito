@@ -67,7 +67,9 @@ are labels only.
   desktop's host for song source plugins; `crates/source-sdk/` the kit
   for writing one, and `crates/source-test-plugins/` the synthetic ones
   the host's tests run (neither packaged); `crates/voice-director/` the
-  announcer director's core; `crates/icon/` the brand icon's compositor.
+  announcer director's core, `crates/director-study/` its scenarios and
+  their golden traces (tests only); `crates/icon/` the brand icon's
+  compositor.
 - `xtask/` generators and build steps; `tools/` some bundled assets'
   recipes and build tools, `tools/package/` the desktop's packaging; `video/` the software
   video decoder (FFmpeg, never linked into the game). The Dancing☆Onigiri
