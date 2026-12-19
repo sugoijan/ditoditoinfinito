@@ -1,7 +1,7 @@
 //! Build-time preparation only: the bundled assets staged beside the
-//! executable, the video decoder helper (`video/helper`, feature `video`)
-//! built and staged in `video/` beside it, and the optional DanOni
-//! importer. Neither FFmpeg nor the SDK is linked into the desktop binary.
+//! executable, and the video decoder helper (`video/helper`, feature
+//! `video`) built and staged in `video/` beside it. FFmpeg is never linked
+//! into the desktop binary.
 use std::{
     env,
     path::{Path, PathBuf},
@@ -49,14 +49,7 @@ fn main() {
             ddi_icon::render(ddi_icon::Target::Macos, icon_variant, 512).expect("dev Dock icon");
         std::fs::write(path, icon.encode_png().unwrap()).unwrap();
     }
-    println!("cargo:rustc-env=DDI_DANONI_BUNDLE_ID=");
-    println!("cargo:rustc-env=DDI_DANONI_BUNDLE_MANIFEST_SHA256=");
     for name in [
-        "DDI_IMPORTER_TEST_ONLY",
-        "DDI_IMPORTER_BUILD_CACHE",
-        "DDI_IMPORTER_UPSTREAM",
-        "DDI_IMPORTER_WORKER_BUNDLE",
-        "DDI_IMPORTER_WORKER_SOURCES",
         "CARGO_NET_OFFLINE",
         "RUSTFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",
@@ -113,107 +106,9 @@ fn main() {
         }
     }
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
-    let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
-    // `cfg(danoni_importer)`: the feature on a target the importer supports.
-    let danoni_importer = env::var_os("CARGO_FEATURE_DANONI_IMPORTER").is_some()
-        && (os == "macos" || (os == "linux" && arch == "x86_64"));
-    println!("cargo::rustc-check-cfg=cfg(danoni_importer)");
-    if danoni_importer {
-        println!("cargo::rustc-cfg=danoni_importer");
-    }
     if env::var_os("CARGO_FEATURE_VIDEO").is_some() {
         video_helper(&root, profile, &os);
     }
-    if !danoni_importer {
-        return;
-    }
-    if env::var("DDI_IMPORTER_TEST_ONLY").as_deref() == Ok("1") {
-        assert_eq!(
-            profile.file_name().and_then(|name| name.to_str()),
-            Some("debug"),
-            "Test-only importer builds require the ordinary debug profile directory"
-        );
-        assert_eq!(
-            env::var("PROFILE").as_deref(),
-            Ok("debug"),
-            "Test-only importer builds are forbidden in release/custom profiles"
-        );
-        println!(
-            "cargo:warning=Test-only importer build: no runtime is staged and URL import remains unavailable"
-        );
-        return;
-    }
-    assert_eq!(
-        env::var("HOST"),
-        env::var("TARGET"),
-        "Build the importer on its native target host; cross builds must not package a host worker"
-    );
-    for path in [
-        "Cargo.toml",
-        "Cargo.lock",
-        "crates/chart/src",
-        "crates/chart/Cargo.toml",
-        "crates/engine/src",
-        "crates/engine/Cargo.toml",
-        "crates/library/src",
-        "crates/library/Cargo.toml",
-        "crates/platform/src",
-        "crates/platform/Cargo.toml",
-        "crates/importer-protocol",
-        "tools/danoni-importer/src",
-        "tools/danoni-importer/Cargo.toml",
-        "tools/danoni-importer/build.py",
-        "tools/danoni-importer/notices.py",
-        "tools/danoni-importer/licenses",
-        "LICENSES",
-        "REUSE.toml",
-        "credits/THIRD_PARTY.toml",
-        "credits/CREDITS.md",
-        "tools/danoni-dump/rust/src",
-        "tools/danoni-dump/rust/fonts",
-        "tools/danoni-dump/rust/reviews",
-        "tools/danoni-dump/rust/Cargo.toml",
-        "tools/danoni-dump/ruffle",
-    ] {
-        println!("cargo:rerun-if-changed={}", root.join(path).display());
-    }
-    println!(
-        "cargo:warning=Preparing the native DanOni importer bundle (cached; first build also prepares the pinned worker)"
-    );
-    let result = Command::new("python3")
-        .arg(root.join("tools/danoni-importer/build.py"))
-        .arg("prepare")
-        .arg("--target")
-        .arg(env::var("TARGET").unwrap())
-        .arg("--stage")
-        .arg(profile)
-        .current_dir(&root)
-        // Nested Cargo builds must never share the parent's jobserver or target lock.
-        .env_remove("CARGO_MAKEFLAGS")
-        .env_remove("MAKEFLAGS")
-        .env_remove("MFLAGS")
-        .output()
-        .expect("Python 3 is a build-time prerequisite for danoni-importer");
-    if !result.status.success() {
-        panic!(
-            "DanOni importer preparation failed:\n{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-    }
-    let text = String::from_utf8(result.stdout).expect("Bundle receipt UTF-8");
-    let rows: Vec<_> = text.lines().collect();
-    assert!(
-        rows.len() == 2
-            && rows
-                .iter()
-                .all(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())),
-        "Malformed bundle preparation receipt"
-    );
-    println!("cargo:rustc-env=DDI_DANONI_BUNDLE_ID={}", rows[0]);
-    println!(
-        "cargo:rustc-env=DDI_DANONI_BUNDLE_MANIFEST_SHA256={}",
-        rows[1]
-    );
 }
 
 /// Builds `ddi-video-helper` (its static FFmpeg first, through its own

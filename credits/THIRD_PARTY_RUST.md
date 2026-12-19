@@ -197,7 +197,7 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 
 ## Desktop app (Linux, macOS and Windows)
 
-367 crates.
+346 crates.
 
 | Crate | Version | Licence | Used under | Notices |
 |---|---|---|---|---|
@@ -295,7 +295,6 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | foreign-types | 0.5.0 | MIT/Apache-2.0 | MIT | [119](#notice-119) |
 | foreign-types-shared | 0.1.1 | MIT/Apache-2.0 | MIT | [119](#notice-119) |
 | foreign-types-shared | 0.3.1 | MIT/Apache-2.0 | MIT | [119](#notice-119) |
-| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | MIT | [32](#notice-32) |
 | gc-arena | 0.7.0 | MIT | MIT | [1](#notice-1) |
 | gethostname | 1.1.0 | Apache-2.0 | Apache-2.0 | [14](#notice-14) |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | MIT | [34](#notice-34) |
@@ -312,58 +311,48 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | http | 1.5.0 | MIT OR Apache-2.0 | MIT | [38](#notice-38) |
 | httparse | 1.10.1 | MIT OR Apache-2.0 | MIT | [122](#notice-122) |
 | hybrid-array | 0.4.15 | MIT OR Apache-2.0 | MIT | [123](#notice-123) |
-| icu_collections | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| icu_locale_core | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| icu_normalizer | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| icu_normalizer_data | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| icu_properties | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| icu_properties_data | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| icu_provider | 2.4.0 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| idna | 1.1.0 | MIT OR Apache-2.0 | MIT | [19](#notice-19) |
-| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | MIT | [124](#notice-124) |
 | image | 0.25.10 | MIT OR Apache-2.0 | MIT | [24](#notice-24) |
 | image-webp | 0.2.4 | MIT OR Apache-2.0 | MIT | [24](#notice-24) |
 | imagesize | 0.15.0 | MIT | MIT | [39](#notice-39) |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT | MIT | [40](#notice-40) |
-| inotify | 0.11.5 | ISC | ISC | [125](#notice-125) |
-| inotify-sys | 0.1.8 | ISC | ISC | [125](#notice-125) |
+| inotify | 0.11.5 | ISC | ISC | [124](#notice-124) |
+| inotify-sys | 0.1.8 | ISC | ISC | [124](#notice-124) |
 | intl-memoizer | 0.5.3 | Apache-2.0 OR MIT | MIT | [27](#notice-27) |
 | intl_pluralrules | 7.0.2 | Apache-2.0/MIT | Apache-2.0 | [14](#notice-14) |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | kurbo | 0.13.1 | Apache-2.0 OR MIT | MIT | [41](#notice-41) |
-| landlock | 0.4.8 | MIT OR Apache-2.0 | MIT | [126](#notice-126) |
+| landlock | 0.4.8 | MIT OR Apache-2.0 | MIT | [125](#notice-125) |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
-| libc | 0.2.191 | MIT OR Apache-2.0 | MIT | [127](#notice-127) |
-| libloading | 0.8.9 | ISC | ISC | [128](#notice-128) |
+| libc | 0.2.191 | MIT OR Apache-2.0 | MIT | [126](#notice-126) |
+| libloading | 0.8.9 | ISC | ISC | [127](#notice-127) |
 | libm | 0.2.16 | MIT | MIT | [42](#notice-42) |
-| libudev-sys | 0.1.4 | MIT | MIT | [129](#notice-129) |
+| libudev-sys | 0.1.4 | MIT | MIT | [128](#notice-128) |
 | linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT | MIT | [24](#notice-24) |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | [1](#notice-1) |
 | linux-raw-sys | 0.4.15 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | [1](#notice-1) |
-| litemap | 0.8.3 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | MIT | [43](#notice-43) |
 | log | 0.4.35 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
 | lru | 0.16.4 | MIT | MIT | [44](#notice-44) |
 | lunita | 0.1.3 | MIT | MIT | [1](#notice-1) |
 | lzma-rust2 | 0.25.0 | Apache-2.0 | Apache-2.0 | [14](#notice-14) |
-| mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 | MIT | [130](#notice-130) |
+| mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 | MIT | [129](#notice-129) |
 | memchr | 2.8.3 | Unlicense OR MIT | MIT | [45](#notice-45) |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 | MIT | [46](#notice-46) |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | MIT | [47](#notice-47) |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | MIT | [47](#notice-47) |
-| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | Apache-2.0 | [131](#notice-131) |
+| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | Apache-2.0 | [130](#notice-130) |
 | naga | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
 | naga-types | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
-| native-tls | 0.2.18 | MIT OR Apache-2.0 | MIT | [132](#notice-132) |
-| nix | 0.31.4 | MIT | MIT | [133](#notice-133) |
-| nom | 8.0.0 | MIT | MIT | [134](#notice-134) |
+| native-tls | 0.2.18 | MIT OR Apache-2.0 | MIT | [131](#notice-131) |
+| nix | 0.31.4 | MIT | MIT | [132](#notice-132) |
+| nom | 8.0.0 | MIT | MIT | [133](#notice-133) |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
 | objc-sys | 0.3.5 | MIT | MIT | [92](#notice-92) |
 | objc2 | 0.5.3 | MIT | MIT | [91](#notice-91) |
 | objc2 | 0.6.5 | MIT | MIT | [92](#notice-92) |
-| objc2-app-kit | 0.2.2 | MIT | MIT | [135](#notice-135) |
+| objc2-app-kit | 0.2.2 | MIT | MIT | [134](#notice-134) |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
 | objc2-audio-toolbox | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
 | objc2-core-audio | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
@@ -373,8 +362,8 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | objc2-core-media | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
 | objc2-core-video | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
 | objc2-encode | 4.1.0 | MIT | MIT | [92](#notice-92) |
-| objc2-foundation | 0.2.2 | MIT | MIT | [136](#notice-136) |
-| objc2-foundation | 0.3.2 | MIT | MIT | [136](#notice-136) |
+| objc2-foundation | 0.2.2 | MIT | MIT | [135](#notice-135) |
+| objc2-foundation | 0.3.2 | MIT | MIT | [135](#notice-135) |
 | objc2-io-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
 | objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 | [14](#notice-14) |
@@ -384,69 +373,68 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | openssl | 0.10.82 | Apache-2.0 | Apache-2.0 | [109](#notice-109) |
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 | MIT | [12](#notice-12) |
 | openssl-sys | 0.9.118 | MIT | MIT | [12](#notice-12) |
-| option-ext | 0.2.0 | MPL-2.0 | MPL-2.0 | [137](#notice-137) |
-| ordered-float | 5.5.1 | MIT | MIT | [138](#notice-138) |
-| os_pipe | 1.2.3 | MIT | MIT | [139](#notice-139) |
+| option-ext | 0.2.0 | MPL-2.0 | MPL-2.0 | [136](#notice-136) |
+| ordered-float | 5.5.1 | MIT | MIT | [137](#notice-137) |
+| os_pipe | 1.2.3 | MIT | MIT | [138](#notice-138) |
 | owned_ttf_parser | 0.25.1 | Apache-2.0 | Apache-2.0 | [59](#notice-59) |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | MIT | [43](#notice-43) |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | MIT | [43](#notice-43) |
-| pem-rfc7468 | 1.0.0 | Apache-2.0 OR MIT | MIT | [140](#notice-140) |
+| pem-rfc7468 | 1.0.0 | Apache-2.0 OR MIT | MIT | [139](#notice-139) |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | MIT | [19](#notice-19) |
 | petgraph | 0.8.3 | MIT OR Apache-2.0 | MIT | [100](#notice-100) |
-| phf | 0.14.0 | MIT | MIT | [141](#notice-141) |
-| phf_shared | 0.14.0 | MIT | MIT | [141](#notice-141) |
+| phf | 0.14.0 | MIT | MIT | [140](#notice-140) |
+| phf_shared | 0.14.0 | MIT | MIT | [140](#notice-140) |
 | pico-args | 0.5.0 | MIT | MIT | [49](#notice-49) |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | MIT | [1](#notice-1) |
 | png | 0.18.1 | MIT OR Apache-2.0 | MIT | [50](#notice-50) |
 | polling | 3.11.0 | Apache-2.0 OR MIT | MIT | [1](#notice-1) |
-| pollster | 1.0.3 | MIT OR Apache-2.0 | MIT | [142](#notice-142) |
+| pollster | 1.0.3 | MIT OR Apache-2.0 | MIT | [141](#notice-141) |
 | polycool | 0.4.0 | MIT OR Apache-2.0 | MIT | [41](#notice-41) |
-| potential_utf | 0.1.6 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| presser | 0.3.1 | MIT OR Apache-2.0 | MIT | [143](#notice-143) |
-| primal-check | 0.3.4 | MIT OR Apache-2.0 | MIT | [144](#notice-144) |
+| presser | 0.3.1 | MIT OR Apache-2.0 | MIT | [142](#notice-142) |
+| primal-check | 0.3.4 | MIT OR Apache-2.0 | MIT | [143](#notice-143) |
 | profiling | 1.0.18 | MIT OR Apache-2.0 | Apache-2.0 | [14](#notice-14) |
-| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | Apache-2.0 | [131](#notice-131) |
-| quick-error | 2.0.1 | MIT/Apache-2.0 | MIT | [145](#notice-145) |
-| rand | 0.10.4 | MIT OR Apache-2.0 | MIT | [146](#notice-146) |
-| rand_core | 0.10.1 | MIT OR Apache-2.0 | MIT | [147](#notice-147) |
-| range-alloc | 0.1.5 | MIT OR Apache-2.0 | MIT | [148](#notice-148) |
+| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | Apache-2.0 | [130](#notice-130) |
+| quick-error | 2.0.1 | MIT/Apache-2.0 | MIT | [144](#notice-144) |
+| rand | 0.10.4 | MIT OR Apache-2.0 | MIT | [145](#notice-145) |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 | MIT | [146](#notice-146) |
+| range-alloc | 0.1.5 | MIT OR Apache-2.0 | MIT | [147](#notice-147) |
 | rangemap | 1.8.0 | MIT/Apache-2.0 | MIT | [52](#notice-52) |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | MIT | [53](#notice-53) |
 | raw-window-metal | 1.1.0 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | read-fonts | 0.37.0 | MIT OR Apache-2.0 | MIT | [29](#notice-29) |
 | read-fonts | 0.41.0 | MIT OR Apache-2.0 | MIT | [30](#notice-30) |
-| realfft | 3.5.1 | MIT | MIT | [149](#notice-149) |
+| realfft | 3.5.1 | MIT | MIT | [148](#notice-148) |
 | regex-lite | 0.1.9 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
-| renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | MIT | [150](#notice-150) |
+| renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | MIT | [149](#notice-149) |
 | resvg | 0.50.0 | Apache-2.0 OR MIT | MIT | [54](#notice-54) |
-| rfd | 0.18.0 | MIT | MIT | [151](#notice-151) |
+| rfd | 0.18.0 | MIT | MIT | [150](#notice-150) |
 | rgb | 0.8.53 | MIT | MIT | [55](#notice-55) |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | MIT | [56](#notice-56) |
 | roxmltree | 0.21.2 | MIT OR Apache-2.0 | MIT | [56](#notice-56) |
 | rtrb | 0.4.1 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
-| rubato | 5.1.0 | MIT OR Apache-2.0 | MIT | [152](#notice-152) |
+| rubato | 5.1.0 | MIT OR Apache-2.0 | MIT | [151](#notice-151) |
 | rustc-hash | 1.1.0 | Apache-2.0/MIT | MIT | [1](#notice-1) |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | MIT | [1](#notice-1) |
-| rustfft | 6.4.1 | MIT OR Apache-2.0 | MIT | [153](#notice-153) |
+| rustfft | 6.4.1 | MIT OR Apache-2.0 | MIT | [152](#notice-152) |
 | rustix | 0.38.44 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | [1](#notice-1) |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | [1](#notice-1) |
-| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | MIT | [154](#notice-154) |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | MIT | [153](#notice-153) |
 | rusty-opus | 1.2.1 | BSD-3-Clause | BSD-3-Clause | [57](#notice-57) |
 | ruzstd | 0.9.1 | MIT | MIT | [58](#notice-58) |
-| schannel | 0.1.30 | MIT | MIT | [155](#notice-155) |
+| schannel | 0.1.30 | MIT | MIT | [154](#notice-154) |
 | scoped-tls | 1.0.1 | MIT/Apache-2.0 | MIT | [12](#notice-12) |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | MIT | [60](#notice-60) |
-| sctk-adwaita | 0.10.1 | MIT | MIT | [151](#notice-151) |
+| sctk-adwaita | 0.10.1 | MIT | MIT | [150](#notice-150) |
 | seccompiler | 0.5.0 | Apache-2.0 OR BSD-3-Clause | Apache-2.0 | [14](#notice-14) |
-| security-framework | 3.7.0 | MIT OR Apache-2.0 | MIT | [156](#notice-156) |
-| security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | MIT | [156](#notice-156) |
+| security-framework | 3.7.0 | MIT OR Apache-2.0 | MIT | [155](#notice-155) |
+| security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | MIT | [155](#notice-155) |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | Apache-2.0 | [14](#notice-14) |
 | serde | 1.0.229 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
-| serde_spanned | 1.1.3 | MIT OR Apache-2.0 | MIT | [157](#notice-157) |
-| sha1 | 0.11.0 | MIT OR Apache-2.0 | MIT | [158](#notice-158) |
-| sha2 | 0.11.1 | MIT OR Apache-2.0 | MIT | [158](#notice-158) |
+| serde_spanned | 1.1.3 | MIT OR Apache-2.0 | MIT | [156](#notice-156) |
+| sha1 | 0.11.0 | MIT OR Apache-2.0 | MIT | [157](#notice-157) |
+| sha2 | 0.11.1 | MIT OR Apache-2.0 | MIT | [157](#notice-157) |
 | simd-adler32 | 0.3.10 | MIT | MIT | [63](#notice-63) |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | MIT | [24](#notice-24) |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT | MIT | [64](#notice-64) |
@@ -460,9 +448,8 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | smol_str | 0.2.2 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | smol_str | 0.3.7 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | spirv | 0.4.0+sdk-1.4.341.0 | Apache-2.0 | Apache-2.0 | [14](#notice-14) |
-| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | MIT | [159](#notice-159) |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | MIT | [68](#notice-68) |
-| strength_reduce | 0.2.4 | MIT OR Apache-2.0 | MIT | [153](#notice-153) |
+| strength_reduce | 0.2.4 | MIT OR Apache-2.0 | MIT | [152](#notice-152) |
 | strict-num | 0.1.1 | MIT | MIT | [69](#notice-69) |
 | svgtypes | 0.16.2 | Apache-2.0 OR MIT | MIT | [70](#notice-70) |
 | swash | 0.2.10 | Apache-2.0 OR MIT | MIT | [71](#notice-71) |
@@ -477,7 +464,7 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | symphonia-format-riff | 0.6.1 | MPL-2.0 | MPL-2.0 | [72](#notice-72) |
 | symphonia-metadata | 0.6.1 | MPL-2.0 | MPL-2.0 | [72](#notice-72) |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 | MIT | [73](#notice-73) |
-| tempfile | 3.27.0 | MIT OR Apache-2.0 | MIT | [160](#notice-160) |
+| tempfile | 3.27.0 | MIT OR Apache-2.0 | MIT | [158](#notice-158) |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | tiny-skia | 0.11.4 | BSD-3-Clause | BSD-3-Clause | [74](#notice-74) |
@@ -486,18 +473,18 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | tiny-skia-path | 0.12.0 | BSD-3-Clause | BSD-3-Clause | [74](#notice-74) |
 | tinystr | 0.8.5 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | MIT | [1](#notice-1) |
-| toml | 1.2.2+spec-1.1.0 | MIT OR Apache-2.0 | MIT | [157](#notice-157) |
-| toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | MIT | [157](#notice-157) |
-| toml_parser | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 | MIT | [157](#notice-157) |
+| toml | 1.2.2+spec-1.1.0 | MIT OR Apache-2.0 | MIT | [156](#notice-156) |
+| toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | MIT | [156](#notice-156) |
+| toml_parser | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 | MIT | [156](#notice-156) |
 | tracing | 0.1.44 | MIT | MIT | [76](#notice-76) |
 | tracing-core | 0.1.36 | MIT | MIT | [76](#notice-76) |
-| transpose | 0.2.3 | MIT OR Apache-2.0 | MIT | [161](#notice-161) |
-| tree_magic_mini | 3.2.2 | MIT | MIT | [162](#notice-162) |
+| transpose | 0.2.3 | MIT OR Apache-2.0 | MIT | [159](#notice-159) |
+| tree_magic_mini | 3.2.2 | MIT | MIT | [160](#notice-160) |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | MIT | [70](#notice-70) |
-| tungstenite | 0.30.0 | MIT OR Apache-2.0 | MIT | [163](#notice-163) |
+| tungstenite | 0.30.0 | MIT OR Apache-2.0 | MIT | [161](#notice-161) |
 | type-map | 0.5.1 | MIT/Apache-2.0 | MIT | [77](#notice-77) |
-| typenum | 1.20.1 | MIT OR Apache-2.0 | MIT | [164](#notice-164) |
-| uncased | 0.9.10 | MIT OR Apache-2.0 | MIT | [165](#notice-165) |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | MIT | [162](#notice-162) |
+| uncased | 0.9.10 | MIT OR Apache-2.0 | MIT | [163](#notice-163) |
 | unic-langid | 0.9.6 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | unic-langid-impl | 0.9.6 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | MIT | [78](#notice-78) |
@@ -507,24 +494,21 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | unicode-script | 0.5.9 | MIT OR Apache-2.0 | MIT | [80](#notice-80) |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | MIT | [78](#notice-78) |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | MIT | [78](#notice-78) |
-| ureq | 3.5.2 | MIT OR Apache-2.0 | MIT | [166](#notice-166) |
-| ureq-proto | 0.7.1 | MIT OR Apache-2.0 | MIT | [167](#notice-167) |
-| url | 2.5.9 | MIT OR Apache-2.0 | MIT | [19](#notice-19) |
+| ureq | 3.5.2 | MIT OR Apache-2.0 | MIT | [164](#notice-164) |
+| ureq-proto | 0.7.1 | MIT OR Apache-2.0 | MIT | [165](#notice-165) |
 | usvg | 0.50.0 | Apache-2.0 OR MIT | MIT | [54](#notice-54) |
 | utf8-zero | 0.8.1 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
-| utf8_iter | 1.1.0 | Apache-2.0 OR MIT | MIT | [111](#notice-111) |
-| utf_types | 1.0.0 | Apache-2.0 OR MIT | MIT | [111](#notice-111) |
-| uuid | 1.29.3 | Apache-2.0 OR MIT | MIT | [168](#notice-168) |
+| uuid | 1.29.3 | Apache-2.0 OR MIT | MIT | [166](#notice-166) |
 | vec_map | 0.8.2 | MIT/Apache-2.0 | MIT | [78](#notice-78) |
-| wayland-backend | 0.3.17 | MIT | MIT | [169](#notice-169) |
-| wayland-client | 0.31.15 | MIT | MIT | [169](#notice-169) |
+| wayland-backend | 0.3.17 | MIT | MIT | [167](#notice-167) |
+| wayland-client | 0.31.15 | MIT | MIT | [167](#notice-167) |
 | wayland-csd-frame | 0.3.0 | MIT | MIT | [94](#notice-94) |
-| wayland-cursor | 0.31.14 | MIT | MIT | [169](#notice-169) |
-| wayland-protocols | 0.32.13 | MIT | MIT | [169](#notice-169) |
-| wayland-protocols-plasma | 0.3.12 | MIT | MIT | [169](#notice-169) |
-| wayland-protocols-wlr | 0.3.12 | MIT | MIT | [169](#notice-169) |
-| wayland-sys | 0.31.11 | MIT | MIT | [169](#notice-169) |
-| weezl | 0.1.12 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| wayland-cursor | 0.31.14 | MIT | MIT | [167](#notice-167) |
+| wayland-protocols | 0.32.13 | MIT | MIT | [167](#notice-167) |
+| wayland-protocols-plasma | 0.3.12 | MIT | MIT | [167](#notice-167) |
+| wayland-protocols-wlr | 0.3.12 | MIT | MIT | [167](#notice-167) |
+| wayland-sys | 0.31.11 | MIT | MIT | [167](#notice-167) |
+| weezl | 0.1.12 | MIT OR Apache-2.0 | MIT | [168](#notice-168) |
 | wgpu | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
 | wgpu-core | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
 | wgpu-core-deps-apple | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
@@ -532,42 +516,37 @@ Where the source of the libraries used under the Mozilla Public License 2.0 is (
 | wgpu-hal | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
 | wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
 | wgpu-types | 30.0.2 | MIT OR Apache-2.0 | MIT | [48](#notice-48) |
-| windowfunctions | 0.1.1 | MIT | MIT | [171](#notice-171) |
-| windows | 0.62.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-collections | 0.3.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-core | 0.62.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-future | 0.3.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-link | 0.2.1 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-numerics | 0.3.1 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-result | 0.4.1 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-strings | 0.5.1 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-sys | 0.52.0 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-targets | 0.52.6 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows-threading | 0.2.1 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
-| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
+| windowfunctions | 0.1.1 | MIT | MIT | [169](#notice-169) |
+| windows | 0.62.2 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-collections | 0.3.2 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-core | 0.62.2 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-future | 0.3.2 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-numerics | 0.3.1 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-result | 0.4.1 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-strings | 0.5.1 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-sys | 0.52.0 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows-threading | 0.2.1 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | MIT | [170](#notice-170) |
 | winit | 0.30.13 | Apache-2.0 | Apache-2.0 | [109](#notice-109) |
 | winnow | 1.0.5 | MIT | MIT | [1](#notice-1) |
-| wl-clipboard-rs | 0.9.5 | MIT OR Apache-2.0 | MIT | [173](#notice-173) |
-| writeable | 0.6.4 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
+| wl-clipboard-rs | 0.9.5 | MIT OR Apache-2.0 | MIT | [171](#notice-171) |
 | x11-dl | 2.21.0 | MIT | MIT | [1](#notice-1) |
-| x11rb | 0.13.2 | MIT OR Apache-2.0 | MIT | [174](#notice-174) |
-| x11rb-protocol | 0.13.2 | MIT OR Apache-2.0 | MIT | [174](#notice-174) |
-| xcursor | 0.3.11 | MIT | MIT | [175](#notice-175) |
-| xkbcommon-dl | 0.4.2 | MIT | MIT | [176](#notice-176) |
-| xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | MIT | [177](#notice-177) |
+| x11rb | 0.13.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
+| x11rb-protocol | 0.13.2 | MIT OR Apache-2.0 | MIT | [172](#notice-172) |
+| xcursor | 0.3.11 | MIT | MIT | [173](#notice-173) |
+| xkbcommon-dl | 0.4.2 | MIT | MIT | [174](#notice-174) |
+| xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | MIT | [175](#notice-175) |
 | yazi | 0.2.2 | Apache-2.0 OR MIT | MIT | [71](#notice-71) |
-| yoke | 0.8.4 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
 | zeno | 0.3.3 | Apache-2.0 OR MIT | MIT | [71](#notice-71) |
 | zerocopy | 0.8.64 | BSD-2-Clause OR Apache-2.0 OR MIT | MIT | [81](#notice-81) |
-| zerofrom | 0.1.8 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| zeroize | 1.9.2 | Apache-2.0 OR MIT | MIT | [178](#notice-178) |
-| zerotrie | 0.2.5 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
-| zerovec | 0.11.9 | Unicode-3.0 | Unicode-3.0 | [75](#notice-75) |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT | MIT | [176](#notice-176) |
 | zmij | 1.0.23 | MIT | MIT | [1](#notice-1) |
-| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | MIT | [179](#notice-179) |
-| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | MIT | [179](#notice-179) |
+| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | MIT | [177](#notice-177) |
+| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | MIT | [177](#notice-177) |
 
 Where the source of the libraries used under the Mozilla Public License 2.0 is (its section 3.2(a)): each is used unmodified, as published on crates.io, where its source can be downloaded.
 
@@ -1295,7 +1274,7 @@ SOFTWARE.
 
 <a id="notice-19"></a>
 
-### 19. MIT — data-url 0.3.2, idna 1.1.0, percent-encoding 2.3.2, url 2.5.9
+### 19. MIT — data-url 0.3.2, percent-encoding 2.3.2
 
 ```text
 Copyright (c) 2013-2025 The rust-url developers
@@ -3700,7 +3679,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 <a id="notice-75"></a>
 
-### 75. Unicode-3.0 — icu_collections 2.4.0, icu_locale_core 2.4.0, icu_normalizer 2.4.0, icu_normalizer_data 2.4.0, icu_properties 2.4.0, icu_properties_data 2.4.0, icu_provider 2.4.0, litemap 0.8.3, potential_utf 0.1.6, tinystr 0.8.5, writeable 0.6.4, yoke 0.8.4, zerofrom 0.1.8, zerotrie 0.2.5, zerovec 0.11.9
+### 75. Unicode-3.0 — tinystr 0.8.5
 
 ```text
 UNICODE LICENSE V3
@@ -5067,7 +5046,7 @@ have been licensed under extremely permissive terms.
 
 <a id="notice-111"></a>
 
-### 111. MIT — encoding_rs 0.8.44, utf8_iter 1.1.0, utf_types 1.0.0
+### 111. MIT — encoding_rs 0.8.44
 
 ```text
 Copyright Mozilla Foundation
@@ -5440,39 +5419,7 @@ DEALINGS IN THE SOFTWARE.
 
 <a id="notice-124"></a>
 
-### 124. MIT — idna_adapter 1.2.2
-
-```text
-Copyright (c) The rust-url developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-<a id="notice-125"></a>
-
-### 125. ISC — inotify 0.11.5, inotify-sys 0.1.8
+### 124. ISC — inotify 0.11.5, inotify-sys 0.1.8
 
 ```text
 Copyright (c) Hanno Braun and contributors
@@ -5490,9 +5437,9 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-<a id="notice-126"></a>
+<a id="notice-125"></a>
 
-### 126. MIT — landlock 0.4.8
+### 125. MIT — landlock 0.4.8
 
 ```text
 MIT License
@@ -5524,9 +5471,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-127"></a>
+<a id="notice-126"></a>
 
-### 127. MIT — libc 0.2.191
+### 126. MIT — libc 0.2.191
 
 ```text
 Copyright (c) The Rust Project Developers
@@ -5556,9 +5503,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-128"></a>
+<a id="notice-127"></a>
 
-### 128. ISC — libloading 0.8.9
+### 127. ISC — libloading 0.8.9
 
 ```text
 Copyright © 2015, Simonas Kazlauskas
@@ -5575,9 +5522,9 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE US
 THIS SOFTWARE.
 ```
 
-<a id="notice-129"></a>
+<a id="notice-128"></a>
 
-### 129. MIT — libudev-sys 0.1.4
+### 128. MIT — libudev-sys 0.1.4
 
 ```text
 Copyright (c) 2015 David Cuddeback
@@ -5602,9 +5549,9 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-130"></a>
+<a id="notice-129"></a>
 
-### 130. MIT — mach2 0.6.0
+### 129. MIT — mach2 0.6.0
 
 ```text
 Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi
@@ -5634,9 +5581,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-131"></a>
+<a id="notice-130"></a>
 
-### 131. Apache-2.0 — moxcms 0.8.1, pxfm 0.1.30
+### 130. Apache-2.0 — moxcms 0.8.1, pxfm 0.1.30
 
 ```text
 Apache License
@@ -5842,9 +5789,9 @@ Apache License
    limitations under the License.
 ```
 
-<a id="notice-132"></a>
+<a id="notice-131"></a>
 
-### 132. MIT — native-tls 0.2.18
+### 131. MIT — native-tls 0.2.18
 
 ```text
 Copyright (c) 2016 The rust-native-tls Developers
@@ -5868,9 +5815,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-133"></a>
+<a id="notice-132"></a>
 
-### 133. MIT — nix 0.31.4
+### 132. MIT — nix 0.31.4
 
 ```text
 The MIT License (MIT)
@@ -5896,9 +5843,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-<a id="notice-134"></a>
+<a id="notice-133"></a>
 
-### 134. MIT — nom 8.0.0
+### 133. MIT — nom 8.0.0
 
 ```text
 Copyright (c) 2014-2019 Geoffroy Couprie
@@ -5923,9 +5870,9 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-135"></a>
+<a id="notice-134"></a>
 
-### 135. MIT — objc2-app-kit 0.2.2
+### 134. MIT — objc2-app-kit 0.2.2
 
 ```text
 MIT License
@@ -5948,9 +5895,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-136"></a>
+<a id="notice-135"></a>
 
-### 136. MIT — objc2-foundation 0.2.2, objc2-foundation 0.3.2
+### 135. MIT — objc2-foundation 0.2.2, objc2-foundation 0.3.2
 
 ```text
 MIT License
@@ -5973,9 +5920,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-137"></a>
+<a id="notice-136"></a>
 
-### 137. MPL-2.0 — option-ext 0.2.0
+### 136. MPL-2.0 — option-ext 0.2.0
 
 ```text
 Mozilla Public License Version 2.0
@@ -6353,9 +6300,9 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ```
 
-<a id="notice-138"></a>
+<a id="notice-137"></a>
 
-### 138. MIT — ordered-float 5.5.1
+### 137. MIT — ordered-float 5.5.1
 
 ```text
 Copyright (c) 2015 Jonathan Reem
@@ -6385,9 +6332,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-139"></a>
+<a id="notice-138"></a>
 
-### 139. MIT — os_pipe 1.2.3
+### 138. MIT — os_pipe 1.2.3
 
 ```text
 The MIT License (MIT)
@@ -6411,9 +6358,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-<a id="notice-140"></a>
+<a id="notice-139"></a>
 
-### 140. MIT — pem-rfc7468 1.0.0
+### 139. MIT — pem-rfc7468 1.0.0
 
 ```text
 Copyright (c) 2021-2025 The RustCrypto Project Developers
@@ -6443,9 +6390,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-141"></a>
+<a id="notice-140"></a>
 
-### 141. MIT — phf 0.14.0, phf_shared 0.14.0
+### 140. MIT — phf 0.14.0, phf_shared 0.14.0
 
 ```text
 The MIT License (MIT)
@@ -6470,9 +6417,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-142"></a>
+<a id="notice-141"></a>
 
-### 142. MIT — pollster 1.0.3
+### 141. MIT — pollster 1.0.3
 
 ```text
 Copyright (c) 2020-2021 Joshua Barretto
@@ -6502,9 +6449,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-143"></a>
+<a id="notice-142"></a>
 
-### 143. MIT — presser 0.3.1
+### 142. MIT — presser 0.3.1
 
 ```text
 Copyright (c) 2019 Embark Studios
@@ -6534,9 +6481,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-144"></a>
+<a id="notice-143"></a>
 
-### 144. MIT — primal-check 0.3.4
+### 143. MIT — primal-check 0.3.4
 
 ```text
 Copyright (c) 2014 Huon Wilson
@@ -6566,9 +6513,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-145"></a>
+<a id="notice-144"></a>
 
-### 145. MIT — quick-error 2.0.1
+### 144. MIT — quick-error 2.0.1
 
 ```text
 Copyright (c) 2015 The quick-error Developers
@@ -6592,9 +6539,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-146"></a>
+<a id="notice-145"></a>
 
-### 146. MIT — rand 0.10.4
+### 145. MIT — rand 0.10.4
 
 ```text
 Copyright 2018 Developers of the Rand project
@@ -6625,9 +6572,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-147"></a>
+<a id="notice-146"></a>
 
-### 147. MIT — rand_core 0.10.1
+### 146. MIT — rand_core 0.10.1
 
 ```text
 Copyright (c) 2018-2026 The Rand Project Developers
@@ -6657,9 +6604,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-148"></a>
+<a id="notice-147"></a>
 
-### 148. MIT — range-alloc 0.1.5
+### 147. MIT — range-alloc 0.1.5
 
 ```text
 MIT License
@@ -6685,9 +6632,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-149"></a>
+<a id="notice-148"></a>
 
-### 149. MIT — realfft 3.5.1
+### 148. MIT — realfft 3.5.1
 
 ```text
 MIT License
@@ -6713,9 +6660,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-150"></a>
+<a id="notice-149"></a>
 
-### 150. MIT — renderdoc-sys 1.1.0
+### 149. MIT — renderdoc-sys 1.1.0
 
 ```text
 Copyright (c) 2022 Eyal Kalderon
@@ -6745,9 +6692,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-151"></a>
+<a id="notice-150"></a>
 
-### 151. MIT — rfd 0.18.0, sctk-adwaita 0.10.1
+### 150. MIT — rfd 0.18.0, sctk-adwaita 0.10.1
 
 ```text
 MIT License
@@ -6773,9 +6720,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-152"></a>
+<a id="notice-151"></a>
 
-### 152. MIT — rubato 5.1.0
+### 151. MIT — rubato 5.1.0
 
 ```text
 Copyright (c) 2020 Henrik Enquist
@@ -6799,9 +6746,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-153"></a>
+<a id="notice-152"></a>
 
-### 153. MIT — rustfft 6.4.1, strength_reduce 0.2.4
+### 152. MIT — rustfft 6.4.1, strength_reduce 0.2.4
 
 ```text
 Copyright (c) 2015 The RustFFT Developers
@@ -6825,9 +6772,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-154"></a>
+<a id="notice-153"></a>
 
-### 154. MIT — rustls-pki-types 1.16.0
+### 153. MIT — rustls-pki-types 1.16.0
 
 ```text
 Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
@@ -6857,9 +6804,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-155"></a>
+<a id="notice-154"></a>
 
-### 155. MIT — schannel 0.1.30
+### 154. MIT — schannel 0.1.30
 
 ```text
 Copyright (c) 2015 steffengy
@@ -6871,9 +6818,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-156"></a>
+<a id="notice-155"></a>
 
-### 156. MIT — security-framework 3.7.0, security-framework-sys 2.17.0
+### 155. MIT — security-framework 3.7.0, security-framework-sys 2.17.0
 
 ```text
 The MIT License (MIT)
@@ -6898,9 +6845,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-157"></a>
+<a id="notice-156"></a>
 
-### 157. MIT — serde_spanned 1.1.3, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0
+### 156. MIT — serde_spanned 1.1.3, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0
 
 ```text
 Copyright (c) Individual contributors
@@ -6924,9 +6871,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-158"></a>
+<a id="notice-157"></a>
 
-### 158. MIT — sha1 0.11.0, sha2 0.11.1
+### 157. MIT — sha1 0.11.0, sha2 0.11.1
 
 ```text
 Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -6959,41 +6906,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-159"></a>
+<a id="notice-158"></a>
 
-### 159. MIT — stable_deref_trait 1.2.1
-
-```text
-Copyright (c) 2017 Robert Grosse
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-<a id="notice-160"></a>
-
-### 160. MIT — tempfile 3.27.0
+### 158. MIT — tempfile 3.27.0
 
 ```text
 Copyright (c) 2015 Steven Allen
@@ -7023,9 +6938,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-161"></a>
+<a id="notice-159"></a>
 
-### 161. MIT — transpose 0.2.3
+### 159. MIT — transpose 0.2.3
 
 ```text
 Copyright (c) 2022 The transpose Developers
@@ -7055,9 +6970,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-162"></a>
+<a id="notice-160"></a>
 
-### 162. MIT — tree_magic_mini 3.2.2
+### 160. MIT — tree_magic_mini 3.2.2
 
 ```text
 MIT License
@@ -7083,9 +6998,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-163"></a>
+<a id="notice-161"></a>
 
-### 163. MIT — tungstenite 0.30.0
+### 161. MIT — tungstenite 0.30.0
 
 ```text
 Copyright (c) 2017 Alexey Galakhov
@@ -7110,9 +7025,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-<a id="notice-164"></a>
+<a id="notice-162"></a>
 
-### 164. MIT — typenum 1.20.1
+### 162. MIT — typenum 1.20.1
 
 ```text
 The MIT License (MIT)
@@ -7138,9 +7053,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-165"></a>
+<a id="notice-163"></a>
 
-### 165. MIT — uncased 0.9.10
+### 163. MIT — uncased 0.9.10
 
 ```text
 The MIT License (MIT)
@@ -7164,9 +7079,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-166"></a>
+<a id="notice-164"></a>
 
-### 166. MIT — ureq 3.5.2
+### 164. MIT — ureq 3.5.2
 
 ```text
 MIT License
@@ -7192,9 +7107,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-167"></a>
+<a id="notice-165"></a>
 
-### 167. MIT — ureq-proto 0.7.1
+### 165. MIT — ureq-proto 0.7.1
 
 ```text
 Copyright 2022 Martin Algesten
@@ -7206,9 +7121,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-168"></a>
+<a id="notice-166"></a>
 
-### 168. MIT — uuid 1.29.3
+### 166. MIT — uuid 1.29.3
 
 ```text
 Copyright (c) 2014 The Rust Project Developers
@@ -7239,9 +7154,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-169"></a>
+<a id="notice-167"></a>
 
-### 169. MIT — wayland-backend 0.3.17, wayland-client 0.31.15, wayland-cursor 0.31.14, wayland-protocols 0.32.13, wayland-protocols-plasma 0.3.12, wayland-protocols-wlr 0.3.12, wayland-sys 0.31.11
+### 167. MIT — wayland-backend 0.3.17, wayland-client 0.31.15, wayland-cursor 0.31.14, wayland-protocols 0.32.13, wayland-protocols-plasma 0.3.12, wayland-protocols-wlr 0.3.12, wayland-sys 0.31.11
 
 ```text
 Copyright (c) 2015 Elinor Berger
@@ -7265,9 +7180,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-<a id="notice-170"></a>
+<a id="notice-168"></a>
 
-### 170. MIT — weezl 0.1.12
+### 168. MIT — weezl 0.1.12
 
 ```text
 The MIT License (MIT)
@@ -7293,9 +7208,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-171"></a>
+<a id="notice-169"></a>
 
-### 171. MIT — windowfunctions 0.1.1
+### 169. MIT — windowfunctions 0.1.1
 
 ```text
 Copyright (c) 2025 Henrik Enquist
@@ -7319,9 +7234,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-172"></a>
+<a id="notice-170"></a>
 
-### 172. MIT — windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.2.1, windows_aarch64_msvc 0.52.6, windows_x86_64_msvc 0.52.6
+### 170. MIT — windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.2.1, windows_aarch64_msvc 0.52.6, windows_x86_64_msvc 0.52.6
 
 ```text
 MIT License
@@ -7347,9 +7262,9 @@ MIT License
     SOFTWARE
 ```
 
-<a id="notice-173"></a>
+<a id="notice-171"></a>
 
-### 173. MIT — wl-clipboard-rs 0.9.5
+### 171. MIT — wl-clipboard-rs 0.9.5
 
 ```text
 Copyright (c) 2019 Ivan Molodetskikh
@@ -7379,9 +7294,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-174"></a>
+<a id="notice-172"></a>
 
-### 174. MIT — x11rb 0.13.2, x11rb-protocol 0.13.2
+### 172. MIT — x11rb 0.13.2, x11rb-protocol 0.13.2
 
 ```text
 Copyright 2019 x11rb Contributers
@@ -7411,9 +7326,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-175"></a>
+<a id="notice-173"></a>
 
-### 175. MIT — xcursor 0.3.11
+### 173. MIT — xcursor 0.3.11
 
 ```text
 MIT License
@@ -7439,9 +7354,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-176"></a>
+<a id="notice-174"></a>
 
-### 176. MIT — xkbcommon-dl 0.4.2
+### 174. MIT — xkbcommon-dl 0.4.2
 
 ```text
 The MIT License (MIT)
@@ -7467,9 +7382,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-177"></a>
+<a id="notice-175"></a>
 
-### 177. MIT — xkeysym 0.2.1
+### 175. MIT — xkeysym 0.2.1
 
 ```text
 Copyright (c) 2022-2023 John Nunley
@@ -7493,9 +7408,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="notice-178"></a>
+<a id="notice-176"></a>
 
-### 178. MIT — zeroize 1.9.2
+### 176. MIT — zeroize 1.9.2
 
 ```text
 Copyright (c) 2018-2026 The RustCrypto Project Developers
@@ -7525,9 +7440,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="notice-179"></a>
+<a id="notice-177"></a>
 
-### 179. MIT — zune-core 0.5.3, zune-jpeg 0.5.15
+### 177. MIT — zune-core 0.5.3, zune-jpeg 0.5.15
 
 ```text
 MIT License

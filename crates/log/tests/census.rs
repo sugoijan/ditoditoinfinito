@@ -171,8 +171,6 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/chooser_music.rs", "from_s = from", Number),
     ("desktop/src/chooser_music.rs", "frames = made.series.frames()", Number),
     ("desktop/src/chooser_music.rs", "took_ms = started.elapsed().as_secs_f64() * 1000.0", Number),
-    ("desktop/src/danoni/report.rs", "from = FROM", Kind),
-    ("desktop/src/danoni/report.rs", r#"kind = "the address's choice not saved""#, Kind),
     ("desktop/src/history.rs", "moved = m.moved", Number),
     ("desktop/src/history.rs", "left = m.left", Number),
     // a chart's trouble spots in the game's words and numbers (parts,

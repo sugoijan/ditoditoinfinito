@@ -211,15 +211,6 @@ fn cargo() -> String {
 /// `(name, version)` of every crates.io (or git) crate `package` builds
 /// with for `targets`.
 fn tree(root: &Path, package: &str, targets: &[&str]) -> Result<BTreeSet<(String, String)>> {
-    tree_features(root, package, targets, &[])
-}
-
-fn tree_features(
-    root: &Path,
-    package: &str,
-    targets: &[&str],
-    features: &[&str],
-) -> Result<BTreeSet<(String, String)>> {
     let mut cmd = Command::new(cargo());
     cmd.current_dir(root).args([
         "tree",
@@ -235,9 +226,6 @@ fn tree_features(
     ]);
     for t in targets {
         cmd.args(["--target", t]);
-    }
-    if !features.is_empty() {
-        cmd.args(["--features", &features.join(",")]);
     }
     let out = cmd.output().context("running cargo tree")?;
     if !out.status.success() {
@@ -294,15 +282,6 @@ fn generate(root: &Path) -> Result<RustCredits> {
     let mut desktop = tree(root, "ddi", DESKTOP_TARGETS)?;
     // The video decoder helper ships beside the game (`video/helper`).
     desktop.extend(tree(root, "ddi-video-helper", DESKTOP_TARGETS)?);
-    // The optional native importer adds only its pure protocol, URL parser and
-    // integrity hash to this binary. The helper/worker runtime dependency graphs
-    // ship their own complete notices inside the content-addressed bundle.
-    desktop.extend(tree_features(
-        root,
-        "ddi",
-        &["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"],
-        &["danoni-importer"],
-    )?);
     let out = Command::new(cargo())
         .current_dir(root)
         .args(["metadata", "--format-version", "1", "--all-features"])

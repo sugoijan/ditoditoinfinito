@@ -348,11 +348,11 @@ pub fn store_dir() -> Option<PathBuf> {
     crate::paths::cache_dir().map(|c| c.join(crate::cache::plan::SOURCES))
 }
 
-/// The host's configuration for this app's folders, or `None` where it
 /// The plugin the DanOni importer is (round DN3): given the store the
-/// game's built-in importer keeps, which never runs while it is on.
+/// game's built-in importer kept, which the game no longer has.
 pub const DANONI: &str = "danoni";
 
+/// The host's configuration for this app's folders, or `None` where it
 /// has none.
 pub fn host_config() -> Option<HostConfig> {
     let mut config = HostConfig::new(
@@ -361,7 +361,9 @@ pub fn host_config() -> Option<HostConfig> {
     );
     config.plugin_store = crate::paths::data_dir()?.join("plugin-songs");
     // The DanOni importer as a plugin keeps the store it kept built in:
-    // no import moved (round DN3, the maintainer's answer).
+    // no import moved (round DN3, the maintainer's answer), and a player
+    // who imported with the built-in importer finds those songs again
+    // with the plugin, under the same ids.
     let danoni = crate::paths::data_dir()?.join("danoni");
     config.folders.insert(
         DANONI.into(),

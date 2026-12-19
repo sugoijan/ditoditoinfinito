@@ -220,14 +220,6 @@ impl Target {
     }
 }
 
-/// What the loop's poll asks of it ([`Shell::poll_once`]).
-enum Polled {
-    /// The library is shut down after a quit: the shell exits.
-    Exit,
-    /// When the sound wants the loop again, if it does.
-    Wake(Option<Instant>),
-}
-
 /// What the shell does last as it quits ([`Shell::on_exit`]).
 pub type OnExit = Box<dyn FnOnce(&Shell)>;
 
@@ -379,9 +371,10 @@ pub struct Shell {
     /// The skin readied behind the menu: its time measured once in, from
     /// the first frame shown (ms on the loader's clock).
     skin_watch: Option<f64>,
-    /// When the importer's catalog is read (ms on the loader's clock): a
-    /// while after the reveal, with no play on (round DS-A, phase 3).
-    importer_at: Option<f64>,
+    /// When the songs plugins keep are asked for (ms on the loader's
+    /// clock): a while after the reveal, with no play on (round DS-A,
+    /// phase 3).
+    kept_at: Option<f64>,
     /// The gaps between frames presented, for the start's timeline.
     gaps: crate::start_log::Gaps,
 }
@@ -398,10 +391,10 @@ enum Arrived {
     Settling(window_state::restore::Arrival),
 }
 
-/// How long after the reveal the importer's catalog waits (ms): the
-/// bundle's hash and its helper (a second each on the maintainer's
-/// machine) after the menu's first seconds, not on its first frames.
-const IMPORTER_AFTER_MS: f64 = 3000.0;
+/// How long after the reveal the songs plugins keep wait to be asked for
+/// (ms): their processes after the menu's first seconds, not on its first
+/// frames.
+const KEPT_AFTER_MS: f64 = 3000.0;
 
 impl Shell {
     pub fn new() -> Shell {
@@ -586,7 +579,7 @@ impl Shell {
             window_saves: false,
             window_for_tests: None,
             skin_watch: None,
-            importer_at: None,
+            kept_at: None,
             gaps: Default::default(),
             sound,
             input,
@@ -1403,7 +1396,7 @@ impl Shell {
 
     /// The game may end: what quits with it is done.
     fn may_exit(&self) -> bool {
-        self.quit_ready || self.songs.as_ref().is_some_and(|s| s.drained())
+        self.quit_ready
     }
 
     /// Ends the game: [`Shell::on_exit`], then the process, from inside
@@ -1662,7 +1655,7 @@ impl Shell {
             }
             // What competes with the start, after it: a while after the
             // reveal (`Shell::after_loader`).
-            self.importer_at = Some(now + IMPORTER_AFTER_MS);
+            self.kept_at = Some(now + KEPT_AFTER_MS);
         }
         if frame.done {
             self.loader = None;
@@ -1716,8 +1709,8 @@ impl Shell {
 
     /// After the loader's reveal (`now`, ms on its clock): the skin's time
     /// measured once it is in, for the next start (`boot::SKIN_WAIT_MS`),
-    /// and the importer's catalog read once its while has passed, never
-    /// over a play.
+    /// and the songs plugins keep asked for once its while has passed,
+    /// never over a play.
     /// When it wants the loop again.
     fn after_loader(&mut self) -> Option<Instant> {
         if self.loader.is_some() {
@@ -1735,14 +1728,14 @@ impl Shell {
             crate::start_log::mark("the settings' skin in, behind the menu");
             crate::boot::remember_skin(now - from);
         }
-        if self.importer_at.is_some_and(|at| now >= at) && !self.play.playing() {
-            self.importer_at = None;
-            crate::start_log::mark("the importer's catalog started (a while after the reveal)");
+        if self.kept_at.is_some_and(|at| now >= at) && !self.play.playing() {
+            self.kept_at = None;
+            crate::start_log::mark("the songs plugins keep asked for (a while after the reveal)");
             if let Some(songs) = &self.songs {
-                songs.start_importer();
+                songs.ask_kept();
             }
         }
-        let at = self.importer_at?;
+        let at = self.kept_at?;
         Some(self.start + std::time::Duration::from_secs_f64(at.max(now) / 1000.0))
     }
 
@@ -1980,8 +1973,9 @@ impl Shell {
     /// loop) and the options screen's open over it, the controllers'
     /// (their thread woke the loop), the play's, the sound's. What the
     /// window's devices, its menu and the event loop's control need is
-    /// [`ApplicationHandler::about_to_wait`]'s alone.
-    fn poll_once(&mut self) -> Polled {
+    /// [`ApplicationHandler::about_to_wait`]'s alone. When the sound
+    /// wants the loop again, if it does.
+    fn poll_once(&mut self) -> Option<Instant> {
         // The cache folder's pass goes on only while no play runs (with a
         // library or without).
         crate::cache::set_quiet(self.play.playing());
@@ -2023,9 +2017,6 @@ impl Shell {
             let invalidated = crate::start_log::part("previews", crate::library::take_invalidated_previews);
             if !invalidated.is_empty() {
                 self.sound.borrow_mut().invalidate(&invalidated);
-            }
-            if songs.drained() && self.may_exit() {
-                return Polled::Exit;
             }
             // A library song's preview made ready on its thread.
             if crate::library::take_prepared() {
@@ -2097,7 +2088,7 @@ impl Shell {
         }
         // Sound moves on (a preview settled, decoded, looped).
         let sound_at = crate::start_log::part("sound", || self.sound.borrow_mut().tick());
-        Polled::Wake(sound_at.into_iter().chain(studio_at).min())
+        sound_at.into_iter().chain(studio_at).min()
     }
 
     /// The play's news: one asked for, its song read, the prompt's or
@@ -2940,13 +2931,7 @@ impl Shell {
             self.lose_device();
         }
         part("device polled", || self.recover_device());
-        let wake = match self.poll_once() {
-            Polled::Exit => {
-                self.exit(event_loop);
-                return;
-            }
-            Polled::Wake(wake) => wake,
-        };
+        let wake = self.poll_once();
         // The window's display and the sound device looked at again: a
         // window's alone (offscreen, the frames run on a fixed clock with
         // no device to change under them).
@@ -2965,10 +2950,6 @@ impl Shell {
             }
             event_loop.set_control_flow(ControlFlow::WaitUntil(
                 Instant::now() + std::time::Duration::from_millis(100),
-            ));
-        } else if self.songs.as_ref().is_some_and(|s| s.importing()) {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(
-                Instant::now() + std::time::Duration::from_millis(50),
             ));
         } else if let Some(at) = self.retry_at {
             event_loop.set_control_flow(ControlFlow::WaitUntil(at));
@@ -3968,7 +3949,7 @@ mod tests {
     }
 
     #[test]
-    fn quit_without_importer_is_ready_and_idempotent() {
+    fn quit_is_ready_and_idempotent() {
         crate::audio::set_headless(true);
         let mut shell = Shell::named("start");
         shell.run(vec![UiRequest::Quit, UiRequest::Quit]);

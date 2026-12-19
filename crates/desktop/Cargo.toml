@@ -87,16 +87,8 @@ ddi-video-protocol = { workspace = true, optional = true }
 [features]
 # Background movies through the sandboxed FFmpeg helper (steps 7.7 and
 # 7.5) are on by default; `--no-default-features` builds without them (and
-# `build.rs` then builds no helper). The DanOni URL importer (macOS, x86_64
-# Linux; `build.rs`) is an extra: `--features danoni-importer`. With it,
-# `DDI_IMPORTER_TEST_ONLY=1` builds without preparing the importer.
+# `build.rs` then builds no helper).
 default = ["video"]
-# Build and stage the isolated native URL importer beside the application.
-# Runtime SDK dependencies stay in the separate helper process; the app
-# links only the platform-free protocol and bundle integrity hashing.
-danoni-importer = ["dep:ddi-importer-protocol", "dep:sha2", "dep:url"]
-# Compatibility with the first development feature name.
-danoni = ["danoni-importer"]
 video = ["dep:ddi-video-protocol", "dep:objc2-video-toolbox", "dep:objc2-core-media", "dep:objc2-core-video", "dep:objc2-core-foundation", "dep:windows"]
 # The pacing's simulated display (`src/pacing/sim.rs`), for tests only:
 # not in the shipped binary.
@@ -229,8 +221,3 @@ harness = false
 [[test]]
 name = "found_levels"
 harness = false
-
-[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
-ddi-importer-protocol = { workspace = true, optional = true }
-sha2 = { version = "0.11.1", optional = true }
-url = { version = "2.5.8", optional = true }

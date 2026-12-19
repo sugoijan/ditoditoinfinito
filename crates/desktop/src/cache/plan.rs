@@ -3,9 +3,9 @@
 //! found by their names ([`Kind`]), each measured without following a
 //! link, and the order they go in, least recently used first, each kept
 //! where the caller says it is in use ([`prune`]). Nothing else found in
-//! the folder is counted or touched: an unknown name, or the URL
-//! importer's build cache (`danoni-importer/`, a developer's build tool's,
-//! which on Linux sits inside the app's cache folder, `~/.cache/
+//! the folder is counted or touched: an unknown name, or the DanOni
+//! importer plugin's build cache (`danoni-importer/`, a developer's build
+//! tool's, which on Linux sits inside the app's cache folder, `~/.cache/
 //! ditoditoinfinito/`), is not the app's.
 
 use std::ffi::OsStr;
@@ -26,7 +26,8 @@ pub const MOVIES: &str = "movies";
 pub const PREVIEWS: &str = "previews";
 /// Plugins' own cache folders, one a plugin (`ddi_source_host`).
 pub const PLUGINS: &str = "plugins";
-/// The URL importer's downloads and work folders (`crate::danoni`).
+/// The DanOni importer plugin's downloads and work folders, the cache
+/// folder the game gives it (`crate::sources::host_config`).
 pub const DANONI: &str = "danoni";
 /// Settings' pictures' emotes' answers from the providers, a file each
 /// (`crate::chat`'s `picture`, round EM).
@@ -67,7 +68,8 @@ pub enum Kind {
     Partial,
     /// `plugins/<id>/`: a plugin's own cache.
     PluginCache,
-    /// `danoni/network/`: the URL importer's downloads, fetched again.
+    /// `danoni/network/`: the DanOni importer plugin's downloads, fetched
+    /// again.
     ImportDownloads,
     /// `danoni/staging/<job>/`: an import's work folder, left by one that
     /// stopped.

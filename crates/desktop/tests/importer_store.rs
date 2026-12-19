@@ -87,7 +87,7 @@ fn an_importers_store_is_left_as_it_was() {
         l.wait();
     }
     // What the window's reveal asks for (the songs plugins keep: none).
-    songs.start_importer();
+    songs.ask_kept();
     for _ in 0..20 {
         songs.poll_kept();
         std::thread::sleep(std::time::Duration::from_millis(10));

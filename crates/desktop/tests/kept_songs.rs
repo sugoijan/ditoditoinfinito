@@ -63,10 +63,10 @@ fn a_plugins_kept_songs_are_listed_and_follow_its_switch() {
         l.wait();
     }
 
-    // At the start (the window's reveal asks with the importer's
-    // catalog): its two songs, with its ids, from its store's folder.
+    // At the start (a while after the window's reveal): its two songs,
+    // with its ids, from its store's folder.
     assert_eq!(kept_ids(&songs), Vec::<String>::new());
-    songs.start_importer();
+    songs.ask_kept();
     until_kept(None, &songs, &["k-1", "k-2"]);
     let store = dir.join("home").canonicalize().unwrap();
     let song = ddi_desktop::library::song("k-1").expect("found by its id");

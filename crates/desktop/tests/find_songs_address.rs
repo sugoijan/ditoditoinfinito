@@ -3,15 +3,14 @@
 //! alone (`ddi_source_test_plugins::keeper::ByAddress`, every song
 //! generated, no network) installed in a scratch home's plugins folder as
 //! `danoni` and switched on, run as a real process. The game gives it the
-//! importer's own store (its data folder's `danoni/`), the built-in
-//! importer giving it up while it is on; its songs are listed with its own
-//! ids; Find songs offers an address field and Import in the search's
+//! store the game's built-in importer kept (its data folder's `danoni/`);
+//! its songs are listed with its own ids; Find songs offers an address
+//! field and Import in the search's
 //! place, imports what the address opens, and says what changed (saved,
 //! or there already, unchanged), or that it could not use what it was
 //! given. What it imports comes back where the player had hidden it,
 //! changed or not, as importing does; another song hidden stays hidden.
-//! Switched off, the store goes back to the built-in importer once
-//! the plugin's process is gone.
+//! Switched off, its songs leave the list and their files stay.
 //!
 //! The plugin's process is this test's own executable, hard linked (or
 //! copied) under the plugin's name: run so named, it is that plugin
@@ -125,18 +124,7 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
 
     // At the start: the store the importer kept is the plugin's, its two
     // songs listed with its ids from there.
-    songs.start_importer();
-    assert_eq!(
-        songs.store_given_up(),
-        cfg!(all(
-            feature = "danoni-importer",
-            any(
-                target_os = "macos",
-                all(target_os = "linux", target_arch = "x86_64")
-            )
-        )),
-        "the built-in importer, where the build has it, gave its store up"
-    );
+    songs.ask_kept();
     until_kept(Some(&mut h), &songs, &["k-1", "k-2"]);
     let home = dir.join("home").canonicalize().unwrap();
     let song = ddi_desktop::library::song("k-1").expect("found by its id");
@@ -213,19 +201,9 @@ fn a_works_address_is_imported_into_the_store_the_importer_kept() {
     });
     assert_eq!(kept_ids(&songs), ["k-1", "k-2", "k-3"]);
 
-    // Switched off: its songs leave the list, and the store goes back to
-    // the built-in importer once its process is gone.
+    // Switched off: its songs leave the list, its files where they were.
     ddi_desktop::sources::plugins::switch_plugin(Some(&songs), &[], ID, false).unwrap();
     until_kept(Some(&mut h), &songs, &[]);
-    let started = Instant::now();
-    while songs.store_given_up() {
-        assert!(
-            started.elapsed() < Duration::from_secs(60),
-            "the store never came back"
-        );
-        songs.hand_over_store();
-        std::thread::sleep(Duration::from_millis(20));
-    }
     assert!(song.root.join("song.ssc").is_file(), "its files stay");
     if let Some(s) = songs.sources.borrow_mut().as_mut() {
         s.host.shutdown();

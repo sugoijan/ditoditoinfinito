@@ -403,10 +403,10 @@ pub fn key_passes(
 }
 
 /// The calling thread below the game's priority, for work that may run
-/// beside the frames (the importer's hash and helper: a process it starts
-/// from this thread inherits it on Linux, where a thread's nice value is
-/// its own; on macOS the thread is put in the background band, its disk
-/// reads throttled too, which a process it starts does not inherit).
+/// beside the frames (a process started from this thread inherits it on
+/// Linux, where a thread's nice value is its own; on macOS the thread is
+/// put in the background band, its disk reads throttled too, which a
+/// process it starts does not inherit).
 /// Whether it was lowered.
 pub fn lower_this_thread() -> bool {
     LOWERED.with(|l| l.set(true));

@@ -1289,13 +1289,12 @@ pub struct Library {
     pub songs: Vec<LibSong>,
     pub report: Report,
     folder_songs: Vec<LibSong>,
-    managed_songs: Vec<LibSong>,
     /// The songs plugins keep in stores of their own (`managed`), by
     /// plugin (`managed::plugin_songs`).
     plugin_songs: BTreeMap<String, Vec<LibSong>>,
     /// How many of each plugin's kept songs the list passes over, their
-    /// ids listed already (by a folder's song, the importer's, a plugin
-    /// before it), as last said in a record.
+    /// ids listed already (by a folder's song, a plugin before it), as
+    /// last said in a record.
     shadowed: BTreeMap<String, usize>,
     /// A share's songs (`crate::share`), listed alone in song select's
     /// shared mode; no scan touches them.
@@ -1326,7 +1325,6 @@ impl Library {
         let mut l = Library {
             songs: Vec::new(),
             folder_songs: Vec::new(),
-            managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
             shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
@@ -1343,8 +1341,8 @@ impl Library {
         l
     }
 
-    /// Only folder-backed packs can be read again; managed publications refresh
-    /// through the importer, regardless of their display label.
+    /// Only folder-backed packs can be read again; the songs plugins keep
+    /// refresh through their plugins, regardless of their display label.
     pub fn rereadable_packs(&self) -> HashSet<String> {
         self.folder_songs
             .iter()
@@ -1352,18 +1350,9 @@ impl Library {
             .collect()
     }
 
-    /// Publishes verified managed rows beside folder songs. Folder songs win
-    /// an id collision; managed duplicates keep their first row. A later folder
-    /// scan replaces only folder rows, so pending scan news cannot erase imports.
-    pub fn set_managed(&mut self, songs: Vec<LibSong>) -> bool {
-        self.managed_songs = songs;
-        self.merge_songs()
-    }
-
     /// The songs `plugin` keeps in its own store beside the rest (none:
-    /// its songs out of the list). Folder songs and the importer's win an
-    /// id collision; among plugins, the first by id. Whether the list
-    /// changed.
+    /// its songs out of the list). Folder songs win an id collision;
+    /// among plugins, the first by id. Whether the list changed.
     pub fn set_plugin_songs(&mut self, plugin: &str, songs: Vec<LibSong>) -> bool {
         if songs.is_empty() {
             if self.plugin_songs.remove(plugin).is_none() {
@@ -1422,7 +1411,7 @@ impl Library {
         let mut seen = HashSet::new();
         let mut shadowed: BTreeMap<String, usize> = BTreeMap::new();
         let mut songs: Vec<LibSong> = Vec::new();
-        for s in self.folder_songs.iter().chain(&self.managed_songs) {
+        for s in &self.folder_songs {
             if seen.insert(s.entry.id.as_str()) {
                 songs.push(s.clone());
             }
@@ -2243,15 +2232,14 @@ mod managed_merge_tests {
         assert!(same_pack("ΟΔΟΣ", "οδος") && !same_pack("Étude", "Etude"));
     }
 
-    /// A plugin's kept songs join the list beside the folders' and the
-    /// importer's, which win an id collision; another plugin's are
+    /// A plugin's kept songs join the list beside the folders', which
+    /// win an id collision; another plugin's are
     /// untouched when one's change; none takes them out.
     #[test]
     fn plugins_kept_songs_join_and_leave_the_list_alone() {
         let mut library = Library {
             songs: Vec::new(),
             folder_songs: vec![song("same", "Folder")],
-            managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
             shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
@@ -2291,7 +2279,6 @@ mod managed_merge_tests {
         let mut library = Library {
             songs: Vec::new(),
             folder_songs: vec![song("u-0123456789abcdef", "Folder")],
-            managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
             shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
@@ -2357,7 +2344,6 @@ mod managed_merge_tests {
         let mut library = Library {
             songs: Vec::new(),
             folder_songs: Vec::new(),
-            managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
             shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
@@ -2390,13 +2376,15 @@ mod managed_merge_tests {
         assert_eq!(ddi_ui::said::song(own).id(), own);
     }
 
+    /// A plugin's kept songs survive the scan's news, cached or scanned,
+    /// a folder's song winning an id collision; a kept song moved to
+    /// another folder is prepared again.
     #[test]
-    fn imports_survive_cached_and_scanned_news_with_folder_priority() {
+    fn kept_songs_survive_cached_and_scanned_news_with_folder_priority() {
         let (tx, rx) = mpsc::channel();
         let mut library = Library {
             songs: Vec::new(),
             folder_songs: Vec::new(),
-            managed_songs: Vec::new(),
             plugin_songs: BTreeMap::new(),
             shadowed: BTreeMap::new(),
             shared_songs: Vec::new(),
@@ -2412,7 +2400,7 @@ mod managed_merge_tests {
         let mut imported = song("managed-test-import", "Imported");
         imported.pack = "Named collection".into();
         let folder = song("managed-test-folder", "Folder");
-        assert!(library.set_managed(vec![imported.clone(), imported.clone()]));
+        assert!(library.set_plugin_songs("keeper", vec![imported.clone(), imported.clone()]));
         assert_eq!(library.songs, vec![imported.clone()]);
         assert!(!library.rereadable_packs().contains("named collection"));
         tx.send((1, News::Cached(vec![folder.clone()], 1.0)))
@@ -2440,14 +2428,14 @@ mod managed_merge_tests {
             .unwrap();
         assert!(library.take());
         assert_eq!(library.songs, vec![imported.clone(), folder.clone()]);
-        assert!(!library.set_managed(vec![imported.clone()]));
+        assert!(!library.set_plugin_songs("keeper", vec![imported.clone()]));
         preps()
             .lock()
             .unwrap()
             .push((imported.entry.id.clone(), Prep::Failed));
         let mut replaced = imported;
         replaced.root = PathBuf::from("/replacement");
-        assert!(library.set_managed(vec![replaced.clone()]));
+        assert!(library.set_plugin_songs("keeper", vec![replaced.clone()]));
         assert!(
             !preps()
                 .lock()
@@ -2456,7 +2444,7 @@ mod managed_merge_tests {
                 .any(|(id, _)| id == &replaced.entry.id)
         );
         assert_eq!(library.songs, vec![replaced, folder.clone()]);
-        assert!(library.set_managed(Vec::new()));
+        assert!(library.set_plugin_songs("keeper", Vec::new()));
         assert_eq!(library.songs, vec![folder]);
     }
 }

@@ -196,8 +196,6 @@ pub fn switch_plugin(
         }
         None => false,
     };
-    // The DanOni importer's store to the one program now on it.
-    songs.hand_over_store();
     // Switched on, the songs it keeps (if it keeps any) asked for; off,
     // the host let go of them, and the list follows.
     if made
@@ -255,9 +253,6 @@ pub fn installed_again(songs: Option<&Songs>, installed: Vec<Installed>) -> BTre
         .borrow_mut()
         .as_mut()
         .map(|s| s.host.set_installed(installed, &switched_on()));
-    // The DanOni importer's store to the one program now on it, before
-    // anything is asked of a plugin just found.
-    songs.hand_over_store();
     if let Some(s) = songs.sources.borrow_mut().as_mut() {
         s.snapshot_all();
     }

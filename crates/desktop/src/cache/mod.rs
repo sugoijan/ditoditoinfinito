@@ -12,8 +12,8 @@
 //! and is deleted after, off the frame; nothing happens during a play
 //! ([`set_quiet`]: a pass a play starts during stops at its next unit).
 //! What another process uses (a run that opens no window, beside the
-//! app on the same folder: `--source-check`'s plugins, the importer's
-//! check, `--mp-bots`' rooms' stores) it says by a lock on the folder's
+//! app on the same folder: `--source-check`'s plugins, `--mp-bots`'
+//! rooms' stores) it says by a lock on the folder's
 //! [`plan::USERS`] ([`using`]), which every move here claims first. Clear now ([`DesktopCache`]) is a pass with a cap of
 //! nothing.
 
@@ -607,9 +607,9 @@ pub(crate) fn pass_unless(
 
 /// Unit `u` moved into the trash, unless something uses it (here, or
 /// another process, [`using`]): decided and done under the lock that
-/// marks a thing in use. The importer's
-/// downloads go only while no import runs and the importer's own writer
-/// lock can be had (a helper of another run's).
+/// marks a thing in use. The DanOni importer plugin's downloads go only
+/// while its own writer lock can be had (its helper's, of this run or
+/// another's).
 fn go(root: &Path, u: &Unit) -> Tried {
     let uses = uses();
     if uses.protects(&u.path) {
@@ -641,8 +641,8 @@ fn go(root: &Path, u: &Unit) -> Tried {
     }
 }
 
-/// The URL importer's cache's writer lock, where its file is there
-/// (`ddi_danoni_export`'s `.writer.lock`): `Err` while a helper has it.
+/// The DanOni importer plugin's cache's writer lock, where its file is
+/// there (its `.writer.lock`): `Err` while its helper has it.
 fn writer_lock(dir: &Path) -> Result<Option<std::fs::File>, ()> {
     let file = dir.join(".writer.lock");
     match std::fs::symlink_metadata(&file) {

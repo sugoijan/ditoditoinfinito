@@ -18,7 +18,7 @@
 //! The lock is the standard library's (`File::try_lock`: `flock` on
 //! Unix, `LockFileEx` on Windows), on a file the standard library opened:
 //! close-on-exec on Unix, not inheritable on Windows, so the processes
-//! the app starts (the video decoder, the importer's helper, the
+//! the app starts (the video decoder, the song source plugins, the
 //! system's browser) never hold it.
 
 use std::fs::{File, TryLockError};

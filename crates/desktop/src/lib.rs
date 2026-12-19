@@ -296,10 +296,6 @@ pub fn run() {
     logging::install();
     // `DDI_START_LOG=1`: the start's timeline from here (`start_log`).
     start_log::init();
-    // The importer staged beside the app kept while it runs (a rebuild's
-    // pruning leaves it).
-    #[cfg(danoni_importer)]
-    start_log::span("importer's staged bundle held", danoni::hold_staged);
     let Some(Prepared {
         mut shell,
         probe,
@@ -430,37 +426,14 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         }
     };
     if a.has("--danoni-bundle-info") {
-        #[cfg(danoni_importer)]
-        let mut info = danoni::bundle_info();
-        #[cfg(not(danoni_importer))]
         let mut info = serde_json::json!({"enabled":false});
         info["iconVariant"] = env!("DDI_ICON_VARIANT").into();
         println!("{info}");
         return None;
     }
     if a.has("--danoni-importer-check") {
-        // The importer's cache folder in use by this run: an app open on
-        // the same folder leaves it be (`cache::using`).
-        #[cfg(danoni_importer)]
-        let _using = paths::cache_dir().and_then(|c| cache::using(&c.join(cache::plan::DANONI)));
-        #[cfg(danoni_importer)]
-        match danoni::check() {
-            Ok(songs) => println!(
-                "{}",
-                serde_json::json!({"ready":true,"songs":songs,"protocolVersion":1, "bundledSongs":library::bundled().len()})
-            ),
-            Err(e) => {
-                eprintln!("DanOni importer check failed: {e}");
-                std::process::exit(1);
-            }
-        }
-        #[cfg(not(danoni_importer))]
-        {
-            eprintln!("This build has no supported DanOni importer");
-            std::process::exit(2);
-        }
-        #[cfg(danoni_importer)]
-        return None;
+        eprintln!("This build has no supported DanOni importer");
+        std::process::exit(2);
     }
     if a.has("--source-check") {
         // The plugins' caches in use by this run's plugins: an app open on
@@ -1049,9 +1022,6 @@ fn report(shell: &shell::Shell, probe: Probe) {
         }
     }
 }
-
-#[cfg(danoni_importer)]
-pub mod danoni;
 
 /// `--shares` and `--delete-share ID`: the listing printed, one a line
 /// (`id pack songs size time-left mine`), after a deletion; the exit code.
