@@ -220,9 +220,14 @@ impl Replayed {
         }
     }
 
-    /// The play opened with a quick restart's line.
+    /// The play opened with a quick restart's line (a moment of a kind
+    /// the rules tag [`ddi_voice_director::Tag::Restart`]).
     pub(super) fn restarted(&self) -> bool {
-        self.log.moments.iter().any(|m| m.kind == "restart")
+        self.log.moments.iter().any(|m| {
+            super::rules()
+                .kind(&m.kind)
+                .is_some_and(|k| k.has(ddi_voice_director::Tag::Restart))
+        })
     }
 
     /// Lets go of what was due before `now` (the audio clock): the voice
