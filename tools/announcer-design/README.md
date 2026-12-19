@@ -48,9 +48,8 @@ The fixed room approximates the original's subtle modulation/startup smoothing.
 `stadium_ffmpeg.py` retains the approved FFmpeg implementation for comparison
 only; generation uses Rust. `capture_stadium.py --port PORT` can recapture
 the responses into `target/scratch/stadium-responses/` with a disposable
-SoundCraft 0.20.1 control session. This optional development tool and the
-historical auditions below use SoundCraft; the studio and pack generation
-never call them. The capture reproduced both responses byte for byte.
+SoundCraft 0.20.1 control session. This optional development tool uses
+SoundCraft; the studio and pack generation never call it. The capture reproduced both responses byte for byte.
 
 The selected treatment combines a 180–6500 Hz microphone/speaker tone,
 gentle saturation, 130 ms repeats and a 0.9 s room. Other calls retain a
@@ -64,113 +63,16 @@ Every encoded file must have true peaks at or below −1 dBFS.
 The run's `state.json` records each text, lead, cut, dry audio hash, complete
 effect recipe, duration, finishing measurements and encoded loudness/peak.
 `PROVENANCE.toml` and the generated indexes retain the existing CC0 licence
-and Japanese training-source attribution. Audition recipes below remain
-available for further comparisons.
+and Japanese training-source attribution.
 
-## Effects audition (SoundCraft)
+## How the effect and the lead were chosen
 
-`effects.py` compares dry takes through SoundCraft's built-in
-effects. This is a listening study; it does not change the packs, the TTS
-generation, or the game's shared leveler. Python 3.11+ and FFmpeg are needed.
-`--source DIR` selects the folder containing both dry packs and their
-provenance. Set `DRY_PACKS` below to that folder: use a pre-effect export,
-or generate one from temporary copies of the pack TOMLs with `effect`
-removed. The current bundled files already contain effects and are refused
-as sources, to avoid applying the treatment twice.
-
-Start a **separate, disposable** SoundCraft instance: the script replaces its
-session for every candidate. Its control port must not belong to a working
-session you want to keep. On macOS, from the repository root:
-
-```sh
-mkdir -p target/scratch/announcer-effects/soundcraft-profile
-SOUNDCRAFT_CONFIG_DIR="$PWD/target/scratch/announcer-effects/soundcraft-profile" \
-  /Applications/SoundCraft.app/Contents/MacOS/SoundCraft --no-audio --control 0
-# In another terminal, use the port SoundCraft prints:
-python3 tools/announcer-design/effects.py --port PORT --engine-version 0.20.1 --source "$DRY_PACKS"
-open target/scratch/announcer-effects/index.html
-```
-
-No installed MCP integration is required: the script uses the same engine
-commands through SoundCraft's documented local JSON-lines control channel.
-`--no-audio` prevents playback; rendering still works. No recording, plugin
-discovery, preference changes to the personal profile, or outside services are
-needed. Close the isolated instance after rendering.
-
-`effects.json` holds three treatments alongside the current voice:
-
-- **Race broadcast:** presence EQ, light saturation, a quiet 75 ms slap,
-  and 0.35 s room reverb.
-- **Compact arena:** body and presence EQ, light saturation, 40 ms pre-delay
-  and 0.75 s dark room reverb.
-- **Stadium PA:** 260–5200 Hz speaker color, stronger saturation,
-  145 ms echoes and 1.25 s room reverb. Deliberately more pronounced.
-
-Each reads the same six lines of each language with two-second gaps. The
-voices remain mono, as shipped. The music comparisons duplicate the voice
-into both channels and retain the music's stereo image. They use one fixed
-mix, with no ducking; this is a listening example, not an in-game mix test.
-
-After rendering, FFmpeg measures EBU R128 integrated loudness and true peak.
-One static gain per reel matches all candidates at a common target (at most
-−16 LUFS, reduced if needed to keep every voice below −2 dBTP). Nothing adds
-another compressor or limiter. This gain is for auditioning only, not a new
-production leveler. The script verifies the resulting loudness, headroom,
-duration and mixed peaks. The first study, SoundCraft 0.20.1, used −18.6 LUFS.
-
-The output includes the listening page, WAVs alone and over music, `study.json`
-(recipes, complete plugin parameter snapshots, source hashes, tool versions,
-levels and cue times), `commands.json`, and source credits. All remain under
-`target/scratch/`. `--dest` can choose another folder there. The music excerpt
-is *Into My Dream* by Lagoona (Andreas Viklund), CC BY 4.0; the page and
-`CREDITS.txt` credit its source and describe the edit. Both voices' provenance
-is retained, including the Japanese voice's training-source attribution.
-
-The first listening feedback (2026-11-16): race and arena were too subtle;
-stadium's microphone color was welcome, but the overall effect might be too
-strong. `effects-stadium.json` keeps the first dry/stadium references and
-adds three refinements: A keeps the microphone with much less space, B keeps
-it with moderately less space, and C uses B's space with gentler microphone
-color. Render this second set separately to preserve the first comparison:
-
-```sh
-python3 tools/announcer-design/effects.py --port PORT --engine-version 0.20.1 \
-  --source "$DRY_PACKS" \
-  --recipes tools/announcer-design/effects-stadium.json \
-  --dest target/scratch/announcer-effects-stadium
-```
-
-The maintainer selected `stadium-soft` (C) on 2026-11-16, recorded in
-`effects-stadium.json`. Before production integration, two source endings
-were reviewed: "Are you ready?" (heard as "readys") and
-"A hundred in a row!" (heard as "rowth"). The audition used the existing
-bundled MP3s, not new speech. Its dry render differs from the decoded source
-only by a constant gain and floating-point rounding (null residual about
-−149 dB relative to the voice); final WAV conversion adds 16-bit rounding.
-
-Regenerating both with their existing lead, "Oh yeah, here we go!…", reproduces
-the bundled MP3s byte for byte. `pack-endings.toml` retains that control and
-tries "All right, everybody.…" and "Here comes the next challenge.…".
-Every take has a lead, cut through the normal generator, and the normal shared
-tidy. Reproduce this small study without bundling it:
-
-```sh
-uv run tools/announcer-design/kokoro.py --out target/scratch/announcer-endings-pack \
-  pack tools/announcer-design/pack-endings.toml
-```
-
-The initial six raw/tidied takes, encoded files and two-line listening reels
-are under `target/scratch/announcer-endings/`, with the generation script and
-`study.json`. The reels are matched to −16 LUFS, with no creative effects.
-The maintainer preferred the second alternative, "Here comes the next
-challenge.…", and requested it for all English lines. Both bundled packs
-now include the selected effect through the production path above.
-
-References: SoundCraft's [control protocol](https://github.com/storytold/soundcraft/blob/main/docs/control-protocol.md)
-and [MCP documentation](https://github.com/storytold/soundcraft/blob/main/docs/mcp.md),
-FFmpeg's [EBU R128 meter](https://ffmpeg.org/ffmpeg-filters.html#ebur128),
-and Universal Audio's [reverb explanation](https://www.uaudio.com/blogs/ua/the-basics-of-reverb)
-(pre-delay separates the voice's attack from the reverb).
+The maintainers keep the SoundCraft auditions of the effects (race,
+arena and stadium treatments, then three refinements of the stadium
+one) and the lead study (two endings of the earlier lead heard wrong,
+then two other leads tried through the normal generator). From them the
+maintainer selected `stadium-soft` on 2026-11-16 and, for every English
+line, the lead "Here comes the next challenge.…".
 
 ## Voice generation
 
