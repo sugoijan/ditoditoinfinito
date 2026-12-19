@@ -36,7 +36,7 @@ Icon Composer. This does not compile a Liquid Glass `.icon` document.
 
 Cargo debug builds and Trunk debug builds (`just dev`) use the dev icon.
 Release and `desktop` profile builds keep the approved release icon.
-Packaging reads the compiled variant from `--danoni-bundle-info`, so its
+Packaging reads the compiled variant from `--package-info`, so its
 ICNS or Linux icon matches the executable. A plain macOS dev launch also
 sets its Dock icon, without needing an app bundle.
 
