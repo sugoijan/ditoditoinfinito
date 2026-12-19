@@ -584,9 +584,8 @@ impl Plan {
 pub struct Checks {
     /// Each stored take, in the order first said ([`stored_takes`]).
     stored: Vec<(Line, TakeId)>,
-    /// Which are still to be checked, and which were found as they were.
-    pending: Vec<bool>,
-    found: Vec<bool>,
+    /// Each one's check so far.
+    checked: Vec<Check>,
     /// Each line's takes as drawn from the play's seed.
     draws: Vec<(Line, Vec<RelPathBuf>)>,
     /// The drawn takes asked for, by line and path.
@@ -597,12 +596,22 @@ impl Checks {
     fn new(stored: &[(Line, TakeId)], draws: Vec<(Line, Vec<RelPathBuf>)>) -> Checks {
         Checks {
             stored: stored.to_vec(),
-            pending: vec![true; stored.len()],
-            found: vec![false; stored.len()],
+            checked: vec![Check::Pending; stored.len()],
             draws,
             asked: Default::default(),
         }
     }
+}
+
+/// A stored take's check ([`Checks`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Check {
+    /// Not read yet.
+    Pending,
+    /// Read, and found as it was.
+    Found,
+    /// Read, gone or changed: replaced ([`Mend`]).
+    Replaced,
 }
 
 /// A stored take found gone or changed as it was read ([`Reading::read`]):
@@ -705,15 +714,15 @@ impl Reading {
             };
         };
         let c = &mut self.checks;
-        c.pending[k] = false;
         let (line, take) = c.stored[k].clone();
         if bytes.is_some_and(|b| TakeId::of(&take.path, b) == take) {
-            c.found[k] = true;
+            c.checked[k] = Check::Found;
             return Read::Decode {
                 id: take.clone(),
                 take: Some(take),
             };
         }
+        c.checked[k] = Check::Replaced;
         let files = (c.draws.iter())
             .find(|(l, _)| *l == line)
             .map(|(_, f)| f.clone())
@@ -721,8 +730,9 @@ impl Reading {
         let ranked = (c.stored.iter()).filter(|(l, _)| *l == line).count();
         let mut more = Vec::new();
         for (i, f) in files.iter().enumerate() {
-            let standing = (c.stored.iter().zip(c.pending.iter().zip(&c.found)))
-                .any(|((l, t), (&p, &found))| *l == line && t.path == f.as_str() && (p || found));
+            let standing = (c.stored.iter().zip(&c.checked)).any(|((l, t), &check)| {
+                *l == line && t.path == f.as_str() && check != Check::Replaced
+            });
             if !standing && c.asked.insert((line, f.to_string())) {
                 more.push(Job {
                     line,
@@ -748,8 +758,8 @@ impl Reading {
 
 /// The takes a [`ReplayVoice::Stored`] voice decodes: each stored take
 /// of each line once, in the order first said, then the results' lines'
-/// as drawn (a log of version 2; [`stored_wanted`] draws a version 1
-/// log's).
+/// as drawn (a log of version 2; a version 1 log's are drawn,
+/// [`stored_wanted_of`]).
 pub fn stored_takes(log: &AnnouncerLog) -> Vec<(Line, TakeId)> {
     ddi_voice_director::log::first_of_each(
         log.takes()
@@ -835,10 +845,11 @@ pub fn draw(
     }
 }
 
-/// A [`ReplayVoice::Stored`] voice's sounds: [`stored_wanted_of`] the
-/// takes announcer `kept` draws `of` the play from shuffles of its
-/// `seed`.
-pub fn stored_wanted(
+/// TESTS: a [`ReplayVoice::Stored`] voice's sounds:
+/// [`stored_wanted_of`] the takes announcer `kept` draws `of` the play
+/// from shuffles of its `seed` (as [`Plan::make`] makes them).
+#[cfg(test)]
+pub(crate) fn stored_wanted(
     stored: &[(Line, TakeId)],
     kept: &Kept,
     of: For,
