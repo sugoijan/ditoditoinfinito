@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use ddi_library::announcer::Line;
-use ddi_session::announcer::cache::{self, Scope, Sounds};
+use ddi_session::announcer::cache::{self, Sounds};
 use ddi_session::announcer::kept::{self, Plan, Read, ReplayAsk, Takes};
 use ddi_session::announcer::{Bags, For, Made, SharedVoice, TakeId};
 
@@ -28,7 +28,8 @@ static BAGS: LazyLock<Mutex<Bags>> = LazyLock::new(|| {
 });
 
 /// The sounds kept decoded from one play to the next, for the run of
-/// the game (round EA, B7, proposed: [`cache`], at most
+/// the game whatever the announcer, its level, the language or the
+/// player's choices (round EA, B7; round SC: [`cache`], at most
 /// [`cache::BOUND`] bytes).
 static SOUNDS: LazyLock<Mutex<Sounds<Sound>>> =
     LazyLock::new(|| Mutex::new(Sounds::new(cache::BOUND)));
@@ -53,8 +54,9 @@ pub fn sounds_for_tests() -> Arc<Mutex<Sounds<Sound>>> {
 }
 
 /// The sounds kept decoded from earlier plays let go (review 6, shells
-/// L1): where the game finds no voice to load (the announcer off, its
-/// level None), none of them is asked for till a voice is chosen again.
+/// L1, proposed): where the game finds no voice to load (the announcer
+/// off, its level None), none of them is asked for till a voice is
+/// chosen again.
 pub fn let_go_of_sounds() {
     let own = TEST_SOUNDS.with_borrow(Clone::clone);
     let sounds: &Mutex<Sounds<Sound>> = own.as_deref().unwrap_or(&SOUNDS);
@@ -187,7 +189,6 @@ impl VoiceLoad {
         let test_bags = TEST_BAGS.with_borrow(Clone::clone);
         let own_bags = test_bags.clone();
         let test_sounds = TEST_SOUNDS.with_borrow(Clone::clone);
-        let level = ddi_ui::state::settings::Settings::cached().announcer_lines;
         // The player's choices for each announcer (its language), read
         // here: the game's language is this thread's.
         let params = ddi_ui::state::settings::Settings::cached()
@@ -253,11 +254,9 @@ impl VoiceLoad {
                 let read =
                     |file: &ddi_library::path::RelPath| reader.read(&a.name_in_reader(file)).ok();
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
-                // The sounds kept from earlier plays, for this announcer,
-                // its files, the player's choices, the level and the
-                // language (round EA, B7).
+                // The sounds kept from earlier plays, found by their take
+                // and the rate alone (round EA, B7; round SC).
                 let sounds: &Mutex<Sounds<Sound>> = test_sounds.as_deref().unwrap_or(&SOUNDS);
-                let scope = Scope::new(&key, &kept, &values, level, &game, rate);
                 let plan = Plan::make(&takes, &key, &kept, of, |draw| match bags.lock() {
                     Ok(mut bags) => {
                         draw(&mut bags);
@@ -290,7 +289,7 @@ impl VoiceLoad {
                                 // Kept from an earlier play where its bytes
                                 // are the same, else decoded and kept.
                                 if let Some(kept) =
-                                    sounds.lock().ok().and_then(|mut s| s.get(&scope, &id))
+                                    sounds.lock().ok().and_then(|mut s| s.get(&id, rate))
                                 {
                                     return Ok(kept);
                                 }
@@ -303,7 +302,7 @@ impl VoiceLoad {
                                 .map_err(|_| "not decoded")?;
                                 let tail = tail(&s);
                                 if let Ok(mut kept) = sounds.lock() {
-                                    kept.put(&scope, id, s.clone(), tail, size(&s));
+                                    kept.put(id, rate, s.clone(), tail, size(&s));
                                 }
                                 Ok((s, tail))
                             })
@@ -488,9 +487,9 @@ mod tests {
 
     /// A play's voice decoded, then another play's of the same announcer
     /// (its files, the player's choices, the level and the language the
-    /// same): the second decodes none of the sounds the first did, and
-    /// says them all (round EA, B7). Counted by the sounds decoded, never
-    /// by how long it took.
+    /// same, so the same takes): the second decodes none of the sounds
+    /// the first did, and says them all (round EA, B7). Counted by the
+    /// sounds decoded, never by how long it took.
     #[test]
     fn a_second_play_s_voice_decodes_none_of_the_sounds_kept() {
         let kept = super::sounds_for_tests();
@@ -532,6 +531,180 @@ mod tests {
             bytes > 0 && bytes <= ddi_session::announcer::cache::BOUND,
             "{bytes}"
         );
+    }
+
+    /// A play's voice of announcer `key` in `folders` (the built-in one
+    /// with none), its turns begun anew from the same seed, loaded to
+    /// its last sound at 48 kHz on this thread's own sounds kept
+    /// ([`super::sounds_for_tests`]): the sounds the play took in.
+    fn play_voice(key: &str, folders: Vec<PathBuf>) -> usize {
+        super::seed_for_tests(7);
+        let mut load = super::VoiceLoad::start(
+            key.to_string(),
+            folders,
+            ddi_session::announcer::For::Play {
+                notes: 100,
+                ddi: true,
+            },
+            ddi_session::announcer::kept::Takes::Play,
+            None,
+            48_000,
+            None,
+        );
+        while !load.done() {
+            load.poll();
+            std::thread::yield_now();
+        }
+        load.sounds()
+    }
+
+    /// The game set up at the announcer's level `lines`, speaking
+    /// `language` (this thread's settings and language alone).
+    fn set_up(lines: ddi_ui::state::settings::AnnouncerLines, language: &str) {
+        let mut s = ddi_ui::state::settings::Settings::default();
+        s.set_lines(lines);
+        s.save();
+        assert!(ddi_l10n::set_language(language), "{language}");
+    }
+
+    type Kept = std::sync::Arc<
+        std::sync::Mutex<ddi_session::announcer::cache::Sounds<crate::audio::Sound>>,
+    >;
+
+    /// The takes kept in `kept`, and how many sounds it decoded.
+    fn kept_takes(kept: &Kept) -> (std::collections::HashSet<super::TakeId>, usize) {
+        let k = kept.lock().unwrap();
+        (k.takes().cloned().collect(), k.decoded())
+    }
+
+    /// The takes a play of the built-in announcer set up as `set_up`
+    /// says decodes into sounds kept of its own (none kept before).
+    fn takes_alone(
+        lines: ddi_ui::state::settings::AnnouncerLines,
+        language: &str,
+    ) -> Vec<super::TakeId> {
+        let kept = super::sounds_for_tests();
+        set_up(lines, language);
+        let n = play_voice(ddi_library::announcer::BUILT_IN, Vec::new());
+        let (takes, decoded) = kept_takes(&kept);
+        assert!(
+            n > 0 && decoded == takes.len(),
+            "{n} sounds, {decoded} decoded, {} kept",
+            takes.len()
+        );
+        takes.into_iter().collect()
+    }
+
+    /// The built-in announcer played at set-up `first`, then at `second`
+    /// with the sounds the first kept (round SC): the second decodes
+    /// only the takes the first did not keep, and going back to the
+    /// first decodes none. Counted by the sounds decoded, never by time.
+    /// The takes the second asks for that the first did not.
+    fn the_second_set_up_decodes_only_what_the_first_did_not_keep(
+        first: (ddi_ui::state::settings::AnnouncerLines, &str),
+        second: (ddi_ui::state::settings::AnnouncerLines, &str),
+    ) -> usize {
+        ddi_platform::storage::install(std::rc::Rc::new(
+            ddi_platform::storage::MemoryStore::default(),
+        ));
+        let alone_first = takes_alone(first.0, first.1);
+        let alone_second = takes_alone(second.0, second.1);
+        let new = alone_second
+            .iter()
+            .filter(|t| !alone_first.contains(t))
+            .count();
+        let kept = super::sounds_for_tests();
+        set_up(first.0, first.1);
+        play_voice(ddi_library::announcer::BUILT_IN, Vec::new());
+        let (_, after_first) = kept_takes(&kept);
+        assert_eq!(after_first, alone_first.len(), "the first set-up's decodes");
+        set_up(second.0, second.1);
+        play_voice(ddi_library::announcer::BUILT_IN, Vec::new());
+        let (takes, after_second) = kept_takes(&kept);
+        assert_eq!(
+            after_second - after_first,
+            new,
+            "the second set-up's decodes"
+        );
+        assert!(
+            alone_first
+                .iter()
+                .chain(&alone_second)
+                .all(|t| takes.contains(t)),
+            "both set-ups' sounds kept"
+        );
+        set_up(first.0, first.1);
+        play_voice(ddi_library::announcer::BUILT_IN, Vec::new());
+        assert_eq!(
+            kept_takes(&kept).1,
+            after_second,
+            "back to the first: none decoded"
+        );
+        new
+    }
+
+    /// Another level (round SC): what was kept is found.
+    #[test]
+    fn a_play_at_another_level_decodes_only_the_sounds_not_kept() {
+        use ddi_ui::state::settings::AnnouncerLines;
+        the_second_set_up_decodes_only_what_the_first_did_not_keep(
+            (AnnouncerLines::Normal, "en"),
+            (AnnouncerLines::Sparse, "en"),
+        );
+    }
+
+    /// Another language (round SC): what was kept is found.
+    #[test]
+    fn a_play_in_another_language_decodes_only_the_sounds_not_kept() {
+        use ddi_ui::state::settings::AnnouncerLines;
+        let new = the_second_set_up_decodes_only_what_the_first_did_not_keep(
+            (AnnouncerLines::Normal, "en"),
+            (AnnouncerLines::Normal, "ja"),
+        );
+        assert!(new > 0, "the other language's files are other takes");
+    }
+
+    /// Two announcers in a song folder with a file of the same path each
+    /// (round SC): where its bytes are the same it is one sound, decoded
+    /// once; where they differ, two.
+    #[test]
+    fn two_announcers_files_of_one_path_are_one_sound_only_where_their_bytes_are() {
+        let clank = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers/Clank/en");
+        let first = |line: &str| sounds(&clank.join(line))[0].clone();
+        let (ready, cleared, failed) = (
+            first("gameplay ready"),
+            first("gameplay cleared"),
+            first("gameplay failed"),
+        );
+        let root = crate::library::tests::scratch("sc-two-packs-5e1a");
+        for (pack, files) in [
+            ("Same Path One 5e1a", [&ready, &cleared]),
+            ("Same Path Two 5e1a", [&ready, &failed]),
+        ] {
+            for (line, from) in ["gameplay ready", "gameplay cleared"]
+                .into_iter()
+                .zip(files)
+            {
+                let dir = root.join("Announcers").join(pack).join(line);
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::copy(from, dir.join("take.mp3")).unwrap();
+            }
+        }
+        let folders = vec![root.clone()];
+        let keys: Vec<String> = crate::library::announcers::found(&folders)
+            .iter()
+            .map(|a| a.key())
+            .filter(|k| k.contains("5e1a"))
+            .collect();
+        assert_eq!(keys.len(), 2, "{keys:?}");
+        let kept = super::sounds_for_tests();
+        assert_eq!(play_voice(&keys[0], folders.clone()), 2);
+        assert_eq!(kept_takes(&kept).1, 2);
+        assert_eq!(play_voice(&keys[1], folders.clone()), 2);
+        let (takes, decoded) = kept_takes(&kept);
+        assert_eq!(decoded, 3, "the same file's sound decoded once");
+        assert_eq!(takes.len(), 3, "{takes:?}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The built-in announcer as desktop decodes it for a play: every
