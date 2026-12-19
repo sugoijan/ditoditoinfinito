@@ -693,3 +693,59 @@ fn a_spot_holding_the_charts_last_step_is_told_by_the_plays_end() {
         );
     }
 }
+
+/// Round S9B (the maintainer's of 2026-12-19): a mistake after the spot's
+/// clean line, while it is said or just after its voice ends within the
+/// retort's window, draws no retort: the line is about the spot cleared,
+/// which the mistake does not take back. It is told as with no praise
+/// before it: the combo stopped, which cuts the clean line where it still
+/// speaks (an urgent line over an event, as the classes say).
+#[test]
+fn a_mistake_after_a_spot_s_clean_line_draws_no_retort() {
+    let (trouble, _) = spot(false, 8);
+    let clean = played(trouble, &[]);
+    let log = log_of(&clean);
+    let i = log
+        .lines
+        .iter()
+        .position(|l| log.moments[l.moment as usize].kind == "spot_clean")
+        .expect("spot clean said");
+    let (length, start, _) = clean.heard[i];
+    // Its voice's end: its take's length less its tail ([`voice`]: a
+    // quarter second on every third line).
+    let n = crate::announcer::play_lines()
+        .position(|l| l == Line::SpotClean)
+        .unwrap();
+    let end = start + length - if n % 3 == 0 { 0.25 } else { 0.0 };
+    // A step missed is known once its window has closed, as judged.
+    let (steps, miss, _) = steps_and_miss_window(CHART);
+    let known = miss + ddi_engine::player::JUDGE_LAG;
+    let window = crate::announcer::rules().retort.window;
+    let step_in = |from: f64, to: f64| {
+        steps
+            .iter()
+            .map(|s| s.1)
+            .find(|&s| s + known > from && s + known < to)
+    };
+    let while_said = step_in(start + 0.3, end - 0.1).expect("a step while it is said");
+    let after = step_in(end + 0.02, end + window - 0.02).expect("a step just after it");
+    let mut retorted = Vec::new();
+    for (name, miss) in [("while it is said", while_said), ("just after it", after)] {
+        let p = played(trouble, &[miss]);
+        assert!(
+            p.said.iter().any(|f| f == "gameplay spot clean"),
+            "{name}: {:?}",
+            p.said
+        );
+        if p.said.iter().any(|f| f == "gameplay retort") {
+            retorted.push((name, p.said));
+            continue;
+        }
+        assert!(
+            p.said.iter().any(|f| f == "gameplay combo stopped"),
+            "{name}: {:?}",
+            p.said
+        );
+    }
+    assert!(retorted.is_empty(), "{retorted:#?}");
+}

@@ -76,10 +76,13 @@ pub fn earliest_landing(timing: &super::results_reveal::RevealTiming) -> f64 {
 
 /// What a warning of `line`'s says ([`Draft::warnings`]).
 fn warning_text(w: &Warning, line: Line) -> UiText {
-    // What a sense set changes: the retort, in a play alone.
+    // What a sense set changes: the retort, in a play alone; nothing for
+    // praise the retort never answers (round S9B).
     let change = |moment: Sense, pack: Sense| {
         let play = line.spoken() == Spoken::Play;
-        if play && pack == Sense::Praise && moment != Sense::Praise {
+        if play && kinds::done(line) {
+            "done"
+        } else if play && pack == Sense::Praise && moment != Sense::Praise {
             "retort"
         } else if play && moment == Sense::Praise && pack != Sense::Praise {
             "no-retort"
@@ -117,13 +120,19 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     let Some((class, sense)) = kinds::moment(line) else {
         return;
     };
+    // Praise the retort never answers, said so (round S9B).
+    let sense_word = if sense == Sense::Praise && kinds::done(line) {
+        "done"
+    } else {
+        sense.word()
+    };
     let mark = draft.line_marks.get(&line).copied().unwrap_or_default();
     let class_yours = mark.class.filter(|&c| c != class);
     let sense_yours = mark.sense.filter(|&s| s != sense);
     if view.details {
         let folder = line.folder();
         out.push(Block::Muted(m::line_class(class.word()).into()));
-        out.push(Block::Muted(m::line_sense(sense.word()).into()));
+        out.push(Block::Muted(m::line_sense(sense_word).into()));
         out.push(Block::Actions(vec![
             Action::new(
                 format!("class:{folder}"),
@@ -143,7 +152,7 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     if let Some(c) = class_yours {
         out.push(Block::Muted(m::line_class_yours(c.word()).into()));
     }
-    out.push(Block::Muted(m::line_sense(sense.word()).into()));
+    out.push(Block::Muted(m::line_sense(sense_word).into()));
     if let Some(s) = sense_yours {
         out.push(Block::Muted(m::line_sense_yours(s.word()).into()));
     }
@@ -2762,6 +2771,46 @@ mod tests {
         let ready = class_dialog(env, &d, Line::Ready, Rc::new(|_, _| {})).unwrap();
         let ids: Vec<&str> = ready.items().iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(ids, ["moment", "urgent", "outcome", "event", "remark"]);
+    }
+
+    /// Round S9B: a trouble spot's clean line is praise the retort never
+    /// answers (a mistake after it does not take the spot back): its
+    /// sense says so with the details on, and a sense the pack gives it
+    /// changes nothing in a play; a combo count made neutral still no
+    /// longer brings the retort.
+    #[test]
+    fn a_spot_s_clean_line_is_praise_the_retort_never_answers() {
+        ddi_l10n::set_language("en");
+        let view = View {
+            details: true,
+            ..View::default()
+        };
+        let label = |t: UiText| String::from(t);
+        for (file, line) in [
+            ("gameplay spot clean.mp3", Line::SpotClean),
+            ("gameplay spot clean first.mp3", Line::SpotCleanFirst),
+            ("gameplay 100 combo.mp3", Line::Combo(100)),
+        ] {
+            let mut d = Draft::default();
+            add_read(&mut d, file);
+            d.takes[0].line = Some(line);
+            let done = line != Line::Combo(100);
+            let texts = |d: &Draft| zone_texts(d, &view, line);
+            let sense = label(m::line_sense(if done { "done" } else { "praise" }));
+            assert!(
+                texts(&d).contains(&("muted".to_string(), sense.clone())),
+                "{line:?}: {sense} not in {:#?}",
+                texts(&d)
+            );
+            assert!(d.set_line_sense(line, Some(Sense::Neutral)));
+            let notes: Vec<String> = texts(&d)
+                .into_iter()
+                .filter(|(k, _)| k == "note")
+                .map(|(_, t)| t)
+                .collect();
+            let want = m::warn_sense(if done { "done" } else { "no-retort" });
+            assert_eq!(notes, [label(want)], "{line:?}");
+        }
     }
 
     /// Round S8: a take's sense in its Tags dialog, with the details on

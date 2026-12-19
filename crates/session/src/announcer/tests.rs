@@ -2088,16 +2088,26 @@ fn frame_cost() {
 /// The director's rules as the game runs them, serialized (the study's
 /// and the debug state's form): byte for byte as pinned (cleanup 7: the
 /// kinds' table rewritten by a builder, the tags given in it; round S9:
-/// Rough's remark tagged `once_a_stretch`, 17 bytes more, nothing else).
+/// Rough's remark tagged `once_a_stretch`, 17 bytes more, nothing else;
+/// round S9B: the spots' clean lines tagged `done`, 32 bytes more, nothing
+/// else).
 #[test]
 fn the_rules_serialize_as_pinned() {
     let json = serde_json::to_string(rules()).unwrap();
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),
+        (14415, "efa4df4486ad0b713acf4d6ad00385c6".to_string())
+    );
+    let s9 = json.replace(r#","tags":["done"]"#, "");
+    assert_eq!(
+        (
+            s9.len(),
+            format!("{:032x}", TakeId::of("", s9.as_bytes()).hash)
+        ),
         (14383, "40638d5d6f46fe27f9b7a30206142d1a".to_string())
     );
-    let before = json.replacen(r#","once_a_stretch""#, "", 1);
+    let before = s9.replacen(r#","once_a_stretch""#, "", 1);
     assert_eq!(
         format!("{:032x}", TakeId::of("", before.as_bytes()).hash),
         "017d214936380c5d25d9ae05b9128ddf"

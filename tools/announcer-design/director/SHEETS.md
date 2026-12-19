@@ -2321,14 +2321,16 @@ Line: `gameplay retort`.
 **Said when**: Decided, in the game since step 3: Raised by the director
 when a mistake (what breaks the combo; under DDI also a life loss of 10
 or more) lands while a praise line is being said, or up to 0.4 s after
-its voice ends (O5, decided 2026-12-15). Where it is due and the pack
-has it, it is said instead of combo stopped (one mistake, one line). It
-cuts the praise line (O4, decided 2026-12-15), with the cut's fade, but
-never before half the praise's voice has been heard (round S3c, the
-maintainer's "halfway" of 2026-12-18, a number to adjust): a mistake
-earlier draws it then, and it waits till that point; an urgent line or
-the play's end coming meanwhile takes the praise and the retort is not
-said.
+its voice ends (O5, decided 2026-12-15); never a trouble spot's clean
+line, spot clean or spot clean first (round S9B, the maintainer's of
+2026-12-19: the spot was cleared all the same), whatever sense a pack
+gives it. Where it is due and the pack has it, it is said instead of
+combo stopped (one mistake, one line). It cuts the praise line (O4,
+decided 2026-12-15), with the cut's fade, but never before half the
+praise's voice has been heard (round S3c, the maintainer's "halfway" of
+2026-12-18, a number to adjust): a mistake earlier draws it then, and it
+waits till that point; an urgent line or the play's end coming meanwhile
+takes the praise and the retort is not said.
 
 **What the player just did or saw**: They made a mistake while the
 announcer was praising them; that praise line has just been cut short,
@@ -2336,8 +2338,8 @@ at least half of it heard.
 
 **It may not assume**:
 
-- Which praise it answers: a milestone, a strong remark, a spot clean, a
-  full combo line.
+- Which praise it answers: a milestone, a strong remark, a full combo
+  line (never a spot clean, since round S9B).
 - What the mistake was (a miss, a hold let go, a mine).
 - That the combo was long, or broken at all (a life lost under DDI draws
   it too).
@@ -2808,6 +2810,10 @@ clean part), at most 16 beats; at most three spots a chart, the worst
 kept. In a play of one's own, not an autoplay, a replay's fresh telling,
 a battle or calibration. Before a spot, the warning (O7, decided:
 supported, silent where a pack has no line); for a spot failed, nothing.
+A mistake after it, while it is said or just after, never draws the
+retort (round S9B, the maintainer's of 2026-12-19: the spot was cleared,
+which a later mistake does not take back): it is told as with no praise
+before it, the combo stopped cutting it where the combo was long enough.
 Every number here is proposed (round S6, `trouble-spots-v0`).
 
 **What the player just did or saw**: They have just played cleanly
@@ -2855,7 +2861,8 @@ Line: `gameplay spot clean first`.
 
 **Said when**: Proposed, in the game since step 6: As spot clean, when
 none of the plays read for it (the last 20 kept) went through this spot
-clean. Where a pack lacks it, spot clean. Proposed: as spot clean's.
+clean. Where a pack lacks it, spot clean. As spot clean, never answered
+by the retort (round S9B). Proposed: as spot clean's.
 
 **What the player just did or saw**: For the first time in their kept
 plays, they got through a part of this chart that always tripped them.

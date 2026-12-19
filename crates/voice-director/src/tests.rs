@@ -815,6 +815,84 @@ fn the_rough_remark_never_brings_the_retort() {
     assert_ne!(e.fate, Fate::Told, "{:?}", e.steps);
 }
 
+/// Round S9B (the maintainer's of 2026-12-19: "when succeeding a trouble
+/// spot, the spoken line shouldn't count to trigger a retort"): a spot
+/// gone through clean is praise for something done, which a later
+/// mistake does not take back. A mistake while spot clean or spot clean
+/// first is said, or just after its voice ends within the retort's
+/// window, draws no retort: it is told as with no praise before it (the
+/// combo stopped, an urgent line, cutting it where it still speaks).
+/// Also where the pack makes the line or its take praise. A milestone's
+/// praise before the same mistake still draws it.
+#[test]
+fn a_spot_gone_through_clean_never_draws_the_retort() {
+    let mut p = pack(true);
+    p.lines.push(line("gameplay spot clean", 1.9, 1.3));
+    p.lines.push(line("gameplay spot clean first", 1.9, 1.3));
+    let mut marked = p.clone();
+    for l in &mut marked.lines {
+        if l.id == "gameplay spot clean" {
+            l.sense = Some(Sense::Praise);
+        }
+        if l.id == "gameplay spot clean first" {
+            l.takes[0].sense = Some(Sense::Praise);
+        }
+    }
+    for (pack, name) in [(&p, "the pack as it is"), (&marked, "praise by the pack")] {
+        for praise in ["spot_clean", "spot_clean_first"] {
+            // While it is said (0.8 s in, past half its voice), and 0.2 s
+            // after its voice ends (inside the retort's 0.4 s).
+            for after in [0.8, 1.5] {
+                let r = run(
+                    &Rules::default(),
+                    pack,
+                    Place::Play,
+                    &[
+                        m(40.0, praise),
+                        about(40.0 + after, "combo_broken", 1),
+                        about(40.0 + after, "mistake", 1),
+                    ],
+                );
+                let what = format!("{name}, {praise}, {after} s on");
+                assert!(
+                    r.trace.iter().all(|e| e.kind != "retort"),
+                    "{what}: {:#?}",
+                    fates(&r)
+                );
+                let broken = r.trace.iter().find(|e| e.kind == "combo_broken").unwrap();
+                assert_eq!(broken.fate, Fate::Said, "{what}");
+                // Still speaking: the combo stopped cuts it, as the
+                // classes say (urgent over an event).
+                let cut = after < 1.3;
+                assert_eq!(
+                    r.trace[0].fate == Fate::SaidThenCut,
+                    cut,
+                    "{what}: {:?}",
+                    r.trace[0].steps
+                );
+            }
+        }
+    }
+    // A milestone's or a remark's praise, the same mistake: the retort.
+    for praise in ["milestone", "comment_hot"] {
+        let r = run(
+            &Rules::default(),
+            &p,
+            Place::Play,
+            &[
+                m(40.0, praise),
+                about(40.8, "combo_broken", 1),
+                about(40.8, "mistake", 1),
+            ],
+        );
+        assert!(
+            r.trace.iter().any(|e| e.kind == "retort"),
+            "{praise}: {:#?}",
+            fates(&r)
+        );
+    }
+}
+
 /// Round S2d: a remark is not started where its voice and the space
 /// ahead reach a line expected; it is held, said after that line (and
 /// the space after it), or at once where the line is no longer
