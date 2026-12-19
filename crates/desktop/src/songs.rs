@@ -129,16 +129,240 @@ pub struct Songs {
 
 /// The plugins' kept songs as read into the library: the host's
 /// registry's generation last looked at, each plugin's store's generation
-/// read (or being read) and listed, the reads running, each on a thread,
-/// and the songs a fetch kept to bring back once their store's
-/// generation is listed ([`Songs::show_kept`]).
+/// read (or being read) and listed, the reads running, each on a thread
+/// (what it gives: `None` where it ended without the songs), the reads
+/// lost (their thread ended without the songs, or did not start: the
+/// store's generation and how many were lost), and the songs a fetch kept
+/// to bring back once their store's generation is listed
+/// ([`Songs::show_kept`]).
 #[derive(Default)]
 struct KeptRead {
     seen: Option<u64>,
     read: std::collections::BTreeMap<String, u64>,
     listed: std::collections::BTreeMap<String, u64>,
-    running: Vec<(String, u64, std::sync::mpsc::Receiver<Vec<LibSong>>)>,
+    running: Vec<(String, u64, std::sync::mpsc::Receiver<Option<Vec<LibSong>>>)>,
+    lost: std::collections::BTreeMap<String, (u64, u32)>,
     shown: Vec<(String, u64, Vec<String>)>,
+}
+
+/// How many times one admission of a plugin's store is read at most: a
+/// read lost (its thread ended without the songs, or did not start) is
+/// started again on the next look, until this many were.
+const KEPT_READS: u32 = 3;
+
+/// The plugins' stores as the host's registry has them
+/// (`ddi_source_host::managed`): its generation, and each plugin's
+/// store's generation and songs.
+struct Stores {
+    generation: u64,
+    all: Vec<(String, u64, Arc<Vec<ddi_source_host::KeptSong>>)>,
+}
+
+impl Stores {
+    /// The registry as it is now; `None` where it cannot be read.
+    fn of(registry: &ddi_source_host::managed::SharedManaged) -> Option<Stores> {
+        let r = registry.lock().ok()?;
+        Some(Stores {
+            generation: r.generation(),
+            all: r
+                .all()
+                .iter()
+                .map(|(p, k)| (p.clone(), k.generation, k.songs.clone()))
+                .collect(),
+        })
+    }
+
+    /// `plugin`'s store's generation, where it has one.
+    fn current(&self, plugin: &str) -> Option<u64> {
+        self.all
+            .iter()
+            .find(|(p, ..)| p == plugin)
+            .map(|(_, generation, _)| *generation)
+    }
+}
+
+/// What a look at the plugins' stores found ([`KeptRead::poll`]): the
+/// reads done whose store is still the one read (the plugin, its store's
+/// generation, its songs), and the plugins let go of.
+#[derive(Default)]
+struct Polled {
+    done: Vec<(String, u64, Vec<LibSong>)>,
+    gone: Vec<String>,
+}
+
+impl KeptRead {
+    /// The reads done taken, a read lost started again (a few times,
+    /// [`KEPT_READS`], then said in a record: review 5, R5C, the store
+    /// stayed unlisted until its next admission), and each store whose
+    /// generation changed read again on a thread of its own (`taken`: the
+    /// ids the bundled songs have); `stores` as the registry is now
+    /// (`None`: none, or it cannot be read).
+    fn poll(
+        &mut self,
+        stores: Option<&Stores>,
+        taken: impl Fn() -> std::collections::HashSet<String>,
+        wake: Option<Wake>,
+    ) -> Polled {
+        let mut polled = Polled::default();
+        let current = |plugin: &str| stores.and_then(|s| s.current(plugin));
+        // Reads done: kept where the store is still the one read.
+        let mut lost: Vec<(String, u64)> = Vec::new();
+        let mut i = 0;
+        while i < self.running.len() {
+            let got = match self.running[i].2.try_recv() {
+                Ok(got) => got,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    i += 1;
+                    continue;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+            };
+            let (plugin, generation, _) = self.running.remove(i);
+            if current(&plugin) != Some(generation) {
+                continue;
+            }
+            match got {
+                Some(songs) => {
+                    self.lost.remove(&plugin);
+                    polled.done.push((plugin, generation, songs));
+                }
+                None => lost.push((plugin, generation)),
+            }
+        }
+        let Some(stores) = stores else {
+            return polled;
+        };
+        let mut taken_once = None;
+        // Lost: started again, a few times.
+        for (plugin, generation) in lost {
+            let tries = match self.lost.get(&plugin) {
+                Some(&(g, n)) if g == generation => n + 1,
+                _ => 1,
+            };
+            self.lost.insert(plugin.clone(), (generation, tries));
+            if tries >= KEPT_READS {
+                ddi_log::warn!(
+                    target: "ddi::sources",
+                    plugin = %plugin,
+                    tries,
+                    "a plugin's kept songs not read"
+                );
+                continue;
+            }
+            if let Some((_, _, songs)) = stores.all.iter().find(|(p, ..)| *p == plugin) {
+                let taken = taken_once.get_or_insert_with(&taken).clone();
+                self.start(&plugin, generation, songs.clone(), taken, wake.clone());
+            }
+        }
+        if self.seen == Some(stores.generation) {
+            return polled;
+        }
+        self.seen = Some(stores.generation);
+        // Let go of.
+        polled.gone = self
+            .read
+            .keys()
+            .filter(|p| stores.current(p).is_none())
+            .cloned()
+            .collect();
+        for plugin in &polled.gone {
+            self.read.remove(plugin);
+            self.lost.remove(plugin);
+        }
+        // Changed: read again, off this thread.
+        for (plugin, generation, songs) in &stores.all {
+            if self.read.get(plugin) == Some(generation) {
+                continue;
+            }
+            self.read.insert(plugin.clone(), *generation);
+            let taken = taken_once.get_or_insert_with(&taken).clone();
+            self.start(plugin, *generation, songs.clone(), taken, wake.clone());
+        }
+        polled
+    }
+
+    /// `plugin`'s store (`songs`, at `generation`) read on a thread of
+    /// its own: a panic in the read ends it without the songs, and a
+    /// thread that does not start wakes the loop, so that the next look
+    /// finds the read lost.
+    fn start(
+        &mut self,
+        plugin: &str,
+        generation: u64,
+        songs: Arc<Vec<ddi_source_host::KeptSong>>,
+        taken: std::collections::HashSet<String>,
+        wake: Option<Wake>,
+    ) {
+        #[cfg(test)]
+        let hook = kept_hook::started(plugin);
+        let p = plugin.to_string();
+        let read = move || {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                #[cfg(test)]
+                if hook == Some(kept_hook::Fail::Die) {
+                    panic!("a kept store's read dies (a test's hook)");
+                }
+                crate::library::managed::plugin_songs(&p, &songs, &taken)
+            }))
+            .ok()
+        };
+        #[cfg(test)]
+        let spawned = if hook == Some(kept_hook::Fail::Spawn) {
+            Err(std::io::Error::other("a test's hook"))
+        } else {
+            crate::os::spawn_waking("ddi-kept-songs", wake.clone(), read)
+        };
+        #[cfg(not(test))]
+        let spawned = crate::os::spawn_waking("ddi-kept-songs", wake.clone(), read);
+        let rx = spawned.unwrap_or_else(|_| {
+            if let Some(w) = &wake {
+                w();
+            }
+            std::sync::mpsc::channel().1
+        });
+        self.running.push((plugin.to_string(), generation, rx));
+    }
+}
+
+/// Test only: a plugin's store's next reads made to go wrong (their
+/// thread dying, or not starting), and the reads started counted, by
+/// plugin (each test its own plugin's name).
+#[cfg(test)]
+mod kept_hook {
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    /// How a read goes wrong.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Fail {
+        /// Its thread does not start.
+        Spawn,
+        /// Its thread dies (panics) before it gives the songs.
+        Die,
+    }
+
+    /// By plugin: the reads to come that go wrong, and the reads started.
+    static HOOKS: Mutex<BTreeMap<String, (Vec<Fail>, usize)>> = Mutex::new(BTreeMap::new());
+
+    /// `plugin`'s next `times` reads go wrong as `how`.
+    pub fn fail(plugin: &str, how: Fail, times: usize) {
+        let mut hooks = HOOKS.lock().unwrap();
+        let entry = hooks.entry(plugin.to_string()).or_default();
+        entry.0.extend(std::iter::repeat_n(how, times));
+    }
+
+    /// A read of `plugin`'s store started: counted, and how it goes wrong.
+    pub fn started(plugin: &str) -> Option<Fail> {
+        let mut hooks = HOOKS.lock().unwrap();
+        let entry = hooks.entry(plugin.to_string()).or_default();
+        entry.1 += 1;
+        (!entry.0.is_empty()).then(|| entry.0.remove(0))
+    }
+
+    /// How many reads of `plugin`'s store were started.
+    pub fn reads(plugin: &str) -> usize {
+        HOOKS.lock().unwrap().get(plugin).map_or(0, |e| e.1)
+    }
 }
 
 /// What the player hid of `ids` among `songs` brought back, as importing
@@ -397,34 +621,22 @@ impl Songs {
     /// when it has none now (switched off, gone). Whether the list
     /// changed.
     pub fn poll_kept(&self) -> bool {
-        let mut changed = false;
-        let mut kept = self.kept.borrow_mut();
-        let registry = self
+        let stores = self
             .sources
             .borrow()
             .as_ref()
-            .map(|s| s.host.managed().clone());
-        let current = |plugin: &str| {
-            registry
-                .as_ref()
-                .and_then(|r| r.lock().ok()?.of(plugin).map(|k| k.generation))
-        };
-        // Reads done: listed where the store is still the one read.
-        let mut i = 0;
-        while i < kept.running.len() {
-            let got = match kept.running[i].2.try_recv() {
-                Ok(songs) => Some(songs),
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    i += 1;
-                    continue;
-                }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
-            };
-            let (plugin, generation, _) = kept.running.remove(i);
-            if let Some(songs) = got
-                && current(&plugin) == Some(generation)
-                && let Some(library) = self.library.borrow_mut().as_mut()
-            {
+            .and_then(|s| Stores::of(s.host.managed()));
+        let wake = self.wake.borrow().clone();
+        let mut kept = self.kept.borrow_mut();
+        let polled = kept.poll(
+            stores.as_ref(),
+            || self.bundled.iter().map(|e| e.id.clone()).collect(),
+            wake,
+        );
+        let mut changed = false;
+        // Reads done: listed.
+        for (plugin, generation, songs) in polled.done {
+            if let Some(library) = self.library.borrow_mut().as_mut() {
                 ddi_log::info!(
                     target: "ddi::sources",
                     plugin = %plugin,
@@ -436,6 +648,7 @@ impl Songs {
             }
         }
         // What a fetch kept, brought back once its store is listed.
+        let current = |plugin: &str| stores.as_ref().and_then(|s| s.current(plugin));
         let KeptRead { listed, shown, .. } = &mut *kept;
         shown.retain(|(plugin, generation, ids)| {
             if current(plugin).is_none() {
@@ -450,51 +663,12 @@ impl Songs {
             }
             false
         });
-        let Some(registry) = registry else {
-            return changed;
-        };
-        let (generation, stores) = match registry.lock() {
-            Ok(r) => (
-                r.generation(),
-                r.all()
-                    .iter()
-                    .map(|(p, k)| (p.clone(), k.generation, k.songs.clone()))
-                    .collect::<Vec<_>>(),
-            ),
-            Err(_) => return changed,
-        };
-        if kept.seen == Some(generation) {
-            return changed;
-        }
-        kept.seen = Some(generation);
         // Let go of: out of the list at once.
-        let gone: Vec<String> = kept
-            .read
-            .keys()
-            .filter(|p| !stores.iter().any(|(q, ..)| q == *p))
-            .cloned()
-            .collect();
-        for plugin in gone {
-            kept.read.remove(&plugin);
+        for plugin in polled.gone {
             kept.listed.remove(&plugin);
             if let Some(library) = self.library.borrow_mut().as_mut() {
                 changed |= library.set_plugin_songs(&plugin, Vec::new());
             }
-        }
-        // Changed: read again, off this thread.
-        let taken: std::collections::HashSet<String> =
-            self.bundled.iter().map(|e| e.id.clone()).collect();
-        for (plugin, store_generation, songs) in stores {
-            if kept.read.get(&plugin) == Some(&store_generation) {
-                continue;
-            }
-            kept.read.insert(plugin.clone(), store_generation);
-            let wake = self.wake.borrow().clone();
-            let (p, taken) = (plugin.clone(), taken.clone());
-            let rx = crate::os::background("ddi-kept-songs", wake, move || {
-                crate::library::managed::plugin_songs(&p, &songs, &taken)
-            });
-            kept.running.push((plugin, store_generation, rx));
         }
         changed
     }
@@ -1941,4 +2115,129 @@ pub fn found_data(songs: &Songs, source: String, ids: &[String]) -> SelectData {
     data.shared = Some(ddi_ui::screens::data::SharedView::found(source));
     data.autoplay = songs.autoplay.get();
     data
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    const SSC: &str = "#TITLE:Kept;#ARTIST:Someone;#MUSIC:song.ogg;#BPMS:0=120;\n#NOTEDATA:;#STEPSTYPE:dance-single;#DIFFICULTY:Hard;#METER:5;#NOTES:\n1000\n0100\n0010\n0001\n;\n";
+
+    /// A store of `plugin`'s with songs `k-1` and `k-2`, each in a folder
+    /// of its own, as the host admits it.
+    fn store(plugin: &str) -> (PathBuf, Arc<Vec<ddi_source_host::KeptSong>>) {
+        let root =
+            std::env::temp_dir().join(format!("ddi-kept-read-{plugin}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for dir in ["a", "b"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+            std::fs::write(root.join(dir).join("song.ssc"), SSC).unwrap();
+            std::fs::write(root.join(dir).join("song.ogg"), b"OggS").unwrap();
+        }
+        let root = root.canonicalize().unwrap();
+        let kept = |id: &str, dir: &str| ddi_source_host::KeptSong {
+            id: id.into(),
+            folder: root.join(dir),
+            pack: "Kept".into(),
+            store: root.clone(),
+        };
+        (
+            root.clone(),
+            Arc::new(vec![kept("k-1", "a"), kept("k-2", "b")]),
+        )
+    }
+
+    /// The registry with `plugin`'s store alone, at `generation`.
+    fn stores(
+        plugin: &str,
+        generation: u64,
+        songs: &Arc<Vec<ddi_source_host::KeptSong>>,
+    ) -> Stores {
+        Stores {
+            generation,
+            all: vec![(plugin.to_string(), generation, songs.clone())],
+        }
+    }
+
+    /// `kept` looked at until no read runs: every read done, by its
+    /// store's generation and its songs' ids.
+    fn until_idle(kept: &mut KeptRead, stores: &Stores) -> Vec<(u64, Vec<String>)> {
+        let started = std::time::Instant::now();
+        let mut done = Vec::new();
+        loop {
+            let polled = kept.poll(Some(stores), HashSet::new, None);
+            done.extend(polled.done.into_iter().map(|(_, generation, songs)| {
+                (generation, songs.into_iter().map(|s| s.entry.id).collect())
+            }));
+            if kept.running.is_empty() {
+                return done;
+            }
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(60),
+                "a read never ended"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// A store's read whose thread dies, or does not start, is started
+    /// again on a later look: the store's songs are listed (review 5,
+    /// R5C: they stayed unlisted until the store's next admission).
+    #[test]
+    fn a_kept_stores_read_lost_is_started_again() {
+        for (plugin, how) in [
+            ("lost-read-dies", kept_hook::Fail::Die),
+            ("lost-read-unstarted", kept_hook::Fail::Spawn),
+        ] {
+            let (root, songs) = store(plugin);
+            kept_hook::fail(plugin, how, 1);
+            let mut kept = KeptRead::default();
+            let done = until_idle(&mut kept, &stores(plugin, 1, &songs));
+            assert_eq!(
+                done,
+                [(1, vec!["k-1".to_string(), "k-2".to_string()])],
+                "{how:?}"
+            );
+            assert_eq!(kept_hook::reads(plugin), 2, "{how:?}");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+
+    /// A store whose read is lost every time is tried a few times, said
+    /// once in a record, and not again until it is admitted again.
+    #[test]
+    fn a_kept_stores_read_lost_every_time_is_tried_a_few_times() {
+        let plugin = "lost-read-always";
+        let cap = ddi_log::testing::capture("ddi::sources=debug");
+        let (root, songs) = store(plugin);
+        kept_hook::fail(plugin, kept_hook::Fail::Die, 3);
+        let mut kept = KeptRead::default();
+        let first = stores(plugin, 1, &songs);
+        assert_eq!(until_idle(&mut kept, &first), []);
+        assert_eq!(kept_hook::reads(plugin), 3);
+        // Looked at again: nothing more is started.
+        assert_eq!(until_idle(&mut kept, &first), []);
+        assert_eq!(kept_hook::reads(plugin), 3);
+        let said: Vec<(String, String)> = cap
+            .take()
+            .iter()
+            .filter(|r| r.message == "a plugin's kept songs not read")
+            .map(|r| {
+                let names: Vec<&str> = r.fields.iter().map(|(n, _)| *n).collect();
+                assert_eq!(names, ["plugin", "tries"]);
+                let field = |n: &str| ddi_log::testing::text(r, n).unwrap_or_default();
+                (field("plugin"), field("tries"))
+            })
+            .collect();
+        assert_eq!(said, [(plugin.to_string(), "3".to_string())]);
+        // Admitted again: read, and listed.
+        let again = stores(plugin, 2, &songs);
+        assert_eq!(
+            until_idle(&mut kept, &again),
+            [(2, vec!["k-1".to_string(), "k-2".to_string()])]
+        );
+        assert_eq!(kept_hook::reads(plugin), 4);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
