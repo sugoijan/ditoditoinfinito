@@ -29,7 +29,7 @@ mod native {
     use std::path::{Path, PathBuf};
 
     fn root() -> PathBuf {
-        let up = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+        let up = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         up.canonicalize().unwrap_or(up)
     }
 

@@ -11,8 +11,7 @@ use std::path::Path;
 
 /// The theme's `Reveal.*` metrics, by name.
 fn theme_metrics() -> toml::Table {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../crates/theme/src/infinito.toml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../theme/src/infinito.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let doc: toml::Table = text.parse().unwrap();
     doc["metrics"].as_table().unwrap().clone()

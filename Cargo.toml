@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "tools/announcer-design/director/study", "video/protocol", "video/helper", "xtask"]
+members = ["crates/*", "video/protocol", "video/helper", "xtask"]
 # `app` is the game: built for wasm by Trunk (site/index.html) it starts the
 # web shell, built natively (a bare `cargo run`) the desktop shell.
 default-members = ["crates/app"]

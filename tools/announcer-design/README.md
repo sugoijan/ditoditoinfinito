@@ -344,11 +344,11 @@ cargo build -p ddi-director-study --lib --target wasm32-unknown-unknown --releas
 node .claude/skills/verify/serve.mjs . PORT
 ```
 
-The scenarios in `director/scenarios/` are written by hand; `study.rs`
+The scenarios in `crates/director-study/scenarios/` are written by hand; `study.rs`
 turns their happenings into moments. Their traces are kept in
-`director/golden/`: `cargo test -p ddi-director-study --test golden`
+`crates/director-study/golden/`: `cargo test -p ddi-director-study --test golden`
 checks them (`DDI_WRITE_GOLDEN=1` rewrites them, and `--bin pack --
---fixture tools/announcer-design/director/golden/pack.json` the pack they
+--fixture crates/director-study/golden/pack.json` the pack they
 use), and `node tools/announcer-design/director/compare.mjs` checks the
 wasm gives the same text. A folder picked in the page is read there only;
 nothing is uploaded. Play starts its sound from the press, at a low volume.
@@ -358,7 +358,7 @@ it is said, what the player just did or saw, what its text may not
 assume, how late, what cuts it, how often, where, its fallback, Show me),
 the Rules tab opens on the rules in sentences and the open choices, each
 with a Show me of its two answers side by side. The sheets are
-`director/study/src/sheets.rs`; `cargo run -p ddi-director-study --bin
+`crates/director-study/src/sheets.rs`; `cargo run -p ddi-director-study --bin
 sheets` prints them, `-- --rules` the sentences, and `-- --write` puts the
 new lines' sheets above their `[[provisional]]` entries in `pack.toml`
 and in `director/SHEETS.md` (`cargo test -p ddi-director-study --test sheets`
