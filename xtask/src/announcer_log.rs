@@ -260,14 +260,15 @@ fn describe(out: &mut String, log: &AnnouncerLog) {
     out.push('\n');
 }
 
-/// Text from the file, its control and direction characters escaped: a
-/// record may come from anywhere.
+/// Text from the file, the characters a line must not hold escaped as
+/// the game's log line escapes them (`ddi_log::record::escaped`), and the
+/// zero-width ones it keeps (U+200B to U+200D, U+FEFF) escaped too, so
+/// that none hides in a name: a record may come from anywhere.
 fn clean(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        let hidden = c.is_control()
-            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}');
-        if hidden {
+    let escaped = ddi_log::record::escaped(s);
+    let mut out = String::with_capacity(escaped.len());
+    for c in escaped.chars() {
+        if matches!(c, '\u{200b}'..='\u{200d}' | '\u{feff}') {
             let _ = write!(out, "\\u{{{:x}}}", c as u32);
         } else {
             out.push(c);
@@ -337,9 +338,44 @@ mod tests {
         assert_eq!(utc(0.0), "1970-01-01 00:00:00 UTC");
         assert_eq!(utc(1_760_000_000_000.0), "2025-10-09 08:53:20 UTC");
         assert_eq!(utc(951_782_400_000.0), "2000-02-29 00:00:00 UTC");
-        assert_eq!(
-            clean("a\u{1b}[2Jb\n\u{202e}c"),
-            "a\\u{1b}[2Jb\\u{a}\\u{202e}c"
-        );
+        assert_eq!(clean("a\u{1b}[2Jb\n\u{202e}c"), "a\\u{1b}[2Jb\\n\\u{202e}c");
+    }
+
+    /// What the tool writes of each character a record's text may hide:
+    /// as the game's log line writes it (`ddi_log::record::escaped`: a
+    /// line break, a return and a tab by their short names, the other
+    /// controls, the direction marks and the line and paragraph
+    /// separators by their numbers), and the zero-width characters the
+    /// log line keeps by their numbers too; the rest as it is.
+    #[test]
+    fn hidden_characters_are_written_as_the_log_writes_them() {
+        let cases = [
+            ('\n', "\\n"),
+            ('\r', "\\r"),
+            ('\t', "\\t"),
+            ('\u{0}', "\\u{0}"),
+            ('\u{1b}', "\\u{1b}"),
+            ('\u{7f}', "\\u{7f}"),
+            ('\u{85}', "\\u{85}"),
+            ('\u{61c}', "\\u{61c}"),
+            ('\u{200b}', "\\u{200b}"),
+            ('\u{200c}', "\\u{200c}"),
+            ('\u{200d}', "\\u{200d}"),
+            ('\u{200e}', "\\u{200e}"),
+            ('\u{200f}', "\\u{200f}"),
+            ('\u{2028}', "\\u{2028}"),
+            ('\u{2029}', "\\u{2029}"),
+            ('\u{202a}', "\\u{202a}"),
+            ('\u{202e}', "\\u{202e}"),
+            ('\u{2066}', "\\u{2066}"),
+            ('\u{2069}', "\\u{2069}"),
+            ('\u{feff}', "\\u{feff}"),
+            ('\\', "\\"),
+            ('é', "é"),
+            ('声', "声"),
+        ];
+        for (c, written) in cases {
+            assert_eq!(clean(&format!("a{c}b")), format!("a{written}b"), "{c:?}");
+        }
     }
 }

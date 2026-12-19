@@ -28,6 +28,9 @@ ddi-library.workspace = true
 # Kept plays' announcer logs read as the game reads them (`announcer
 # log`): the director core's plain form, nothing else of the game.
 ddi-voice-director.workspace = true
+# Their text escaped as the game's log line escapes a record's
+# (`ddi_log::record::escaped`).
+ddi-log.workspace = true
 # The bundled emotes' index (`gen-emotes`), read as the game reads it.
 ddi-chat.workspace = true
 # Which of Noto's emoji Unicode presents as text unless U+FE0F follows
