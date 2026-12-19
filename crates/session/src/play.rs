@@ -3236,7 +3236,7 @@ fn announcer_for<B>(
     let announcer = Announcer::new(
         config.calibration.is_none(),
         config.voice_volume,
-        outlook.map(|o| o.prior),
+        outlook.and_then(|o| o.prior),
         timing,
         first_note,
     )

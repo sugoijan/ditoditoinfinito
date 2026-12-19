@@ -410,8 +410,8 @@ fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
     );
 }
 
-/// The outlook (round S5c): its prior is [`crate::announcer::Prior::before`]'s,
-/// as before it; where the history is loaded, the player model's part
+/// The outlook (round S5c): where the history is loaded, its prior is
+/// [`crate::announcer::Prior::before`]'s (none before, round FD), and the player model's part
 /// (the chart's plays of the kind, the expected accuracy as a share of
 /// the most points, the stretch); the favorite as the shell says; the
 /// chart's trouble spots where they were made (round S6b).
@@ -429,6 +429,7 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
     assert_eq!(
         empty,
         Outlook {
+            prior: Some(Prior::default()),
             plays: Some(0),
             ..Outlook::default()
         }
@@ -443,20 +444,19 @@ fn the_outlook_holds_the_prior_and_the_player_model_s_part() {
         h.add(format!("p{i}"), s);
     }
     let o = Outlook::before(&h, true, &p.song, 3, &settings, true);
-    assert_eq!(o.prior, Prior::before(&h, &p.song, 3, &settings));
-    assert!(o.prior.played && o.prior.cleared);
+    assert_eq!(o.prior, Some(Prior::before(&h, &p.song, 3, &settings)));
+    assert!(o.prior.is_some_and(|p| p.played && p.cleared));
     assert_eq!(
         (o.plays, o.stretch, o.favorite),
         (Some(3), Stretch::Comfortable, true)
     );
     assert!((o.expected.unwrap() - 0.90).abs() < 1e-12, "{o:?}");
-    // The history not loaded yet: the prior alone, as before; the plays
-    // unknown (review 5), not none.
+    // The history not loaded yet: the prior unknown (round FD) as the
+    // plays are (review 5), not none.
     let unloaded = Outlook::before(&h, false, &p.song, 3, &settings, true);
     assert_eq!(
         unloaded,
         Outlook {
-            prior: o.prior,
             favorite: true,
             ..Outlook::default()
         }

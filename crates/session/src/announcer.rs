@@ -1179,7 +1179,7 @@ const MENU_TRACE: usize = 16;
 /// holds): made once by both shells for a play that is kept, never
 /// changed during it. A replay, a playtest, calibration, a stage, a CPU's
 /// play and the studio's scenes have none. What is not known is none:
-/// the history not loaded yet leaves the model's part out.
+/// the history not loaded yet leaves the prior and the model's part out.
 ///
 /// Since round S6b, the chart's trouble spots where they were made before
 /// the play (when the song was shown on song select, off the frame). Not
@@ -1188,8 +1188,10 @@ const MENU_TRACE: usize = 16;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Outlook {
     /// What the history says of the chart, as before round S5c (the
-    /// results' first clear, new record and near the next letter).
-    pub prior: Prior,
+    /// results' first clear and new record); none where the history does
+    /// not know (not loaded yet, its read failed, no store: round FD, as
+    /// [`Outlook::plays`]), and neither line is said.
+    pub prior: Option<Prior>,
     /// Counting plays of the chart of this kind (its rules, the assist),
     /// fails among them; none where the history does not know (not
     /// loaded yet, its read failed, no store: review 5), which a pack's
@@ -1214,7 +1216,7 @@ pub struct Outlook {
 impl From<Prior> for Outlook {
     fn from(prior: Prior) -> Outlook {
         Outlook {
-            prior,
+            prior: Some(prior),
             ..Outlook::default()
         }
     }
@@ -1222,8 +1224,8 @@ impl From<Prior> for Outlook {
 
 impl Outlook {
     /// The outlook of `song`'s chart `chart` played under `settings`,
-    /// before the play to come: [`Prior::before`] from `history`, and
-    /// where it is `loaded`, what the player model says of the chart
+    /// before the play to come, where `history` is `loaded`:
+    /// [`Prior::before`] from it, and what the player model says of the chart
     /// ([`ddi_ui::state::history::model::PlayerModel::before`], the levels
     /// of song select's model where it made one); `favorite`: the song is
     /// a favorite. The chart's trouble spots where they were made for
@@ -1238,7 +1240,7 @@ impl Outlook {
         favorite: bool,
     ) -> Outlook {
         use ddi_ui::state::history::{History, model, spots};
-        let prior = Prior::before(history, song, chart, settings);
+        let prior = loaded.then(|| Prior::before(history, song, chart, settings));
         let key = History::key_of_play(song, chart, settings).filter(|_| loaded);
         let before = key
             .as_ref()
