@@ -37,8 +37,8 @@ leveling even when trimming/tidying is off. Stereo channels stay separate.
 The browser loads the response files on first use, outside its initial wasm
 payload; desktop and the pack tool embed the same data.
 
-The responses were captured from the selected SoundCraft 0.20.1 recipe in
-`stadium-soundcraft.json`: separate EQ and delay/room responses, measured
+The responses were captured from the selected SoundCraft 0.20.1 recipe:
+separate EQ and delay/room responses, measured
 with a half-scale impulse after one second of silence. Capture gain is removed
 and the measured mono-bounce gain applied once after processing. The files
 retain 0.2 s of EQ and 2 s of spatial response; omitted samples are below
@@ -46,10 +46,11 @@ retain 0.2 s of EQ and 2 s of spatial response; omitted samples are below
 The fixed room approximates the original's subtle modulation/startup smoothing.
 
 `stadium_ffmpeg.py` retains the approved FFmpeg implementation for comparison
-only; generation uses Rust. `capture_stadium.py --port PORT` can recapture
-the responses into `target/scratch/stadium-responses/` with a disposable
-SoundCraft 0.20.1 control session. This optional development tool uses
-SoundCraft; the studio and pack generation never call it. The capture reproduced both responses byte for byte.
+only; generation uses Rust. The SoundCraft recipe and the script that
+captured the responses are a record of how they were made, kept by the
+maintainers (`assets/announcer-filters/PROVENANCE.toml`); the studio and
+pack generation never need them. The capture reproduced both responses
+byte for byte.
 
 The selected treatment combines a 180–6500 Hz microphone/speaker tone,
 gentle saturation, 130 ms repeats and a 0.9 s room. Other calls retain a

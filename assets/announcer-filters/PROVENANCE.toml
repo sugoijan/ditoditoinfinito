@@ -7,14 +7,17 @@
 # Recorded from what `tools/announcer-design/README.md` and
 # plan `announcers` (the FFmpeg section and "Shared Rust studio
 # and generation processing") say of them; xtask's tests check the files
-# and their hashes against it.
+# and their hashes against it, and that the recipe processing with them
+# is here and names them.
 what = "Impulse responses of an EQ and of a delay and room, captured from SoundCraft 0.20.1 with the approved stadium recipe. Generated filter data: no SoundCraft DSP source is used."
 # "The generated filter data is covered by the project's MIT annotation
 # in REUSE.toml" (plan `announcers`): its default annotation.
 license = "MIT"
 captured_with = "SoundCraft 0.20.1"
-recipe = "tools/announcer-design/stadium-soundcraft.json"
-capture = "tools/announcer-design/capture_stadium.py"
+# The Stadium effect's recipe, in this repository: its settings, which
+# name the two responses, and the bridge our announcers are made through.
+recipe = ["tools/announcer-design/stadium.json", "tools/announcer-design/stadium.py"]
+capture = "The approved stadium treatment's SoundCraft settings and the script that captured the responses from them are a record of how these files were made, kept by the maintainers (until round TM2, tools/announcer-design/stadium-soundcraft.json and capture_stadium.py); nothing that makes or plays a sound needs them."
 method = "Captured from the recipe's original settings after one second of silence, with a half-scale impulse at 48 kHz; dividing by that amplitude and the dry mono-bounce gain removes the capture gain, which is applied once after processing. No sample above -140 dBFS is omitted. Both files were reproduced byte for byte in an independent run."
 
 [[file]]

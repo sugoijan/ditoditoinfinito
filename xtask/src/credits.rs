@@ -1524,7 +1524,9 @@ mod tests {
 
     /// `assets/announcer-filters/PROVENANCE.toml` names each file there
     /// with its hash (a file it does not name, or a key it does not know,
-    /// is refused).
+    /// is refused), and the recipe that processes with them, which is in
+    /// this repository and names exactly those files; how they were
+    /// captured is a sentence, the capture being kept by the maintainers.
     #[test]
     fn the_announcer_filters_record_matches_its_files() {
         #[derive(serde::Deserialize)]
@@ -1534,7 +1536,7 @@ mod tests {
             what: String,
             license: String,
             captured_with: String,
-            recipe: String,
+            recipe: Vec<String>,
             capture: String,
             method: String,
             file: Vec<File>,
@@ -1552,7 +1554,34 @@ mod tests {
         let dir = root.join("assets/announcer-filters");
         let r: Record =
             toml::from_str(&fs::read_to_string(dir.join("PROVENANCE.toml")).unwrap()).unwrap();
-        assert!(root.join(&r.recipe).is_file() && root.join(&r.capture).is_file());
+        for path in &r.recipe {
+            assert!(root.join(path).is_file(), "{path}");
+        }
+        assert!(!r.capture.trim().is_empty());
+        // The recipe's settings name the responses, from their own folder.
+        let settings = r
+            .recipe
+            .iter()
+            .find(|p| p.ends_with(".json"))
+            .expect("the recipe's settings");
+        let json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(root.join(settings)).unwrap()).unwrap();
+        let from = root.join(settings).parent().unwrap().to_path_buf();
+        let mut used: Vec<String> = ["eq_ir", "space_ir"]
+            .iter()
+            .map(|k| {
+                let p = from.join(json[*k].as_str().unwrap());
+                let p = p
+                    .canonicalize()
+                    .unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+                assert_eq!(
+                    p.parent(),
+                    Some(dir.canonicalize().unwrap().as_path()),
+                    "{k}"
+                );
+                p.file_name().unwrap().to_string_lossy().into_owned()
+            })
+            .collect();
         let mut named: Vec<String> = r.file.iter().map(|f| f.path.clone()).collect();
         for f in &r.file {
             let bytes = fs::read(dir.join(&f.path)).unwrap();
@@ -1569,6 +1598,8 @@ mod tests {
             .collect();
         named.sort();
         there.sort();
+        used.sort();
         assert_eq!(named, there);
+        assert_eq!(used, named);
     }
 }
