@@ -3500,3 +3500,51 @@ fn a_live_chat_beside_a_stage_changes_nothing_of_it() {
     assert_eq!(log, with_log);
     assert_eq!(ranking, with_ranking);
 }
+
+/// Round S10 (plan `announcer-revamp`, section 2.24): a stage plays at
+/// the player's own level ("Announcer lines", never a match rule, never
+/// sent to peers), and its battle lines (a stage says no remark) are the
+/// same at Sparse, Normal and Noisy; at None nothing is said, the voice
+/// given or not.
+#[test]
+fn a_stage_says_its_battle_lines_at_every_level_but_none() {
+    use ddi_voice_director::Level;
+    let song = bundled("beatucada");
+    let said_at = |level: Level| -> Vec<Vec<String>> {
+        let settings = Settings {
+            announcer_lines: level,
+            ..Settings::default()
+        };
+        let mut room = room(2, 3, 2);
+        let mut now = 0;
+        (1..=2)
+            .map(|_| {
+                let order = begin(&song, &mut room, &mut now);
+                let (s, said) = play_voiced(
+                    &song,
+                    &settings,
+                    &mut room,
+                    &order,
+                    true,
+                    Some(voice_of(FULL)),
+                );
+                let rules = if level == Level::Normal {
+                    "voice-director-v0".to_string()
+                } else {
+                    format!("voice-director-v0/{}", level.word())
+                };
+                assert_eq!(s.announcer.rules().name, rules);
+                said
+            })
+            .collect()
+    };
+    let normal = said_at(Level::Normal);
+    assert!(
+        normal.iter().all(|said| said[0].starts_with("battle ")),
+        "{normal:?}"
+    );
+    for level in [Level::Sparse, Level::Noisy] {
+        assert_eq!(said_at(level), normal, "{level:?}");
+    }
+    assert!(said_at(Level::None).iter().all(Vec::is_empty));
+}

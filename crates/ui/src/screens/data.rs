@@ -321,11 +321,11 @@ impl Notice {
 /// ([`turn_announcer_off`]).
 pub const ANNOUNCER_OFF: &str = "announcer-off";
 
-/// The announcer turned off from [`Notice::announcer_on`]'s link, as Off
-/// chosen in Options, and saved.
+/// The announcer turned off from [`Notice::announcer_on`]'s link, as
+/// None chosen on Settings' "Announcer lines" (the voice kept), and saved.
 pub fn turn_announcer_off() {
     let mut s = crate::state::settings::Settings::load();
-    s.announcer = None;
+    s.set_lines(crate::state::settings::AnnouncerLines::None);
     s.save();
 }
 

@@ -1459,6 +1459,8 @@ mod tests {
     /// one sky floor for every scene, round PN; and for the settings'
     /// `stills_ahead_off: false`, round PL, and `log_json: false`, round
     /// LG3, and `song_ending: AfterLastNote, song_end_fade: 0.000`, round
-    /// SE, the text otherwise byte for byte the same).
-    const PIN: u64 = 17220161622253668630;
+    /// SE; and for the settings' `announcer_lines: Normal`, round S10,
+    /// the text otherwise byte for byte the same: checked by hashing it
+    /// with that field taken out, 17220161622253668630).
+    const PIN: u64 = 7425179706984375452;
 }

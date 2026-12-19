@@ -1588,7 +1588,14 @@ impl Host {
                         told(&r.request.song, &loaded.song);
                     }
                     // The announcer's sounds, decoded behind the prompt.
-                    if let Some(key) = r.settings().announcer.filter(|_| r.scene.is_none()) {
+                    // None of the lines (plan `announcer-revamp`, 2.24):
+                    // none, as Off.
+                    if let Some(key) = r
+                        .settings()
+                        .voice()
+                        .map(str::to_string)
+                        .filter(|_| r.scene.is_none())
+                    {
                         let ask = PlayVoice::of_play(
                             key,
                             &r.settings(),

@@ -665,7 +665,9 @@ impl Desktop {
         voice: Option<&ddi_ui::state::settings::Values>,
         take: Option<&str>,
     ) -> Option<(crate::library::announcers::DiskAnnouncer, crate::preview::LineAsk)> {
-        let key = self.0.model.borrow().settings.announcer.clone()?;
+        // At None of the lines, silent as Off (plan `announcer-revamp`,
+        // 2.24).
+        let key = self.0.model.borrow().settings.voice()?.to_string();
         if let Some(take) = take {
             let found = self.0.found.borrow();
             let a = found.iter().find(|a| a.key() == key)?;

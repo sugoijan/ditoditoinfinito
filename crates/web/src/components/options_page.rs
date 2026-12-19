@@ -658,7 +658,9 @@ impl OptionsPlatform for Web {
         // The song sample's context gives way.
         stop_sample(&self.0);
         let song = self.0.sample_song.borrow().clone();
-        let announcer = self.0.model.borrow().settings.announcer.clone();
+        // At None of the lines, silent as Off (plan `announcer-revamp`,
+        // 2.24).
+        let announcer = self.0.model.borrow().settings.voice().map(str::to_string);
         let on = crate::sound_preview::start(scene.clone(), levels, song, announcer);
         sound_preview::listen(Some(Rc::new(crate::sound_preview::heard)));
         on

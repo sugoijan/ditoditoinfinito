@@ -1162,9 +1162,12 @@ impl GameCanvas {
                     o.borrow().show(&mut self.prompt_state.borrow_mut());
                 }
                 // The announcer's sounds, decoded behind the prompt.
-                if let (Some(key), SongSource::Song { chart, .. }) =
-                    (self.settings.announcer.clone(), &ctx.props().source)
-                    && self.voice.is_none()
+                // None of the lines (plan `announcer-revamp`, 2.24): none,
+                // as Off.
+                if let (Some(key), SongSource::Song { chart, .. }) = (
+                    self.settings.voice().map(str::to_string),
+                    &ctx.props().source,
+                ) && self.voice.is_none()
                 {
                     let voice = ddi_session::announcer::SharedVoice::default();
                     let ask = PlayVoice::of_play(
