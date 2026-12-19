@@ -2552,6 +2552,7 @@ impl<B> Announcer<B> {
             subject: e.subject,
             steps,
             fate: e.fate,
+            place: e.place.unwrap_or(self.director.started()),
         }
     }
 

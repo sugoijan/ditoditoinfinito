@@ -1,100 +1,100 @@
 == 1.3.2 the opening: both fit
-  #0 at 99.200 gameplay ready: said at 99.230 (take 0, sound 1), voiced to 100.230, sound to 100.230
-  #1 at 99.200 gameplay here we go normal: said at 103.000 (take 0, sound 2), voiced to 104.500, sound to 104.500
+  #0 at 99.200 gameplay ready: Said at 99.23 (take 1, sound 1): its voice to 100.23, its sound to 100.23.
+  #1 at 99.200 gameplay here we go normal: Said at 103.00 (take 1, sound 2): its voice to 104.50, its sound to 104.50.
   speaking at 99.500: gameplay ready (#0), its voice
   speaking at 100.500: nothing
   speaking at 103.200: gameplay here we go normal (#1), its voice
   spoken ["gameplay ready", "gameplay here we go normal"]; dropped 0; missing []; absent []
 == 1.3.2 the opening: here we go alone
-  #0 at 99.200 gameplay ready: dropped at 99.200: no room from 99.230 to end by 99.500
-  #1 at 99.200 gameplay here we go normal: said at 99.500 (take 0, sound 1), voiced to 101.000, sound to 101.000
+  #0 at 99.200 gameplay ready: Dropped at 99.20: no room before the first note: from 99.23 it could not end by 99.50.
+  #1 at 99.200 gameplay here we go normal: Said at 99.50 (take 1, sound 1): its voice to 101.00, its sound to 101.00.
   speaking at 99.500: gameplay here we go normal (#1), its voice
   speaking at 100.500: gameplay here we go normal (#1), its voice
   speaking at 103.200: nothing
   spoken ["gameplay here we go normal"]; dropped 0; missing []; absent []
 == 1.3.2 the opening: no room for here we go, so neither
-  #0 at 99.200 gameplay ready: dropped at 99.200: no room from 99.230 to end by 98.500
-  #1 at 99.200 gameplay here we go normal: dropped at 99.200: no room from 99.230 to end by 100.000
+  #0 at 99.200 gameplay ready: Dropped at 99.20: no room before the first note: from 99.23 it could not end by 98.50.
+  #1 at 99.200 gameplay here we go normal: Dropped at 99.20: no room before the first note: from 99.23 it could not end by 100.00.
   speaking at 99.500: nothing
   speaking at 100.500: nothing
   speaking at 103.200: nothing
   spoken []; dropped 0; missing []; absent []
 == 1.3.2, 1.6, 1.7 the combo's milestones and its break
-  #0 at 100.000 gameplay ready: said at 100.030 (take 0, sound 1), voiced to 101.030, sound to 101.030
-  #1 at 100.000 gameplay here we go normal: said at 108.500 (take 0, sound 2), voiced to 109.500, sound to 109.500
-  #2 at 100.000 remarks_open (until 86520.013): noted at 100.030
-  #3 at 100.000 danger_open (until 115.030): noted at 100.030
-  #4 at 100.000 expected (until 120.013): noted at 100.030
-  #5 at 100.000 expected (until 111.680): noted at 100.030
-  #6 at 111.683 expected (until 113.363): noted at 111.713
-  #7 at 111.683 gameplay 100 combo (until 112.713): said at 111.713 (take 0, sound 3), voiced to 113.113, sound to 113.713
-  #8 at 113.333 expected: noted at 113.363
-  #9 at 113.333 gameplay 200 combo (until 114.363): said at 113.363 (take 0, sound 4), voiced to 114.763, sound to 115.363: cut at 114.030 by #10 (the class table), faded over 60 ms
-  #10 at 114.000 gameplay combo stopped (until 114.630): said at 114.030 (take 0, sound 5), voiced to 115.030, sound to 115.030
-  #11 at 114.000 expected (until 115.697): noted at 114.030
-  #12 at 115.683 expected (until 117.363): noted at 115.713
-  #13 at 115.683 gameplay 100 combo (until 116.713): said at 115.713 (take 0, sound 6), voiced to 117.113, sound to 117.713
-  #14 at 117.350 expected: noted at 117.380
-  #15 at 117.350 gameplay 200 combo (until 118.380): said at 117.380 (take 0, sound 7), voiced to 118.780, sound to 119.380: cut at 118.030 by #16 (the class table), faded over 60 ms
-  #16 at 118.000 gameplay combo stopped (until 118.630): said at 118.030 (take 0, sound 8), voiced to 119.030, sound to 119.030
-  #17 at 118.000 expected (until 119.697): noted at 118.030
+  #0 at 100.000 gameplay ready: Said at 100.03 (take 1, sound 1): its voice to 101.03, its sound to 101.03.
+  #1 at 100.000 gameplay here we go normal: Said at 108.50 (take 1, sound 2): its voice to 109.50, its sound to 109.50.
+  #2 at 100.000 remarks_open (until 86520.013): At 100.03: the play's remarks begin at 86520.01, once enough notes have come.
+  #3 at 100.000 danger_open (until 115.030): At 100.03: the remarks about failing begin at 115.03, once enough notes have come.
+  #4 at 100.000 expected (until 120.013): At 100.03 "gameplay cleared" became expected at 120.01: no remark is started whose voice would end too close to it.
+  #5 at 100.000 expected (until 111.680): At 100.03 "gameplay 100 combo" became expected at 111.68: no remark is started whose voice would end too close to it.
+  #6 at 111.683 expected (until 113.363): At 111.71 "gameplay 200 combo" became expected at 113.36: no remark is started whose voice would end too close to it.
+  #7 at 111.683 gameplay 100 combo (until 112.713): Said at 111.71 (take 1, sound 3): its voice to 113.11, its sound to 113.71.
+  #8 at 113.333 expected: At 113.36 a line expected ahead is no longer expected.
+  #9 at 113.333 gameplay 200 combo (until 114.363): Said at 113.36 (take 1, sound 4): its voice to 114.76, its sound to 115.36. Cut at 114.03 by #10 gameplay combo stopped: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 114.030, over the fade's last 60 ms.
+  #10 at 114.000 gameplay combo stopped (until 114.630): Said at 114.03 (take 1, sound 5): its voice to 115.03, its sound to 115.03.
+  #11 at 114.000 expected (until 115.697): At 114.03 "gameplay 100 combo" became expected at 115.70: no remark is started whose voice would end too close to it.
+  #12 at 115.683 expected (until 117.363): At 115.71 "gameplay 200 combo" became expected at 117.36: no remark is started whose voice would end too close to it.
+  #13 at 115.683 gameplay 100 combo (until 116.713): Said at 115.71 (take 1, sound 6): its voice to 117.11, its sound to 117.71.
+  #14 at 117.350 expected: At 117.38 a line expected ahead is no longer expected.
+  #15 at 117.350 gameplay 200 combo (until 118.380): Said at 117.38 (take 1, sound 7): its voice to 118.78, its sound to 119.38. Cut at 118.03 by #16 gameplay combo stopped: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 118.030, over the fade's last 60 ms.
+  #16 at 118.000 gameplay combo stopped (until 118.630): Said at 118.03 (take 1, sound 8): its voice to 119.03, its sound to 119.03.
+  #17 at 118.000 expected (until 119.697): At 118.03 "gameplay 100 combo" became expected at 119.70: no remark is started whose voice would end too close to it.
   speaking at 110.500: nothing
   speaking at 113.500: gameplay 200 combo (#9), its voice; under it gameplay 100 combo (#7)
   speaking at 114.100: gameplay combo stopped (#10), its voice
   speaking at 118.100: gameplay combo stopped (#16), its voice
   spoken ["gameplay ready", "gameplay here we go normal", "gameplay 100 combo", "gameplay 200 combo", "gameplay combo stopped", "gameplay 100 combo", "gameplay 200 combo", "gameplay combo stopped"]; dropped 0; missing []; absent []
 == 1.9 item 2 the last life resets the gap
-  #0 at 109.000 gameplay ready: dropped at 109.000: no sound of gameplay ready
-  #1 at 112.000 gameplay life lost (until 113.030): said at 112.030 (take 0, sound 1), voiced to 112.930, sound to 113.230: cut at 112.530 by #2 (the class table), faded over 60 ms
-  #2 at 112.500 gameplay last life (until 113.530): said at 112.530 (take 0, sound 2), voiced to 113.630, sound to 113.930
-  #3 at 113.000 gameplay combo stopped (until 113.630): waited from 113.030 behind #2 until 113.630 at most: said at 113.630 (take 0, sound 3), voiced to 114.630, sound to 114.630
+  #0 at 109.000 gameplay ready: Dropped at 109.00: the pack has none of "gameplay ready".
+  #1 at 112.000 gameplay life lost (until 113.030): Said at 112.03 (take 1, sound 1): its voice to 112.93, its sound to 113.23. Cut at 112.53 by #2 gameplay last life: the table cuts a Event line for a new Urgent; faded over 60 ms (linear); the next line starts at 112.530, over the fade's last 60 ms.
+  #2 at 112.500 gameplay last life (until 113.530): Said at 112.53 (take 1, sound 2): its voice to 113.63, its sound to 113.93.
+  #3 at 113.000 gameplay combo stopped (until 113.630): At 113.03, #2 gameplay last life (Urgent) was speaking: a new Urgent waits for its voiced end, still worth saying until 113.63. Said at 113.63 (take 1, sound 3): its voice to 114.63, its sound to 114.63.
   speaking at 112.100: gameplay life lost (#1), its voice
   speaking at 112.600: gameplay last life (#2), its voice
   speaking at 113.100: gameplay last life (#2), its voice
   spoken ["gameplay life lost", "gameplay last life", "gameplay combo stopped"]; dropped 0; missing []; absent ["gameplay ready"]
 == 1.3.2, 1.3.4 the play's end and the results' line
-  #0 at 111.000 gameplay ready: dropped at 111.000: no sound of gameplay ready
-  #1 at 119.900 gameplay full combo w1: said at 119.930 (take 0, sound 1), voiced to 121.430, sound to 121.930
-  #2 at 119.900 gameplay cleared: waited from 119.930 behind #1: said at 121.430 (take 0, sound 2), voiced to 122.230, sound to 122.630
-  #3 at 123.000 evaluation full combo w1: said at 123.030 (take 0, sound 3), voiced to 125.930, sound to 126.530
-  #4 at 123.000 evaluation cheer: waited from 123.030 behind #3: said at 125.930 (take 0, sound 4), voiced to 127.130, sound to 127.430
+  #0 at 111.000 gameplay ready: Dropped at 111.00: the pack has none of "gameplay ready".
+  #1 at 119.900 gameplay full combo w1: Said at 119.93 (take 1, sound 1): its voice to 121.43, its sound to 121.93.
+  #2 at 119.900 gameplay cleared: At 119.93, #1 gameplay full combo w1 (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit. Said at 121.43 (take 1, sound 2): its voice to 122.23, its sound to 122.63.
+  #3 at 123.000 evaluation full combo w1: Said at 123.03 (take 1, sound 3): its voice to 125.93, its sound to 126.53.
+  #4 at 123.000 evaluation cheer: At 123.03, #3 evaluation full combo w1 (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit. Said at 125.93 (take 1, sound 4): its voice to 127.13, its sound to 127.43.
   speaking at 121.600: gameplay cleared (#2), its voice; under it gameplay full combo w1 (#1)
   speaking at 123.200: evaluation full combo w1 (#3), its voice
   speaking at 125.600: evaluation full combo w1 (#3), its voice
   spoken ["gameplay full combo w1", "gameplay cleared", "evaluation full combo w1", "evaluation cheer"]; dropped 0; missing []; absent ["gameplay ready"]
 == 1.2 a line not decoded yet, then said; one the pack lacks
-  #0 at 100.000 gameplay ready: dropped at 100.000: no room from 100.030 to end by 100.500
-  #1 at 100.000 remarks_open (until 116.030): noted at 100.030
-  #2 at 100.000 danger_open (until 106.030): noted at 100.030
-  #3 at 100.000 expected (until 150.780): noted at 100.030
-  #4 at 116.000 gameplay comment good: dropped at 116.000: not decoded yet: gameplay comment good
-  #5 at 116.500 gameplay comment good (until 118.530): said at 116.530 (take 0, sound 1), voiced to 118.030, sound to 118.030
-  #6 at 116.900 gameplay cleared: dropped at 116.900: no sound of gameplay cleared
+  #0 at 100.000 gameplay ready: Dropped at 100.00: no room before the first note: from 100.03 it could not end by 100.50.
+  #1 at 100.000 remarks_open (until 116.030): At 100.03: the play's remarks begin at 116.03, once enough notes have come.
+  #2 at 100.000 danger_open (until 106.030): At 100.03: the remarks about failing begin at 106.03, once enough notes have come.
+  #3 at 100.000 expected (until 150.780): At 100.03 "gameplay cleared" became expected at 150.78: no remark is started whose voice would end too close to it.
+  #4 at 116.000 gameplay comment good: Dropped at 116.00: the pack has "gameplay comment good", its sounds not decoded yet.
+  #5 at 116.500 gameplay comment good (until 118.530): Said at 116.53 (take 1, sound 1): its voice to 118.03, its sound to 118.03.
+  #6 at 116.900 gameplay cleared: Dropped at 116.90: the pack has none of "gameplay cleared".
   speaking at 116.600: gameplay comment good (#5), its voice
   spoken ["gameplay comment good"]; dropped 0; missing ["gameplay comment good"]; absent ["gameplay cleared"]
 == 1.3.3, 1.9 item 3 a stage's battle lines waiting and dropped
-  #0 at 100.000 battle stage begin (until 101.030): said at 100.030 (take 0, sound 1), voiced to 101.030, sound to 101.030
-  #1 at 100.000 gameplay here we go normal: said at 108.500 (take 0, sound 2), voiced to 109.500, sound to 109.500
-  #2 at 115.000 gameplay 100 combo (until 116.030): said at 115.030 (take 0, sound 3), voiced to 116.630, sound to 117.030
-  #3 at 115.500 battle survivors 2 (until 116.530): dropped at 115.500: the voice free at 116.630 behind #2, past 116.530
-  #4 at 117.200 battle attack incoming (until 119.000): said at 117.230 (take 0, sound 4), voiced to 118.430, sound to 118.730
-  #5 at 117.500 battle life critical (until 118.530): waited from 117.530 behind #4 until 118.530 at most: said at 118.430 (take 0, sound 5), voiced to 119.430, sound to 119.430
-  #6 at 117.800 battle step up (until 118.830): waited from 117.830 behind #4 until 118.830 at most: dropped at 118.800: the voice free at 119.430 behind #5, past 118.830
-  #7 at 119.017 step_due (until 120.500): noted at 119.047
-  #8 at 120.000 gameplay 200 combo (until 121.030): dropped at 120.000: a battle line due at 120.500 over it
-  #9 at 125.000 gameplay 300 combo (until 126.030): said at 125.030 (take 0, sound 6), voiced to 126.630, sound to 127.030: cut at 126.030 by #11 (the class table), faded over 60 ms
-  #10 at 125.200 battle step up (until 126.230): dropped at 125.200: the voice free at 126.630 behind #9, past 126.230
-  #11 at 126.000 battle attack incoming (until 126.500): said at 126.030 (take 0, sound 7), voiced to 127.230, sound to 127.530
+  #0 at 100.000 battle stage begin (until 101.030): Said at 100.03 (take 1, sound 1): its voice to 101.03, its sound to 101.03.
+  #1 at 100.000 gameplay here we go normal: Said at 108.50 (take 1, sound 2): its voice to 109.50, its sound to 109.50.
+  #2 at 115.000 gameplay 100 combo (until 116.030): Said at 115.03 (take 1, sound 3): its voice to 116.63, its sound to 117.03.
+  #3 at 115.500 battle survivors 2 (until 116.530): Dropped at 115.50: the voice was held by #2 gameplay 100 combo until 116.63, past its window, which closed at 116.53.
+  #4 at 117.200 battle attack incoming (until 119.000): Said at 117.23 (take 1, sound 4): its voice to 118.43, its sound to 118.73.
+  #5 at 117.500 battle life critical (until 118.530): At 117.53, #4 battle attack incoming (Urgent) was speaking: a new Urgent waits for its voiced end, still worth saying until 118.53. Said at 118.43 (take 1, sound 5): its voice to 119.43, its sound to 119.43.
+  #6 at 117.800 battle step up (until 118.830): At 117.83, #4 battle attack incoming (Urgent) was speaking: a new Event waits for its voiced end, still worth saying until 118.83. Dropped at 118.80: the voice was held by #5 battle life critical until 119.43, past its window, which closed at 118.83.
+  #7 at 119.017 step_due (until 120.500): At 119.05 a step's line became due at 120.50: the stage's play lines are kept from speaking over it.
+  #8 at 120.000 gameplay 200 combo (until 121.030): Dropped at 120.00: a battle line is due at 120.50, while it would still speak (a stage's play lines never speak over a step's line).
+  #9 at 125.000 gameplay 300 combo (until 126.030): Said at 125.03 (take 1, sound 6): its voice to 126.63, its sound to 127.03. Cut at 126.03 by #11 battle attack incoming: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 126.030, over the fade's last 60 ms.
+  #10 at 125.200 battle step up (until 126.230): Dropped at 125.20: the voice was held by #9 gameplay 300 combo until 126.63, past its window, which closed at 126.23.
+  #11 at 126.000 battle attack incoming (until 126.500): Said at 126.03 (take 1, sound 7): its voice to 127.23, its sound to 127.53.
   speaking at 115.600: gameplay 100 combo (#2), its voice
   speaking at 117.300: battle attack incoming (#4), its voice
   speaking at 117.900: battle attack incoming (#4), its voice
   speaking at 126.100: battle attack incoming (#11), its voice
   spoken ["battle stage begin", "gameplay here we go normal", "gameplay 100 combo", "battle attack incoming", "battle life critical", "gameplay 300 combo", "battle attack incoming"]; dropped 4; missing []; absent []
 == 1.3.3 a stage's end and its results' places
-  #0 at 119.000 battle stage begin: dropped at 119.000: no sound of battle stage begin, gameplay ready
-  #1 at 119.900 gameplay lamp full combo: said at 119.930 (take 0, sound 1), voiced to 121.430, sound to 121.930
-  #2 at 120.400 battle stage first: waited from 120.430 behind #1: said at 121.430 (take 0, sound 2), voiced to 122.630, sound to 122.930
-  #3 at 121.450 battle standings up: waited from 121.480 behind #2: said at 122.630 (take 0, sound 3), voiced to 123.830, sound to 124.130
+  #0 at 119.000 battle stage begin: Dropped at 119.00: the pack has none of "battle stage begin", "gameplay ready".
+  #1 at 119.900 gameplay lamp full combo: Said at 119.93 (take 1, sound 1): its voice to 121.43, its sound to 121.93.
+  #2 at 120.400 battle stage first: At 120.43, #1 gameplay lamp full combo (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit. Said at 121.43 (take 1, sound 2): its voice to 122.63, its sound to 122.93.
+  #3 at 121.450 battle standings up: At 121.48, #2 battle stage first (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit. Said at 122.63 (take 1, sound 3): its voice to 123.83, its sound to 124.13.
   speaking at 120.000: gameplay lamp full combo (#1), its voice
   speaking at 121.600: battle stage first (#2), its voice; under it gameplay lamp full combo (#1)
   speaking at 122.200: battle stage first (#2), its voice

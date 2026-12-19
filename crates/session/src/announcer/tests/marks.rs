@@ -207,7 +207,12 @@ fn a_takes_sense_stops_a_retort() {
             })),
         "{milestone:?}"
     );
-    assert!(milestone.unwrap().words().contains("said as neutral by the pack's take"));
+    assert!(
+        milestone
+            .unwrap()
+            .words()
+            .contains("The pack gives this take the sense neutral")
+    );
     let bad = with_line(
         Marks::default(),
         Line::Combo(100),
@@ -295,7 +300,11 @@ fn a_lines_class_lowered_waits_and_raised_cuts() {
             from: Class::Event,
             to: Class::Urgent,
         })));
-    assert!(e.unwrap().words().contains("raised by the pack to urgent"));
+    assert!(
+        e.unwrap()
+            .words()
+            .contains("The pack makes this line Urgent instead of")
+    );
 }
 
 /// A play whose pack's takes have conditions, kept: its log names the
