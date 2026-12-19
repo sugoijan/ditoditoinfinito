@@ -554,7 +554,9 @@ dropped), and by place for the rest, rounded as StepMania 5.1 does (ITG's
 ★★★★ and ★★★ are `aaaa`, ★★ and ★ `aaa`, and so on). FFR's rules have no
 grades, so no grade line. Autoplay, replays, playtests, calibration,
 the studio's scenes, the CPU player and a battle stage say neither
-`first clear` nor `new record`.
+`first clear` nor `new record`; nor does a play before the game has read
+the player's history (the web page just opened, a history that could not
+be read): it cannot tell a first clear from a fifth.
 
 ### On song select
 
