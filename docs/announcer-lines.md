@@ -477,6 +477,38 @@ fade begins. `retort` meets the praise it answers otherwise (since
 2026-12-17): it cuts it, whatever their classes, once half its voice
 has been heard (since 2026-12-18).
 
+### How much it says (since 2026-12-19)
+
+The player chooses how much the announcer says in Settings → Sound,
+"Announcer lines": None, Sparse, Normal (the default) or Noisy. The
+level moves how often lines are said in a play and which kinds speak;
+it never changes what a line means or when its moment comes, and a pack
+needs nothing new for it: the same folders, the same takes, at every
+level.
+
+- **None**: nothing is said anywhere (plays, song select, the results,
+  a battle), as the announcer turned off was before. The voice chosen
+  is kept for when the lines come back.
+- **Sparse**: the remarks (the comments and the remarks above) wait
+  longer: none before 30 s of notes and 80 notes or 40 s, 10 s after
+  any line, 45 s from one remark to the next of the same state and
+  30 s to one of another; a remark about failing waits 5 s after a
+  line. `retort`, `spot clean` and `spot clean first` are not said, so
+  a combo broken after praise says `combo stopped` itself. Everything
+  else is said as at Normal: the openings, the combo counts, `combo
+  stopped`, `life lost`, `last life`, `spot ahead`, the play's end and
+  the results' lines.
+- **Normal**: as the rest of this page says.
+- **Noisy**: the remarks come sooner and closer: from 8 s of notes and
+  20 notes or 12 s, 2.5 s after any line, 10 s apart (5 s where the
+  state changed), started as long as they end 2 s before a line
+  expected; a remark about failing from 3 s and 6 notes or 5 s, 1 s
+  after a line.
+
+Song select's lines, the results' lines and a battle's lines are the
+same at Sparse, Normal and Noisy. A replay says what its play said,
+whatever the level of whoever watches it, unless that is None.
+
 ### On the results
 
 Exactly one of these, the first in this order that applies and that the
