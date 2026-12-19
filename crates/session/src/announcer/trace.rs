@@ -494,6 +494,7 @@ impl Entry {
                         Reason::PraiseTaken { by } => {
                             format!("#{by} took the praise first")
                         }
+                        Reason::LeftOut { level } => format!("left out at {}", level.name()),
                     }
                 ),
             };

@@ -26,8 +26,8 @@ use ddi_library::announcer::{Asked, Battle, Grade, Kept, Letter, Line, Remark, S
 use ddi_library::path::RelPathBuf;
 use ddi_platform::{AudioBackend, SoundId};
 use ddi_voice_director::{
-    Class, Command, Director, Facts, Has, Lines, Moment as Raised, Place, Sense, Step as DStep,
-    TakeInfo, When,
+    Class, Command, Director, Facts, Has, Level, Lines, Moment as Raised, Place, Sense,
+    Step as DStep, TakeInfo, When,
 };
 
 pub mod ahead;
@@ -1529,21 +1529,26 @@ pub(crate) fn play_lines() -> impl Iterator<Item = Line> {
     ])
 }
 
-/// The rules the game's announcer runs: the director core's
+/// The rules the game's announcer runs at Normal: the director core's
 /// ([`ddi_voice_director::RULES`], its defaults as decided), the same the
 /// library's studio warns by.
-#[cfg(not(test))]
-pub use ddi_library::announcer::kinds::rules;
-
-/// The rules the game's announcer runs; in this crate's own tests, those
-/// a test put in place on its thread ([`with_rules`]: the announcer
-/// levels' measurement, plan `announcer-revamp`, section 2.24), else the
-/// game's.
-#[cfg(test)]
 pub fn rules() -> &'static ddi_voice_director::Rules {
+    rules_at(Level::Normal)
+}
+
+/// The rules of `level` ("Announcer lines", plan `announcer-revamp`,
+/// section 2.24): the library's, one value a level.
+#[cfg(not(test))]
+pub use ddi_library::announcer::kinds::rules_at;
+
+/// The rules of `level`; in this crate's own tests, those a test put in
+/// place on its thread ([`with_rules`]: round S9's comparison of Rough's
+/// rule before and after), else the game's.
+#[cfg(test)]
+pub fn rules_at(level: Level) -> &'static ddi_voice_director::Rules {
     TEST_RULES
         .with(std::cell::Cell::get)
-        .unwrap_or_else(ddi_library::announcer::kinds::rules)
+        .unwrap_or_else(|| ddi_library::announcer::kinds::rules_at(level))
 }
 
 #[cfg(test)]
@@ -1738,6 +1743,9 @@ type Tried = (bool, Line, (usize, usize), Option<u32>);
 /// voice's bus, its trace kept ([`Trace`]).
 pub struct Announcer<B> {
     voice: Option<SharedVoice<B>>,
+    /// The rules of the player's level ([`Announcer::at_level`]; Normal's
+    /// by default), its director's and its log's.
+    rules: &'static ddi_voice_director::Rules,
     /// The voice's gain ([`ddi_ui::state::settings::Settings::voice_volume`]).
     volume: f32,
     /// `None`: nothing to tell first clears and records from (autoplay,
@@ -1858,8 +1866,12 @@ pub(crate) type Observe =
 /// A director of `place` for a play on the music's `timing`: its play
 /// starts where the music's does (the retort's first seconds counted
 /// from there, round S3b).
-fn director(place: Place, timing: &Timing) -> Director<'static> {
-    let mut d = Director::new(rules(), place);
+fn director(
+    rules: &'static ddi_voice_director::Rules,
+    place: Place,
+    timing: &Timing,
+) -> Director<'static> {
+    let mut d = Director::new(rules, place);
     d.play_starts_at(timing.start);
     d
 }
@@ -1887,8 +1899,10 @@ impl<B> Announcer<B> {
         timing: Timing,
         first_note: Option<f64>,
     ) -> Announcer<B> {
+        let rules = rules();
         Announcer {
             voice: None,
+            rules,
             volume,
             prior,
             on,
@@ -1913,7 +1927,7 @@ impl<B> Announcer<B> {
             unsaid: None,
             stage: None,
             dues: Vec::new(),
-            director: director(Place::Play, &timing),
+            director: director(rules, Place::Play, &timing),
             taken: Vec::new(),
             sounds: VecDeque::with_capacity(SOUNDS),
             evaluation: None,
@@ -1930,6 +1944,27 @@ impl<B> Announcer<B> {
             #[cfg(test)]
             observe: None,
         }
+    }
+
+    /// Decided by the rules of `level` (the player's "Announcer lines",
+    /// plan `announcer-revamp`, section 2.24): its director, the remarks'
+    /// spacing, the kinds it leaves out (never raised), its log's rules'
+    /// name. Set before the play's other parts (a stage's place).
+    pub fn at_level(mut self, level: Level) -> Announcer<B> {
+        self.rules = rules_at(level);
+        self.director = director(self.rules, Place::Play, &self.timing);
+        self
+    }
+
+    /// The rules it runs (its level's).
+    pub fn rules(&self) -> &'static ddi_voice_director::Rules {
+        self.rules
+    }
+
+    /// Whether a moment of `line` is raised at all: its kind not one the
+    /// level leaves out (`ddi_voice_director::Rules::leaves_out`).
+    fn raises(&self, line: Line) -> bool {
+        !self.rules.leaves_out(moments::kind(line))
     }
 
     /// A play that may be kept: what it sees and says is kept for its
@@ -2070,7 +2105,7 @@ impl<B> Announcer<B> {
         let voice = self.voice.as_ref()?.borrow();
         self.recorder
             .as_ref()?
-            .log(voice.made(), voice.results_takes())
+            .log(&self.rules.name, voice.made(), voice.results_takes())
     }
 
     /// [`Announcer::log`] of a play ending as `r` (its `grades`),
@@ -2081,7 +2116,9 @@ impl<B> Announcer<B> {
         let may = results_may_say(self.prior, r, grades);
         let mut takes = voice.results_takes();
         takes.retain(|(line, _)| may.contains(line));
-        self.recorder.as_ref()?.log(voice.made(), takes)
+        self.recorder
+            .as_ref()?
+            .log(&self.rules.name, voice.made(), takes)
     }
 
     /// What its lines come of, in a word, for the records and the
@@ -2126,7 +2163,7 @@ impl<B> Announcer<B> {
             opened: None,
             ending: None,
         });
-        self.director = Director::new(rules(), Place::Stage);
+        self.director = Director::new(self.rules, Place::Stage);
         self
     }
 
@@ -2217,7 +2254,7 @@ impl<B> Announcer<B> {
     /// scenarios, compared with its run in `ddi-director-study`'s tests).
     #[doc(hidden)]
     pub fn director_in(mut self, place: Place) -> Announcer<B> {
-        self.director = director(place, &self.timing);
+        self.director = director(self.rules, place, &self.timing);
         self
     }
 
@@ -2853,7 +2890,7 @@ impl<B> Announcer<B> {
         // The spacing's markers (round S2d): at the first frame; as a
         // milestone is reached, the combo breaks, or the milestone
         // expected passed without coming.
-        let late = rules().spacing.late;
+        let late = self.rules.spacing.late;
         let marks = !in_stage
             && !self.play.ended
             && self.ahead.is_some()
@@ -2905,8 +2942,12 @@ impl<B> Announcer<B> {
         if marks {
             self.markers(&mut batch, t, m, now);
         }
-        batch.extend(f.life.map(of));
-        match (mistake, f.combo) {
+        // What the level leaves out is never raised (plan section 2.24):
+        // a mistake whose combo line is left out keeps its marker.
+        let rules = self.rules;
+        let says = |l: &Line| !rules.leaves_out(moments::kind(*l));
+        batch.extend(f.life.filter(says).map(of));
+        match (mistake, f.combo.filter(says)) {
             (Some(n), Some(Line::ComboStopped)) => batch.push(Raised {
                 subject: Some(n),
                 ..of(Line::ComboStopped)
@@ -2920,10 +2961,10 @@ impl<B> Announcer<B> {
             }
             (None, line) => batch.extend(line.map(of)),
         }
-        if comeback {
+        if comeback && says(&Line::Comeback) {
             batch.push(of(Line::Comeback));
         }
-        if let Some(line) = spot.clean {
+        if let Some(line) = spot.clean.filter(says) {
             batch.push(of(line));
         }
         // Spot ahead only where the voice has it (O7: silent where a pack
@@ -2931,6 +2972,7 @@ impl<B> Announcer<B> {
         // voice aimed to end by its aim (round S9B), and to end before the
         // spot's first note at the latest, where it waits behind another.
         if let Some(aim) = spot.ahead
+            && says(&Line::SpotAhead)
             && self
                 .voice
                 .as_ref()
@@ -2956,6 +2998,7 @@ impl<B> Announcer<B> {
                 None => batch.extend(
                     moments::end_lines_of(failed, full, m.lamp)
                         .into_iter()
+                        .filter(says)
                         .map(of),
                 ),
             }
@@ -3262,6 +3305,10 @@ impl<B> Announcer<B> {
         } else if t < self.remarks_from[comment_index(line)] {
             return None;
         }
+        // A comment the level leaves out: never raised (plan section 2.24).
+        if !self.raises(line) {
+            return None;
+        }
         batch.push(Raised {
             facts: now,
             subject: stretch.filter(|_| line == life),
@@ -3275,7 +3322,7 @@ impl<B> Announcer<B> {
     /// [`ddi_voice_director::Tag::OnceAStretch`]): its moment's subject.
     fn stretch_of(&self, line: Line) -> Option<u32> {
         let e = self.evaluation.as_ref()?;
-        rules()
+        self.rules
             .kind(moments::kind(line))?
             .has(ddi_voice_director::Tag::OnceAStretch)
             .then(|| e.stretch())

@@ -105,11 +105,13 @@ impl Recorder {
         }
     }
 
-    /// The log so far, of a voice made as `made` says: a play's alone
+    /// The log so far, by the rules named `rules` (its level's), of a
+    /// voice made as `made` says: a play's alone
     /// ([`Made::Play`]: its announcer and seed), with the takes its voice
     /// drew for the results' lines, `results` ([`super::Voice::results_takes`]).
     pub(super) fn log(
         &self,
+        rules: &str,
         made: Option<&Made>,
         results: Vec<(Line, TakeId)>,
     ) -> Option<AnnouncerLog> {
@@ -128,7 +130,7 @@ impl Recorder {
                 .collect(),
             ..AnnouncerLog::new(
                 *seed,
-                &super::rules().name,
+                rules,
                 LogAnnouncer {
                     id: id.clone(),
                     choice: choice.clone(),

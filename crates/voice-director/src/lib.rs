@@ -45,8 +45,8 @@ pub use evaluation::{
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
     AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndFullCombo,
-    EndLine, Group, Kind, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort, Rules,
-    Sense, Shape, Spacing, Start, Tag, draft_fallbacks,
+    EndLine, Group, Kind, Level, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort,
+    Rules, Sense, Shape, Spacing, Start, Tag, draft_fallbacks,
 };
 pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
 pub use spacing::opens;
@@ -533,6 +533,9 @@ pub enum Reason {
     /// ([`crate::Tag::OnceAStretch`], round S9: Rough's) was said in this
     /// stretch already, by entry `by`.
     SaidThisStretch { by: usize },
+    /// Its kind is one `level` leaves out ([`crate::Rules::leaves_out`],
+    /// plan `announcer-revamp`, section 2.24).
+    LeftOut { level: Level },
 }
 
 /// A moment's end, in one word.

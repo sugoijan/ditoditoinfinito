@@ -1,17 +1,16 @@
 //! The announcer's levels measured (round S8, plan `announcer-revamp`,
-//! section 2.24: None, Sparse, Normal, Noisy; all proposed): the nine
-//! plays of the comparison ([`plans`]) with Clank's English takes
+//! section 2.24: None, Sparse, Normal, Noisy; built in round S10): the
+//! nine plays of the comparison ([`plans`]) with Clank's English takes
 //! ([`clank`]), each once as it is and once with a trouble spot made
 //! for it (one, eight beats from the chart's middle note, as an outlook
-//! would hand it: the spot ahead and the spot's own lines), under each
-//! level's rules put in place of the game's for the test
-//! ([`crate::announcer::with_rules`]). Normal is the game's rules as
-//! they are; Sparse and Noisy are rules values of this study alone,
-//! nothing the game has. What a level says: the lines a minute of
+//! would hand it: the spot ahead and the spot's own lines), each level
+//! played as the game plays it (`SessionConfig::announcer_lines`, the
+//! game's rules of that level). What a level says: the lines a minute of
 //! dancing (the first note to the last), by kind, the longest silence
 //! while dancing (the results' lines apart), and every moment raised
-//! and not said, by why (but those the level leaves out). Written
-//! as JSON and a table to `DDI_S8_OUT` (a folder).
+//! and not said, by why. Written as JSON and a table to `DDI_S8_OUT` (a
+//! folder). And Sparse's pin: every combo of 50 or more broken is heard
+//! (round S10, [`at_sparse_every_long_combo_broken_is_heard`]).
 
 use std::collections::BTreeMap;
 
@@ -20,7 +19,7 @@ use crate::announcer::Outlook;
 use crate::announcer::trace::{Entry, Fate, Reason, Step};
 use ddi_chart::Tick;
 use ddi_ui::state::history::spots::{Span, Trouble};
-use ddi_voice_director::{Group, Rules, Tag};
+use ddi_voice_director::{Level, Tag};
 
 /// What a kind of moment counts as in the table.
 fn family(kind: &str) -> &'static str {
@@ -63,78 +62,9 @@ const FAMILIES: [&str; 15] = [
     "results",
 ];
 
-/// The kinds Sparse leaves out of a play (proposed): every remark and
-/// comment (the spaced ones, danger with them), combo stopped, a life
-/// lost, the retort, the comeback and a spot gone through clean. It
-/// keeps the opening, the milestones, the last life, the spot ahead and
-/// the end line.
-const SPARSE_QUIET: [&str; 14] = [
-    "danger",
-    "oni",
-    "comment_hot",
-    "comment_good",
-    "remark_rough",
-    "remark_even",
-    "remark_strong",
-    "remark_on_fire",
-    "combo_broken",
-    "life_lost",
-    "retort",
-    "comeback",
-    "spot_clean",
-    "spot_clean_first",
-];
-
-/// The kinds the wider Sparse (measured beside it, proposed as the
-/// other way) leaves out: combo stopped, the retort and a spot gone
-/// through clean; its remarks spaced wide.
-const WIDE_QUIET: [&str; 4] = ["combo_broken", "retort", "spot_clean", "spot_clean_first"];
-
-/// The levels' rules (None: nothing said, not run).
-fn levels() -> Vec<(&'static str, &'static Rules)> {
-    let normal = Rules::default();
-    let mut sparse = Rules::default();
-    for k in &mut sparse.kinds {
-        // Left out of a play: its kind told nowhere a play is (the
-        // study's means; the game would leave it out by the level).
-        if SPARSE_QUIET.contains(&k.id.as_str()) {
-            k.group = Group::Select;
-        }
-    }
-    let mut wide = Rules::default();
-    for k in &mut wide.kinds {
-        if WIDE_QUIET.contains(&k.id.as_str()) {
-            k.group = Group::Select;
-        }
-    }
-    let s = &mut wide.spacing;
-    s.start.seconds = 30.0;
-    s.start.notes = 80;
-    s.start.or_seconds = 40.0;
-    s.after_line = 10.0;
-    s.between = 45.0;
-    s.between_changed = 30.0;
-    s.danger.after_line = 5.0;
-    let mut noisy = Rules::default();
-    let s = &mut noisy.spacing;
-    s.start.seconds = 8.0;
-    s.start.notes = 20;
-    s.start.or_seconds = 12.0;
-    s.after_line = 2.5;
-    s.between = 10.0;
-    s.between_changed = 5.0;
-    s.ahead = 2.0;
-    s.danger.start.seconds = 3.0;
-    s.danger.start.notes = 6;
-    s.danger.start.or_seconds = 5.0;
-    s.danger.after_line = 1.0;
-    vec![
-        ("sparse", &*Box::leak(Box::new(sparse))),
-        ("sparse-wide", &*Box::leak(Box::new(wide))),
-        ("normal", &*Box::leak(Box::new(normal))),
-        ("noisy", &*Box::leak(Box::new(noisy))),
-    ]
-}
+/// The levels measured (None: nothing said, not run), as the game has
+/// them.
+const LEVELS: [Level; 3] = [Level::Sparse, Level::Normal, Level::Noisy];
 
 /// One play under a level.
 struct Measured {
@@ -149,6 +79,14 @@ struct Measured {
     /// Remarks the spacing held back that were said after all.
     held_said: u32,
     failed: bool,
+    /// Each frame a combo of [`crate::announcer::moments::COMBO_BROKEN_AT`]
+    /// or more broke: its song second, and the trace's entry raised in
+    /// it for one of [`BREAK_HEARD`] (none: nothing was).
+    breaks: Vec<(f64, Option<usize>)>,
+    /// The play's announcer log.
+    log: AnnouncerLog,
+    /// Every entry of its trace.
+    entries: Vec<Entry>,
 }
 
 /// A trouble spot of eight beats from the chart's middle step, as an
@@ -195,16 +133,20 @@ fn why(r: &Reason) -> String {
     text["why"].as_str().unwrap_or("?").to_string()
 }
 
-/// `plan` played as [`play_under`] does, with a spot where `spot`, under
-/// the rules in place; the trace's entries kept as the play goes (its
-/// ring keeps the last ones only).
-fn play(plan: &Plan, spot: bool) -> Measured {
+/// `plan` played as [`play_under`] does, with a spot where `spot`, at
+/// `level` (none: as the settings have it), under `settings`; the
+/// trace's entries kept as the play goes (its ring keeps the last ones
+/// only).
+fn play(plan: &Plan, spot: bool, level: Option<Level>, settings: &Settings) -> Measured {
     let song = bundled(plan.song);
     let chart = chart_of(&song, plan.difficulty);
-    let settings = settings();
+    let settings = settings.clone();
     let clock: Clock = Rc::new(RefCell::new(100.0));
     let mut config = SessionConfig::from_settings(&settings, false, None);
     config.seed = 7;
+    if let Some(level) = level {
+        config.announcer_lines = level;
+    }
     if spot {
         config.outlook = Some(Outlook {
             spots: Some(middle_spot(&song, chart, &settings)),
@@ -238,10 +180,22 @@ fn play(plan: &Plan, spot: bool) -> Measured {
     };
     let start = *clock.borrow();
     let mut frame = 0u64;
+    let mut breaks = Vec::new();
     let end = loop {
         *clock.borrow_mut() += 1.0 / 60.0;
         let now = *clock.borrow();
+        let before = s.player.combo();
+        let next = s.announcer_trace().next_id();
         let (_, event) = s.tick(HostTime(now));
+        let after = s.player.combo();
+        if before >= crate::announcer::moments::COMBO_BROKEN_AT && after < before {
+            let raised = s
+                .announcer_trace()
+                .entries()
+                .find(|e| e.id >= next && BREAK_HEARD.contains(&kind_of(&e.kind).as_str()))
+                .map(|e| e.id);
+            breaks.push((s.player.judge_time(HostTime(now)), raised));
+        }
         frame += 1;
         if frame.is_multiple_of(30) {
             keep(&s, &mut entries);
@@ -271,7 +225,7 @@ fn play(plan: &Plan, spot: bool) -> Measured {
         .fold(f64::NEG_INFINITY, f64::max)
         .min(ended);
     let log = s.announcer_log().expect("a log");
-    let lines = log
+    let lines: Vec<(f64, f64, String)> = log
         .lines
         .iter()
         .map(|l| {
@@ -279,7 +233,7 @@ fn play(plan: &Plan, spot: bool) -> Measured {
             (l.start, end, log.moments[l.moment as usize].kind.clone())
         })
         .collect();
-    let rules = crate::announcer::rules();
+    let rules = s.announcer.rules();
     let unsaid = entries
         .values()
         .filter(|e| e.fate == Fate::Dropped)
@@ -288,8 +242,6 @@ fn play(plan: &Plan, spot: bool) -> Measured {
             if rules.kind(&k).is_some_and(|k| k.is_marker()) {
                 return None;
             }
-            // Left out by the level itself: not counted (a comment so
-            // left out is raised again every COMMENT_RETRY).
             let r = e.dropped()?;
             (!matches!(r, Reason::NotHere)).then(|| (family(&k).to_string(), why(r)))
         })
@@ -305,6 +257,9 @@ fn play(plan: &Plan, spot: bool) -> Measured {
         unsaid,
         held_said,
         failed: results.failed,
+        breaks,
+        log,
+        entries: entries.into_values().collect(),
     }
 }
 
@@ -335,15 +290,16 @@ fn the_announcer_levels_measured() {
     let out =
         std::path::PathBuf::from(std::env::var_os("DDI_S8_OUT").expect("DDI_S8_OUT: a folder"));
     std::fs::create_dir_all(&out).unwrap();
-    // The game's own rules in place change nothing (the hook's check).
+    // Normal named is the settings' own (absent: Normal).
     let plain = plans().into_iter().next().unwrap();
-    let game = play(&plain, true);
-    let normal =
-        crate::announcer::with_rules(Box::leak(Box::new(Rules::default())), || play(&plain, true));
-    assert_eq!(game.lines, normal.lines, "the game's rules, put in place");
+    let game = play(&plain, true, None, &settings());
+    let normal = play(&plain, true, Some(Level::Normal), &settings());
+    assert_eq!(game.lines, normal.lines, "Normal, named");
     let mut doc = Vec::new();
     let mut table = String::new();
-    for (level, rules) in levels() {
+    for level in LEVELS {
+        let rules = crate::announcer::rules_at(level);
+        let level = level.word();
         let mut minutes = 0.0;
         let mut by: BTreeMap<&str, u32> = BTreeMap::new();
         let mut unsaid: BTreeMap<(String, String), u32> = BTreeMap::new();
@@ -352,7 +308,7 @@ fn the_announcer_levels_measured() {
         let mut plays = Vec::new();
         for spot in [false, true] {
             for plan in plans() {
-                let m = crate::announcer::with_rules(rules, || play(&plan, spot));
+                let m = play(&plan, spot, Some(rules.level), &settings());
                 let dancing = (m.last - m.first) / 60.0;
                 minutes += dancing;
                 let mut own: BTreeMap<&str, u32> = BTreeMap::new();
@@ -421,4 +377,77 @@ fn the_announcer_levels_measured() {
     )
     .unwrap();
     std::fs::write(out.join("levels.txt"), table).unwrap();
+}
+
+/// The lines a combo broken is heard by at Sparse (combo stopped kept,
+/// the maintainer's of 2026-12-19; a life lost and the last life with it).
+const BREAK_HEARD: [&str; 3] = ["combo_broken", "life_lost", "last_life"];
+
+/// Sparse's pin in `m` (`what`): each combo of 50 or more broken is heard
+/// as combo stopped, a life lost or the last life, raised in the frame
+/// it broke in and said (never the retort, never nothing); the retort and
+/// the spot gone through clean never raised; nothing the session raised
+/// was left out.
+fn every_break_heard(m: &Measured, what: &str) {
+    let log = &m.log;
+    assert_eq!(log.rules, "voice-director-v0/sparse", "{what}");
+    for &(at, raised) in &m.breaks {
+        let entry = raised.and_then(|id| m.entries.iter().find(|e| e.id == id));
+        assert!(
+            entry.is_some_and(|e| e.fate.said()),
+            "{what}: the combo broken at {at:.3} s is not heard: {entry:#?}; said {:?}",
+            m.lines
+        );
+    }
+    for k in ["retort", "spot_clean", "spot_clean_first"] {
+        assert!(
+            log.moments.iter().all(|mo| mo.kind != k),
+            "{what}: {k} raised"
+        );
+    }
+    assert!(
+        m.entries
+            .iter()
+            .all(|e| !matches!(e.dropped(), Some(Reason::LeftOut { .. }))),
+        "{what}: a moment the level leaves out was raised"
+    );
+}
+
+/// Round S10's pin for Sparse (plan section 2.24): in every measured play
+/// (nine, each with a spot and without) and in a scripted one on a lives
+/// gauge, every combo of 50 or more broken is heard.
+#[test]
+fn at_sparse_every_long_combo_broken_is_heard() {
+    let mut breaks = 0;
+    for spot in [false, true] {
+        for plan in plans() {
+            let m = play(&plan, spot, Some(Level::Sparse), &settings());
+            every_break_heard(&m, &format!("{} (spot {spot})", plan.name));
+            breaks += m.breaks.len();
+        }
+    }
+    assert!(breaks >= 10, "{breaks} breaks in the measured plays");
+    // A lives gauge (ITG's battery of four): the breaks it heard as a
+    // life lost or the last life among them.
+    let lives = Settings {
+        ruleset: "itg".into(),
+        stepmania: ddi_engine::rules::StepManiaOptions {
+            life_type: ddi_engine::rules::LifeType::Battery,
+            lives: 4,
+            ..ddi_engine::rules::StepManiaOptions::default()
+        },
+        ..settings()
+    };
+    let plan = plans()
+        .into_iter()
+        .find(|p| p.name == "good-start-falls-apart")
+        .unwrap();
+    let m = play(&plan, false, Some(Level::Sparse), &lives);
+    every_break_heard(&m, "a lives gauge");
+    let said: Vec<&str> = m.lines.iter().map(|l| l.2.as_str()).collect();
+    assert!(
+        said.contains(&"life_lost") || said.contains(&"last_life"),
+        "a lives gauge: no life heard, said {said:?}"
+    );
+    assert!(!m.breaks.is_empty());
 }

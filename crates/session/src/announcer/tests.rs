@@ -2085,6 +2085,28 @@ fn frame_cost() {
     }
 }
 
+/// Round S10: each level's rules as the game runs them, serialized, byte
+/// for byte as pinned; Normal's are [`the_rules_serialize_as_pinned`]'s.
+#[test]
+fn the_levels_rules_serialize_as_pinned() {
+    use ddi_voice_director::Level;
+    assert!(std::ptr::eq(rules_at(Level::Normal), rules()));
+    let pins = [
+        (Level::None, 14435, "672c1d8d763c9543ee1813c88165e7c3"),
+        (Level::Sparse, 14494, "4acc9a3ac08b9be7c6275f8230b4b1cb"),
+        (Level::Noisy, 14434, "45051abb6e5d27293a20e8eb31452b11"),
+    ];
+    for (level, len, hash) in pins {
+        let json = serde_json::to_string(rules_at(level)).unwrap();
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (len, hash.to_string()),
+            "{level:?}"
+        );
+    }
+}
+
 /// The director's rules as the game runs them, serialized (the study's
 /// and the debug state's form): byte for byte as pinned (cleanup 7: the
 /// kinds' table rewritten by a builder, the tags given in it; round S9:

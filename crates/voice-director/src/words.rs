@@ -283,6 +283,9 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     "Dropped at {t:.2}: {} took the praise it waited to cut first; never said after it.",
                     name(trace, *by)
                 ),
+                Reason::LeftOut { level } => {
+                    format!("Dropped at {t:.2}: left out at {}.", level.name())
+                }
             },
             Step::Aimed { end, before, beats } => {
                 let kept = if (before - beats).abs() < 0.0005 {
