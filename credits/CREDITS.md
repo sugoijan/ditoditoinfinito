@@ -938,7 +938,7 @@ images are licensed under CC BY-SA 4.0 as well. There is no warranty.
 
 ## Rust libraries
 
-The game is built on open-source Rust libraries (crates): 172 in the web build (the app and its Opus, SVG and chart rating workers) and 346 in the desktop app (Linux, macOS and Windows). Their names, versions and licences, and the 177 licence notices they ask to ship, are in [THIRD_PARTY_RUST.md](THIRD_PARTY_RUST.md) and on the Credits screen.
+The game is built on open-source Rust libraries (crates): 175 in the web build (the app and its Opus, SVG and chart rating workers) and 350 in the desktop app (Linux, macOS and Windows). Their names, versions and licences, and the 178 licence notices they ask to ship, are in [THIRD_PARTY_RUST.md](THIRD_PARTY_RUST.md) and on the Credits screen.
 
 Rust's standard library (`core`, `alloc` and `std`) is compiled into every build too. It is dual-licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) and the [MIT License](https://opensource.org/license/mit), with parts under other permissive licences; its notices are the toolchain's own `share/doc/rust/COPYRIGHT-library.html` and `share/doc/rust/licenses/`, which the Credits screen carries as the toolchain that built the game ships them. Source: <https://github.com/rust-lang/rust/tree/main/library>.
 

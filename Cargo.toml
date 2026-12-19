@@ -82,7 +82,7 @@ miniz_oxide = "0.9"
 # for the wasm build.
 deflate64 = "0.1.12"
 bzip2-rs = "0.1.2"
-lzma-rust2 = { version = "0.25", default-features = false, features = ["std"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std"] }
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 encoding_rs = "0.8.42"
 unicode-segmentation = "1.13.3"
@@ -91,7 +91,7 @@ unicode-linebreak = "0.1.5"
 unicode-normalization = "0.1.25"
 # The emote providers' sets read, their images' addresses and our proxy's
 # routes for them (`crates/chat`'s `emotes`): the maintainer's own library.
-barbed-emotes = "0.0.9"
+barbed-emotes = "0.0.10"
 # The UI's languages (`crates/l10n`, plan `localization`): Fluent's
 # runtime in the game, its parser at build time and in xtask's check.
 fluent-bundle = "0.16.0"
