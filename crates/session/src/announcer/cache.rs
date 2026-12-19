@@ -125,6 +125,15 @@ impl<S: Clone> Sounds<S> {
         self.decoded
     }
 
+    /// Lets go of every sound kept: the shell found no voice to load (the
+    /// announcer off, its level None; review 6, shells L1), so none is
+    /// asked for till another play's voice decodes them again.
+    pub fn clear(&mut self) {
+        self.scope = Scope::default();
+        self.entries.clear();
+        self.bytes = 0;
+    }
+
     /// Keeping for `scope` from now on: every sound kept for another is
     /// dropped.
     fn enter(&mut self, scope: &Scope) {
@@ -303,5 +312,20 @@ mod tests {
         s.put(&at, TakeId::of("huge", b"5"), 9, 0.0, 301);
         assert!(s.get(&at, &TakeId::of("huge", b"5")).is_none());
         assert_eq!(s.bytes(), 300);
+    }
+
+    /// Let go of (review 6, shells L1): nothing kept, every sound decoded
+    /// again for the same scope.
+    #[test]
+    fn let_go_of_none_is_kept() {
+        let mut s = Sounds::new(BOUND);
+        let at = scope("bundled:clank");
+        let files: [(&str, &[u8]); 2] = [("a", b"1"), ("b", b"2")];
+        play(&mut s, &at, &files);
+        assert!(s.len() == 2 && s.bytes() > 0);
+        s.clear();
+        assert_eq!((s.len(), s.bytes()), (0, 0));
+        play(&mut s, &at, &files);
+        assert_eq!((s.decoded(), s.len()), (4, 2));
     }
 }

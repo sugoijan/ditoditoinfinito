@@ -52,6 +52,25 @@ pub fn sounds_for_tests() -> Arc<Mutex<Sounds<Sound>>> {
     own
 }
 
+/// The sounds kept decoded from earlier plays let go (review 6, shells
+/// L1): where the game finds no voice to load (the announcer off, its
+/// level None), none of them is asked for till a voice is chosen again.
+pub fn let_go_of_sounds() {
+    let own = TEST_SOUNDS.with_borrow(Clone::clone);
+    let sounds: &Mutex<Sounds<Sound>> = own.as_deref().unwrap_or(&SOUNDS);
+    if let Ok(mut s) = sounds.lock() {
+        s.clear();
+    }
+}
+
+/// Tests: the sounds kept decoded now ([`SOUNDS`]), and their bytes.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn kept_sounds() -> (usize, usize) {
+    let own = TEST_SOUNDS.with_borrow(Clone::clone);
+    let sounds: &Mutex<Sounds<Sound>> = own.as_deref().unwrap_or(&SOUNDS);
+    sounds.lock().map_or((0, 0), |s| (s.len(), s.bytes()))
+}
+
 /// A decoded sound's size in bytes: its samples, 32 bits each.
 fn size(sound: &Sound) -> usize {
     sound.data.len() * std::mem::size_of::<f32>()

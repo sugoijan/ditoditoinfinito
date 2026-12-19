@@ -413,7 +413,12 @@ impl Player {
             return Some((told, line, spoke));
         }
         let settings = Settings::cached();
-        let (key, values) = settings.announcer_choice()?;
+        let Some((key, values)) = settings.announcer_choice() else {
+            // None to load: the sounds kept from earlier plays let go
+            // (review 6, shells L1).
+            crate::play::voice::let_go_of_sounds();
+            return None;
+        };
         // Loaded anew for another announcer or other choices of it.
         let voice_key =
             ddi_library::announcer::pool::voice_key(&key, &values, ddi_l10n::current().tag);

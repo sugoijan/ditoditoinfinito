@@ -285,6 +285,13 @@ thread_local! {
     static SOUNDS: RefCell<Sounds<AudioBuffer>> = RefCell::new(Sounds::new(cache::BOUND));
 }
 
+/// The sounds kept decoded from earlier plays let go (review 6, shells
+/// L1): where the game finds no voice to load (the announcer off, its
+/// level None), none of them is asked for till a voice is chosen again.
+pub(crate) fn let_go_of_sounds() {
+    SOUNDS.with_borrow_mut(Sounds::clear);
+}
+
 /// The rate an announcer's sounds are decoded at, in Hz.
 const RATE: u32 = 48_000;
 
@@ -584,6 +591,7 @@ pub(crate) fn announce(asked: Asked) {
     }
     let settings = crate::settings::Settings::load();
     let Some((key, voice_key)) = chosen_voice_key(&settings) else {
+        let_go_of_sounds();
         return;
     };
     let fresh = MENU.with_borrow(|m| {

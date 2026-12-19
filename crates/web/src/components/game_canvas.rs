@@ -1163,7 +1163,11 @@ impl GameCanvas {
                 }
                 // The announcer's sounds, decoded behind the prompt.
                 // None of the lines (plan `announcer-revamp`, 2.24): none,
-                // as Off.
+                // as Off, and the sounds kept from earlier plays let go
+                // (review 6, shells L1).
+                if self.settings.voice().is_none() {
+                    crate::announcers::let_go_of_sounds();
+                }
                 if let (Some(key), SongSource::Song { chart, .. }) = (
                     self.settings.voice().map(str::to_string),
                     &ctx.props().source,

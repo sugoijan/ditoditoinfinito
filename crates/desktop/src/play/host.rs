@@ -1589,7 +1589,11 @@ impl Host {
                     }
                     // The announcer's sounds, decoded behind the prompt.
                     // None of the lines (plan `announcer-revamp`, 2.24):
-                    // none, as Off.
+                    // none, as Off, and the sounds kept from earlier plays
+                    // let go (review 6, shells L1).
+                    if r.settings().voice().is_none() {
+                        super::voice::let_go_of_sounds();
+                    }
                     if let Some(key) = r
                         .settings()
                         .voice()
