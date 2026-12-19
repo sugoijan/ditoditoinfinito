@@ -56,6 +56,10 @@ fn the_title_is_quiet_and_options_returns_to_each_caller() {
     h.tap(PointerKind::Mouse, &format!("Option{calibrate}.Button0"));
     h.run(0.5);
     assert_eq!(env.state.borrow().screen, "calibration");
+    // The mouse moved off to a corner: where it rested (Calibration's
+    // button, moved down by Announcer lines in round S10) lies over the
+    // start menu's Credits, which a resting pointer would focus.
+    h.hover([1.0, 1.0]);
     h.requests.clear();
     h.key("Backspace", "Backspace");
     h.run(0.5);
