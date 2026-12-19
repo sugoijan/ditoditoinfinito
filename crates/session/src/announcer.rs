@@ -1166,6 +1166,8 @@ impl<B> Voice<B> {
         facts: &Facts,
         duration: impl Fn(&B) -> f64,
     ) -> Option<f64> {
+        #[cfg(test)]
+        NEXT_VOICED.with(|n| n.set(n.get() + 1));
         let found = self.find(line)?;
         let sounds = &self.lines[&found];
         let at = self.pick_given(found, facts)?;
@@ -1761,6 +1763,12 @@ pub fn rules_at(level: Level) -> &'static ddi_voice_director::Rules {
 
 #[cfg(test)]
 thread_local! {
+    /// TESTS ONLY: [`Voice::next_voiced`]'s calls on this thread.
+    pub(crate) static NEXT_VOICED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+thread_local! {
     static TEST_RULES: std::cell::Cell<Option<&'static ddi_voice_director::Rules>> =
         const { std::cell::Cell::new(None) };
 }
@@ -2011,11 +2019,10 @@ pub struct Announcer<B> {
     /// of one's own handed them by its outlook, or a studio's scene
     /// ([`Announcer::with_spots`]), fed each frame's judgments.
     spots: Option<spots::Watching>,
-    /// Spot ahead's moment in the frame's batch and its aim (round S9B):
-    /// the voice's end, how long before the spot's first note, how long
-    /// the beats counted there take (seconds as heard), noted on its
-    /// entry as it is decided ([`Announcer::decide`]).
-    aimed: Option<(usize, f64, f64, f64)>,
+    /// Spot ahead's moment in the frame's batch and its aim as heard
+    /// (round S9B), noted on its entry as it is decided
+    /// ([`Announcer::decide`]).
+    aimed: Option<(usize, spots::Aimed)>,
     /// The play's mistakes so far, each one's number its moments' subject
     /// (round S3b: one mistake, one line).
     mistakes: u32,
@@ -2705,14 +2712,15 @@ impl<B> Announcer<B> {
             }
         }
         // Spot ahead's aim noted on its entry (round S9B).
-        if let Some((i, end, before, beats)) = aimed {
+        if let Some((i, aimed)) = aimed {
             let id = self
                 .director
                 .entries_from(first)
                 .find(|e| e.moment == Some(i))
                 .map(|e| e.id);
             if let Some(id) = id {
-                self.director.aimed(id, end, before, beats);
+                self.director
+                    .aimed(id, aimed.end, aimed.before, aimed.beats);
             }
         }
         if let Some(r) = self.recorder.as_mut()
@@ -3108,17 +3116,20 @@ impl<B> Announcer<B> {
             .filter(|_| dancing && !in_stage)
             .map(|_| self.facts_now(m, None));
         let (voice, timing) = (&self.voice, self.timing);
+        // The take's length is the same for every spot ahead this frame:
+        // asked once, where a spot is ahead.
+        let voiced = std::cell::OnceCell::new();
         let spot = match self.spots.as_mut() {
             Some(s) if dancing && !in_stage => s.due(m.song_time, |aim| {
-                let voiced = facts.as_ref().and_then(|f| {
-                    voice.as_ref().and_then(|v| {
-                        v.borrow()
-                            .next_voiced(Line::SpotAhead, f, |b| audio.duration(b))
+                let voiced = *voiced.get_or_init(|| {
+                    facts.as_ref().and_then(|f| {
+                        voice.as_ref().and_then(|v| {
+                            v.borrow()
+                                .next_voiced(Line::SpotAhead, f, |b| audio.duration(b))
+                        })
                     })
                 });
-                voiced.is_some_and(|voiced| {
-                    t + voiced >= timing.at(aim.first_note) - aim.before(timing.rate)
-                })
+                voiced.is_some_and(|voiced| t + voiced >= aim.end_on(&timing))
             }),
             Some(s) if !in_stage && !m.failed && (m.outro || m.ended) => s.ended(),
             _ => spots::Due::default(),
@@ -3246,9 +3257,7 @@ impl<B> Announcer<B> {
                 .is_some_and(|v| v.borrow().find(Line::SpotAhead).is_some())
         {
             let by = self.timing.at(aim.first_note);
-            let before = aim.before(self.timing.rate);
-            let beats = aim.beats / self.timing.rate.max(1e-6);
-            self.aimed = Some((batch.len(), by - before, before, beats));
+            self.aimed = Some((batch.len(), aim.heard(&self.timing)));
             batch.push(Raised {
                 until: Some(by),
                 ..of(Line::SpotAhead)
@@ -3798,8 +3807,7 @@ impl<B> Announcer<B> {
                         .as_ref()?
                         .borrow()
                         .next_voiced(Line::SpotAhead, &now, |b| audio.duration(b))?;
-                let at = self.timing.at(aim.first_note) - aim.before(self.timing.rate) - voiced;
-                Some(at)
+                Some(aim.end_on(&self.timing) - voiced)
             });
         if spot != self.spot_expected {
             self.spot_expected = spot;

@@ -272,3 +272,19 @@ fn a_spot_right_after_another_is_warned_inside_the_first() {
         "the first's warning, the second's inside the first, then the first's clean line, at last the second's"
     );
 }
+
+/// Spot ahead's raise asks the voice how long its take is once a frame at
+/// most, however many spots are ahead (cleanup 8): three spots at 150
+/// BPM, each warned, the voice's lengths asked counted over the play
+/// (the remarks' expected spot asks too, on the frames it is worked out
+/// again).
+#[test]
+fn spot_ahead_asks_its_take_s_length_once_a_frame() {
+    let song = chart("#BPMS:0=150;");
+    crate::announcer::NEXT_VOICED.with(|n| n.set(0));
+    let s = played(&song, &[span(40, 8), span(80, 8), span(120, 8)], 1.0, &[]);
+    let asked = crate::announcer::NEXT_VOICED.with(std::cell::Cell::get);
+    assert_eq!(said(&s).len(), 3, "{:?}", said(&s));
+    // Asked for each spot ahead in each frame before (4714).
+    assert_eq!(asked, 2535, "the voice's lengths asked");
+}

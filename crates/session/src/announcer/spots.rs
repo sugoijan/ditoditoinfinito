@@ -24,6 +24,8 @@ use ddi_engine::rules::Judgement;
 use ddi_library::announcer::Line;
 use ddi_ui::state::history::spots::{PLACE_SLACK, Trouble};
 
+use super::Timing;
+
 /// Spot ahead's voice is aimed to end this many beats before its spot's
 /// first note, counted by the chart's own timing there (a tempo change, a
 /// stop or a delay among them counted as the chart has it), within
@@ -51,17 +53,49 @@ pub struct Aim {
     pub end: f64,
 }
 
+/// An [`Aim`] as heard on a play's audio clock ([`Aim::heard`]), noted
+/// on spot ahead's entry in the trace: where the voice is to end, how long
+/// before the spot's first note, how long the beats counted there take.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Aimed {
+    pub end: f64,
+    pub before: f64,
+    pub beats: f64,
+}
+
 impl Aim {
+    /// How long the [`AIM_BEATS`] before the first note take, seconds as
+    /// heard at `rate` (the music's).
+    pub fn beats_heard(&self, rate: f64) -> f64 {
+        self.beats / rate.max(1e-6)
+    }
+
     /// How long before the first note the voice is to end, seconds as
     /// heard at `rate` (the music's): the beats' time within
     /// [`AIM_LEAST`] and [`AIM_MOST`] (the most where the chart's timing
     /// gives no number).
     pub fn before(&self, rate: f64) -> f64 {
-        let heard = self.beats / rate.max(1e-6);
+        let heard = self.beats_heard(rate);
         if heard.is_finite() {
             heard.clamp(AIM_LEAST, AIM_MOST)
         } else {
             AIM_MOST
+        }
+    }
+
+    /// Where the voice is to end on the audio clock of `timing`: the
+    /// first note's time less [`Aim::before`]. The raise, its trace and
+    /// the remarks' expected spot all read this one.
+    pub fn end_on(&self, timing: &Timing) -> f64 {
+        timing.at(self.first_note) - self.before(timing.rate)
+    }
+
+    /// The aim as heard on `timing`'s audio clock.
+    pub fn heard(&self, timing: &Timing) -> Aimed {
+        Aimed {
+            end: self.end_on(timing),
+            before: self.before(timing.rate),
+            beats: self.beats_heard(timing.rate),
         }
     }
 }
@@ -87,6 +121,26 @@ struct Live {
     erred: bool,
     told: bool,
     warned: bool,
+}
+
+impl Live {
+    /// Where its warning is aimed.
+    fn aim(&self) -> Aim {
+        Aim {
+            first_note: self.first_note,
+            beats: self.beats,
+            end: self.to.max(self.due),
+        }
+    }
+
+    /// Its clean line, where no error fell inside it.
+    fn clean_line(&self) -> Option<Line> {
+        (!self.erred).then_some(if self.first_time {
+            Line::SpotCleanFirst
+        } else {
+            Line::SpotClean
+        })
+    }
 }
 
 /// What came due in a frame ([`Watching::due`]).
@@ -191,20 +245,10 @@ impl Watching {
         for s in self.spots.iter_mut() {
             if out.clean.is_none() && !s.told && t > s.due {
                 s.told = true;
-                if !s.erred {
-                    out.clean = Some(if s.first_time {
-                        Line::SpotCleanFirst
-                    } else {
-                        Line::SpotClean
-                    });
-                }
+                out.clean = s.clean_line();
             }
             if out.ahead.is_none() && !s.warned {
-                let aim = Aim {
-                    first_note: s.first_note,
-                    beats: s.beats,
-                    end: s.to.max(s.due),
-                };
+                let aim = s.aim();
                 if t >= s.first_note {
                     s.warned = true;
                 } else if raise(&aim) {
@@ -225,11 +269,7 @@ impl Watching {
             .iter()
             .filter(|s| !s.warned && s.first_note > t)
             .min_by(|a, b| a.first_note.total_cmp(&b.first_note))
-            .map(|s| Aim {
-                first_note: s.first_note,
-                beats: s.beats,
-                end: s.to.max(s.due),
-            })
+            .map(Live::aim)
     }
 
     /// What is still due once the play has ended past its last note (not
@@ -242,13 +282,7 @@ impl Watching {
             s.warned = true;
             if out.clean.is_none() && !s.told {
                 s.told = true;
-                if !s.erred {
-                    out.clean = Some(if s.first_time {
-                        Line::SpotCleanFirst
-                    } else {
-                        Line::SpotClean
-                    });
-                }
+                out.clean = s.clean_line();
             }
         }
         out
