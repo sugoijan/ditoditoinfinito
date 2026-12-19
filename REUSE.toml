@@ -218,7 +218,7 @@ SPDX-FileCopyrightText = "2015-2026 Renzhi Li (aka. Belleve Invis) <belleve@type
 SPDX-License-Identifier = "OFL-1.1"
 
 # Dosis ExtraBold's cut for the credits' closing line (round CR1d),
-# from tools/title-design/fonts/Dosis.ttf (assets/fonts/PROVENANCE.toml).
+# from assets/fonts/Dosis.ttf (assets/fonts/PROVENANCE.toml).
 [[annotations]]
 path = ["assets/fonts/Dosis-ExtraBold-latin.ttf"]
 SPDX-FileCopyrightText = "2011 The Dosis Project Authors"
@@ -413,9 +413,11 @@ path = ["assets/songs/beatucada/credits.txt"]
 SPDX-FileCopyrightText = "OutFox Serenity contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# Original fonts kept with the editable title study (not runtime assets).
+# Dosis's original variable font and its notice, which the cut above and
+# the title's record name (assets/fonts/PROVENANCE.toml,
+# assets/title/PROVENANCE.toml); not a face the game loads.
 [[annotations]]
-path = ["tools/title-design/fonts/Dosis.ttf", "tools/title-design/fonts/Dosis-OFL.txt"]
+path = ["assets/fonts/Dosis.ttf", "assets/fonts/Dosis-OFL.txt"]
 SPDX-FileCopyrightText = "2011 The Dosis Project Authors"
 SPDX-License-Identifier = "OFL-1.1"
 
