@@ -68,8 +68,8 @@ are labels only.
   for writing one, and `crates/source-test-plugins/` the synthetic ones
   the host's tests run (neither packaged); `crates/voice-director/` the
   announcer director's core; `crates/icon/` the brand icon's compositor.
-- `xtask/` generators and build steps; `tools/` development tools and
-  studies, `tools/package/` the desktop's packaging; `video/` the software
+- `xtask/` generators and build steps; `tools/` some bundled assets'
+  recipes and build tools, `tools/package/` the desktop's packaging; `video/` the software
   video decoder (FFmpeg, never linked into the game). The Dancing☆Onigiri
   URL importer is no longer here: it is the song source plugin `danoni`,
   built from a repository of its own against this checkout beside it.

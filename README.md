@@ -78,7 +78,7 @@ Workspace layout: the Rust crates live in `crates/`:
 - build support: `icon/` (the app icon).
 
 Beside them: `site/` (the web page Trunk builds), `video/` (the movie
-decoder), `tools/` (packaging, design studies), `xtask/` (SEO fragments, song manifest, indexes, credits).
+decoder), `tools/` (packaging, recipes of some bundled assets), `xtask/` (SEO fragments, song manifest, indexes, credits).
 `AGENTS.md` has more.
 
 ## Bundled songs
