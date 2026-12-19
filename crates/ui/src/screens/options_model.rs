@@ -30,7 +30,7 @@ use super::options::CALIBRATE;
 use super::options_levels::{CHANGED, EXPERIMENTAL, SHOW_ADVANCED};
 use crate::state::bind::Bound;
 use crate::state::settings::{
-    BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, CursorStyle, FIELD_FILTERS, GeneratedBackground,
+    AnnouncerLines, BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, CursorStyle, FIELD_FILTERS, GeneratedBackground,
     ChartRatings, Graphics, INFINITO, OpponentFields, RoomAhead, PadBindings, Palette, ParamValue, ReducedMotion, START_COUNTDOWNS,
     JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, VideoMode, slider_to_volume,
     volume_to_slider,
@@ -1794,27 +1794,26 @@ impl OptionsModel {
     fn announcer_rows(&self) -> Vec<OptionDef> {
         let s = &self.settings;
         let desktop = self.world.platform == Platform::Desktop;
-        let mut names: Vec<String> = vec![common::off().into()];
-        names.extend(
-            self.world
-                .announcers
-                .iter()
-                .map(|(k, _)| UiText::data(self.announcer_name(k)).into()),
-        );
+        // The voices alone: Off is Announcer lines' None (plan
+        // `announcer-revamp`, section 2.24), and a stored Off shows the
+        // built-in voice, the one raising the lines from None chooses.
+        let mut names: Vec<String> = self
+            .world
+            .announcers
+            .iter()
+            .map(|(k, _)| UiText::data(self.announcer_name(k)).into())
+            .collect();
         let listed = |k: &str| self.world.announcers.iter().position(|(key, _)| key == k);
-        let at = match s.announcer.as_deref() {
-            None => 0,
-            Some(k) => listed(k).map_or_else(
-                // Not listed yet (desktop's folders are walked after the
-                // screen opens): shown by its name as it can be known
-                // meanwhile (the built-in's own; another's key).
-                || {
-                    names.push(UiText::data(self.announcer_name(k)).into());
-                    names.len() - 1
-                },
-                |i| i + 1,
-            ),
-        };
+        let shown = s.announcer.as_deref().unwrap_or(BUILT_IN_ANNOUNCER);
+        let at = listed(shown).unwrap_or_else(
+            // Not listed yet (desktop's folders are walked after the
+            // screen opens): shown by its name as it can be known
+            // meanwhile (the built-in's own; another's key).
+            || {
+                names.push(UiText::data(self.announcer_name(shown)).into());
+                names.len() - 1
+            },
+        );
         let studio = Some(actions(
             "announcer.studio",
             m::announcer_studio(),
@@ -1822,14 +1821,37 @@ impl OptionsModel {
             "",
             m::announcer_studio_description(),
         ));
-        let mut rows = vec![row(
-            "announcer",
-            m::announcer(),
-            OptionKind::Choices(names),
-            at,
-            m::announcer_description(self.world.platform.l10n()),
-        )];
-        let Some(key) = s.announcer.as_deref() else {
+        let silent = s.voice().is_none();
+        let lines = choice(
+            "announcer_lines",
+            m::announcer_lines(),
+            [
+                m::announcer_lines_none(),
+                m::announcer_lines_sparse(),
+                m::announcer_lines_normal(),
+                m::announcer_lines_noisy(),
+            ],
+            s.lines() as usize,
+            m::announcer_lines_description(),
+        );
+        // At None the voice can still be chosen; it says so (proposed,
+        // round S10).
+        let description = if silent {
+            String::from(m::announcer_description_silent())
+        } else {
+            String::from(m::announcer_description(self.world.platform.l10n()))
+        };
+        let mut rows = vec![
+            row(
+                "announcer",
+                m::announcer(),
+                OptionKind::Choices(names),
+                at,
+                description,
+            ),
+            lines,
+        ];
+        let Some(key) = s.voice() else {
             rows.extend(studio);
             return rows;
         };
@@ -3302,10 +3324,18 @@ impl OptionsModel {
             "assist_clap" => s.assist_clap = on,
             "mine_sound" => s.mine_sound = on,
             "announcer" => {
-                if i == 0 {
-                    s.announcer = None;
-                } else if let Some((k, _)) = self.world.announcers.get(i - 1) {
+                if let Some((k, _)) = self.world.announcers.get(i) {
+                    // A voice chosen over a stored Off: its lines still
+                    // None, as the row showed them.
+                    if s.announcer.is_none() {
+                        s.announcer_lines = AnnouncerLines::None;
+                    }
                     s.announcer = Some(k.clone());
+                }
+            }
+            "announcer_lines" => {
+                if let Some(lines) = AnnouncerLines::ALL.get(i) {
+                    s.set_lines(*lines);
                 }
             }
             "announcer_volume" => s.announcer_volume = slider_to_volume(i as f32 / 100.0),
@@ -3486,6 +3516,7 @@ impl OptionsModel {
             if s.volume != before.volume {
                 Effect::Volume
             } else if s.announcer != before.announcer
+                || s.announcer_lines != before.announcer_lines
                 || s.announcer_volume != before.announcer_volume
                 || s.announcer_params != before.announcer_params
             {
@@ -5359,6 +5390,110 @@ mod tests {
         assert_eq!(find(&m.data(), "noteskin").index, 0);
     }
 
+    /// "Announcer lines" (plan `announcer-revamp`, section 2.24, round
+    /// S10): a row beside the voice, None, Sparse, Normal and Noisy, at
+    /// Basic and Advanced alike; the voice picker lists voices alone. A
+    /// stored Off reads None, its picker on the built-in voice; choosing a
+    /// voice there keeps None; raising the lines from None with no voice
+    /// chooses the built-in one; None keeps the voice, its rows hidden as
+    /// Off's were, the picker still there saying it is silent.
+    #[test]
+    fn announcer_lines_are_a_row_beside_the_voice_none_the_only_off() {
+        let ids = |m: &OptionsModel| -> Vec<String> {
+            m.data()
+                .sections
+                .iter()
+                .flat_map(|s| &s.options)
+                .map(|o| o.id.clone())
+                .filter(|id| id.starts_with("announcer"))
+                .collect()
+        };
+        let mut m = model();
+        m.set_announcers(
+            vec![
+                (BUILT_IN_ANNOUNCER.into(), "Mr. Clank".into()),
+                ("techno".into(), "Techno".into()),
+            ],
+            true,
+        );
+        let lines = find(&m.data(), "announcer_lines").clone();
+        assert_eq!(lines.values(), ["None", "Sparse", "Normal", "Noisy"]);
+        assert_eq!((lines.index, lines.default), (2, Some(2)));
+        assert_eq!(lines.label, "Announcer lines");
+        assert!(
+            lines
+                .description
+                .starts_with("How much the announcer says while you play")
+        );
+        assert_eq!(
+            find(&m.data(), "announcer").values(),
+            ["Mr. Clank", "Techno"]
+        );
+        assert_eq!(
+            ids(&m)[..3],
+            ["announcer", "announcer_lines", "announcer.language"]
+        );
+        for level in [Level::Basic, Level::Advanced] {
+            m.settings.level = level;
+            assert!(
+                ids(&m).contains(&"announcer_lines".to_string()),
+                "{level:?}"
+            );
+        }
+        // Sparse, then Noisy: stored; a sample said as the voice's rows do.
+        assert_eq!(m.change("announcer_lines", 1), Some(Effect::Announce));
+        assert_eq!(m.settings.announcer_lines, AnnouncerLines::Sparse);
+        m.change("announcer_lines", 3);
+        assert_eq!(m.settings.announcer_lines, AnnouncerLines::Noisy);
+        // None: the voice kept, its rows gone as Off's were, the picker
+        // still there and changing it, silent.
+        m.change("announcer", 1);
+        m.change("announcer_lines", 0);
+        assert_eq!(
+            (m.settings.announcer.as_deref(), m.settings.lines()),
+            (Some("techno"), AnnouncerLines::None)
+        );
+        assert_eq!(
+            ids(&m),
+            ["announcer", "announcer_lines", "announcer.studio"]
+        );
+        let picker = find(&m.data(), "announcer").clone();
+        assert_eq!(picker.index, 1);
+        assert!(
+            picker.description.contains("silent"),
+            "{}",
+            picker.description
+        );
+        m.change("announcer", 0);
+        assert_eq!(
+            (m.settings.announcer.as_deref(), m.settings.lines()),
+            (Some(BUILT_IN_ANNOUNCER), AnnouncerLines::None)
+        );
+        // Normal again: the same voice speaks, its rows back.
+        m.change("announcer_lines", 2);
+        assert_eq!(m.settings.voice(), Some(BUILT_IN_ANNOUNCER));
+        assert!(ids(&m).contains(&"announcer_volume".to_string()));
+        // A stored Off: None on the row, the built-in voice in the picker.
+        m.settings.announcer = None;
+        m.settings.announcer_lines = AnnouncerLines::Normal;
+        assert_eq!(find(&m.data(), "announcer_lines").index, 0);
+        assert_eq!(find(&m.data(), "announcer").index, 0);
+        // A voice chosen there: still None, nothing said.
+        m.change("announcer", 1);
+        assert_eq!(
+            (m.settings.announcer.as_deref(), m.settings.lines()),
+            (Some("techno"), AnnouncerLines::None)
+        );
+        // From a stored Off, raised: the built-in voice.
+        m.settings.announcer = None;
+        m.settings.announcer_lines = AnnouncerLines::Normal;
+        m.change("announcer_lines", 1);
+        assert_eq!(
+            (m.settings.announcer.as_deref(), m.settings.lines()),
+            (Some(BUILT_IN_ANNOUNCER), AnnouncerLines::Sparse)
+        );
+    }
+
     #[test]
     fn an_announcer_is_chosen_its_volume_set_and_removed() {
         let has = |m: &OptionsModel, id: &str| {
@@ -5370,8 +5505,9 @@ mod tests {
         };
         let mut m = model();
         m.settings.announcer = None;
-        // Off: the row alone.
-        assert_eq!(find(&m.data(), "announcer").values(), ["Off", "Mr. Clank"]);
+        // Off (Announcer lines' None since round S10): the voice and the
+        // lines alone.
+        assert_eq!(find(&m.data(), "announcer").values(), ["Mr. Clank"]);
         assert!(!has(&m, "announcer_volume"));
         m.set_announcers(
             vec![
@@ -5381,9 +5517,10 @@ mod tests {
             ],
             true,
         );
-        assert_eq!(m.change("announcer", 3), Some(Effect::Announce));
+        m.change("announcer_lines", 2);
+        assert_eq!(m.change("announcer", 2), Some(Effect::Announce));
         assert_eq!(m.settings.announcer.as_deref(), Some("techno"));
-        assert_eq!(find(&m.data(), "announcer").index, 3);
+        assert_eq!(find(&m.data(), "announcer").index, 2);
         // One language: no Language row.
         assert!(!has(&m, ANNOUNCER_LANGUAGE));
         // Its volume, a share of the music's, on the music's scale.
@@ -5415,7 +5552,7 @@ mod tests {
         m.set_announcers(listed, true);
         assert_eq!(m.settings.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
         // Removing the imported songs lets it go too, for the built-in.
-        m.change("announcer", 2);
+        m.change("announcer", 1);
         assert_eq!(m.settings.announcer.as_deref(), Some("ddr 1st mix"));
         m.reset(&Reset::Songs);
         assert_eq!(m.settings.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
@@ -5443,23 +5580,24 @@ mod tests {
         );
         assert_eq!(
             find(&m.data(), "announcer").values(),
-            ["Off", "Mr. Clank", "ddr", "Techno"]
+            ["Mr. Clank", "ddr", "Techno"]
         );
-        assert_eq!(find(&m.data(), "announcer").index, 1);
+        assert_eq!(find(&m.data(), "announcer").index, 0);
+        m.change("announcer", 2);
+        assert_eq!(m.settings.announcer.as_deref(), Some("techno"));
         m.change("announcer", 0);
-        assert_eq!(m.settings.announcer, None);
-        m.change("announcer", 1);
         assert_eq!(m.settings.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
         // Never removed, nor let go with the imported songs.
         assert!(has(&m, "announcer_volume"));
         assert!(!has(&m, "announcer.remove"));
         m.reset(&Reset::Songs);
         assert_eq!(m.settings.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
-        // The studio opens from here, Off or not, on both shells.
+        // The studio opens from here, at None or not, on both shells.
         assert!(has(&m, "announcer.studio"));
         assert_eq!(m.action("announcer.studio", 0), Act::Studio);
-        m.change("announcer", 0);
+        m.change("announcer_lines", 0);
         assert!(has(&m, "announcer.studio"));
+        m.change("announcer_lines", 2);
         m.world.platform = super::super::data::Platform::Desktop;
         assert!(has(&m, "announcer.studio"));
         // Desktop removes only those made in the studio.
@@ -5538,7 +5676,7 @@ mod tests {
             ["Same as game language (English)", "English", "日本語", "Mixed"]
         );
         assert_eq!(row.index, 0);
-        assert_eq!(find(&m.data(), "announcer").values(), ["Off", "Mr. Clank"]);
+        assert_eq!(find(&m.data(), "announcer").values(), ["Mr. Clank"]);
         assert_eq!(m.change(ANNOUNCER_LANGUAGE, 2), Some(Effect::Announce));
         assert_eq!(
             m.settings.announcer_params(BUILT_IN_ANNOUNCER).get(LANGUAGE),
@@ -5556,15 +5694,15 @@ mod tests {
         assert!(m.settings.announcer_params.is_empty());
         // In Japanese: its Japanese name, and the game's language named.
         ddi_l10n::in_language(ddi_l10n::find("ja").unwrap(), || {
-            assert_eq!(find(&m.data(), "announcer").values()[1], "ガキンさん");
+            assert_eq!(find(&m.data(), "announcer").values()[0], "ガキンさん");
             assert!(
                 find(&m.data(), ANNOUNCER_LANGUAGE).values()[0].contains("日本語"),
                 "{:?}",
                 find(&m.data(), ANNOUNCER_LANGUAGE).values()
             );
         });
-        // Off: no Language row.
-        m.change("announcer", 0);
+        // None of the lines: no Language row.
+        m.change("announcer_lines", 0);
         assert!(
             !m.data()
                 .sections
@@ -5727,12 +5865,12 @@ mod tests {
                 assert_eq!(find(&again, &o.id).index, i, "{}", o.id);
             }
             // (The hand's rows under it show while it is on, and the
-            // announcer's while one is chosen.)
+            // announcer's while its lines are not None.)
             if o.id == "dancing_hand" {
                 m.change("dancing_hand", 1);
             }
-            if o.id == "announcer" {
-                m.change("announcer", 1);
+            if o.id == "announcer_lines" {
+                m.change("announcer_lines", 2);
             }
             // (When you host's Attacks' rows while they are On, Repeats
             // under Song choice: Group.)

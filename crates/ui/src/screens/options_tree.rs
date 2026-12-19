@@ -294,6 +294,7 @@ pub const TREE: &[Branch] = &[
                 name: m::group_announcer,
                 entries: &[
                     Row("announcer"),
+                    Row("announcer_lines"),
                     Row("announcer.language"),
                     Family(&["announcer.tag."]),
                     Family(&["announcer.param."]),
