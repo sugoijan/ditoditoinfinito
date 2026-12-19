@@ -1454,9 +1454,14 @@ impl SelectScreen {
     /// changes it, never a song that lacks it and shows another.
     pub(super) fn chart_says_difficulty(&mut self, of_chart: Difficulty) {
         if !self.preferred_kept {
-            self.preferred = of_chart;
-            self.preferred_kept = true;
+            self.difficulty_chosen(of_chart);
         }
+    }
+
+    /// The difficulty chosen, and kept from now on.
+    fn difficulty_chosen(&mut self, difficulty: Difficulty) {
+        self.preferred = difficulty;
+        self.preferred_kept = true;
     }
 
     /// The chart to show first for the start song (the last one started).
@@ -3783,8 +3788,7 @@ impl SelectScreen {
         if to == p {
             return;
         }
-        self.preferred = charts[to].difficulty;
-        self.preferred_kept = true;
+        self.difficulty_chosen(charts[to].difficulty);
         self.pick = Some(to);
         self.room_remember_chart();
         self.fill_charts(root);
@@ -3807,8 +3811,7 @@ impl SelectScreen {
             self.start(root, cx);
             return;
         }
-        self.preferred = charts[to].difficulty;
-        self.preferred_kept = true;
+        self.difficulty_chosen(charts[to].difficulty);
         self.pick = Some(to);
         self.room_remember_chart();
         self.fill_charts(root);
