@@ -1081,6 +1081,16 @@ impl<B> Voice<B> {
         self.pick_where(found, |d| self.meets(found, d, facts))
     }
 
+    /// The `at`th take of `found` (wrapping) taken: its turn moved past
+    /// it and its file the one said last. Its slot among the line's.
+    fn took(&mut self, found: Line, at: usize) -> usize {
+        self.cursor.insert(found, at + 1);
+        let sounds = &self.lines[&found];
+        let slot = at % sounds.len();
+        self.last = sounds[slot].file;
+        slot
+    }
+
     /// The next in turn of `found`'s sounds that `keep` keeps, past any of
     /// the file last spoken where there is another; none where none is
     /// kept ([`Voice::pick`] keeps every one, round EA, B5).
@@ -1157,10 +1167,8 @@ impl<B> Voice<B> {
     fn next_take_asked(&mut self, asked: Asked) -> Option<(Line, &B, f64, usize)> {
         let found = self.find_asked(asked)?;
         let at = self.pick(found);
-        self.cursor.insert(found, at + 1);
-        let sounds = &self.lines[&found];
-        let d = &sounds[at % sounds.len()];
-        self.last = d.file;
+        let slot = self.took(found, at);
+        let d = &self.lines[&found][slot];
         Some((found, &d.buffer, d.tail, d.rank))
     }
 }
@@ -1874,10 +1882,9 @@ impl<B> Lines for VoiceLines<'_, B> {
             return None;
         }
         let at = self.voice.pick_given(l, facts)?;
-        self.voice.cursor.insert(l, at + 1);
-        self.voice.last = self.voice.lines[&l][at % n].file;
-        self.taken.push((l, at % n));
-        Some(self.info(l, &self.voice.lines[&l][at % n]))
+        let slot = self.voice.took(l, at);
+        self.taken.push((l, slot));
+        Some(self.info(l, &self.voice.lines[&l][slot]))
     }
 }
 
