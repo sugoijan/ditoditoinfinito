@@ -178,7 +178,9 @@ return pack
   stand-in, say, for a recording you have not made yet), it is two
   takes, each said by its own: each has its own conditions and sense,
   and each is left out only by its own tags (a sound also taken without
-  the tag is still said by that take, whatever the switch). The game
+  the tag is still said by that take, whatever the switch); where one
+  of them has a `when`, a play decodes the sound for each of its takes,
+  so each is there when its moment comes. The game
   says so in its log as it reads the pack, and the studio beside the
   line when you import it (since 2026-12-19; until then another `when`
   or `sense` refused the script). A replay names a sound by its file and

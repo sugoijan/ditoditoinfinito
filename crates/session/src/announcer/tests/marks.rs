@@ -944,3 +944,76 @@ fn a_file_taken_twice_for_one_line_is_two_takes_each_with_its_own_marks() {
         "the first take's marks: {again:?}"
     );
 }
+
+/// Review 6, packs M1: a file a pack's script takes twice for one line,
+/// first plain, then under a condition, beside a plain take of its own
+/// (round FD's placeholder): every play holds both of the file's takes,
+/// whatever its turn, through the path the shells take (the pack
+/// resolved, its plan drawn, each job read and added, the marks set), so
+/// a moment meeting the condition has the conditioned take to say. Before,
+/// a turn drawing the other plain take first left the file out: its
+/// copies were judged by its plain mark, the plain quota full.
+#[test]
+fn a_file_taken_twice_keeps_both_its_takes_through_the_plan() {
+    use crate::announcer::kept::{Plan, Read, Takes};
+    let folder = Line::Ready.folder();
+    let g = RelPathBuf::from(format!("{folder}/g.ogg"));
+    let f = RelPathBuf::from(format!("{folder}/f.ogg"));
+    let pack = Kept {
+        name: "twice".into(),
+        lines: [(folder.clone(), vec![g.clone(), f.clone()])].into(),
+        script: Some(format!(
+            "local pack = Announcer.pack()\n\
+             pack:take(\"{g}\")\n\
+             pack:take(\"{f}\")\n\
+             pack:take(\"{f}\", {{ when = {{ plays_at_least = 2 }} }})\n\
+             return pack"
+        )),
+        ..Kept::default()
+    };
+    let kept = pack.resolve(&Default::default(), "en");
+    assert_eq!(kept.lines[&folder].len(), 3, "{:?}", kept.lines);
+    let mut missing = Vec::new();
+    for seed in 0..200u64 {
+        let mut bags = Bags::new(seed);
+        let of = For::Play {
+            notes: 500,
+            ddi: true,
+        };
+        let plan = Plan::make(&Takes::Play, &kept.key(), &kept, of, |draw| {
+            draw(&mut bags);
+            true
+        })
+        .expect("a plan");
+        let mut v: Voice<f64> = Voice::default();
+        v.set_marks(&kept.marks);
+        let mut reading = plan.reading();
+        while let Some(job) = reading.next_job() {
+            let path = job.file.as_str();
+            if let Read::Decode(take) = reading.read(&job, Some(path.as_bytes()), true) {
+                v.add_sound(job.line, Some(job.rank), Some(path), take, 1.0, 0.0);
+            }
+        }
+        let sounds = v.lines.get(&Line::Ready).map_or(&[][..], Vec::as_slice);
+        let facts = Facts {
+            plays: Some(2),
+            ..Facts::default()
+        };
+        let conditioned = sounds
+            .iter()
+            .filter(|d| !v.meets(Line::Ready, d, &Facts::default()))
+            .filter(|d| v.meets(Line::Ready, d, &facts))
+            .count();
+        let of_f = sounds
+            .iter()
+            .filter(|d| d.file == Some(file_id(f.as_str())))
+            .count();
+        if conditioned != 1 || of_f != 2 {
+            missing.push((seed, of_f, conditioned));
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "(seed, the file's sounds held, its conditioned take held): {missing:?}"
+    );
+}

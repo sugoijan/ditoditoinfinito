@@ -447,7 +447,8 @@ fn take(
 /// [`take`], of each line `count(line)`'s sounds: of a line none of whose
 /// takes have conditions, its first many from its bag (as before round
 /// S7a); of one some of whose have, its next plain ones up to the first,
-/// its next conditioned ones up to the second, in its turn's order.
+/// its next conditioned ones up to the second, in its turn's order, and
+/// every sound of a file several of its takes share with other marks.
 fn take_each(
     kept: &Kept,
     bags: &mut dyn Draw,
@@ -468,19 +469,23 @@ fn take_each(
             let (plain, conditioned) = count(line);
             let picks = if kept.marks.has_conditions(folder) {
                 // Walked in its turn's order, each kind counted apart (a
-                // take whose `when` asks nothing is plain); a file several
-                // takes share, its `k`th sound kept the `k`th's (round FD,
-                // as the voice marks it: `Marks::take_at`).
+                // take whose `when` asks nothing is plain). A file several
+                // takes share with other marks (round FD) is kept whole,
+                // every sound, outside the counts (review 6, packs M1:
+                // round FD's other way), so the voice holds each of its
+                // takes, its `k`th sound the `k`th's (`Marks::take_at`).
                 let (mut p, mut c) = (0, 0);
-                let mut kept_of: HashMap<&str, usize> = HashMap::new();
+                let shared = kept.marks.each.get(folder.as_str());
                 bags.draw(&key, line, files, files.len())
                     .into_iter()
                     .filter(|&i| {
                         let file = files[i].as_str();
-                        let k = kept_of.get(file).copied().unwrap_or(0);
+                        if shared.is_some_and(|e| e.contains_key(file)) {
+                            return true;
+                        }
                         let always = kept
                             .marks
-                            .take_at(folder, file, k)
+                            .take_at(folder, file, 0)
                             .and_then(|m| m.when.as_ref())
                             .is_none_or(When::is_always);
                         let (n, most) = if always {
@@ -489,11 +494,7 @@ fn take_each(
                             (&mut c, conditioned)
                         };
                         *n += 1;
-                        let keep = *n <= most;
-                        if keep {
-                            *kept_of.entry(file).or_default() += 1;
-                        }
-                        keep
+                        *n <= most
                     })
                     .collect()
             } else {
