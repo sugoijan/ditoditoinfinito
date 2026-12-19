@@ -299,3 +299,16 @@ fn a_crafted_log_of_many_lines_at_once_is_replayed_in_bounded_work() {
         "{work} looked at over {frames} frames (most {most}), bound {bound}"
     );
 }
+
+/// Review 6, L1: the viewer moves the volume one frame before a stored
+/// line on the clock is claimed by its frame (40 ms before its time: the
+/// frame at 60 Hz, `LEAD` 30 ms): the line, not sounding yet, is said at
+/// the new volume, as a line started after the move is.
+#[test]
+fn a_line_claimed_in_the_frame_after_the_volume_moved_follows_it() {
+    let (p, log, i) = kept();
+    let s = replayed(&p, &log, i, 0.04, Then::Volume(0.2));
+    let asked = asked(s.audio());
+    assert_eq!(asked[i].gain, 0.2, "line {i}");
+    assert!(asked[..i].iter().all(|a| a.gain != 0.2));
+}

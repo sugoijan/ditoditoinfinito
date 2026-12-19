@@ -3277,6 +3277,15 @@ impl<B> Announcer<B> {
         let (Some(mut r), Some(voice)) = (self.replayed.take(), self.voice.clone()) else {
             return;
         };
+        // The viewer's volume moved reaches what is on the clock and not
+        // started yet before this frame claims any of it (review 6, L1).
+        if r.ahead_volume != self.volume {
+            r.ahead_volume = self.volume;
+            let now = t - LEAD;
+            for a in r.ahead.iter().filter(|a| a.at > now) {
+                audio.set_volume(a.sound, self.volume, 0.0);
+            }
+        }
         self.said_late(audio, &mut r, &voice, t, None);
         while let Some(&(at, ref step)) = r.steps.get(r.next_step) {
             let (at, step) = (self.timing.at(at), step.clone());
@@ -3487,7 +3496,8 @@ impl<B> Announcer<B> {
     /// its sound ([`Announcer::carry_out`]). None past a stored cut or a
     /// replaced take, whose cut at the next line's start is the frame's:
     /// a cut is carried out as before, in the frame that reaches it. Those
-    /// on the clock and not started yet follow the voice's gain.
+    /// on the clock and not started yet follow the voice's gain
+    /// ([`Announcer::replay_stored`]).
     fn start_ahead<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
@@ -3495,13 +3505,6 @@ impl<B> Announcer<B> {
         voice: &SharedVoice<B>,
         t: f64,
     ) {
-        let now = t - LEAD;
-        if r.ahead_volume != self.volume {
-            r.ahead_volume = self.volume;
-            for a in r.ahead.iter().filter(|a| a.at > now) {
-                audio.set_volume(a.sound, self.volume, 0.0);
-            }
-        }
         if r.replacing.is_some() {
             return;
         }
