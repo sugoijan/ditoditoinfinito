@@ -262,7 +262,7 @@ impl SessionConfig {
             ghost: None,
             start: None,
             voice_volume: settings.voice_volume(),
-            announcer_lines: Level::Normal,
+            announcer_lines: settings.lines(),
             outlook: None,
             restart: false,
             staging: None,
@@ -1040,7 +1040,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         // of one's own with an announcer (not a stage, calibration, a
         // studio's scene or a watched stage; a play staged for a test,
         // with no example, is one's own).
-        let ahead = (settings.announcer.is_some()
+        let ahead = (settings.voice().is_some()
             && config.opponents.is_none()
             && config.calibration.is_none()
             && staging.as_ref().is_none_or(|s| s.example.is_none()))

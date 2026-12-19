@@ -8,6 +8,9 @@ pub use hand::HandLayout;
 
 use std::collections::BTreeMap;
 
+/// How much the announcer says ("Announcer lines"): the director's
+/// levels (plan `announcer-revamp`, section 2.24).
+pub use ddi_library::announcer::kinds::Level as AnnouncerLines;
 pub use ddi_library::generative::{Look, Palette};
 
 pub use ddi_engine::PadBindings;
@@ -290,6 +293,19 @@ pub struct Settings {
     /// that is gone is let go for the built-in once the shell has listed
     /// them all ([`Settings::let_go_missing_announcer`]).
     pub announcer: Option<String>,
+    /// How much the announcer says while one plays ("Announcer lines",
+    /// plan `announcer-revamp`, section 2.24; round S10): None, Sparse,
+    /// Normal, Noisy. Absent, and never written, at Normal; None is the
+    /// only Off, where [`Settings::announcer`] keeps the voice for when
+    /// the lines come back ([`Settings::lines`]: a stored Off, `announcer`
+    /// `None`, reads as None, nothing rewritten). The player's own: never
+    /// a match rule, never sent to peers. A build from before it does not
+    /// know the field and speaks at Normal.
+    #[serde(
+        skip_serializing_if = "AnnouncerLines::is_normal",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub announcer_lines: AnnouncerLines,
     /// The announcer's volume as a share of the music's (a gain, 0..=1;
     /// all of it by default, so muting the music mutes the voice).
     pub announcer_volume: f32,
@@ -1247,6 +1263,7 @@ impl Default for Settings {
             assist_clap: false,
             mine_sound: true,
             announcer: Some(BUILT_IN_ANNOUNCER.into()),
+            announcer_lines: AnnouncerLines::Normal,
             announcer_volume: 1.0,
             announcer_params: BTreeMap::new(),
             announcer_moved: true,
@@ -1431,9 +1448,36 @@ impl Settings {
         }
     }
 
-    /// The announcer chosen and its values (none: Off).
+    /// How much the announcer says, as the Settings row shows it: None
+    /// where either the lines or the voice (a stored Off) says so.
+    pub fn lines(&self) -> AnnouncerLines {
+        match self.announcer {
+            None => AnnouncerLines::None,
+            Some(_) => self.announcer_lines,
+        }
+    }
+
+    /// The announcer that speaks: the voice chosen, none at None
+    /// ([`Settings::lines`]): what a play, song select and the results
+    /// load and say, and a replay's viewer's own.
+    pub fn voice(&self) -> Option<&str> {
+        self.announcer
+            .as_deref()
+            .filter(|_| self.announcer_lines.speaks())
+    }
+
+    /// The lines set to `lines`: None keeps the voice chosen; any other
+    /// level with no voice chosen (a stored Off) chooses the built-in one.
+    pub fn set_lines(&mut self, lines: AnnouncerLines) {
+        self.announcer_lines = lines;
+        if lines.speaks() && self.announcer.is_none() {
+            self.announcer = Some(BUILT_IN_ANNOUNCER.into());
+        }
+    }
+
+    /// The announcer that speaks and its values (none: at None, or Off).
     pub fn announcer_choice(&self) -> Option<(String, Values)> {
-        let key = self.announcer.clone()?;
+        let key = self.voice()?.to_string();
         let values = self.announcer_params(&key);
         Some((key, values))
     }
@@ -2277,6 +2321,100 @@ mod tests {
         );
         s.set_announcer_param("bundled:clank", "Language", None, None);
         assert!(s.announcer_params.is_empty());
+    }
+
+    /// "Announcer lines" (plan `announcer-revamp`, section 2.24, round
+    /// S10): a new optional setting beside the voice, absent meaning
+    /// Normal and Normal never written; None the only Off. A stored Off
+    /// (`announcer: null`) reads as None with nothing rewritten; choosing
+    /// None keeps the voice; raising it from None with no voice chooses
+    /// the built-in one.
+    #[test]
+    fn announcer_lines_are_stored_beside_the_voice_none_the_only_off() {
+        storage::install(Rc::new(MemoryStore::default()));
+        let read = |json: &str| -> Settings { serde_json::from_str(json).unwrap() };
+        let s = read(r#"{"announcer": "bundled:clank", "announcer_moved": true}"#);
+        assert_eq!(s.announcer_lines, AnnouncerLines::Normal);
+        assert_eq!(
+            (s.lines(), s.voice()),
+            (AnnouncerLines::Normal, Some(BUILT_IN_ANNOUNCER))
+        );
+        assert!(
+            !serde_json::to_string(&s)
+                .unwrap()
+                .contains("announcer_lines")
+        );
+        for (word, level) in [
+            ("none", AnnouncerLines::None),
+            ("sparse", AnnouncerLines::Sparse),
+            ("normal", AnnouncerLines::Normal),
+            ("noisy", AnnouncerLines::Noisy),
+            ("a level from later", AnnouncerLines::Normal),
+        ] {
+            let s = read(&format!(
+                r#"{{"announcer": "techno", "announcer_lines": "{word}", "announcer_moved": true}}"#
+            ));
+            assert_eq!(s.announcer_lines, level, "{word}");
+            assert_eq!(s.announcer.as_deref(), Some("techno"), "{word}");
+            assert_eq!(
+                s.voice(),
+                (level != AnnouncerLines::None).then_some("techno")
+            );
+        }
+        // A stored Off reads as None, nothing rewritten, loaded and
+        // stored again as it was.
+        let off = r#"{"announcer": null, "announcer_moved": true}"#;
+        storage::set(Area::Local, KEY, off).unwrap();
+        let mut s = Settings::load();
+        assert_eq!(
+            (s.announcer.as_deref(), s.announcer_lines),
+            (None, AnnouncerLines::Normal)
+        );
+        assert_eq!(
+            (s.lines(), s.voice(), s.announcer_choice()),
+            (AnnouncerLines::None, None, None)
+        );
+        s.save();
+        let stored: serde_json::Value =
+            serde_json::from_str(&storage::get(Area::Local, KEY).unwrap()).unwrap();
+        assert_eq!(stored["announcer"], serde_json::Value::Null);
+        assert!(stored.get("announcer_lines").is_none());
+        // Raised from None with no voice: the built-in one.
+        s.set_lines(AnnouncerLines::Sparse);
+        assert_eq!(s.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
+        assert_eq!(
+            (s.lines(), s.voice()),
+            (AnnouncerLines::Sparse, Some(BUILT_IN_ANNOUNCER))
+        );
+        // None keeps the voice; Normal brings the same one back.
+        s.announcer = Some("techno".into());
+        s.set_lines(AnnouncerLines::None);
+        assert_eq!(s.announcer.as_deref(), Some("techno"));
+        assert_eq!(
+            (s.lines(), s.voice(), s.announcer_choice()),
+            (AnnouncerLines::None, None, None)
+        );
+        let stored = serde_json::to_value(&s).unwrap();
+        assert_eq!(stored["announcer_lines"], "none");
+        s.set_lines(AnnouncerLines::Normal);
+        assert_eq!(
+            (s.lines(), s.voice()),
+            (AnnouncerLines::Normal, Some("techno"))
+        );
+        assert!(
+            serde_json::to_value(&s)
+                .unwrap()
+                .get("announcer_lines")
+                .is_none()
+        );
+        // The notice's "turn it off" is None, the voice kept.
+        storage::set(Area::Local, KEY, &serde_json::to_string(&s).unwrap()).unwrap();
+        crate::screens::data::turn_announcer_off();
+        let s = Settings::load();
+        assert_eq!(
+            (s.announcer.as_deref(), s.lines()),
+            (Some("techno"), AnnouncerLines::None)
+        );
     }
 
     /// The move to the built-in announcer (2026-11-17): Off and the two
