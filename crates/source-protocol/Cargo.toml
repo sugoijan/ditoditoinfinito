@@ -11,9 +11,9 @@ description = "DitoDitoInfinito: the wire contract between the desktop app and t
 # (plan `source-plugins`, stage 5).
 publish = false
 
-# Serde only, on purpose, as `ddi-importer-protocol` and
-# `ddi-share-protocol`: plugins (any language) and the app's host share
-# it, and it builds for every target, wasm too, though only desktop uses it.
+# Serde only, on purpose, as `ddi-share-protocol`: plugins (any
+# language) and the app's host share it, and it builds for every target,
+# wasm too, though only desktop uses it.
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

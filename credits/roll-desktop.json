@@ -1,5 +1,5 @@
 {
-  "key": "3b2495926ac84a43",
+  "key": "e3cbf94acdac7147",
   "roll": {
     "people": [
       {
@@ -304,18 +304,6 @@
           3,
           4,
           5,
-          10
-        ]
-      },
-      {
-        "group": "importer",
-        "names": [
-          "Noto Sans",
-          "Noto Sans Math"
-        ],
-        "count": 2,
-        "items": [
-          7,
           8
         ]
       },
@@ -329,10 +317,10 @@
         ],
         "count": 4,
         "items": [
+          9,
+          10,
           11,
-          12,
-          13,
-          14
+          12
         ]
       },
       {
@@ -344,7 +332,7 @@
         ],
         "count": 1,
         "items": [
-          9
+          7
         ]
       },
       {

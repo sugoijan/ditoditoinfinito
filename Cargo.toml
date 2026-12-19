@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "tools/danoni-importer", "tools/announcer-design/director/study", "tools/danoni-dump/rust", "tools/danoni-dump/desktop-probe", "tools/danoni-dump/pack-verify", "video/protocol", "video/helper", "xtask"]
+members = ["crates/*", "tools/announcer-design/director/study", "video/protocol", "video/helper", "xtask"]
 # `app` is the game: built for wasm by Trunk (site/index.html) it starts the
 # web shell, built natively (a bare `cargo run`) the desktop shell.
 default-members = ["crates/app"]
@@ -20,8 +20,6 @@ ddi-character = { path = "crates/character" }
 ddi-hand-pose = { path = "crates/hand-pose" }
 ddi-hand-plan = { path = "crates/hand-plan" }
 ddi-icon = { path = "crates/icon" }
-ddi-danoni-export = { path = "tools/danoni-dump/rust", default-features = false }
-ddi-importer-protocol = { path = "crates/importer-protocol" }
 ddi-source-protocol = { path = "crates/source-protocol" }
 ddi-source-host = { path = "crates/source-host" }
 ddi-source-sdk = { path = "crates/source-sdk" }
@@ -171,11 +169,6 @@ overflow-checks = true
 [profile.dev.package."*"]
 opt-level = 2
 
-# The SDK has many integration-test binaries; keep first-party code cheap to
-# compile while dependencies (especially audio codecs) retain their optimization.
-[profile.dev.package.ddi-danoni-export]
-opt-level = 0
-
 # The video decoder helper (`video/helper`), built by desktop/build.rs in
 # an independent target directory whatever the game's profile: fast (it
 # decodes), no LTO (a small crate over static C libraries), aborting on
@@ -188,20 +181,3 @@ codegen-units = 16
 panic = "abort"
 debug = 0
 strip = "symbols"
-
-# Native importer executables, built by desktop/build.rs in an independent
-# target directory. Keep unwinding and bounded compiler memory regardless of
-# the app's release/desktop profile. The upstream Ruffle workspace stays separate.
-[profile.importer]
-inherits = "release"
-opt-level = 1
-lto = false
-codegen-units = 256
-panic = "unwind"
-debug = 0
-
-# Optimizing the large SDK exceeds the build watchdog's 2 GiB per-process
-# limit on Linux. Keep its control/export code cheap to compile; codec and
-# rendering dependencies retain the importer's optimization above.
-[profile.importer.package.ddi-danoni-export]
-opt-level = 0

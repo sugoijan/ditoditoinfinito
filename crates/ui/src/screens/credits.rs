@@ -1060,17 +1060,18 @@ mod rust_tests {
                     .flat_map(|k| &k.notices)
                     .all(|&i| i < r.notices.len())
             );
-            // Each build's own: the importer's fonts and wasi-sdk's parts
-            // where they ship, the decoder's notice beside its build's
-            // decoder; every font with its notice; the MPL-2.0 libraries
-            // with their source.
+            // Each build's own: wasi-sdk's parts where they ship, the
+            // decoder's notice beside its build's decoder; every font
+            // with its notice; the MPL-2.0 libraries with their source.
+            // Neither ships the Ruffle importer's fonts: the importer is
+            // a plugin of its own, with its own notices.
             let desktop = f == "credits-desktop.json";
             let importer = c
                 .code
                 .iter()
                 .filter(|k| k.name.contains("Ruffle importer"))
                 .count();
-            assert_eq!(importer, if desktop { 2 } else { 0 }, "{f}");
+            assert_eq!(importer, 0, "{f}");
             let wasi = c
                 .video
                 .components

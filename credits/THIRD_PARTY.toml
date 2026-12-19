@@ -157,36 +157,6 @@ license_url = "https://legal.twitch.com/legal/trademark/"
 notice = "LICENSES/LicenseRef-Twitch-Brand.txt"
 
 [[code]]
-name = "Noto Sans (Ruffle importer worker)"
-kind = "font"
-group = "importer"
-project = "Noto Sans"
-what = "The optional native importer worker embeds Ruffle's pinned subset/merge of Noto Sans and Noto Sans Math. Their exact copyright and OFL notices are packaged with the worker; font binaries remain generated build artifacts."
-files = ["tools/danoni-importer/licenses/NotoSans-OFL.txt"]
-spdx = "OFL-1.1"
-holders = ["2022 The Noto Project Authors"]
-source = "https://github.com/notofonts/notofonts.github.io"
-commit = "eb3fdd45f361e6ae8bb5e5ac75f90f7482d02c80"
-license_url = "https://openfontlicense.org/open-font-license-official-text/"
-notice = "tools/danoni-importer/licenses/NotoSans-OFL.txt"
-platforms = ["desktop"]
-
-[[code]]
-name = "Noto Sans Math (Ruffle importer worker)"
-kind = "font"
-group = "importer"
-project = "Noto Sans Math"
-what = "The optional native importer worker embeds Noto Sans Math in Ruffle's pinned subset/merge. The exact copyright/OFL notice and subset recipe ship with the runtime; font binaries remain generated build artifacts."
-files = ["tools/danoni-importer/licenses/NotoSansMath-OFL.txt"]
-spdx = "OFL-1.1"
-holders = ["2022 Google LLC"]
-source = "https://github.com/notofonts/notofonts.github.io"
-commit = "eb3fdd45f361e6ae8bb5e5ac75f90f7482d02c80"
-license_url = "https://openfontlicense.org/open-font-license-official-text/"
-notice = "tools/danoni-importer/licenses/NotoSansMath-OFL.txt"
-platforms = ["desktop"]
-
-[[code]]
 name = "Dancing hand runtime assets"
 kind = "model"
 group = "hand"

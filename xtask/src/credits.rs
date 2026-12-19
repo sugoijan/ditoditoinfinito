@@ -1441,9 +1441,10 @@ mod tests {
         }
     }
 
-    /// The importer's fonts are the desktop's alone; the rest of the code
-    /// from other projects is in both builds. The web's decoder module
-    /// links wasi-sdk's libc and builtins, the desktop's helper zlib alone.
+    /// The code from other projects is in both builds (the DanOni
+    /// importer's fonts, the desktop's alone, left with it). The web's
+    /// decoder module links wasi-sdk's libc and builtins, the desktop's
+    /// helper zlib alone.
     #[test]
     fn each_build_credits_what_it_ships() {
         let root = crate::repo_root();
@@ -1456,7 +1457,7 @@ mod tests {
         let in_desktop = code.iter().filter(|(_, p)| in_build(p, "desktop")).count();
         assert_eq!(in_desktop, code.len());
         assert!(in_web.iter().all(|n| !n.contains("Ruffle importer")));
-        assert_eq!(code.len() - in_web.len(), 2);
+        assert_eq!(code.len(), in_web.len());
         let hand = &code
             .iter()
             .find(|(c, _)| c.name == "Dancing hand runtime assets")

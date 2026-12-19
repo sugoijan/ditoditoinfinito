@@ -83,17 +83,6 @@ test:
     @cargo run -q -p xtask -- gen-credits
     @cargo test -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-desktop -p ddi -p ddi-web -p ddi-msd -p ddi-rating -p ddi-chat -p xtask --features ddi-icon/raster,ddi-platform/decode,ddi-library/nfkd,ddi-noteskin/raster
 
-# DanOni workspace SDK, desktop probe and pack verifier checks (Python 3 and ffmpeg; no live imports)
-danoni-check *args:
-    @python3 tools/danoni-dump/check.py {{args}}
-
-# The DanOni importer as the song source plugin `danoni`, for this machine,
-# into target/plugins/danoni/ (a JDK, CMake and Python 3.11+; fetches its
-# pinned build inputs on first run). Copy that folder into the game's
-# plugins folder yourself: this writes nothing of the game's.
-danoni-plugin *args:
-    @python3 tools/danoni-importer/build.py plugin {{args}}
-
 # Regenerate the SEO fragments and sitemap from site/seo/metadata.toml
 # (trunk also runs this automatically as a pre_build hook)
 regen-seo:
