@@ -12,9 +12,9 @@ use std::rc::Rc;
 
 use ddi_l10n::UiText;
 use ddi_l10n::msg::studio as m;
-use ddi_library::announcer::draft::{self, Draft, Note, Script, Sound, Take, Warning};
+use ddi_library::announcer::draft::{self, Draft, Note, PlayEnds, Script, Sound, Take, Warning};
 use ddi_library::announcer::examples::{self, Set};
-use ddi_library::announcer::kinds::{self, Class, Sense};
+use ddi_library::announcer::kinds::{self, Class, Sense, SenseChange};
 use ddi_library::announcer::{
     Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken, past_1000,
 };
@@ -82,17 +82,11 @@ pub fn earliest_landing(timing: &super::results_reveal::RevealTiming) -> f64 {
 fn warning_text(w: &Warning, line: Line) -> UiText {
     // What a sense set changes: the retort, in a play alone; nothing for
     // praise the retort never answers (round S9B).
-    let change = |moment: Sense, pack: Sense| {
-        let play = line.spoken() == Spoken::Play;
-        if play && kinds::done(line) {
-            "done"
-        } else if play && pack == Sense::Praise && moment != Sense::Praise {
-            "retort"
-        } else if play && moment == Sense::Praise && pack != Sense::Praise {
-            "no-retort"
-        } else {
-            "same"
-        }
+    let change = |moment: Sense, pack: Sense| match kinds::sense_change(line, moment, pack) {
+        SenseChange::Done => "done",
+        SenseChange::Retort => "retort",
+        SenseChange::NoRetort => "no-retort",
+        SenseChange::Same => "same",
     };
     match w {
         Warning::ClassLower { .. } => m::warn_class_lower(),
@@ -121,11 +115,8 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
         return;
     };
     // Praise the retort never answers, said so (round S9B).
-    let sense_word = if sense == Sense::Praise && kinds::done(line) {
-        "done"
-    } else {
-        sense.word()
-    };
+    let done = kinds::praise_done(line);
+    let sense_word = if done { "done" } else { sense.word() };
     let mark = draft.line_marks.get(&line).copied().unwrap_or_default();
     let class_yours = mark.class.filter(|&c| c != class);
     let sense_yours = mark.sense.filter(|&s| s != sense);
@@ -141,7 +132,7 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
         if class_yours.is_some() {
             out.push(Block::Muted(m::line_class_moment(class.word()).into()));
         }
-        match sense_yours.filter(|_| sense_word != "done") {
+        match sense_yours.filter(|_| !done) {
             Some(s) => {
                 out.push(Block::Muted(m::line_sense(s.word()).into()));
                 out.push(Block::Muted(m::line_sense_moment(sense_word).into()));
@@ -657,6 +648,7 @@ fn line_zone(
     view: &View,
     line: Line,
     examples: &BTreeMap<Line, Vec<Example>>,
+    ends: &PlayEnds,
 ) -> Block {
     let folder = line.folder();
     let mut body = vec![
@@ -672,7 +664,7 @@ fn line_zone(
     let landing = view
         .landing
         .unwrap_or_else(|| earliest_landing(&Default::default()));
-    let warnings = draft.warnings(line, landing);
+    let warnings = draft.warnings_in(line, landing, ends);
     for w in warnings.iter().filter(|w| w.take().is_none()) {
         body.push(Block::Note(warning_text(w, line).into()));
     }
@@ -1071,6 +1063,7 @@ pub fn doc(
         });
     }
     let lines = draft.lines();
+    let ends = draft.play_ends();
     for (spoken, heading) in [
         (Spoken::Menu, m::section_select()),
         (Spoken::Play, m::section_play()),
@@ -1087,7 +1080,7 @@ pub fn doc(
             if line == Line::ComboOverflow {
                 b.extend(switch("add-combo", m::add_combo(), m::add_combo_help()));
             }
-            b.push(line_zone(draft, view, line, examples));
+            b.push(line_zone(draft, view, line, examples, &ends));
         }
     }
     PageDoc {
@@ -1506,6 +1499,28 @@ fn sense_of(id: &str) -> Option<Option<Sense>> {
     Sense::of_word(id).map(Some)
 }
 
+/// A chooser's choices (round S8: a line's class or sense, a take's
+/// sense): none of its own (`none` the word its label says), then each
+/// of `all` but `own`, in order; each labeled with its word (`word`) by
+/// `choice`, or by `chosen` where it is `has`.
+fn choices<T: Copy + PartialEq>(
+    all: impl IntoIterator<Item = T>,
+    own: T,
+    has: Option<T>,
+    word: fn(T) -> &'static str,
+    none: &'static str,
+    choice: fn(&str) -> UiText,
+    chosen: fn(&str) -> UiText,
+) -> Vec<(Option<T>, String)> {
+    std::iter::once(None)
+        .chain(all.into_iter().filter(|&v| v != own).map(Some))
+        .map(|v| {
+            let label = if v == has { chosen } else { choice };
+            (v, label(v.map_or(none, word)).into())
+        })
+        .collect()
+}
+
 /// The dialog of a take's Tags…: the tags the draft uses, then those the
 /// studio suggests, each marked where the take has it (a press puts it on
 /// or takes it off), then New tag…; with the details on (`details`,
@@ -1539,21 +1554,18 @@ pub fn tags_dialog(
     items.push(("new".into(), m::tag_new().into()));
     if let Some(line_sense) = t.line.filter(|_| details).and_then(|l| draft.line_sense(l)) {
         let has = t.sense.filter(|&s| s != line_sense);
-        let choices = std::iter::once(None).chain(
-            Sense::ALL
-                .into_iter()
-                .filter(|&s| s != line_sense)
-                .map(Some),
+        let choices = choices(
+            Sense::ALL,
+            line_sense,
+            has,
+            Sense::word,
+            "line",
+            |w| m::take_sense_choice(w),
+            |w| m::take_sense_choice_chosen(w),
         );
-        for s in choices {
-            let word = s.map_or("line", Sense::word);
-            let label = if s == has {
-                m::take_sense_choice_chosen(word)
-            } else {
-                m::take_sense_choice(word)
-            };
-            items.push((format!("sense:{}", sense_id(s)), label.into()));
-        }
+        items.extend(
+            (choices.into_iter()).map(|(s, label)| (format!("sense:{}", sense_id(s)), label)),
+        );
     }
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
         let picked = if let Some(tag) = id.strip_prefix("tag:") {
@@ -1591,22 +1603,17 @@ pub fn class_dialog(
         .get(&line)
         .and_then(|m| m.class)
         .filter(|&c| c != moment);
-    let items: Vec<(String, String)> = std::iter::once(None)
-        .chain(
-            Class::GIVEN
-                .into_iter()
-                .filter(|&c| c != moment)
-                .map(Some),
-        )
-        .map(|c| {
-            let id = c.map_or("moment", Class::word);
-            let label = if c == has {
-                m::class_choice_chosen(id)
-            } else {
-                m::class_choice(id)
-            };
-            (id.to_string(), label.into())
-        })
+    let choices = choices(
+        Class::GIVEN,
+        moment,
+        has,
+        Class::word,
+        "moment",
+        |w| m::class_choice(w),
+        |w| m::class_choice_chosen(w),
+    );
+    let items = (choices.into_iter())
+        .map(|(c, label)| (c.map_or("moment", Class::word).to_string(), label))
         .collect();
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
         if id == "moment" {
@@ -1640,17 +1647,17 @@ pub fn sense_dialog(
         .get(&line)
         .and_then(|m| m.sense)
         .filter(|&s| s != moment);
-    let items: Vec<(String, String)> = std::iter::once(None)
-        .chain(Sense::ALL.into_iter().filter(|&s| s != moment).map(Some))
-        .map(|s| {
-            let id = sense_id(s);
-            let label = if s == has {
-                m::sense_choice_chosen(id)
-            } else {
-                m::sense_choice(id)
-            };
-            (id.to_string(), label.into())
-        })
+    let choices = choices(
+        Sense::ALL,
+        moment,
+        has,
+        Sense::word,
+        "moment",
+        |w| m::sense_choice(w),
+        |w| m::sense_choice_chosen(w),
+    );
+    let items = (choices.into_iter())
+        .map(|(s, label)| (sense_id(s).to_string(), label))
         .collect();
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
         if let Some(s) = sense_of(id) {
@@ -1810,7 +1817,10 @@ mod tests {
         assert!(!set_field(&mut d, "words:999", "Nothing"));
         let blocks = |d: &Draft| {
             let ex = BTreeMap::new();
-            format!("{:?}", line_zone(d, &View::default(), line, &ex))
+            format!(
+                "{:?}",
+                line_zone(d, &View::default(), line, &ex, &d.play_ends())
+            )
         };
         let text = blocks(&d);
         assert!(text.contains(&format!(
@@ -2269,7 +2279,10 @@ mod tests {
         let id = add_read(&mut d, "gameplay 100 combo.wav");
         let zone = |d: &Draft, line: Line| {
             let ex = BTreeMap::new();
-            format!("{:?}", line_zone(d, &View::default(), line, &ex))
+            format!(
+                "{:?}",
+                line_zone(d, &View::default(), line, &ex, &d.play_ends())
+            )
         };
         assert!(zone(&d, Line::Combo(100)).contains(&format!("\"also:{id}\", label: \"Also for…\"")));
         assert_eq!(act(&format!("also:{id}")), Some(Act::Also(id)));
@@ -2589,7 +2602,7 @@ mod tests {
         use ddi_library::announcer::Lamp;
         let (d, view, examples) = crate::screens::sample::studio_marked();
         let zone = |line: Line, view: &View| -> Vec<(String, String)> {
-            let z = line_zone(&d, view, line, &examples);
+            let z = line_zone(&d, view, line, &examples, &d.play_ends());
             flat(std::slice::from_ref(&z))
                 .into_iter()
                 .filter_map(|b| match b {
@@ -2670,7 +2683,7 @@ mod tests {
     /// A zone's blocks as (kind, text): its sentences, notes and buttons
     /// (`button <id> <label>`).
     fn zone_texts(d: &Draft, view: &View, line: Line) -> Vec<(String, String)> {
-        let z = line_zone(d, view, line, &BTreeMap::new());
+        let z = line_zone(d, view, line, &BTreeMap::new(), &d.play_ends());
         flat(std::slice::from_ref(&z))
             .into_iter()
             .flat_map(|b| match b {
@@ -2683,6 +2696,87 @@ mod tests {
                 _ => Vec::new(),
             })
             .collect()
+    }
+
+    /// Cleanup 8, pinned before the three choosers became one and a sense
+    /// change was decided in the library: for every line with a moment,
+    /// a draft of one take on it under each class, each sense and each
+    /// take's sense it may be given, and a draft of a take on every line:
+    /// its class's, its sense's and its take's sense's choices (id and
+    /// label, in order) and its zone's texts with the details on and off,
+    /// every take reaching the landing; all in one digest, as they were.
+    #[test]
+    fn the_choosers_and_the_zones_sentences_stay_as_they_were() {
+        ddi_l10n::set_language("en");
+        let env = crate::screens::test_kit::env();
+        let mut dump = String::new();
+        let mut look = |d: &Draft, line: Line| {
+            let take = d.takes.iter().find(|t| t.line == Some(line)).map(|t| t.id);
+            let items = |dialog: Option<ActionsDialog>| -> Vec<(String, String)> {
+                dialog.map(|x| x.items().to_vec()).unwrap_or_default()
+            };
+            let class = items(class_dialog(env.clone(), d, line, Rc::new(|_, _| {})));
+            let sense = items(sense_dialog(env.clone(), d, line, Rc::new(|_, _| {})));
+            let tags: Vec<(String, String)> = take
+                .map(|t| items(tags_dialog(env.clone(), d, t, true, Rc::new(|_, _| {}))))
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(id, _)| id.starts_with("sense:"))
+                .collect();
+            let zone = |details: bool| {
+                let view = View {
+                    details,
+                    landing: Some(0.05),
+                    ..View::default()
+                };
+                zone_texts(d, &view, line)
+            };
+            dump += &format!(
+                "{line:?}\n{class:?}\n{sense:?}\n{tags:?}\n{:?}\n{:?}\n",
+                zone(true),
+                zone(false)
+            );
+        };
+        let lines: Vec<Line> = (Draft::default().lines().into_iter())
+            .filter(|&l| kinds::moment(l).is_some())
+            .collect();
+        for &line in &lines {
+            let one = || {
+                let mut d = Draft::default();
+                let id = add_read(&mut d, &format!("{}.mp3", line.folder()));
+                d.take_mut(id).unwrap().line = Some(line);
+                (d, id)
+            };
+            for class in std::iter::once(None).chain(Class::ALL.map(Some)) {
+                let (mut d, _) = one();
+                d.set_line_class(line, class);
+                look(&d, line);
+            }
+            for sense in Sense::ALL.map(Some) {
+                let (mut d, _) = one();
+                d.set_line_sense(line, sense);
+                look(&d, line);
+            }
+            for sense in Sense::ALL.map(Some) {
+                let (mut d, id) = one();
+                d.set_take_sense(id, sense);
+                look(&d, line);
+            }
+        }
+        let mut every = Draft::default();
+        for &line in &lines {
+            let id = add_read(&mut every, &format!("{}.mp3", line.folder()));
+            every.take_mut(id).unwrap().line = Some(line);
+        }
+        for &line in &lines {
+            look(&every, line);
+        }
+        assert_eq!(
+            (dump.len(), ddi_library::pack::fnv1a64(dump.as_bytes())),
+            (2456143, 9238726511845296415),
+            "{}",
+            &dump[..dump.len().min(4000)]
+        );
     }
 
     /// Round S8: with the details off (Basic) a line's zone is as it was,

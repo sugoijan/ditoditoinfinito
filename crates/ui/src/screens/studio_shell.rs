@@ -345,40 +345,50 @@ pub fn call<H: StudioHost>(host: &Rc<H>, call: PageCall, cx: &mut Cx) -> Option<
             None
         }
         Act::Class(line) => {
-            let weak = Rc::downgrade(host);
-            let dialog = studio::class_dialog(
-                host.env()?,
-                &host.state().draft.borrow(),
-                line,
-                Rc::new(move |class, _cx| {
-                    if let Some(h) = weak.upgrade() {
-                        let changed = h.state().draft.borrow_mut().set_line_class(line, class);
-                        marked(&*h, changed);
-                    }
-                }),
-            )?;
-            cx.overlay(dialog, true);
+            choose_line_mark(host, line, cx, studio::class_dialog, Draft::set_line_class);
             None
         }
         Act::Sense(line) => {
-            let weak = Rc::downgrade(host);
-            let dialog = studio::sense_dialog(
-                host.env()?,
-                &host.state().draft.borrow(),
-                line,
-                Rc::new(move |sense, _cx| {
-                    if let Some(h) = weak.upgrade() {
-                        let changed = h.state().draft.borrow_mut().set_line_sense(line, sense);
-                        marked(&*h, changed);
-                    }
-                }),
-            )?;
-            cx.overlay(dialog, true);
+            choose_line_mark(host, line, cx, studio::sense_dialog, Draft::set_line_sense);
             None
         }
         a => act(host, a),
     }
 }
+
+/// `line`'s class or sense chooser (`dialog`) opened over the page (round
+/// S8), a pick setting the draft's mark by `set`.
+fn choose_line_mark<H: StudioHost, T: 'static>(
+    host: &Rc<H>,
+    line: Line,
+    cx: &mut Cx,
+    dialog: LineMarkDialog<T>,
+    set: fn(&mut Draft, Line, Option<T>) -> bool,
+) {
+    let Some(env) = host.env() else {
+        return;
+    };
+    let weak = Rc::downgrade(host);
+    let dialog = dialog(
+        env,
+        &host.state().draft.borrow(),
+        line,
+        Rc::new(move |mark, _cx| {
+            if let Some(h) = weak.upgrade() {
+                let changed = set(&mut h.state().draft.borrow_mut(), line, mark);
+                marked(&*h, changed);
+            }
+        }),
+    );
+    if let Some(dialog) = dialog {
+        cx.overlay(dialog, true);
+    }
+}
+
+/// A line's class or sense chooser ([`studio::class_dialog`],
+/// [`studio::sense_dialog`]).
+type LineMarkDialog<T> =
+    fn(Env, &Draft, Line, Rc<dyn Fn(Option<T>, &mut Cx)>) -> Option<super::dialog::ActionsDialog>;
 
 /// A class or a sense chosen (round S8): where the draft changed, kept,
 /// the export made before let go, and the page shown again with the

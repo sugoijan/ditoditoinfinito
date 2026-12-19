@@ -128,6 +128,42 @@ pub fn done(line: Line) -> bool {
         .is_some_and(|k| k.has(ddi_voice_director::Tag::Done))
 }
 
+/// Whether `line`'s moment is praise for something done ([`done`]):
+/// whatever sense a pack gives it, the retort never answers it, and the
+/// studio says so in place of its sense (round S9B).
+pub fn praise_done(line: Line) -> bool {
+    moment(line).is_some_and(|(_, s)| s == Sense::Praise) && done(line)
+}
+
+/// What giving `line`, its moment's sense `moment`, the sense `pack`
+/// changes in a play (round S9B): the retort answers praise said in a
+/// play, never praise for something done.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SenseChange {
+    /// Praise for something done ([`done`]): nothing, whatever the sense.
+    Done,
+    /// Made praise: a mistake under it now draws the retort.
+    Retort,
+    /// No longer praise: a mistake under it no longer draws the retort.
+    NoRetort,
+    /// Nothing the retort answers changes.
+    Same,
+}
+
+/// [`SenseChange`] of `line` given `pack` over its moment's `moment`.
+pub fn sense_change(line: Line, moment: Sense, pack: Sense) -> SenseChange {
+    let play = line.spoken() == super::Spoken::Play;
+    if play && done(line) {
+        SenseChange::Done
+    } else if play && pack == Sense::Praise && moment != Sense::Praise {
+        SenseChange::Retort
+    } else if play && moment == Sense::Praise && pack != Sense::Praise {
+        SenseChange::NoRetort
+    } else {
+        SenseChange::Same
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

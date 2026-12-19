@@ -818,6 +818,20 @@ pub fn ends_a_play(line: Line) -> bool {
     )
 }
 
+/// The lines a play's end may say with a draft's takes beside those that
+/// end a play ([`Draft::play_ends`]): each lamp's line's first with a
+/// take.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlayEnds(BTreeSet<Line>);
+
+impl PlayEnds {
+    /// Whether a play's end may say `line`: a line that ends a play
+    /// ([`ends_a_play`]), or one a lamp's line falls back to.
+    pub fn says(&self, line: Line) -> bool {
+        ends_a_play(line) || self.0.contains(&line)
+    }
+}
+
 /// A take's line runs this long at most before what follows it: a combo
 /// line before the next gated line may come, a comment before the next
 /// comment, a results line before the cheer.
@@ -1673,19 +1687,25 @@ impl Draft {
         })
     }
 
-    /// Whether a play's end may say `line` with the takes worked on: a
-    /// line that ends a play ([`ends_a_play`]), or one a lamp's line falls
-    /// back to where the draft has no take of any line before it in the
-    /// lamp's chain (review 5).
+    /// Whether a play's end may say `line` with the takes worked on
+    /// ([`Draft::play_ends`]).
     pub fn said_as_a_play_ends(&self, line: Line) -> bool {
-        ends_a_play(line)
-            || super::Lamp::ALL.iter().any(|&lamp| {
-                Line::Lamp(lamp)
-                    .chain()
-                    .into_iter()
-                    .find(|&l| self.takes_of(l).next().is_some())
-                    == Some(line)
-            })
+        self.play_ends().says(line)
+    }
+
+    /// The lines a play's end may say with the takes worked on, worked
+    /// out once for every line of a page: each lamp's line, or the line
+    /// it falls back to where the draft has no take of any line before it
+    /// in the lamp's chain (review 5).
+    pub fn play_ends(&self) -> PlayEnds {
+        PlayEnds(
+            (super::Lamp::ALL.iter())
+                .filter_map(|&lamp| {
+                    (Line::Lamp(lamp).chain().into_iter())
+                        .find(|&l| self.takes_of(l).next().is_some())
+                })
+                .collect(),
+        )
     }
 
     /// What the author should know of `line` in a play, beside it (plan
@@ -1694,6 +1714,12 @@ impl Draft {
     /// `landing` is how long after a play's end its results' grade lands
     /// at the earliest (the screens' `earliest_landing`).
     pub fn warnings(&self, line: Line, landing: f64) -> Vec<Warning> {
+        self.warnings_in(line, landing, &self.play_ends())
+    }
+
+    /// [`Draft::warnings`], the lines a play's end may say worked out
+    /// already (`ends`, [`Draft::play_ends`]).
+    pub fn warnings_in(&self, line: Line, landing: f64, ends: &PlayEnds) -> Vec<Warning> {
         let mut out = Vec::new();
         let Some((class, sense)) = super::kinds::moment(line) else {
             return out;
@@ -1712,7 +1738,7 @@ impl Draft {
             out.push(Warning::LineSense { moment: sense, pack });
         }
         let urgent = mark.class.unwrap_or(class) == Class::Urgent;
-        let ends = self.said_as_a_play_ends(line);
+        let ends = ends.says(line);
         for t in self.takes_of(line) {
             if let Some(pack) = t.sense.filter(|&p| p != sense)
                 && !(sense == Sense::Praise && pack == Sense::Neutral)
