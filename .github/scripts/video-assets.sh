@@ -8,7 +8,7 @@
 # Actions cache evicts under its cap and after a week unused, which had
 # the module rebuilt on cold runs (plan `video-backgrounds`,
 # "CI"). Built by .github/workflows/build-inputs.yml when the recipes
-# change; deploy.yml, danoni.yml and release.yml fetch, and build when
+# change; deploy.yml and release.yml fetch, and build when
 # nothing is there yet.
 #
 # Usage: .github/scripts/video-assets.sh <command> module|native
