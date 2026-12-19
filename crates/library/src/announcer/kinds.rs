@@ -111,6 +111,15 @@ pub fn moment(line: Line) -> Option<(Class, Sense)> {
     rules().kind(kind(line)).map(|k| (k.class, k.sense))
 }
 
+/// Whether `line`'s moment is praise for something done, which the
+/// retort never answers whatever sense a pack gives it (round S9B: a
+/// trouble spot gone through clean).
+pub fn done(line: Line) -> bool {
+    rules()
+        .kind(kind(line))
+        .is_some_and(|k| k.has(ddi_voice_director::Tag::Done))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

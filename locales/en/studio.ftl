@@ -572,7 +572,7 @@ studio-when-full-combo-w3 = As the last note is hit, every note at the third jud
 studio-when-last-life = When one life is left on a gauge of lives.
 studio-when-life-lost = When a life is lost on a gauge of lives.
 studio-when-comeback = When the life, after nearly running out, has climbed back above half and stayed there for a while, with notes coming. At most twice a play; never where the play cannot fail, on a gauge of lives or in a battle.
-studio-when-retort = When a mistake, such as a missed step, comes while a line of praise is being said or just after it: the praise is cut short, and this is said in place of the broken combo's line. At most twice a play, a while apart, never just as a play begins.
+studio-when-retort = When a mistake, such as a missed step, comes while a line of praise is being said or just after it: the praise is cut short, and this is said in place of the broken combo's line. Never after a trouble spot cleared: the spot was played through all the same. At most twice a play, a while apart, never just as a play begins.
 studio-when-cleared = As the last note is judged.
 
 # The trouble spots (studio-line-spot-*): worked out from the player's
@@ -829,9 +829,10 @@ studio-line-class-yours = { $class ->
 
 # The sense of the line's moment.
 # Variables:
-#   $sense (String) - "praise", "bad_news" or "neutral"
+#   $sense (String) - "praise", "done" (praise for a part gone through, which the retort never answers), "bad_news" or "neutral"
 studio-line-sense = { $sense ->
     [praise] Said as praise: a mistake while it is said brings the retort.
+    [done] Said as praise for a part played through: a mistake after it does not take that back, so it never brings the retort.
     [bad_news] Said as bad news.
    *[neutral] Said as neither praise nor bad news.
 }
@@ -999,10 +1000,11 @@ studio-warn-class-higher = More pressing than its moment: it now cuts short line
 # A sense the pack's script gives the line or this recording, other than
 # its moment's: what that changes.
 # Variables:
-#   $change (String) - "retort" (a mistake now brings the retort), "no-retort" (no longer brings it) or "same" (nothing changes)
+#   $change (String) - "retort" (a mistake now brings the retort), "no-retort" (no longer brings it), "done" (nothing changes: a line the retort never answers) or "same" (nothing changes)
 studio-warn-sense = { $change ->
     [retort] A mistake while this is said now brings the retort, which cuts it short.
     [no-retort] A mistake while this is said no longer brings the retort.
+    [done] This changes nothing in a play: a mistake after this line never brings the retort.
    *[same] This changes nothing in a play: only praise brings the retort.
 }
 

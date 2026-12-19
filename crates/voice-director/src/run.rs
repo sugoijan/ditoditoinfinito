@@ -1045,7 +1045,10 @@ impl<'a> Director<'a> {
             Place::Results | Place::Select | Place::Watched | Place::Calibration => false,
         };
         let line = kind.line.as_deref()?;
-        if !allowed || n.sense != Sense::Praise || self.resolve(line, facts, lines).is_err() {
+        // Praise for something done (round S9B): never answered.
+        let done = self.rules.kind(&n.kind).is_some_and(|k| k.has(Tag::Done));
+        if !allowed || n.sense != Sense::Praise || done || self.resolve(line, facts, lines).is_err()
+        {
             return None;
         }
         (t >= n.start && t <= n.voiced_end + r.window).then_some((kind, n.entry))

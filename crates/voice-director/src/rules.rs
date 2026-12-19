@@ -282,6 +282,12 @@ pub enum Tag {
     /// another line) leaves its stretch as it was. A moment with no
     /// subject (a log kept before the rule) is not held to it.
     OnceAStretch,
+    /// Praise for something done (round S9B, the maintainer's of
+    /// 2026-12-19: a trouble spot gone through clean): a mistake after it
+    /// does not take it back, so the retort never answers it, while it is
+    /// said or after, whatever sense the pack gives the line or its take;
+    /// the mistake is told as with no praise before it.
+    Done,
 }
 
 /// How far apart the remarks are (round S2d, the maintainer's of
@@ -1077,11 +1083,13 @@ fn kinds() -> Vec<Kind> {
         Kind::new("spot_clean", Play, Event, Praise)
             .origin(Draft)
             .worth(1.5)
-            .line("gameplay spot clean"),
+            .line("gameplay spot clean")
+            .tags(&[Tag::Done]),
         Kind::new("spot_clean_first", Play, Event, Praise)
             .origin(Draft)
             .worth(1.5)
-            .line("gameplay spot clean first"),
+            .line("gameplay spot clean first")
+            .tags(&[Tag::Done]),
         // O7 (decided 2026-12-15: supported, silent, later): a warning
         // before a trouble spot, said only where its voice ends before the
         // spot's first note (the moment's `until`). Its class and sense
