@@ -603,15 +603,13 @@ fn fallback(root: &Path, id: &str, p: &Package) -> Result<String> {
     let text = fs::read_to_string(&path)
         .with_context(|| format!("ships no {id} text, and LICENSES/{id}.txt is missing"))?;
     if id == "MIT" {
+        // One copyright line, the authors all on it.
         let holders = if p.authors.is_empty() {
             format!("the {} authors", p.name)
         } else {
             p.authors.join(", ")
         };
-        return Ok(text.replace(
-            "Copyright (c) <year> <copyright holders>",
-            &format!("Copyright (c) {holders}"),
-        ));
+        return Ok(crate::credits::fill_mit(&text, &[holders]));
     }
     Ok(text)
 }
@@ -729,6 +727,36 @@ fn atom(t: &[&str], at: &mut usize) -> Result<Vec<Vec<String>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A crate that ships no MIT text is given the repository's with one
+    /// copyright line naming its authors (all on that line), or "the
+    /// NAME authors" where it names none, and nothing else of the text
+    /// changed: what `THIRD_PARTY_RUST.md` ships for it.
+    #[test]
+    fn a_crate_without_its_mit_text_gets_the_repositorys_with_its_authors() {
+        let root = crate::repo_root();
+        let mit = fs::read_to_string(root.join("LICENSES/MIT.txt")).unwrap();
+        let package = |authors: &[&str]| Package {
+            name: "kit".into(),
+            version: "1.0.0".into(),
+            license: Some("MIT".into()),
+            license_file: None,
+            manifest_path: PathBuf::new(),
+            authors: authors.iter().map(|a| a.to_string()).collect(),
+            repository: None,
+            source: None,
+        };
+        let line = "Copyright (c) <year> <copyright holders>";
+        assert_eq!(mit.matches(line).count(), 1);
+        assert_eq!(
+            fallback(&root, "MIT", &package(&["A <a@example.org>", "B"])).unwrap(),
+            mit.replace(line, "Copyright (c) A <a@example.org>, B")
+        );
+        assert_eq!(
+            fallback(&root, "MIT", &package(&[])).unwrap(),
+            mit.replace(line, "Copyright (c) the kit authors")
+        );
+    }
 
     #[test]
     fn expressions_are_read_and_chosen() {
