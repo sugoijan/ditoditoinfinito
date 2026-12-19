@@ -186,4 +186,52 @@ mod tests {
         let work = layer_work(&tree, 256, 256);
         assert!(work > MAX_LAYER_WORK, "{work}");
     }
+
+    /// `body` in a 1024-unit SVG the checker lets through, refused when
+    /// drawn four times its size (the largest image, one pass a layer
+    /// over it): its layers' work is over [`MAX_LAYER_WORK`].
+    fn refused(body: &str) {
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">{body}</svg>"##
+        );
+        assert!(crate::svg::check(&svg).is_ok(), "{svg}");
+        let err = decode(svg.as_bytes(), 4.0).err().unwrap();
+        assert!(err.contains("passes over the largest image"), "{err}");
+    }
+
+    /// Each term of the bound, by a small file whose layers cost more
+    /// than it allows.
+    #[test]
+    fn every_term_of_the_bound_refuses_a_small_file() {
+        let full = r##"<rect width="1024" height="1024"/>"##;
+        // A layer for each group with an opacity, over the whole image.
+        refused(&format!(r#"<g opacity="0.5">{full}</g>"#).repeat(17));
+        // A layer's box counted up to five times the image each way.
+        refused(r#"<g opacity="0.5"><rect x="-2048" y="-2048" width="5120" height="5120"/></g>"#);
+        // One more pass for a mask, and one for a clip path.
+        let mask = r##"<defs><mask id="m"><rect width="1024" height="1024" fill="#fff"/></mask><clipPath id="c"><rect width="1024" height="1024"/></clipPath></defs>"##;
+        refused(&format!(
+            "{mask}{}",
+            r#"<rect width="1024" height="1024" mask="url(#m)"/>"#.repeat(9)
+        ));
+        refused(&format!(
+            "{mask}{}",
+            r#"<rect width="1024" height="1024" clip-path="url(#c)"/>"#.repeat(9)
+        ));
+        // One for each filter primitive, three for a blur.
+        let filters = r#"<defs><filter id="o" x="0" y="0" width="1" height="1"><feOffset dx="1"/><feOffset dx="1"/><feOffset dx="1"/><feOffset dx="1"/><feOffset dx="1"/><feOffset dx="1"/><feOffset dx="1"/><feOffset dx="1"/></filter><filter id="b" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="1"/></filter></defs>"#;
+        refused(&format!(
+            "{filters}{}",
+            r#"<rect width="1024" height="1024" filter="url(#o)"/>"#.repeat(2)
+        ));
+        refused(&format!(
+            "{filters}{}",
+            r#"<rect width="1024" height="1024" filter="url(#b)"/>"#.repeat(5)
+        ));
+        // A morphology's whole window, its radius scaled by the image's
+        // size.
+        refused(
+            r#"<defs><filter id="m" x="0" y="0" width="1" height="1"><feMorphology radius="1"/></filter></defs><rect width="1024" height="1024" filter="url(#m)"/>"#,
+        );
+    }
 }
