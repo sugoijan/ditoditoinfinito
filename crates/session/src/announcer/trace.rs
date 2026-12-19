@@ -104,6 +104,9 @@ pub struct Trace {
     next: usize,
     left: Left,
     last: Option<Speaking>,
+    /// A replay's stored takes replaced, each its line and its path
+    /// ([`super::Mended`], round FD).
+    pub(super) replaced: Vec<(String, String)>,
 }
 
 impl Trace {
@@ -201,6 +204,14 @@ impl Trace {
                 .iter()
                 .filter(|e| e.dropped().is_some_and(passed_over))
                 .count() as u32
+    }
+
+    /// A replay's stored takes gone or changed since its play, each its
+    /// line and its path in the pack, in the order first said: another
+    /// take of the line said in their place, or nothing where the line
+    /// has none ([`super::Mended`], round FD, item 6).
+    pub fn replaced(&self) -> &[(String, String)] {
+        &self.replaced
     }
 
     /// Lines due that were being decoded but were not yet (the first line

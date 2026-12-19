@@ -2704,6 +2704,7 @@ impl Host {
             dropped = a.dropped(),
             not_decoded = %ddi_session::said::lines(missing.iter().map(String::as_str)),
             not_in_the_pack = %ddi_session::said::lines(absent.iter().map(String::as_str)),
+            replaced = %ddi_session::said::lines(a.replaced().iter().map(|(l, _)| l.as_str())),
             "the play's announcer"
         );
     }
