@@ -345,7 +345,15 @@ pub fn render(target: Target, variant: Variant, side: u32) -> Result<resvg::tiny
 
 #[cfg(feature = "raster")]
 fn render_svg(text: &str, side: u32) -> Result<resvg::tiny_skia::Pixmap> {
-    let tree = resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default())
+    use resvg::usvg::{ImageHrefResolver, Resolvers};
+    // The color field is embedded as a data URL; no file is read.
+    let resolvers = Resolvers {
+        image_href: ImageHrefResolver {
+            resolve_data: ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new(|_, _, _| None),
+        },
+    };
+    let tree = resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default(), &resolvers)
         .map_err(|e| e.to_string())?;
     let mut pixmap = resvg::tiny_skia::Pixmap::new(side, side).ok_or("empty icon size")?;
     resvg::render(

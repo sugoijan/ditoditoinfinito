@@ -21,8 +21,7 @@ fn danoni_masks_keep_upstream_geometry_and_alpha() {
         assert_eq!(logical, (64, 64));
         assert_eq!(image.size, [256, 256]);
         // Unlike the runtime decoder, usvg accepts upstream's CSS class rules.
-        let tree =
-            resvg::usvg::Tree::from_data(&original, &resvg::usvg::Options::default()).unwrap();
+        let tree = ddi_noteskin::raster::parse(std::str::from_utf8(&original).unwrap()).unwrap();
         let mut reference = resvg::tiny_skia::Pixmap::new(256, 256).unwrap();
         resvg::render(
             &tree,

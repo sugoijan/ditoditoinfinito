@@ -119,7 +119,7 @@ const APP_ID: &str = "dev.sugoijan.ditoditoinfinito";
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 fn window_icon(side: u32) -> Option<winit::window::Icon> {
     let svg = include_str!(concat!(env!("OUT_DIR"), "/icon.svg"));
-    let rgba = ddi_noteskin::raster::rasterize(svg, side, side).ok()?;
+    let rgba = ddi_noteskin::raster::rasterize_with_embedded_images(svg, side, side).ok()?;
     winit::window::Icon::from_rgba(rgba, side, side).ok()
 }
 
@@ -3918,7 +3918,7 @@ mod tests {
     #[test]
     fn the_window_icon_draws() {
         let svg = ddi_icon::desktop_svg(ddi_icon::Variant::Release).unwrap();
-        let rgba = ddi_noteskin::raster::rasterize(&svg, 64, 64).unwrap();
+        let rgba = ddi_noteskin::raster::rasterize_with_embedded_images(&svg, 64, 64).unwrap();
         let at = |x: usize, y: usize| &rgba[(y * 64 + x) * 4..][..4];
         assert_eq!(at(1, 1)[3], 0);
         assert_eq!(at(46, 32)[3], 0);

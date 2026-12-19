@@ -69,7 +69,7 @@ glyphon = "0.12"
 bytemuck = { version = "1", features = ["derive"] }
 # Skins' SVG images, drawn by the same code on both shells
 # (`ddi_noteskin::raster`; on the web in its SVG worker).
-resvg = { version = "0.50.0", default-features = false }
+resvg = { version = "0.51.0", default-features = false }
 
 # shared
 serde = { version = "1", features = ["derive"] }
@@ -132,6 +132,13 @@ opt-level = 3
 [profile.release.package.svgtypes]
 opt-level = 3
 [profile.release.package.roxmltree]
+opt-level = 3
+# resvg's filters, since 0.51.
+[profile.release.package.filtra]
+opt-level = 3
+[profile.release.package.filtra_core]
+opt-level = 3
+[profile.release.package.filtra_kernels]
 opt-level = 3
 [profile.release.package.ddi-svg-worker]
 opt-level = 3

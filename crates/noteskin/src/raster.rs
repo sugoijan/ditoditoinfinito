@@ -18,7 +18,8 @@ pub const MAX_LAYER_WORK: f64 = 16.0 * 4096.0 * 4096.0;
 /// transform as well as the image's size). Shapes are bounded by [`crate::svg`]'s count of drawn elements;
 /// this bounds the layers, which a small file can make large.
 pub fn layer_work(tree: &resvg::usvg::Tree, w: u32, h: u32) -> f64 {
-    use resvg::usvg::{Group, Node, filter::Kind};
+    use resvg::usvg::filtra_types::Primitive;
+    use resvg::usvg::{Group, Node};
     let size = tree.size();
     let (sx, sy) = (
         f64::from(w) / f64::from(size.width()),
@@ -47,12 +48,12 @@ pub fn layer_work(tree: &resvg::usvg::Tree, w: u32, h: u32) -> f64 {
             let (gx, gy) = g.abs_transform().get_scale();
             let (rx, ry) = (sx * f64::from(gx), sy * f64::from(gy));
             for f in g.filters() {
-                for p in f.primitives() {
-                    passes += match p.kind() {
-                        Kind::GaussianBlur(_) | Kind::DropShadow(_) => 3.0,
-                        Kind::Morphology(m) => {
-                            (2.0 * f64::from(m.radius_x().get()) * rx + 1.0)
-                                * (2.0 * f64::from(m.radius_y().get()) * ry + 1.0)
+                for p in f.nodes() {
+                    passes += match &p.primitive {
+                        Primitive::GaussianBlur(_) | Primitive::DropShadow(_) => 3.0,
+                        Primitive::Morphology(m) => {
+                            (2.0 * f64::from(m.radius_x.max(0.0)) * rx + 1.0)
+                                * (2.0 * f64::from(m.radius_y.max(0.0)) * ry + 1.0)
                         }
                         _ => 1.0,
                     };
@@ -71,12 +72,47 @@ pub fn layer_work(tree: &resvg::usvg::Tree, w: u32, h: u32) -> f64 {
     group(tree.root(), sx, sy, w, h)
 }
 
+/// SVG `text` read into resvg's tree. Nothing outside the text is read:
+/// an image's reference (a file's path, a data URL) resolves to nothing,
+/// as do fonts (the build has no text). [`crate::svg`] refuses images and
+/// every reference outside the file before; this keeps a file unread
+/// even where a caller draws an SVG it did not check.
+pub fn parse(text: &str) -> Result<resvg::usvg::Tree, String> {
+    read(text, false)
+}
+
+/// [`parse`], with images given as data URLs in the text drawn (the
+/// game's own icon embeds its color field so); still no file read.
+fn read(text: &str, embedded_images: bool) -> Result<resvg::usvg::Tree, String> {
+    use resvg::usvg::{ImageHrefResolver, Resolvers};
+    let resolvers = Resolvers {
+        image_href: ImageHrefResolver {
+            resolve_data: if embedded_images {
+                ImageHrefResolver::default_data_resolver()
+            } else {
+                Box::new(|_, _, _, _| None)
+            },
+            resolve_string: Box::new(|_, _, _| None),
+        },
+    };
+    resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default(), &resolvers)
+        .map_err(|e| e.to_string())
+}
+
 /// SVG `text` (checked) drawn at `w`×`h` pixels, stretched to them: RGBA
 /// rows, not premultiplied. Refused when its layers would cost more than
 /// [`MAX_LAYER_WORK`].
 pub fn rasterize(text: &str, w: u32, h: u32) -> Result<Vec<u8>, String> {
-    let tree = resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default())
-        .map_err(|e| e.to_string())?;
+    draw(read(text, false)?, w, h)
+}
+
+/// [`rasterize`] for the game's own SVG with images embedded as data URLs
+/// (the window's icon), drawn; never a file.
+pub fn rasterize_with_embedded_images(text: &str, w: u32, h: u32) -> Result<Vec<u8>, String> {
+    draw(read(text, true)?, w, h)
+}
+
+fn draw(tree: resvg::usvg::Tree, w: u32, h: u32) -> Result<Vec<u8>, String> {
     let work = layer_work(&tree, w, h);
     if work > MAX_LAYER_WORK {
         return Err(format!(
@@ -182,7 +218,7 @@ mod tests {
         // scales the radius by it, so the window is counted at that size.
         let scaled = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><filter id="m"><feMorphology radius="8"/></filter></defs><g transform="scale(64)"><rect width="0.5" height="0.5" filter="url(#m)"/></g></svg>"##;
         assert!(crate::svg::check(scaled).is_ok());
-        let tree = resvg::usvg::Tree::from_str(scaled, &resvg::usvg::Options::default()).unwrap();
+        let tree = parse(scaled).unwrap();
         let work = layer_work(&tree, 256, 256);
         assert!(work > MAX_LAYER_WORK, "{work}");
     }
