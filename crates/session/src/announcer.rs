@@ -591,11 +591,43 @@ pub enum Made {
     /// A replay's: the kept play's own takes, each found as it was: its
     /// lines said again as it said them.
     Stored,
+    /// A replay's: [`Made::Stored`], some of the kept play's takes gone
+    /// or changed since (round FD, item 6): each found as it was said as
+    /// it was, the others replaced ([`Mended`]); every line at its time.
+    Mended(Mended),
     /// A replay's: takes drawn from shuffles of the kept play's seed
     /// ([`Shuffles`]),
     /// its moments told by the director of the day (another announcer, or
     /// a take gone or changed).
     Seeded,
+}
+
+/// A stored voice's takes gone or changed since the play, and what says
+/// their lines instead ([`Made::Mended`], round FD, item 6, the
+/// maintainer's C4 "B"): each such line's takes as a replay with another
+/// announcer draws them (from shuffles of the play's seed, resolved with
+/// the play's own choices: [`kept::Plan::make`]), its `k`th saying in
+/// the log said by the `k`th of them, wrapping; a line with none any
+/// more not said there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mended {
+    /// Each stored take not found as it was, by line, in the order first
+    /// said.
+    pub replaced: Vec<(Line, TakeId)>,
+    /// Each line of [`Mended::replaced`]'s takes in the order drawn, by
+    /// path in the pack.
+    pub drawn: Vec<(Line, Vec<String>)>,
+}
+
+/// What says a stored take's line where its take is not found as it was
+/// ([`Voice::replacement`]).
+enum Replacement {
+    /// Not a take replaced ([`Made::Mended`]): not decoded yet.
+    None,
+    /// Its line has no take any more: not said.
+    Gone,
+    /// The sound at this place among its line's.
+    At(usize),
 }
 
 /// The announcer's sounds as decoded, by line.
@@ -826,6 +858,29 @@ impl<B> Voice<B> {
             .get(&line)?
             .iter()
             .position(|d| d.take.as_ref() == Some(take))
+    }
+
+    /// What says `line`'s stored `take` in its `said`th saying (from 0)
+    /// where the take is not found as it was ([`Mended`]).
+    fn replacement(&self, line: Line, take: &TakeId, said: usize) -> Replacement {
+        let Some(Made::Mended(m)) = &self.made else {
+            return Replacement::None;
+        };
+        if !m.replaced.iter().any(|(l, t)| *l == line && t == take) {
+            return Replacement::None;
+        }
+        let drawn = m.drawn.iter().find(|(l, _)| *l == line).map(|(_, d)| d);
+        let Some(path) = drawn.and_then(|d| d.get(said % d.len().max(1))) else {
+            return Replacement::Gone;
+        };
+        self.lines
+            .get(&line)
+            .and_then(|sounds| {
+                sounds
+                    .iter()
+                    .position(|d| d.take.as_ref().is_some_and(|t| t.path == *path))
+            })
+            .map_or(Replacement::None, Replacement::At)
     }
 
     /// The sounds decoded so far.
@@ -2152,7 +2207,7 @@ impl<B> Announcer<B> {
         let voice = self.voice.as_ref().map(|v| v.borrow());
         Some(match voice.as_ref().and_then(|v| v.made()) {
             None => ReplayMode::Waiting,
-            Some(Made::Stored) => ReplayMode::Stored,
+            Some(Made::Stored | Made::Mended(_)) => ReplayMode::Stored,
             Some(Made::Seeded) => ReplayMode::Seeded,
             Some(Made::Play { .. }) => ReplayMode::Fresh,
         })
@@ -2795,6 +2850,17 @@ impl<B> Announcer<B> {
         let replay = self.replay_mode().filter(|m| *m != ReplayMode::Fresh);
         if let Some(mode @ (ReplayMode::Stored | ReplayMode::Seeded)) = replay {
             if let Some(r) = self.replayed.as_mut() {
+                if !r.began {
+                    // Which stored takes were replaced (round FD).
+                    let made = self.voice.as_ref().and_then(|v| v.borrow().made().cloned());
+                    if let Some(Made::Mended(mended)) = made {
+                        self.trace.replaced = mended
+                            .replaced
+                            .iter()
+                            .map(|(l, t)| (l.folder(), t.path.clone()))
+                            .collect();
+                    }
+                }
                 r.begin(m.now, &self.timing);
             }
             // The stored lines open it as they opened the play.
@@ -3076,9 +3142,37 @@ impl<B> Announcer<B> {
                     let l = &r.log.lines[i];
                     let moment = kept::raised(&r.log.moments[l.moment as usize], at, &self.timing);
                     self.run_to(audio, &voice, at);
+                    // A take replaced (round FD, item 6) still speaking
+                    // where the log starts the next line (its take
+                    // longer than the play's): cut there as the rules
+                    // cut, the next line at its time.
+                    if let Some(by) = r.replacing.take()
+                        && self
+                            .director
+                            .speaking()
+                            .is_some_and(|s| s.entry == by && s.voiced_end > at)
+                    {
+                        self.director.replayed_cut(at, self.rules.cut.fade);
+                    }
+                    let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
+                    let mut gone = false;
+                    let mut replaced = false;
                     let found = Line::parse(&l.line).and_then(|line| {
                         let mut v = voice.borrow_mut();
-                        let slot = v.slot_of(line, &l.take)?;
+                        let slot = match v.slot_of(line, &l.take) {
+                            Some(slot) => slot,
+                            None => match v.replacement(line, &l.take, said) {
+                                Replacement::At(slot) => {
+                                    replaced = true;
+                                    slot
+                                }
+                                Replacement::Gone => {
+                                    gone = true;
+                                    return None;
+                                }
+                                Replacement::None => return None,
+                            },
+                        };
                         let d = &v.lines[&line][slot];
                         // The take's sense as the play's pack gave it (the
                         // takes as they were: the same pack; review 5,
@@ -3097,6 +3191,13 @@ impl<B> Announcer<B> {
                             let lines = VoiceLines::of(&mut v, &duration, &mut taken);
                             let entry = self.director.replayed(at, &moment, &l.line, take, &lines);
                             r.entries[i] = Some(entry);
+                            if replaced {
+                                r.replacing = Some(entry);
+                            }
+                        }
+                        None if gone => {
+                            let tried = vec![l.line.clone()];
+                            self.director.dropped(at, &moment, Reason::NoLine { tried });
                         }
                         None => {
                             let tried = vec![l.line.clone()];

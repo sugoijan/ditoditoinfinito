@@ -39,9 +39,15 @@ Announcers/
   short counts; a line not said does not). A play keeps the sounds it
   said and those its results were going to say with it (each by its
   path in the pack and its bytes), so that its replay says the same
-  sounds at the same moments. A sound replaced or removed since, or the
-  pack gone, and the replay tells the play's moments again with the
-  sounds there are.
+  sounds at the same moments. A sound replaced or removed since (since
+  2026-12-19): the replay still says every other sound as it was, each
+  at its moment, and says another sound of the same line where that one
+  was said (as a replay with another announcer would choose it), or
+  nothing there where the line has no sound left; a sound that is longer
+  than the one it stands for is cut short where the play's next line
+  began. Adding sounds changes nothing in a replay. The pack gone, and
+  the replay tells the play's moments again with the announcer there
+  is.
 - **Names** are matched without regard to case. The announcer's name is
   its folder's.
 - **A folder with no sound in it is no line.** StepMania treats a folder

@@ -1,8 +1,9 @@
 //! The announcer log (plan `announcer-revamp`, section 2.22; round S2c):
 //! a play keeps what its announcer saw and said with its record, and its
 //! replay asks the platform for the same sounds at the same song times
-//! with the same announcer and takes; with another, or a take changed,
-//! the stored moments are told again by the director of the day; a log
+//! with the same announcer and takes (a take gone or changed since
+//! replaced take by take, round FD: `mended`); with another, the stored
+//! moments are told again by the director of the day; a log
 //! that does not read, or a play judged differently now, replays as one
 //! kept before the log. Every record here goes through both shells'
 //! stores' forms: the web's (the record's text as kept,
@@ -342,10 +343,11 @@ fn a_replay_says_the_kept_plays_lines_at_their_song_times() {
     }
 }
 
-/// Another announcer (the play's not installed), or a take of the play's
-/// own replaced since: the stored moments told by the director of the
-/// day, its takes drawn as the voice has them. With the same sounds,
-/// the same lines are said; with one longer, its own sound is.
+/// Another announcer (the play's not installed): the stored moments told
+/// by the director of the day, its takes drawn as the voice has them.
+/// With the same sounds, the same lines are said; with one longer, its
+/// own sound is. (Until round FD a take of the play's own replaced since
+/// was told so too; now `mended`'s.)
 #[test]
 fn another_announcer_or_a_changed_take_tells_the_stored_moments_again() {
     let p = play(3, &voiced(), true, &[], |_| {});
@@ -1165,6 +1167,7 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     assert_ne!(results_said(&seeded), in_play);
 }
 
+mod mended;
 mod spot_aim;
 mod spot_clear;
 mod spots;

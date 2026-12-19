@@ -14,7 +14,7 @@ use ddi_ui::state::settings::{ParamValue, Values};
 use ddi_voice_director::Moment as Raised;
 
 use super::log::{AnnouncerLog, LogAnnouncer, LogCut, LogLine, LogMoment, LogTake, TakeId, to_us};
-use super::{Bags, For, Made, Shuffles, Timing};
+use super::{Bags, For, Made, Mended, Shuffles, Timing};
 
 /// The moments and lines a play may keep before its log's vectors grow.
 const RESERVED: usize = 64;
@@ -163,6 +163,9 @@ pub(super) struct Replayed {
     /// The voice said how it was made, and what had passed by then was
     /// let go.
     pub(super) began: bool,
+    /// The entry last said by a take replaced ([`super::Mended`]), cut
+    /// where the log starts the next line while it still speaks.
+    pub(super) replacing: Option<usize>,
 }
 
 /// The kinds a play's opening is told by: placed by the play's start,
@@ -193,6 +196,7 @@ impl Replayed {
             next_step: 0,
             next_moment: 0,
             began: false,
+            replacing: None,
         }
     }
 
@@ -491,11 +495,19 @@ impl Plan {
             stored: Some(stored),
             seed,
         } = takes
-            && let Some(read) = read_as_they_were(stored, read)
         {
+            let (read, replaced) = read_stored(stored, read);
+            if replaced.is_empty() {
+                return Some(Plan {
+                    made: Some(Made::Stored),
+                    wanted: stored_wanted(stored, kept, of, *seed),
+                    stored: read,
+                });
+            }
+            let (mended, wanted) = mended(stored, replaced, kept, of, *seed);
             return Some(Plan {
-                made: Some(Made::Stored),
-                wanted: stored_wanted(stored, kept, of, *seed),
+                made: Some(Made::Mended(mended)),
+                wanted,
                 stored: read,
             });
         }
@@ -631,26 +643,77 @@ pub fn stored_wanted(
     out
 }
 
-/// Every stored take's bytes, each with its take, where every one reads
-/// as it was: `read` gives a take's file's bytes by its path in the pack
-/// (`None`: gone), asked once a path, and never past the first take not
-/// as it was.
-fn read_as_they_were(
+/// Every stored take's file's bytes that read, each with its take as it
+/// is now, and the stored takes not as they were (gone or changed, round
+/// FD, item 6): `read` gives a take's file's bytes by its path in the
+/// pack (`None`: gone), asked once a path.
+fn read_stored(
     takes: &[(Line, TakeId)],
     mut read: impl FnMut(&str) -> Option<Vec<u8>>,
-) -> Option<StoredTakes> {
+) -> (StoredTakes, Vec<(Line, TakeId)>) {
     let mut out = StoredTakes::default();
-    for (_, t) in takes {
-        if !out.0.contains_key(&t.path) {
-            let bytes = read(&t.path)?;
+    let mut asked = std::collections::BTreeSet::new();
+    let mut replaced = Vec::new();
+    for (line, t) in takes {
+        if asked.insert(t.path.clone())
+            && let Some(bytes) = read(&t.path)
+        {
             let id = TakeId::of(&t.path, &bytes);
             out.0.insert(t.path.clone(), (bytes, id));
         }
         if out.0.get(&t.path).is_none_or(|(_, id)| id != t) {
-            return None;
+            replaced.push((*line, t.clone()));
         }
     }
-    Some(out)
+    (out, replaced)
+}
+
+/// A stored voice some of whose takes are `replaced` (round FD, item 6):
+/// what says their lines instead ([`Mended`]: each such line's takes as
+/// announcer `kept` draws them `of` the play from shuffles of its `seed`,
+/// as [`Made::Seeded`] does), and the sounds it decodes: the takes found
+/// as they were, as [`stored_wanted`] has them, then each such line's
+/// drawn takes not among them.
+fn mended(
+    stored: &[(Line, TakeId)],
+    replaced: Vec<(Line, TakeId)>,
+    kept: &Kept,
+    of: For,
+    seed: u64,
+) -> (Mended, Vec<(Line, Vec<RelPathBuf>)>) {
+    let standing: Vec<(Line, TakeId)> = stored
+        .iter()
+        .filter(|s| !replaced.contains(s))
+        .cloned()
+        .collect();
+    let mut wanted = stored_wanted(&standing, kept, of, seed);
+    let draws = of.wanted(kept, &mut Shuffles::new(seed));
+    let mut drawn: Vec<(Line, Vec<String>)> = Vec::new();
+    for (line, _) in &replaced {
+        if drawn.iter().any(|(l, _)| l == line) {
+            continue;
+        }
+        let files = draws
+            .iter()
+            .find(|(l, _)| l == line)
+            .map(|(_, f)| f.clone())
+            .unwrap_or_default();
+        drawn.push((*line, files.iter().map(ToString::to_string).collect()));
+        let at = match wanted.iter().position(|(l, _)| l == line) {
+            Some(at) => at,
+            None => {
+                wanted.push((*line, Vec::new()));
+                wanted.len() - 1
+            }
+        };
+        for f in files {
+            if !wanted[at].1.contains(&f) {
+                wanted[at].1.push(f);
+            }
+        }
+    }
+    wanted.retain(|(_, files)| !files.is_empty());
+    (Mended { replaced, drawn }, wanted)
 }
 
 /// The player's values `current` for the play's own announcer, its
@@ -982,10 +1045,11 @@ mod tests {
         );
     }
 
-    /// A voice's plan: a replay's stored takes where every one reads as
-    /// it was, each path read once and none past the first not as it
-    /// was, their bytes kept with their takes; else drawn from the run's
-    /// turns as [`draw`] has it, and none where they are not at hand.
+    /// A voice's plan: a replay's stored takes, each path read once,
+    /// their bytes kept with their takes; each take as it was kept, those
+    /// gone or changed replaced by their lines' takes as drawn from the
+    /// play's seed (round FD, item 6); else drawn from the run's turns as
+    /// [`draw`] has it, and none where they are not at hand.
     #[test]
     fn a_voice_is_planned_from_its_stored_takes_or_drawn() {
         let kept = pack();
@@ -1035,9 +1099,12 @@ mod tests {
             ))
         );
         assert_eq!(plan.stored.take("gameplay comment hot/4.ogg"), None);
-        // One changed: read no further, drawn from the play's seed.
+        // Every one changed (round FD, item 6: until then, read no further
+        // and every take drawn from the play's seed): each path read
+        // once, every take replaced by its line's as drawn from the
+        // play's seed, those decoded, the bytes read kept.
         let mut asked = Vec::new();
-        let plan = Plan::make(
+        let mut plan = Plan::make(
             &takes,
             "own",
             &kept,
@@ -1052,18 +1119,80 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(asked, ["gameplay ready/2.ogg"]);
-        let (made, wanted) = draw(&takes, "own", &kept, OF, &mut Bags::new(3));
-        assert_eq!((plan.made, plan.wanted), (made, wanted));
-        assert!(plan.stored.0.is_empty());
-        // One gone, the same.
+        assert_eq!(asked.len(), 3);
+        let drawn = OF.wanted(&kept, &mut Shuffles::new(5));
+        let of = |line: Line| {
+            drawn
+                .iter()
+                .find(|(l, _)| *l == line)
+                .map(|(_, f)| f.clone())
+                .unwrap()
+        };
+        let names = |f: Vec<RelPathBuf>| f.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let Some(Made::Mended(m)) = &plan.made else {
+            panic!("{:?}", plan.made);
+        };
+        assert_eq!(m.replaced, stored);
+        assert_eq!(
+            m.drawn,
+            [
+                (Line::Ready, names(of(Line::Ready))),
+                (Line::CommentHot, names(of(Line::CommentHot))),
+                (Line::Cheer, names(of(Line::Cheer))),
+            ]
+        );
+        // (The results' line first: none standing, drawn as a version 1
+        // log's are.)
+        assert_eq!(
+            plan.wanted,
+            [
+                (Line::Cheer, of(Line::Cheer)),
+                (Line::Ready, of(Line::Ready)),
+                (Line::CommentHot, of(Line::CommentHot)),
+            ]
+        );
+        assert_eq!(
+            plan.stored.take("gameplay ready/2.ogg").map(|(b, _)| b),
+            Some(b"gameplay ready/2.ogg!".to_vec())
+        );
+        // One gone: the others as they were, its line's takes as drawn
+        // after them (those not among them).
         let gone = |p: &str| (!p.contains("/1.")).then(|| p.as_bytes().to_vec());
         let plan = Plan::make(&takes, "own", &kept, OF, gone, |draw| {
             draw(&mut run);
             true
         })
         .unwrap();
-        assert_eq!(plan.made, Some(Made::Seeded));
+        let Some(Made::Mended(m)) = &plan.made else {
+            panic!("{:?}", plan.made);
+        };
+        assert_eq!(
+            m.replaced,
+            [(Line::CommentHot, take("gameplay comment hot/1.ogg"))]
+        );
+        assert_eq!(m.drawn, [(Line::CommentHot, names(of(Line::CommentHot)))]);
+        let four = RelPathBuf::from("gameplay comment hot/4.ogg");
+        let mut hot = vec![four.clone()];
+        hot.extend(of(Line::CommentHot).into_iter().filter(|f| *f != four));
+        assert_eq!(plan.wanted[1], (Line::CommentHot, hot));
+        assert_eq!(
+            plan.wanted[2],
+            (
+                Line::Cheer,
+                vec![RelPathBuf::from("gameplay comment hot/4.ogg")]
+            )
+        );
+        // Takes added: nothing replaced, as stored.
+        let plan = Plan::make(
+            &takes,
+            "own",
+            &kept,
+            OF,
+            |p| Some(p.as_bytes().to_vec()),
+            |_| true,
+        )
+        .unwrap();
+        assert_eq!(plan.made, Some(Made::Stored));
         // A play's, from the run's turns as drawn; none without them.
         let plan = Plan::make(
             &Takes::Play,
@@ -1187,12 +1316,17 @@ mod tests {
                 cheer,
             ]
         );
+        // Each take as it was, or replaced (round FD, item 6): every one
+        // changed, or the one gone.
         let read = |p: &str| Some(p.as_bytes().to_vec());
-        assert!(read_as_they_were(&stored, read).is_some());
+        assert!(read_stored(&stored, read).1.is_empty());
         let changed = |p: &str| Some(format!("{p}!").into_bytes());
-        assert!(read_as_they_were(&stored, changed).is_none());
+        assert_eq!(read_stored(&stored, changed).1, stored);
         let gone = |p: &str| (!p.contains("/1.")).then(|| p.as_bytes().to_vec());
-        assert!(read_as_they_were(&stored, gone).is_none());
+        assert_eq!(
+            read_stored(&stored, gone).1,
+            [(Line::CommentHot, take("gameplay comment hot/1.ogg"))]
+        );
         // Version 2: the results' takes it holds, checked as the others.
         l.results.push(LogTake {
             line: "evaluation cheer".into(),
@@ -1210,7 +1344,10 @@ mod tests {
         );
         assert_eq!(wanted.iter().filter(|(l, _)| *l == Line::Cheer).count(), 1);
         let gone = |p: &str| (!p.contains("cheer")).then(|| p.as_bytes().to_vec());
-        assert!(read_as_they_were(&stored, gone).is_none());
+        assert_eq!(
+            read_stored(&stored, gone).1,
+            [(Line::Cheer, take("evaluation cheer/3.ogg"))]
+        );
     }
 
     /// The play's own announcer resolved as the play had it: its

@@ -6,10 +6,12 @@
 //! the same song times (each line's start the same distance from the
 //! first's, to the millisecond the records keep), from the takes the log
 //! names; the player's announcer off, a replay says nothing; a play with
-//! an announcer of a song folder whose take is replaced since, or which
-//! is gone, replayed with the moments told again (by its own announcer
-//! with the takes it has, or the player's). The record's file holds the
-//! log; the summary and the export's summary hold nothing of it.
+//! an announcer of a song folder whose take is replaced since replayed
+//! with every other take as stored, the replaced one's line by the take
+//! there is, each line at its song time (round FD, item 6), its record
+//! saying which line's take was replaced; the announcer gone, with the
+//! moments told again by the player's. The record's file holds the log;
+//! the summary and the export's summary hold nothing of it.
 //! Skipped where there is no GPU adapter (CI).
 
 mod common;
@@ -255,8 +257,9 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     let tones = said_since(&said, from);
     let (tones_id, log, _) = newest(&plays, &plays_dir);
     assert_eq!(log.expect("its log").announcer.id, "tones log");
-    // A take replaced since: the moments told again with the takes it
-    // has, the replaced one among them.
+    // A take replaced since (round FD, item 6; until then, the moments
+    // told again with the takes it has): the others said as stored, its
+    // line by the take there is, every line at its song time.
     std::fs::write(
         root.join("Announcers/Tones Log/gameplay here we go normal/a.wav"),
         common::tone(0.5, 660.0, 0.25),
@@ -265,14 +268,21 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     let from = said.count("a play's line said");
     rig.play(replays::request(&plays, &tones_id, false));
     let again = said_since(&said, from);
-    assert_eq!(told(&said), "told again");
+    assert_eq!(told(&said), "stored");
     assert_eq!(
-        again[..tones.len()]
-            .iter()
-            .map(|l| &l.0)
-            .collect::<Vec<_>>(),
-        tones.iter().map(|l| &l.0).collect::<Vec<_>>()
+        said.field("the play's announcer", "replaced")
+            .pop()
+            .as_deref(),
+        Some("gameplay here we go normal")
     );
+    assert!(again.len() >= tones.len(), "{again:?} {tones:?}");
+    for ((a, at), (b, bt)) in from_first(&tones)
+        .iter()
+        .zip(from_first(&again[..tones.len()]))
+    {
+        assert_eq!(*a, b);
+        assert!((at - bt).abs() <= 0.0015, "{a}: {at} and {bt}");
+    }
     // The pack gone (the song folders' announcers looked for again): our
     // announcer, the player's, tells the play's moments.
     ddi_desktop::library::set_extra_folders(std::slice::from_ref(&empty));

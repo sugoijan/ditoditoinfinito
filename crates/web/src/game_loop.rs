@@ -1865,6 +1865,9 @@ fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
         "soundEnd": said.iter().map(|l| l.sound_end).collect::<Vec<_>>(),
         "missing": a.missing(),
         "absent": a.absent(),
+        // A replay's stored takes gone or changed since its play, each
+        // its line and path (round FD).
+        "replaced": a.replaced(),
         "dropped": a.dropped(),
         "trace": a.entries().collect::<Vec<_>>(),
         "speaking": a.now_speaking(),
