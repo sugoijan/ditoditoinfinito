@@ -1088,4 +1088,5 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     assert_ne!(results_said(&seeded), in_play);
 }
 
+mod spot_aim;
 mod spots;

@@ -948,6 +948,23 @@ impl<B> Voice<B> {
         Some((found, &d.buffer, d.tail))
     }
 
+    /// How long the take `line` (or the first of its chain decoded) would
+    /// be said with next, for a moment that knows `facts`, is voiced,
+    /// seconds, its sound's length by `duration` (as the director's
+    /// [`Lines::peek`] has it): none where it has none for them.
+    pub fn next_voiced(
+        &self,
+        line: Line,
+        facts: &Facts,
+        duration: impl Fn(&B) -> f64,
+    ) -> Option<f64> {
+        let found = self.find(line)?;
+        let sounds = &self.lines[&found];
+        let at = self.pick_given(found, facts)?;
+        let d = &sounds[at % sounds.len()];
+        Some(voiced_length(duration(&d.buffer), d.tail))
+    }
+
     /// [`Voice::peek`], the line's next sound then the one after.
     pub fn next(&mut self, line: Line) -> Option<(Line, &B)> {
         self.next_tailed(line).map(|(found, b, _)| (found, b))
@@ -1773,6 +1790,11 @@ pub struct Announcer<B> {
     /// of one's own handed them by its outlook, or a studio's scene
     /// ([`Announcer::with_spots`]), fed each frame's judgments.
     spots: Option<spots::Watching>,
+    /// Spot ahead's moment in the frame's batch and its aim (round S9B):
+    /// the voice's end, how long before the spot's first note, how long
+    /// the beats counted there take (seconds as heard), noted on its
+    /// entry as it is decided ([`Announcer::decide`]).
+    aimed: Option<(usize, f64, f64, f64)>,
     /// The play's mistakes so far, each one's number its moments' subject
     /// (round S3b: one mistake, one line).
     mistakes: u32,
@@ -1886,6 +1908,7 @@ impl<B> Announcer<B> {
             expected: None,
             comeback: None,
             spots: None,
+            aimed: None,
             mistakes: 0,
             unsaid: None,
             stage: None,
@@ -2387,6 +2410,7 @@ impl<B> Announcer<B> {
         t: f64,
         moments: &[Raised],
     ) -> usize {
+        let aimed = self.aimed.take();
         // A frame that raises nothing while nothing comes due: no work.
         if moments.is_empty() && self.dues.is_empty() && !self.director.changes_by(t) {
             return self.director.next_id();
@@ -2416,6 +2440,17 @@ impl<B> Announcer<B> {
             if !moments.is_empty() {
                 self.director.frame(t, moments, &mut lines);
                 changed = true;
+            }
+        }
+        // Spot ahead's aim noted on its entry (round S9B).
+        if let Some((i, end, before, beats)) = aimed {
+            let id = self
+                .director
+                .entries_from(first)
+                .find(|e| e.moment == Some(i))
+                .map(|e| e.id);
+            if let Some(id) = id {
+                self.director.aimed(id, end, before, beats);
             }
         }
         if let Some(r) = self.recorder.as_mut()
@@ -2760,9 +2795,28 @@ impl<B> Announcer<B> {
             .is_some_and(|w| !w.life(m.song_time, f64::from(m.life)).is_empty());
         // The trouble spots (round S6b): one gone through clean, one ahead;
         // at the latest at the play's end past its last note (review 5:
-        // a spot holding the chart's last step), never after a fail.
+        // a spot holding the chart's last step), never after a fail. Spot
+        // ahead raised where the take it would be said with, started now,
+        // would end its voice by its aim (round S9B; none where the voice
+        // has no take of it for the moment now).
+        let facts = self
+            .spots
+            .as_ref()
+            .filter(|_| dancing && !in_stage)
+            .map(|_| self.facts_now(m, None));
+        let (voice, timing) = (&self.voice, self.timing);
         let spot = match self.spots.as_mut() {
-            Some(s) if dancing && !in_stage => s.due(m.song_time),
+            Some(s) if dancing && !in_stage => s.due(m.song_time, |aim| {
+                let voiced = facts.as_ref().and_then(|f| {
+                    voice.as_ref().and_then(|v| {
+                        v.borrow()
+                            .next_voiced(Line::SpotAhead, f, |b| audio.duration(b))
+                    })
+                });
+                voiced.is_some_and(|voiced| {
+                    t + voiced >= timing.at(aim.first_note) - aim.before(timing.rate)
+                })
+            }),
             Some(s) if !in_stage && !m.failed && (m.outro || m.ended) => s.ended(),
             _ => spots::Due::default(),
         };
@@ -2874,15 +2928,20 @@ impl<B> Announcer<B> {
         }
         // Spot ahead only where the voice has it (O7: silent where a pack
         // has no line; our own's since round R5D without a switch): its
-        // voice to end before the spot's first note.
-        if let Some(first) = spot.ahead
+        // voice aimed to end by its aim (round S9B), and to end before the
+        // spot's first note at the latest, where it waits behind another.
+        if let Some(aim) = spot.ahead
             && self
                 .voice
                 .as_ref()
                 .is_some_and(|v| v.borrow().find(Line::SpotAhead).is_some())
         {
+            let by = self.timing.at(aim.first_note);
+            let before = aim.before(self.timing.rate);
+            let beats = aim.beats / self.timing.rate.max(1e-6);
+            self.aimed = Some((batch.len(), by - before, before, beats));
             batch.push(Raised {
-                until: Some(self.timing.at(first)),
+                until: Some(by),
                 ..of(Line::SpotAhead)
             });
         }

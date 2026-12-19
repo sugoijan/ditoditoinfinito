@@ -391,6 +391,17 @@ pub enum Step {
         at: f64,
         until: f64,
     },
+    /// A warning ahead of a time ([`crate::Tag::Ahead`]) raised by the
+    /// game for its voice, said at once, to end at `end`: `before` seconds
+    /// before the time it must have ended by, where the beats the game
+    /// counts there take `beats` seconds (round S9B: a trouble spot's
+    /// warning, aimed four beats before the spot within one to two
+    /// seconds). Noted by the game ([`crate::Director::aimed`]).
+    Aimed {
+        end: f64,
+        before: f64,
+        beats: f64,
+    },
 }
 
 /// What holds a remark back (round S2d, [`crate::Spacing`]).
