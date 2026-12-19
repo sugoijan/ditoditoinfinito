@@ -1487,6 +1487,31 @@ fn a_recordings_other_marks_on_other_lines_are_said_lost() {
     )
     .unwrap();
     assert_eq!(other.lost, [Lost::Script, Lost::Marks(1)]);
+    assert!(other.twice.is_empty());
+    // Round FD, item 1: one recording taken twice for one line with
+    // other marks (refused whole until then): read, the draft keeps it
+    // once (the first `when` and sense its takes give), and the plan
+    // says it for that line rather than as lost.
+    let twice = "local pack = Announcer.pack()\n\
+                 pack:take('en/gameplay ready/a.ogg')\n\
+                 pack:take('en/gameplay ready/a.ogg', { when = { plays_at_least = 2 } })\n\
+                 return pack\n";
+    let plan = read_pack(&files, Some(ini), Some(twice)).unwrap();
+    assert_eq!(plan.lost, [Lost::Script]);
+    assert_eq!(
+        plan.twice,
+        [crate::announcer::pool::Twice {
+            file: "en/gameplay ready/a.ogg".into(),
+            line: Line::Ready,
+            tags: false,
+            when: true,
+            sense: false,
+        }]
+    );
+    assert!(
+        plan.takes["P/en/gameplay ready/a.ogg"].when.is_some(),
+        "the first `when` either gives, as for other lines"
+    );
 }
 
 /// Review 5 (packs L1): the studio warns of a take still speaking when

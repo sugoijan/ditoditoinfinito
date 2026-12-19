@@ -1575,43 +1575,99 @@ fn an_imported_pack_never_passes_for_ours() {
     assert!(is_bundled(&bundled_key("Clank")));
 }
 
-/// Review 5 (packs M1): marks are kept per line and file, so one file
-/// taken twice for one line with different marks would mark both copies
-/// alike (the plain take made conditional) and the studio would read
-/// other marks than the game. The reader refuses it, naming the file.
+/// Review 5 (packs M1) kept apart, round FD (item 1, the maintainer,
+/// 2026-12-19: "Prefer a warning instead of a refusal"): one file taken
+/// twice for one line with another `when`, sense or tags is two takes,
+/// each with its own marks (never merged: the plain take stays plain),
+/// and a warning naming the file, the line and how they differ; until
+/// then refused whole. Review 5's cases, each now two takes.
 #[test]
-fn a_file_taken_twice_for_one_line_with_other_marks_is_refused() {
-    use ddi_noteskin::params::Values;
-    for (case, second) in [
+fn a_file_taken_twice_for_one_line_with_other_marks_is_two_takes_and_a_warning() {
+    use ddi_noteskin::params::{Value, Values};
+    use pool::Twice;
+    const FILE: &str = "en/gameplay ready/ready.ogg";
+    for (case, first, second, differ) in [
         (
             "a plain take and a conditioned one",
+            "{}",
             "{ when = { plays_at_least = 50 } }",
+            (false, true, false),
         ),
-        ("a plain take and a neutral one", "{ sense = \"neutral\" }"),
-        ("two conditions", "{ when = { plays_at_least = 5 } }"),
+        (
+            "a plain take and a neutral one",
+            "{}",
+            "{ sense = \"neutral\" }",
+            (false, false, true),
+        ),
+        (
+            "two conditions",
+            "{ when = { plays_below = 5 } }",
+            "{ when = { plays_at_least = 5 } }",
+            (false, true, false),
+        ),
+        (
+            "a plain take and a tagged one",
+            "{}",
+            "{ tags = { \"loud\" } }",
+            (true, false, false),
+        ),
     ] {
-        let first = if case == "two conditions" {
-            "{ when = { plays_below = 5 } }"
-        } else {
-            "{}"
-        };
         let script = format!(
             "local pack = Announcer.pack()\n\
-             pack:take(\"en/gameplay ready/ready.ogg\", {first})\n\
-             pack:take(\"en/gameplay ready/ready.ogg\", {second})\n\
+             pack:take(\"{FILE}\", {first})\n\
+             pack:take(\"{FILE}\", {second})\n\
+             pack:tag(\"loud\", {{ label = \"Loud lines\" }})\n\
              return pack"
         );
-        let refused = scripted(&script)
-            .offered(&Values::new(), "en")
-            .refused
-            .unwrap_or_else(|| panic!("{case}: accepted"));
-        assert!(
-            refused.contains("en/gameplay ready/ready.ogg") && refused.contains("gameplay ready"),
-            "{case}: {refused}"
+        let kept = scripted(&script);
+        assert_eq!(kept.offered(&Values::new(), "en").refused, None, "{case}");
+        let twice = vec![Twice {
+            file: FILE.into(),
+            line: Line::Ready,
+            tags: differ.0,
+            when: differ.1,
+            sense: differ.2,
+        }];
+        assert_eq!(
+            kept.pool_with(&Values::new(), "en").0.twice,
+            twice,
+            "{case}"
         );
+        let resolved = kept.resolve(&Values::new(), "en");
+        assert_eq!(resolved.marks.twice, twice, "{case}");
+        assert_eq!(resolved.lines["gameplay ready"].len(), 2, "{case}");
+        let marks = &resolved.marks;
+        let at = |k| {
+            marks
+                .take_at("gameplay ready", FILE, k)
+                .map(|m| (m.sense, m.when.clone()))
+                .unwrap_or_default()
+        };
+        if differ.0 {
+            // The same marks (none): no take's own, a weight of two; the
+            // tag switched off leaves the plain take, as before round FD.
+            assert_eq!((at(0), at(1)), (Default::default(), Default::default()));
+            let off = Values::from([("tag.loud".to_string(), Value::Bool(false))]);
+            assert_eq!(
+                kept.resolve(&off, "en").lines["gameplay ready"].len(),
+                1,
+                "{case}"
+            );
+            continue;
+        }
+        assert_ne!(at(0), at(1), "{case}: each its own");
+        assert_eq!(at(2), at(0), "{case}: wrapping");
+        let plain = case.starts_with("a plain");
+        assert_eq!(
+            at(0) == Default::default(),
+            plain,
+            "{case}: the plain take stays plain"
+        );
+        assert_eq!(marks.has_conditions("gameplay ready"), differ.1, "{case}");
     }
-    // Through a loop over every file and a take of one of them after it.
-    let refused = scripted(
+    // Through a loop over every file and a take of one of them after it:
+    // the same, the warning naming it.
+    let kept = scripted(
         r#"
 local pack = Announcer.pack()
 for _, f in ipairs(Announcer.files()) do
@@ -1620,10 +1676,16 @@ end
 pack:take("en/gameplay ready/ready.ogg", { when = { plays_at_least = 50 } })
 return pack
 "#,
-    )
-    .offered(&Values::new(), "en")
-    .refused;
-    assert!(refused.is_some_and(|r| r.contains("en/gameplay ready/ready.ogg")));
+    );
+    assert_eq!(kept.offered(&Values::new(), "en").refused, None);
+    let twice = kept.pool_with(&Values::new(), "en").0.twice;
+    assert_eq!(
+        twice
+            .iter()
+            .map(|t| (t.file.as_str(), t.line, t.when))
+            .collect::<Vec<_>>(),
+        [(FILE, Line::Ready, true)]
+    );
 }
 
 /// Review 5 (packs M1): the same file twice for one line with the same
@@ -1645,6 +1707,8 @@ return pack
 "#,
     );
     assert_eq!(kept.offered(&Values::new(), "en").refused, None);
+    // No warning (round FD): the same marks twice is a weight.
+    assert!(kept.pool_with(&Values::new(), "en").0.twice.is_empty());
     let mixed = Values::from([(
         pool::LANGUAGE.to_string(),
         ddi_noteskin::params::Value::Text(pool::MIXED.into()),

@@ -448,14 +448,19 @@ fn take_each(
             let (plain, conditioned) = count(line);
             let picks = if kept.marks.has_conditions(folder) {
                 // Walked in its turn's order, each kind counted apart (a
-                // take whose `when` asks nothing is plain).
+                // take whose `when` asks nothing is plain); a file several
+                // takes share, its `k`th sound kept the `k`th's (round FD,
+                // as the voice marks it: `Marks::take_at`).
                 let (mut p, mut c) = (0, 0);
+                let mut kept_of: HashMap<&str, usize> = HashMap::new();
                 bags.draw(&key, line, files, files.len())
                     .into_iter()
                     .filter(|&i| {
+                        let file = files[i].as_str();
+                        let k = kept_of.get(file).copied().unwrap_or(0);
                         let always = kept
                             .marks
-                            .take(folder, files[i].as_str())
+                            .take_at(folder, file, k)
                             .and_then(|m| m.when.as_ref())
                             .is_none_or(When::is_always);
                         let (n, most) = if always {
@@ -464,7 +469,11 @@ fn take_each(
                             (&mut c, conditioned)
                         };
                         *n += 1;
-                        *n <= most
+                        let keep = *n <= most;
+                        if keep {
+                            *kept_of.entry(file).or_default() += 1;
+                        }
+                        keep
                     })
                     .collect()
             } else {
@@ -656,6 +665,10 @@ pub struct Voice<B> {
     /// Its pack's senses and conditions for its takes, by line and file
     /// ([`file_id`]).
     take_marks: HashMap<(Line, u64), TakeMark>,
+    /// A file several takes of a line share with other marks (round FD,
+    /// item 1, `Marks::each`): each of its sounds' marks in order, its
+    /// `k`th sound the voice holds for the line saying the `k`th.
+    each_marks: HashMap<(Line, u64), Vec<TakeMark>>,
 }
 
 /// What a voice tells of each take as its line starts: the line and the
@@ -680,6 +693,7 @@ impl<B> Default for Voice<B> {
             heard: None,
             line_marks: BTreeMap::new(),
             take_marks: HashMap::new(),
+            each_marks: HashMap::new(),
         }
     }
 }
@@ -730,11 +744,44 @@ impl<B> Voice<B> {
                     .map(move |(file, m)| ((line, file_id(file)), m.clone()))
             })
             .collect();
+        self.each_marks = marks
+            .each
+            .iter()
+            .filter_map(|(folder, files)| Some((Line::parse(folder)?, files)))
+            .flat_map(|(line, files)| {
+                files
+                    .iter()
+                    .map(move |(file, m)| ((line, file_id(file)), m.clone()))
+            })
+            .collect();
+        // Said as the voice is made, the pack read (round FD, item 1).
+        for t in &marks.twice {
+            ddi_log::info!(
+                target: "ddi::announcer",
+                line = %crate::said::line(&t.line.folder()),
+                differ = t.differ(),
+                "a sound is taken twice for one line: each take is its own"
+            );
+        }
     }
 
-    /// The pack's mark for `line`'s decoded sound `d`, if it has one.
+    /// The pack's mark for `line`'s decoded sound `d`, if it has one: of
+    /// a file several takes of the line share with other marks, the
+    /// mark of the take its place among the file's sounds the voice
+    /// holds for the line says ([`Voice::each_marks`]).
     fn mark_of(&self, line: Line, d: &Decoded<B>) -> Option<&TakeMark> {
-        self.take_marks.get(&(line, d.file?))
+        let file = d.file?;
+        if let Some(each) = self.each_marks.get(&(line, file)).filter(|e| !e.is_empty()) {
+            let k = self
+                .lines
+                .get(&line)?
+                .iter()
+                .take_while(|o| !std::ptr::eq(*o, d))
+                .filter(|o| o.file == Some(file))
+                .count();
+            return each.get(k % each.len());
+        }
+        self.take_marks.get(&(line, file))
     }
 
     /// `line`'s decoded sound `d`, `length` seconds long, as the director
