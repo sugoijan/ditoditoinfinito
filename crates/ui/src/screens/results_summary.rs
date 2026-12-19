@@ -10,7 +10,7 @@
 //! counts a tier, a failed play's full combo's kind, DDR A's flare skill,
 //! FFR's totals).
 
-use ddi_engine::rules::{RulesetKey, danoni, ddi, presets};
+use ddi_engine::rules::RulesetKey;
 use ddi_engine::Ruleset;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{history as hm, results as rm};
@@ -24,21 +24,12 @@ use super::play::{
     shown_names, tally_stats, timing_stats,
 };
 
-/// The ruleset `key` names, built for no chart: its names, windows and
-/// stray presses, which is all a summary's results read of it (a chart
-/// changes only how holds are judged and Dancing☆Onigiri's gauge).
+/// The ruleset `key` names, built for no chart
+/// ([`RulesetKey::build_for`]): its names, windows and stray presses,
+/// which is all a summary's results read of it (a chart changes only how
+/// holds are judged and Dancing☆Onigiri's gauge).
 pub fn ruleset_of(key: &RulesetKey) -> Ruleset {
-    match key.id.as_str() {
-        "danoni" => match &key.danoni {
-            Some(options) => danoni::ruleset(None, options),
-            None => presets::danoni(),
-        },
-        "calibration" => presets::calibration(),
-        ddi::ID => ddi::ruleset(&key.ddi.unwrap_or_default()),
-        id => presets::by_id(id)
-            .unwrap_or_else(presets::itg)
-            .with_stepmania(&key.stepmania),
-    }
+    key.build_for(None)
 }
 
 /// The results' data of the kept play `s`: its song's `title` and
@@ -111,6 +102,7 @@ pub fn summary_data(s: &SummaryShown, title: &str, artist: &str, chart: &str) ->
 #[cfg(test)]
 mod tests {
     use ddi_chart::Layout;
+    use ddi_engine::rules::presets;
 
     use super::*;
     use crate::screens::play::{PlayInfo, results_data};
@@ -126,6 +118,101 @@ mod tests {
             quit: false,
             when: "2026-12-09 14:50".into(),
             why: SummaryWhy::Gone,
+        }
+    }
+
+    /// The ruleset a summary's results read, for every key a play may
+    /// have kept (every preset, an id no preset has, each hold style,
+    /// Dancing☆Onigiri with and without its options, DDI's options, the
+    /// StepMania options): as it was built here before it was the
+    /// engine's (`RulesetKey::build_for` with no chart), field by field.
+    #[test]
+    fn a_summarys_ruleset_is_built_as_before_for_every_key() {
+        use ddi_engine::rules::presets::HoldStyle;
+        use ddi_engine::rules::{StepManiaOptions, danoni, ddi};
+        // `ruleset_of` as it was (round DW).
+        fn before(key: &RulesetKey) -> Ruleset {
+            match key.id.as_str() {
+                "danoni" => match &key.danoni {
+                    Some(options) => danoni::ruleset(None, options),
+                    None => presets::danoni(),
+                },
+                "calibration" => presets::calibration(),
+                ddi::ID => ddi::ruleset(&key.ddi.unwrap_or_default()),
+                id => presets::by_id(id)
+                    .unwrap_or_else(presets::itg)
+                    .with_stepmania(&key.stepmania),
+            }
+        }
+        let stepmania = StepManiaOptions {
+            judge: 7,
+            life: 2,
+            ..StepManiaOptions::default()
+        };
+        let mut keys = Vec::new();
+        for id in [
+            "ddi",
+            "itg",
+            "itg-fa+",
+            "sm5",
+            "ddr-a",
+            "ddr-x",
+            "ddr-extreme",
+            "ffr",
+            "calibration",
+            "danoni",
+            "no-such-rules",
+        ] {
+            for holds in [HoldStyle::ByGame, HoldStyle::Dance, HoldStyle::Ticked] {
+                for stepmania in [StepManiaOptions::default(), stepmania] {
+                    keys.push(RulesetKey {
+                        id: id.into(),
+                        holds,
+                        danoni: None,
+                        stepmania,
+                        ddi: None,
+                    });
+                }
+            }
+        }
+        for range in danoni::JudgeRange::ALL {
+            keys.push(RulesetKey {
+                id: "danoni".into(),
+                holds: HoldStyle::Dance,
+                danoni: Some(danoni::DanoniOptions {
+                    gauge: Some("Hard".into()),
+                    range,
+                    excessive: Some(true),
+                }),
+                stepmania: StepManiaOptions::default(),
+                ddi: None,
+            });
+        }
+        for difficulty in ddi::Difficulty::ALL {
+            for (boos, practice) in [(false, false), (true, false), (false, true)] {
+                keys.push(RulesetKey {
+                    ddi: Some(ddi::DdiOptions {
+                        difficulty,
+                        boos,
+                        practice,
+                    }),
+                    ..ddi_key()
+                });
+            }
+        }
+        for key in &keys {
+            let (a, b) = (before(key), ruleset_of(key));
+            assert_eq!(
+                (&a.id, &a.name, a.approximate, &a.judge, &a.combo, &a.fail),
+                (&b.id, &b.name, b.approximate, &b.judge, &b.combo, &b.fail),
+                "{key:?}"
+            );
+            assert_eq!(
+                (&a.grades, &a.names, &a.danoni, &a.stepmania, &a.ddi),
+                (&b.grades, &b.names, &b.danoni, &b.stepmania, &b.ddi),
+                "{key:?}"
+            );
+            assert_eq!(a.key(), b.key(), "{key:?}");
         }
     }
 
