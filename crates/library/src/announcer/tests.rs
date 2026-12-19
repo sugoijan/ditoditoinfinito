@@ -1751,6 +1751,50 @@ return pack
     );
 }
 
+/// Review 6, packs L1: the voice's log names a file taken twice for one
+/// line only where the player's choices keep both its takes: not where a
+/// tag switched off leaves one, nor for a language the player does not
+/// hear.
+#[test]
+fn a_file_taken_twice_is_named_only_where_both_its_takes_are_kept() {
+    use ddi_noteskin::params::{Value, Values};
+    let kept = scripted(
+        r#"
+local pack = Announcer.pack()
+pack:take("en/gameplay ready/ready.ogg")
+pack:take("en/gameplay ready/ready.ogg", { tags = { "loud" } })
+pack:take("ja/gameplay cleared/cleared 1.ogg")
+pack:take("ja/gameplay cleared/cleared 1.ogg", { when = { plays_at_least = 2 } })
+pack:tag("loud", { label = "Loud lines" })
+pack:languages({ "en", "ja" }, { mixed = true })
+return pack
+"#,
+    );
+    let twice = |values: &Values, game: &str| {
+        let resolved = kept.resolve(values, game);
+        (resolved.marks.twice.iter())
+            .map(|t| (t.file.clone(), t.line))
+            .collect::<Vec<_>>()
+    };
+    let ready = ("en/gameplay ready/ready.ogg".to_string(), Line::Ready);
+    let cleared = (
+        "ja/gameplay cleared/cleared 1.ogg".to_string(),
+        Line::Cleared,
+    );
+    assert_eq!(twice(&Values::new(), "en"), std::slice::from_ref(&ready));
+    let off = Values::from([("tag.loud".to_string(), Value::Bool(false))]);
+    assert_eq!(kept.resolve(&off, "en").lines["gameplay ready"].len(), 1);
+    assert_eq!(twice(&off, "en"), []);
+    let ja = Values::from([(pool::LANGUAGE.to_string(), Value::Text("ja".into()))]);
+    assert_eq!(twice(&ja, "en"), std::slice::from_ref(&cleared));
+    let mixed = Values::from([(pool::LANGUAGE.to_string(), Value::Text(pool::MIXED.into()))]);
+    let mut both = twice(&mixed, "en");
+    both.sort();
+    let mut all = vec![ready, cleared];
+    all.sort();
+    assert_eq!(both, all);
+}
+
 /// The fenced Lua examples of `docs/announcer-lines.md` that are whole
 /// scripts (they return their pack), each with its leading indent cut.
 fn docs_scripts() -> Vec<String> {

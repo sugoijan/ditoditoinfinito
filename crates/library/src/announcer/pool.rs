@@ -575,6 +575,9 @@ impl Pool {
         // Each line's files' sounds' marks, in the order listed (round FD:
         // a file several takes share keeps each take's own).
         let mut sounds: BTreeMap<(String, String), Vec<TakeMark>> = BTreeMap::new();
+        // How many of each line's file's takes give it sounds (review 6,
+        // packs L1: a file is said to be taken twice only where two are).
+        let mut kept: BTreeMap<(String, String), usize> = BTreeMap::new();
         for take in &self.takes {
             if take
                 .lang
@@ -597,6 +600,11 @@ impl Pool {
                 let of = sounds
                     .entry((folder.clone(), take.file.to_string()))
                     .or_default();
+                if copies > 0 {
+                    *kept
+                        .entry((folder.clone(), take.file.to_string()))
+                        .or_default() += 1;
+                }
                 let files = lines.entry(folder).or_default();
                 for _ in 0..copies {
                     files.push(take.file.clone());
@@ -619,7 +627,10 @@ impl Pool {
                 _ => {}
             }
         }
-        marks.twice = self.twice.clone();
+        marks.twice = (self.twice.iter())
+            .filter(|t| kept.get(&(t.line.folder(), t.file.clone())) >= Some(&2))
+            .cloned()
+            .collect();
         lines.retain(|_, f| !f.is_empty());
         for (line, mark) in &self.lines {
             if *mark != LineMark::default() {
