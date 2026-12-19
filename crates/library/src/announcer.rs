@@ -1223,11 +1223,14 @@ impl Kept {
             && (self.script.is_none() || self.others.is_empty())
     }
 
-    /// Its sounds for `line`, from the first of [`Line::chain`] it has.
+    /// Its sounds for `line`, from the first of [`Line::chain`] it has a
+    /// sound of (a line kept with none left passed over, as the studio's
+    /// scenes did: round EA, B6).
     pub fn files(&self, line: Line) -> Option<(Line, &[RelPathBuf])> {
-        line.chain()
-            .into_iter()
-            .find_map(|l| self.lines.get(&l.folder()).map(|f| (l, f.as_slice())))
+        line.chain().into_iter().find_map(|l| {
+            let files = self.lines.get(&l.folder())?;
+            (!files.is_empty()).then_some((l, files.as_slice()))
+        })
     }
 
     /// The sound Options speaks when it is chosen: one of `select music

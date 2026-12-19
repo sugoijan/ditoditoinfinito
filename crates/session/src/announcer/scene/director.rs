@@ -191,9 +191,10 @@ pub fn hear_of(
     match act {
         studio::Act::Hear(line) => Some((line, None)),
         studio::Act::HearTake(id) => Some((draft.take(id)?.line?, Some(Pin::Take(id)))),
-        studio::Act::HearShared(id, line) => {
-            draft.take(id)?.says(line).then_some((line, Some(Pin::Take(id))))
-        }
+        studio::Act::HearShared(id, line) => draft
+            .take(id)?
+            .says(line)
+            .then_some((line, Some(Pin::Take(id)))),
         studio::Act::HearExample(line, i) => {
             let path = examples.get(&line)?.get(i)?.sound.clone()?;
             Some((line, Some(Pin::Example(path))))
@@ -734,10 +735,7 @@ impl<H: SceneHost> Director<H> {
         let mut plan = Vec::new();
         let mut seen = BTreeSet::new();
         for &line in lines {
-            let Some((found, files)) = line.chain().into_iter().find_map(|l| {
-                let files = pack.kept.lines.get(&l.folder())?;
-                (!files.is_empty()).then_some((l, files))
-            }) else {
+            let Some((found, files)) = pack.kept.files(line) else {
                 continue;
             };
             if !seen.insert(found) {
