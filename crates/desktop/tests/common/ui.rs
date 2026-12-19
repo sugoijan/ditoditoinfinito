@@ -23,6 +23,18 @@ pub fn identity() -> FoldFn {
     Rc::new(str::to_string)
 }
 
+/// The theme's screens' environment for a screen made apart from the
+/// window's UI (a page, a dialog): desktop's, its motion reduced.
+pub fn env() -> Env {
+    let mut env = Env::new(
+        Rc::new(ddi_theme::Infinito::new()),
+        Rc::new(|s: &str| s.to_string()),
+    );
+    env.platform = ddi_ui::screens::data::Platform::Desktop;
+    env.reduced_motion.set(true);
+    env
+}
+
 /// The window's UI (`shell::theme_ui`) on `first`, its motion reduced
 /// where `reduced`, sized to `size` at a ratio of 1.
 pub fn theme(first: &str, fold: FoldFn, size: [u32; 2], reduced: bool) -> (Ui, Env) {

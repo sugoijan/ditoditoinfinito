@@ -16,27 +16,10 @@ use std::rc::Rc;
 use ddi_desktop::gpu::{self, Gpu};
 use ddi_library::announcer::Line;
 use ddi_ui::Ui;
-use ddi_ui::screens::data::Platform;
 use ddi_ui::screens::page::PageScreen;
 use ddi_ui::screens::studio::{self, View};
 use ddi_ui::screens::{DESIGN, Env};
 use ddi_ui::state::settings::Settings;
-
-fn env() -> Env {
-    let mut env = Env::new(
-        Rc::new(ddi_theme::Infinito::new()),
-        Rc::new(|s: &str| s.to_string()),
-    );
-    env.platform = Platform::Desktop;
-    env.reduced_motion.set(true);
-    env
-}
-
-fn frames(ui: &mut Ui, n: usize) {
-    for _ in 0..n {
-        ui.update(1.0 / 60.0);
-    }
-}
 
 /// The page of the marked sample with the details on or off, its button
 /// `button` focused (the page scrolled to it).
@@ -51,7 +34,7 @@ fn page_at(env: &Env, details: bool, button: &str, size: [u32; 2]) -> Ui {
         studio::NAME,
         studio::doc(&draft, &view, &examples, env.platform),
     ));
-    frames(&mut ui, 30);
+    common::ui::frames(&mut ui, 0.5);
     let items = env.state.borrow().page_items.clone();
     let at = items
         .iter()
@@ -70,7 +53,7 @@ fn page_at(env: &Env, details: bool, button: &str, size: [u32; 2]) -> Ui {
         common::ui::key_step(&mut ui, key, key);
     }
     assert_eq!(env.state.borrow().page_focus, at as i32, "{button}");
-    frames(&mut ui, 30);
+    common::ui::frames(&mut ui, 0.5);
     ui
 }
 
@@ -92,7 +75,7 @@ fn the_studio_chooses_a_lines_class_and_sense_and_a_takes_sense() {
             ..Settings::default()
         }
         .save();
-        let env = env();
+        let env = common::ui::env();
         let mut shoot = |ui: &mut Ui, name: &str| {
             let pixels = gpu.draw_offscreen(ui, size, format);
             assert!(pixels.chunks(4).any(|p| p[0] != pixels[0]), "{name}: drawn");
@@ -107,7 +90,7 @@ fn the_studio_chooses_a_lines_class_and_sense_and_a_takes_sense() {
             studio::class_dialog(env.clone(), &draft, Line::ComboStopped, Rc::new(|_, _| {}))
                 .expect("a moment");
         assert!(ui.push_dialog(dialog));
-        frames(&mut ui, 30);
+        common::ui::frames(&mut ui, 0.5);
         shoot(&mut ui, "class-open");
         // A take's Tags dialog with its sense (the 100 combo's, made
         // neutral by the pack).
@@ -122,7 +105,7 @@ fn the_studio_chooses_a_lines_class_and_sense_and_a_takes_sense() {
             .expect("a take");
         assert!(dialog.items().iter().any(|(id, _)| id == "sense:neutral"));
         assert!(ui.push_dialog(dialog));
-        frames(&mut ui, 30);
+        common::ui::frames(&mut ui, 0.5);
         shoot(&mut ui, "tags-sense");
         // The same zone with the details off: as before, no chooser.
         let mut ui = page_at(&env, false, &format!("button:add:{stopped}"), size);

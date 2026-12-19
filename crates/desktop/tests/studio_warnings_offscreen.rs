@@ -13,25 +13,8 @@ use std::rc::Rc;
 
 use ddi_desktop::gpu::{self, Gpu};
 use ddi_ui::Ui;
-use ddi_ui::screens::data::Platform;
-use ddi_ui::screens::{DESIGN, Env};
+use ddi_ui::screens::DESIGN;
 use ddi_ui::state::settings::Settings;
-
-fn env() -> Env {
-    let mut env = Env::new(
-        Rc::new(ddi_theme::Infinito::new()),
-        Rc::new(|s: &str| s.to_string()),
-    );
-    env.platform = Platform::Desktop;
-    env.reduced_motion.set(true);
-    env
-}
-
-fn frames(ui: &mut Ui, n: usize) {
-    for _ in 0..n {
-        ui.update(1.0 / 60.0);
-    }
-}
 
 #[test]
 fn the_studio_warns_of_a_packs_classes_senses_and_long_takes() {
@@ -50,12 +33,12 @@ fn the_studio_warns_of_a_packs_classes_senses_and_long_takes() {
             ..Settings::default()
         }
         .save();
-        let env = env();
+        let env = common::ui::env();
         let mut ui = Ui::new(DESIGN, ddi_ui::TextMode::Own, false);
         ui.set_focus_ring(false);
         common::ui::resize(&mut ui, size);
         ui.push(ddi_ui::screens::sample::studio_marked_screen(&env));
-        frames(&mut ui, 30);
+        common::ui::frames(&mut ui, 0.5);
         let items = env.state.borrow().page_items.clone();
         // Each zone with a warning: its Add button focused, the page
         // scrolled to it.
@@ -80,7 +63,7 @@ fn the_studio_warns_of_a_packs_classes_senses_and_long_takes() {
                 common::ui::key_step(&mut ui, key, key);
             }
             assert_eq!(env.state.borrow().page_focus, at as i32, "{folder}");
-            frames(&mut ui, 30);
+            common::ui::frames(&mut ui, 0.5);
             let pixels = gpu.draw_offscreen(&mut ui, size, format);
             assert!(pixels.chunks(4).any(|p| p[0] != pixels[0]), "{folder}: drawn");
             common::shot(&format!("studio-warnings-{lang}-{name}.png"), &pixels, size);

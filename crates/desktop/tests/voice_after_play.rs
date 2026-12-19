@@ -19,15 +19,6 @@ use ddi_ui::state::settings::Settings;
 
 const SIZE: [u32; 2] = [640, 360];
 
-/// `seconds` of a 16-bit mono WAV tone at 48 kHz.
-fn wav(seconds: f64) -> Vec<u8> {
-    let n = (48_000.0 * seconds) as usize;
-    let samples: Vec<f32> = (0..n)
-        .map(|i| ((i as f64 * 440.0 * std::f64::consts::TAU / 48_000.0).sin() * 0.25) as f32)
-        .collect();
-    ddi_library::wav::write(&[samples], 48_000)
-}
-
 #[test]
 fn the_results_take_in_sounds_decoded_after_the_play() {
     common::indexes();
@@ -38,7 +29,7 @@ fn the_results_take_in_sounds_decoded_after_the_play() {
         .join("ddi-desktop-tests")
         .join(format!("voice-after-play-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let tone = wav(0.3);
+    let tone = common::tone(0.3, 440.0, 0.25);
     for line in ["gameplay cleared", "evaluation cheer"] {
         let dir = root.join("Announcers/Tones").join(line);
         std::fs::create_dir_all(&dir).unwrap();

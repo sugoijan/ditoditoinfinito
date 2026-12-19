@@ -14,25 +14,8 @@ use std::rc::Rc;
 
 use ddi_desktop::gpu::{self, Gpu};
 use ddi_ui::Ui;
-use ddi_ui::screens::data::Platform;
-use ddi_ui::screens::{COMPACT, DESIGN, Env};
+use ddi_ui::screens::{COMPACT, DESIGN};
 use ddi_ui::state::settings::{Level, Settings};
-
-fn env() -> Env {
-    let mut env = Env::new(
-        Rc::new(ddi_theme::Infinito::new()),
-        Rc::new(|s: &str| s.to_string()),
-    );
-    env.platform = Platform::Desktop;
-    env.reduced_motion.set(true);
-    env
-}
-
-fn frames(ui: &mut Ui, n: usize) {
-    for _ in 0..n {
-        ui.update(1.0 / 60.0);
-    }
-}
 
 #[test]
 fn the_experimental_settings_draw_wide_and_on_a_phone() {
@@ -53,12 +36,12 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
             }
             .save();
             let compact = size[0] < 600 || size[1] < 480;
-            let env = env();
+            let env = common::ui::env();
             let mut ui = Ui::new(if compact { COMPACT } else { DESIGN }, ddi_ui::TextMode::Own, false);
             ui.set_focus_ring(false);
             common::ui::resize(&mut ui, size);
             ui.push(ddi_desktop::shell::experimental_screen(&env));
-            frames(&mut ui, 30);
+            common::ui::frames(&mut ui, 0.5);
             assert_eq!(env.state.borrow().screen, "experimental");
             assert!(Settings::load().experimental_seen, "opening it marks it seen");
             let name = |part: &str| format!("experimental-{lang}-{}x{}-{part}.png", size[0], size[1]);
@@ -78,7 +61,7 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
                 common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
             }
             assert_eq!(env.state.borrow().page_focus, clear as i32);
-            frames(&mut ui, 30);
+            common::ui::frames(&mut ui, 0.5);
             let pixels = gpu.draw_offscreen(&mut ui, size, format);
             common::shot(&name("cache"), &pixels, size);
             for _ in 0..items.len() {
@@ -88,7 +71,7 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
                 common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
             }
             assert_eq!(env.state.borrow().page_focus, items.len() as i32 - 1);
-            frames(&mut ui, 30);
+            common::ui::frames(&mut ui, 0.5);
             let pixels = gpu.draw_offscreen(&mut ui, size, format);
             common::shot(&name("end"), &pixels, size);
         }
@@ -109,7 +92,7 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
     ddi_ui::screens::options::forget_last_section();
     let (screen, _shared) = ddi_desktop::options::screen(&env, None, None);
     common::ui::push_settings(&mut ui, screen);
-    frames(&mut ui, 30);
+    common::ui::frames(&mut ui, 0.5);
     let sections = env.state.borrow().option_sections.clone();
     let at = sections.iter().position(|s| s == "General").expect("General");
     for _ in 0..at {
@@ -124,14 +107,14 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
         moves += 1;
         assert!(moves <= rows.len(), "{rows:?}");
     }
-    frames(&mut ui, 30);
+    common::ui::frames(&mut ui, 0.5);
     let pixels = gpu.draw_offscreen(&mut ui, [1280, 720], format);
     common::shot("experimental-options-general.png", &pixels, [1280, 720]);
     // Its Open: the screen over Options, and Back to Options.
     common::ui::key_step(&mut ui, "Enter", "Enter");
-    frames(&mut ui, 30);
+    common::ui::frames(&mut ui, 0.5);
     assert_eq!(env.state.borrow().screen, "experimental");
     common::ui::key_step(&mut ui, "Escape", "Escape");
-    frames(&mut ui, 30);
+    common::ui::frames(&mut ui, 0.5);
     assert_eq!(env.state.borrow().section, "General");
 }
