@@ -324,6 +324,33 @@ fn a_remark_said_this_stretch_already_is_said_so() {
     );
 }
 
+/// Round S10: a moment of a kind the level leaves out (plan section
+/// 2.24), as the debug state and the records have it, and in words.
+#[test]
+fn a_kind_the_level_leaves_out_is_said_so() {
+    let mut e = Entry::raised(40.0, "gameplay spot clean".into());
+    e.id = 3;
+    e.fate = Fate::Dropped;
+    e.steps = vec![Step::Dropped {
+        at: 40.0,
+        reason: Reason::LeftOut {
+            level: ddi_voice_director::Level::Sparse,
+        },
+    }];
+    let json = serde_json::to_string(&e).unwrap();
+    assert!(
+        json.contains(
+            r#"{"step":"dropped","at":40.0,"reason":{"why":"left_out","level":"sparse"}}"#
+        ),
+        "{json}"
+    );
+    assert!(
+        e.words().ends_with("dropped at 40.000: left out at Sparse"),
+        "{}",
+        e.words()
+    );
+}
+
 /// Round S9B: spot ahead's aim, as the debug state and the records have
 /// it, and in words: four beats there, the least or the most where the
 /// beats gave less or more.

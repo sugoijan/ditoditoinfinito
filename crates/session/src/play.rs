@@ -18,6 +18,7 @@ use ddi_ui::state::history::{
     Ghost, GhostDelta, GhostRun, InputDevice, PlayLog, Replay, Replaying, RulesetKey,
 };
 use ddi_ui::state::settings::Settings;
+use ddi_voice_director::Level;
 
 use crate::announcer::battle::{BATTLE_VOICE_V3, Told, VoicePolicy};
 use crate::announcer::{Announcer, AnnouncerLog, Ending, Moment, Outlook, SharedVoice, Timing};
@@ -174,6 +175,12 @@ pub struct SessionConfig {
     /// The announcer's gain (`Settings::voice_volume`;
     /// plan `announcers`).
     pub voice_volume: f32,
+    /// How much the announcer says ("Announcer lines", plan
+    /// `announcer-revamp`, section 2.24): the player's own, from the
+    /// settings (a replay's: its play's, as its record's settings kept
+    /// it), never a match rule; a studio's scene is Normal's whatever
+    /// this says ([`SessionConfig::announcer_level`]).
+    pub announcer_lines: Level,
     /// What the play is handed before it starts (round S5c): what the
     /// history says of the chart, for the results' first clear and new
     /// record, and what the player model says of it (`None`: nothing to
@@ -255,6 +262,7 @@ impl SessionConfig {
             ghost: None,
             start: None,
             voice_volume: settings.voice_volume(),
+            announcer_lines: Level::Normal,
             outlook: None,
             restart: false,
             staging: None,
@@ -266,6 +274,16 @@ impl SessionConfig {
             results_line_waits: false,
             song_id: None,
             song_ending: Some(SongEndChoice::from_settings(settings)),
+        }
+    }
+
+    /// The level the announcer speaks at: the player's
+    /// ([`SessionConfig::announcer_lines`]), Normal's in a studio's scene
+    /// (its lines are the scene's, plan `announcer-revamp`, section 2.24).
+    pub fn announcer_level(&self) -> Level {
+        match &self.staging {
+            Some(s) if s.example.is_some() => Level::Normal,
+            _ => self.announcer_lines,
         }
     }
 
@@ -1032,7 +1050,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 chart_index,
                 &ruleset,
                 &options,
-                crate::announcer::rules(),
+                crate::announcer::rules_at(config.announcer_level()),
             )
         });
         let mut player = Player::new(song, chart_index, ruleset, options);
@@ -3221,7 +3239,8 @@ fn announcer_for<B>(
         outlook.map(|o| o.prior),
         timing,
         first_note,
-    );
+    )
+    .at_level(config.announcer_level());
     let announcer = if config.restart {
         announcer.restarted()
     } else {

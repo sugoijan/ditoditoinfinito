@@ -720,10 +720,76 @@ pub struct Choices {
     pub absolute_end: AbsoluteEnd,
 }
 
+/// How much the announcer says while one plays: the player's own
+/// setting ("Announcer lines", plan `announcer-revamp`, section 2.24;
+/// the maintainer's of 2026-12-18, its sets decided 2026-12-18 and
+/// 2026-12-19), never a match rule and never sent to peers. Each level is
+/// named rules ([`Rules::at`]): a level moves how often lines are said and
+/// which kinds speak, never what a line means.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    /// Nothing said: the only Off (decided 2026-12-19, "A").
+    None,
+    /// The opening, the milestones, combo stopped, a life lost and the
+    /// last life, the spot ahead, the end line and the results' lines,
+    /// the remarks at most every 45 s.
+    Sparse,
+    /// The game as it is.
+    #[default]
+    Normal,
+    /// Every kind Normal has, the remarks spaced closer.
+    Noisy,
+}
+
+impl Level {
+    pub const ALL: [Level; 4] = [Level::None, Level::Sparse, Level::Normal, Level::Noisy];
+
+    /// Its word, as stored and in the rules' name (`sparse`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Level::None => "none",
+            Level::Sparse => "sparse",
+            Level::Normal => "normal",
+            Level::Noisy => "noisy",
+        }
+    }
+
+    /// Its name in a sentence (the trace's words: `Sparse`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Level::None => "None",
+            Level::Sparse => "Sparse",
+            Level::Normal => "Normal",
+            Level::Noisy => "Noisy",
+        }
+    }
+
+    /// Normal, the default (not stored where it is).
+    pub fn is_normal(&self) -> bool {
+        *self == Level::Normal
+    }
+
+    /// Anything is said at all (all but None).
+    pub fn speaks(self) -> bool {
+        self != Level::None
+    }
+}
+
 /// Everything the director decides by.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Rules {
+    /// The rules' name for the record ([`crate::RULES`]), a level's
+    /// joined to it (`voice-director-v0/sparse`; Normal's as it was).
     pub name: String,
+    /// The level these rules are ([`Rules::at`]).
+    #[serde(default, skip_serializing_if = "Level::is_normal")]
+    pub level: Level,
+    /// The kinds the level leaves out, by id, wherever they would be
+    /// told: dropped as they are raised ([`crate::Reason::LeftOut`]), the
+    /// retort never raised; read by [`Rules::leaves_out`] alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
     /// What a new moment of a class (outer) does to the line speaking of
     /// a class (inner).
     pub table: ByClass<ByClass<Action>>,
@@ -754,6 +820,64 @@ pub struct Rules {
 }
 
 impl Rules {
+    /// The rules of `level` (plan `announcer-revamp`, section 2.24):
+    /// Normal's the defaults as they are; Sparse's and Noisy's built from
+    /// them with the sets measured in round S8 and decided by the
+    /// maintainer; None's Normal's with every kind left out.
+    pub fn at(level: Level) -> Rules {
+        let mut r = Rules::default();
+        if level.is_normal() {
+            return r;
+        }
+        r.name = format!("{}/{}", crate::RULES, level.word());
+        r.level = level;
+        let s = &mut r.spacing;
+        match level {
+            Level::Normal | Level::None => {}
+            // Decided 2026-12-19 ("B", the measured set (b) "wide"): the
+            // remarks at most every 45 s; combo stopped and a life lost
+            // kept (the maintainer: "the "Combo broken" is actually
+            // useful"); the retort and the spot gone through clean left
+            // out (the coordinator's reading, told to the maintainer and
+            // not objected to), so a break after praise says combo
+            // stopped itself.
+            Level::Sparse => {
+                s.start.seconds = 30.0;
+                s.start.notes = 80;
+                s.start.or_seconds = 40.0;
+                s.after_line = 10.0;
+                s.between = 45.0;
+                s.between_changed = 30.0;
+                s.danger.after_line = 5.0;
+                r.left_out = ["retort", "spot_clean", "spot_clean_first"]
+                    .map(str::to_string)
+                    .to_vec();
+            }
+            // Decided 2026-12-19 ("A", as measured): every kind Normal
+            // has, spaced closer.
+            Level::Noisy => {
+                s.start.seconds = 8.0;
+                s.start.notes = 20;
+                s.start.or_seconds = 12.0;
+                s.after_line = 2.5;
+                s.between = 10.0;
+                s.between_changed = 5.0;
+                s.ahead = 2.0;
+                s.danger.start.seconds = 3.0;
+                s.danger.start.notes = 6;
+                s.danger.start.or_seconds = 5.0;
+                s.danger.after_line = 1.0;
+            }
+        }
+        r
+    }
+
+    /// Whether the level leaves kind `id` out ([`Rules::left_out`]; at
+    /// None, every kind).
+    pub fn leaves_out(&self, id: &str) -> bool {
+        self.level == Level::None || self.left_out.iter().any(|k| k == id)
+    }
+
     pub fn kind(&self, id: &str) -> Option<&Kind> {
         self.kinds.iter().find(|k| k.id == id)
     }
@@ -1411,6 +1535,8 @@ impl Default for Rules {
         };
         Rules {
             name: crate::RULES.to_string(),
+            level: Level::Normal,
+            left_out: Vec::new(),
             table: ByClass {
                 opening: row(Wait, Wait, Wait, Wait, Wait),
                 urgent: row(Wait, Wait, Wait, Cut, Cut),

@@ -1028,6 +1028,7 @@ impl<'a> Director<'a> {
         let r = &self.rules.retort;
         let kind = self.rules.kinds.iter().find(|k| k.has(Tag::Retort))?;
         if !r.enabled
+            || self.rules.leaves_out(&kind.id)
             || t - self.play_from < r.not_before
             || self.retorts >= r.per_play
             || self.retort_wait.is_some()
@@ -1195,6 +1196,16 @@ impl<'a> Director<'a> {
                 self.drop_entry(id, t, Reason::Skipped { by });
                 return;
             }
+        }
+        if self.rules.leaves_out(&kind.id) {
+            self.drop_entry(
+                id,
+                t,
+                Reason::LeftOut {
+                    level: self.rules.level,
+                },
+            );
+            return;
         }
         if !self.rules.told_in(&kind, self.place) {
             self.drop_entry(id, t, Reason::NotHere);

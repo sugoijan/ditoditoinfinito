@@ -2801,3 +2801,139 @@ fn class_and_sense_words_are_their_serialized_names() {
     }
     assert_eq!(crate::log::AnnouncerLog::unpack(&packed), Some(log));
 }
+
+/// Plan section 2.24 (decided 2026-12-18 and 2026-12-19): the levels are
+/// named rules, Normal's the defaults as they are; Sparse's and Noisy's
+/// built from them with the measured sets (Sparse's remarks at most
+/// every 45 s, "B"; Noisy's spaced closer, "A"), each named for the log.
+#[test]
+fn the_levels_are_named_rules_built_from_normal() {
+    assert_eq!(Rules::at(Level::Normal), Rules::default());
+    assert_eq!(Rules::default().level, Level::Normal);
+    assert_eq!(Rules::default().name, RULES);
+    let normal = Spacing::default();
+    let sparse = Rules::at(Level::Sparse);
+    assert_eq!(sparse.name, "voice-director-v0/sparse");
+    assert_eq!(sparse.level, Level::Sparse);
+    let s = &sparse.spacing;
+    assert_eq!(
+        (s.start.seconds, s.start.notes, s.start.or_seconds),
+        (30.0, 80, 40.0)
+    );
+    assert_eq!(
+        (
+            s.after_line,
+            s.between,
+            s.between_changed,
+            s.danger.after_line
+        ),
+        (10.0, 45.0, 30.0, 5.0)
+    );
+    assert_eq!(
+        (s.ahead, s.late, &s.danger.start),
+        (normal.ahead, normal.late, &normal.danger.start)
+    );
+    assert_eq!(
+        sparse.left_out,
+        ["retort", "spot_clean", "spot_clean_first"]
+    );
+    let noisy = Rules::at(Level::Noisy);
+    assert_eq!(noisy.name, "voice-director-v0/noisy");
+    assert!(noisy.left_out.is_empty());
+    let s = &noisy.spacing;
+    assert_eq!(
+        (s.start.seconds, s.start.notes, s.start.or_seconds),
+        (8.0, 20, 12.0)
+    );
+    assert_eq!(
+        (s.after_line, s.between, s.between_changed, s.ahead, s.late),
+        (2.5, 10.0, 5.0, 2.0, normal.late)
+    );
+    assert_eq!(
+        (
+            s.danger.start.seconds,
+            s.danger.start.notes,
+            s.danger.start.or_seconds,
+            s.danger.after_line
+        ),
+        (3.0, 6, 5.0, 1.0)
+    );
+    // Nothing else of Normal's moves at either level.
+    for mut r in [sparse, noisy] {
+        r.name = RULES.into();
+        r.level = Level::Normal;
+        r.left_out.clear();
+        r.spacing = Spacing::default();
+        assert_eq!(r, Rules::default());
+    }
+    // None leaves every kind out; the others leave out only their own.
+    let none = Rules::at(Level::None);
+    assert!(none.kinds.iter().all(|k| none.leaves_out(&k.id)));
+    let sparse = Rules::at(Level::Sparse);
+    for k in &Rules::default().kinds {
+        assert!(!Rules::default().leaves_out(&k.id));
+        assert!(!Rules::at(Level::Noisy).leaves_out(&k.id));
+        assert_eq!(
+            sparse.leaves_out(&k.id),
+            ["retort", "spot_clean", "spot_clean_first"].contains(&k.id.as_str()),
+            "{}",
+            k.id
+        );
+    }
+}
+
+/// At Sparse a kind the level leaves out is dropped as it is raised, the
+/// trace saying so in its own words; at Normal it is said.
+#[test]
+fn a_kind_a_level_leaves_out_is_dropped_in_its_own_words() {
+    let mut p = pack(false);
+    p.lines.push(line("gameplay spot clean", 1.9, 1.3));
+    let moments = [m(40.0, "spot_clean")];
+    let normal = run(&Rules::default(), &p, Place::Play, &moments);
+    assert_eq!(normal.trace[0].fate, Fate::Said);
+    let sparse = run(&Rules::at(Level::Sparse), &p, Place::Play, &moments);
+    let e = &sparse.trace[0];
+    assert_eq!(e.fate, Fate::Dropped);
+    assert_eq!(
+        e.steps.last(),
+        Some(&Step::Dropped {
+            at: 40.0,
+            reason: Reason::LeftOut {
+                level: Level::Sparse
+            }
+        })
+    );
+    assert_eq!(e.words, ["Dropped at 40.00: left out at Sparse."]);
+    assert!(sparse.commands.is_empty());
+}
+
+/// At Sparse the retort is never raised (the coordinator's reading, told
+/// to the maintainer and not objected to): a break after praise says
+/// "Combo broken" itself, which cuts the praise as an urgent line does.
+#[test]
+fn at_sparse_a_break_after_praise_says_combo_broken_itself() {
+    let moments = [
+        m(40.0, "comment_hot"),
+        about(40.8, "combo_broken", 7),
+        about(40.8, "mistake", 7),
+    ];
+    let normal = run(&Rules::default(), &pack(true), Place::Play, &moments);
+    assert!(normal.trace.iter().any(|e| e.kind == "retort"));
+    let sparse = run(
+        &Rules::at(Level::Sparse),
+        &pack(true),
+        Place::Play,
+        &moments,
+    );
+    assert!(
+        sparse.trace.iter().all(|e| e.kind != "retort"),
+        "{:#?}",
+        fates(&sparse)
+    );
+    let f = fates(&sparse);
+    assert_eq!(f[0], ("comment_hot".into(), Fate::SaidThenCut));
+    assert_eq!(f[1], ("combo_broken".into(), Fate::Said));
+    // The mistake's marker, as where a pack has no retort.
+    assert_eq!(f[2].1, Fate::Noted);
+    assert_eq!(sparse.states.last().unwrap().retort.used, 0);
+}
