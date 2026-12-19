@@ -9,13 +9,12 @@ repository.workspace = true
 description = "DitoDitoInfinito: the announcer director's study (a development tool, never shipped)"
 publish = false
 
-# The study page's half in Rust (`tools/announcer-design/director/`): its
-# scripted scenarios made into moments (`study`), the director run on
-# them, JSON in and out, exported as plain functions for wasm; natively,
-# the built-in pack measured for the page (`src/bin/pack.rs`) and the
-# golden traces (`tests/golden.rs`).
-[lib]
-crate-type = ["cdylib", "rlib"]
+# The study's scripted scenarios made into moments (`study`), the
+# director run on them, JSON in and out: the golden traces
+# (`tests/golden.rs`, over `scenarios/` and `golden/`), the game's
+# announcer against them (`tests/game.rs`), the built-in pack measured
+# for them (`src/bin/pack.rs`). Its browser page is kept by the
+# maintainers.
 
 [dependencies]
 ddi-voice-director.workspace = true
@@ -30,9 +29,6 @@ serde_json.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The built-in pack's sounds decoded natively (`src/bin/pack.rs`).
 ddi-platform = { workspace = true, features = ["decode-all"] }
-# `pack.toml`'s provisional lines read, for their sheets (`src/files.rs`)
-# and the page's pack (`src/bin/pack.rs`).
-toml.workspace = true
 
 [dev-dependencies]
 # The reveal's restatement checked against the game's own

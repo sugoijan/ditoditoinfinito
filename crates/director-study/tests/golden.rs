@@ -1,11 +1,11 @@
 //! The study's golden traces: each scenario run with the draft's rules
 //! and the built-in pack's English voice (`golden/pack.json`) gives what
-//! `golden/<id>.json` holds. The study page's check compares its wasm
-//! run of the same inputs with the same files, so the page and the
-//! native core are shown to agree.
+//! `golden/<id>.json` holds. The study's page, which the maintainers
+//! keep, compared its wasm run of the same inputs with the same files.
 //!
 //! `DDI_WRITE_GOLDEN=1 cargo test -p ddi-director-study --test golden`
-//! writes them again (after a deliberate change, read the diff).
+//! writes them again (after a deliberate change, read the diff), and
+//! `--bin pack -- --fixture golden/pack.json` (from this folder) the pack.
 
 use std::path::{Path, PathBuf};
 

@@ -1,4 +1,19 @@
-# Announcer audition
+# The bundled announcer's recipe
+
+What makes the game's built-in announcer, Clank (`assets/announcers/Clank/`),
+and what it was chosen with:
+
+- `kokoro.py`, which makes our packs with Kokoro-82M, and their pack files:
+  `pack.toml` (English, Mr. Clank) and `pack-ja.toml` (Japanese, ガキンさん).
+- `stadium.json`, the Stadium effect's settings (the game compiles them in
+  too), and `stadium.py`, the bridge through which our packs are processed
+  by the game's own Rust (`xtask announcer stadium`).
+- `stadium_ffmpeg.py`, the approved FFmpeg form of the effect, kept for
+  comparison, and `test_stadium.py`, its guards
+  (`python3 tools/announcer-design/test_stadium.py`, with numpy and ffmpeg).
+- `announcer.py`, `audition.toml` and `page.html`: the voice auditions
+  (ElevenLabs, and Kokoro's beside them), whose state, page and settings
+  `kokoro.py` shares.
 
 ## Regenerating the bundled packs
 
@@ -323,53 +338,3 @@ settings, seed, text, request id and time; for Kokoro's (`samples`,
 `pack` and its clips), the model's revision, the voice, the text, its
 phonemes and the versions it was made with. A pack bundled later carries
 the same in its `PROVENANCE.toml`.
-
-## The director's study
-
-A development page that runs the announcer director's core
-(`crates/voice-director/`, `voice-director-v0`, provisional, not called by
-the game) as wasm and draws what it decides: timelines, the state under a
-cursor, the rules with two sets side by side, a graph for each type of
-play, the lines and a pack (plan `announcer-revamp`, section
-2.18). English only; never packaged or linked from the game. From the
-repository root:
-
-```sh
-# The built-in pack's reading and lengths (assets/announcers/ read only).
-cargo run -p ddi-director-study --bin pack
-# The core and the library's pack reading as wasm (about 2.2 MB).
-cargo build -p ddi-director-study --lib --target wasm32-unknown-unknown --release
-# Serve the repository root (any static server; this one ships with the
-# verify skill) and open http://127.0.0.1:PORT/tools/announcer-design/director/
-node .claude/skills/verify/serve.mjs . PORT
-```
-
-The scenarios in `crates/director-study/scenarios/` are written by hand; `study.rs`
-turns their happenings into moments. Their traces are kept in
-`crates/director-study/golden/`: `cargo test -p ddi-director-study --test golden`
-checks them (`DDI_WRITE_GOLDEN=1` rewrites them, and `--bin pack --
---fixture crates/director-study/golden/pack.json` the pack they
-use), and `node tools/announcer-design/director/compare.mjs` checks the
-wasm gives the same text. A folder picked in the page is read there only;
-nothing is uploaded. Play starts its sound from the press, at a low volume.
-
-Round AV3 (section 2.19): the Lines tab is a sheet for every line (when
-it is said, what the player just did or saw, what its text may not
-assume, how late, what cuts it, how often, where, its fallback, Show me),
-the Rules tab opens on the rules in sentences and the open choices, each
-with a Show me of its two answers side by side. The sheets are
-`crates/director-study/src/sheets.rs`; `cargo run -p ddi-director-study --bin
-sheets` prints them, `-- --rules` the sentences, and `-- --write` puts the
-new lines' sheets above their `[[provisional]]` entries in `pack.toml`
-and in `director/SHEETS.md` (`cargo test -p ddi-director-study --test sheets`
-fails where they differ). The provisional lines are never bundled. To
-hear them in the page, make them, then measure them for it (uv, cargo
-and ffmpeg; they land under `target/` alone):
-
-```sh
-uv run tools/announcer-design/kokoro.py --out target/announcer-director/kokoro pack --provisional
-cargo run -p ddi-director-study --bin pack
-```
-
-Until then the page says their texts and plays a tone, their lengths
-assumed.

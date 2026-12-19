@@ -7,7 +7,7 @@
 //! PROVISIONAL. The game's announcer runs it (round S2a: a play, a battle
 //! stage, the results and song select, `ddi_session::announcer`), one
 //! moment at a time through [`Director`]; the study page
-//! (`tools/announcer-design/director/`) runs this crate compiled to wasm
+//! (which the maintainers keep) runs this crate compiled to wasm
 //! over a whole scenario ([`run`], the same [`Director`]), so that what it
 //! shows is what the game decides, never a second copy of the rules.
 //!

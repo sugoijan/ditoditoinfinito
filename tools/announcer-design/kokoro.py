@@ -26,7 +26,7 @@ and make our announcer with the one chosen.
     uv run tools/announcer-design/kokoro.py speak [--voices ...] [--styles plain lead] [--lines ...]
     uv run tools/announcer-design/kokoro.py context
     uv run tools/announcer-design/kokoro.py pack [PACK.toml ...] [--bundle]
-    uv run tools/announcer-design/kokoro.py --out target/announcer-director/kokoro pack --provisional
+    uv run tools/announcer-design/kokoro.py --out target/announcer-director/kokoro pack PACK.toml --provisional
     uv run tools/announcer-design/kokoro.py loudness [PACK.toml ...] --dest DIR
 
 `sample` has every voice of `[kokoro] sample` (Kokoro's own) and every
@@ -55,7 +55,9 @@ packs are to be is heard there.
 director's study plays; plan `announcer-revamp`, section 2.19),
 as a pack of their own named `<name> provisional`, never bundled: the
 game's catalog does not know their folders, and a bundled pack's script
-would refuse a folder it does not know.
+would refuse a folder it does not know. The pack files here have none
+(the drafts are the maintainers'): given no pack file that has some, it
+stops and says so.
 
 Every sound is tidied by the game's own code, the announcer studio's
 (`ddi_library::announcer::tidy` through `cargo run -p xtask -- announcer
@@ -957,6 +959,10 @@ def main():
     if args.cmd == "pack":
         if args.provisional and args.bundle:
             sys.exit("--provisional lines are never bundled")
+        if args.provisional and not any(tomllib.loads(path.read_text()).get("provisional")
+                                        for path in args.packs):
+            sys.exit("None of the pack files given has [[provisional]] lines to make "
+                     "(the pack files here have none).")
         for path in args.packs:
             with open(path, "rb") as f:
                 pack = tomllib.load(f)

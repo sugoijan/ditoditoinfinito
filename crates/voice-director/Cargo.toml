@@ -12,7 +12,7 @@ publish = false
 # Pure: the director of plan `announcer-revamp`, part 2, as a state
 # machine over timed moments, with no clock, no audio and no I/O
 # (`voice-director-v0`, PROVISIONAL). Nothing in the game calls it yet; the
-# study page runs it compiled to wasm (`tools/announcer-design/director/`).
+# study page runs it compiled to wasm (a page the maintainers keep).
 # Kept out of `ddi-session`, which it will serve, so that the study's wasm
 # is this and serde alone rather than the session's whole tree.
 [dependencies]
