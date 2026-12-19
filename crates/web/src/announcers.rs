@@ -360,6 +360,11 @@ pub(crate) fn load_voice(
             .ok_or(("not opened", key.clone()))?;
             let (made, wanted) = (plan.made.clone(), &plan.wanted);
             loaded(&kept, of, wanted);
+            // Its sounds still kept outlast what it decodes.
+            SOUNDS.with_borrow_mut(|s| {
+                let files = wanted.iter().flat_map(|(_, f)| f.iter());
+                s.wanted(files.map(|f| f.as_str()), RATE);
+            });
             {
                 let mut v = voice.borrow_mut();
                 if let Some(made) = made {

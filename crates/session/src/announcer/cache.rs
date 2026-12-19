@@ -20,8 +20,10 @@
 //! - At most [`Sounds::bound`] bytes of decoded sound are kept (desktop's
 //!   and the web's [`BOUND`]); past it the sounds used least recently are
 //!   dropped first, a sound found ([`Sounds::get`]) or kept
-//!   ([`Sounds::put`]) counting as used: a voice's own sounds go after
-//!   every sound it did not ask for. One larger than the bound is not
+//!   ([`Sounds::put`]) counting as used, and those a voice is about to
+//!   ask for made the most recently used before it reads any
+//!   ([`Sounds::wanted`]): what a voice decodes drops every sound it does
+//!   not ask for before any of its own. One larger than the bound is not
 //!   kept.
 //! - The shells let go of them all where they find no voice to load
 //!   ([`Sounds::clear`], proposed).
@@ -29,9 +31,10 @@
 use super::TakeId;
 
 /// The bytes of decoded sound kept at most (proposed): 64 MiB, about
-/// three minutes of 48 kHz stereo at 32 bits a sample; a play's sounds of
-/// the bundled announcer are about 30 MiB (81 sounds, desktop's test), so
-/// about two set-ups' (another level, language or announcer) fit.
+/// three minutes of 48 kHz stereo at 32 bits a sample. The bundled
+/// announcer's sounds for a play are about 30 MiB (81 sounds, desktop's
+/// test; 80 on the web) and song select's about 12 MiB (32, the web's):
+/// one language's and most of another's fit.
 pub const BOUND: usize = 64 << 20;
 
 struct Entry<S> {
@@ -99,6 +102,19 @@ impl<S: Clone> Sounds<S> {
     pub fn clear(&mut self) {
         self.entries.clear();
         self.bytes = 0;
+    }
+
+    /// A voice about to ask for the files at `paths` decoded at `rate` Hz
+    /// (its plan's, before any is read): the sounds kept of those paths,
+    /// whatever their bytes, made the most recently used, so that what
+    /// the voice decodes drops every other sound before any of them.
+    pub fn wanted<'a>(&mut self, paths: impl IntoIterator<Item = &'a str>, rate: u32) {
+        let paths: std::collections::HashSet<&str> = paths.into_iter().collect();
+        let (mut wanted, others): (Vec<_>, Vec<_>) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|e| e.rate == rate && paths.contains(e.take.path.as_str()));
+        self.entries = others;
+        self.entries.append(&mut wanted);
     }
 
     fn find(&self, take: &TakeId, rate: u32) -> Option<usize> {
@@ -293,6 +309,32 @@ mod tests {
         assert_eq!(kept(&s), ["d", "c", "e", "f", "g"]);
         play(&mut s, &second);
         assert_eq!(s.decoded(), 7);
+    }
+
+    /// Back to a set-up whose sounds and another's together pass the
+    /// bound: its voice says first which files it wants
+    /// ([`Sounds::wanted`]), so the sounds of its own still kept outlast
+    /// what it decodes, and only the ones dropped are decoded again
+    /// (without it, each decode would drop the next sound it asks for).
+    #[test]
+    fn a_voice_s_wanted_sounds_outlast_its_own_decodes() {
+        let mut s = Sounds::new(500);
+        let first: [(&str, &[u8]); 3] = [("a", b"1"), ("b", b"2"), ("c", b"3")];
+        let ask = |s: &mut Sounds<u32>, files: &[(&str, &[u8])]| {
+            s.wanted(files.iter().map(|(p, _)| *p), RATE);
+            play(s, files);
+        };
+        ask(&mut s, &first);
+        ask(&mut s, &[("d", b"4"), ("e", b"5"), ("f", b"6")]);
+        assert_eq!(kept(&s), ["b", "c", "d", "e", "f"]);
+        ask(&mut s, &first);
+        assert_eq!(s.decoded(), 7, "only `a` decoded again");
+        assert_eq!(kept(&s), ["e", "f", "a", "b", "c"]);
+        // At another rate, or with no sound of the paths kept, nothing
+        // moves.
+        s.wanted(["e"], 44_100);
+        s.wanted(["z"], RATE);
+        assert_eq!(kept(&s), ["e", "f", "a", "b", "c"]);
     }
 
     /// A set-up whose sounds alone pass the bound, asked for in the same

@@ -270,6 +270,11 @@ impl VoiceLoad {
                 if let Some(made) = plan.made.clone() {
                     let _ = tx.send(Arrived::Made(made));
                 }
+                // Its sounds still kept outlast what it decodes.
+                if let Ok(mut s) = sounds.lock() {
+                    let files = plan.wanted.iter().flat_map(|(_, f)| f.iter());
+                    s.wanted(files.map(|f| f.as_str()), rate);
+                }
                 let _ = tx.send(Arrived::Turns(kept.bag_key()));
                 if !kept.marks.is_empty() {
                     let _ = tx.send(Arrived::Marks(Box::new(kept.marks.clone())));
