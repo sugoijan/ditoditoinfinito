@@ -667,8 +667,9 @@ fn a_missing_battle_line_falls_back_on_the_play_line_of_its_moment() {
 }
 
 /// Step 2's lines (the announcer revamp, round S2b) fall back as the
-/// director's draft does (`ddi_voice_director::draft_fallbacks`, checked
-/// against it in the session's tests): a stage's and a match's places on
+/// director's draft did (the one table of them since round EA, B2; the
+/// draft names only the lines with no chain, checked in the session's
+/// tests): a stage's and a match's places on
 /// today's outcomes, the lamps down to cleared, DDI's letters on
 /// StepMania's seven.
 #[test]

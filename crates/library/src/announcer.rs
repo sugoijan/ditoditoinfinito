@@ -792,8 +792,10 @@ impl Line {
     /// rest on nothing (an attack's two, a step's two and the standings'
     /// changes among them: no play has that moment). The lines of plan
     /// `announcer-revamp`'s step 2 (section 2.21) fall back as the
-    /// director's draft has them (`ddi_voice_director::draft_fallbacks`,
-    /// flat lists): a lamp's on the full combo lines of its kind, then
+    /// director's draft had them (flat lists; this is the one table of
+    /// them since round EA, B2, `ddi_voice_director::draft_fallbacks`
+    /// naming only the lines with none here): a lamp's on the full combo
+    /// lines of its kind, then
     /// cleared; a grade of DDI's letters on the folder today's game says
     /// for it. The comeback (step 3, O12) and the retort (step 3, C6) on
     /// nothing: silence (O2; where the retort is not said, combo stopped
