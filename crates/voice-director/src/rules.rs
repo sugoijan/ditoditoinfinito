@@ -218,10 +218,10 @@ pub enum Tag {
     Ahead,
     /// A lamp's line: what the play's judgments came to (DDI's
     /// `ddi::Lamp`: Break Flag, Full Combo...). Decided on 2026-12-15:
-    /// said at the play's end in place of today's full combo line
-    /// ([`ResultsShape::LampAtEnd`]), and on 2026-12-16 alone, cleared
-    /// only its last fallback; round AV6's proposal said it on the
-    /// results as the grade lands, before the grade's line.
+    /// said at the play's end in place of today's full combo line, and on
+    /// 2026-12-16 alone, cleared only its last fallback; round AV6's
+    /// proposal said it on the results as the grade lands, before the
+    /// grade's line.
     Lamp,
     /// Says how a battle stage ended for the player (out of it, won, not
     /// won, drawn; the match's): once such a line has started in a stage,
@@ -406,73 +406,6 @@ pub enum AfterSkip {
     Nothing,
 }
 
-/// O21: where the lamp's line is said and the order of the results'
-/// lines a landing raises, under DDI. Read by whoever raises them (the
-/// game's caller; in the study, its scenarios' plays with their facts),
-/// not by the director. Decided on 2026-12-15: [`ResultsShape::LampAtEnd`];
-/// the earlier proposals stay selectable for comparison.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ResultsShape {
-    /// The maintainer's decision of 2026-12-15: the lamp's line at the
-    /// play's end, in place of today's full combo line, alone (2026-12-16:
-    /// cleared only where the pack has no line for the lamp, as its last
-    /// fallback; Absolute Dito as [`Choices::absolute_end`] says); as the
-    /// grade lands, the grade's line (Absolute Dito's own), then first
-    /// clear or new record, then near the next letter where it applies
-    /// (2026-12-16: no longer at most one of the three), then the cheer.
-    /// No lamp line on the results.
-    LampAtEnd,
-    /// An earlier proposal (round AV5): the grade's line by our own
-    /// letters first, then at most one of first clear, new record or near
-    /// the next letter, then the cheer; the full combo left to the play's
-    /// end line.
-    GradeFirst,
-    /// An earlier proposal (the maintainer's of 2026-12-14, round AV6):
-    /// the lamp's line on the results, then the grade's (Absolute Dito,
-    /// both the top lamp and the top grade, one line), then at most one
-    /// of first clear, new record or near the next letter, then the
-    /// cheer.
-    LampThenGrade,
-}
-
-/// O20 (round AV6): the play's end line against the results' lamp line,
-/// where both would say the full combo. Read by whoever raises them, not
-/// by the director, and only under [`ResultsShape::LampThenGrade`]: it
-/// fell away with the decision of 2026-12-15 (no lamp line on the
-/// results), and stays for comparing that earlier proposal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EndFullCombo {
-    /// The end says the full combo's line (then cleared) as today, and
-    /// the results' lamp line says it again.
-    Both,
-    /// The end says it as today; the results leave the lamp line out
-    /// where the end raised a full combo's line (a Break Flag keeps it).
-    ResultsLeave,
-    /// The end says only cleared; the full combo waits for the lamp's
-    /// line as the grade lands (it is not on the field at the play's end).
-    LampWaits,
-}
-
-/// Under [`ResultsShape::LampAtEnd`], what the play's end says for
-/// Absolute Dito, which has no lamp line there (the maintainer,
-/// 2026-12-15: "maybe it's good to build that suspense"). Read by whoever
-/// raises the end's lines, not by the director. Decided on 2026-12-16:
-/// [`AbsoluteEnd::Cleared`] ("B makes sense now").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AbsoluteEnd {
-    /// Nothing: cleared is not said either, and the landing's grade line
-    /// is the first word of it. Assumed from 2026-12-15 until the
-    /// maintainer's decision of 2026-12-16; kept for comparing.
-    Silent,
-    /// Cleared, as for a plain Clear (decided 2026-12-16), or in a battle
-    /// stage the play's highest mark where it has one; the grade's own
-    /// line says the rest as it lands.
-    Cleared,
-}
-
 /// O3 (decided 2026-12-15: B, [`PackSense::Any`]): what a pack may say
 /// of the sense of its own takes and lines. Wherever a pack's sense is
 /// not its moment's own, and is not a praise line's take made neutral,
@@ -552,18 +485,6 @@ impl Default for Comeback {
             per_play: 2,
         }
     }
-}
-
-fn default_results_shape() -> ResultsShape {
-    ResultsShape::LampAtEnd
-}
-
-fn default_absolute_end() -> AbsoluteEnd {
-    AbsoluteEnd::Cleared
-}
-
-fn default_end_full_combo() -> EndFullCombo {
-    EndFullCombo::LampWaits
 }
 
 /// A kind of moment.
@@ -682,8 +603,10 @@ pub struct Retort {
 
 /// The draft's choices that change what the director does, each the
 /// maintainer's decision where he made one (O3, O4, O5, O13, O15 and O16
-/// among these, and O17, O18, O19 and O21, all on 2026-12-15; Absolute
-/// Dito's end on 2026-12-16), else the draft's recommendation.
+/// among these, and O17, O18 and O19, all on 2026-12-15), else the
+/// draft's recommendation. (O21, O20 and Absolute Dito's end, which only
+/// the study read, left them in round EA, B3: the game says the lamp at
+/// the play's end and cleared for Absolute Dito, as decided.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
     /// O13 (decided 2026-12-15: no): in a stage, a battle line cuts a
@@ -714,20 +637,6 @@ pub struct Choices {
     /// results lines of one landing are said, in the order they are
     /// raised, the cheer apart; none: every one that applies, as a queue.
     pub results_at_most: Option<u32>,
-    /// O21 (round AV6; decided 2026-12-15: the lamp at the play's end):
-    /// where the lamp is said and the results' order under DDI, for the
-    /// caller.
-    #[serde(default = "default_results_shape")]
-    pub results_shape: ResultsShape,
-    /// O20 (round AV6; fallen away 2026-12-15): the end's full combo
-    /// against the results' lamp line, for the caller, under
-    /// [`ResultsShape::LampThenGrade`] alone.
-    #[serde(default = "default_end_full_combo")]
-    pub end_full_combo: EndFullCombo,
-    /// Under [`ResultsShape::LampAtEnd`], Absolute Dito's end (decided
-    /// 2026-12-16: cleared), for the caller.
-    #[serde(default = "default_absolute_end")]
-    pub absolute_end: AbsoluteEnd,
 }
 
 /// How much the announcer says while one plays: the player's own
@@ -1162,10 +1071,6 @@ fn kinds() -> Vec<Kind> {
         Kind::new("end_lamp", Play, Outcome, Praise)
             .origin(Draft)
             .tags(&[Tag::End, Tag::Lamp]),
-        // Absolute Dito's end under the lamp at the play's end, silent
-        // (`Choices::absolute_end`: assumed until 2026-12-16, when the
-        // maintainer decided on cleared): a marker, never said.
-        Kind::new("end_silent", Play, Outcome, Neutral).origin(Draft),
     ];
     k.extend([
         Kind::new("attack_incoming", Battle, Urgent, BadNews)
@@ -1362,13 +1267,6 @@ fn kinds() -> Vec<Kind> {
         Kind::new("lamp", Results, Outcome, Praise)
             .origin(Draft)
             .tags(&[Tag::Lamp]),
-        // O20's markers (lamp then grade only), never said: the end's full
-        // combo left for the lamp (lamp_waits), the lamp left out for the
-        // end's (results_leave).
-        Kind::new("full_combo_waits", Play, Outcome, Neutral).origin(Draft),
-        Kind::new("lamp_told", Results, Outcome, Neutral)
-            .origin(Draft)
-            .tags(&[Tag::Lamp]),
         result("quit", Neutral, "evaluation quit"),
         Kind::new("skip", Results, Opening, Neutral)
             .origin(Draft)
@@ -1500,9 +1398,6 @@ impl Default for Rules {
                 end_line_bound: 3.0,
                 after_skip: AfterSkip::First,
                 results_at_most: None,
-                results_shape: default_results_shape(),
-                end_full_combo: default_end_full_combo(),
-                absolute_end: default_absolute_end(),
             },
             comeback: Comeback::default(),
             spacing: Spacing::default(),

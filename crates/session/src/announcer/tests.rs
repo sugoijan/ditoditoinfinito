@@ -2081,38 +2081,105 @@ fn frame_cost() {
 fn the_levels_rules_serialize_as_pinned() {
     use ddi_voice_director::Level;
     assert!(std::ptr::eq(rules_at(Level::Normal), rules()));
-    // Each with its pin before round FD's quiet marker (proposed), which
-    // alone moved them.
+    // Each with its pin now, before round EA's B3 (the study's switches
+    // gone), and before round FD's quiet marker (proposed), which alone
+    // moved them.
     let pins = [
         (
             Level::None,
+            (14148, "d298a3cb0cd496cbc6bd860dbe46ff6f"),
             (14551, "039c76eea5c850540575279bcefa6922"),
             "672c1d8d763c9543ee1813c88165e7c3",
         ),
         (
             Level::Sparse,
+            (14207, "dce904b28ba3285d90404a92befd6935"),
             (14610, "6b5925a7894bad17fcd25107aef2dcda"),
             "4acc9a3ac08b9be7c6275f8230b4b1cb",
         ),
         (
             Level::Noisy,
+            (14147, "cca0c949bc6653fc0c037ff6c18f28f9"),
             (14550, "964d8c58564c5430d4e26bc65dc7dc18"),
             "45051abb6e5d27293a20e8eb31452b11",
         ),
     ];
     let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
-    for (level, (len, hash), before) in pins {
+    for (level, now, (len, hash), before) in pins {
         let json = serde_json::to_string(rules_at(level)).unwrap();
         let h = TakeId::of("", json.as_bytes()).hash;
         assert_eq!(
             (json.len(), format!("{h:032x}")),
-            (len, hash.to_string()),
+            (now.0, now.1.to_string()),
             "{level:?}"
+        );
+        // Before round EA, B3: the study's switches back, and nothing
+        // else.
+        let json = with_study_switches(&json);
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (len, hash.to_string()),
+            "{level:?} before round EA"
         );
         let was = json.replacen(&format!(",{quiet}"), "", 1);
         let h = TakeId::of("", was.as_bytes()).hash;
         assert_eq!(format!("{h:032x}"), before, "{level:?} before round FD");
     }
+}
+
+/// The switches only the study read are gone from the rules (round EA,
+/// B3): O21's results' shape, O20's end's full combo and Absolute Dito's
+/// end, decided as the game says them (the lamp at the play's end;
+/// cleared for Absolute Dito), and their markers, which only their
+/// earlier proposals raised. Rules written with them still read.
+#[test]
+fn the_rules_keep_no_switch_only_the_study_read() {
+    let r = ddi_voice_director::Rules::default();
+    let json = serde_json::to_value(&r).unwrap();
+    for gone in ["results_shape", "end_full_combo", "absolute_end"] {
+        assert!(json["choices"].get(gone).is_none(), "{gone}");
+    }
+    for gone in ["end_silent", "full_combo_waits", "lamp_told"] {
+        assert!(r.kind(gone).is_none(), "{gone}");
+    }
+    let mut old = json.clone();
+    old["choices"]["results_shape"] = "lamp_then_grade".into();
+    old["choices"]["end_full_combo"] = "both".into();
+    old["choices"]["absolute_end"] = "silent".into();
+    let read: ddi_voice_director::Rules = serde_json::from_value(old).unwrap();
+    assert_eq!(read, r);
+}
+
+/// Serialized rules as they were before round EA, B3: the choices' three
+/// switches only the study read, at their decided values, and the three
+/// markers only their earlier proposals raised, each in its place.
+fn with_study_switches(json: &str) -> String {
+    let outcome = |id: &str, group: &str, tags: &str| {
+        format!(
+            r#"{{"id":"{id}","group":"{group}","origin":"draft","class":"outcome","sense":"neutral","order":0{tags}}}"#
+        )
+    };
+    let lamp = r#"{"id":"lamp","group":"results","origin":"draft","class":"outcome","sense":"praise","order":0,"tags":["lamp"]}"#;
+    json.replacen(
+        r#""results_at_most":null}"#,
+        r#""results_at_most":null,"results_shape":"lamp_at_end","end_full_combo":"lamp_waits","absolute_end":"cleared"}"#,
+        1,
+    )
+    .replacen(
+        r#""tags":["end","lamp"]}"#,
+        &format!(r#""tags":["end","lamp"]}},{}"#, outcome("end_silent", "play", "")),
+        1,
+    )
+    .replacen(
+        lamp,
+        &format!(
+            "{lamp},{},{}",
+            outcome("full_combo_waits", "play", ""),
+            outcome("lamp_told", "results", r#","tags":["lamp"]"#)
+        ),
+        1,
+    )
 }
 
 /// The director's rules as the game runs them, serialized (the study's
@@ -2125,6 +2192,14 @@ fn the_levels_rules_serialize_as_pinned() {
 #[test]
 fn the_rules_serialize_as_pinned() {
     let json = serde_json::to_string(rules()).unwrap();
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14128, "5bb6060559559a2e75823e4333ca0f98".to_string())
+    );
+    // Round EA, B3: the three switches only the study read and their
+    // three markers, and nothing else.
+    let json = with_study_switches(&json);
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),

@@ -1841,16 +1841,7 @@ fn end_line_before(rules: &Rules, kind: &Kind, results: bool) -> String {
                 "it waits for the end line's voice to end where at most {bound} is left, else is dropped (O17: drop)"
             ),
         };
-        use ddi_voice_director::{EndFullCombo, ResultsShape};
-        let ends = match c.results_shape {
-            ResultsShape::LampAtEnd => {
-                "under DDI the lamp's line alone, cleared for a plain Clear and for Absolute Dito, in a battle stage the highest mark in cleared's place, or failed; today's game says the full combo's line then cleared, cleared, or failed"
-            }
-            ResultsShape::LampThenGrade if c.end_full_combo == EndFullCombo::LampWaits => {
-                "cleared or failed; under DDI's lamp then grade, the full combo's line waits for the lamp's (O20: the lamp waits), and today's game says it before cleared"
-            }
-            _ => "cleared, the full combo's line then cleared, or failed",
-        };
+        let ends = "under DDI the lamp's line alone, cleared for a plain Clear and for Absolute Dito, in a battle stage the highest mark in cleared's place, or failed; today's game says the full combo's line then cleared, cleared, or failed";
         format!(
             "The play's end line ({ends}), begun at the last note (with Song ending, at the end moment): it may still be being said where nothing is revealed (a replay, a fail's results). A press that skips the reveal fades it (D3). Today this line then plays over it; under the draft's director the two never speak at once (D2): {rule}."
         )

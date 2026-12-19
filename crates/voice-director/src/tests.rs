@@ -2126,31 +2126,8 @@ fn a_lamp_line_falls_back_to_the_play_s_full_combo_then_the_results_then_cleared
     ));
 }
 
-#[test]
-fn o20s_markers_are_noted_and_never_said() {
-    let r = run(
-        &Rules::default(),
-        &pack(false),
-        Place::Play,
-        &[
-            m(30.0, "full_combo_waits"),
-            m(30.0, "cleared"),
-            Moment {
-                place: Some(Place::Results),
-                ..m(35.0, "lamp_told")
-            },
-        ],
-    );
-    let f = fates(&r);
-    assert_eq!(f[0], ("full_combo_waits".into(), Fate::Noted));
-    assert_eq!(f[1], ("cleared".into(), Fate::Said));
-    assert_eq!(f[2], ("lamp_told".into(), Fate::Noted));
-    assert!(r.commands.len() == 1, "only cleared is said");
-}
-
 /// The maintainer's decisions of 2026-12-15 are the defaults: O17 cut
-/// past 3 s, O18 the first line, O19 no cap, O21 the lamp at the play's
-/// end; and of 2026-12-16, Absolute Dito's end says cleared.
+/// past 3 s, O18 the first line, O19 no cap.
 #[test]
 fn the_results_decisions_are_the_defaults() {
     let c = Rules::default().choices;
@@ -2158,8 +2135,6 @@ fn the_results_decisions_are_the_defaults() {
     assert_eq!(c.end_line_bound, 3.0);
     assert_eq!(c.after_skip, AfterSkip::First);
     assert_eq!(c.results_at_most, None);
-    assert_eq!(c.results_shape, ResultsShape::LampAtEnd);
-    assert_eq!(c.absolute_end, AbsoluteEnd::Cleared);
 }
 
 /// The lamp's line at the play's end is an end line: a results line
@@ -2227,32 +2202,6 @@ fn the_lamps_line_at_the_end_is_an_end_line() {
         ]
     );
     assert_eq!(said_at(&r, 2), Some(30.1));
-}
-
-#[test]
-fn absolute_ditos_silent_end_is_noted_and_never_said() {
-    let r = run(
-        &Rules::default(),
-        &pack(false),
-        Place::Play,
-        &[
-            m(30.0, "end_silent"),
-            Moment {
-                line: Some("evaluation aaa".into()),
-                place: Some(Place::Results),
-                ..m(36.0, "grade")
-            },
-        ],
-    );
-    assert_eq!(
-        fates(&r),
-        [
-            ("end_silent".into(), Fate::Noted),
-            ("grade".into(), Fate::Said)
-        ]
-    );
-    assert_eq!(r.commands.len(), 1, "only the grade's line is said");
-    assert!(r.trace[0].words.iter().any(|w| w.contains("2026-12-16")));
 }
 
 /// A battle stage's results (decided 2026-12-16) are told in the stage's

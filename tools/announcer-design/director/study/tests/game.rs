@@ -222,7 +222,6 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
     use ddi_engine::rules::FullCombo;
     use ddi_engine::rules::ddi::{self, Lamp};
     use ddi_session::announcer::{Ending, Prior, ddi_results_lines, moments};
-    let rules = rules();
     let kind_line = |kind: &str, line: Option<String>, game: Line| match line {
         Some(l) => assert_eq!(game.folder(), l, "{kind}"),
         None => assert_eq!(moments::kind(game), kind, "{}", game.folder()),
@@ -243,7 +242,7 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
             lamp: name.into(),
             ..study::Facts::default()
         };
-        let want = study::end_of(&facts, rules, false);
+        let want = study::end_of(&facts, false);
         let failed = lamp == Lamp::Failed;
         let full = if lamp >= Lamp::FullCombo {
             FullCombo::FC
@@ -271,7 +270,7 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
                         near_next,
                         ..study::Facts::default()
                     };
-                    let want = study::says_of(&facts, Some(grade), rules, false);
+                    let want = study::says_of(&facts, Some(grade));
                     let ending = Ending {
                         quit: false,
                         failed,

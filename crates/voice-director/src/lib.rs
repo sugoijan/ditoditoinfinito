@@ -44,9 +44,9 @@ pub use evaluation::{
 };
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
-    AbsoluteEnd, Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndFullCombo,
-    EndLine, Group, Kind, Level, Origin, PackClass, PackSense, PlaceRule, ResultsShape, Retort,
-    Rules, Sense, Shape, Spacing, Start, Tag, draft_fallbacks,
+    Action, AfterSkip, ByClass, Choices, Class, Comeback, Cut, Danger, EndLine, Group, Kind, Level,
+    Origin, PackClass, PackSense, PlaceRule, Retort, Rules, Sense, Shape, Spacing, Start, Tag,
+    draft_fallbacks,
 };
 pub use run::{Director, Has, Lines, PackLines, TakeInfo, run};
 pub use spacing::opens;
