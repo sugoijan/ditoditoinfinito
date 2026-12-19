@@ -131,8 +131,23 @@ fn moment_blocks(draft: &Draft, view: &View, line: Line, out: &mut Vec<Block>) {
     let sense_yours = mark.sense.filter(|&s| s != sense);
     if view.details {
         let folder = line.folder();
-        out.push(Block::Muted(m::line_class(class.word()).into()));
-        out.push(Block::Muted(m::line_sense(sense_word).into()));
+        // The sentences say the line as chosen, and the moment's own
+        // where the choice differs (round FD). A sense given to praise
+        // the retort never answers changes nothing (round S9B): its
+        // sentence stays, the warning says so.
+        out.push(Block::Muted(
+            m::line_class(class_yours.unwrap_or(class).word()).into(),
+        ));
+        if class_yours.is_some() {
+            out.push(Block::Muted(m::line_class_moment(class.word()).into()));
+        }
+        match sense_yours.filter(|_| sense_word != "done") {
+            Some(s) => {
+                out.push(Block::Muted(m::line_sense(s.word()).into()));
+                out.push(Block::Muted(m::line_sense_moment(sense_word).into()));
+            }
+            None => out.push(Block::Muted(m::line_sense(sense_word).into())),
+        }
         out.push(Block::Actions(vec![
             Action::new(
                 format!("class:{folder}"),
@@ -1383,7 +1398,11 @@ pub fn line_picker(env: Env, draft: &Draft, take: u64, on_pick: LineFn) -> Optio
     let pick: PickFn = Rc::new(move |id: &str, cx: &mut Cx| {
         on_pick(take, Line::parse(id), cx);
     });
-    Some(ActionsDialog::new(env, &p.title, p.items, pick).with_note(&p.note))
+    Some(
+        ActionsDialog::new(env, &p.title, p.items, pick)
+            .with_note(&p.note)
+            .close_apart(),
+    )
 }
 
 /// Whether a press of `id` needs the press itself: a picker, a sound,
@@ -1426,7 +1445,8 @@ pub fn also_picker(env: Env, draft: &Draft, take: u64, on_pick: LineFn) -> Optio
     });
     Some(
         ActionsDialog::new(env, &m::also_title(), items, pick)
-            .with_note(&m::also_note(t.file_name())),
+            .with_note(&m::also_note(t.file_name()))
+            .close_apart(),
     )
 }
 
@@ -1520,7 +1540,8 @@ pub fn tags_dialog(
     });
     Some(
         ActionsDialog::new(env, &m::tags_title(t.file_name()), items, pick)
-            .with_note(&m::tags_note()),
+            .with_note(&m::tags_note())
+            .close_apart(),
     )
 }
 
@@ -1569,7 +1590,8 @@ pub fn class_dialog(
     });
     Some(
         ActionsDialog::new(env, &m::class_title(name(line)), items, pick)
-            .with_note(&m::class_note(moment.word())),
+            .with_note(&m::class_note(moment.word()))
+            .close_apart(),
     )
 }
 
@@ -1610,7 +1632,8 @@ pub fn sense_dialog(
     });
     Some(
         ActionsDialog::new(env, &m::sense_title(name(line)), items, pick)
-            .with_note(&m::sense_note(moment.word())),
+            .with_note(&m::sense_note(moment.word()))
+            .close_apart(),
     )
 }
 
@@ -1651,7 +1674,9 @@ pub fn language_dialog(env: Env, draft: &Draft, on_pick: LanguageFn) -> ActionsD
     } else {
         (m::language_title_add(), m::language_note_add())
     };
-    ActionsDialog::new(env, &title, items, pick).with_note(&note)
+    ActionsDialog::new(env, &title, items, pick)
+        .with_note(&note)
+        .close_apart()
 }
 
 /// What adding combo line `n` does: whether it was not listed already.
@@ -2771,6 +2796,59 @@ mod tests {
         let ready = class_dialog(env, &d, Line::Ready, Rc::new(|_, _| {})).unwrap();
         let ids: Vec<&str> = ready.items().iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(ids, ["moment", "urgent", "outcome", "event", "remark"]);
+    }
+
+    /// Round FD, item 3: with the details on, a line's own sentences
+    /// follow the class and sense chosen for it, and say the moment's own
+    /// where the choice differs from it; as its moment, as before.
+    #[test]
+    fn a_lines_sentences_follow_the_class_and_sense_chosen() {
+        ddi_l10n::set_language("en");
+        let view = View {
+            details: true,
+            ..View::default()
+        };
+        let label = |t: UiText| String::from(t);
+        let mut d = Draft::default();
+        add_read(&mut d, "gameplay combo stopped.mp3");
+        d.takes[0].line = Some(Line::ComboStopped);
+        let muted = |d: &Draft| -> Vec<String> {
+            zone_texts(d, &view, Line::ComboStopped)
+                .into_iter()
+                .filter(|(k, _)| k == "muted")
+                .map(|(_, t)| t)
+                .collect()
+        };
+        let as_moment = muted(&d);
+        assert!(
+            as_moment.contains(&label(m::line_class("urgent"))),
+            "{as_moment:#?}"
+        );
+        assert!(
+            as_moment.contains(&label(m::line_sense("bad_news"))),
+            "{as_moment:#?}"
+        );
+        assert!(d.set_line_class(Line::ComboStopped, Some(Class::Event)));
+        assert!(d.set_line_sense(Line::ComboStopped, Some(Sense::Neutral)));
+        let chosen = muted(&d);
+        for (has, text) in [
+            (true, m::line_class("event")),
+            (true, m::line_class_moment("urgent")),
+            (false, m::line_class("urgent")),
+            (true, m::line_sense("neutral")),
+            (true, m::line_sense_moment("bad_news")),
+            (false, m::line_sense("bad_news")),
+        ] {
+            assert_eq!(
+                chosen.contains(&label(text.clone())),
+                has,
+                "{text}: {chosen:#?}"
+            );
+        }
+        // As its moment again: as before.
+        assert!(d.set_line_class(Line::ComboStopped, None));
+        assert!(d.set_line_sense(Line::ComboStopped, None));
+        assert_eq!(muted(&d), as_moment);
     }
 
     /// Round S9B: a trouble spot's clean line is praise the retort never

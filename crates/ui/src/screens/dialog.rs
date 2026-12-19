@@ -345,7 +345,12 @@ pub struct ActionsDialog {
     on_pick: PickFn,
     page: usize,
     per_page: usize,
+    /// Close at the foot, out of the grid of choices ([`ActionsDialog::close_apart`]).
+    close_apart: bool,
 }
+
+/// The room a foot row of its own takes under the grid.
+const FOOT: f32 = 64.0;
 
 impl ActionsDialog {
     pub fn new(env: Env, title: &str, items: Vec<(String, String)>, on_pick: PickFn) -> Self {
@@ -357,12 +362,21 @@ impl ActionsDialog {
             on_pick,
             page: 0,
             per_page: usize::MAX,
+            close_apart: false,
         }
     }
 
     /// With a line of text under the title.
     pub fn with_note(mut self, note: &str) -> Self {
         self.note = note.into();
+        self
+    }
+
+    /// With Close at its foot, on a row of its own under the choices
+    /// (the announcer studio's lists, round FD: where its other dialogs
+    /// have theirs), never among them.
+    pub fn close_apart(mut self) -> Self {
+        self.close_apart = true;
         self
     }
 
@@ -390,22 +404,28 @@ impl Screen for ActionsDialog {
         let (screen, scale) = super::narrow_fit(&self.env, vp);
         let env = self.env.clone();
         let top = if self.note.is_empty() { 64.0 } else { 86.0 };
-        let fit = (((screen[1] - 32.0 - top - 20.0) / (ROW + GAP)).floor() as usize).max(3);
+        let foot = if self.close_apart { FOOT } else { 0.0 };
+        let fit = (((screen[1] - 32.0 - top - 20.0 - foot) / (ROW + GAP)).floor() as usize).max(3);
         let columns = if screen[0] >= 720.0 { 2 } else { 1 };
-        self.per_page = (fit * columns).saturating_sub(3).max(1);
+        // Room for the pages' buttons, and Close where it is among them.
+        let others = 2 + usize::from(!self.close_apart);
+        self.per_page = (fit * columns).saturating_sub(others).max(1);
         self.page = self
             .page
             .min(self.items.len().saturating_sub(1) / self.per_page);
         let start = self.page * self.per_page;
         let end = (start + self.per_page).min(self.items.len());
-        let n = end - start + 1 + usize::from(self.page > 0) + usize::from(end < self.items.len());
+        let n = end - start
+            + usize::from(!self.close_apart)
+            + usize::from(self.page > 0)
+            + usize::from(end < self.items.len());
         let columns = columns.min(n);
         let rows = n.div_ceil(columns);
         let col_w =
             ((screen[0] - 32.0 - 48.0 - (columns - 1) as f32 * 10.0) / columns as f32).min(300.0);
         let w = (columns as f32 * col_w + (columns - 1) as f32 * 10.0 + 48.0).max(320.0);
         let w = w.min(screen[0] - 16.0);
-        let h = top + rows as f32 * (ROW + GAP) + 20.0;
+        let h = top + rows as f32 * (ROW + GAP) + 20.0 + foot;
         let (mut c, [x, y]) = shell(&env, screen, [w, h], &self.title);
         if !self.note.is_empty() {
             let mut t = env.text("Note", &self.note, 13.0, 400, "Muted");
@@ -420,15 +440,23 @@ impl Screen for ActionsDialog {
             .map(|(id, label)| (Self::name(id), label.clone()))
             .chain((self.page > 0).then(|| ("PreviousPage".into(), em::previous_page().into())))
             .chain((end < self.items.len()).then(|| ("NextPage".into(), em::next_page().into())))
-            .chain(std::iter::once((
-                "Close".to_string(),
-                ddi_l10n::msg::common::close().into(),
-            )));
+            .chain(
+                (!self.close_apart)
+                    .then(|| ("Close".to_string(), ddi_l10n::msg::common::close().into())),
+            );
         for (i, (name, label)) in ids.enumerate() {
             let (col, row) = (i / rows, i % rows);
             let cx_ = x + 24.0 + col as f32 * (col_w + 10.0) + col_w / 2.0;
             let cy = y + top + row as f32 * (ROW + GAP) + ROW / 2.0;
             c.push(button(&env, &name, &label, [cx_, cy], col_w, "Button"));
+        }
+        if self.close_apart {
+            c.push(foot_button(
+                &env,
+                "Close",
+                &ddi_l10n::msg::common::close(),
+                [x, y, w, h],
+            ));
         }
         // Where the shells' debug views find the buttons.
         env.state.borrow_mut().page_items = self.focusables().into_iter().map(|f| f.name).collect();

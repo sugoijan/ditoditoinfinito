@@ -846,6 +846,31 @@ studio-line-sense-yours = { $sense ->
    *[neutral] Your pack's script has it said as neither praise nor bad news.
 }
 
+# With the details on, under studio-line-class where a class other than
+# its moment's is chosen for the line (studio-choose-class): that
+# studio-line-class now says the chosen class, and this says the
+# moment's own. One muted line.
+# Variables:
+#   $class (String) - the moment's class: "opening", "urgent", "outcome", "event" or "remark"
+studio-line-class-moment = { $class ->
+    [opening] Chosen for your pack: as its moment it is an opening line.
+    [urgent] Chosen for your pack: as its moment it is an urgent line.
+    [outcome] Chosen for your pack: as its moment it is an outcome line.
+    [event] Chosen for your pack: as its moment it is an event line.
+   *[remark] Chosen for your pack: as its moment it is a remark.
+}
+
+# With the details on, under studio-line-sense where another tone is
+# chosen for the line (studio-choose-sense): that studio-line-sense now
+# says the chosen tone, and this says the moment's own. One muted line.
+# Variables:
+#   $sense (String) - the moment's: "praise", "bad_news" or "neutral"
+studio-line-sense-moment = { $sense ->
+    [praise] Chosen for your pack: as its moment it is said as praise.
+    [bad_news] Chosen for your pack: as its moment it is said as bad news.
+   *[neutral] Chosen for your pack: as its moment it is said as neither praise nor bad news.
+}
+
 # Under a recording the pack's script gives a sense of its own.
 # Variables:
 #   $sense (String) - "praise", "bad_news" or "neutral"
