@@ -1792,6 +1792,9 @@ pub struct Announcer<B> {
     /// time and line as last raised.
     marked: bool,
     expected: Option<(f64, Line)>,
+    /// The next trouble spot's warning's start as last raised, expected
+    /// ahead by the remarks' spacing (round FD, proposed).
+    spot_expected: Option<f64>,
     /// The comeback worked out as the play goes (round S3a, O12): a play
     /// that can have one (not a stage, nor calibration), fed the life
     /// each frame ([`Announcer::with_comeback`]).
@@ -1922,6 +1925,7 @@ impl<B> Announcer<B> {
             ahead: None,
             marked: false,
             expected: None,
+            spot_expected: None,
             comeback: None,
             spots: None,
             aimed: None,
@@ -2900,6 +2904,7 @@ impl<B> Announcer<B> {
                 || f.combo.is_some_and(|l| l != Line::ComboStopped)
                 || m.combo < old_combo
                 || self.expected.is_some_and(|(at, _)| t > at + late)
+                || self.spot_expected.is_some_and(|at| t > at + late)
                 || self
                     .evaluation
                     .as_ref()
@@ -2942,7 +2947,7 @@ impl<B> Announcer<B> {
             ..moments::of(l, t)
         };
         if marks {
-            self.markers(&mut batch, t, m, now);
+            self.markers(audio, &mut batch, t, m, now);
         }
         // What the level leaves out is never raised (plan section 2.24):
         // a mistake whose combo line is left out keeps its marker.
@@ -2988,6 +2993,15 @@ impl<B> Announcer<B> {
                 until: Some(by),
                 ..of(Line::SpotAhead)
             });
+            // No remark from the warning to the spot's end (round FD,
+            // proposed).
+            batch.push(moments::marker(
+                "remarks_quiet",
+                t,
+                Some(self.timing.at(aim.end)),
+                None,
+                None,
+            ));
         }
         let comment = if may_comment {
             self.comment(audio, &mut batch, t, m, now)
@@ -3164,7 +3178,14 @@ impl<B> Announcer<B> {
     /// sound for, when it comes if the combo holds, where that changed
     /// (none: no longer one expected). Each knowing the frame's facts
     /// `now`, a milestone expected its count.
-    fn markers(&mut self, batch: &mut Vec<Raised>, t: f64, m: &Moment, now: Facts) {
+    fn markers<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &A,
+        batch: &mut Vec<Raised>,
+        t: f64,
+        m: &Moment,
+        now: Facts,
+    ) {
         let Some(ahead) = &self.ahead else { return };
         let at = |song: f64| self.timing.at(song) + LEAD;
         let marker = |kind, until, line: Option<Line>, subject| Raised {
@@ -3214,6 +3235,33 @@ impl<B> Announcer<B> {
                 next.map(|(at, _)| at),
                 next.map(|(_, line)| line),
                 Some(ddi_voice_director::EXPECTED_MILESTONE),
+            ));
+        }
+        // The next trouble spot's warning, where the voice says it (round
+        // FD, proposed): its start (its aim less the take it would say)
+        // expected ahead, so that a remark keeps clear of it as of a
+        // milestone.
+        let spot = self
+            .spots
+            .as_ref()
+            .filter(|_| !self.rules.leaves_out(moments::kind(Line::SpotAhead)))
+            .and_then(|s| s.next_ahead(m.song_time))
+            .and_then(|aim| {
+                let voiced =
+                    self.voice
+                        .as_ref()?
+                        .borrow()
+                        .next_voiced(Line::SpotAhead, &now, |b| audio.duration(b))?;
+                let at = self.timing.at(aim.first_note) - aim.before(self.timing.rate) - voiced;
+                Some(at)
+            });
+        if spot != self.spot_expected {
+            self.spot_expected = spot;
+            batch.push(marker(
+                "expected",
+                spot,
+                spot.map(|_| Line::SpotAhead),
+                Some(ddi_voice_director::EXPECTED_SPOT),
             ));
         }
         // The evaluation's remarks wait while its last bar does not agree

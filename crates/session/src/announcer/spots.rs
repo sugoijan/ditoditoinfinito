@@ -41,11 +41,14 @@ pub const AIM_LEAST: f64 = 1.0;
 pub const AIM_MOST: f64 = 2.0;
 
 /// Where a spot's warning is aimed (round S9B): its first note and how
-/// long the [`AIM_BEATS`] before it take, song seconds.
+/// long the [`AIM_BEATS`] before it take, song seconds; and the spot's
+/// end or its clean line's time where later, which the remarks keep quiet
+/// until from the warning on (round FD, proposed).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Aim {
     pub first_note: f64,
     pub beats: f64,
+    pub end: f64,
 }
 
 impl Aim {
@@ -200,6 +203,7 @@ impl Watching {
                 let aim = Aim {
                     first_note: s.first_note,
                     beats: s.beats,
+                    end: s.to.max(s.due),
                 };
                 if t >= s.first_note {
                     s.warned = true;
@@ -210,6 +214,22 @@ impl Watching {
             }
         }
         out
+    }
+
+    /// The next spot whose warning has not come by song second `t`
+    /// ([`Watching::due`]: not raised, its first note not come yet), of
+    /// its [`Aim`]: the one whose first note comes first (round FD, its
+    /// warning's start expected ahead by the remarks' spacing).
+    pub fn next_ahead(&self, t: f64) -> Option<Aim> {
+        self.spots
+            .iter()
+            .filter(|s| !s.warned && s.first_note > t)
+            .min_by(|a, b| a.first_note.total_cmp(&b.first_note))
+            .map(|s| Aim {
+                first_note: s.first_note,
+                beats: s.beats,
+                end: s.to.max(s.due),
+            })
     }
 
     /// What is still due once the play has ended past its last note (not

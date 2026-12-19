@@ -519,6 +519,7 @@ fn held(why: &ddi_voice_director::Hold) -> String {
         Hold::Unsettled { since } => {
             format!("the evaluation's last bar not agreeing with it since {since:.3}")
         }
+        Hold::Quiet { until } => format!("quiet over a trouble spot until {until:.3}"),
     }
 }
 

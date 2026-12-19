@@ -484,6 +484,53 @@ fn the_start_holds_remarks_and_a_newer_takes_the_older_s_place() {
     ));
 }
 
+/// Round FD (proposed): over a quiet stretch (a trouble spot from its
+/// warning to its end) a remark waits until its end and the spacing's
+/// `late` (0.5 s) and is said then;
+/// danger, about failing, is not held by it; a stretch ended early
+/// (`until` none) lets the remark go at once.
+#[test]
+fn a_remark_waits_out_a_quiet_stretch() {
+    let quiet = |at: f64, until: Option<f64>| marker(at, "remarks_quiet", until, None);
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[quiet(29.0, Some(40.0)), m(30.0, "comment_good")],
+    );
+    assert!(matches!(
+        r.trace[1].steps[0],
+        Step::Held {
+            why: Hold::Quiet { until: 40.0 },
+            until: 40.5,
+            ..
+        }
+    ));
+    assert_eq!(said_at(&r, 1), Some(40.5));
+    let mut with_danger = pack(false);
+    with_danger
+        .lines
+        .push(line("gameplay comment danger", 1.9, 1.3));
+    let r = run(
+        &Rules::default(),
+        &with_danger,
+        Place::Play,
+        &[quiet(29.0, Some(40.0)), m(31.0, "danger")],
+    );
+    assert_eq!(said_at(&r, 1), Some(31.0));
+    let r = run(
+        &Rules::default(),
+        &pack(false),
+        Place::Play,
+        &[
+            quiet(29.0, Some(40.0)),
+            m(30.0, "comment_good"),
+            quiet(33.0, None),
+        ],
+    );
+    assert_eq!(said_at(&r, 1), Some(33.0));
+}
+
 /// Round S4b (2.14 item 30): while the evaluation does not agree with
 /// itself its remarks wait, with no time of their own, and are said once
 /// it agrees again; danger is not held by it; the play's end drops one

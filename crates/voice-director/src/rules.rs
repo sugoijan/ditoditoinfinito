@@ -265,6 +265,13 @@ pub enum Tag {
     /// it holds, the evaluation's remarks ([`Tag::Evaluation`]) wait
     /// ([`crate::Hold::Unsettled`]).
     Unsettled,
+    /// A stretch the remarks keep quiet over (round FD, **proposed**: a
+    /// trouble spot from its warning to its end): a marker, never said,
+    /// the moment's [`crate::Moment::until`] the stretch's end (none: no
+    /// longer). Until then and the spacing's `late` after it no remark
+    /// starts ([`crate::Hold::Quiet`]); those about failing
+    /// ([`Tag::Failing`]) are not held.
+    Quiet,
     /// A remark of the evaluation's form (round S4b; `remark_rough` to
     /// `remark_on_fire`): one the pack has no line for still takes the
     /// place of a remark held back (the state of then has nothing to say:
@@ -594,7 +601,10 @@ impl Kind {
     /// expected ahead, when the remarks open, while they wait): noted,
     /// never said.
     pub fn is_marker(&self) -> bool {
-        self.has(Tag::Expected) || self.has(Tag::Opens) || self.has(Tag::Unsettled)
+        self.has(Tag::Expected)
+            || self.has(Tag::Opens)
+            || self.has(Tag::Unsettled)
+            || self.has(Tag::Quiet)
     }
 
     /// A play's opening line (ready, here we go, a quick restart's):
@@ -1519,6 +1529,9 @@ fn kinds() -> Vec<Kind> {
         // Round S4b's: the evaluation's remarks wait while its last bar
         // does not agree with its form (2.14 item 30).
         marker("remarks_wait", &[Tag::Unsettled]),
+        // Round FD's (proposed): no remark from a trouble spot's warning
+        // to the spot's end.
+        marker("remarks_quiet", &[Tag::Quiet]),
     ]);
     k
 }

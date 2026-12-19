@@ -1166,6 +1166,7 @@ fn a_replay_says_the_results_lines_the_play_drew() {
 }
 
 mod spot_aim;
+mod spot_clear;
 mod spots;
 
 /// Round S10: a studio's scene plays its lines at Normal whatever the

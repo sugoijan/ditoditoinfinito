@@ -396,9 +396,12 @@ voice of the last line said (of any kind) has ended, and 20 s after the
 last comment started (10 s where the life is in another state: full,
 otherwise, in danger). Nor is one started where its voice and 3 s more
 would reach a line the game expects: the next combo count the pack has
-a folder for (the time its step comes, if the combo holds) or the
-play's end line; it waits for that line instead, and says the life as
-it is then. `comment danger` comes sooner: from 5 s of notes and
+a folder for (the time its step comes, if the combo holds), the play's
+end line, or `spot ahead` where the pack has it (the time its voice
+starts, since 2026-12-19); it waits for that line instead, and says the
+life as it is then. Nor is one started from `spot ahead` to the end of
+the spot it warns of (since 2026-12-19): one due then waits for the
+spot's end. `comment danger` comes sooner: from 5 s of notes and
 either 10 notes or 8 s of notes, 2 s after the last line's voice, and neither another comment
 nor a line expected holds it back. `combo stopped` and `life lost` are
 each not said again within 2 s of the last. Beyond that there is no

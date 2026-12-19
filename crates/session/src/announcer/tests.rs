@@ -2091,12 +2091,27 @@ fn frame_cost() {
 fn the_levels_rules_serialize_as_pinned() {
     use ddi_voice_director::Level;
     assert!(std::ptr::eq(rules_at(Level::Normal), rules()));
+    // Each with its pin before round FD's quiet marker (proposed), which
+    // alone moved them.
     let pins = [
-        (Level::None, 14435, "672c1d8d763c9543ee1813c88165e7c3"),
-        (Level::Sparse, 14494, "4acc9a3ac08b9be7c6275f8230b4b1cb"),
-        (Level::Noisy, 14434, "45051abb6e5d27293a20e8eb31452b11"),
+        (
+            Level::None,
+            (14551, "039c76eea5c850540575279bcefa6922"),
+            "672c1d8d763c9543ee1813c88165e7c3",
+        ),
+        (
+            Level::Sparse,
+            (14610, "6b5925a7894bad17fcd25107aef2dcda"),
+            "4acc9a3ac08b9be7c6275f8230b4b1cb",
+        ),
+        (
+            Level::Noisy,
+            (14550, "964d8c58564c5430d4e26bc65dc7dc18"),
+            "45051abb6e5d27293a20e8eb31452b11",
+        ),
     ];
-    for (level, len, hash) in pins {
+    let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
+    for (level, (len, hash), before) in pins {
         let json = serde_json::to_string(rules_at(level)).unwrap();
         let h = TakeId::of("", json.as_bytes()).hash;
         assert_eq!(
@@ -2104,6 +2119,9 @@ fn the_levels_rules_serialize_as_pinned() {
             (len, hash.to_string()),
             "{level:?}"
         );
+        let was = json.replacen(&format!(",{quiet}"), "", 1);
+        let h = TakeId::of("", was.as_bytes()).hash;
+        assert_eq!(format!("{h:032x}"), before, "{level:?} before round FD");
     }
 }
 
@@ -2112,6 +2130,7 @@ fn the_levels_rules_serialize_as_pinned() {
 /// kinds' table rewritten by a builder, the tags given in it; round S9:
 /// Rough's remark tagged `once_a_stretch`, 17 bytes more, nothing else;
 /// round S9B: the spots' clean lines tagged `done`, 32 bytes more, nothing
+/// else; round FD: the marker `remarks_quiet`, 116 bytes more, nothing
 /// else).
 #[test]
 fn the_rules_serialize_as_pinned() {
@@ -2119,9 +2138,19 @@ fn the_rules_serialize_as_pinned() {
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),
+        (14531, "7a9782b9c333dfa455102ee031d91a27".to_string())
+    );
+    // Round FD (proposed): the quiet marker's kind, and nothing else.
+    let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
+    let s9b = json.replacen(&format!(",{quiet}"), "", 1);
+    assert_eq!(
+        (
+            s9b.len(),
+            format!("{:032x}", TakeId::of("", s9b.as_bytes()).hash)
+        ),
         (14415, "efa4df4486ad0b713acf4d6ad00385c6".to_string())
     );
-    let s9 = json.replace(r#","tags":["done"]"#, "");
+    let s9 = s9b.replace(r#","tags":["done"]"#, "");
     assert_eq!(
         (
             s9.len(),

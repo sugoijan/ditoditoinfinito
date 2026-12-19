@@ -94,6 +94,9 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     Hold::Unsettled { since } => format!(
                         "since {since:.2} the evaluation's last bar has not agreed with how it rates the play, so it waits until they agree"
                     ),
+                    Hold::Quiet { until } => format!(
+                        "the remarks keep quiet until {until:.2} (a trouble spot from its warning to its end)"
+                    ),
                 };
                 if *until >= crate::UNSETTLED {
                     format!("At {at:.2} held back: {because}.")

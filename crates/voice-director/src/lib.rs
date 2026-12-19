@@ -204,6 +204,9 @@ pub struct Moment {
 pub const EXPECTED_MILESTONE: u32 = 0;
 /// The subject of a line expected ahead that is the play's end line.
 pub const EXPECTED_END: u32 = 1;
+/// The subject of a line expected ahead that is a trouble spot's warning
+/// (round FD, proposed): its start, the voice's aim less its take.
+pub const EXPECTED_SPOT: u32 = 2;
 
 impl Moment {
     /// A marker of the spacing (round S2d) raised at `at`: `kind`
@@ -425,6 +428,9 @@ pub enum Hold {
     /// agreed with its form since `since` ([`crate::Tag::Unsettled`],
     /// round S4b): until they agree again ([`UNSETTLED`]).
     Unsettled { since: f64 },
+    /// A stretch the remarks keep quiet over until `until` ([`crate::Tag::Quiet`],
+    /// round FD, proposed: a trouble spot from its warning to its end).
+    Quiet { until: f64 },
 }
 
 /// The time a remark held by [`Hold::Unsettled`] is looked at again: none
