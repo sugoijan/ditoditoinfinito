@@ -10,7 +10,7 @@
 //! written as version 1 (no voices' ends, no results' takes).
 
 use super::*;
-use crate::announcer::kept::{Plan, PlayVoice, Read, Takes, stored_takes};
+use crate::announcer::kept::{Job, Plan, PlayVoice, Read, Takes, stored_takes};
 use crate::announcer::{Bags, LEAD, Voice};
 use ddi_library::path::RelPathBuf;
 
@@ -89,9 +89,18 @@ pub(super) fn sound_of(bytes: &str) -> (f64, f64) {
     }
 }
 
-/// The replay's voice of the play's own announcer as `day` has it, made
-/// as both shells make it from `log`.
-fn planned(p: &Played, log: &AnnouncerLog, day: Day) -> (SharedVoice<f64>, Option<Made>) {
+/// The replay's voice of the play's own announcer from `log`, the pack as
+/// `day` has it, planned as both shells plan it (`drawn`: from a run's
+/// turns; else nothing drawn), and each of its files read as they read
+/// them, in order ([`crate::announcer::kept::Reading`]): the plan, and
+/// each sound to read with what its read was and its bytes.
+#[allow(clippy::type_complexity)]
+pub(super) fn plan_reads(
+    p: &Played,
+    log: &AnnouncerLog,
+    day: Day,
+    drawn: bool,
+) -> (Plan, Vec<(Job, Read, Option<Vec<u8>>)>) {
     let (kept, bytes) = pack_of(day);
     let read = |path: &str| {
         bytes
@@ -106,19 +115,33 @@ fn planned(p: &Played, log: &AnnouncerLog, day: Day) -> (SharedVoice<f64>, Optio
     };
     let mut run = Bags::new(1);
     let plan = Plan::make(&takes, KEY, &kept, of, |draw| {
-        draw(&mut run);
+        if drawn {
+            draw(&mut run);
+        }
         true
     })
     .expect("planned");
+    let mut reads = Vec::new();
+    let mut reading = plan.reading();
+    while let Some(job) = reading.next_job() {
+        let b = read(job.file.as_str());
+        let r = reading.read(&job, b.as_deref(), true);
+        reads.push((job, r, b));
+    }
+    (plan, reads)
+}
+
+/// The replay's voice of the play's own announcer as `day` has it, made
+/// as both shells make it from `log`.
+fn planned(p: &Played, log: &AnnouncerLog, day: Day) -> (SharedVoice<f64>, Option<Made>) {
+    let (plan, reads) = plan_reads(p, log, day, true);
     let mut v = Voice::default();
     if let Some(made) = plan.made.clone() {
         v.set_made(made);
     }
     v.expect_sounds(plan.wanted.iter().map(|(l, f)| (*l, f.len())));
-    let mut reading = plan.reading();
-    while let Some(job) = reading.next_job() {
-        let b = read(job.file.as_str());
-        match reading.read(&job, b.as_deref(), true) {
+    for (job, read, b) in reads {
+        match read {
             Read::Decode { take, .. } => {
                 let b = b.unwrap();
                 let (len, tail) = sound_of(std::str::from_utf8(&b).unwrap());

@@ -140,38 +140,27 @@ fn why(r: &Reason) -> String {
 fn play(plan: &Plan, spot: bool, level: Option<Level>, settings: &Settings) -> Measured {
     let song = bundled(plan.song);
     let chart = chart_of(&song, plan.difficulty);
-    let settings = settings.clone();
-    let clock: Clock = Rc::new(RefCell::new(100.0));
-    let mut config = SessionConfig::from_settings(&settings, false, None);
-    config.seed = 7;
-    if let Some(level) = level {
-        config.announcer_lines = level;
-    }
-    if spot {
-        config.outlook = Some(Outlook {
-            spots: Some(middle_spot(&song, chart, &settings)),
-            ..Outlook::default()
-        });
-    }
-    let mut s = PlaySession::start(
+    let edit = |config: &mut SessionConfig| {
+        if let Some(level) = level {
+            config.announcer_lines = level;
+        }
+        if spot {
+            config.outlook = Some(Outlook {
+                spots: Some(middle_spot(&song, chart, settings)),
+                ..Outlook::default()
+            });
+        }
+    };
+    let (mut s, clock, _) = scripted(
         &song,
         chart,
-        &settings,
-        config,
-        FakeAudio::new(&clock, 0.0),
-        1000.0,
-        FakeInputs::new(&clock),
-    )
-    .unwrap();
-    s.set_voice(clank());
+        settings,
+        edit,
+        clank(),
+        plan.profile,
+        plan.seed,
+    );
     s.announcer.keep_log();
-    let host = 200.0;
-    let lead = host - s.player.clock().song_time_at_host(HostTime(host));
-    for p in script(&s.player, plan.profile, plan.seed) {
-        let key = KEYS[usize::from(p.lane) % 4];
-        s.inputs.key(p.down + lead, key, true);
-        s.inputs.key(p.up + lead, key, false);
-    }
     let mut entries: BTreeMap<usize, Entry> = BTreeMap::new();
     let keep = |s: &PlaySession<FakeAudio, FakeInputs>, entries: &mut BTreeMap<usize, Entry>| {
         for e in s.announcer_trace().entries() {

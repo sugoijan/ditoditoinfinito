@@ -43,29 +43,8 @@ fn played(
 ) -> Played {
     let song = bundled(song);
     let chart = chart_of(&song, difficulty);
-    let settings = settings();
-    let clock: Clock = Rc::new(RefCell::new(100.0));
-    let mut config = SessionConfig::from_settings(&settings, false, None);
-    config.seed = 7;
-    let mut s = PlaySession::start(
-        &song,
-        chart,
-        &settings,
-        config,
-        FakeAudio::new(&clock, 0.0),
-        1000.0,
-        FakeInputs::new(&clock),
-    )
-    .unwrap();
-    s.set_voice(voice);
+    let (mut s, clock, _) = scripted(&song, chart, &settings(), |_| {}, voice, profile, seed);
     s.announcer.keep_log();
-    let host = 200.0;
-    let lead = host - s.player.clock().song_time_at_host(HostTime(host));
-    for p in script(&s.player, profile, seed) {
-        let key = KEYS[usize::from(p.lane) % 4];
-        s.inputs.key(p.down + lead, key, true);
-        s.inputs.key(p.up + lead, key, false);
-    }
     let mut entries = BTreeMap::new();
     let mut settled: Vec<(f64, Option<Form>, u32)> = Vec::new();
     let start = *clock.borrow();

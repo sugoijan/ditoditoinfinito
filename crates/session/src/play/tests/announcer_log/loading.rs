@@ -11,10 +11,10 @@
 
 use std::collections::VecDeque;
 
-use super::mended::{Day, pack_of, sound_of};
+use super::mended::{Day, plan_reads, sound_of};
 use super::*;
 use crate::announcer::Voice;
-use crate::announcer::kept::{Plan, PlayVoice, Read, Takes, stored_takes};
+use crate::announcer::kept::Read;
 
 /// What the loader does at a step.
 type Step = Box<dyn FnOnce(&mut Voice<f64>)>;
@@ -24,19 +24,7 @@ type Step = Box<dyn FnOnce(&mut Voice<f64>)>;
 /// each file read and checked, then decoded, a step each; `never`'s sound
 /// never decoded.
 fn loader(p: &Played, log: &AnnouncerLog, day: Day, never: Option<Line>) -> VecDeque<Step> {
-    let (kept, bytes) = pack_of(day);
-    let read = move |path: &str| {
-        bytes
-            .iter()
-            .find(|(f, _)| f == path)
-            .map(|(_, b)| b.clone().into_bytes())
-    };
-    let of = PlayVoice::of_play(KEY.into(), &voiced(), &p.song, 3, false, None, || None).of;
-    let takes = Takes::Replay {
-        seed: log.seed,
-        stored: Some(stored_takes(log)),
-    };
-    let plan = Plan::make(&takes, KEY, &kept, of, |_| true).expect("planned");
+    let (plan, reads) = plan_reads(p, log, day, false);
     let mut steps: VecDeque<Step> = VecDeque::new();
     // A stored voice from the start.
     let made = plan.made.clone();
@@ -48,10 +36,7 @@ fn loader(p: &Played, log: &AnnouncerLog, day: Day, never: Option<Line>) -> VecD
         v.expect_sounds(expect);
     }));
     // Each take read and checked, then decoded, a step each.
-    let mut reading = plan.reading();
-    while let Some(job) = reading.next_job() {
-        let b = read(job.file.as_str());
-        let read = reading.read(&job, b.as_deref(), true);
+    for (job, read, b) in reads {
         steps.push_back(Box::new(|_| {}));
         let line = job.line;
         steps.push_back(Box::new(move |v| match read {

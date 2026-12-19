@@ -437,6 +437,45 @@ fn play_side(
     play_under(song, chart, profile, seed, voice, evaluated, &settings())
 }
 
+/// `song`'s chart `chart` started as the comparisons play it, under
+/// `settings` (the session's seed 7, its config then `edit`ed), with
+/// `voice`, and pressed by `profile` from `seed` (the presses queued, no
+/// frame run yet): the session, its clock, and the host second less the
+/// song second. Each caller runs its own frames.
+fn scripted(
+    song: &Song,
+    chart: usize,
+    settings: &Settings,
+    edit: impl FnOnce(&mut SessionConfig),
+    voice: crate::announcer::SharedVoice<f64>,
+    profile: Profile,
+    seed: u64,
+) -> (PlaySession<FakeAudio, FakeInputs>, Clock, f64) {
+    let clock: Clock = Rc::new(RefCell::new(100.0));
+    let mut config = SessionConfig::from_settings(settings, false, None);
+    config.seed = 7;
+    edit(&mut config);
+    let mut s = PlaySession::start(
+        song,
+        chart,
+        settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        1000.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    s.set_voice(voice);
+    let host = 200.0;
+    let lead = host - s.player.clock().song_time_at_host(HostTime(host));
+    for p in script(&s.player, profile, seed) {
+        let key = KEYS[usize::from(p.lane) % 4];
+        s.inputs.key(p.down + lead, key, true);
+        s.inputs.key(p.up + lead, key, false);
+    }
+    (s, clock, lead)
+}
+
 /// [`play_side`] under `settings`' rules.
 fn play_under(
     song: &Song,
@@ -447,21 +486,7 @@ fn play_under(
     evaluated: bool,
     settings: &Settings,
 ) -> Side {
-    let settings = settings.clone();
-    let clock: Clock = Rc::new(RefCell::new(100.0));
-    let mut config = SessionConfig::from_settings(&settings, false, None);
-    config.seed = 7;
-    let mut s = PlaySession::start(
-        song,
-        chart,
-        &settings,
-        config,
-        FakeAudio::new(&clock, 0.0),
-        1000.0,
-        FakeInputs::new(&clock),
-    )
-    .unwrap();
-    s.set_voice(voice);
+    let (mut s, clock, lead) = scripted(song, chart, settings, |_| {}, voice, profile, seed);
     s.announcer.keep_log();
     assert_eq!(
         s.announcer.evaluation.is_some(),
@@ -477,13 +502,6 @@ fn play_under(
         s.announcer.observe = Some(Box::new(move |player, events, t| {
             seen.borrow_mut().frame(player, events, t)
         }));
-    }
-    let host = 200.0;
-    let lead = host - s.player.clock().song_time_at_host(HostTime(host));
-    for p in script(&s.player, profile, seed) {
-        let key = KEYS[usize::from(p.lane) % 4];
-        s.inputs.key(p.down + lead, key, true);
-        s.inputs.key(p.up + lead, key, false);
     }
     // The music's position at song second 0: it was asked to start at
     // context second `at` from `offset`; a context second is the host's

@@ -15,28 +15,19 @@ fn said_with(outlook: impl FnOnce(&Song, usize, &Settings) -> Outlook) -> Vec<St
     let song = bundled("beatucada");
     let chart = chart_of(&song, ddi_chart::Difficulty::Hard);
     let settings = settings();
-    let clock: Clock = Rc::new(RefCell::new(100.0));
-    let mut config = SessionConfig::from_settings(&settings, false, None);
-    config.seed = 7;
-    config.outlook = Some(outlook(&song, chart, &settings));
-    let mut s = PlaySession::start(
+    let edit = |config: &mut SessionConfig| {
+        config.outlook = Some(outlook(&song, chart, &settings));
+    };
+    let near_perfect: Profile = |_, _| Hit::new(6.0, 0.0);
+    let (mut s, clock, _) = scripted(
         &song,
         chart,
         &settings,
-        config,
-        FakeAudio::new(&clock, 0.0),
-        1000.0,
-        FakeInputs::new(&clock),
-    )
-    .unwrap();
-    s.set_voice(made_up_voice());
-    let host = 200.0;
-    let lead = host - s.player.clock().song_time_at_host(HostTime(host));
-    for p in script(&s.player, |_, _| Hit::new(6.0, 0.0), 0x5401) {
-        let key = KEYS[usize::from(p.lane) % 4];
-        s.inputs.key(p.down + lead, key, true);
-        s.inputs.key(p.up + lead, key, false);
-    }
+        edit,
+        made_up_voice(),
+        near_perfect,
+        0x5401,
+    );
     let Some(SessionEvent::Finished { .. }) = run(&mut s, &clock, 60.0, 600.0) else {
         panic!("no end");
     };
