@@ -9,6 +9,7 @@ signed (ad hoc) `.app` in a zip and a `.dmg` on macOS, a tarball with a
 desktop entry and its icon on Linux, a zip on Windows. CI's release
 workflow and local runs use the same commands."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,11 +26,6 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-# The importer's build driver (Unix only: imported where it is used) and
-# its portable helpers.
-sys.path.insert(0, str(ROOT / 'tools/danoni-importer'))
-from notices import encoded, sha  # noqa: E402
-
 HERE = Path(__file__).resolve().parent
 NAME = 'Dito Dito Infinito'
 ARCHIVE = 'DitoDitoInfinito'
@@ -53,6 +49,48 @@ def version():
     return tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
 
 
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def encoded(value):
+    """JSON as the package writes it: sorted keys, two spaces, a newline."""
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode()
+
+
+def native_dependencies(binary, target):
+    """The dynamic libraries `binary` loads, as `otool -L` or `ldd` lists
+    them, refused where one is not the system's (a package carries none)."""
+    if 'apple-darwin' in target:
+        out = subprocess.check_output(['otool', '-L', str(binary)], text=True)
+        for line in out.splitlines()[1:]:
+            library = line.strip().split(' ', 1)[0]
+            if not library.startswith(('/System/Library/', '/usr/lib/')):
+                raise ValueError(f'Unpackaged dynamic dependency in {binary.name}: {library}')
+        return out.replace(str(binary), binary.name)
+    out = subprocess.check_output(['ldd', str(binary)], text=True)
+    if 'not found' in out:
+        raise ValueError('Missing native dependency: ' + out)
+    # OpenSSL 3 is the system's on purpose (`ureq`'s TLS for songs shared by
+    # link, `crates/desktop/src/share.rs`): the distribution patches it.
+    allowed = ('libc.so', 'libm.so', 'libdl.so', 'libpthread.so', 'librt.so', 'libgcc_s.so',
+               'ld-linux', 'libstdc++.so', 'libasound.so', 'libudev.so',
+               'libssl.so.3', 'libcrypto.so.3')
+    # Only the binary's own NEEDED entries must be allowed system libraries:
+    # what those load in turn (Ubuntu 24.04's libudev.so.1 loads libcap.so.2)
+    # comes with them, so ldd's transitive list is checked for locations only.
+    dynamic = subprocess.check_output(['readelf', '--dynamic', '--wide', str(binary)], text=True)
+    for name in re.findall(r'\(NEEDED\)\s+Shared library: \[([^\]]+)\]', dynamic):
+        if not name.startswith(allowed):
+            raise ValueError(f'Unpackaged non-system dynamic dependency in {binary.name}: {name}')
+    for line in out.splitlines():
+        if '=>' in line:
+            location = line.split('=>', 1)[1].strip().split(' ', 1)[0]
+            if not location.startswith(('/lib/', '/lib64/', '/usr/lib/', '/usr/lib64/')):
+                raise ValueError(f'Custom system-library location cannot be redistributed implicitly: {location}')
+    return re.sub(r'\s+\(0x[0-9a-f]+\)', '', out.replace(str(binary), binary.name))
+
+
 def is_hash(value):
     return isinstance(value, str) and len(value) == 64 and all(c in '0123456789abcdef' for c in value)
 
@@ -69,9 +107,10 @@ def folder(app, output, without_video_helper=False):
     if icon_variant not in ('dev', 'release'):
         raise ValueError(f'Unknown compiled icon variant: {icon_variant!r}')
     importer = None
-    if os.name != 'nt':
-        from build import native_dependencies, verify
     if info.get('enabled'):
+        # The importer's build driver checks its bundle (an extra, Unix only).
+        sys.path.insert(0, str(ROOT / 'tools/danoni-importer'))
+        from build import verify
         if not is_hash(info.get('id')) or not is_hash(info.get('manifestSha256')):
             raise ValueError('Application has no prepared production importer binding')
         source = app.parent / 'danoni-importer' / info['id']
