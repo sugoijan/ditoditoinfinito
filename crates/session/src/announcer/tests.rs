@@ -2081,12 +2081,13 @@ fn frame_cost() {
 fn the_levels_rules_serialize_as_pinned() {
     use ddi_voice_director::Level;
     assert!(std::ptr::eq(rules_at(Level::Normal), rules()));
-    // Each with its pin now, before round EA's restart tag (B5), before
-    // its B3 (the study's switches gone), and before round FD's quiet
-    // marker (proposed), which alone moved them.
+    // Each with its pin now, before round EA's routine tag (B1), before
+    // its restart tag (B5), before its B3 (the study's switches gone), and
+    // before round FD's quiet marker (proposed), which alone moved them.
     let pins = [
         (
             Level::None,
+            (14374, "ddd331ea87837e3c7d741e67d3380610"),
             (14167, "dc50ae85d6ba3cf586e8ad60674ca78b"),
             (14148, "d298a3cb0cd496cbc6bd860dbe46ff6f"),
             (14551, "039c76eea5c850540575279bcefa6922"),
@@ -2094,6 +2095,7 @@ fn the_levels_rules_serialize_as_pinned() {
         ),
         (
             Level::Sparse,
+            (14433, "6f9a2425d13fd6264dcd68c9205cc3de"),
             (14226, "2c0e2c3b3a18b0c22ae0d9fe82843029"),
             (14207, "dce904b28ba3285d90404a92befd6935"),
             (14610, "6b5925a7894bad17fcd25107aef2dcda"),
@@ -2101,20 +2103,28 @@ fn the_levels_rules_serialize_as_pinned() {
         ),
         (
             Level::Noisy,
+            (14373, "0f08dadb4895ea02a51ff259128f2ffa"),
             (14166, "7b3e23d5ae41210663787e7a803a110d"),
             (14147, "cca0c949bc6653fc0c037ff6c18f28f9"),
             (14550, "964d8c58564c5430d4e26bc65dc7dc18"),
             "45051abb6e5d27293a20e8eb31452b11",
         ),
     ];
-    let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
-    for (level, now, b3, (len, hash), before) in pins {
+    let quiet = untagged(&serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap());
+    for (level, now, b1, b3, (len, hash), before) in pins {
         let json = serde_json::to_string(rules_at(level)).unwrap();
         let h = TakeId::of("", json.as_bytes()).hash;
         assert_eq!(
             (json.len(), format!("{h:032x}")),
             (now.0, now.1.to_string()),
             "{level:?}"
+        );
+        let json = untagged(&json);
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (b1.0, b1.1.to_string()),
+            "{level:?} before round EA's routine tag"
         );
         let json = without_restart_tag(&json);
         let h = TakeId::of("", json.as_bytes()).hash;
@@ -2159,6 +2169,56 @@ fn a_quick_restart_is_the_one_kind_tagged_restart() {
     }
 }
 
+/// A battle stage tells none of a play's routine kinds, which the game
+/// raised nowhere in a stage before (four `!in_stage` guards: the lives'
+/// lines, the trouble spots', the comments and remarks, the spacing's
+/// markers; the comeback, by the stage's rule) and asks of the rules now
+/// (round EA, B1): exactly these, told in a play, at every level.
+#[test]
+fn a_stage_tells_none_of_a_play_s_routine_kinds() {
+    use ddi_voice_director::Group;
+    for level in [Level::None, Level::Sparse, Level::Normal, Level::Noisy] {
+        let r = rules_at(level);
+        let routine: Vec<&str> = r
+            .kinds
+            .iter()
+            .filter(|k| k.group == Group::Play && !r.told_in(k, Place::Stage))
+            .map(|k| k.id.as_str())
+            .collect();
+        assert_eq!(
+            routine,
+            [
+                "life_lost",
+                "last_life",
+                "danger",
+                "oni",
+                "comment_hot",
+                "comment_good",
+                "remark_rough",
+                "remark_even",
+                "remark_strong",
+                "remark_on_fire",
+                "spot_clean",
+                "spot_clean_first",
+                "spot_ahead",
+                "comeback",
+                "expected",
+                "remarks_open",
+                "danger_open",
+                "remarks_wait",
+                "remarks_quiet",
+            ],
+            "{level:?}"
+        );
+        for id in routine {
+            assert!(
+                r.told_in(r.kind(id).unwrap(), Place::Play),
+                "{level:?} {id}"
+            );
+        }
+    }
+}
+
 #[test]
 fn the_rules_keep_no_switch_only_the_study_read() {
     let r = ddi_voice_director::Rules::default();
@@ -2175,6 +2235,15 @@ fn the_rules_keep_no_switch_only_the_study_read() {
     old["choices"]["absolute_end"] = "silent".into();
     let read: ddi_voice_director::Rules = serde_json::from_value(old).unwrap();
     assert_eq!(read, r);
+}
+
+/// Serialized rules as they were before round EA's routine tag (B1): the
+/// tag taken off every kind, and the battle stage's rule leaving out the
+/// comeback alone again.
+fn untagged(json: &str) -> String {
+    json.replace(r#""without":["routine"]"#, r#""without":["comeback"]"#)
+        .replace(r#","tags":["routine"]"#, "")
+        .replace(r#","routine""#, "")
 }
 
 /// Serialized rules as they were before round EA's restart tag (B5).
@@ -2230,8 +2299,19 @@ fn the_rules_serialize_as_pinned() {
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),
+        (14354, "57677cca762d83bfc607558bfc1ca5bb".to_string())
+    );
+    // Round EA, B1: the routine kinds' tag and the stage's rule leaving
+    // them out by it, and nothing else; rules written before it still
+    // read, as the rules they were.
+    let json = untagged(&json);
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
         (14147, "f4a08d4e92eb26d8700f3b042a9cff52".to_string())
     );
+    let old: ddi_voice_director::Rules = serde_json::from_str(&json).unwrap();
+    assert_eq!(serde_json::to_string(&old).unwrap(), json);
     // Round EA, B5: a quick restart's tag, and nothing else.
     let json = without_restart_tag(&json);
     let hash = TakeId::of("", json.as_bytes()).hash;
@@ -2248,7 +2328,7 @@ fn the_rules_serialize_as_pinned() {
         (14531, "7a9782b9c333dfa455102ee031d91a27".to_string())
     );
     // Round FD (proposed): the quiet marker's kind, and nothing else.
-    let quiet = serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap();
+    let quiet = untagged(&serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap());
     let s9b = json.replacen(&format!(",{quiet}"), "", 1);
     assert_eq!(
         (

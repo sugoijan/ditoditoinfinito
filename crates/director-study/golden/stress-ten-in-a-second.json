@@ -533,24 +533,21 @@
         "source": 6,
         "class": "event",
         "sense": "bad_news",
-        "line": "gameplay life lost",
-        "until": 61.3,
+        "line": null,
+        "until": null,
         "subject": null,
         "steps": [
           {
             "step": "dropped",
             "at": 60.3,
             "reason": {
-              "why": "window_passed",
-              "until": 61.3,
-              "free_at": 61.300000000000004,
-              "behind": 3
+              "why": "not_here"
             }
           }
         ],
         "fate": "dropped",
         "words": [
-          "Dropped at 60.30: the voice was held by #3 attack_incoming until 61.30, past its window, which closed at 61.30."
+          "Dropped at 60.30: not told in a battle stage."
         ],
         "state": {
           "at": 60.3,

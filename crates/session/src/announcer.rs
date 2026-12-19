@@ -2190,6 +2190,20 @@ impl<B> Announcer<B> {
         raised(self.rules, line)
     }
 
+    /// Whether kind `id` is told at the play's place (a battle stage's,
+    /// else a play's), asked before a play's routine moment is raised
+    /// (round EA, B1, `Tag::Routine`). The play's place, not the one the
+    /// director has gone on to: a play's results landed do not stop its
+    /// spots' end being raised, as before.
+    fn tells(&self, id: &str) -> bool {
+        let place = if self.stage.is_some() {
+            Place::Stage
+        } else {
+            Place::Play
+        };
+        self.rules.tells(id, place)
+    }
+
     /// A play that may be kept: what it sees and says is kept for its
     /// announcer log ([`Announcer::log`]).
     pub fn logged(mut self) -> Announcer<B> {
@@ -3073,6 +3087,9 @@ impl<B> Announcer<B> {
             && (in_stage || !m.outro)
             && self.first_note.is_some_and(|f| m.song_time >= f);
         let old_combo = self.play.combo;
+        // A play's routine moments raised only where its place tells them
+        // (none in a battle stage: round EA, B1, `Tag::Routine`).
+        let lives_told = self.tells(moments::kind(Line::LifeLost));
         let voice = &self.voice;
         let f = self.play.frame(
             m.combo,
@@ -3081,7 +3098,7 @@ impl<B> Announcer<B> {
             m.ended,
             m.failed,
             m.full_combo,
-            !in_stage,
+            lives_told,
             |old, new| combo_due(voice.as_ref(), old, new),
         );
         match replay {
@@ -3102,17 +3119,18 @@ impl<B> Announcer<B> {
         // ahead raised where the take it would be said with, started now,
         // would end its voice by its aim (round S9B; none where the voice
         // has no take of it for the moment now).
+        let spots_told = self.tells(moments::kind(Line::SpotAhead));
         let facts = self
             .spots
             .as_ref()
-            .filter(|_| dancing && !in_stage)
+            .filter(|_| dancing && spots_told)
             .map(|_| self.facts_now(m, None));
         let (voice, timing) = (&self.voice, self.timing);
         // The take's length is the same for every spot ahead this frame:
         // asked once, where a spot is ahead.
         let voiced = std::cell::OnceCell::new();
         let spot = match self.spots.as_mut() {
-            Some(s) if dancing && !in_stage => s.due(m.song_time, |aim| {
+            Some(s) if dancing && spots_told => s.due(m.song_time, |aim| {
                 let voiced = *voiced.get_or_init(|| {
                     facts.as_ref().and_then(|f| {
                         voice.as_ref().and_then(|v| {
@@ -3123,7 +3141,7 @@ impl<B> Announcer<B> {
                 });
                 voiced.is_some_and(|voiced| t + voiced >= aim.end_on(&timing))
             }),
-            Some(s) if !in_stage && !m.failed && (m.outro || m.ended) => s.ended(),
+            Some(s) if spots_told && !m.failed && (m.outro || m.ended) => s.ended(),
             _ => spots::Due::default(),
         };
         // A mistake judged by this frame (round S3b): numbered, the
@@ -3137,12 +3155,16 @@ impl<B> Announcer<B> {
         // (the comment's cheap checks first, [`Announcer::comment`]: the
         // spacing's earliest for the comment of the life now, or a comment
         // held back whose state changed).
-        let may_comment = !in_stage
-            && dancing
+        let may_comment = dancing
             && !m.ended
             && self.ahead.is_some()
-            && match (self.director.held(), self.comment_line(m)) {
-                // None due: the evaluation's remark waits (round S4b).
+            && match (
+                self.director.held(),
+                self.comment_line(m)
+                    .filter(|&l| self.tells(moments::kind(l))),
+            ) {
+                // None due: the evaluation's remark waits (round S4b), or
+                // none is told here (a battle stage's, round EA, B1).
                 (_, None) => false,
                 (Some((_, kind)), Some(now)) => {
                     let now = moments::kind(now);
@@ -3158,9 +3180,10 @@ impl<B> Announcer<B> {
             };
         // The spacing's markers (round S2d): at the first frame; as a
         // milestone is reached, the combo breaks, or the milestone
-        // expected passed without coming.
+        // expected passed without coming. Where the place tells them
+        // (every marker a routine kind, asked by the first one raised).
         let late = self.rules.spacing.late;
-        let marks = !in_stage
+        let marks = self.tells("remarks_open")
             && !self.play.ended
             && self.ahead.is_some()
             && (!self.marked

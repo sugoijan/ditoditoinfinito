@@ -224,8 +224,14 @@ pub enum Tag {
     /// The results' cheer: not counted by [`Choices::results_at_most`].
     Cheer,
     /// The comeback (O12, decided 2026-12-15): left out of a battle stage
-    /// for now.
+    /// for now (as a play's routine line, [`Tag::Routine`]).
     Comeback,
+    /// A play's routine line, left out of a battle stage (round EA, B1,
+    /// the cleanup's item 11): the comments and remarks, the lives'
+    /// lines, the trouble spots', the comeback and the spacing's markers.
+    /// The game asks whether a kind is told at its play's place
+    /// ([`Rules::tells`]) before it raises it.
+    Routine,
     /// Said only where its voice ends before a time the moment gives
     /// ([`crate::Moment::until`]: a trouble spot's first note, for the
     /// warning before it, O7): the latest start is that time less the
@@ -822,6 +828,14 @@ impl Rules {
         self.kinds.iter().find(|k| k.id == id)
     }
 
+    /// Whether kind `id` is told in `place` ([`Rules::told_in`]; the
+    /// level's leaving out apart, [`Rules::leaves_out`]): the game asks
+    /// before it raises a play's routine moment, none of which a battle
+    /// stage tells (round EA, B1, [`Tag::Routine`]).
+    pub fn tells(&self, id: &str, place: crate::Place) -> bool {
+        self.kind(id).is_some_and(|k| self.told_in(k, place))
+    }
+
     /// Whether `kind` is told in `place`, by the place's rule (and O15).
     pub fn told_in(&self, kind: &Kind, place: crate::Place) -> bool {
         let Some(rule) = self.places.iter().find(|p| p.place == place) else {
@@ -939,7 +953,7 @@ fn kinds() -> Vec<Kind> {
     // Spaced (round S2d, `Rules::spacing`).
     let remark = |id: &str, origin, sense, line: &str, tags: &[Tag]| {
         let mut tags = tags.to_vec();
-        tags.push(Tag::Spaced);
+        tags.extend([Tag::Spaced, Tag::Routine]);
         Kind::new(id, Play, Remark, sense)
             .origin(origin)
             .family("remarks")
@@ -947,8 +961,13 @@ fn kinds() -> Vec<Kind> {
             .line(line)
             .tags(&tags)
     };
-    let marker =
-        |id: &str, tags: &[Tag]| Kind::new(id, Play, Event, Neutral).origin(Draft).tags(tags);
+    let marker = |id: &str, tags: &[Tag]| {
+        let mut tags = tags.to_vec();
+        tags.push(Tag::Routine);
+        Kind::new(id, Play, Event, Neutral)
+            .origin(Draft)
+            .tags(&tags)
+    };
     let battle = |id: &str, class, sense, order, line: &str, worth| Kind {
         worth,
         ..Kind::new(id, Battle, class, sense).order(order).line(line)
@@ -995,10 +1014,12 @@ fn kinds() -> Vec<Kind> {
         Kind::new("life_lost", Play, Event, BadNews)
             .family("life_lost")
             .worth(1.0)
-            .line("gameplay life lost"),
+            .line("gameplay life lost")
+            .tags(&[Tag::Routine]),
         Kind::new("last_life", Play, Urgent, BadNews)
             .worth(1.0)
-            .line("gameplay last life"),
+            .line("gameplay last life")
+            .tags(&[Tag::Routine]),
         remark(
             "danger",
             Today,
@@ -1051,12 +1072,12 @@ fn kinds() -> Vec<Kind> {
             .origin(Draft)
             .worth(1.5)
             .line("gameplay spot clean")
-            .tags(&[Tag::Done]),
+            .tags(&[Tag::Done, Tag::Routine]),
         Kind::new("spot_clean_first", Play, Event, Praise)
             .origin(Draft)
             .worth(1.5)
             .line("gameplay spot clean first")
-            .tags(&[Tag::Done]),
+            .tags(&[Tag::Done, Tag::Routine]),
         // O7 (decided 2026-12-15: supported, silent, later): a warning
         // before a trouble spot, said only where its voice ends before the
         // spot's first note (the moment's `until`). Its class and sense
@@ -1064,14 +1085,14 @@ fn kinds() -> Vec<Kind> {
         Kind::new("spot_ahead", Play, Event, Neutral)
             .origin(Draft)
             .line("gameplay spot ahead")
-            .tags(&[Tag::Ahead]),
+            .tags(&[Tag::Ahead, Tag::Routine]),
         // O12 (decided 2026-12-15): back from a near fail, by the life
         // gauge (`Rules::comeback`). Its window is the draft's proposal.
         Kind::new("comeback", Play, Event, Praise)
             .origin(Draft)
             .worth(2.0)
             .line("gameplay comeback")
-            .tags(&[Tag::Comeback]),
+            .tags(&[Tag::Comeback, Tag::Routine]),
         Kind::new("retort", Play, Event, Neutral)
             .origin(Draft)
             .line("gameplay retort")
@@ -1437,13 +1458,14 @@ fn places() -> Vec<PlaceRule> {
     };
     vec![
         rule(Place::Play, &[Group::Play], &[]),
-        // The comeback is not told in a battle stage for now (O12).
+        // A play's routine lines are not told in a battle stage (the
+        // comeback for now, O12; round EA, B1: one tag for all of them).
         // A stage's results are told in its place (decided 2026-12-16:
         // the grade, the place, the standings, the match).
         rule(
             Place::Stage,
             &[Group::Play, Group::Battle, Group::StageResults],
-            &[Tag::Comeback],
+            &[Tag::Routine],
         ),
         rule(Place::Results, &[Group::Results], &[]),
         rule(Place::Select, &[Group::Select], &[]),
