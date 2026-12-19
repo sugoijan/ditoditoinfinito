@@ -171,3 +171,96 @@ fn a_take_found_changed_as_the_voice_loads_is_replaced_for_its_own_sayings() {
         [(changed.folder(), format!("{}/take.ogg", changed.folder()))]
     );
 }
+
+/// What ends a replay in [`waiting_at_its_end`].
+#[derive(Clone, Copy, Debug)]
+enum End {
+    /// The viewer leaves.
+    Quit,
+    /// No frame runs it on (the play's end: [`crate::announcer::Announcer::flush`]).
+    Flush,
+}
+
+/// The replay of `p` told by `log`, its voice loaded by `steps`, ended
+/// as `end` says at the first frame `after` seconds past line `k`'s time
+/// on the audio clock: its session.
+fn waiting_at_its_end(
+    p: &Played,
+    log: &AnnouncerLog,
+    mut steps: VecDeque<Step>,
+    k: usize,
+    after: f64,
+    end: End,
+) -> PlaySession<FakeAudio, FakeInputs> {
+    let voice: SharedVoice<f64> = Default::default();
+    let text = log.to_text();
+    let (mut s, clock) = replay_session(
+        p,
+        |r| r["announcer"] = serde_json::Value::String(text),
+        Some(voice.clone()),
+        &voiced(),
+        0.04,
+    );
+    let latency = s.audio().latency;
+    let at = s.timing.at(log.lines[k].start);
+    let start = *clock.borrow();
+    loop {
+        if let Some(step) = steps.pop_front() {
+            step(&mut voice.borrow_mut());
+        }
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        let (_, event) = s.tick(HostTime(now));
+        assert!(event.is_none(), "the replay goes on to line {k}");
+        if now + EPOCH + latency >= at + after {
+            break;
+        }
+        assert!(now - start < 300.0, "the replay reaches line {k}");
+    }
+    match end {
+        End::Quit => {
+            s.leave();
+            *clock.borrow_mut() += 1.0 / 60.0;
+            let now = *clock.borrow();
+            let (_, event) = s.tick(HostTime(now));
+            assert!(event.is_some(), "the replay ends at the quit");
+        }
+        End::Flush => s.announcer.flush(&mut *s.audio),
+    }
+    s
+}
+
+/// Review 6, L2: a stored line whose take is not decoded at its time
+/// waits for it; the replay ending 0.2 s later (inside
+/// [`crate::announcer::LATE_AT_MOST`]: the viewer leaving, or no frame
+/// running it on) leaves it out, the trace saying it was not decoded in
+/// time, as where the replay goes on. Before, it had no entry at all.
+#[test]
+fn a_line_waiting_for_its_take_as_the_replay_ends_is_traced_as_left_out() {
+    let (p, log) = kept();
+    let k = 3;
+    let never = Line::parse(&log.lines[k].line).unwrap();
+    let first = log.lines.iter().position(|l| l.line == never.folder());
+    assert_eq!(first, Some(k), "line {k} its line's first saying");
+    for end in [End::Quit, End::Flush] {
+        let loading = loader(&p, &log, Day::Same, Some(never));
+        let s = waiting_at_its_end(&p, &log, loading, k, 0.2, end);
+        let entry = s
+            .announcer_trace()
+            .entries()
+            .find(|e| e.line.as_deref() == Some(never.folder().as_str()))
+            .unwrap_or_else(|| panic!("{end:?}: no entry for line {k}"));
+        assert!(
+            matches!(
+                entry.dropped(),
+                Some(ddi_voice_director::Reason::NotDecoded { .. })
+            ),
+            "{end:?}: {entry:?}"
+        );
+        assert!(
+            s.announcer_trace().missing().contains(&never.folder()),
+            "{end:?}: {:?}",
+            s.announcer_trace().missing()
+        );
+    }
+}

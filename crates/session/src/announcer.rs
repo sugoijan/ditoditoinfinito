@@ -2805,6 +2805,7 @@ impl<B> Announcer<B> {
         }
         self.take_back_ahead(audio);
         let t = now + LEAD;
+        self.leave_late(t);
         let stop = Raised {
             place: None,
             ..moments::landing("stop", t, Place::Play)
@@ -2817,6 +2818,9 @@ impl<B> Announcer<B> {
     /// ahead, or dropped as their windows pass ([`Director::flush`]).
     pub fn flush<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) {
         self.take_back_ahead(audio);
+        if let Some(t) = self.replayed.as_ref().map(|r| r.frame) {
+            self.leave_late(t);
+        }
         let Some(voice) = self.voice.clone() else {
             return;
         };
@@ -3277,6 +3281,7 @@ impl<B> Announcer<B> {
         let (Some(mut r), Some(voice)) = (self.replayed.take(), self.voice.clone()) else {
             return;
         };
+        r.frame = t;
         // The viewer's volume moved reaches what is on the clock and not
         // started yet before this frame claims any of it (review 6, L1).
         if r.ahead_volume != self.volume {
@@ -3487,6 +3492,28 @@ impl<B> Announcer<B> {
         self.claimed = None;
         self.sync(first, &[]);
         self.director.trim(TRACE_ENTRIES);
+    }
+
+    /// The stored line waiting for its take left out where the replay
+    /// stops being its log at the voice's time `t` (a quit, the end;
+    /// review 6, L2): no frame will say it late, so the trace says it was
+    /// not decoded in time, as [`Announcer::said_late`] does past its
+    /// wait.
+    fn leave_late(&mut self, t: f64) {
+        let Some(mut r) = self.replayed.take() else {
+            return;
+        };
+        if let Some((i, at)) = r.late.take() {
+            let first = self.director.next_id();
+            let when = t.min(at + LATE_AT_MOST).max(at);
+            let moment = self.stored_moment(&r, i, at);
+            let tried = vec![r.log.lines[i].line.clone()];
+            self.director
+                .dropped(when, &moment, Reason::NotDecoded { tried });
+            self.sync(first, &[]);
+            self.director.trim(TRACE_ENTRIES);
+        }
+        self.replayed = Some(r);
     }
 
     /// A stored replay's lines due within [`REPLAY_AHEAD`] of the voice's

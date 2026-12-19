@@ -173,6 +173,9 @@ pub(super) struct Replayed {
     /// The stored line waiting for its take not decoded at its time
     /// (round EA, A2): its index in the log and its audio time.
     pub(super) late: Option<(usize, f64)>,
+    /// The voice's time of its last frame (review 6, L2: where a line
+    /// still waiting is left out at the replay's end).
+    pub(super) frame: f64,
     /// Each line's saying of its folder, from 0: how many lines before it
     /// the log says it (review 6, M1: worked out once, never per frame).
     said: Vec<usize>,
@@ -239,6 +242,7 @@ impl Replayed {
             ahead: Vec::new(),
             ahead_volume: f32::NAN,
             late: None,
+            frame: f64::NEG_INFINITY,
             #[cfg(test)]
             work: 0,
         }
