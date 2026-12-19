@@ -167,9 +167,10 @@ pub(super) struct Replayed {
     /// where the log starts the next line while it still speaks.
     pub(super) replacing: Option<usize>,
     /// Its lines put on the audio clock ahead of the frame that reaches
-    /// them (round EA, A1), and the voice's gain they were put there at.
+    /// them (round EA, A1), and the voice's gain they were put there at
+    /// (`None` before the first frame).
     pub(super) ahead: Vec<Ahead>,
-    pub(super) ahead_volume: f32,
+    pub(super) ahead_volume: Option<f32>,
     /// The stored line waiting for its take not decoded at its time
     /// (round EA, A2): its index in the log and its audio time.
     pub(super) late: Option<(usize, f64)>,
@@ -240,7 +241,7 @@ impl Replayed {
             began: false,
             replacing: None,
             ahead: Vec::new(),
-            ahead_volume: f32::NAN,
+            ahead_volume: None,
             late: None,
             frame: f64::NEG_INFINITY,
             #[cfg(test)]
