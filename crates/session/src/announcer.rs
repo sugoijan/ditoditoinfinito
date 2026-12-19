@@ -1068,16 +1068,8 @@ impl<B> Voice<B> {
     /// next in turn, past any of the file last spoken where it has
     /// another.
     fn pick(&self, found: Line) -> usize {
-        let sounds = &self.lines[&found];
-        let next = self.cursor.get(&found).copied().unwrap_or(0);
-        if self.last.is_some() {
-            for skip in 0..sounds.len() {
-                if sounds[(next + skip) % sounds.len()].file != self.last {
-                    return next + skip;
-                }
-            }
-        }
-        next
+        self.pick_where(found, |_| true)
+            .unwrap_or_else(|| self.cursor.get(&found).copied().unwrap_or(0))
     }
 
     /// [`Voice::pick`] among the sounds whose conditions `facts` meet
@@ -1085,10 +1077,17 @@ impl<B> Voice<B> {
     /// spoken where there is another; none where none does. With no
     /// conditions, exactly [`Voice::pick`].
     fn pick_given(&self, found: Line, facts: &Facts) -> Option<usize> {
+        self.pick_where(found, |d| self.meets(found, d, facts))
+    }
+
+    /// The next in turn of `found`'s sounds that `keep` keeps, past any of
+    /// the file last spoken where there is another; none where none is
+    /// kept ([`Voice::pick`] keeps every one, round EA, B5).
+    fn pick_where(&self, found: Line, keep: impl Fn(&Decoded<B>) -> bool) -> Option<usize> {
         let sounds = self.lines.get(&found)?;
         let n = sounds.len();
         let next = self.cursor.get(&found).copied().unwrap_or(0);
-        let meets = |skip: usize| self.meets(found, &sounds[(next + skip) % n], facts);
+        let meets = |skip: usize| keep(&sounds[(next + skip) % n]);
         let first = (0..n).find(|&skip| meets(skip))?;
         if self.last.is_some() {
             for skip in first..n {
