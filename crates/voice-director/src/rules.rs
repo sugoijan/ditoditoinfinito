@@ -725,7 +725,9 @@ pub struct Rules {
     pub level: Level,
     /// The kinds the level leaves out, by id, wherever they would be
     /// told: dropped as they are raised ([`crate::Reason::LeftOut`]), the
-    /// retort never raised; read by [`Rules::leaves_out`] alone.
+    /// retort never raised; read by [`Rules::leaves_out`] alone. The game
+    /// never raises them (`ddi_session` asks first): the drop is the
+    /// study's and the tests' path.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub left_out: Vec<String>,
     /// What a new moment of a class (outer) does to the line speaking of

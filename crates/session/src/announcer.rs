@@ -676,6 +676,15 @@ enum Stored {
     NotDecoded,
 }
 
+/// Whether `rules` raise a moment of `line` at all: its kind not one their
+/// level leaves out (`ddi_voice_director::Rules::leaves_out`). Every place
+/// the session raises a moment asks this first, so the game never raises
+/// a kind left out; the director's own drop of one is the study's and the
+/// tests' path.
+fn raised(rules: &ddi_voice_director::Rules, line: Line) -> bool {
+    !rules.leaves_out(moments::kind(line))
+}
+
 /// A stored line left out as its line has no take any more.
 fn no_line(tried: Vec<String>) -> Reason {
     Reason::NoLine { tried }
@@ -2176,10 +2185,9 @@ impl<B> Announcer<B> {
         self.rules
     }
 
-    /// Whether a moment of `line` is raised at all: its kind not one the
-    /// level leaves out (`ddi_voice_director::Rules::leaves_out`).
+    /// Whether a moment of `line` is raised at all ([`raised`]).
     fn raises(&self, line: Line) -> bool {
-        !self.rules.leaves_out(moments::kind(line))
+        raised(self.rules, line)
     }
 
     /// A play that may be kept: what it sees and says is kept for its
@@ -3207,7 +3215,7 @@ impl<B> Announcer<B> {
         // What the level leaves out is never raised (plan section 2.24):
         // a mistake whose combo line is left out keeps its marker.
         let rules = self.rules;
-        let says = |l: &Line| !rules.leaves_out(moments::kind(*l));
+        let says = |l: &Line| raised(rules, *l);
         batch.extend(f.life.filter(says).map(of));
         match (mistake, f.combo.filter(says)) {
             (Some(n), Some(Line::ComboStopped)) => batch.push(Raised {
@@ -3783,7 +3791,7 @@ impl<B> Announcer<B> {
         let spot = self
             .spots
             .as_ref()
-            .filter(|_| !self.rules.leaves_out(moments::kind(Line::SpotAhead)))
+            .filter(|_| self.raises(Line::SpotAhead))
             .and_then(|s| s.next_ahead(m.song_time))
             .and_then(|aim| {
                 let voiced =
