@@ -1,6 +1,6 @@
 // Generative backgrounds (`generative.rs`, plan `phase-8-gaps`,
 // step 5), drawn into a plain texture of encoded values, as the design
-// study (`tools/background-design/visuals.js`) drew them on its canvas:
+// study drew them on its canvas:
 // a look over the whole texture (`fs_look`: the ground, the field, the
 // kaleidoscope, the song's picture; the bars over them), then strokes
 // (`vs_stroke`: the field's lines, the rain's outlines), blended in

@@ -1,8 +1,8 @@
 //! Generative backgrounds (plan `phase-8-gaps`, steps 4 and 5):
 //! what stands in for a song's missing background, drawn from its music
 //! alone (decision 6), never from the play. The dusk sky, and four looks
-//! as the design study chose them (`tools/background-design/approved.json`),
-//! each in one of the study's palettes:
+//! as the design study chose them (its choices of 2026-11-05), each in
+//! one of the study's palettes:
 //!
 //! - [`Look::Sky`]: a dusk over hills with lights in the sky, its own
 //!   colors, drawn and darkened as a song's picture would be (round SK,
@@ -137,7 +137,7 @@ impl Palette {
     }
 }
 
-// The study's choices (`approved.json`, exported 2026-11-05). Lengths
+// The study's choices (exported 2026-11-05). Lengths
 // the study gave in pixels are of a 540-pixel-high screen, as the
 // menu's rain measures; the shells scale them to theirs.
 

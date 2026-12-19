@@ -2,8 +2,8 @@
 //! a look of `ddi_library::generative` drawn from its [`Signals`] into a
 //! texture, which the backdrop then shows as it shows a song's picture
 //! (in the background frame, crossfaded, under the field filter's band;
-//! [`crate::Renderer::add_generated`]). As the design study drew them
-//! (`tools/background-design/visuals.js`): a look over the whole texture
+//! [`crate::Renderer::add_generated`]). As the design study drew them:
+//! a look over the whole texture
 //! (`generative.wgsl`'s `fs_look`), then strokes over it (the field's
 //! lines, the rain's outlines), all in encoded values, so the texture
 //! holds encoded values on any target ([`FORMAT`]).

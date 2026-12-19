@@ -1,8 +1,7 @@
 //! The music's analysis a generative background follows
 //! (plan `phase-8-gaps`, step 5): made once when a play loads,
 //! from the samples it plays, a frame every [`HOP`] seconds. As the
-//! design study's (`tools/background-design/analysis.js`), less what its
-//! choices left unused:
+//! design study's analysis, less what its choices left unused:
 //!
 //! - **bands:** [`BANDS`] log-spaced bands from [`LOW_HZ`] to
 //!   [`HIGH_HZ`] of a [`window`]'s transform, each 0 to 1 over the
