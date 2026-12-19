@@ -64,15 +64,68 @@ pub fn songs(snapshot: PlaybackSnapshot) -> Result<Vec<LibSong>, String> {
 /// whose id a bundled song has (`taken`) left out, as one whose folder
 /// holds no song the game plays: counted in a record, the reasons by
 /// their kinds, never their words (they name files) nor the plugin's ids.
-/// Blocking: run off the window's thread.
+/// A folder that reads now as it read in `before` (the store's last
+/// read: the same files, each read of the scanner's the same bytes,
+/// `ddi_source_host::managed::seen_again`) is not read again; what this
+/// read went by is given back for the next. Blocking: run off the
+/// window's thread.
 pub fn plugin_songs(
     plugin: &str,
     kept: &[ddi_source_host::KeptSong],
     taken: &std::collections::HashSet<String>,
-) -> Vec<LibSong> {
-    plugin_songs_read(plugin, kept, taken, |song| {
-        ddi_source_host::managed::read(song, &super::legacy_text)
-    })
+    before: &KeptReads,
+) -> (Vec<LibSong>, KeptReads) {
+    let mut now = KeptReads::default();
+    let songs = plugin_songs_read(plugin, kept, taken, |song| {
+        let key = (song.folder.clone(), song.pack.clone());
+        if let Some((seen, read)) = before.0.get(&key)
+            && ddi_source_host::managed::seen_again(song, seen)
+        {
+            now.0.insert(key, (seen.clone(), read.clone()));
+            return read.clone();
+        }
+        #[cfg(test)]
+        scans::count(plugin);
+        let (read, seen) = ddi_source_host::managed::read_seen(song, &super::legacy_text);
+        if let Some(seen) = seen {
+            now.0.insert(key, (seen, read.clone()));
+        }
+        read
+    });
+    (songs, now)
+}
+
+/// A plugin's kept songs' folders as last read, by folder and pack: what
+/// each read went by and what it gave ([`plugin_songs`]).
+#[derive(Clone, Debug, Default)]
+pub struct KeptReads(
+    std::collections::HashMap<
+        (std::path::PathBuf, String),
+        (
+            ddi_source_host::managed::Seen,
+            Result<ddi_library::scan::Scanned, ddi_library::report::Finding>,
+        ),
+    >,
+);
+
+/// Test only: the kept songs' folders the library's scanner read, by
+/// plugin (each test its own plugin's name).
+#[cfg(test)]
+pub(crate) mod scans {
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    static SCANS: Mutex<BTreeMap<String, usize>> = Mutex::new(BTreeMap::new());
+
+    /// A folder of `plugin`'s read.
+    pub(crate) fn count(plugin: &str) {
+        *SCANS.lock().unwrap().entry(plugin.to_string()).or_default() += 1;
+    }
+
+    /// How many folders of `plugin`'s were read.
+    pub(crate) fn of(plugin: &str) -> usize {
+        SCANS.lock().unwrap().get(plugin).copied().unwrap_or(0)
+    }
 }
 
 /// [`plugin_songs`], each song read by `read`.
@@ -163,7 +216,7 @@ mod plugin_tests {
             store: root.clone(),
         };
         let taken = std::collections::HashSet::from(["bundled-id".to_string()]);
-        let songs = plugin_songs(
+        let (songs, _) = plugin_songs(
             "keeper",
             &[
                 kept("u-kept", "a"),
@@ -171,6 +224,7 @@ mod plugin_tests {
                 kept("bundled-id", "c"),
             ],
             &taken,
+            &KeptReads::default(),
         );
         assert_eq!(songs.len(), 1);
         let s = &songs[0];

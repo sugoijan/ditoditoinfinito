@@ -249,27 +249,166 @@ fn still_inside(song: &KeptSong) -> Result<(), &'static str> {
 /// library's scanner, its id the plugin's. Why not, where the folder
 /// holds no song the game plays.
 pub fn read(song: &KeptSong, legacy: ddi_library::legacy::Decoder) -> Result<Scanned, Finding> {
-    still_inside(song).map_err(|why| Finding::Other(format!("its folder {why}")))?;
+    read_seen(song, legacy).0
+}
+
+/// What a kept song's read went by ([`read_seen`]): its folder's files,
+/// and every read the library's scanner made of them with a SHA-256 of
+/// what each gave. Nothing else goes into a song's read but its pack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    files: Vec<RelPathBuf>,
+    reads: Vec<ReadOf>,
+    digest: [u8; 32],
+}
+
+/// A read the scanner made: the file, and the part of it (where and how
+/// much; `None`: all of it).
+type ReadOf = (RelPathBuf, Option<(u64, usize)>);
+
+/// [`read`], and what it went by where its folder was walked: the same
+/// again ([`seen_again`]), the folder reads as the same song.
+pub fn read_seen(
+    song: &KeptSong,
+    legacy: ddi_library::legacy::Decoder,
+) -> (Result<Scanned, Finding>, Option<Seen>) {
+    if let Err(why) = still_inside(song) {
+        return (Err(Finding::Other(format!("its folder {why}"))), None);
+    }
+    let files = match folder_files(song) {
+        Ok(files) => files,
+        Err(why) => return (Err(why), None),
+    };
+    let paths = files.paths();
+    let noting = Noting::new(&files);
+    let scan = ddi_library::scan::scan_root(&noting, &paths, &song.pack, &[], legacy);
+    let seen = noting.seen(paths);
+    let read = match scan.songs.into_iter().find(|s| s.dir.is_empty()) {
+        Some(mut scanned) => {
+            scanned.entry.id = song.id.clone();
+            scanned.pack = song.pack.clone();
+            Ok(scanned)
+        }
+        None => Err(scan
+            .failed
+            .into_iter()
+            .find(|(dir, _)| dir.is_empty())
+            .map(|(_, why)| why)
+            .unwrap_or(Finding::NoCharts)),
+    };
+    (read, Some(seen))
+}
+
+/// Whether `song`'s folder reads now as it read when `seen` was made (in
+/// the same pack): still where it was admitted, the same files, and each
+/// read the scanner made giving the same bytes. The scanner goes by
+/// nothing else, so it would read the same song; a file changed in any
+/// way it reads (whatever its size and time) is a read again.
+pub fn seen_again(song: &KeptSong, seen: &Seen) -> bool {
+    if still_inside(song).is_err() {
+        return false;
+    }
+    let Ok(files) = folder_files(song) else {
+        return false;
+    };
+    if files.paths() != seen.files {
+        return false;
+    }
+    let noting = Noting::new(&files);
+    for (path, part) in &seen.reads {
+        match part {
+            Some((at, len)) => {
+                let _ = ddi_library::scan::Reader::read_at(&noting, path, *at, *len);
+            }
+            None => {
+                let _ = ddi_library::scan::Reader::read(&noting, path);
+            }
+        }
+    }
+    noting.seen(seen.files.clone()) == *seen
+}
+
+/// `song`'s folder's files, walked (links not followed, [`walk`]'s
+/// bounds).
+fn folder_files(song: &KeptSong) -> Result<ItemFiles, Finding> {
     let walked = walk(&song.folder, false).map_err(|e| Finding::Other(format!("{e:?}")))?;
     let files: BTreeMap<RelPathBuf, Stored> = walked
         .files
         .into_iter()
         .map(|(rel, path, _)| (rel, Stored::Disk(path)))
         .collect();
-    let files = ItemFiles(Arc::new(files));
-    let paths = files.paths();
-    let scan = ddi_library::scan::scan_root(&files, &paths, &song.pack, &[], legacy);
-    let Some(mut scanned) = scan.songs.into_iter().find(|s| s.dir.is_empty()) else {
-        return Err(scan
-            .failed
-            .into_iter()
-            .find(|(dir, _)| dir.is_empty())
-            .map(|(_, why)| why)
-            .unwrap_or(Finding::NoCharts));
-    };
-    scanned.entry.id = song.id.clone();
-    scanned.pack = song.pack.clone();
-    Ok(scanned)
+    Ok(ItemFiles(Arc::new(files)))
+}
+
+/// A folder's files read through, each read noted with what it gave.
+struct Noting<'a> {
+    files: &'a ItemFiles,
+    reads: std::cell::RefCell<Vec<ReadOf>>,
+    hash: std::cell::RefCell<sha2::Sha256>,
+}
+
+impl<'a> Noting<'a> {
+    fn new(files: &'a ItemFiles) -> Noting<'a> {
+        Noting {
+            files,
+            reads: Default::default(),
+            hash: Default::default(),
+        }
+    }
+
+    /// A read of `path` (`part`: where and how much) that gave `got`.
+    fn note(&self, path: &RelPath, part: Option<(u64, usize)>, got: &Result<Vec<u8>, String>) {
+        use sha2::Digest as _;
+        let mut h = self.hash.borrow_mut();
+        let field = |h: &mut sha2::Sha256, bytes: &[u8]| {
+            h.update((bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        };
+        field(&mut h, path.as_str().as_bytes());
+        match part {
+            Some((at, len)) => {
+                h.update([1]);
+                h.update(at.to_le_bytes());
+                h.update((len as u64).to_le_bytes());
+            }
+            None => h.update([0]),
+        }
+        match got {
+            Ok(bytes) => {
+                h.update([0]);
+                field(&mut h, bytes);
+            }
+            Err(why) => {
+                h.update([1]);
+                field(&mut h, why.as_bytes());
+            }
+        }
+        self.reads.borrow_mut().push((path.to_owned(), part));
+    }
+
+    /// What was read, of a folder of `files`.
+    fn seen(self, files: Vec<RelPathBuf>) -> Seen {
+        use sha2::Digest as _;
+        Seen {
+            files,
+            reads: self.reads.into_inner(),
+            digest: self.hash.into_inner().finalize().into(),
+        }
+    }
+}
+
+impl ddi_library::scan::Reader for Noting<'_> {
+    fn read(&self, path: &RelPath) -> Result<Vec<u8>, String> {
+        let got = self.files.read(path);
+        self.note(path, None, &got);
+        got
+    }
+
+    fn read_at(&self, path: &RelPath, at: u64, len: usize) -> Result<Vec<u8>, String> {
+        let got = self.files.read_at(path, at, len);
+        self.note(path, Some((at, len)), &got);
+        got
+    }
 }
 
 #[cfg(test)]
@@ -405,6 +544,59 @@ mod tests {
             read(&kept[1], &ddi_library::legacy::none).is_err(),
             "the store's folder"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A kept song's folder reads the same again while the files it has
+    /// and the bytes its read read are the same, whatever else is: a
+    /// chart changed in place (its size and time as they were), a file
+    /// added, the folder swapped for a link, each reads differently;
+    /// bytes the read never looked at (the music's) do not.
+    #[cfg(unix)]
+    #[test]
+    fn a_kept_songs_folder_reads_the_same_again_only_as_it_was_read() {
+        let root = scratch("seen");
+        let store = root.join("store");
+        write_song(&store.join("songs/k-1"));
+        write_song(&root.join("elsewhere/k-9"));
+        let kept = admit(&store, vec![song("k-1", "songs/k-1")], "Keeper").unwrap();
+        let (read, seen) = read_seen(&kept[0], &ddi_library::legacy::none);
+        let seen = seen.expect("walked");
+        assert_eq!(read, super::read(&kept[0], &ddi_library::legacy::none));
+        assert!(seen_again(&kept[0], &seen));
+        let folder = store.join("songs/k-1");
+        // The music's bytes, which the read does not look at.
+        std::fs::write(folder.join("song.ogg"), b"OggS!!!!").unwrap();
+        assert!(seen_again(&kept[0], &seen));
+        // The chart changed in place, its size and its time as they were.
+        let chart = folder.join("song.ssc");
+        let time = std::fs::metadata(&chart).unwrap().modified().unwrap();
+        std::fs::write(&chart, SSC.replace("#METER:5;", "#METER:6;")).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&chart)
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+        assert!(!seen_again(&kept[0], &seen), "a chart changed in place");
+        let (_, seen) = read_seen(&kept[0], &ddi_library::legacy::none);
+        let seen = seen.unwrap();
+        assert!(seen_again(&kept[0], &seen));
+        // A file added.
+        std::fs::write(folder.join("banner.png"), b"\x89PNG").unwrap();
+        assert!(!seen_again(&kept[0], &seen), "a file added");
+        let (_, seen) = read_seen(&kept[0], &ddi_library::legacy::none);
+        let seen = seen.unwrap();
+        // The folder swapped for a link to another with the same files.
+        std::fs::copy(folder.join("song.ssc"), root.join("elsewhere/k-9/song.ssc")).unwrap();
+        std::fs::copy(
+            folder.join("banner.png"),
+            root.join("elsewhere/k-9/banner.png"),
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        std::os::unix::fs::symlink(root.join("elsewhere/k-9"), &folder).unwrap();
+        assert!(!seen_again(&kept[0], &seen), "a link in its place");
         let _ = std::fs::remove_dir_all(&root);
     }
 
