@@ -1455,8 +1455,16 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
     }
 
-    /// Advance to the current host time. Returns judge events for effects.
+    /// Advance to the current host time. Returns judge events for effects,
+    /// and the play's end once, as it ends. Past it (round FD) a tick does
+    /// nothing and gives nothing: the end's event was given, its results
+    /// announced and its facts kept once; neither shell ticks a session
+    /// past its event (the web's view stops stepping it, desktop leaves
+    /// the play), so nothing is lost by it.
     pub fn tick(&mut self, host_now: HostTime) -> (Vec<JudgeEvent>, Option<SessionEvent>) {
+        if self.over {
+            return (Vec::new(), None);
+        }
         // Round SD: the room's chat as it is now (the host may change it
         // while the stage plays), then the chat on the host's clock,
         // beside the play and apart from it.
