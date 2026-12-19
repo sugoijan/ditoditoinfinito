@@ -474,9 +474,7 @@ pub fn situations() -> Vec<Situation> {
                 "That they know they are playing badly.",
                 "What they usually score (there may be no expectation at all).",
             ],
-            before: Some(
-                "Never right after another comment or remark: the director's spacing keeps them apart.",
-            ),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "remark-rough-once",
             decided: true,
             ..BLANK
@@ -494,9 +492,7 @@ pub fn situations() -> Vec<Situation> {
                 "That they are doing well or badly.",
                 "That anything just happened.",
             ],
-            before: Some(
-                "Never right after another comment or remark: the director's spacing keeps them apart.",
-            ),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
             decided: true,
             ..BLANK
@@ -515,9 +511,7 @@ pub fn situations() -> Vec<Situation> {
                 "A best on this chart (there may be none).",
                 "That it lasts: a mistake may follow at once, and draw the retort.",
             ],
-            before: Some(
-                "Never right after another comment or remark: the director's spacing keeps them apart.",
-            ),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
             decided: true,
             ..BLANK
@@ -536,9 +530,7 @@ pub fn situations() -> Vec<Situation> {
                 "A best on this chart.",
                 "That it lasts: a mistake may follow at once, and draw the retort.",
             ],
-            before: Some(
-                "Never right after another comment or remark: the director's spacing keeps them apart.",
-            ),
+            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
             show: "draft-remarks",
             decided: true,
             ..BLANK

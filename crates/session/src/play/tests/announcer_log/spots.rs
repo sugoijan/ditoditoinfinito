@@ -749,3 +749,4 @@ fn a_mistake_after_a_spot_s_clean_line_draws_no_retort() {
     }
     assert!(retorted.is_empty(), "{retorted:#?}");
 }
+
