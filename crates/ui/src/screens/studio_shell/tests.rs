@@ -621,3 +621,73 @@ fn close_sits_under_the_studios_lists_not_among_their_choices() {
         );
     }
 }
+
+/// Review 6, H1: a list with nothing to choose and Close apart (Add a
+/// language… on a draft that has every language the studio offers, Also
+/// for… on a take said for every line) builds with Close alone, never
+/// dividing by its empty grid.
+#[test]
+fn a_list_with_nothing_to_choose_builds_with_close_alone() {
+    ddi_l10n::set_language("en");
+    let env = env();
+    let pick: crate::screens::dialog::PickFn = Rc::new(|_, _| {});
+    let dialog = crate::screens::dialog::ActionsDialog::new(env.clone(), "Empty", Vec::new(), pick)
+        .close_apart();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(dialog);
+    h.run(0.1);
+    assert!(h.ui.bounds("Close").is_some());
+    assert_eq!(env.state.borrow().page_items, vec!["Close".to_string()]);
+    // Narrow, one column.
+    let mut h = Harness::new(DESIGN, [480.0, 720.0], 1.0, TextMode::Mirror);
+    let pick: crate::screens::dialog::PickFn = Rc::new(|_, _| {});
+    h.push(
+        crate::screens::dialog::ActionsDialog::new(env, "Empty", Vec::new(), pick).close_apart(),
+    );
+    h.run(0.1);
+    assert!(h.ui.bounds("Close").is_some());
+}
+
+/// Review 6, H1 (proposed): a draft that has every language the studio
+/// offers is not offered Add a language… (its languages, Mixed and the
+/// rest stay); its dialog, were it opened, has Close alone.
+#[test]
+fn with_every_language_taken_add_a_language_is_not_offered() {
+    ddi_l10n::set_language("en");
+    let host = Fake::new();
+    {
+        let mut d = host.state.draft.borrow_mut();
+        for (tag, _) in ddi_library::announcer::draft::LANGUAGES {
+            assert!(d.add_language(tag), "{tag}");
+        }
+    }
+    let shell: super::super::page::PageShell = {
+        let weak = Rc::downgrade(&host);
+        Rc::new(move |c, cx| call(&weak.upgrade()?, c, cx))
+    };
+    let feed: super::super::page::PageFeed = Rc::default();
+    let page = PageScreen::new(host.env.clone(), studio::NAME, doc_of(&*host))
+        .with_shell(shell, feed.clone());
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(page);
+    h.run(0.3);
+    let items = host.env.state.borrow().page_items.clone();
+    assert!(
+        !items.iter().any(|i| i == "button:add-language"),
+        "{items:?}"
+    );
+    assert!(items.iter().any(|i| i == "button:language:6"), "{items:?}");
+    assert!(items.iter().any(|i| i == "button:mixed"), "{items:?}");
+    let dialog = studio::language_dialog(
+        host.env.clone(),
+        &host.state.draft.borrow(),
+        Rc::new(|_, _| true),
+    );
+    assert!(dialog.items().is_empty());
+    h.push(dialog);
+    h.run(0.3);
+    assert_eq!(
+        host.env.state.borrow().page_items,
+        vec!["Close".to_string()]
+    );
+}

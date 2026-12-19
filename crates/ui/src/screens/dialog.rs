@@ -419,7 +419,9 @@ impl Screen for ActionsDialog {
             + usize::from(!self.close_apart)
             + usize::from(self.page > 0)
             + usize::from(end < self.items.len());
-        let columns = columns.min(n);
+        // A list with nothing to choose and Close apart has no grid: one
+        // column of no rows, Close alone under it (review 6, H1).
+        let columns = columns.min(n).max(1);
         let rows = n.div_ceil(columns);
         let col_w =
             ((screen[0] - 32.0 - 48.0 - (columns - 1) as f32 * 10.0) / columns as f32).min(300.0);

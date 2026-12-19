@@ -828,13 +828,19 @@ fn switch(id: &str, label: UiText, does: UiText) -> [Block; 2] {
 }
 
 /// The draft's languages: what they are, a button for each to work in
-/// (the one worked in marked), one to add a language (to name its first),
-/// one to take off the one worked in while nothing is in it, and Mixed
-/// where there are two or more.
+/// (the one worked in marked), one to add a language (to name its first)
+/// while the studio offers one the draft has not, one to take off the one
+/// worked in while nothing is in it, and Mixed where there are two or
+/// more.
 fn language_blocks(draft: &Draft) -> Vec<Block> {
     let working = draft.working_language();
     let mut out = Vec::new();
     let mut actions = Vec::new();
+    // Every language offered taken: no Add a language… (review 6, H1;
+    // proposed), whose list would be empty.
+    let left = draft::LANGUAGES
+        .iter()
+        .any(|(tag, _)| !draft.languages.iter().any(|l| l == tag));
     match draft.languages.as_slice() {
         [] => {
             out.push(Block::Muted(m::languages_none().into()));
@@ -850,7 +856,9 @@ fn language_blocks(draft: &Draft) -> Vec<Block> {
                 let a = Action::new(format!("language:{i}"), UiText::data(draft::language_name(l)));
                 actions.push(if Some(l.as_str()) == working { a.primary() } else { a });
             }
-            actions.push(Action::new("add-language", m::add_language()));
+            if left {
+                actions.push(Action::new("add-language", m::add_language()));
+            }
         }
     }
     out.push(Block::Actions(actions));
