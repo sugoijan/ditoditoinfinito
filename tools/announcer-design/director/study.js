@@ -822,9 +822,6 @@ function renderRules() {
   ${ruleRow(["choices", "end_line_bound"], "The bound: the most it waits (decided: 3 s)", "num", { o: "O17", step: 0.25, unit: "s" })}
   ${ruleRow(["choices", "after_skip"], "After a press skips the reveal (D3), the landing's lines (decided: the first)", "select", { o: "O18", options: ["all", "first", "nothing"] })}
   ${ruleRow(["choices", "results_at_most"], "Results lines a landing says, the cheer apart (decided: no cap)", "optnum", { o: "O19", step: 1 })}
-  ${ruleRow(["choices", "results_shape"], "Under DDI, where the lamp is said and the results' order, from a play's facts: the lamp at the play's end (decided), or the earlier proposals, lamp then grade (round AV6) and grade first (round AV5)", "select", { o: "O21", options: ["lamp_at_end", "lamp_then_grade", "grade_first"] })}
-  ${ruleRow(["choices", "absolute_end"], "Under the lamp at the play's end, Absolute Dito's end: cleared (decided 2026-12-16; in a battle stage the highest mark where the play has one) or silent (the earlier assumption)", "select", { o: "2.14", options: ["cleared", "silent"] })}
-  ${ruleRow(["choices", "end_full_combo"], "Under lamp then grade alone (an earlier proposal; fallen away): the end's full combo: the lamp waits, both, or the results leave it", "select", { o: "O20", options: ["lamp_waits", "both", "results_leave"] })}
   <p class="small muted">Not switches here: O1 is the table itself (edit it above); O2 (chains or a shipped script) and O14 (when hot and good move to the evaluation) are the lines' layer; O6 to O12 are about how moments are made (song select's, trouble spots', the next letter's, a replay's, the comeback): the scenarios script those moments, so the director has nothing to switch.</p>
   </div>
   </div>
@@ -1198,10 +1195,9 @@ const TEMPLATES = {
   // "reveal": "wheel" | "reduced_motion" | "none".
   // Or, under DDI, what the play came to, in place of "says": "facts":
   // { "lamp": "break_flag", "first_clear": false, "new_record": true,
-  // "near_next": false }. Its results' lines are raised by O21 (and, under
-  // round AV6's lamp then grade, O20); under the decided lamp at the
-  // play's end, the end's lines too, read from the lamp, in place of the
-  // play_end happenings.
+  // "near_next": false }. Its results' lines are raised as O21 decided,
+  // and with the lamp at the play's end the end's lines too, read from the
+  // lamp, in place of the play_end happenings.
 };
 
 function renderHappenings() {

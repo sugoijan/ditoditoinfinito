@@ -314,18 +314,6 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     format!(
                         "At {t:.2} a press skipped the results' reveal (D3): the line speaking fades, everything waiting is dropped; the grade lands now."
                     )
-                } else if e.kind == "full_combo_waits" {
-                    format!(
-                        "At {t:.2} the play kept a full combo; its line waits for the results' lamp line, as the grade lands (O20: the lamp waits)."
-                    )
-                } else if e.kind == "end_silent" {
-                    format!(
-                        "At {t:.2} the play came to Absolute Dito: nothing is said at its end, not even cleared; the grade's line as it lands is the first word of it (`absolute_end` silent, the earlier assumption; decided 2026-12-16: cleared)."
-                    )
-                } else if e.kind == "lamp_told" {
-                    format!(
-                        "At {t:.2} the lamp's line is left out: the play's end line told the full combo (O20: the results leave it)."
-                    )
                 } else if e.kind == "step_due" {
                     format!(
                         "At {t:.2} a step's line became due at {}: the stage's play lines are kept from speaking over it.",
