@@ -816,30 +816,60 @@ pub(super) fn roll(s: &Sources, people: &People, tools: &Tools) -> Result<Roll> 
 /// in-tree files, and `licenses/`' texts of the licences they name). Its
 /// out-of-tree dependencies are left to that file: it lists the
 /// toolchain's build tools' crates with them, and which are compiled into
-/// which target is not said there. `None` where the toolchain has no
-/// such files (the credits then say where the notices are).
-pub(super) fn std_credit() -> Option<StdCredit> {
+/// which target is not said there. A toolchain that cannot be asked, or
+/// ships none of those files, is an error that says what is missing and
+/// where it was looked for: the credits are never written without them.
+pub(super) fn std_credit() -> Result<StdCredit> {
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
-    let run = |arg: &str| {
-        std::process::Command::new(&rustc)
+    let run = |arg: &str| -> Result<String> {
+        let out = std::process::Command::new(&rustc)
             .arg(arg)
             .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .with_context(|| {
+                format!("running `{rustc} {arg}` for the standard library's notices")
+            })?;
+        if !out.status.success() {
+            bail!("`{rustc} {arg}` failed: the standard library's notices are the toolchain's");
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     };
     let sysroot = run("--print=sysroot")?;
     let version = run("--version")?;
-    let doc = Path::new(&sysroot).join("share/doc/rust");
-    let html = fs::read_to_string(doc.join("COPYRIGHT-library.html")).ok()?;
-    let (notice, licenses) = std_notice(&html)?;
+    std_credit_at(Path::new(&sysroot), version)
+}
+
+/// [`std_credit`] from the toolchain at `sysroot`, `version` its
+/// `rustc --version`.
+fn std_credit_at(sysroot: &Path, version: String) -> Result<StdCredit> {
+    let doc = sysroot.join("share/doc/rust");
+    let html_path = doc.join("COPYRIGHT-library.html");
+    let html = fs::read_to_string(&html_path).with_context(|| {
+        format!(
+            "the toolchain ships no notices of Rust's standard library: {} is not there (looked for in {}); \
+             the credits must carry them",
+            "COPYRIGHT-library.html",
+            doc.display()
+        )
+    })?;
+    let (notice, licenses) = std_notice(&html).with_context(|| {
+        format!(
+            "{}: no short version and out-of-tree dependencies sections to take the standard library's notices from",
+            html_path.display()
+        )
+    })?;
     let mut text = notice;
     for id in &licenses {
-        if let Ok(t) = fs::read_to_string(doc.join("licenses").join(format!("{id}.txt"))) {
-            text.push_str(&format!("\n\n--- {id} ---\n\n{}", t.trim_end()));
-        }
+        let path = doc.join("licenses").join(format!("{id}.txt"));
+        let t = fs::read_to_string(&path).with_context(|| {
+            format!(
+                "the toolchain ships no text of {id}, which the standard library's notices name: {}.txt is not there (looked for in {})",
+                id,
+                doc.join("licenses").display()
+            )
+        })?;
+        text.push_str(&format!("\n\n--- {id} ---\n\n{}", t.trim_end()));
     }
-    Some(StdCredit {
+    Ok(StdCredit {
         name: "The Rust Standard Library".into(),
         version,
         license: "Apache-2.0 OR MIT".into(),
@@ -902,6 +932,39 @@ fn strip_tags(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A toolchain that ships none of the standard library's notices, or
+    /// not every licence text they name, is refused with what is missing
+    /// and where it was looked for (the credits were written without
+    /// them, saying nothing); one that ships them gives them.
+    #[test]
+    fn a_toolchain_without_the_standard_librarys_notices_is_refused() {
+        let root = crate::repo_root()
+            .join("target/scratch")
+            .join(format!("xtask-std-notices-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let doc = root.join("share/doc/rust");
+        fs::create_dir_all(doc.join("licenses")).unwrap();
+        let said = |r: &dyn std::fmt::Debug| format!("{r:?}");
+        let got = said(&std_credit_at(&root, "rustc 1.0.0".into()));
+        assert!(
+            got.contains("COPYRIGHT-library.html") && got.contains(&doc.display().to_string()),
+            "{got}"
+        );
+        let html = "<h2 id=\"short-version\">Short version</h2>\n<p>License: Apache-2.0 OR MIT</p>\n<h2 id=\"out-of-tree-dependencies\">Out</h2>\n";
+        fs::write(doc.join("COPYRIGHT-library.html"), html).unwrap();
+        fs::write(doc.join("licenses/MIT.txt"), "MIT text\n").unwrap();
+        let got = said(&std_credit_at(&root, "rustc 1.0.0".into()));
+        assert!(got.contains("Apache-2.0.txt"), "{got}");
+        fs::write(doc.join("licenses/Apache-2.0.txt"), "Apache text\n").unwrap();
+        let credit = std_credit_at(&root, "rustc 1.0.0".into());
+        let notice = format!("{:?}", credit.as_ref().map(|c| &c.notice));
+        assert!(
+            notice.contains("--- Apache-2.0 ---") && notice.contains("--- MIT ---"),
+            "{notice}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
 
     /// Every check of 4.4 refuses what it is there to refuse.
     #[test]
