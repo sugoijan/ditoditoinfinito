@@ -952,8 +952,8 @@ Tools whose output ships in the game, credited by courtesy (their code is not in
 - UniDic: The dictionary the Japanese announcer lines were read with (unidic-lite, assets/announcers/Clank/ja/PROVENANCE.toml, its versions).
 - FFmpeg (libmp3lame): The announcers' sounds encoded as MP3 (assets/announcers/Clank/*/PROVENANCE.toml).
 - [SoundCraft](https://github.com/storytold/soundcraft): The Stadium effect's filter responses, captured from it (assets/announcer-filters/PROVENANCE.toml).
-- Blender: The controller hints' pictures, rendered in it (tools/controller-design/README.md).
-- [SkinCraft](https://github.com/sugoijan/skincraft): The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml, tools/noteskin-peters/design/).
+- Blender: The controller hints' pictures, rendered in it.
+- [SkinCraft](https://github.com/sugoijan/skincraft): The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml).
 - fonttools: The bundled fonts cut to what the game draws, and the title's lettering shaped (assets/fonts/PROVENANCE.toml, assets/title/PROVENANCE.toml).
 - uharfbuzz: The title's lettering shaped (assets/title/PROVENANCE.toml).
 - ttf-parser: The outline of 語 cut from Noto Sans CJK JP (credits/THIRD_PARTY.toml).

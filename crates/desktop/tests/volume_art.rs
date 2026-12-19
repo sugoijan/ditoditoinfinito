@@ -42,7 +42,7 @@ fn the_language_glyph_is_drawn_in_the_subset() {
 }
 
 /// Settings' controller (`assets/ui/controller.svg`, round PX-F, made by
-/// `tools/controller-design/body.py`) in the same subset: one body,
+/// the controller hints' art study) in the same subset: one body,
 /// wider than tall, its middle filled and its notch between the grips
 /// clear.
 #[test]

@@ -1,5 +1,5 @@
 {
-  "key": "e3cbf94acdac7147",
+  "key": "20e47294eddbd7da",
   "roll": {
     "people": [
       {
@@ -421,13 +421,13 @@
       },
       {
         "name": "Blender",
-        "made": "The controller hints' pictures, rendered in it (tools/controller-design/README.md).",
+        "made": "The controller hints' pictures, rendered in it.",
         "link": "",
         "assistant": false
       },
       {
         "name": "SkinCraft",
-        "made": "The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml, tools/noteskin-peters/design/).",
+        "made": "The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml).",
         "link": "https://github.com/sugoijan/skincraft",
         "assistant": false
       },

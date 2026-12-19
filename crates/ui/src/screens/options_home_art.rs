@@ -332,7 +332,7 @@ fn pad_cell(col: usize, row: usize) -> [f32; 4] {
 }
 
 /// The controller body's picture (`assets/ui/controller.svg`, made by
-/// `tools/controller-design/body.py`): its box's width and height in its
+/// the controller hints' art study): its box's width and height in its
 /// own units (the wall under the face included), and the middles of its
 /// D-pad and face buttons there.
 const CONTROLLER_BOX: [f32; 2] = [200.0, 141.0];
