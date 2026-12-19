@@ -128,23 +128,31 @@ pub struct Songs {
 }
 
 /// The plugins' kept songs as read into the library: the host's
-/// registry's generation last looked at, each plugin's store's generation
-/// read (or being read) and listed, the reads running, each on a thread
-/// (what it gives: `None` where it ended without the songs), the reads
-/// lost (their thread ended without the songs, or did not start: the
-/// store's generation and how many were lost), each store's folders as
-/// last read (a folder that reads the same is not read again,
-/// `managed::plugin_songs`), and the songs a fetch kept to bring back
-/// once their store's generation is listed ([`Songs::show_kept`]).
+/// registry's generation last looked at, each plugin's store as read
+/// ([`PluginRead`]), each plugin's store's generation listed, the reads
+/// running, each on a thread (what it gives: `None` where it ended
+/// without the songs), and the songs a fetch kept to bring back once
+/// their store's generation is listed ([`Songs::show_kept`]).
 #[derive(Default)]
 struct KeptRead {
     seen: Option<u64>,
-    read: std::collections::BTreeMap<String, u64>,
+    plugins: std::collections::BTreeMap<String, PluginRead>,
     listed: std::collections::BTreeMap<String, u64>,
     running: Vec<(String, u64, std::sync::mpsc::Receiver<Option<KeptGot>>)>,
-    lost: std::collections::BTreeMap<String, (u64, u32)>,
-    reads: std::collections::BTreeMap<String, Arc<crate::library::managed::KeptReads>>,
     shown: Vec<(String, u64, Vec<String>)>,
+}
+
+/// One plugin's store as read ([`KeptRead`]), all of it let go of with
+/// the plugin: its generation read (or being read; `None`: not, or
+/// forgotten), its reads lost (their thread ended without the songs, or
+/// did not start: the store's generation and how many were lost), and its
+/// folders as last read (a folder that reads the same is not read again,
+/// `managed::plugin_songs`).
+#[derive(Default)]
+struct PluginRead {
+    read: Option<u64>,
+    lost: Option<(u64, u32)>,
+    reads: Arc<crate::library::managed::KeptReads>,
 }
 
 /// What a read of a plugin's store gives: its songs, and what each
@@ -235,8 +243,9 @@ impl KeptRead {
             }
             match got {
                 Some((songs, reads)) => {
-                    self.lost.remove(&plugin);
-                    self.reads.insert(plugin.clone(), Arc::new(reads));
+                    let p = self.plugins.entry(plugin.clone()).or_default();
+                    p.lost = None;
+                    p.reads = Arc::new(reads);
                     polled.done.push((plugin, generation, songs));
                 }
                 None => lost.push((plugin, generation)),
@@ -248,11 +257,12 @@ impl KeptRead {
         let mut taken_once = None;
         // Lost: started again, a few times.
         for (plugin, generation) in lost {
-            let tries = match self.lost.get(&plugin) {
-                Some(&(g, n)) if g == generation => n + 1,
+            let p = self.plugins.entry(plugin.clone()).or_default();
+            let tries = match p.lost {
+                Some((g, n)) if g == generation => n + 1,
                 _ => 1,
             };
-            self.lost.insert(plugin.clone(), (generation, tries));
+            p.lost = Some((generation, tries));
             if tries >= KEPT_READS {
                 ddi_log::warn!(
                     target: "ddi::sources",
@@ -272,23 +282,20 @@ impl KeptRead {
         }
         self.seen = Some(stores.generation);
         // Let go of.
-        polled.gone = self
-            .read
-            .keys()
-            .filter(|p| stores.current(p).is_none())
-            .cloned()
+        polled.gone = (self.plugins.iter())
+            .filter(|(p, read)| read.read.is_some() && stores.current(p).is_none())
+            .map(|(p, _)| p.clone())
             .collect();
         for plugin in &polled.gone {
-            self.read.remove(plugin);
-            self.lost.remove(plugin);
-            self.reads.remove(plugin);
+            self.plugins.remove(plugin);
         }
         // Changed: read again, off this thread.
         for (plugin, generation, songs) in &stores.all {
-            if self.read.get(plugin) == Some(generation) {
+            let p = self.plugins.entry(plugin.clone()).or_default();
+            if p.read == Some(*generation) {
                 continue;
             }
-            self.read.insert(plugin.clone(), *generation);
+            p.read = Some(*generation);
             let taken = taken_once.get_or_insert_with(&taken).clone();
             self.start(plugin, *generation, songs.clone(), taken, wake.clone());
         }
@@ -299,8 +306,10 @@ impl KeptRead {
     /// could not be read: the store is read again on the next look that
     /// can read it.
     fn forget(&mut self, plugin: &str, generation: u64) {
-        if self.read.get(plugin) == Some(&generation) {
-            self.read.remove(plugin);
+        if let Some(p) = self.plugins.get_mut(plugin)
+            && p.read == Some(generation)
+        {
+            p.read = None;
         }
         self.seen = None;
     }
@@ -320,7 +329,7 @@ impl KeptRead {
         #[cfg(test)]
         let hook = kept_hook::started(plugin);
         let p = plugin.to_string();
-        let before = self.reads.get(plugin).cloned().unwrap_or_default();
+        let before = (self.plugins.get(plugin)).map_or_else(Default::default, |p| p.reads.clone());
         let read = move || {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 #[cfg(test)]

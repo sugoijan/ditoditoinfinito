@@ -325,7 +325,9 @@ pub fn seen_again(song: &KeptSong, seen: &Seen) -> bool {
             }
         }
     }
-    noting.seen(seen.files.clone()) == *seen
+    // The same reads in the same order (replayed from `seen`): only what
+    // they gave can differ.
+    noting.digest() == seen.digest
 }
 
 /// `song`'s folder's files, walked (links not followed, [`walk`]'s
@@ -394,6 +396,12 @@ impl<'a> Noting<'a> {
             reads: self.reads.into_inner(),
             digest: self.hash.into_inner().finalize().into(),
         }
+    }
+
+    /// What the reads gave, in all ([`Seen`]'s digest).
+    fn digest(self) -> [u8; 32] {
+        use sha2::Digest as _;
+        self.hash.into_inner().finalize().into()
     }
 }
 

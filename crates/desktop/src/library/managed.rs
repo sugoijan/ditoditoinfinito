@@ -78,17 +78,18 @@ pub fn plugin_songs(
     let mut now = KeptReads::default();
     let songs = plugin_songs_read(plugin, kept, taken, |song| {
         let key = (song.folder.clone(), song.pack.clone());
-        if let Some((seen, read)) = before.0.get(&key)
-            && ddi_source_host::managed::seen_again(song, seen)
+        if let Some(kept) = before.0.get(&key)
+            && ddi_source_host::managed::seen_again(song, &kept.0)
         {
-            now.0.insert(key, (seen.clone(), read.clone()));
-            return read.clone();
+            let read = kept.1.clone();
+            now.0.insert(key, kept.clone());
+            return read;
         }
         #[cfg(test)]
         scans::count(plugin);
         let (read, seen) = ddi_source_host::managed::read_seen(song, &super::legacy_text);
         if let Some(seen) = seen {
-            now.0.insert(key, (seen, read.clone()));
+            now.0.insert(key, std::sync::Arc::new((seen, read.clone())));
         }
         read
     });
@@ -96,16 +97,17 @@ pub fn plugin_songs(
 }
 
 /// A plugin's kept songs' folders as last read, by folder and pack: what
-/// each read went by and what it gave ([`plugin_songs`]).
+/// each read went by and what it gave ([`plugin_songs`]), shared with the
+/// read after it where the folder reads the same.
 #[derive(Clone, Debug, Default)]
 pub struct KeptReads(
-    std::collections::HashMap<
-        (std::path::PathBuf, String),
-        (
-            ddi_source_host::managed::Seen,
-            Result<ddi_library::scan::Scanned, ddi_library::report::Finding>,
-        ),
-    >,
+    std::collections::HashMap<(std::path::PathBuf, String), std::sync::Arc<FolderRead>>,
+);
+
+/// A kept song's folder as read: what the read went by, and what it gave.
+type FolderRead = (
+    ddi_source_host::managed::Seen,
+    Result<ddi_library::scan::Scanned, ddi_library::report::Finding>,
 );
 
 /// Test only: the kept songs' folders the library's scanner read, by
