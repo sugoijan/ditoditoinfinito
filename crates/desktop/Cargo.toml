@@ -101,6 +101,10 @@ video = ["dep:ddi-video-protocol", "dep:objc2-video-toolbox", "dep:objc2-core-me
 # The pacing's simulated display (`src/pacing/sim.rs`), for tests only:
 # not in the shipped binary.
 sim = []
+# The voice's decode thread held or delayed by a test
+# (`play::voice::hold_test_voices`, `set_test_delay`), for tests only:
+# not in the shipped binary.
+test-hooks = []
 # Optional Metal planes: explicit DDI_VIDEO_PLANES=metal; copies remain default.
 video-metal = ["video", "ddi-render/video-planes", "dep:objc2-metal", "objc2-core-video/CVMetalTexture", "objc2-core-video/CVMetalTextureCache", "objc2-core-video/CVPixelBufferIOSurface", "objc2-core-video/objc2", "objc2-core-video/objc2-metal"]
 
@@ -165,8 +169,9 @@ resvg = { workspace = true, features = ["raster-images"] }
 ddi-icon.workspace = true
 # The logging's test: a dependency's record through the bridge.
 log.workspace = true
-# This crate with its test-only parts (`sim`), for the integration tests.
-ddi-desktop = { path = ".", default-features = false, features = ["sim"] }
+# This crate with its test-only parts (`sim`, `test-hooks`), for the
+# integration tests.
+ddi-desktop = { path = ".", default-features = false, features = ["sim", "test-hooks"] }
 # The DanOni skin's test draws the upstream art as it is.
 resvg = { workspace = true, features = ["raster-images"] }
 # Find songs' test with plugins (`tests/find_songs_plugins.rs`): the

@@ -121,24 +121,29 @@ pub struct VoiceLoad {
 }
 
 /// Tests: the decode thread waits this long before it begins, as a
-/// loaded machine would have it ([`set_test_delay`]).
+/// loaded machine would have it ([`set_test_delay`]). Not in a player's
+/// build (review 6, shells L3), nor the hooks below.
+#[cfg(any(test, feature = "test-hooks"))]
 static TEST_DELAY_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Tests: every voice's decode thread started from now on begins `ms`
 /// later (0: at once), so a test that waits for the voice by counting
 /// instead of asking ([`VoiceLoad::done`]) fails rather than passing by
 /// luck.
+#[cfg(any(test, feature = "test-hooks"))]
 pub fn set_test_delay(ms: u64) {
     TEST_DELAY_MS.store(ms, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Tests: while set, every voice's decode thread waits before it begins
 /// ([`hold_test_voices`]).
+#[cfg(any(test, feature = "test-hooks"))]
 static TEST_HOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tests: from `on`, every voice's decode thread waits to begin until it
 /// is called with `false`, so that a test has a voice's sounds come at a
 /// moment of its choosing (after a play's end, review 5).
+#[cfg(any(test, feature = "test-hooks"))]
 pub fn hold_test_voices(on: bool) {
     TEST_HOLD.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -176,12 +181,15 @@ impl VoiceLoad {
         let _ = std::thread::Builder::new()
             .name("ddi-announcer".into())
             .spawn(move || {
-                let delay = TEST_DELAY_MS.load(std::sync::atomic::Ordering::Relaxed);
-                if delay > 0 {
-                    std::thread::sleep(std::time::Duration::from_millis(delay));
-                }
-                while TEST_HOLD.load(std::sync::atomic::Ordering::Relaxed) {
-                    std::thread::sleep(std::time::Duration::from_millis(5));
+                #[cfg(any(test, feature = "test-hooks"))]
+                {
+                    let delay = TEST_DELAY_MS.load(std::sync::atomic::Ordering::Relaxed);
+                    if delay > 0 {
+                        std::thread::sleep(std::time::Duration::from_millis(delay));
+                    }
+                    while TEST_HOLD.load(std::sync::atomic::Ordering::Relaxed) {
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
                 }
                 // Ours without walking the song folders; the folders'
                 // as found since the library last scanned.
