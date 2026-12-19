@@ -54,6 +54,10 @@ pub fn check(tag: &str, music: &[u8]) -> (u32, u32, u64) {
         let mut scripts = ScriptLoad::start(&loaded, &settings, None).expect("scripts to load");
         let started = std::time::Instant::now();
         let (mut slices, mut longest) = (Vec::new(), std::time::Duration::ZERO);
+        // Counted in polls, never in seconds: a busy machine's sleeps run
+        // long (CI's Mac took a minute over a few thousand of them), and
+        // a load that never ends is still caught.
+        let mut polls = 0u32;
         let ready = loop {
             let running = scripts.running();
             let at = std::time::Instant::now();
@@ -67,7 +71,8 @@ pub fn check(tag: &str, music: &[u8]) -> (u32, u32, u64) {
             if let Some(r) = polled {
                 break r;
             }
-            assert!(started.elapsed().as_secs() < 60, "the load never ended");
+            polls += 1;
+            assert!(polls < 200_000, "the load never ended");
             std::thread::sleep(std::time::Duration::from_millis(1));
         };
         let ready = ready.expect("the script to load");
