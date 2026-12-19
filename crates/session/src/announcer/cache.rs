@@ -34,7 +34,8 @@ pub struct Scope {
     /// The player's choices it was resolved with (`Kept::choice`), and
     /// the values given for them.
     pub choices: String,
-    /// The announcer's level (`Level::id`).
+    /// The announcer's level, as each shell writes the player's
+    /// `announcer_lines` (its `Debug` form, `Normal`, `Sparse`…).
     pub level: String,
     /// The game's language (its tag).
     pub language: String,
