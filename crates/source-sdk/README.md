@@ -216,7 +216,7 @@ player's, under the ids you give them:
 - A game too old for it is not offered the capability; the SDK leaves it
   out of your Hello, and your other capabilities work as before.
 
-`tools/source-test-plugins/src/bin/example.rs` is a complete plugin over
+`crates/source-test-plugins/src/bin/example.rs` is a complete plugin over
 generated songs, using every capability; `src/keeper.rs` there keeps a
 small store of its own.
 

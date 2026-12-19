@@ -177,7 +177,7 @@ resvg = { workspace = true, features = ["raster-images"] }
 # Find songs' test with plugins (`tests/find_songs_plugins.rs`): the
 # example plugin, run as a real process by the test's own executable.
 ddi-source-sdk.workspace = true
-ddi-source-test-plugins = { path = "../../tools/source-test-plugins" }
+ddi-source-test-plugins = { path = "../source-test-plugins" }
 
 # Its own `main`: run under a plugin's name, the test binary is that
 # plugin.

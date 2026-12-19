@@ -289,7 +289,7 @@ def compiler_identity(target):
 def fingerprint(target):
     digest = hashlib.sha256(compiler_identity(target))
     paths = ['Cargo.toml', 'Cargo.lock', 'crates/chart', 'crates/engine', 'crates/library', 'crates/platform', 'crates/importer-protocol',
-             'crates/source-protocol', 'tools/source-sdk', 'tools/danoni-importer', 'tools/danoni-dump/rust', 'tools/danoni-dump/ruffle', 'LICENSES', 'REUSE.toml', 'credits/THIRD_PARTY.toml', 'credits/CREDITS.md']
+             'crates/source-protocol', 'crates/source-sdk', 'tools/danoni-importer', 'tools/danoni-dump/rust', 'tools/danoni-dump/ruffle', 'LICENSES', 'REUSE.toml', 'credits/THIRD_PARTY.toml', 'credits/CREDITS.md']
     for relative in paths:
         path = ROOT / relative
         files = [path] if path.is_file() else sorted(path.rglob('*'))

@@ -64,7 +64,9 @@ are labels only.
   web's workers (the Ogg Opus fallback, skins' SVG images, chart ratings);
   `crates/share-protocol/`, `crates/source-protocol/`,
   `crates/importer-protocol/` wire contracts; `crates/source-host/` the
-  desktop's host for song source plugins; `crates/voice-director/` the
+  desktop's host for song source plugins; `crates/source-sdk/` the kit
+  for writing one, and `crates/source-test-plugins/` the synthetic ones
+  the host's tests run (neither packaged); `crates/voice-director/` the
   announcer director's core; `crates/icon/` the brand icon's compositor.
 - `xtask/` generators and build steps; `tools/` development tools and
   studies, `tools/package/` the desktop's packaging,
