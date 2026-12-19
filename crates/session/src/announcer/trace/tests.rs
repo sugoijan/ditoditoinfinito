@@ -323,3 +323,42 @@ fn a_remark_said_this_stretch_already_is_said_so() {
         e.words()
     );
 }
+
+/// Round S9B: spot ahead's aim, as the debug state and the records have
+/// it, and in words: four beats there, the least or the most where the
+/// beats gave less or more.
+#[test]
+fn spot_ahead_s_aim_is_said_in_its_trace() {
+    let mut e = Entry::raised(40.0, "gameplay spot ahead".into());
+    e.id = 3;
+    e.until = Some(42.5);
+    let aimed = |before: f64, beats: f64| Step::Aimed {
+        end: 44.0 - before,
+        before,
+        beats,
+    };
+    e.steps = vec![aimed(1.6, 1.6)];
+    let json = serde_json::to_string(&e).unwrap();
+    assert!(
+        json.contains(r#"{"step":"aimed","end":42.4,"before":1.6,"beats":1.6}"#),
+        "{json}"
+    );
+    assert_eq!(
+        e.words(),
+        "#3 at 40.000 gameplay spot ahead (until 42.500): aimed to end by 42.400, 1.600 s before the spot (4 beats there 1.600 s)"
+    );
+    e.steps = vec![aimed(2.0, 2.8)];
+    assert!(
+        e.words()
+            .ends_with("2.000 s before the spot (4 beats there 2.800 s, the most)"),
+        "{}",
+        e.words()
+    );
+    e.steps = vec![aimed(1.0, 0.8)];
+    assert!(
+        e.words()
+            .ends_with("1.000 s before the spot (4 beats there 0.800 s, the least)"),
+        "{}",
+        e.words()
+    );
+}

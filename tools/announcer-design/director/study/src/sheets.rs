@@ -474,7 +474,9 @@ pub fn situations() -> Vec<Situation> {
                 "That they know they are playing badly.",
                 "What they usually score (there may be no expectation at all).",
             ],
-            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
+            before: Some(
+                "Never right after another comment or remark: the director's spacing keeps them apart.",
+            ),
             show: "remark-rough-once",
             decided: true,
             ..BLANK
@@ -492,7 +494,9 @@ pub fn situations() -> Vec<Situation> {
                 "That they are doing well or badly.",
                 "That anything just happened.",
             ],
-            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
+            before: Some(
+                "Never right after another comment or remark: the director's spacing keeps them apart.",
+            ),
             show: "draft-remarks",
             decided: true,
             ..BLANK
@@ -511,7 +515,9 @@ pub fn situations() -> Vec<Situation> {
                 "A best on this chart (there may be none).",
                 "That it lasts: a mistake may follow at once, and draw the retort.",
             ],
-            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
+            before: Some(
+                "Never right after another comment or remark: the director's spacing keeps them apart.",
+            ),
             show: "draft-remarks",
             decided: true,
             ..BLANK
@@ -530,7 +536,9 @@ pub fn situations() -> Vec<Situation> {
                 "A best on this chart.",
                 "That it lasts: a mistake may follow at once, and draw the retort.",
             ],
-            before: Some("Never right after another comment or remark: the director's spacing keeps them apart."),
+            before: Some(
+                "Never right after another comment or remark: the director's spacing keeps them apart.",
+            ),
             show: "draft-remarks",
             decided: true,
             ..BLANK
@@ -576,9 +584,9 @@ pub fn situations() -> Vec<Situation> {
             kind: "spot_ahead",
             lines: &["gameplay spot ahead"],
             when_proposed: Some(
-                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), raised a little ahead of it, and said only where its voice ends before the spot's first note: it waits behind another line no later than the spot less its own voice, else it is not said. Its own line, no fallback: silent where a pack has none; our own announcer says it as one of its main lines, with no switch (round R5D, proposed: the maintainer's lean of 2026-12-18; from round S6c it was said only with an Extra lines parameter on, off by default). In the game since step 6 (round S6b): raised 4 s before the spot's first note, and only where the voice has the line (no moment otherwise); never where a play has no spots (a battle stage, a playtest). How far ahead it is raised, and its class (event) and sense (neutral), are the draft's proposal (plan section 2.14).",
+                "Before a trouble spot of this chart (as spot clean's sheet says how a spot is found), timed so that its voice ends four beats before the spot's first note, counted by the chart's own timing there (a tempo change, a stop or a delay among those beats counts as the chart has it), but never less than 1.0 s nor more than 2.0 s before it as heard: a fast tempo or a warp over the beats gives 1.0 s, a slow tempo or a stop among them 2.0 s, and after a stop longer than that right before the spot the voice ends inside the stop (round S9B, the maintainer's feedback of 2026-12-19, \"measure from when the spoken line is expected to end and maybe use the beats to help (but not replace) with the time count\"; the rule accepted by them that day, its numbers theirs to tune by ear). It is raised that far ahead and the length of the voice of the take it would be said with more, so a longer take starts earlier. Behind another line it waits no later than the spot less its own voice, else it is not said; a spot too near the play's start is warned as the steps begin where it can still end before the spot, else not at all. Its own line, no fallback: silent where a pack has none; our own announcer says it as one of its main lines, with no switch (round R5D, proposed: the maintainer's lean of 2026-12-18; from round S6c it was said only with an Extra lines parameter on, off by default). In the game since step 6 (round S6b; until round S9B raised 4 s before the spot's first note), only where the voice has the line (no moment otherwise); never where a play has no spots (a battle stage, a playtest). Its class (event) and sense (neutral) are the draft's proposal (plan section 2.14).",
             ),
-            saw: "Nothing yet: they are a few seconds from a part of this chart where they usually make mistakes. The screen does not mark it.",
+            saw: "Nothing yet: they are a second or two from a part of this chart where they usually make mistakes. The screen does not mark it.",
             not_assume: &[
                 "Which part it is, or how long: never name it.",
                 "That they will fail it, or that they know it is coming.",

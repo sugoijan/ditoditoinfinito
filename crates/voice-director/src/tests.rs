@@ -1098,6 +1098,49 @@ fn o3_a_pack_may_set_any_sense() {
     );
 }
 
+/// Round S9B: the game notes the aim it raised a warning ahead for on its
+/// entry, before what came of it, and the trace says it in words.
+#[test]
+fn a_warning_ahead_notes_the_aim_the_game_raised_it_for() {
+    let rules = Rules::default();
+    let mut p = pack(false);
+    p.lines.push(line("gameplay spot ahead", 1.8, 1.2));
+    let mut lines = PackLines::new(&p);
+    let mut d = Director::new(&rules, Place::Play);
+    let first = d.next_id();
+    d.frame(
+        20.8,
+        &[Moment {
+            until: Some(24.0),
+            ..m(20.8, "spot_ahead")
+        }],
+        &mut lines,
+    );
+    d.aimed(first, 22.0, 2.0, 2.8);
+    // An entry no longer (or never) kept: nothing.
+    d.aimed(first + 5, 1.0, 1.0, 1.0);
+    let r = d.finish();
+    assert!(
+        matches!(
+            r.trace[0].steps[..],
+            [
+                Step::Aimed {
+                    end: 22.0,
+                    before: 2.0,
+                    beats: 2.8
+                },
+                Step::Said { .. }
+            ]
+        ),
+        "{:?}",
+        r.trace[0].steps
+    );
+    assert_eq!(
+        r.trace[0].words[0],
+        "Raised for its voice, said at once, to end at 22.00: 2.00 s before where it must have ended (the beats counted there take 2.80 s, kept to the most, 2.00 s)."
+    );
+}
+
 /// O7, decided 2026-12-15: the warning before a trouble spot is said only
 /// where its voice ends before the spot; it waits no later than that.
 #[test]

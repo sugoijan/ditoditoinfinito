@@ -424,7 +424,7 @@ studio-line-spot-clean = Trouble spot cleared
 # mistake before.
 studio-line-spot-clean-first = Trouble spot cleared, first time
 
-# Said a few seconds before a trouble spot begins.
+# Said just before a trouble spot begins.
 studio-line-spot-ahead = Trouble spot ahead
 studio-line-cleared = Cleared
 studio-line-failed = Failed
@@ -579,7 +579,7 @@ studio-when-cleared = As the last note is judged.
 # own recent plays of the chart, before the play.
 studio-when-spot-clean = At the end of a passage where the player's recent plays of this chart keep going wrong, when it is played through with no mistake. At most three passages a chart, in a play of one's own of a chart played a few times before.
 studio-when-spot-clean-first = The same, where none of the player's plays of the chart got through that passage with no mistake before. Where the announcer lacks it, Trouble spot cleared is said.
-studio-when-spot-ahead = A few seconds before such a passage begins, only where the line ends before its first step. The game's own announcers have no line for it and say nothing then.
+studio-when-spot-ahead = Just before such a passage begins, timed to end four beats before its first step, but never less than one second nor more than two seconds before it: a longer recording starts earlier. While another line is being said it waits, and is said only where it still ends before that step.
 
 # The play's end under DDI's rules, by the words the results show beside
 # the grade (in capitals, never translated). A slip: a Good or worse, a

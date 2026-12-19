@@ -422,6 +422,17 @@ impl Entry {
                 Step::Heard { at, until } => {
                     format!("decided at {at:.3}, the praise heard until {until:.3}")
                 }
+                Step::Aimed { end, before, beats } => format!(
+                    "aimed to end by {end:.3}, {before:.3} s before the spot ({} beats there {beats:.3} s{})",
+                    super::spots::AIM_BEATS,
+                    if (before - beats).abs() < 0.0005 {
+                        String::new()
+                    } else if before > beats {
+                        ", the least".to_string()
+                    } else {
+                        ", the most".to_string()
+                    }
+                ),
                 Step::Dropped { at, reason } => format!(
                     "dropped at {at:.3}: {}",
                     match reason {

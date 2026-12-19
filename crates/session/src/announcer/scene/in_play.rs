@@ -625,8 +625,14 @@ pub fn stage(
             // it is raised to the spot's first step.
             Line::SpotClean | Line::SpotCleanFirst | Line::SpotAhead => {
                 use ddi_ui::state::history::spots::{Span, Trouble};
+                // The spot's first step this long after the scene's
+                // middle, spot ahead's scene a second more before it: as
+                // far ahead as spot ahead was raised before round S9B,
+                // room enough for it now (its voice ends at most
+                // `spots::AIM_MOST` before the step).
+                const SPOT_AFTER: f64 = 4.0;
                 let from = before(mid, 0.4);
-                let first_step = steps.after(from + LEAD + crate::announcer::spots::AHEAD)?;
+                let first_step = steps.after(from + LEAD + SPOT_AFTER)?;
                 let note = probe
                     .judge()
                     .notes()
@@ -650,7 +656,7 @@ pub fn stage(
                 let ahead = line == Line::SpotAhead;
                 let staging = if ahead {
                     Staging {
-                        from: before(first_step, crate::announcer::spots::AHEAD + 1.0),
+                        from: before(first_step, SPOT_AFTER + 1.0),
                         until: Some(first_step + TAIL),
                         spots: Some(spot),
                         ..Staging::default()

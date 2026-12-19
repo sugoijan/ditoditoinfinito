@@ -284,6 +284,18 @@ pub(crate) fn words(e: &Entry, trace: &[Entry], at: Place) -> Vec<String> {
                     name(trace, *by)
                 ),
             },
+            Step::Aimed { end, before, beats } => {
+                let kept = if (before - beats).abs() < 0.0005 {
+                    String::new()
+                } else if before > beats {
+                    format!(", kept to the least, {before:.2} s")
+                } else {
+                    format!(", kept to the most, {before:.2} s")
+                };
+                format!(
+                    "Raised for its voice, said at once, to end at {end:.2}: {before:.2} s before where it must have ended (the beats counted there take {beats:.2} s{kept})."
+                )
+            }
             Step::Heard { at, until } => format!(
                 "Decided at {at:.2}, it lets the praise be heard first: it cuts in at {until:.2}, once the rules' part of the praise's voice is heard (round S3c)."
             ),

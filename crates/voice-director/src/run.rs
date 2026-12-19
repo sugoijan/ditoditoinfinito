@@ -453,6 +453,17 @@ impl<'a> Director<'a> {
         self.trace.get(id)
     }
 
+    /// Entry `id` (a warning ahead the game raised for its voice to end
+    /// at an aim of its own, round S9B) notes that aim, before what came
+    /// of it ([`Step::Aimed`]).
+    pub fn aimed(&mut self, id: usize, end: f64, before: f64, beats: f64) {
+        if self.trace.get(id).is_some() {
+            self.trace[id]
+                .steps
+                .insert(0, Step::Aimed { end, before, beats });
+        }
+    }
+
     /// The entries kept from number `id` on.
     pub fn entries_from(&self, id: usize) -> impl Iterator<Item = &Entry> {
         let skip = id.saturating_sub(self.trace.first);
