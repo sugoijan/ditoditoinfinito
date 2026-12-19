@@ -1531,9 +1531,6 @@ impl Songs {
     /// Song select's calls.
     pub fn call(self: &Rc<Self>, call: SelectCall, sound: Option<&SharedPlayer>, cx: &mut Cx) {
         match call {
-            SelectCall::ImportDanoni { .. }
-            | SelectCall::DanoniOriginDecision { .. }
-            | SelectCall::CancelDanoni => {}
             // Its preview stops as it leaves (`SelectCall::Shown`).
             SelectCall::Leave => cx.close(true),
             SelectCall::Selected { song, .. } => {

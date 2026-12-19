@@ -18,14 +18,12 @@ use super::select::NOTICE_LINK;
 use super::select::{IMPORT_CHANGED, SHARE_CHANGED, SelectCall, ShellFn};
 use super::{Env, left};
 use crate::hit;
-use crate::look::{self, Spec, call, quad_at};
+use crate::look::{self, Spec, quad_at};
 use crate::message::Message;
 use crate::nav::{Focusable, MenuAction};
 use crate::request::UiRequest;
-use crate::request::{EnterKey, InputHints, InputMode};
 use crate::screen::{Cx, Handled, Input, Screen};
 use crate::state::select_view::pack_label;
-use crate::widgets::field::{FieldEvent, SearchField};
 use crate::widgets::list::{ItemKind, List, ListConfig, ListModel, ListStyle};
 use crate::widgets::volume::{Volume, VolumeChange};
 use crate::widgets::{part, set_text};
@@ -591,7 +589,7 @@ impl ListModel for Lines<'_> {
     }
 }
 
-/// Adding songs: folders and ZIPs, or a desktop DanOni URL import.
+/// Adding songs: folders and ZIPs.
 pub struct ImportDialog {
     env: Env,
     view: Rc<RefCell<ImportView>>,
@@ -600,19 +598,11 @@ pub struct ImportDialog {
     list: List,
     screen: [f32; 2],
     rect: [f32; 4],
-    tab: ImportTab,
-    url: SearchField,
-    progress_phase: f32,
-    progress_rect: [f32; 3],
-    url_error: Option<String>,
+    /// What the status line says in place of the import's (a picker
+    /// asked for outside a gesture).
+    error: Option<String>,
     /// "New song" ([`SelectCall::NewSong`]) is offered.
     new_song: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ImportTab {
-    Files,
-    Danoni,
 }
 
 const REPORT_TEXT: f32 = 13.0;
@@ -630,28 +620,6 @@ fn option_label(name: &str) -> UiText {
 
 impl ImportDialog {
     pub fn new(env: Env, view: Rc<RefCell<ImportView>>, shell: Option<ShellFn>) -> ImportDialog {
-        let mut url = SearchField::new(
-            "DanoniUrlField",
-            &msg::import_url_placeholder(),
-            [0.0; 2],
-            [1.0; 2],
-        );
-        url.hints = InputHints {
-            mode: InputMode::Url,
-            enter: EnterKey::Go,
-            max_chars: Some(8192),
-        };
-        let v = view.borrow();
-        url.text = v.danoni.url.clone();
-        let tab = if env.platform == Platform::Desktop
-            && v.danoni_urls
-            && (v.danoni_cancel || !v.danoni.url.is_empty() || v.danoni.origin.is_some())
-        {
-            ImportTab::Danoni
-        } else {
-            ImportTab::Files
-        };
-        drop(v);
         ImportDialog {
             env,
             view,
@@ -660,11 +628,7 @@ impl ImportDialog {
             list: List::new(ListConfig::new("Report", [0.0, 0.0, 1.0, 1.0]), &Lines(&[])),
             screen: super::DESIGN,
             rect: [0.0; 4],
-            tab,
-            url,
-            progress_phase: 0.0,
-            progress_rect: [0.0; 3],
-            url_error: None,
+            error: None,
             new_song: false,
         }
     }
@@ -676,65 +640,10 @@ impl ImportDialog {
         self
     }
 
-    fn urls(&self) -> bool {
-        let v = self.view.borrow();
-        self.env.platform == Platform::Desktop && v.danoni_urls
-    }
-
-    fn busy_animation(&self) -> bool {
-        self.tab == ImportTab::Danoni
-            && self.view.borrow().running.is_some()
-            && !self.origin_pending()
-            && !self.env.reduced()
-    }
-    fn activity_x(&self) -> f32 {
-        let [left, _, width] = self.progress_rect;
-        let position = if self.env.reduced() {
-            0.5
-        } else {
-            (1.0 - (self.progress_phase * std::f32::consts::TAU).cos()) * 0.5
-        };
-        left + width * (0.09 + 0.82 * position)
-    }
-    fn origin_pending(&self) -> bool {
-        self.tab == ImportTab::Danoni && self.view.borrow().danoni.origin.is_some()
-    }
-
-    fn origin_button(&self, action: &str) -> String {
-        let id = self
-            .view
-            .borrow()
-            .danoni
-            .origin
-            .as_ref()
-            .map_or(0, |origin| origin.request_id);
-        format!("{action}.{id}")
-    }
-
     fn report_lines(&self, width: f32) -> Vec<(bool, String)> {
         let v = self.view.borrow();
         let mut out = Vec::new();
-        if self.tab == ImportTab::Danoni
-            && let Some(origin) = &v.danoni.origin
-        {
-            out.push((true, msg::import_origin_heading().into()));
-            // The address (data), what the buttons do.
-            let address: String = if origin.origin.is_empty() {
-                String::new()
-            } else {
-                UiText::data(&origin.origin).into()
-            };
-            let explain = msg::import_origin_explain();
-            for text in [address.as_str(), explain.as_str()] {
-                if !text.is_empty() {
-                    out.extend(
-                        wrap_lines(text, width, REPORT_TEXT)
-                            .into_iter()
-                            .map(|l| (false, l)),
-                    );
-                }
-            }
-        } else if let Some(r) = &v.report {
+        if let Some(r) = &v.report {
             for (title, items) in r.sections() {
                 out.push((true, title));
                 for item in &items {
@@ -752,7 +661,7 @@ impl ImportDialog {
     /// The options shown: name, label, on.
     fn options(&self) -> Vec<(&'static str, UiText, bool)> {
         let v = self.view.borrow();
-        if self.env.platform == Platform::Desktop || self.tab != ImportTab::Files {
+        if self.env.platform == Platform::Desktop {
             return Vec::new();
         }
         OPTIONS
@@ -770,30 +679,10 @@ impl ImportDialog {
     }
 
     fn status(&self) -> (String, bool) {
-        if let Some(error) = &self.url_error {
+        if let Some(error) = &self.error {
             return (error.clone(), true);
         }
         let v = self.view.borrow();
-        if self.tab == ImportTab::Danoni {
-            if v.danoni.origin.is_some() {
-                return (msg::import_decision_needed().into(), false);
-            }
-            if v.running.is_some()
-                && let Some(stage) = &v.danoni.stage
-            {
-                // The importer's step (a message the shell chose), then
-                // how far.
-                return (
-                    match v.danoni.progress {
-                        Some((done, total)) => {
-                            msg::import_stage_progress(stage, done, total).into()
-                        }
-                        None => stage.clone(),
-                    },
-                    false,
-                );
-            }
-        }
         match (&v.running, &v.report) {
             (Some(t), _) => (t.text(), false),
             (None, Some(r)) => (r.summary(), r.error()),
@@ -815,57 +704,8 @@ impl ImportDialog {
         if let Some(f) = focused.filter(|f| self.focusables().iter().any(|a| &a.name == f)) {
             cx.focus(f);
         } else {
-            cx.focus(if self.tab == ImportTab::Danoni {
-                "TabDanoni"
-            } else {
-                "PickFolder"
-            });
+            cx.focus("PickFolder");
         }
-    }
-
-    fn set_tab(&mut self, tab: ImportTab, root: &mut Actor, cx: &mut Cx) {
-        if !self.urls() {
-            return;
-        }
-        cx.end_text();
-        self.tab = tab;
-        self.url_error = None;
-        self.refresh(root, cx);
-        cx.focus(if tab == ImportTab::Danoni {
-            "TabDanoni"
-        } else {
-            "TabFiles"
-        });
-    }
-
-    fn submit(&mut self, root: &mut Actor, cx: &mut Cx) {
-        if !self.urls() || self.view.borrow().running.is_some() || self.origin_pending() {
-            return;
-        }
-        let url = self.url.text.trim().to_string();
-        if url.is_empty() {
-            return;
-        }
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
-            self.url_error = Some(msg::import_url_invalid().into());
-            self.refresh(root, cx);
-            return;
-        }
-        self.url_error = None;
-        {
-            let mut v = self.view.borrow_mut();
-            v.danoni.url = url.clone();
-            v.danoni.offline = false;
-        }
-        cx.end_text();
-        self.call(
-            SelectCall::ImportDanoni {
-                url,
-                offline: false,
-            },
-            cx,
-        );
-        self.refresh(root, cx);
     }
 
     fn file_controls(
@@ -953,92 +793,11 @@ impl ImportDialog {
         }
         y
     }
-
-    fn url_controls(
-        &mut self,
-        children: &mut Vec<Actor>,
-        x: f32,
-        mut y: f32,
-        w: f32,
-        busy: bool,
-    ) -> f32 {
-        if self.origin_pending() {
-            return y + 10.0;
-        }
-        let intro = msg::import_danoni_intro();
-        for (i, line) in wrap_lines(&intro, w - 48.0, 14.0).iter().enumerate() {
-            children.push(left(
-                self.env
-                    .text(&format!("DanoniIntro{i}"), line, 14.0, 400, "Muted"),
-                x + 24.0,
-                y,
-            ));
-            y += 18.0;
-        }
-        let narrow = w < 520.0;
-        y += 24.0;
-        self.url.centre = [
-            x + 24.0 + (w - 48.0 - if narrow { 0.0 } else { 120.0 }) / 2.0,
-            y,
-        ];
-        self.url.size = [w - 48.0 - if narrow { 0.0 } else { 120.0 }, 40.0];
-        let mut field = self.url.build(&*self.env.look);
-        if busy {
-            look::run(&mut field, "diffusealpha,0.55");
-        }
-        children.push(field);
-        if narrow {
-            y += 48.0;
-        }
-        let retry = self
-            .view
-            .borrow()
-            .report
-            .as_ref()
-            .is_some_and(|r| r.error());
-        let mut import = button(
-            &self.env,
-            "ImportDanoni",
-            &if retry {
-                msg::import_danoni_retry()
-            } else {
-                msg::import_danoni_import()
-            },
-            [x + w - 76.0, y],
-            104.0,
-            "Button",
-        );
-        if busy || self.url.text.trim().is_empty() {
-            look::run(&mut import, "diffusealpha,0.4");
-        }
-        children.push(import);
-        if !narrow {
-            y += 44.0;
-        }
-        if narrow {
-            y += 30.0;
-        }
-        let note = msg::import_danoni_note();
-        for (i, line) in wrap_lines(&note, w - 48.0, 12.0).iter().enumerate() {
-            children.push(left(
-                self.env
-                    .text(&format!("DanoniNote{i}"), line, 12.0, 400, "Muted"),
-                x + 24.0,
-                y,
-            ));
-            y += 15.0;
-        }
-        y + 6.0
-    }
 }
 
 impl Screen for ImportDialog {
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
-    }
-
-    fn cursor(&self, target: &crate::hit::Target) -> Option<crate::request::Cursor> {
-        self.url.cursor(target)
     }
 
     fn name(&self) -> &str {
@@ -1052,41 +811,9 @@ impl Screen for ImportDialog {
         let w = 760.0_f32.min(self.screen[0] - 32.0);
         let h = (self.screen[1] - if self.screen[1] < 480.0 { 16.0 } else { 80.0 }).min(620.0);
         let (mut children, [x, y]) = shell(&self.env, self.screen, [w, h], &msg::import_title());
-        // In the language now (built again on a change of language).
-        self.url.hint = msg::import_url_placeholder().into();
         let busy = self.view.borrow().running.is_some();
-        let mut top = y + 58.0;
-        if self.urls() {
-            let bw = (w - 58.0) / 2.0;
-            for (i, (name, label, tab)) in [
-                ("TabFiles", msg::import_tab_files(), ImportTab::Files),
-                ("TabDanoni", msg::import_tab_danoni(), ImportTab::Danoni),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let b = button(
-                    &self.env,
-                    name,
-                    &label,
-                    [x + 24.0 + bw / 2.0 + i as f32 * (bw + 10.0), top + 10.0],
-                    bw,
-                    if tab == self.tab {
-                        "PlayButton"
-                    } else {
-                        "Button"
-                    },
-                );
-                children.push(b);
-            }
-            top += 46.0;
-        }
-        let mut bottom = y + h - 70.0;
-        top = if self.tab == ImportTab::Danoni {
-            self.url_controls(&mut children, x, top, w, busy)
-        } else {
-            self.file_controls(&mut children, x, top, w, busy)
-        };
+        let bottom = y + h - 70.0;
+        let mut top = self.file_controls(&mut children, x, y + 58.0, w, busy);
         let (status, error) = self.status();
         let mut st = self.env.text(
             "Status",
@@ -1097,68 +824,7 @@ impl Screen for ImportDialog {
         );
         look::ellipsized(&mut st, w - 48.0);
         children.push(left(st, x + 24.0, top + 10.0));
-        top += if self.screen[1] < 480.0 && self.tab == ImportTab::Files {
-            22.0
-        } else {
-            30.0
-        };
-        if self.tab == ImportTab::Danoni && busy && !self.origin_pending() {
-            let width = w - 48.0;
-            self.progress_rect = [x + 24.0, top, width];
-            let mut track = quad_at(
-                "DanoniProgress",
-                [width, 6.0],
-                self.env.color("Muted"),
-                [x + w / 2.0, top],
-            );
-            call(&mut track, "diffusealpha", &[0.2]);
-            children.push(track);
-            if let Some((done, total)) = self
-                .view
-                .borrow()
-                .danoni
-                .progress
-                .filter(|(_, total)| *total > 0)
-            {
-                let amount = width * (done as f64 / total as f64).clamp(0.0, 1.0) as f32;
-                let mut fill = quad_at(
-                    "DanoniProgress.Fill",
-                    [amount, 6.0],
-                    self.env.color("Accent"),
-                    [x + 24.0 + amount / 2.0, top],
-                );
-                call(&mut fill, "diffusealpha", &[0.5]);
-                children.push(fill);
-            }
-            children.push(quad_at(
-                "DanoniProgress.Activity",
-                [width * 0.18, 6.0],
-                self.env.color("Accent"),
-                [self.activity_x(), top],
-            ));
-            top += 14.0;
-        }
-        if self.origin_pending() {
-            bottom -= 50.0;
-            let bw = (w - 68.0) / 3.0;
-            for (i, (name, label)) in [
-                ("OriginOnce", msg::import_origin_once()),
-                ("OriginRemember", msg::import_origin_remember()),
-                ("OriginDecline", msg::import_origin_decline()),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                children.push(button(
-                    &self.env,
-                    &self.origin_button(name),
-                    &label,
-                    [x + 24.0 + bw / 2.0 + i as f32 * (bw + 10.0), y + h - 96.0],
-                    bw,
-                    "Button",
-                ));
-            }
-        }
+        top += if self.screen[1] < 480.0 { 22.0 } else { 30.0 };
         self.rect = [x + 24.0, top, w - 48.0, (bottom - top).max(20.0)];
         self.lines = self.report_lines(self.rect[2] - 32.0);
         let mut c = ListConfig::new("Report", self.rect);
@@ -1168,16 +834,6 @@ impl Screen for ImportDialog {
         c.style = ListStyle::Plain;
         self.list = List::new(c, &Lines(&self.lines));
         children.push(self.list.build(&*self.env.look));
-        if busy && self.view.borrow().danoni_cancel {
-            children.push(button(
-                &self.env,
-                "CancelDanoni",
-                &msg::import_cancel(),
-                [x + 94.0, y + h - 36.0],
-                140.0,
-                "Button",
-            ));
-        }
         children.push(button(
             &self.env,
             "Close",
@@ -1186,39 +842,12 @@ impl Screen for ImportDialog {
             140.0,
             "Button",
         ));
-        if self.origin_pending() {
-            cx.focus(self.origin_button("OriginDecline"));
-        } else if self.urls() {
-            cx.focus(if self.tab == ImportTab::Danoni {
-                "TabDanoni"
-            } else {
-                "TabFiles"
-            });
-        }
         dialog_root(children)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
         let mut v = Vec::new();
-        let busy = self.view.borrow().running.is_some();
-        let first = if self.tab == ImportTab::Files {
-            "PickFolder"
-        } else if self.origin_pending() || busy {
-            "Report"
-        } else {
-            "DanoniUrlField"
-        };
-        if self.urls() {
-            for (name, other) in [("TabFiles", "TabDanoni"), ("TabDanoni", "TabFiles")] {
-                v.push(Focusable {
-                    left: Some(other.into()),
-                    right: Some(other.into()),
-                    down: Some(first.into()),
-                    ..Focusable::new(name)
-                });
-            }
-        }
-        if self.tab == ImportTab::Files {
+        {
             let next = self
                 .options()
                 .first()
@@ -1249,47 +878,20 @@ impl Screen for ImportDialog {
                     .into_iter()
                     .map(|(n, _, _)| Focusable::new(format!("Option.{n}"))),
             );
-        } else if !busy && !self.origin_pending() {
-            v.extend([
-                Focusable::new("DanoniUrlField"),
-                Focusable::new("ImportDanoni"),
-            ]);
         }
         v.push(Focusable::new_list("Report"));
-        if self.origin_pending() {
-            for (name, left, right) in [
-                ("OriginOnce", "OriginDecline", "OriginRemember"),
-                ("OriginRemember", "OriginOnce", "OriginDecline"),
-                ("OriginDecline", "OriginRemember", "OriginOnce"),
-            ] {
-                v.push(Focusable {
-                    left: Some(self.origin_button(left)),
-                    right: Some(self.origin_button(right)),
-                    ..Focusable::new(self.origin_button(name))
-                });
-            }
-        }
-        if busy && self.view.borrow().danoni_cancel {
-            v.push(Focusable::new("CancelDanoni"));
-        }
         v.push(Focusable::new("Close"));
         v
     }
 
     fn animating(&self) -> bool {
-        self.list.animating() || self.busy_animation()
+        self.list.animating()
     }
 
     fn moving(&self) -> bool {
         self.list.animating()
     }
     fn update(&mut self, dt: f32, root: &mut Actor, cx: &mut Cx) {
-        if self.busy_animation() {
-            self.progress_phase = (self.progress_phase + dt.clamp(0.0, 0.25) / 2.0) % 1.0;
-        }
-        if let Some(activity) = hit::find_mut(root, "DanoniProgress.Activity") {
-            call(activity, "x", &[self.activity_x()]);
-        }
         let lines = std::mem::take(&mut self.lines);
         self.list
             .update(dt, root, &Lines(&lines), &*self.env.look, cx);
@@ -1297,100 +899,26 @@ impl Screen for ImportDialog {
     }
     fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {
         if m.name == IMPORT_CHANGED {
-            if self.view.borrow().danoni.origin.is_some() && self.urls() {
-                self.tab = ImportTab::Danoni;
-                cx.end_text();
-            }
             self.refresh(root, cx);
-            if self.origin_pending() {
-                cx.focus(self.origin_button("OriginDecline"));
-            }
         }
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
         let busy = self.view.borrow().running.is_some();
-        if self.tab == ImportTab::Danoni && !busy && !self.origin_pending() {
-            if let Input::Menu { action, .. } = input
-                && cx.menu_from_pad()
-                && cx.focused() == Some("DanoniUrlField")
-            {
-                match action {
-                    MenuAction::Start if !self.url.text.trim().is_empty() => {
-                        cx.end_text();
-                        self.submit(root, cx);
-                        return Handled::Yes;
-                    }
-                    MenuAction::Back => {
-                        cx.end_text();
-                        cx.focus("TabDanoni");
-                        return Handled::Yes;
-                    }
-                    action if action.is_direction() => cx.end_text(),
-                    _ => {}
-                }
-            }
-            let (handled, event) = self.url.input(input, root, cx, &|_| Vec::new());
-            match event {
-                Some(FieldEvent::Submitted(_)) => self.submit(root, cx),
-                Some(FieldEvent::Changed(_)) => {
-                    self.url_error = None;
-                    if let Some(button) = hit::find_mut(root, "ImportDanoni") {
-                        look::run(
-                            button,
-                            if self.url.text.trim().is_empty() {
-                                "diffusealpha,0.4"
-                            } else {
-                                "diffusealpha,1"
-                            },
-                        );
-                    }
-                }
-                None => {}
-            }
-            if handled == Handled::Yes {
-                return handled;
-            }
-        }
         match input {
-            // Left and Right on a tab, or Select anywhere: the other tab.
-            Input::Menu {
-                action: action @ (MenuAction::Left | MenuAction::Right | MenuAction::Select),
-                repeat: false,
-            } if self.urls()
-                && (*action == MenuAction::Select
-                    || matches!(cx.focused(), Some("TabFiles" | "TabDanoni"))) =>
-            {
-                self.set_tab(
-                    if self.tab == ImportTab::Files {
-                        ImportTab::Danoni
-                    } else {
-                        ImportTab::Files
-                    },
-                    root,
-                    cx,
-                );
-                Handled::Yes
-            }
             Input::Activate { name } => {
                 if matches!(name.as_str(), "PickFolder" | "PickFiles" | "NewSong")
                     && self.env.platform != Platform::Desktop
                     && (!cx.in_gesture() || cx.menu_from_pad())
                 {
-                    self.url_error = Some(msg::import_needs_gesture().into());
+                    self.error = Some(msg::import_needs_gesture().into());
                     self.refresh(root, cx);
                     return Handled::Yes;
                 }
                 match name.as_str() {
-                    "TabFiles" => self.set_tab(ImportTab::Files, root, cx),
-                    "TabDanoni" => self.set_tab(ImportTab::Danoni, root, cx),
-                    "PickFolder" if !busy && self.tab == ImportTab::Files => {
-                        self.call(SelectCall::PickFolder, cx)
-                    }
-                    "PickFiles" if !busy && self.tab == ImportTab::Files => {
-                        self.call(SelectCall::PickFiles, cx)
-                    }
-                    "NewSong" if !busy && self.new_song && self.tab == ImportTab::Files => {
+                    "PickFolder" if !busy => self.call(SelectCall::PickFolder, cx),
+                    "PickFiles" if !busy => self.call(SelectCall::PickFiles, cx),
+                    "NewSong" if !busy && self.new_song => {
                         // The editor opens over song select once the music
                         // is picked; this dialog is done either way.
                         self.env.state.borrow_mut().import_open = false;
@@ -1398,46 +926,6 @@ impl Screen for ImportDialog {
                         self.call(SelectCall::NewSong, cx);
                     }
                     "PickFolder" | "PickFiles" | "NewSong" => {}
-                    "ImportDanoni" if self.tab == ImportTab::Danoni => self.submit(root, cx),
-                    "CancelDanoni" if busy && self.view.borrow().danoni_cancel => {
-                        self.call(SelectCall::CancelDanoni, cx)
-                    }
-                    other
-                        if other.starts_with("Origin")
-                            && self.urls()
-                            && self.tab == ImportTab::Danoni =>
-                    {
-                        let Some((action, request_id)) = other.split_once('.') else {
-                            return Handled::Yes;
-                        };
-                        let Ok(request_id) = request_id.parse::<u64>() else {
-                            return Handled::Yes;
-                        };
-                        if !matches!(action, "OriginOnce" | "OriginRemember" | "OriginDecline") {
-                            return Handled::Yes;
-                        }
-                        let pending = self
-                            .view
-                            .borrow()
-                            .danoni
-                            .origin
-                            .as_ref()
-                            .is_some_and(|origin| origin.request_id == request_id);
-                        // A pointer release captured before a rebuild must not answer a newer request.
-                        if pending {
-                            self.view.borrow_mut().danoni.origin = None;
-                            self.call(
-                                SelectCall::DanoniOriginDecision {
-                                    request_id,
-                                    allow: action != "OriginDecline",
-                                    remember: action == "OriginRemember",
-                                },
-                                cx,
-                            );
-                            self.refresh(root, cx);
-                        }
-                    }
-                    "ImportDanoni" | "CancelDanoni" => {}
                     "Close" => {
                         cx.end_text();
                         self.env.state.borrow_mut().import_open = false;

@@ -365,12 +365,6 @@ pub struct ImportView {
     pub videos: bool,
     /// Details for pack authors.
     pub details: bool,
-    /// The desktop build includes the DanOni URL importer.
-    pub danoni_urls: bool,
-    /// A running DanOni import can be cancelled.
-    pub danoni_cancel: bool,
-    /// Parameters and progress for a desktop URL import.
-    pub danoni: DanoniImportView,
     /// What runs now ("reading files…").
     pub running: Option<ImportRunning>,
     /// The last import's report.
@@ -383,9 +377,6 @@ pub enum ImportRunning {
     /// An import of files at this step, worded by
     /// [`super::import_report`].
     Files(ddi_library::report::ImportStep),
-    /// Worded by its importer (desktop's URL import), in messages of
-    /// its own.
-    Worded(String),
 }
 
 impl From<ddi_library::report::ImportStep> for ImportRunning {
@@ -399,33 +390,8 @@ impl ImportRunning {
     pub fn text(&self) -> String {
         match self {
             ImportRunning::Files(step) => super::import_report::step_text(step).into(),
-            ImportRunning::Worded(text) => text.clone(),
         }
     }
-}
-
-/// The parameters and live state of a desktop DanOni URL import.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct DanoniImportView {
-    /// Last submitted URL, kept when Add songs closes.
-    pub url: String,
-    /// Use files already cached, without network access.
-    pub offline: bool,
-    /// The step under way, as the shell says it in the language now
-    /// (“Converting music…”).
-    pub stage: Option<String>,
-    /// Completed and total items in the current stage, when known.
-    pub progress: Option<(u64, u64)>,
-    /// An additional address requires the user's decision.
-    pub origin: Option<DanoniOriginRequest>,
-}
-
-/// A request to access one additional origin during an import.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DanoniOriginRequest {
-    pub request_id: u64,
-    /// The address asked for (data).
-    pub origin: String,
 }
 
 /// An import's report, as the dialog shows it: a summary line ("3 songs

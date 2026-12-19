@@ -57,9 +57,8 @@ screen or dialog joins its walk). The areas are the files here: `common`
 options, each found by an id the game makes from the skin's key and the
 option's name: `ddi_ui::skin_text`), `pages` (calibration, credits, the
 folders offer), `notices`, `editor`, `studio`, and what the screens show
-from elsewhere: `import` (an import's report), `danoni` (desktop's URL
-importer), `errors` (failures: the system's kinds, loading, video,
-shares, history), `devices` (devices' labels, controls' names); and
+from elsewhere: `import` (an import's report), `errors` (failures: the
+system's kinds, loading, video, shares, history), `devices` (devices' labels, controls' names); and
 beyond the screens: `boot` (the web page's loader, before the game runs:
 formatted when the page is built, so no variables; few and short, as
 the page fetches them before the game; `site/boot.js` names each by its

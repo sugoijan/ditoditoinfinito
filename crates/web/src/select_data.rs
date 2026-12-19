@@ -139,9 +139,6 @@ pub(crate) fn shared_view(share: &crate::share::Share) -> SharedView {
 pub(crate) fn import_view(settings: &Settings) -> ImportView {
     let (running, report, _) = crate::import::status();
     ImportView {
-        danoni_urls: false,
-        danoni_cancel: false,
-        danoni: Default::default(),
         folders: crate::web::folders::supported(),
         copy: settings.import_copy,
         videos: settings.import_videos,

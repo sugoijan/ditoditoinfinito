@@ -573,11 +573,6 @@ select-share-failed = The share failed
 # The dialog's title, in capitals as the screens' names are.
 select-import-title = ADD SONGS
 
-# Desktop's two tabs: songs from folders and ZIP files, or a
-# Dancing☆Onigiri work from its web address. Buttons about 340 px wide.
-select-import-tab-files = Folders / ZIPs
-select-import-tab-danoni = DanOni URL
-
 # What can be added and how, at the top of the dialog. Wrapped, about
 # three lines. On the web the songs are copied into the browser's
 # storage; on desktop they are read where they are.
@@ -631,55 +626,10 @@ select-import-option-videos = Also store background videos
 # The import's report lists details only pack authors need.
 select-import-option-details = Details for pack authors
 
-# Desktop's URL tab: what to do. One line.
-select-import-danoni-intro = Paste a Dancing☆Onigiri work's URL.
-
-# Starts the import from the address typed: a button 104 px wide (about
-# 10 letters).
-select-import-danoni-import = Import
-
-# The same after an import failed.
-select-import-danoni-retry = Retry
-
-# Under the address field, small. One line.
-select-import-danoni-note = Files are downloaded and converted for your library.
-
-# The address field's placeholder: a web address's start. Kept as is.
-select-import-url-placeholder = https://…
-
-# When an import asks to read files from another web address: the
-# heading over the address and what it is for.
-select-import-origin-heading = Allow files from this address?
-
-# Under it, what the three buttons below do. Wrapped.
-select-import-origin-explain = Allow once permits this import. Remember also permits future imports from this address. Decline stops this request.
-
-# The three buttons, about 230 px wide each.
-select-import-origin-once = Allow once
-select-import-origin-remember = Remember
-select-import-origin-decline = Decline
-
-# The status line while the import waits for those buttons.
-select-import-decision-needed = Your decision is needed to continue.
-
-# The status line during a URL import: the step the importer reports,
-# then how far it is.
-# Variables:
-#   $stage (String) - the importer's step, as danoni-stage-* say it
-#   $done (Number) - the files done
-#   $total (Number) - the files to do
-select-import-stage-progress = { $stage } · { $done } of { $total }
-
-# The status line when the address typed is not a web address.
-select-import-url-invalid = Enter a URL beginning with https:// or http://.
-
 # The status line (web only) when a controller pressed a file button: a
 # browser opens its file picker only from a key, a click or a tap.
 # Wrapped, two lines.
 select-import-needs-gesture = Press a keyboard key, click or tap to open the browser's file picker; or drop files here. Back returns to the song list.
-
-# Stops a running URL import: a button 140 px wide (about 14 letters).
-select-import-cancel = Cancel import
 
 ## Managing an imported song or pack (Delete, or More → Manage). On the
 ## web the songs are removed from the browser; on desktop they are hidden

@@ -649,8 +649,7 @@ fn a_message_holding_others_may_wrap_between_them() {
 /// found, a share's songs) and its dialogs in each of their steps.
 fn select_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<String>) {
     use super::data::{
-        DanoniImportView, DanoniOriginRequest, ImportReportView, ImportRunning, ImportView, Notice,
-        PlayRow, ShareState, ShareView, SharedView,
+        ImportReportView, ImportView, Notice, PlayRow, ShareState, ShareView, SharedView,
     };
     use super::select_dialogs::{NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog};
     use crate::PointerKind;
@@ -756,8 +755,8 @@ fn select_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
         }
         // The import: a browser keeping a folder, importing, its report
         // with every kind of line (each line checked whole too: the
-        // dialog's list shows the first few); desktop's URL tab, asked
-        // for another address, importing, failed.
+        // dialog's list shows the first few); desktop's pickers,
+        // importing, its report.
         let (report, steps) = super::import_report::every_line();
         let views = if platform == Platform::Web {
             let mut texts: Vec<String> = steps
@@ -810,39 +809,18 @@ fn select_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
                 },
             ]
         } else {
-            // On the URL tab (an address typed is the player's, drawn
-            // by the field as typed).
-            let danoni = |danoni: DanoniImportView| ImportView {
-                danoni_urls: true,
-                danoni_cancel: true,
-                danoni,
-                ..Default::default()
-            };
             vec![
-                danoni(DanoniImportView::default()),
-                danoni(DanoniImportView {
-                    origin: Some(DanoniOriginRequest {
-                        request_id: 42,
-                        origin: "https://example.org".into(),
-                    }),
-                    ..Default::default()
-                }),
+                ImportView::default(),
                 ImportView {
-                    running: Some(ImportRunning::Worded(String::new())),
-                    danoni_cancel: true,
-                    ..danoni(DanoniImportView {
-                        stage: Some("…".into()),
-                        progress: Some((1, 3)),
-                        ..Default::default()
-                    })
+                    running: Some(steps[4].clone().into()),
+                    ..Default::default()
                 },
                 ImportView {
-                    report: Some(ImportReportView::Worded {
-                        summary: String::new(),
-                        error: true,
-                        sections: Vec::new(),
+                    report: Some(ImportReportView::Files {
+                        report: report.clone(),
+                        details: false,
                     }),
-                    ..danoni(DanoniImportView::default())
+                    ..Default::default()
                 },
             ]
         };

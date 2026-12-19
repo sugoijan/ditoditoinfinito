@@ -282,9 +282,6 @@ select-share-failed = 共有できませんでした
 
 select-import-title = 曲を追加
 
-select-import-tab-files = フォルダー / ZIP
-select-import-tab-danoni = DanOni URL
-
 select-import-intro = { $platform ->
     [web] StepManiaのパック（.sm、.ssc、.dwi）、Dancing☆Onigiriの作品、FFRのレベル（.swf）をインポートできます。フォルダー、ZIP、ファイルの選択か、このページへのドロップで追加します。曲はこのブラウザーにだけ保存されます。
    *[desktop] 曲フォルダー、Songsフォルダー、パックのZIPを選びます。StepManiaのパック（.sm、.ssc、.dwi）、Dancing☆Onigiriの作品、FFRのレベル（.swf）に対応しています。フォルダーとZIPは元の場所から読み込まれ、設定に一覧表示されます。
@@ -314,33 +311,7 @@ select-import-option-videos = 背景動画も保存
 
 select-import-option-details = パック作者向けの詳細
 
-select-import-danoni-intro = Dancing☆Onigiriの作品のURLを貼り付けてください。
-
-select-import-danoni-import = インポート
-
-select-import-danoni-retry = 再試行
-
-select-import-danoni-note = ファイルをダウンロードし、ライブラリー用に変換します。
-
-select-import-url-placeholder = https://…
-
-select-import-origin-heading = このアドレスからの取得を許可しますか？
-
-select-import-origin-explain = 「今回のみ許可」は今回のインポートだけを許可します。「記憶する」はこのアドレスからの今後のインポートも許可します。「拒否」はこのリクエストを中止します。
-
-select-import-origin-once = 今回のみ許可
-select-import-origin-remember = 記憶する
-select-import-origin-decline = 拒否
-
-select-import-decision-needed = 続けるには選択が必要です。
-
-select-import-stage-progress = { $stage } · { $total }件中{ $done }件
-
-select-import-url-invalid = https://かhttp://で始まるURLを入力してください。
-
 select-import-needs-gesture = ブラウザーのファイル選択は、キー入力、クリック、タップで開きます。ここにファイルをドロップすることもできます。「戻る」で曲の一覧に戻ります。
-
-select-import-cancel = インポート中止
 
 ## 追加した曲とパックの管理。
 
