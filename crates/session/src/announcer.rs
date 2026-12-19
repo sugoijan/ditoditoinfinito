@@ -49,6 +49,12 @@ pub use ddi_library::announcer::{CHEER_DELAY, COMBO_GAP, GO_BEFORE};
 /// is never in the past by the time it is scheduled.
 pub(crate) const LEAD: f64 = 0.03;
 
+/// How far ahead of the voice's time a stored replay puts its log's
+/// lines on the audio clock (round EA, A1, proposed): fifteen frames at
+/// 60 Hz, so a frame that stalls up to about this long starts none of
+/// them late, and a quit within it has little to take back.
+pub const REPLAY_AHEAD: f64 = 0.25;
+
 /// The lines a play speaks: in play and on its results.
 pub fn speaks(line: Line) -> bool {
     matches!(line.spoken(), Spoken::Play | Spoken::Results)
@@ -928,6 +934,19 @@ impl<B> Voice<B> {
                     .position(|d| d.take.as_ref().is_some_and(|t| t.path == *path))
             })
             .map_or(Replacement::None, Replacement::At)
+    }
+
+    /// Where a stored replay says `line`'s stored `take` in its `said`th
+    /// saying (from 0): the take as it was, else its replacement
+    /// ([`Voice::replacement`]); `None` where not decoded yet.
+    fn stored_slot(&self, line: Line, take: &TakeId, said: usize) -> Option<Replacement> {
+        match self.slot_of(line, take) {
+            Some(slot) => Some(Replacement::At(slot)),
+            None => match self.replacement(line, take, said) {
+                Replacement::None => None,
+                r => Some(r),
+            },
+        }
     }
 
     /// The sounds decoded so far.
@@ -1931,6 +1950,9 @@ pub struct Announcer<B> {
     taken: Vec<(Line, usize)>,
     /// The director's sounds and the shell's, the last started.
     sounds: VecDeque<(usize, SoundId)>,
+    /// A stored replay's line the director is starting whose sound is on
+    /// the audio clock already (round EA, A1): its entry and the sound.
+    claimed: Option<(usize, SoundId)>,
     /// The first entry of the director's not yet converted for the trace.
     synced: usize,
     /// Those before it that may still change, as the last converted were
@@ -2038,6 +2060,7 @@ impl<B> Announcer<B> {
             director: director(rules, Place::Play, &timing),
             taken: Vec::new(),
             sounds: VecDeque::with_capacity(SOUNDS),
+            claimed: None,
             evaluation: None,
             synced: 0,
             unsettled: Vec::new(),
@@ -2626,6 +2649,15 @@ impl<B> Announcer<B> {
         first
     }
 
+    /// The gain `line` is said at: the voice's, a studio scene's line
+    /// not its example quieter.
+    fn volume_of(&self, line: Line) -> f32 {
+        match self.example {
+            Some(example) => scene::example_volume(example, line, self.volume),
+            None => self.volume,
+        }
+    }
+
     /// The director's commands carried out: a start, the take the voice
     /// chose played at its time; a cut, its sound faded out.
     fn carry_out<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, voice: &SharedVoice<B>) {
@@ -2658,13 +2690,15 @@ impl<B> Announcer<B> {
                             &self.timing,
                         );
                     }
-                    let volume = match self.example {
-                        Some(example) => scene::example_volume(example, line, self.volume),
-                        None => self.volume,
+                    // On the audio clock already (a stored replay's,
+                    // round EA, A1): that sound; else started now. Not
+                    // played (the web's node refused): its entry says it
+                    // was, on sound 0.
+                    let id = match self.claimed.take_if(|(e, _)| *e == entry) {
+                        Some((_, id)) => Ok(id),
+                        None => audio.play_voice(&d.buffer, at, self.volume_of(line)),
                     };
-                    // Not played (the web's node refused): its entry says
-                    // it was, on sound 0.
-                    if let Ok(id) = audio.play_voice(&d.buffer, at, volume) {
+                    if let Ok(id) = id {
                         if self.sounds.len() == SOUNDS {
                             self.sounds.pop_front();
                         }
@@ -2695,6 +2729,7 @@ impl<B> Announcer<B> {
         if !self.speaking() {
             return;
         }
+        self.take_back_ahead(audio);
         let t = now + LEAD;
         let stop = Raised {
             place: None,
@@ -2707,6 +2742,7 @@ impl<B> Announcer<B> {
     /// the lines waiting started as the voice comes free, for the times
     /// ahead, or dropped as their windows pass ([`Director::flush`]).
     pub fn flush<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) {
+        self.take_back_ahead(audio);
         let Some(voice) = self.voice.clone() else {
             return;
         };
@@ -3206,30 +3242,32 @@ impl<B> Announcer<B> {
                     let mut replaced = false;
                     let found = Line::parse(&l.line).and_then(|line| {
                         let mut v = voice.borrow_mut();
-                        let slot = match v.slot_of(line, &l.take) {
-                            Some(slot) => slot,
-                            None => match v.replacement(line, &l.take, said) {
-                                Replacement::At(slot) => {
-                                    replaced = true;
-                                    slot
-                                }
-                                Replacement::Gone => {
-                                    gone = true;
-                                    return None;
-                                }
-                                Replacement::None => return None,
-                            },
+                        let slot = match v.stored_slot(line, &l.take, said)? {
+                            Replacement::At(slot) => {
+                                replaced = v.slot_of(line, &l.take).is_none();
+                                slot
+                            }
+                            _ => {
+                                gone = true;
+                                return None;
+                            }
                         };
                         let d = &v.lines[&line][slot];
                         // The take's sense as the play's pack gave it (the
                         // takes as they were: the same pack; review 5,
                         // S2), and the file said last its (L3).
                         let take = v.info(line, d, audio.duration(&d.buffer));
-                        v.last = d.file;
-                        Some((line, slot, take))
+                        let (file, id) = (d.file, d.take.clone());
+                        v.last = file;
+                        Some((line, slot, take, id))
                     });
+                    // Its sound put on the audio clock ahead (round EA,
+                    // A1): the director's start takes it where it is the
+                    // take found now; else it is taken back.
+                    let ahead = r.ahead.iter().position(|a| a.line == i);
+                    let ahead = ahead.map(|k| r.ahead.remove(k));
                     match found {
-                        Some((line, slot, take)) => {
+                        Some((line, slot, take, id)) => {
                             self.taken.push((line, slot));
                             let mut v = voice.borrow_mut();
                             let a = &*audio;
@@ -3241,12 +3279,24 @@ impl<B> Announcer<B> {
                             if replaced {
                                 r.replacing = Some(entry);
                             }
+                            drop(v);
+                            match ahead {
+                                Some(a) if a.take == id => self.claimed = Some((entry, a.sound)),
+                                Some(a) => audio.stop(a.sound, 0.0),
+                                None => {}
+                            }
                         }
                         None if gone => {
+                            if let Some(a) = ahead {
+                                audio.stop(a.sound, 0.0);
+                            }
                             let tried = vec![l.line.clone()];
                             self.director.dropped(at, &moment, Reason::NoLine { tried });
                         }
                         None => {
+                            if let Some(a) = ahead {
+                                audio.stop(a.sound, 0.0);
+                            }
                             let tried = vec![l.line.clone()];
                             self.director
                                 .dropped(at, &moment, Reason::NotDecoded { tried });
@@ -3255,11 +3305,84 @@ impl<B> Announcer<B> {
                 }
             }
             self.carry_out(audio, &voice);
+            self.claimed = None;
             self.sync(first, &[]);
             self.director.trim(TRACE_ENTRIES);
         }
+        self.start_ahead(audio, &mut r, &voice, t);
         self.replayed = Some(r);
         self.decide(audio, t, &[]);
+    }
+
+    /// A stored replay's lines due within [`REPLAY_AHEAD`] of the voice's
+    /// time `t` put on the audio clock at their times, each with the take
+    /// the frame that reaches it would find (round EA, A1, proposed): the
+    /// director is told of none of them before that frame, which takes
+    /// its sound ([`Announcer::carry_out`]). None past a stored cut or a
+    /// replaced take, whose cut at the next line's start is the frame's:
+    /// a cut is carried out as before, in the frame that reaches it. Those
+    /// on the clock and not started yet follow the voice's gain.
+    fn start_ahead<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        r: &mut kept::Replayed,
+        voice: &SharedVoice<B>,
+        t: f64,
+    ) {
+        let now = t - LEAD;
+        if r.ahead_volume != self.volume {
+            r.ahead_volume = self.volume;
+            for a in r.ahead.iter().filter(|a| a.at > now) {
+                audio.set_volume(a.sound, self.volume, 0.0);
+            }
+        }
+        if r.replacing.is_some() {
+            return;
+        }
+        let v = voice.borrow();
+        for &(at, ref step) in &r.steps[r.next_step..] {
+            let at = self.timing.at(at);
+            if at > t + REPLAY_AHEAD {
+                break;
+            }
+            let kept::Step::Start(i) = *step else {
+                break;
+            };
+            if r.ahead.iter().any(|a| a.line == i) {
+                continue;
+            }
+            let l = &r.log.lines[i];
+            let said = r.log.lines[..i].iter().filter(|o| o.line == l.line).count();
+            let Some(line) = Line::parse(&l.line) else {
+                continue;
+            };
+            let Some(Replacement::At(slot)) = v.stored_slot(line, &l.take, said) else {
+                continue;
+            };
+            let d = &v.lines[&line][slot];
+            if let Ok(sound) = audio.play_voice(&d.buffer, at, self.volume_of(line)) {
+                r.ahead.push(kept::Ahead {
+                    line: i,
+                    take: d.take.clone(),
+                    sound,
+                    at,
+                });
+            }
+            if v.slot_of(line, &l.take).is_none() {
+                break;
+            }
+        }
+    }
+
+    /// What a stored replay put on the audio clock ahead and no frame
+    /// started taken back (round EA, A1): the replay stopped or ended
+    /// before their times.
+    fn take_back_ahead<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A) {
+        if let Some(r) = self.replayed.as_mut() {
+            for a in r.ahead.drain(..) {
+                audio.stop(a.sound, 0.0);
+            }
+        }
     }
 
     /// The director run on to `at` (a line waiting started, a window
