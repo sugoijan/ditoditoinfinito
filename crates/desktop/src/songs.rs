@@ -132,18 +132,24 @@ pub struct Songs {
 /// read (or being read) and listed, the reads running, each on a thread
 /// (what it gives: `None` where it ended without the songs), the reads
 /// lost (their thread ended without the songs, or did not start: the
-/// store's generation and how many were lost), and the songs a fetch kept
-/// to bring back once their store's generation is listed
-/// ([`Songs::show_kept`]).
+/// store's generation and how many were lost), each store's folders as
+/// last read (a folder that reads the same is not read again,
+/// `managed::plugin_songs`), and the songs a fetch kept to bring back
+/// once their store's generation is listed ([`Songs::show_kept`]).
 #[derive(Default)]
 struct KeptRead {
     seen: Option<u64>,
     read: std::collections::BTreeMap<String, u64>,
     listed: std::collections::BTreeMap<String, u64>,
-    running: Vec<(String, u64, std::sync::mpsc::Receiver<Option<Vec<LibSong>>>)>,
+    running: Vec<(String, u64, std::sync::mpsc::Receiver<Option<KeptGot>>)>,
     lost: std::collections::BTreeMap<String, (u64, u32)>,
+    reads: std::collections::BTreeMap<String, Arc<crate::library::managed::KeptReads>>,
     shown: Vec<(String, u64, Vec<String>)>,
 }
+
+/// What a read of a plugin's store gives: its songs, and what each
+/// folder's read went by.
+type KeptGot = (Vec<LibSong>, crate::library::managed::KeptReads);
 
 /// How many times one admission of a plugin's store is read at most: a
 /// read lost (its thread ended without the songs, or did not start) is
@@ -222,8 +228,9 @@ impl KeptRead {
                 continue;
             }
             match got {
-                Some(songs) => {
+                Some((songs, reads)) => {
                     self.lost.remove(&plugin);
+                    self.reads.insert(plugin.clone(), Arc::new(reads));
                     polled.done.push((plugin, generation, songs));
                 }
                 None => lost.push((plugin, generation)),
@@ -268,6 +275,7 @@ impl KeptRead {
         for plugin in &polled.gone {
             self.read.remove(plugin);
             self.lost.remove(plugin);
+            self.reads.remove(plugin);
         }
         // Changed: read again, off this thread.
         for (plugin, generation, songs) in &stores.all {
@@ -296,13 +304,14 @@ impl KeptRead {
         #[cfg(test)]
         let hook = kept_hook::started(plugin);
         let p = plugin.to_string();
+        let before = self.reads.get(plugin).cloned().unwrap_or_default();
         let read = move || {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 #[cfg(test)]
                 if hook == Some(kept_hook::Fail::Die) {
                     panic!("a kept store's read dies (a test's hook)");
                 }
-                crate::library::managed::plugin_songs(&p, &songs, &taken)
+                crate::library::managed::plugin_songs(&p, &songs, &taken, &before)
             }))
             .ok()
         };
@@ -2161,15 +2170,18 @@ mod kept_tests {
     }
 
     /// `kept` looked at until no read runs: every read done, by its
-    /// store's generation and its songs' ids.
-    fn until_idle(kept: &mut KeptRead, stores: &Stores) -> Vec<(u64, Vec<String>)> {
+    /// store's generation, with its songs.
+    fn until_idle_songs(kept: &mut KeptRead, stores: &Stores) -> Vec<(u64, Vec<LibSong>)> {
         let started = std::time::Instant::now();
         let mut done = Vec::new();
         loop {
             let polled = kept.poll(Some(stores), HashSet::new, None);
-            done.extend(polled.done.into_iter().map(|(_, generation, songs)| {
-                (generation, songs.into_iter().map(|s| s.entry.id).collect())
-            }));
+            done.extend(
+                polled
+                    .done
+                    .into_iter()
+                    .map(|(_, generation, songs)| (generation, songs)),
+            );
             if kept.running.is_empty() {
                 return done;
             }
@@ -2179,6 +2191,16 @@ mod kept_tests {
             );
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
+    }
+
+    /// [`until_idle_songs`], by its songs' ids.
+    fn until_idle(kept: &mut KeptRead, stores: &Stores) -> Vec<(u64, Vec<String>)> {
+        until_idle_songs(kept, stores)
+            .into_iter()
+            .map(|(generation, songs)| {
+                (generation, songs.into_iter().map(|s| s.entry.id).collect())
+            })
+            .collect()
     }
 
     /// A store's read whose thread dies, or does not start, is started
@@ -2238,6 +2260,81 @@ mod kept_tests {
             [(2, vec!["k-1".to_string(), "k-2".to_string()])]
         );
         assert_eq!(kept_hook::reads(plugin), 4);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// After a store's admission, only the songs whose folders read
+    /// differently are read again: one changed in place (its size and
+    /// its time as they were) is, the others are not; one added is read,
+    /// one gone leaves the list (the cleanup's efficiency finding: every
+    /// kept song was read again).
+    #[test]
+    fn only_a_kept_stores_changed_songs_are_read_again() {
+        let plugin = "changed-only";
+        let (root, songs) = store(plugin);
+        let mut kept = KeptRead::default();
+        let ids = |done: &[(u64, Vec<LibSong>)]| -> Vec<(u64, Vec<String>)> {
+            done.iter()
+                .map(|(g, songs)| (*g, songs.iter().map(|s| s.entry.id.clone()).collect()))
+                .collect()
+        };
+        let meter = |done: &[(u64, Vec<LibSong>)], id: &str| {
+            done.last()
+                .and_then(|(_, songs)| songs.iter().find(|s| s.entry.id == id))
+                .map(|s| s.entry.charts[0].meter)
+        };
+        let done = until_idle_songs(&mut kept, &stores(plugin, 1, &songs));
+        assert_eq!(
+            ids(&done),
+            [(1, vec!["k-1".to_string(), "k-2".to_string()])]
+        );
+        assert_eq!(crate::library::managed::scans::of(plugin), 2);
+        // The same store admitted again: nothing read.
+        let done = until_idle_songs(&mut kept, &stores(plugin, 2, &songs));
+        assert_eq!(
+            ids(&done),
+            [(2, vec!["k-1".to_string(), "k-2".to_string()])]
+        );
+        assert_eq!(crate::library::managed::scans::of(plugin), 2);
+        // `k-2`'s chart changed in place: the same size, its time put back.
+        let chart = root.join("b/song.ssc");
+        let time = std::fs::metadata(&chart).unwrap().modified().unwrap();
+        std::fs::write(&chart, SSC.replace("#METER:5;", "#METER:6;")).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&chart)
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+        assert_eq!(std::fs::metadata(&chart).unwrap().len(), SSC.len() as u64);
+        let done = until_idle_songs(&mut kept, &stores(plugin, 3, &songs));
+        assert_eq!(
+            ids(&done),
+            [(3, vec!["k-1".to_string(), "k-2".to_string()])]
+        );
+        assert_eq!(
+            (meter(&done, "k-1"), meter(&done, "k-2")),
+            (Some(5), Some(6))
+        );
+        assert_eq!(crate::library::managed::scans::of(plugin), 3);
+        // `k-3` added and `k-1` gone.
+        std::fs::create_dir_all(root.join("c")).unwrap();
+        std::fs::write(root.join("c/song.ssc"), SSC).unwrap();
+        std::fs::write(root.join("c/song.ogg"), b"OggS").unwrap();
+        let mut now = vec![songs[1].clone()];
+        now.push(ddi_source_host::KeptSong {
+            id: "k-3".into(),
+            folder: root.join("c"),
+            ..songs[1].clone()
+        });
+        let now = Arc::new(now);
+        let done = until_idle_songs(&mut kept, &stores(plugin, 4, &now));
+        assert_eq!(
+            ids(&done),
+            [(4, vec!["k-2".to_string(), "k-3".to_string()])]
+        );
+        assert_eq!(meter(&done, "k-2"), Some(6));
+        assert_eq!(crate::library::managed::scans::of(plugin), 4);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
