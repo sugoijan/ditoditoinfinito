@@ -166,6 +166,20 @@ pub(super) struct Replayed {
     /// The entry last said by a take replaced ([`super::Mended`]), cut
     /// where the log starts the next line while it still speaks.
     pub(super) replacing: Option<usize>,
+    /// Its lines put on the audio clock ahead of the frame that reaches
+    /// them (round EA, A1), and the voice's gain they were put there at.
+    pub(super) ahead: Vec<Ahead>,
+    pub(super) ahead_volume: f32,
+}
+
+/// A stored line put on the audio clock ahead ([`super::REPLAY_AHEAD`]):
+/// its index in the log, its take, its sound and its audio time.
+#[derive(Clone, Debug)]
+pub(super) struct Ahead {
+    pub(super) line: usize,
+    pub(super) take: Option<TakeId>,
+    pub(super) sound: ddi_platform::SoundId,
+    pub(super) at: f64,
 }
 
 /// The kinds a play's opening is told by: placed by the play's start,
@@ -197,6 +211,8 @@ impl Replayed {
             next_moment: 0,
             began: false,
             replacing: None,
+            ahead: Vec::new(),
+            ahead_volume: f32::NAN,
         }
     }
 

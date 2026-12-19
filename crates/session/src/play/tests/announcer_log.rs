@@ -214,6 +214,26 @@ fn replay(
     current: &Settings,
     latency: f64,
 ) -> (Heard, Vec<String>, PlaySession<FakeAudio, FakeInputs>) {
+    let (mut s, clock) = replay_session(p, edit, voice, current, latency);
+    run(&mut s, &clock, 60.0, 300.0).expect("the replay ends");
+    let said = s
+        .announcer_trace()
+        .spoken()
+        .into_iter()
+        .map(|(f, _)| f)
+        .filter(|f| !f.starts_with("evaluation"))
+        .collect();
+    (heard(s.audio(), &s.timing), said, s)
+}
+
+/// [`replay`]'s session, started and not yet run, and its clock.
+fn replay_session(
+    p: &Played,
+    edit: impl FnOnce(&mut serde_json::Value),
+    voice: Option<SharedVoice<f64>>,
+    current: &Settings,
+    latency: f64,
+) -> (PlaySession<FakeAudio, FakeInputs>, Clock) {
     let mut entry = p.entry.clone();
     let mut json: serde_json::Value = serde_json::from_str(&entry.record).unwrap();
     edit(&mut json);
@@ -240,15 +260,7 @@ fn replay(
     if let Some(v) = voice.filter(|_| settings.voice().is_some()) {
         s.set_voice(v);
     }
-    run(&mut s, &clock, 60.0, 300.0).expect("the replay ends");
-    let said = s
-        .announcer_trace()
-        .spoken()
-        .into_iter()
-        .map(|(f, _)| f)
-        .filter(|f| !f.starts_with("evaluation"))
-        .collect();
-    (heard(s.audio(), &s.timing), said, s)
+    (s, clock)
 }
 
 fn voiced() -> Settings {
@@ -1167,6 +1179,7 @@ fn a_replay_says_the_results_lines_the_play_drew() {
     assert_ne!(results_said(&seeded), in_play);
 }
 
+mod hitch;
 mod mended;
 mod spot_aim;
 mod spot_clear;
