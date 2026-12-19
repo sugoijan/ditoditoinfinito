@@ -198,6 +198,13 @@ harness = false
 name = "find_songs_address"
 harness = false
 
+# The store the built-in DanOni importer kept, left as it was by a game
+# that does not run it (`tests/importer_store.rs`): its own `main`, so
+# that its home is set before anything reads the environment.
+[[test]]
+name = "importer_store"
+harness = false
+
 # Found songs added to an online room (`tests/room_find_songs.rs`): its
 # own `main` too, the example plugin run under its names.
 [[test]]

@@ -319,6 +319,48 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// The origins the built-in DanOni importer remembered (its key, as
+    /// its builds wrote the file) stay as they were: read beside the rest,
+    /// and written back with every change, though nothing reads them now.
+    #[test]
+    fn the_built_in_importers_remembered_origins_stay_stored() {
+        let dir = std::env::temp_dir().join(format!("ddi-store-origins-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("storage.json");
+        let origins = r#"{"https://example.invalid":"User allowed public song files from this origin in Add songs."}"#;
+        std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&BTreeMap::from([
+                ("ddi.danoni.origins.v1", origins),
+                ("ddi.settings.v1", r#"{"speed":3}"#),
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+        let s = FileStore::open(path.clone());
+        assert_eq!(
+            s.get(Area::Local, "ddi.settings.v1").as_deref(),
+            Some(r#"{"speed":3}"#)
+        );
+        s.set(Area::Local, "ddi.settings.v1", r#"{"speed":4}"#)
+            .unwrap();
+        s.flush().unwrap();
+        drop(s);
+        let written: BTreeMap<String, String> =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            written.get("ddi.danoni.origins.v1").map(String::as_str),
+            Some(origins)
+        );
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            1,
+            "nothing set aside"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_reading_store_never_touches_the_file() {
         let dir = std::env::temp_dir().join(format!("ddi-store-reading-{}", std::process::id()));
