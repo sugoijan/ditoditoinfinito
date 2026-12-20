@@ -2621,12 +2621,11 @@ impl ResultsScreen {
         self.env.state.borrow_mut().stage = view;
     }
 
-    /// The footer's hints for the tabs: a keyboard's and a controller's.
+    /// The footer's hints for the tabs: a keyboard's and a controller's,
+    /// where there are tabs to change (a watched stage's too since round
+    /// RT: Stage, Standings, maybe Stats).
     pub(super) fn stage_hint(&self) -> Option<UiText> {
-        self.stage
-            .as_ref()
-            .filter(|sm| !sm.watched)
-            .map(|_| m::results_hint_tabs())
+        (self.stage_tab_list().len() > 1).then(m::results_hint_tabs)
     }
 
     /// The stage's input: Left and Right (a keyboard's) and the shoulders
