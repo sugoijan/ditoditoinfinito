@@ -1163,3 +1163,43 @@ fn a_slowed_play_earns_no_skill_goal() {
         }
     }
 }
+
+/// A StepMania ruleset's play under Fail: Off whose life bar emptied,
+/// every arrow missed and the play gone on to the end: the engine's own
+/// word is "not failed", so today it counts as cleared and earns Up a
+/// Level. Whether it should is an open question: where the rule changes,
+/// `cleared` in `FreeplayPlay::of` reads `Results::gauge_failed_at` too
+/// and `TODAY_CLEARED` below turns false.
+#[test]
+fn a_life_bar_emptied_under_fail_off_is_a_clear_today() {
+    const TODAY_CLEARED: bool = true;
+    use ddi_engine::rules::{FailType, presets};
+    let c = bundled(Label::Hard);
+    let mut key = presets::itg().key();
+    key.stepmania.fail = FailType::Off;
+    let mut t = Tally::default();
+    t.taps[Judgement::Miss.index()] = 300;
+    let mut r = results(t, 0, false);
+    r.ddi = None;
+    r.gauge_failed_at = Some(12.0);
+    let options = PlayOptions::default();
+    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0);
+    assert_eq!(p.ruleset, "itg");
+    assert_eq!(p.cleared, TODAY_CLEARED);
+    let today = |ok: Result<(), Miss>| {
+        if TODAY_CLEARED {
+            ok
+        } else {
+            Err(Miss::NotCleared)
+        }
+    };
+    assert_eq!(earns(GoalId::HardClear, &p), today(Ok(())));
+    assert_eq!(earns(GoalId::FreeplayClear, &p), today(Ok(())));
+    // Not a combo: the skill goal that counts one is short either way.
+    let short = if TODAY_CLEARED {
+        Miss::Short
+    } else {
+        Miss::NotCleared
+    };
+    assert_eq!(earns(GoalId::ComboMilestone, &p), Err(short));
+}
