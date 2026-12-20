@@ -59,7 +59,9 @@ enum Commands {
     /// Regenerate the SEO metadata fragments and sitemap from site/seo/metadata.toml.
     #[command(name = "regen-seo")]
     RegenSeo,
-    /// Generate target/songs/index.json from assets/songs/*/ (chart + PROVENANCE.toml).
+    /// Generate target/songs/index.json and the bundled charts' list
+    /// (crates/library/src/bundled_charts.tsv) from assets/songs/*/ (chart +
+    /// PROVENANCE.toml).
     #[command(name = "gen-songs")]
     GenSongs {
         /// Fail instead of writing when the output would change (CI check).

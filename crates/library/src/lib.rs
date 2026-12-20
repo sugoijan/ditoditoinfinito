@@ -13,6 +13,9 @@
 //! - [`legacy`]: simfile text in the code pages of Japanese, Korean and
 //!   Chinese packs.
 //! - [`manifest`]: the song list entry shared by bundled and imported songs.
+//! - [`bundled_charts`]: the bundled songs' charts as shipped (digests and
+//!   labels), compiled in, to tell an original bundled chart from an
+//!   edited one.
 //! - [`path`]: logical paths (`/`-separated, relative to a root) and the
 //!   one way they become OS paths.
 //! - [`scan`]: a song's list entry from its folder, read in place.
@@ -39,6 +42,7 @@
 pub mod announcer;
 pub mod avi;
 pub mod backgrounds;
+pub mod bundled_charts;
 pub(crate) mod bytes;
 pub mod credits;
 pub mod danoni;

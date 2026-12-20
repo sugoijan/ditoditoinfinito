@@ -1,5 +1,6 @@
 //! `gen-songs`: scan `assets/songs/<id>/` and emit `target/songs/index.json`,
-//! the manifest the app fetches at runtime. Each song directory must contain
+//! the manifest the app fetches at runtime, and the bundled charts' list
+//! compiled into the game (`ddi_library::bundled_charts`, committed). Each song directory must contain
 //! a simfile (`.ssc`, `.sm` or `.dwi`, preferred in that order, as for imported
 //! songs) and a `PROVENANCE.toml` naming the audio file.
 
@@ -9,6 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
+use ddi_library::bundled_charts;
 use ddi_library::manifest::{EntryMeta, Manifest, summarize};
 // The library's reading: generated versions appended, as the shells list them.
 use ddi_library::scan::parse_simfile;
@@ -139,6 +141,7 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
     let root = repo_root();
     let songs = scan(&root)?;
     let mut entries = Vec::new();
+    let mut parsed = Vec::new();
     for (id, p, chart) in &songs {
         let song_dir = root.join("assets/songs").join(id);
         let chart_path = RelPath::new(chart)
@@ -211,6 +214,21 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
                 .and_then(|json| ddi_library::manifest::ChartEstimate::from_rating_json(&json));
         }
         entries.push(entry);
+        parsed.push((id.as_str(), song));
+    }
+    // The charts as shipped, compiled into the game: written beside the
+    // manifest, from the same reading.
+    let catalog = bundled_charts::write(parsed.iter().map(|(id, song)| (*id, song)))
+        .map_err(|e| anyhow::anyhow!("{}: {e}", bundled_charts::PATH))?;
+    let catalog_path = root.join(bundled_charts::PATH);
+    if crate::generated(
+        &catalog_path,
+        &catalog,
+        check,
+        bundled_charts::PATH,
+        "gen-songs",
+    )? {
+        println!("wrote {}", bundled_charts::PATH);
     }
     let manifest = Manifest { songs: entries };
     let json = serde_json::to_string_pretty(&manifest)? + "\n";
