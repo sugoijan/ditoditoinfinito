@@ -397,11 +397,9 @@ pub fn says_of(facts: &Facts, grade: Option<&str>) -> Vec<Say> {
 /// In a battle stage (`stage`), the play's highest mark in place of
 /// cleared where it has one (decided 2026-12-16).
 pub fn end_of(facts: &Facts, stage: bool) -> Vec<(&'static str, Option<String>)> {
-    let rank = |m: &&String| {
-        BattleMark::of_word(m)
-            .and_then(|b| BattleMark::ALL.iter().position(|&x| x == b))
-            .unwrap_or(usize::MAX)
-    };
+    // A mark's rank is its number (`BattleMark::ALL`'s order); a word
+    // that names none, last.
+    let rank = |m: &&String| BattleMark::of_word(m).map_or(usize::MAX, |b| b as usize);
     let plain = || match facts.marks.iter().min_by_key(rank) {
         Some(m) if stage => ("end_mark", Some(mark_line(m))),
         _ => ("cleared", None),
