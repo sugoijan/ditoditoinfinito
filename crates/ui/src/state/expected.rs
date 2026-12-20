@@ -35,19 +35,18 @@ pub enum Known {
     Pending,
     /// The ten levels by part.
     Ready(Arc<Levels>),
-    /// The estimator does not read the chart (outside its domain): its
-    /// words, English, for the log.
-    Outside(String),
-    /// Making it failed (the worker or the thread): why, for the log.
-    Failed(String),
+    /// None was made: why.
+    Missing(Missing),
 }
 
 /// Why the estimator gave none ([`put`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Missing {
-    /// Outside its domain: its own words.
+    /// The estimator does not read the chart (outside its domain): its
+    /// words, English, for the log.
     Outside(String),
-    /// The worker or the thread failed.
+    /// Making it failed (the worker or the thread): why, by its kind, for
+    /// the log.
     Failed(String),
 }
 
@@ -125,7 +124,7 @@ pub fn ask(digest: ChartDigest) -> bool {
     with(|k| {
         if matches!(
             k.known.get(&key),
-            Some(Known::Pending | Known::Ready(_) | Known::Outside(_))
+            Some(Known::Pending | Known::Ready(_) | Known::Missing(Missing::Outside(_)))
         ) {
             return false;
         }
@@ -138,8 +137,7 @@ pub fn ask(digest: ChartDigest) -> bool {
 pub fn put(digest: ChartDigest, made: Result<Levels, Missing>) {
     let known = match made {
         Ok(levels) => Known::Ready(Arc::new(levels)),
-        Err(Missing::Outside(why)) => Known::Outside(why),
-        Err(Missing::Failed(why)) => Known::Failed(why),
+        Err(why) => Known::Missing(why),
     };
     with(|k| k.remember((digest, EXPECTED_PARTS), known));
 }
@@ -210,7 +208,10 @@ mod tests {
         let outside = make(&song, 2);
         assert!(matches!(outside, Err(Missing::Outside(_))));
         put(double, outside);
-        assert!(matches!(known(double), Some(Known::Outside(_))));
+        assert!(matches!(
+            known(double),
+            Some(Known::Missing(Missing::Outside(_)))
+        ));
         assert!(!ask(double));
         for i in 0..KEPT as u8 {
             put(

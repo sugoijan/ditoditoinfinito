@@ -192,6 +192,17 @@ pub enum Fallback {
     Outside(String),
 }
 
+impl From<ddi_ui::state::expected::Missing> for Fallback {
+    /// Why no expectation was made, as the play falls back on it.
+    fn from(why: ddi_ui::state::expected::Missing) -> Fallback {
+        use ddi_ui::state::expected::Missing;
+        match why {
+            Missing::Outside(why) => Fallback::Outside(why),
+            Missing::Failed(why) => Fallback::Failed(why),
+        }
+    }
+}
+
 impl Fallback {
     /// Its name in the log and the debug state.
     pub fn name(&self) -> &'static str {
@@ -376,8 +387,7 @@ impl Remarks {
         let digest = song.chart_digest(chart);
         out.expectation = Some(match expected::known(digest) {
             None | Some(Known::Pending) => Err(Fallback::NotReady),
-            Some(Known::Failed(why)) => Err(Fallback::Failed(why)),
-            Some(Known::Outside(why)) => Err(Fallback::Outside(why)),
+            Some(Known::Missing(why)) => Err(why.into()),
             Some(Known::Ready(levels)) => expectation_at(&levels, u)
                 .ok_or_else(|| Fallback::Outside("no level has a most".into())),
         });
