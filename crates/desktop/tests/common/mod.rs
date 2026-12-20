@@ -10,7 +10,8 @@
 //! and waits ([`sources`]) and a window's run over found songs
 //! ([`find`]); a song's scripts loaded in turns ([`script_turns`]);
 //! Settings' window offscreen ([`settings`]); what was said, read from
-//! the records ([`said`]); and the pictures kept ([`shot`]).
+//! the records ([`said`]); a battle stage's results ([`stage`]); and the
+//! pictures kept ([`shot`]).
 #![allow(dead_code)]
 
 pub mod find;
@@ -24,6 +25,7 @@ pub mod script_turns;
 pub mod settings;
 pub mod shares;
 pub mod sources;
+pub mod stage;
 pub mod ui;
 
 use std::path::Path;

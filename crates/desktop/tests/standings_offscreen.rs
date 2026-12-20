@@ -8,82 +8,20 @@
 //! pictures (`standings-stepped-<w>x<h>-<lang>.ppm`).
 
 mod common;
-use ddi_room::{Finish, Finisher, OpponentSpec, ParticipantId, RunDetail};
+use ddi_room::RunDetail;
 use ddi_ui::Ui;
 use ddi_ui::event::UiEvent;
-use ddi_ui::screens::data::{ChartEntry, Difficulty, ResultsKind, SongEntry};
+use ddi_ui::screens::data::ResultsKind;
 use ddi_ui::screens::results::{ResultsActions, ResultsScreen};
 use ddi_ui::screens::{Env, sample};
-use ddi_ui::state::room::{RoomClient, StageOrder};
+use ddi_ui::state::room::StageOrder;
 use common::online::{drawn, keep};
-
-fn song() -> SongEntry {
-    SongEntry {
-        id: "single".into(),
-        title: "Single Song".into(),
-        artist: "Artist".into(),
-        bpm_text: "150".into(),
-        length: 120.0,
-        charts: vec![ChartEntry {
-            style: "dance-single".into(),
-            difficulty: Difficulty::Hard,
-            meter: 9,
-            notes: 300,
-            digest: Some(ddi_chart::ChartDigest(0xabc0)),
-            ..ChartEntry::default()
-        }],
-        ..SongEntry::default()
-    }
-}
 
 /// A practice room of two stages against eight named CPUs, the first
 /// played and reported: each starter a little worse than the one
 /// before, everyone on the harder chart at the end.
 fn stage() -> (ddi_ui::state::room::SharedRoom, StageOrder) {
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let mut rules = room.borrow().rules().clone();
-    rules.set_attacks(false);
-    rules.stages = 2;
-    rules.seats = rules.seats.max(9);
-    let first = rules.cpu.roster[0].clone();
-    let names = [
-        "Velvet Metronome",
-        "Saltglass Rook",
-        "Mossy Accordion",
-        "Hollow Cadence",
-        "Juniper Drift",
-        "Quill Sprocket",
-        "Plinth Sparrow",
-        "Zephyr Abacus",
-    ];
-    rules.cpu.roster = names
-        .iter()
-        .enumerate()
-        .map(|(n, name)| OpponentSpec {
-            name: Some((*name).into()),
-            seed: 100 + n as u64,
-            level: (9 - n) as u8,
-            ..first.clone()
-        })
-        .collect();
-    room.borrow_mut().save_rules(rules).unwrap();
-    let order = {
-        let mut r = room.borrow_mut();
-        let s = song();
-        r.pick(&s, &s.charts[0]).unwrap();
-        for job in r.take_load_jobs() {
-            r.finish_load(&job, Ok(()));
-        }
-        r.set_ready(true).unwrap();
-        let now = r.now_ms() + 3_000;
-        r.tick(now);
-        r.take_stage_order().expect("the stage's order")
-    };
-    let id = |i: usize| match i {
-        0 => order.me,
-        i => order.cpus[i - 1].participant,
-    };
+    let room = common::stage::room(2, 8, false);
     let detail = |i: usize| RunDetail {
         percent: Some(9_900 - 250 * i as i32),
         grade: ["AAA", "AA", "A", "B"][i.min(3)].into(),
@@ -94,19 +32,10 @@ fn stage() -> (ddi_ui::state::room::SharedRoom, StageOrder) {
         harder: true,
         ..RunDetail::default()
     };
-    let ranking: Vec<Vec<Finisher>> = (0..9)
-        .map(|i| {
-            vec![Finisher {
-                participant: id(i),
-                finish: Finish::Survived,
-            }]
-        })
-        .collect();
-    let details: Vec<(ParticipantId, RunDetail)> = (0..9).map(|i| (id(i), detail(i))).collect();
-    room.borrow_mut()
-        .report_played(order.stage, ddi_room::Run::Forfeit, ranking, false, details)
-        .unwrap();
-    (room, order)
+    let order: Vec<usize> = (0..9).collect();
+    let how = common::stage::How::default();
+    let stage = common::stage::play(&room, &order, how, &|_, i, _| detail(i));
+    (room, stage)
 }
 
 #[test]

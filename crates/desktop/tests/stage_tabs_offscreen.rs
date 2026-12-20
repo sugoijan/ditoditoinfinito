@@ -13,73 +13,13 @@
 //! `DDI_RT_MODE` names the modes pictured, by commas.
 
 mod common;
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use ddi_room::{Finish, Finisher, OpponentSpec, ParticipantId, RunDetail};
+use common::stage::{self, How, room, ui_sized, view};
+use ddi_room::RunDetail;
 use ddi_ui::Ui;
-use ddi_ui::event::UiEvent;
-use ddi_ui::screens::data::{ChartEntry, Difficulty, ResultsKind, SongEntry};
+use ddi_ui::screens::data::ResultsKind;
 use ddi_ui::screens::results::{ResultsActions, ResultsScreen, StageView};
-use ddi_ui::screens::{Env, sample};
-use ddi_ui::state::room::{AttackSummary, RoomClient, SharedRoom, StageOrder};
-
-fn song() -> SongEntry {
-    SongEntry {
-        id: "single".into(),
-        title: "Single Song".into(),
-        artist: "Artist".into(),
-        bpm_text: "150".into(),
-        length: 120.0,
-        charts: vec![ChartEntry {
-            style: "dance-single".into(),
-            difficulty: Difficulty::Hard,
-            meter: 9,
-            notes: 300,
-            digest: Some(ddi_chart::ChartDigest(0xabc0)),
-            ..ChartEntry::default()
-        }],
-        ..SongEntry::default()
-    }
-}
-
-/// A practice room of `stages` stages against `cpus` CPUs (past eight: a
-/// development room's), with attacks.
-fn room(stages: u16, cpus: usize) -> SharedRoom {
-    let room = if cpus > 8 {
-        Rc::new(RefCell::new(RoomClient::development(0, 1, cpus as u16)))
-    } else {
-        RoomClient::shared(0, 1)
-    };
-    room.borrow_mut().set_rules_seen(true);
-    let mut rules = room.borrow().rules().clone();
-    rules.set_attacks(true);
-    rules.stages = stages;
-    if cpus <= 8 {
-        rules.seats = rules.seats.max(cpus as u16 + 1);
-        let first = rules.cpu.roster[0].clone();
-        let names = [
-            "Velvet Metronome",
-            "Saltglass Rook",
-            "Mossy Accordion",
-            "Hollow Cadence",
-            "Juniper Drift",
-            "Quill Sprocket",
-            "Plinth Sparrow",
-            "Zephyr Abacus",
-        ];
-        rules.cpu.roster = (0..cpus)
-            .map(|n| OpponentSpec {
-                name: Some(names[n].into()),
-                seed: 100 + n as u64,
-                level: (9 - n) as u8,
-                ..first.clone()
-            })
-            .collect();
-    }
-    room.borrow_mut().save_rules(rules).unwrap();
-    room
-}
+use ddi_ui::screens::sample;
+use ddi_ui::state::room::{SharedRoom, StageOrder};
 
 /// How the starter at `place` (from 0) went.
 fn detail(place: usize, out: bool) -> RunDetail {
@@ -110,91 +50,19 @@ fn detail(place: usize, out: bool) -> RunDetail {
 /// (0 the player, then the CPUs as seated), the last one out; or watched
 /// by the player where `watched`.
 fn play(room: &SharedRoom, order: &[usize], watched: bool) -> StageOrder {
-    let mut r = room.borrow_mut();
-    let s = song();
-    r.pick(&s, &s.charts[0]).unwrap();
-    for job in r.take_load_jobs() {
-        r.finish_load(&job, Ok(()));
-    }
-    if !watched {
-        r.set_ready(true).unwrap();
-    }
-    let now = r.now_ms() + 3_000;
-    r.tick(now);
-    let stage = r.take_stage_order().expect("the stage's order");
-    let id = |i: usize| match i {
-        0 => stage.me,
-        i => stage.cpus[i - 1].participant,
-    };
-    let order: Vec<usize> = order
-        .iter()
-        .copied()
-        .filter(|&i| !(watched && i == 0))
-        .collect();
-    let last = order.len() - 1;
-    let ranking: Vec<Vec<Finisher>> = order
-        .iter()
-        .enumerate()
-        .map(|(place, &i)| {
-            vec![Finisher {
-                participant: id(i),
-                finish: if place == last {
-                    Finish::Eliminated
-                } else {
-                    Finish::Survived
-                },
-            }]
-        })
-        .collect();
-    let details: Vec<(ParticipantId, RunDetail)> = order
-        .iter()
-        .enumerate()
-        .map(|(place, &i)| {
-            let mut d = detail(place, place == last);
-            if i == 0 {
-                // The player's as their own summary below says.
-                (d.attacks, d.received, d.shocks) = (Some(4), Some(2), Some(4));
-            }
-            (id(i), d)
-        })
-        .collect();
-    r.report_played(
-        stage.stage,
-        ddi_room::Run::Forfeit,
-        ranking,
+    let how = How {
         watched,
-        details,
-    )
-    .unwrap();
-    if !watched {
-        let cpu = |k: usize| stage.cpus[k.min(stage.cpus.len() - 1)].participant;
-        r.set_stage_summary(
-            stage.stage,
-            Some(AttackSummary {
-                sent: vec![(cpu(0), 3), (cpu(2), 1)],
-                taken: vec![(cpu(1), 2)],
-                shocks: 4,
-                drawn_by_final_attack: false,
-            }),
-        );
-    }
-    stage
-}
-
-fn ui_for(look: &ddi_theme::Infinito, size: [u32; 2]) -> Ui {
-    let css = [size[0] as f32, size[1] as f32];
-    let design = ddi_ui::screens::design_for(look, css);
-    let mut ui = Ui::new(design, ddi_ui::TextMode::Own, false);
-    ui.set_focus_ring(false);
-    ui.handle(UiEvent::Resize {
-        size: css,
-        ratio: 1.0,
-    });
-    ui
-}
-
-fn view(env: &Env) -> StageView {
-    env.state.borrow().stage.clone().expect("the standings")
+        last_out: true,
+        summary: !watched,
+    };
+    stage::play(room, order, how, &|place, i, out| {
+        let mut d = detail(place, out);
+        if i == 0 {
+            // The player's as their own summary below says.
+            (d.attacks, d.received, d.shocks) = (Some(4), Some(2), Some(4));
+        }
+        d
+    })
 }
 
 /// A case: a room and its stage to show.
@@ -208,7 +76,7 @@ struct Case {
 /// `players` (with the player) in a match of `stages`, its first
 /// `played` stages played (the last of them shown).
 fn case(name: &'static str, players: usize, stages: u16, played: u16, watched: bool) -> Case {
-    let r = room(stages, players - 1);
+    let r = room(stages, players - 1, true);
     if watched {
         r.borrow_mut().set_intent(ddi_room::Intent::Watch).unwrap();
     }
@@ -261,9 +129,8 @@ fn pictures_of(
     mode: &str,
 ) -> StageView {
     assert!(ddi_l10n::set_language(lang));
-    let look = Rc::new(ddi_theme::Infinito::new());
-    let env = Env::new(look.clone(), Rc::new(|s: &str| s.to_string()));
-    let mut ui = ui_for(&look, size);
+    let (env, look) = stage::env();
+    let mut ui = ui_sized(&look, size);
     let mut data = sample::results();
     data.kind = ResultsKind::Stage;
     let screen = ResultsScreen::new(env.clone(), data, ResultsActions::default())
