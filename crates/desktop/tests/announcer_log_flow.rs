@@ -17,11 +17,9 @@
 mod common;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use ddi_desktop::gpu;
-use ddi_desktop::play::host::{Device, Host};
+use ddi_desktop::play::host::Host;
 use ddi_desktop::play::{Request, replays};
 use ddi_desktop::plays::FilePlayStore;
 use ddi_platform::storage::{self, MemoryStore};
@@ -58,75 +56,6 @@ fn from_first(lines: &[(String, f64)]) -> Vec<(String, f64)> {
         .iter()
         .map(|(l, at)| (l.clone(), at - first))
         .collect()
-}
-
-struct Rig<'a> {
-    host: Host,
-    ui: ddi_ui::Ui,
-    env: ddi_ui::screens::Env,
-    clock: Arc<AtomicU64>,
-    device: &'a wgpu::Device,
-    queue: &'a wgpu::Queue,
-    target: common::gpu::Target,
-}
-
-impl<'a> Rig<'a> {
-    fn dev(&self) -> Device<'a> {
-        Device {
-            device: self.device,
-            queue: self.queue,
-            formats: common::gpu::formats(),
-        }
-    }
-
-    /// `request` to its prompt, its voice decoded, then played to its
-    /// end.
-    fn play(&mut self, request: Request) {
-        *self.host.requested.borrow_mut() = Some(request);
-        let mut waited = 0;
-        while !self.host.prompt_ready() || !self.host.voice_loaded() {
-            let dev = self.dev();
-            self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
-            self.ui.update(0.05);
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            waited += 1;
-            assert!(waited < 3000, "the song was never read");
-        }
-        common::ui::key(&mut self.ui, "Enter", "Enter");
-        self.ui.update(0.05);
-        let dev = self.dev();
-        self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
-        assert!(self.host.playing(), "{:?}", self.ui.layers());
-        let mut frames = 0;
-        while self.host.playing() {
-            let now =
-                self.clock.fetch_add(1_000_000_000 / 60, Ordering::SeqCst) + 1_000_000_000 / 60;
-            let dev = self.dev();
-            common::rig::draw(
-                &mut self.host,
-                &dev,
-                &self.target,
-                &mut self.ui,
-                &self.env,
-                now,
-            );
-            frames += 1;
-            assert!(frames < 60 * 300, "the play never ended");
-        }
-        // Back to song select.
-        self.ui.update(3.0);
-        for _ in 0..100 {
-            if !self.env.state.borrow().revealing {
-                break;
-            }
-            self.ui.update(0.1);
-        }
-        common::ui::key(&mut self.ui, "Escape", "Escape");
-        self.ui.update(0.5);
-        let dev = self.dev();
-        self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
-        self.ui.update(1.0);
-    }
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -200,23 +129,14 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     let store = FilePlayStore::new(plays_dir.clone());
     let plays = Plays::new(Rc::new(store.clone()));
     plays.load(|r| r.unwrap());
-    let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    let host = Host::new(Rc::default(), Some(plays.clone()));
     let said = common::said::Said::new();
-    let clock = common::rig::fake_clock(&mut host);
-    let mut rig = Rig {
-        host,
-        ui,
-        env,
-        clock,
-        device: &device,
-        queue: &queue,
-        target: common::gpu::Target::new(&device, SIZE),
-    };
+    let mut rig = common::rig::FlowRig::new(host, ui, env, &device, &queue, SIZE);
     rig.ui.update(0.5);
 
     // Ours: a play, kept with its log.
     let from = said.count("a play's line said");
-    rig.play(Request::song("beatucada", 2, true));
+    rig.play(Request::song("beatucada", 2, true), || true);
     let play = said_since(&said, from);
     assert!(play.len() >= 4, "{play:?}");
     assert_eq!(told(&said), "logged");
@@ -232,7 +152,7 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
 
     // Its replay: the same lines at the same song times.
     let from = said.count("a play's line said");
-    rig.play(replays::request(&plays, &id, false));
+    rig.play(replays::request(&plays, &id, false), || true);
     let replayed = said_since(&said, from);
     // (Its results' lines among its records: a replay's results speak
     // within it.)
@@ -247,13 +167,13 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     // The player's announcer off: the replay says nothing.
     settings(None);
     let from = said.count("a play's line said");
-    rig.play(replays::request(&plays, &id, false));
+    rig.play(replays::request(&plays, &id, false), || true);
     assert!(said_since(&said, from).is_empty());
 
     // An announcer of a song folder: a play kept with it.
     settings(Some("tones log"));
     let from = said.count("a play's line said");
-    rig.play(Request::song("beatucada", 2, true));
+    rig.play(Request::song("beatucada", 2, true), || true);
     let tones = said_since(&said, from);
     let (tones_id, log, _) = newest(&plays, &plays_dir);
     assert_eq!(log.expect("its log").announcer.id, "tones log");
@@ -266,7 +186,7 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     )
     .unwrap();
     let from = said.count("a play's line said");
-    rig.play(replays::request(&plays, &tones_id, false));
+    rig.play(replays::request(&plays, &tones_id, false), || true);
     let again = said_since(&said, from);
     assert_eq!(told(&said), "stored");
     assert_eq!(
@@ -288,7 +208,7 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     ddi_desktop::library::set_extra_folders(std::slice::from_ref(&empty));
     settings(Some(ddi_library::announcer::BUILT_IN));
     let from = said.count("a play's line said");
-    rig.play(replays::request(&plays, &tones_id, false));
+    rig.play(replays::request(&plays, &tones_id, false), || true);
     let ours = said_since(&said, from);
     assert_eq!(told(&said), "told again");
     assert!(

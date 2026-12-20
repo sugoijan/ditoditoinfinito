@@ -521,3 +521,99 @@ impl ShellClock {
         self.running_ms += (seconds * 1000) as f64;
     }
 }
+
+/// The play host on a device of the test's own, a play at a time driven
+/// from song select to its end and back (the announcer's flows).
+pub struct FlowRig<'a> {
+    pub host: Host,
+    pub ui: Ui,
+    pub env: Env,
+    pub clock: Arc<AtomicU64>,
+    device: &'a wgpu::Device,
+    queue: &'a wgpu::Queue,
+    target: Target,
+}
+
+impl<'a> FlowRig<'a> {
+    /// `host` beside `ui` on a fake clock, drawing at `size` on `device`.
+    pub fn new(
+        mut host: Host,
+        ui: Ui,
+        env: Env,
+        device: &'a wgpu::Device,
+        queue: &'a wgpu::Queue,
+        size: [u32; 2],
+    ) -> FlowRig<'a> {
+        let clock = fake_clock(&mut host);
+        FlowRig {
+            host,
+            ui,
+            env,
+            clock,
+            device,
+            queue,
+            target: Target::new(device, size),
+        }
+    }
+
+    fn dev(&self) -> Device<'a> {
+        Device {
+            device: self.device,
+            queue: self.queue,
+            formats: formats(),
+        }
+    }
+
+    /// `request` to its prompt, its voice decoded and `ready` true (what
+    /// else the test waits for), then played to its end and back to song
+    /// select.
+    pub fn play(&mut self, request: ddi_desktop::play::Request, ready: impl Fn() -> bool) {
+        *self.host.requested.borrow_mut() = Some(request);
+        let mut waited = 0;
+        while !self.host.prompt_ready() || !self.host.voice_loaded() || !ready() {
+            let dev = self.dev();
+            self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
+            self.ui.update(0.05);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            waited += 1;
+            assert!(
+                waited < 3000,
+                "the song, or what else the play waits for, never came"
+            );
+        }
+        super::ui::key(&mut self.ui, "Enter", "Enter");
+        self.ui.update(0.05);
+        let dev = self.dev();
+        self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
+        assert!(self.host.playing(), "{:?}", self.ui.layers());
+        let mut frames = 0;
+        while self.host.playing() {
+            let now =
+                self.clock.fetch_add(1_000_000_000 / 60, Ordering::SeqCst) + 1_000_000_000 / 60;
+            let dev = self.dev();
+            draw(
+                &mut self.host,
+                &dev,
+                &self.target,
+                &mut self.ui,
+                &self.env,
+                now,
+            );
+            frames += 1;
+            assert!(frames < 60 * 300, "the play never ended");
+        }
+        // Back to song select.
+        self.ui.update(3.0);
+        for _ in 0..100 {
+            if !self.env.state.borrow().revealing {
+                break;
+            }
+            self.ui.update(0.1);
+        }
+        super::ui::key(&mut self.ui, "Escape", "Escape");
+        self.ui.update(0.5);
+        let dev = self.dev();
+        self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
+        self.ui.update(1.0);
+    }
+}

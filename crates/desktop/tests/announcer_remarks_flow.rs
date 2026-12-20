@@ -14,12 +14,10 @@
 mod common;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use ddi_desktop::gpu;
 use ddi_desktop::play::Request;
-use ddi_desktop::play::host::{Device, Host};
+use ddi_desktop::play::host::Host;
 use ddi_desktop::plays::FilePlayStore;
 use ddi_engine::history::{LoggedInput, PlayLog};
 use ddi_platform::history::play_id;
@@ -36,75 +34,10 @@ const SIZE: [u32; 2] = [640, 360];
 /// Beatucada's chart played (its Easy, in the estimator's domain).
 const CHART: usize = 0;
 
-struct Rig<'a> {
-    host: Host,
-    ui: ddi_ui::Ui,
-    env: ddi_ui::screens::Env,
-    clock: Arc<AtomicU64>,
-    device: &'a wgpu::Device,
-    queue: &'a wgpu::Queue,
-    target: common::gpu::Target,
-}
-
-impl<'a> Rig<'a> {
-    fn dev(&self) -> Device<'a> {
-        Device {
-            device: self.device,
-            queue: self.queue,
-            formats: common::gpu::formats(),
-        }
-    }
-
-    /// `request` to its prompt, its voice decoded and, where `made`, the
-    /// chart's expectation made; then played to its end.
-    fn play(&mut self, request: Request, made: Option<ddi_chart::ChartDigest>) {
-        *self.host.requested.borrow_mut() = Some(request);
-        let mut waited = 0;
-        while !self.host.prompt_ready()
-            || !self.host.voice_loaded()
-            || made.is_some_and(|d| !matches!(expected::known(d), Some(Known::Ready(_))))
-        {
-            let dev = self.dev();
-            self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
-            self.ui.update(0.05);
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            waited += 1;
-            assert!(waited < 3000, "the song or its expectation never came");
-        }
-        common::ui::key(&mut self.ui, "Enter", "Enter");
-        self.ui.update(0.05);
-        let dev = self.dev();
-        self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
-        assert!(self.host.playing(), "{:?}", self.ui.layers());
-        let mut frames = 0;
-        while self.host.playing() {
-            let now =
-                self.clock.fetch_add(1_000_000_000 / 60, Ordering::SeqCst) + 1_000_000_000 / 60;
-            let dev = self.dev();
-            common::rig::draw(
-                &mut self.host,
-                &dev,
-                &self.target,
-                &mut self.ui,
-                &self.env,
-                now,
-            );
-            frames += 1;
-            assert!(frames < 60 * 300, "the play never ended");
-        }
-        self.ui.update(3.0);
-        for _ in 0..100 {
-            if !self.env.state.borrow().revealing {
-                break;
-            }
-            self.ui.update(0.1);
-        }
-        common::ui::key(&mut self.ui, "Escape", "Escape");
-        self.ui.update(0.5);
-        let dev = self.dev();
-        self.host.poll(&mut self.ui, &self.env, Some(dev), 48_000);
-        self.ui.update(1.0);
-    }
+/// What a play waits for beside its song: chart `digest`'s expectation
+/// made, where there is one.
+fn made(digest: Option<ddi_chart::ChartDigest>) -> impl Fn() -> bool {
+    move || digest.is_none_or(|d| matches!(expected::known(d), Some(Known::Ready(_))))
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -230,16 +163,7 @@ fn a_freeplay_play_is_read_against_its_usual_when_chosen() {
     // A person's presses (not an autoplay): a step in 60 missed.
     host.seat = Some((digest, Rc::new(presses(&song, &chosen, 60))));
     let said = common::said::Said::new();
-    let clock = common::rig::fake_clock(&mut host);
-    let mut rig = Rig {
-        host,
-        ui,
-        env,
-        clock,
-        device: &device,
-        queue: &queue,
-        target: common::gpu::Target::new(&device, SIZE),
-    };
+    let mut rig = common::rig::FlowRig::new(host, ui, env, &device, &queue, SIZE);
     rig.ui.update(0.5);
     let decided = |said: &common::said::Said, field: &str| {
         said.field("the remarks are read against a rule", field)
@@ -249,7 +173,7 @@ fn a_freeplay_play_is_read_against_its_usual_when_chosen() {
 
     // No plays of the kind yet: today's bands, and why. (The expectation
     // is made behind the prompt all the same.)
-    rig.play(Request::song("beatucada", CHART, false), Some(digest));
+    rig.play(Request::song("beatucada", CHART, false), made(Some(digest)));
     assert_eq!(decided(&said, "rule"), "evaluation-bands-v0");
     assert_eq!(decided(&said, "fallback"), "no usual");
     let (record, _) = newest(&plays, &plays_dir);
@@ -262,7 +186,7 @@ fn a_freeplay_play_is_read_against_its_usual_when_chosen() {
     // A made-up history of two finished plays of the kind (beside the
     // play just kept): the hybrid, against their usual.
     made_up_history(&plays, &song, &chosen);
-    rig.play(Request::song("beatucada", CHART, false), Some(digest));
+    rig.play(Request::song("beatucada", CHART, false), made(Some(digest)));
     assert_eq!(decided(&said, "rule"), "evaluation-hybrid-v0");
     assert_eq!(decided(&said, "fallback"), "none");
     assert_eq!(decided(&said, "model"), "lane-parts-v0");
@@ -288,7 +212,7 @@ fn a_freeplay_play_is_read_against_its_usual_when_chosen() {
     // Back at today's: nothing new kept, no remark's line.
     settings(AnnouncerRemarks::Fixed);
     let before = remarks.len();
-    rig.play(Request::song("beatucada", CHART, false), None);
+    rig.play(Request::song("beatucada", CHART, false), made(None));
     assert_eq!(decided(&said, "rule"), "evaluation-bands-v0");
     assert_eq!(decided(&said, "chosen"), "fixed");
     let (record, text) = newest(&plays, &plays_dir);
