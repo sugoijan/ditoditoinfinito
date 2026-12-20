@@ -316,7 +316,7 @@
   },
   {
     "id": "lamp-alone-fallback",
-    "title": "The lamp alone: a pack without the lamp's lines (a Great Flag, an S)",
+    "title": "The lamp alone: the pack's own lamp line (a Great Flag, an S)",
     "draft": false
   },
   {
@@ -356,7 +356,7 @@
   },
   {
     "id": "stage-no-lines",
-    "title": "A stage's end: a pack without the new lines (the final stage, fourth)",
+    "title": "A stage's end: the placed lines (the final stage, fourth)",
     "draft": false
   },
   {

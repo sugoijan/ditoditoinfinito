@@ -1,10 +1,10 @@
 {
   "id": "lamp-alone-fallback",
-  "title": "The lamp alone: a pack without the lamp's lines (a Great Flag, an S)",
+  "title": "The lamp alone: the pack's own lamp line (a Great Flag, an S)",
   "place": "play",
   "from": 28,
   "to": 40,
-  "about": "The maintainer's decisions of 2026-12-16: the lamp's line stands alone at the play's end (cleared only where the pack has none for the lamp, as its last fallback), and a lamp line the pack lacks falls back first to StepMania's play lines for the full combo's kind, then to its results folder, then cleared. Clank has no lamp line, and none is assumed here (on the page, pick the Japanese voice: the English voice has the provisional lines): the Great Flag's line falls back to the Full Combo's (none), then to gameplay full combo w3, which Clank has, said alone at 30; today's game says it too, then cleared. As the S lands, the S's line (Clank's evaluation s, the grade lines' fallback), then the cheer is not due (below SS).",
+  "about": "The maintainer's decisions of 2026-12-16: the lamp's line stands alone at the play's end (cleared only where the pack has none for the lamp, as its last fallback), and a lamp line the pack lacks falls back first to StepMania's play lines for the full combo's kind, then to its results folder, then cleared. Clank has the lamp's lines now, in both voices, and none is assumed here, so no fallback is taken: the Great Flag's own line, gameplay lamp great flag, said alone at 30. As the S lands, the S's line (Clank's evaluation grade s), then the cheer is not due (below SS).",
   "happenings": [
     {
       "what": "first_note",

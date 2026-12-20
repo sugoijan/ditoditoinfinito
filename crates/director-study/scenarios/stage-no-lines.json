@@ -1,10 +1,10 @@
 {
   "id": "stage-no-lines",
-  "title": "A stage's end: a pack without the new lines (the final stage, fourth)",
+  "title": "A stage's end: the placed lines (the final stage, fourth)",
   "place": "stage",
   "from": 28.0,
   "to": 40.0,
-  "about": "A battle stage's end as the maintainer decided on 2026-12-16: at the play's end the lamp's line as in a play of one's own (cleared at a plain Clear); on the results, in a queue, the grade's line as it lands (new in battles), the player's place in the stage as the stage's points come in (0.3 s after the grade has landed and the room has confirmed the stage, the later), and as the rows slide (1.35 s after it) the change in the standings, or on the final stage the place in the match. The new lines are assumed at 1.6 s (1.0 s voiced) where the pack lacks them; the grade's lines fall back to Clank's letters. Nothing assumed: Clank's own lines alone (on the page, pick the Japanese voice: the English voice has the provisional lines). The final stage, fourth in the stage and in the match: the grade's line (Clank's letter), fourth in the stage falls back to today's stage not won, fourth in the match to today's match not won. Where the change in the standings is due, a pack without its line says nothing.",
+  "about": "A battle stage's end as the maintainer decided on 2026-12-16: at the play's end the lamp's line as in a play of one's own (cleared at a plain Clear); on the results, in a queue, the grade's line as it lands (new in battles), the player's place in the stage as the stage's points come in (0.3 s after the grade has landed and the room has confirmed the stage, the later), and as the rows slide (1.35 s after it) the change in the standings, or on the final stage the place in the match. The new lines are assumed at 1.6 s (1.0 s voiced) where the pack lacks them. Nothing assumed: Clank's own lines alone, which now have the placed lines in both voices. The final stage, fourth in the stage and in the match: the grade's line (Clank's evaluation grade a), then fourth in the stage, battle stage placed, and fourth in the match, battle match placed, each waiting in the queue; today's stage not won and match not won, their fallbacks, are not taken. Where the change in the standings is due, a pack without its line says nothing.",
   "happenings": [
     {
       "what": "battle",

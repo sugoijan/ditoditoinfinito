@@ -3,7 +3,7 @@
   "title": "Draft 2.4: the combo's end",
   "place": "play",
   "to": 66,
-  "about": "Section 2.4: combo 100 said, a miss 1.2 s later breaks a combo of 128. Today the shared 2 s gap drops the break; under the draft it cuts the milestone (a 60 ms fade). The built-in pack has no retort line, so combo broken is said.",
+  "about": "Section 2.4: combo 100 said, a miss 1.2 s later breaks a combo of 128. Today the shared 2 s gap drops the break; under the draft it cuts the milestone (a 60 ms fade). The built-in pack has the retort line, so the retort cuts the milestone and tells the break (section 2.9): combo broken is not said on its own.",
   "happenings": [
     {
       "what": "first_note",
