@@ -6,7 +6,10 @@
 //! ([`ddi_voice_director::Expectation`]) and does not know the estimator;
 //! this is the study's piece between the two. Since round E5b the
 //! interpolation is the estimator's ([`ddi_rating::parts_at_usual`]), which
-//! the game's experimental remarks read too.
+//! the game's experimental remarks read too, and the step from the levels
+//! to an expectation the session's
+//! (`ddi_session::announcer::evaluation::expectation_at`), which the study
+//! and its tools call.
 //!
 //! - **The height** is the usual (a share of the most points).
 //! - **The shape** is the estimator's at the CPU level a player of that
@@ -22,30 +25,11 @@
 //!   as a share.
 
 use ddi_rating::PartPoints;
-use ddi_voice_director::{Expectation, PartExpected};
 
 /// Where a usual stands among the levels, and a level's whole song: the
 /// estimator's own since round E5b ([`ddi_rating::placed`], moved there
 /// so that the game reads the same), named here as the study always did.
 pub use ddi_rating::{Placed, placed, whole};
-
-/// What is expected at each bar of a player whose usual on the chart is
-/// `usual` (a share), from the estimator's expected points by part at
-/// the ten levels: the parts are the bars, from bar 0, each one's points,
-/// most and spread read between two levels
-/// ([`ddi_rating::parts_at_usual`], the arithmetic moved there in round
-/// E5b, unchanged), the spread made a share. None as [`placed`].
-pub fn expectation(levels: &[Vec<PartPoints>; 10], usual: f64) -> Option<Expectation> {
-    let parts = ddi_rating::parts_at_usual(levels, usual)?
-        .into_iter()
-        .map(|p| PartExpected {
-            points: p.points,
-            most: p.most,
-            spread: p.trend_sd / 100.0,
-        })
-        .collect();
-    Some(Expectation { usual, parts })
-}
 
 /// The fewest plays a usual is made from (round S5c's `EXPECTED_PLAYS`).
 pub const USUAL_FROM: usize = 2;
@@ -193,6 +177,9 @@ pub fn shrunk(own: &[f64], elsewhere: &[f64], levels: &[Vec<PartPoints>; 10]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    // The step from the levels to what the evaluation expects is the
+    // game's own, which the study reads.
+    use ddi_session::announcer::evaluation::expectation_at as expectation;
 
     fn level(shares: &[f64], sd: f64) -> Vec<PartPoints> {
         shares

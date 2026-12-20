@@ -1459,7 +1459,7 @@ fn ways(
     m10: Option<f64>,
     shrunk: Option<f64>,
 ) -> [ddi_voice_director::Against; 8] {
-    use ddi_director_study::expect::expectation;
+    use ddi_session::announcer::evaluation::expectation_at as expectation;
     use ddi_voice_director::{Against, Bands, ByPart, Expectation};
     let bands = Bands::default();
     let rule = ByPart::default();
@@ -1623,7 +1623,7 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
             let bars = heard::bars(&rule, against, &k.judged, bar_end);
             if w == 2 {
                 let band = expect::level_of(levels, usual).map(|l| band(l, &LEVEL_BANDS));
-                let expectation = expect::expectation(levels, usual);
+                let expectation = ddi_session::announcer::evaluation::expectation_at(levels, usual);
                 if let (Some(band), Some(e)) = (band, expectation) {
                     let (zs, plays) = s.wander.entry(band).or_default();
                     *plays += 1;
