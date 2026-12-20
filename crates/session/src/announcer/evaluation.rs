@@ -222,31 +222,17 @@ pub struct Remarks {
     /// What the shell found for this play (none: it did not look, today's
     /// being chosen or the play having no outlook).
     pub expectation: Option<Result<Expectation, Fallback>>,
-    /// The expectation's readout (`lane-parts-v0`) where there is one.
-    pub model: Option<&'static str>,
 }
 
 /// The rule a play's remarks are read against, decided once as it begins
-/// ([`Remarks::decide`]).
-#[derive(Clone, Debug, PartialEq)]
+/// ([`Remarks::decide`]); by default today's bands, chosen.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Decided {
     pub against: Against,
     pub chosen: AnnouncerRemarks,
     /// Why today's bands where another rule was chosen; none where the
     /// rule in force is the one chosen.
     pub fallback: Option<Fallback>,
-    pub model: Option<&'static str>,
-}
-
-impl Default for Decided {
-    fn default() -> Decided {
-        Decided {
-            against: Against::default(),
-            chosen: AnnouncerRemarks::Fixed,
-            fallback: None,
-            model: None,
-        }
-    }
 }
 
 impl Decided {
@@ -254,6 +240,13 @@ impl Decided {
     /// `evaluation-hybrid-v0`, `evaluation-by-part-v0`).
     pub fn rule(&self) -> &'static str {
         self.against.name()
+    }
+
+    /// The expectation's readout (`lane-parts-v0`), where a rule by part
+    /// is in force: only an expectation made by it is ever read by part.
+    pub fn model(&self) -> Option<&'static str> {
+        (!matches!(self.against, Against::Fixed(_)))
+            .then_some(ddi_ui::state::expected::EXPECTED_PARTS)
     }
 
     /// The usual read against, where a rule by part is in force.
@@ -274,12 +267,21 @@ impl Decided {
             chosen: self.chosen.name().to_string(),
             fallback: self.fallback.as_ref().map(|f| f.name().to_string()),
             usual: self.usual(),
-            model: self.model.map(str::to_string),
+            model: self.model().map(str::to_string),
         })
     }
 }
 
 impl Remarks {
+    /// The parts of the expectation the shell found, whether or not it is
+    /// read (none found: 0), for the log ([`log_decided`]).
+    pub fn parts_found(&self) -> usize {
+        match &self.expectation {
+            Some(Ok(e)) => e.parts.len(),
+            _ => 0,
+        }
+    }
+
     /// The rule for a play that is `freeplay` (a person's own, with an
     /// outlook), under DDI where `ddi`, its remarks said where `said`
     /// (the lines not None), at 1x with the chart as written where
@@ -316,7 +318,6 @@ impl Remarks {
                         },
                         chosen: self.chosen,
                         fallback: None,
-                        model: self.model,
                     };
                 }
             }
@@ -380,11 +381,8 @@ impl Remarks {
             None | Some(Known::Pending) => Err(Fallback::NotReady),
             Some(Known::Failed(why)) => Err(Fallback::Failed(why)),
             Some(Known::Outside(why)) => Err(Fallback::Outside(why)),
-            Some(Known::Ready(levels)) => {
-                out.model = Some(expected::EXPECTED_PARTS);
-                expectation_at(&levels, u)
-                    .ok_or_else(|| Fallback::Outside("no level has a most".into()))
-            }
+            Some(Known::Ready(levels)) => expectation_at(&levels, u)
+                .ok_or_else(|| Fallback::Outside("no level has a most".into())),
         });
         out
     }
@@ -409,9 +407,10 @@ pub fn expectation_at(levels: &ddi_ui::state::expected::Levels, usual: f64) -> O
 
 /// The rule decided for a play, in the log (round E5b): the rule in
 /// force and why (chosen, or which fallback, a failure by its kind), the
-/// usual and the readout's name where by part. Numbers and names alone: no song, no
-/// path, nothing of the person but the usual.
-pub fn log_decided(decided: &Decided, remarks: &Remarks) {
+/// usual and the readout's name where by part, and the `parts` of the
+/// expectation the shell found ([`Remarks::parts_found`]). Numbers and
+/// names alone: no song, no path, nothing of the person but the usual.
+pub fn log_decided(decided: &Decided, parts: usize) {
     let finished = match &decided.fallback {
         Some(Fallback::NoUsual { finished }) => Some(*finished),
         _ => None,
@@ -425,10 +424,6 @@ pub fn log_decided(decided: &Decided, remarks: &Remarks) {
         Some(Fallback::Failed(why)) => why.as_str(),
         _ => "none",
     };
-    let parts = match &remarks.expectation {
-        Some(Ok(e)) => e.parts.len(),
-        _ => 0,
-    };
     ddi_log::debug!(
         target: "ddi::announcer",
         rule = decided.rule(),
@@ -438,7 +433,7 @@ pub fn log_decided(decided: &Decided, remarks: &Remarks) {
         outside = %outside,
         failed = %failed,
         usual = ?decided.usual(),
-        model = decided.model.unwrap_or("none"),
+        model = decided.model().unwrap_or("none"),
         parts,
         "the remarks are read against a rule"
     );

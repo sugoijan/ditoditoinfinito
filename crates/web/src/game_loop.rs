@@ -1863,7 +1863,7 @@ fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
         "chosen": r.chosen.name(),
         "fallback": r.fallback.as_ref().map(|f| f.name()),
         "usual": r.usual(),
-        "model": r.model,
+        "model": r.model(),
     });
     json!({
         "spoken": said.iter().map(|l| &l.line).collect::<Vec<_>>(),

@@ -3322,7 +3322,7 @@ fn announcer_for<B>(
         config.announcer_level() != ddi_voice_director::Level::None,
         options.clock.rate == 1.0 && options.transform == Default::default(),
     );
-    crate::announcer::evaluation::log_decided(&decided, &config.remarks);
+    crate::announcer::evaluation::log_decided(&decided, config.remarks.parts_found());
     // The hidden evaluation's remarks in place of the life's hot and good
     // comments (round S4b, O14, O15): a play of one's own under DDI.
     let announcer = if own && player.ruleset().is_ddi() {

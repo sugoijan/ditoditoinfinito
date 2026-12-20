@@ -63,7 +63,6 @@ fn remarks(
     Remarks {
         chosen,
         expectation: found,
-        model: Some(ddi_ui::state::expected::EXPECTED_PARTS),
     }
 }
 
@@ -350,7 +349,6 @@ fn the_shells_find_the_usual_and_the_expectation_before_a_play() {
     let e = found.expectation.clone().unwrap().unwrap();
     assert!((e.usual - usual).abs() < 1e-12, "{} {usual}", e.usual);
     assert_eq!(e.parts.len(), expected::bounds(&song, CHART).len());
-    assert_eq!(found.model, Some("lane-parts-v0"));
     // Turned: the estimator reads the chart as written.
     let mirrored = Settings {
         transform: ddi_engine::transform::TransformOptions {
@@ -405,7 +403,6 @@ fn a_chart_the_estimator_never_reads_falls_back_as_outside() {
         matches!(&found.expectation, Some(Err(Fallback::Outside(_)))),
         "{found:?}"
     );
-    assert_eq!(found.model, None);
     // Kept with that reason.
     let p = play(DOUBLE, &settings, false, &[], |c| c.remarks = found);
     assert_eq!(
@@ -665,11 +662,11 @@ fn each_decision_keeps_logs_and_shows_the_same_fields() {
             "chosen": d.chosen.name(),
             "fallback": d.fallback.as_ref().map(|f| f.name()),
             "usual": d.usual(),
-            "model": d.model,
+            "model": d.model(),
         });
         assert_eq!(shown.to_string(), debug, "{case}");
         let cap = capture("ddi::announcer=debug");
-        crate::announcer::evaluation::log_decided(&d, &r);
+        crate::announcer::evaluation::log_decided(&d, r.parts_found());
         let records = cap.records();
         assert_eq!(records.len(), 1, "{case}");
         assert_eq!(records[0].message, "the remarks are read against a rule");
