@@ -7,7 +7,10 @@
 //! skipped.
 //!
 //! `DDI_OFFSCREEN_PPM=<dir>` keeps them, named so a case's sort together:
-//! `<case>-<w>x<h>-<lang>-<mode>-<n><tab>.png`.
+//! `<case>-<w>x<h>-<lang>-<mode>-<n><tab>.png`, the modes Settings →
+//! Battle, "Stage results" chooses (`1split`, `2combined`; `0today` were
+//! those before the round, the tabs Standings and Graphs alone);
+//! `DDI_RT_MODE` names the modes pictured, by commas.
 
 mod common;
 use std::cell::RefCell;
@@ -146,7 +149,14 @@ fn play(room: &SharedRoom, order: &[usize], watched: bool) -> StageOrder {
     let details: Vec<(ParticipantId, RunDetail)> = order
         .iter()
         .enumerate()
-        .map(|(place, &i)| (id(i), detail(place, place == last)))
+        .map(|(place, &i)| {
+            let mut d = detail(place, place == last);
+            if i == 0 {
+                // The player's as their own summary below says.
+                (d.attacks, d.received, d.shocks) = (Some(4), Some(2), Some(4));
+            }
+            (id(i), d)
+        })
         .collect();
     r.report_played(
         stage.stage,
@@ -307,13 +317,25 @@ fn a_stages_results_pictured_tab_by_tab() {
         case("p04-one", 4, 1, 1, false),
         case("p04-watched", 4, 3, 2, true),
     ];
-    let mode = std::env::var("DDI_RT_MODE").unwrap_or_else(|_| "0today".into());
-    for c in &cases {
-        for size in sizes {
-            let v = pictures_of(&mut pictures, c, size, "en", &mode);
-            assert!(v.confirmed, "{}", c.name);
+    let modes = std::env::var("DDI_RT_MODE").unwrap_or_else(|_| "1split,2combined".into());
+    for mode in modes.split(',') {
+        use ddi_ui::state::settings::{Settings, StageResults};
+        let split = !mode.contains("combined");
+        let mut settings = Settings::load();
+        settings.stage_results = if split {
+            StageResults::Split
+        } else {
+            StageResults::Combined
+        };
+        settings.save();
+        for c in &cases {
+            for size in sizes {
+                let v = pictures_of(&mut pictures, c, size, "en", mode);
+                assert!(v.confirmed, "{}", c.name);
+                assert_eq!(v.split, split, "{} {mode}", c.name);
+            }
+            pictures_of(&mut pictures, c, [1280, 720], "ja", mode);
         }
-        pictures_of(&mut pictures, c, [1280, 720], "ja", &mode);
     }
     assert!(ddi_l10n::set_language("en"));
 }
