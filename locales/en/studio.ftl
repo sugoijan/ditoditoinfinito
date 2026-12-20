@@ -672,7 +672,7 @@ studio-when-battle-song-finished = No longer said: the end of the winner's play 
 studio-when-battle-match-won = In place of Match: first, where a pack lacks it.
 studio-when-battle-match-not-won = In place of Match: second, Match: third and Match: fourth or lower, where a pack lacks them.
 studio-when-battle-match-drawn = In place of Match: first, shared, where a pack lacks it and Match: first.
-studio-when-battle-last-one-standing = As everyone else in the stage is out before the song ends.
+studio-when-battle-last-one-standing = As everyone else in the stage is out before the song ends. In a stage of two that the player wins by a knockout, Mark: knockout is said in its place.
 studio-when-battle-stage-first = On a stage's results, as its points come in: the player is first, alone.
 studio-when-battle-stage-first-shared = On a stage's results, as its points come in: the player shares first place.
 studio-when-battle-stage-second = On a stage's results, as its points come in: the player is second.
@@ -691,7 +691,7 @@ studio-when-battle-match-placed = On the results of a match's last stage, as the
 # only the highest the play earned is said. ABSOLUTE DITO: the top lamp,
 # in capitals, never translated. "Charts: Adaptive": a match's rule, by
 # its name in Settings.
-studio-when-battle-mark-knockout = At the end of the player's play in a stage where Cleared would be said (a plain clear, or ABSOLUTE DITO), in its place: an attack they sent was still on its way or under way when the one it was sent to went out. The highest mark.
+studio-when-battle-mark-knockout = At the end of the player's play in a stage where Cleared would be said (a plain clear, or ABSOLUTE DITO), in its place: an attack they sent was still on its way or under way when the one it was sent to went out. The highest mark. Also in place of Last one standing, as the stage is decided, in a stage of two that the player wins by such a knockout before the song ends.
 studio-when-battle-mark-climbed-back = As the marks above, where none higher was earned: under "Charts: Adaptive", the player stepped down, later stepped up, and ended on a chart as hard as the one they started on, or harder.
 studio-when-battle-mark-every-shock-dodged = As the marks above, where none higher was earned: shocks reached the player's field and they stepped on none of them.
 studio-when-battle-mark-never-in-trouble = As the marks above, where none higher was earned: an attack reached the player's field and their life never went under half.

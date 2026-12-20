@@ -625,8 +625,9 @@ on. None of them begins where a step's line is due before it would
 end. `cleared` and
 `failed` are not said once a line has told you the stage's outcome (you
 are out, with `battle eliminated` or `failed` in its place; you are the
-last one standing before the song's end): that line stands, so a
-chart's clear is never heard after a win. A quit stage still says
+last one standing before the song's end, or `battle mark knockout` said
+in its place): that line stands, so a chart's clear is never heard
+after a win. A quit stage still says
 `evaluation quit`.
 
 On a stage's results (since 2026-12-16) the grade's line is said as the
@@ -653,12 +654,12 @@ more. Someone watching the stage hears none of them.
 | `battle step down` | Under "Charts: Adaptive", your life ran out and you step down to an easier chart: as its notes begin; as `battle step up` otherwise | nothing |
 | `battle survivors 4`, `battle survivors 2` | The players still in become four, or two, having been more; only the count reached (one passed over in the same moment is not said) | nothing |
 | `battle eliminated` | Your life runs out: you are out of the stage | `gameplay failed` |
-| `battle last one standing` | Everyone else is out before the song ends: you alone win the stage, as it is decided (the song goes on for you) | `battle stage won` |
+| `battle last one standing` | Everyone else is out before the song ends: you alone win the stage, as it is decided (the song goes on for you). In a stage of two won by a knockout, `battle mark knockout` is said in its place | `battle stage won` |
 | `battle stage drawn` | You share the stage's first place as it is decided (the last ones out together) | nothing |
-| `battle mark knockout` | At the end of your play, in place of `gameplay cleared` (a plain clear or ABSOLUTE DITO; since 2026-12-20): an attack you sent was still on its way or under way when the player it was sent to went out. The highest mark | `gameplay cleared` |
+| `battle mark knockout` | At the end of your play, in place of `gameplay cleared` (a plain clear or ABSOLUTE DITO; since 2026-12-20): an attack you sent was still on its way or under way when the player it was sent to went out. The highest mark. Also in place of `battle last one standing`, as the stage is decided, in a stage of two (you and one other player) that you win before the song ends by such a knockout (since 2026-12-20) | `gameplay cleared` at the end of your play; in place of `battle last one standing`, that line, then `battle stage won` |
 | `battle mark climbed back` | The same, where no higher mark was earned: under "Charts: Adaptive" you stepped down, later stepped up, and ended on a chart as hard as the one you started on, or harder | `gameplay cleared` |
 | `battle mark every shock dodged` | The same: shocks reached your field and you stepped on none of them (none still to come as your play ended) | `gameplay cleared` |
-| `battle mark never in trouble` | The same: an attack reached your field and your life never went under half | `gameplay cleared` |
+| `battle mark never in trouble` | The same: an attack reached your field and your life never went under half (none of its shocks still to come before your play's end) | `gameplay cleared` |
 | `battle stage first` | On the results, as the points come in: first in the stage | `battle stage won` |
 | `battle stage first shared` | The same, first shared | `battle stage first`, `battle stage drawn` |
 | `battle stage second`, `third` | The same, second or third | `battle stage not won` |
@@ -685,6 +686,25 @@ never a lower mark. A lamp above a plain clear says its own line and
 no mark; a failed or quit play, and a stage you watch, none. Online a
 knockout counts only once the other player's going out has reached
 your device by the play's end.
+
+A mark is not said where `cleared` would not be (since 2026-12-20):
+after a line that told you the stage's outcome (you are the last one
+standing, or the knockout's line was said in its place), or where a
+step's line is due before it would end. Your marks are read as the end
+comes, up to a second before your play is over: while a shock sent
+against you is still due before then, neither `every shock dodged` nor
+`never in trouble` is given, and a player who goes out in that second
+gives no knockout.
+
+In a stage of two (you and one other player, a person or a CPU) that
+you win before the song ends because the other went out while an
+attack you sent was still on its way or under way, `battle mark
+knockout` is said as the stage is decided, in place of `battle last one
+standing` (since 2026-12-20); a pack without it says `battle last one
+standing` there, as before. Like that line, it tells you the stage's
+outcome: nothing more is said for the stage at the end of your play.
+In a stage of three or more, the last one standing is said as before,
+whoever knocked the last one out.
 
 `here we go` still ends half a second before the first note. One line
 speaks at a time, as "When two lines meet" says; a line about a moment

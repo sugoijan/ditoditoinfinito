@@ -2801,11 +2801,30 @@ mod tests {
         }
         assert_eq!(
             (dump.len(), ddi_library::pack::fnv1a64(dump.as_bytes())),
+            // (Review 8's follow-up: the sentences of last one standing
+            // and the knockout say the knockout in a stage of two.)
+            (2581130, 16886084579213666073),
+            "{}",
+            &dump[..dump.len().min(4000)]
+        );
+        // With those two sentences as they were, the rest as before.
+        let before = dump
+            .replace(
+                &String::from(m::when_battle_last_one_standing()),
+                "As everyone else in the stage is out before the song ends.",
+            )
+            .replace(
+                &String::from(m::when_battle_mark_knockout()),
+                "At the end of the player's play in a stage where Cleared would be said \
+                 (a plain clear, or ABSOLUTE DITO), in its place: an attack they sent was \
+                 still on its way or under way when the one it was sent to went out. The \
+                 highest mark.",
+            );
+        assert_eq!(
+            (before.len(), ddi_library::pack::fnv1a64(before.as_bytes())),
             // (Round MK2's four marks added: without them, as before,
             // 2456143 and 9238726511845296415.)
             (2575098, 5281248330210778265),
-            "{}",
-            &dump[..dump.len().min(4000)]
         );
     }
 
