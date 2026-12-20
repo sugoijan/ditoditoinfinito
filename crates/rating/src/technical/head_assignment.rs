@@ -113,9 +113,14 @@ pub(super) fn apply_pure(
             credit(&mut next, (o.next, 0), q);
             if let Some(tier) = o.tier {
                 out.heads += q;
-                out.timing_loss += q * (50 - ddi::TAP_POINTS[tier]) as f64;
+                let loss = q * (50 - ddi::TAP_POINTS[tier]) as f64;
+                out.timing_loss += loss;
                 let h = o.next - 1;
-                out.hold_units += q * if h == ev.head { worth[h].0 } else { worth[h].1 };
+                let units = q * if h == ev.head { worth[h].0 } else { worth[h].1 };
+                out.hold_units += units;
+                if let Some(n) = &mut out.by_note {
+                    n.landed(h, q, loss, units);
+                }
             }
         };
         if k > p.b {

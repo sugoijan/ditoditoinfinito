@@ -4,6 +4,7 @@ mod coefficients;
 mod features;
 mod jumpstream;
 mod network;
+mod parts;
 mod prior;
 pub mod radar;
 #[rustfmt::skip] // Generated percentile knots retain their tabular layout.
@@ -17,6 +18,11 @@ use ddi_engine::cpu::{
 };
 use serde::Serialize;
 use std::array;
+
+pub use parts::{
+    EXPECTED_PARTS, ExpectedParts, PARTS_MOST_NOTES, PLACE_SLACK, PartPoints, expected_parts,
+    part_of,
+};
 
 pub const ESTIMATOR: &str = "single-pass-rating-v1";
 pub const SCALE: &str = "ddi-ddr19-prototype-v1";

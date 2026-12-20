@@ -346,6 +346,33 @@ struct Counts {
     timing_loss: f64,
     mine_hits: [f64; 5], // indexed by Source
     hold_units: f64,
+    // Where one lane's expectations fell, kept only for the by-part readout.
+    by_note: Option<ByNote>,
+}
+// One lane's expectations note by note: for each head its landing, timing loss and
+// hold units, for each (pooled) mine its hits. They sum to the lane's `Counts`.
+#[derive(Clone, Default)]
+struct ByNote {
+    heads: Vec<[f64; 3]>,
+    mines: Vec<f64>,
+}
+impl ByNote {
+    fn landed(&mut self, head: usize, p: f64, loss: f64, units: f64) {
+        let h = &mut self.heads[head];
+        h[0] += p;
+        h[1] += loss;
+        h[2] += units;
+    }
+    fn add(&mut self, lane: &Self, weight: f64) {
+        for (total, h) in self.heads.iter_mut().zip(&lane.heads) {
+            for (t, v) in total.iter_mut().zip(h) {
+                *t += weight * v;
+            }
+        }
+        for (total, m) in self.mines.iter_mut().zip(&lane.mines) {
+            *total += weight * m;
+        }
+    }
 }
 impl Counts {
     fn accumulate(&mut self, lane: Self, weight: f64) {
@@ -357,6 +384,7 @@ impl Counts {
         }
     }
 }
+#[allow(clippy::too_many_arguments)] // `by_note` asks for the by-part readout's record.
 fn lane(
     g: &Geometry,
     j: usize,
@@ -365,6 +393,7 @@ fn lane(
     events: &[Event],
     worth: &[(f64, f64)],
     plans: &[Option<PurePlan>],
+    by_note: bool,
 ) -> Option<Counts> {
     let l = &g.lanes[j];
     let hs = &l.heads;
@@ -372,7 +401,13 @@ fn lane(
     let tiers = ddi::TIER_UNITS.map(|v| Difficulty::Normal.seconds(v));
     let win = tiers[5];
     let mw = ddi::MINE_WINDOW;
-    let mut out = Counts::default();
+    let mut out = Counts {
+        by_note: by_note.then(|| ByNote {
+            heads: vec![[0.; 3]; hs.len()],
+            mines: vec![0.; ms.len()],
+        }),
+        ..Counts::default()
+    };
     let mut states = State::from([((0, 0), 1.)]);
     for ev in events {
         let t = ev.at;
@@ -495,6 +530,9 @@ fn lane(
                 if matches!(ev.source, Source::Held) {
                     if ev.mine >= last {
                         out.mine_hits[Source::Held as usize] += p;
+                        if let Some(n) = &mut out.by_note {
+                            n.mines[ev.mine] += p;
+                        }
                         credit(&mut next, (h, ev.mine + 1), p);
                     } else {
                         credit(&mut next, (h, last), p);
@@ -507,6 +545,9 @@ fn lane(
                 let win_m = mine && (!tap || (ms[m] - at).abs() < (hs[h] - at).abs());
                 if win_m {
                     out.mine_hits[ev.source as usize] += p;
+                    if let Some(n) = &mut out.by_note {
+                        n.mines[m] += p;
+                    }
                     credit(&mut next, (h, m + 1), p);
                     continue;
                 }
@@ -518,8 +559,13 @@ fn lane(
                     let ix = tiers[1..].partition_point(|&w| d > w).min(4);
                     out.heads += p;
                     let (own, short) = worth[h];
-                    out.hold_units += p * if primary && ev.head == h { own } else { short };
-                    out.timing_loss += p * (50 - ddi::TAP_POINTS[ix]) as f64;
+                    let units = p * if primary && ev.head == h { own } else { short };
+                    let loss = p * (50 - ddi::TAP_POINTS[ix]) as f64;
+                    out.hold_units += units;
+                    out.timing_loss += loss;
+                    if let Some(n) = &mut out.by_note {
+                        n.landed(h, p, loss, units);
+                    }
                     h + 1
                 } else {
                     h
@@ -527,6 +573,9 @@ fn lane(
                 let cross = ms.partition_point(|v| *v < at).max(last);
                 if ev.short && cross < ms.len() && ms[cross] < at + 0.012 && ms[cross] >= at {
                     out.mine_hits[Source::Held as usize] += p;
+                    if let Some(n) = &mut out.by_note {
+                        n.mines[cross] += p;
+                    }
                     credit(&mut next, (nh, cross + 1), p);
                 } else {
                     credit(&mut next, (nh, last), p);
@@ -595,6 +644,17 @@ impl Prepared {
         skills: &Skills,
         grids: &mut TimingGrids,
         quadrature: Quadrature,
+    ) -> Option<Counts> {
+        self.integrate(level, skills, grids, quadrature, None)
+    }
+    // With `by_note`, also each lane's expectations note by note, weighted as the totals.
+    fn integrate(
+        &self,
+        level: usize,
+        skills: &Skills,
+        grids: &mut TimingGrids,
+        quadrature: Quadrature,
+        mut by_note: Option<&mut [ByNote; 4]>,
     ) -> Option<Counts> {
         let Self {
             g,
@@ -672,7 +732,19 @@ impl Prepared {
             let laws = laws(g, level, skills, z, v, grids);
             for (j, md) in meta.iter().enumerate() {
                 let ev = events(g, j, &laws, md, &drops, &risks[j]);
-                let res = lane(g, j, &laws, md, &ev, &worth[j], &plans[j])?;
+                let mut res = lane(
+                    g,
+                    j,
+                    &laws,
+                    md,
+                    &ev,
+                    &worth[j],
+                    &plans[j],
+                    by_note.is_some(),
+                )?;
+                if let (Some(totals), Some(n)) = (by_note.as_deref_mut(), res.by_note.take()) {
+                    totals[j].add(&n, weight);
+                }
                 stats.accumulate(res, weight);
             }
         }
@@ -930,4 +1002,55 @@ fn calibrated_cost(parts: [f64; 4], scalar: f64) -> f64 {
         })
         .sum::<f64>()
         / 3.
+}
+
+/// Each part's expected DDI points and most at the ten balanced CPU levels
+/// (the fallback's cross quadrature), [points, most]: a head's at its time, a
+/// hold's units earned at its end, a mine's cost at the mine. The most of a
+/// hold's units goes with its head where the head is missed (the evaluation
+/// gives them to the miss), else to its end. `place` gives a time's part.
+pub(super) fn by_part(
+    chart: &Chart,
+    parts: usize,
+    place: impl Fn(f64) -> usize,
+) -> Option<[Vec<[f64; 2]>; 10]> {
+    let plan = Prepared::new(chart);
+    let mut grids = TimingGrids::new();
+    let mut levels: [Vec<[f64; 2]>; 10] = Default::default();
+    for (level, out) in levels.iter_mut().enumerate() {
+        let mut notes: [ByNote; 4] = std::array::from_fn(|j| ByNote {
+            heads: vec![[0.; 3]; plan.g.lanes[j].heads.len()],
+            mines: vec![0.; plan.g.lanes[j].mines.len()],
+        });
+        plan.integrate(
+            level,
+            &Skills::default(),
+            &mut grids,
+            Quadrature::Cross,
+            Some(&mut notes),
+        )?;
+        *out = vec![[0.; 2]; parts];
+        for (j, lane) in plan.g.lanes.iter().enumerate() {
+            for ((&t, md), &[landed, loss, units]) in
+                lane.heads.iter().zip(&plan.meta[j]).zip(&notes[j].heads)
+            {
+                let missed = 1. - landed;
+                let head = &mut out[place(t)];
+                // A head lands for 50 less its timing loss; a miss gives -120.
+                head[0] += 50. - loss - 170. * missed;
+                head[1] += 50.;
+                if md.end > t {
+                    let all = 50. * f64::from(ddi::hold_units(md.end - t));
+                    head[1] += all * missed;
+                    let tail = &mut out[place(md.end)];
+                    tail[0] += 50. * units;
+                    tail[1] += all * landed;
+                }
+            }
+            for (&t, &hits) in lane.mines.iter().zip(&notes[j].mines) {
+                out[place(t)][0] -= 50. * hits;
+            }
+        }
+    }
+    Some(levels)
 }
