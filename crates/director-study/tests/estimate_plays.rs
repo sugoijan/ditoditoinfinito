@@ -6,7 +6,7 @@
 //!
 //! `DDI_ESTIMATE_PLAYS=<the desktop's plays/ folder>
 //! DDI_ESTIMATE_SONGS=<songs folders, ':' between> cargo test --release
-//! -p ddi-ui --test estimate_plays -- --ignored --nocapture
+//! -p ddi-director-study --test estimate_plays -- --ignored --nocapture
 //! estimate_plays_study` reads the plays in place, read-only, finds each
 //! one's chart by its digest among the bundled songs and the simfiles
 //! under `DDI_ESTIMATE_SONGS` (read in place), and prints aggregates
@@ -1255,7 +1255,7 @@ fn a_placement_reads_the_curve_both_ways() {
 //
 // `DDI_ESTIMATE_PLAYS=<the desktop's plays/ folder>
 // DDI_ESTIMATE_SONGS=<songs folders, ':' between> cargo test --release -p
-// ddi-ui --test estimate_plays -- --ignored --nocapture
+// ddi-director-study --test estimate_plays -- --ignored --nocapture
 // estimate_plays_remarks` reads the same plays as `estimate_plays_study`,
 // takes the same ones (and leaves out a play whose chart has no
 // expectation by part: past the estimator's 3,200 notes), and prints

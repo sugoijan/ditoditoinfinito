@@ -41,3 +41,7 @@ ddi-ui.workspace = true
 ddi-engine.workspace = true
 ddi-session.workspace = true
 toml.workspace = true
+# The plays tool (`tests/estimate_plays.rs`, rounds E1 and E5a): the
+# estimate and the evaluation's rules counted on kept plays, each chart
+# read as the game reads it.
+ddi-chart.workspace = true

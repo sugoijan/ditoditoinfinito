@@ -42,9 +42,3 @@ toml.workspace = true
 [dev-dependencies]
 # Unicode's NFKD for the search in tests (the shells bring their own).
 ddi-library = { workspace = true, features = ["nfkd"] }
-# The evaluation's rules counted on kept plays (`tests/estimate_plays.rs`,
-# round E5a): the director's core, the study's expectation and model of
-# what is said, and the game's own reading of a judgment's points.
-ddi-voice-director.workspace = true
-ddi-director-study = { path = "../director-study" }
-ddi-session.workspace = true

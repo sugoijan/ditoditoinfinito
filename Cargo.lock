@@ -1025,6 +1025,7 @@ dependencies = [
 name = "ddi-director-study"
 version = "0.1.0"
 dependencies = [
+ "ddi-chart",
  "ddi-engine",
  "ddi-library",
  "ddi-noteskin",
@@ -1386,7 +1387,6 @@ dependencies = [
  "ddi-chart",
  "ddi-chat",
  "ddi-dance-mat",
- "ddi-director-study",
  "ddi-engine",
  "ddi-l10n",
  "ddi-library",
@@ -1396,8 +1396,6 @@ dependencies = [
  "ddi-platform",
  "ddi-rating",
  "ddi-room",
- "ddi-session",
- "ddi-voice-director",
  "serde",
  "serde_json",
  "toml",
