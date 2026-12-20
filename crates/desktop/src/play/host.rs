@@ -1577,12 +1577,10 @@ impl Host {
                     }
                     // The chart's expectation by part, made on a thread
                     // behind the prompt where the experimental remarks ask
-                    // for it (round E5b): a play that has an outlook, of a
-                    // chart the estimator may read, asked once a session.
-                    if r.request.edited.is_none()
-                        && ddi_ui::state::expected::wanted(&r.settings())
-                        && r.request.purpose().has_outlook()
-                        && ddi_ui::state::expected::may_read(&loaded.song, r.request.chart)
+                    // for it (round E5b): a play that has an outlook, not
+                    // autoplayed, of a chart the estimator may read, asked
+                    // once a session.
+                    if crate::expected::wanted(&r.request, &r.settings(), &loaded.song)
                         && ddi_ui::state::expected::ask(loaded.song.chart_digest(r.request.chart))
                     {
                         crate::expected::make(&loaded.song, r.request.chart);

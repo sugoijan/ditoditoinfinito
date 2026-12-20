@@ -1144,9 +1144,11 @@ impl GameCanvas {
                 }
                 // The chart's expectation by part, made in a worker behind
                 // the prompt where the experimental remarks ask for it
-                // (round E5b): a play that has an outlook, of a chart the
+                // (round E5b): a play that has an outlook, not autoplayed
+                // (an autoplay never reads it, review 8), of a chart the
                 // estimator may read, asked once a session.
                 if let SongSource::Song { chart, .. } = &ctx.props().source
+                    && !ctx.props().auto
                     && ddi_ui::state::expected::wanted(&self.settings)
                     && self.purpose(ctx).has_outlook()
                     && ddi_ui::state::expected::may_read(&song.song, *chart)
