@@ -164,10 +164,7 @@ pub fn press(id: &str, settings: &Settings) -> Option<Press> {
         return Some(Press::Level(key.into(), LogLevel::from_name(name)?));
     }
     if let Some((key, option)) = id.strip_prefix("choice:").and_then(|r| r.rsplit_once(':')) {
-        let Kind::Choice { options, .. } = exp::entry(key)?.kind else {
-            return None;
-        };
-        let (option, _) = options.iter().find(|(o, _)| *o == option)?;
+        let (option, _) = exp::entry(key)?.kind.option(option)?;
         return Some(Press::Choice(key.into(), option));
     }
     if let Some(action) = id.strip_prefix("act:") {
@@ -253,7 +250,7 @@ pub fn doc_with(
             Kind::Switch { .. } => entry(&mut b, s, e, platform),
             Kind::Gigabytes { default, choices } => size(&mut b, s, e, default, choices, cache),
             Kind::Level { .. } => level(&mut b, s, e, log),
-            Kind::Choice { default, options } => choice(&mut b, s, e, default, options),
+            Kind::Choice { default, .. } => choice(&mut b, s, e, default),
         }
         // What the run's logging writes, under the file's switch.
         if e.key == "log.file"
@@ -299,20 +296,8 @@ fn size(
     let Value::Gigabytes(gb) = exp::value(s, e) else {
         return;
     };
-    b.push(Block::Subheading(UiText::data(e.name).into()));
-    b.push(Block::Mono(e.key.into()));
-    b.push(Block::Text(UiText::data(e.line).into()));
-    if e.play {
-        b.push(Block::Note(pm::experimental_plays().into()));
-    }
-    b.push(if gb == default {
-        Block::Muted(pm::experimental_size_default(UiText::data(gigabytes(gb))).into())
-    } else {
-        Block::Note(
-            pm::experimental_size_changed(UiText::data(gigabytes(gb)), UiText::data(gigabytes(default)))
-                .into(),
-        )
-    });
+    head(b, e, e.play);
+    state(b, gb == default, &gigabytes(gb), &gigabytes(default));
     let size = |bytes: u64| super::data::size_text(bytes as f64);
     if let Some(c) = cache {
         b.push(Block::Text(match c.measured {
@@ -325,15 +310,10 @@ fn size(
             b.push(Block::Muted(pm::experimental_cache_cleared(size(freed)).into()));
         }
     }
-    let mut row: Vec<Action> = choices
+    let options = choices
         .iter()
-        .map(|c| {
-            let a = Action::new(format!("size:{}:{c}", e.key), gigabytes(*c));
-            if *c == gb { a.primary() } else { a }
-        })
-        .collect();
-    row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(gb == default));
-    b.push(Block::Actions(row));
+        .map(|c| (c.to_string(), gigabytes(*c), *c == gb));
+    row(b, e, "size", options, gb == default);
     if let Some(c) = cache {
         b.push(Block::Actions(vec![
             Action::new("clear-cache", String::from(pm::experimental_cache_clear())).off(c.clearing),
@@ -347,73 +327,80 @@ fn level(b: &mut Vec<Block>, s: &Settings, e: &Entry, log: Option<&LogView>) {
     let (Value::Level(now), Value::Level(default)) = (exp::value(s, e), e.default()) else {
         return;
     };
-    b.push(Block::Subheading(UiText::data(e.name).into()));
-    b.push(Block::Mono(e.key.into()));
-    b.push(Block::Text(UiText::data(e.line).into()));
+    // A level never says it acts on a play.
+    head(b, e, false);
     // A level's state is worded as a size's: the value, then its default.
-    b.push(if now == default {
-        Block::Muted(pm::experimental_size_default(UiText::data(now.name())).into())
-    } else {
-        Block::Note(
-            pm::experimental_size_changed(UiText::data(now.name()), UiText::data(default.name()))
-                .into(),
-        )
-    });
+    state(b, now == default, now.name(), default.name());
     if let Some(given) = log.and_then(|l| l.given.as_deref()) {
         b.push(Block::Mono(given.into()));
     }
-    let mut row: Vec<Action> = LogLevel::ALL
-        .iter()
-        .map(|l| {
-            let a = Action::new(
-                format!("level:{}:{}", e.key, l.name()),
-                String::from(UiText::data(l.name())),
-            );
-            if *l == now { a.primary() } else { a }
-        })
-        .collect();
-    row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(now == default));
-    b.push(Block::Actions(row));
+    let options = LogLevel::ALL.iter().map(|l| {
+        let name = l.name();
+        (
+            name.to_string(),
+            String::from(UiText::data(name)),
+            *l == now,
+        )
+    });
+    row(b, e, "level", options, now == default);
 }
 
 /// Choice entry `e`'s blocks (round E5b): its option against its default
 /// (worded as a size's: the option's label, then its default's), its
 /// options with Reset, the one chosen drawn as the primary button.
-fn choice(
-    b: &mut Vec<Block>,
-    s: &Settings,
-    e: &Entry,
-    default: &'static str,
-    options: &'static [(&'static str, &'static str)],
-) {
-    let Value::Choice(now) = exp::value(s, e) else {
+fn choice(b: &mut Vec<Block>, s: &Settings, e: &Entry, default: &'static str) {
+    let (Value::Choice(now), Kind::Choice { options, .. }) = (exp::value(s, e), e.kind) else {
         return;
     };
-    let label = |id: &'static str| -> &'static str {
-        options.iter().find(|(o, _)| *o == id).map_or(id, |(_, l)| *l)
-    };
+    let label = |id: &'static str| -> &'static str { e.kind.option(id).map_or(id, |(_, l)| l) };
+    head(b, e, e.play);
+    state(b, now == default, label(now), label(default));
+    let options = options
+        .iter()
+        .map(|(id, l)| (id.to_string(), String::from(UiText::data(*l)), *id == now));
+    row(b, e, "choice", options, now == default);
+}
+
+/// Entry `e`'s head: its name, its key, its line, and where `plays` and
+/// it acts on a play, the line that says so.
+fn head(b: &mut Vec<Block>, e: &Entry, plays: bool) {
     b.push(Block::Subheading(UiText::data(e.name).into()));
     b.push(Block::Mono(e.key.into()));
     b.push(Block::Text(UiText::data(e.line).into()));
-    if e.play {
+    if plays {
         b.push(Block::Note(pm::experimental_plays().into()));
     }
-    b.push(if now == default {
-        Block::Muted(pm::experimental_size_default(UiText::data(label(now))).into())
+}
+
+/// A valued entry's state, worded as a size's: `now` muted where it is
+/// the default (`at_default`), else noted with its `default`.
+fn state(b: &mut Vec<Block>, at_default: bool, now: &str, default: &str) {
+    b.push(if at_default {
+        Block::Muted(pm::experimental_size_default(UiText::data(now)).into())
     } else {
-        Block::Note(
-            pm::experimental_size_changed(UiText::data(label(now)), UiText::data(label(default)))
-                .into(),
-        )
+        Block::Note(pm::experimental_size_changed(UiText::data(now), UiText::data(default)).into())
     });
+}
+
+/// Entry `e`'s row of `options` (each its id in the button's
+/// `kind:key:id`, its label, and whether it is the one in effect, drawn
+/// as the primary button), then Reset, off at the default (`at_default`).
+fn row(
+    b: &mut Vec<Block>,
+    e: &Entry,
+    kind: &str,
+    options: impl Iterator<Item = (String, String, bool)>,
+    at_default: bool,
+) {
     let mut row: Vec<Action> = options
-        .iter()
-        .map(|(id, l)| {
-            let a = Action::new(format!("choice:{}:{id}", e.key), String::from(UiText::data(*l)));
-            if *id == now { a.primary() } else { a }
+        .map(|(id, label, now)| {
+            let a = Action::new(format!("{kind}:{}:{id}", e.key), label);
+            if now { a.primary() } else { a }
         })
         .collect();
-    row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(now == default));
+    row.push(
+        Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(at_default),
+    );
     b.push(Block::Actions(row));
 }
 
@@ -443,12 +430,7 @@ fn entry(b: &mut Vec<Block>, s: &Settings, e: &Entry, platform: Platform) {
     };
     let given = switch.and_then(|w| w.given());
     let stored = switch.is_some_and(|w| w.stored(s));
-    b.push(Block::Subheading(UiText::data(e.name).into()));
-    b.push(Block::Mono(e.key.into()));
-    b.push(Block::Text(UiText::data(e.line).into()));
-    if e.play {
-        b.push(Block::Note(pm::experimental_plays().into()));
-    }
+    head(b, e, e.play);
     // What it is now: the page's own where an address gave it otherwise
     // than kept, else against its default.
     b.push(match (given.filter(|g| *g != stored), on, on == default) {

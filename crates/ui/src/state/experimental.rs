@@ -89,6 +89,17 @@ pub enum Value {
 
 include!(concat!(env!("OUT_DIR"), "/experimental.rs"));
 
+impl Kind {
+    /// A choice's option `id` (its id as the table writes it, and its
+    /// label), if it is one of its options; none for any other kind.
+    pub fn option(&self, id: &str) -> Option<(&'static str, &'static str)> {
+        match self {
+            Kind::Choice { options, .. } => options.iter().find(|(o, _)| *o == id).copied(),
+            _ => None,
+        }
+    }
+}
+
 impl Entry {
     /// It exists on `platform`.
     pub fn on(&self, platform: Platform) -> bool {
@@ -298,10 +309,10 @@ pub fn value(s: &Settings, e: &Entry) -> Value {
         Kind::Switch { .. } => Value::Switch(switch(e.key).is_some_and(|w| w.value(s))),
         Kind::Gigabytes { .. } => Value::Gigabytes(size(e.key).map_or(0, |z| z.stored(s))),
         Kind::Level { .. } => Value::Level(level(e.key).map_or_else(LogLevel::default, |l| l.stored(s))),
-        Kind::Choice { default, options } => {
+        Kind::Choice { default, .. } => {
             let stored = choice(e.key).map_or(default, |c| c.stored(s));
             // The table's own id, so that the value is the table's.
-            Value::Choice(options.iter().find(|(id, _)| *id == stored).map_or(default, |(id, _)| id))
+            Value::Choice(e.kind.option(stored).map_or(default, |(id, _)| id))
         }
     }
 }
