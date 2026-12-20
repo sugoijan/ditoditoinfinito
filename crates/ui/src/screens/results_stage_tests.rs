@@ -2600,6 +2600,6 @@ fn a_stage_s_results_build_their_table_once_a_drawn_frame() {
     }
     let hovers = stage_tables_asked() - before;
     // 30 frames moving, 30 at rest, 4 pointer moves.
-    assert_eq!((moving, rest, hovers), (60, 0, 16));
+    assert_eq!((moving, rest, hovers), (60, 0, 12));
     super::results::forget_tab();
 }

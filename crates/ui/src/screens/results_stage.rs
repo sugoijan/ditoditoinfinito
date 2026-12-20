@@ -2713,11 +2713,11 @@ impl ResultsScreen {
     ) -> Option<Handled> {
         let sm = self.stage.as_ref()?;
         let tab = sm.tab;
-        let tabs = self.stage_tab_list();
-        let at = tabs.iter().position(|t| *t == tab).unwrap_or(0);
         let table = tab != Tab::Graphs;
         match input {
             Input::Menu { action, .. } => {
+                let tabs = self.stage_tab_list();
+                let at = tabs.iter().position(|t| *t == tab).unwrap_or(0);
                 let back = tabs[at.saturating_sub(1)];
                 let on = tabs[(at + 1).min(tabs.len() - 1)];
                 let to = match action {
