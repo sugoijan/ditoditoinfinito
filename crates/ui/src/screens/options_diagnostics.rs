@@ -382,7 +382,7 @@ mod tests {
         let shown: Vec<String> = shown(&r).into_iter().map(String::from).collect();
         for text in [copy_text(&r), shown.join("\n")] {
             for never in [
-                "Jan",
+                "Ada",
                 "Example",
                 "AirPods",
                 "Studio Display",
