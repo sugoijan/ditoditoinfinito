@@ -25,7 +25,9 @@ use libloading::Library;
 
 pub use abi::ADAPTER_FILE;
 
-/// Why no adapter was loaded.
+/// Why no adapter was loaded. What it says names the adapter's file by
+/// its name alone ([`ADAPTER_FILE`]), never a folder: a record of it
+/// carries no one's path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoadError {
     /// The package's folder was not given as an absolute path.
@@ -39,8 +41,8 @@ pub enum LoadError {
     Link,
     /// The adapter's name is not a file.
     NotAFile,
-    /// The system would not open it.
-    Open(String),
+    /// The system would not read or open it.
+    Open(Cause),
     /// It has no [`abi::ENTRY`].
     NoEntry,
     /// Its entry gave no table for this game.
@@ -54,6 +56,73 @@ pub enum LoadError {
     /// A function of this version is null in its table: which one.
     NullEntry { entry: &'static str },
 }
+
+/// Why the system would not read or open a file: the error's kind or
+/// code alone, never the system's message, which names paths.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// A file system error, by its kind.
+    Io(std::io::ErrorKind),
+    /// The system's error code (Windows' loader).
+    Code(i32),
+    /// The loader refused and says why only in words, which name the
+    /// file's path (`dlopen`'s): not kept.
+    Refused,
+}
+
+impl Cause {
+    fn of_io(e: &std::io::Error) -> Cause {
+        Cause::Io(e.kind())
+    }
+
+    /// The loader's error, as far as it is a kind or a code.
+    fn of_loader(e: &libloading::Error) -> Cause {
+        std::error::Error::source(e)
+            .and_then(|s| s.downcast_ref::<std::io::Error>())
+            .and_then(std::io::Error::raw_os_error)
+            .map_or(Cause::Refused, Cause::Code)
+    }
+}
+
+impl std::fmt::Display for Cause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Cause::Io(kind) => write!(f, "{kind}"),
+            Cause::Code(code) => write!(f, "system error {code}"),
+            Cause::Refused => f.write_str("refused by the system's loader"),
+        }
+    }
+}
+
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let file = ADAPTER_FILE;
+        match self {
+            LoadError::NotAbsolute => f.write_str("the package's folder is not an absolute path"),
+            LoadError::Escapes => write!(f, "the path to {file} leaves the package's folder"),
+            LoadError::Missing => write!(f, "no {file} in the package's folder"),
+            LoadError::Link => write!(f, "{file} is a link"),
+            LoadError::NotAFile => write!(f, "{file} is not a file"),
+            LoadError::Open(cause) => write!(f, "the system would not open {file}: {cause}"),
+            LoadError::NoEntry => write!(f, "{file} has no entry point"),
+            LoadError::NoTable => write!(f, "{file} gave no table for this game"),
+            LoadError::TooSmall { size } => write!(
+                f,
+                "{file}'s table is {size} bytes, less than this version's {}",
+                abi::TABLE_V1_SIZE
+            ),
+            LoadError::Major { major } => write!(
+                f,
+                "{file}'s table is of major version {major}, not {}",
+                abi::MAJOR
+            ),
+            LoadError::Misaligned => write!(f, "{file}'s table is not aligned"),
+            LoadError::NullEntry { entry } => write!(f, "{file}'s table has no {entry} function"),
+        }
+    }
+}
+
+impl std::error::Error for LoadError {}
 
 /// Where the adapter of the package in `package` is, if it is there and
 /// may be loaded: `package` absolute with neither `.` nor `..`, the
@@ -72,7 +141,7 @@ pub fn locate(package: &Path) -> Result<PathBuf, LoadError> {
     let meta = match std::fs::symlink_metadata(&file) {
         Ok(m) => m,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(LoadError::Missing),
-        Err(e) => return Err(LoadError::Open(e.kind().to_string())),
+        Err(e) => return Err(LoadError::Open(Cause::of_io(&e))),
     };
     if meta.file_type().is_symlink() {
         return Err(LoadError::Link);
@@ -82,10 +151,10 @@ pub fn locate(package: &Path) -> Result<PathBuf, LoadError> {
     }
     let folder = package
         .canonicalize()
-        .map_err(|e| LoadError::Open(e.kind().to_string()))?;
+        .map_err(|e| LoadError::Open(Cause::of_io(&e)))?;
     let resolved = file
         .canonicalize()
-        .map_err(|e| LoadError::Open(e.kind().to_string()))?;
+        .map_err(|e| LoadError::Open(Cause::of_io(&e)))?;
     if resolved.parent() != Some(folder.as_path()) {
         return Err(LoadError::Escapes);
     }
@@ -109,13 +178,13 @@ fn open(path: &Path) -> Result<Library, LoadError> {
             )
         }
         .map(Library::from)
-        .map_err(|e| LoadError::Open(e.to_string()))
+        .map_err(|e| LoadError::Open(Cause::of_loader(&e)))
     }
     #[cfg(not(windows))]
     {
         // SAFETY: a library of the game's own package, by its full path,
         // its initializers run as any library's.
-        unsafe { Library::new(path) }.map_err(|e| LoadError::Open(e.to_string()))
+        unsafe { Library::new(path) }.map_err(|e| LoadError::Open(Cause::of_loader(&e)))
     }
 }
 

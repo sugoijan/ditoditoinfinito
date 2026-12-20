@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
-use ddi_services_host::{ADAPTER_FILE, Adapter, LoadError};
+use ddi_services_host::{ADAPTER_FILE, Adapter, Cause, LoadError};
 
 /// One test at a time sets the fake's mode and loads it.
 static TURN: Mutex<()> = Mutex::new(());
@@ -273,5 +273,58 @@ fn online_capabilities_fail_closed() {
     {
         let _turn = turn("major");
         assert!(Adapter::load(package()).is_err());
+    }
+}
+
+/// What a refusal says names no folder: every error the fake's faults
+/// and the package's own make, shown and debugged, has no path
+/// separator in it (no path, no system message carrying one).
+#[test]
+fn a_refusal_names_no_path() {
+    let mut errors = Vec::new();
+    for mode in ["major", "short", "none", "null-poll", "misaligned"] {
+        let _turn = turn(mode);
+        errors.push(Adapter::load(package()).err());
+    }
+    let _turn = turn("working");
+    errors.push(Adapter::load(&scratch("no-adapter")).err());
+    errors.push(Adapter::load(Path::new("relative")).err());
+    errors.push(Adapter::load(&package().join("..").join("package")).err());
+    let junk = scratch("junk");
+    std::fs::write(junk.join(ADAPTER_FILE), b"not a library").unwrap();
+    errors.push(Adapter::load(&junk).err());
+    let folder = scratch("folder");
+    std::fs::create_dir(folder.join(ADAPTER_FILE)).unwrap();
+    errors.push(Adapter::load(&folder).err());
+    #[cfg(unix)]
+    {
+        let linked = scratch("linked-out");
+        std::os::unix::fs::symlink(package().join(ADAPTER_FILE), linked.join(ADAPTER_FILE))
+            .unwrap();
+        errors.push(Adapter::load(&linked).err());
+        // A folder the system will not let it look in: a file system
+        // error, by its kind.
+        use std::os::unix::fs::PermissionsExt;
+        let shut = scratch("shut");
+        std::fs::copy(built(), shut.join(ADAPTER_FILE)).unwrap();
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let refused = Adapter::load(&shut).err();
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            refused,
+            Some(LoadError::Open(Cause::Io(
+                std::io::ErrorKind::PermissionDenied
+            )))
+        );
+        errors.push(refused);
+    }
+    for e in errors {
+        let e = e.expect("refused");
+        for said in [e.to_string(), format!("{e:?}")] {
+            assert!(
+                !said.contains('/') && !said.contains('\\'),
+                "a path in {said:?}"
+            );
+        }
     }
 }
