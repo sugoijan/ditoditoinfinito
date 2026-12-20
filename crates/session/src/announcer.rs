@@ -4171,8 +4171,10 @@ impl<B> Announcer<B> {
     /// (a plain Clear, Absolute Dito), the highest mark earned in its
     /// place (the core's `end_mark`, its line `battle mark …`, falling
     /// back on cleared where the pack lacks it); with a lamp above Clear
-    /// the lamp's line and no mark; failed, none. A debug record says the
-    /// marks earned and the one asked for.
+    /// the lamp's line and no mark; failed, none
+    /// ([`moments::stage_end_lines`], which the director study's model is
+    /// checked against). A debug record says the marks earned and the one
+    /// asked for.
     pub fn stage_play_end_marked<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
@@ -4186,18 +4188,14 @@ impl<B> Announcer<B> {
             return;
         }
         let t = now + LEAD;
-        let mut lines = moments::end_lines_of(failed, full, lamp);
-        if lamp.is_some() && lines == [Line::Cleared] {
-            let earned = marks();
+        let (lines, earned) = moments::stage_end_lines(failed, full, lamp, marks);
+        if let Some(earned) = earned {
             ddi_log::debug!(
                 target: "ddi::announcer",
                 earned = %crate::battle::marks::names(&earned),
                 asked = earned.first().map_or("none", |m| m.name()),
                 "a stage's marks at the play's end"
             );
-            if let Some(&mark) = earned.first() {
-                lines = vec![Line::Mark(mark)];
-            }
         }
         let batch: Vec<Raised> = lines.into_iter().map(|l| moments::of(l, t)).collect();
         self.decide(audio, t, &batch);

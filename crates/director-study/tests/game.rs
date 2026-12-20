@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use ddi_director_study::study::{self, Scenario};
-use ddi_library::announcer::Line;
+use ddi_library::announcer::{BattleMark, Line};
 use ddi_platform::{AudioBackend, ClockSample, DeviceFingerprint, SoundId};
 use ddi_session::announcer::trace::Step;
 use ddi_session::announcer::{Announcer, Timing, Voice, rules};
@@ -264,6 +264,84 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
         };
         let game = moments::end_lines_of(failed, full, Some(lamp));
         assert_eq!(game.len(), want.len(), "{name}");
+        for ((kind, line), g) in want.into_iter().zip(game) {
+            kind_line(kind, line, g);
+        }
+    }
+    // A battle stage's end (review 8, M3): the session's own choice of
+    // its marks (`moments::stage_end_lines`, what
+    // `Announcer::stage_play_end_marked` says), for every lamp and every
+    // set of marks earned (two and more among them), against the study's
+    // model with the same facts: the lamp's gate, the highest mark, the
+    // marks asked for only where cleared would be said. The study lists a
+    // play's marks in any order (here lowest first); the session has them
+    // highest first, as `ddi_session::battle::marks::earned` gives them.
+    for (lamp, name) in lamps {
+        for set in 0..16u8 {
+            let earned: Vec<BattleMark> = BattleMark::ALL
+                .into_iter()
+                .enumerate()
+                .filter(|(k, _)| set & (1 << k) != 0)
+                .map(|(_, m)| m)
+                .collect();
+            let facts = study::Facts {
+                lamp: name.into(),
+                marks: earned
+                    .iter()
+                    .rev()
+                    .map(|m| m.name().replace(' ', "_"))
+                    .collect(),
+                ..study::Facts::default()
+            };
+            let want = study::end_of(&facts, true);
+            let failed = lamp == Lamp::Failed;
+            let full = if lamp >= Lamp::FullCombo {
+                FullCombo::FC
+            } else {
+                FullCombo::None
+            };
+            let mut asked = false;
+            let (game, read) = moments::stage_end_lines(failed, full, Some(lamp), || {
+                asked = true;
+                earned.clone()
+            });
+            let what = format!("{name} {earned:?}");
+            assert_eq!(game.len(), want.len(), "{what}: {game:?} {want:?}");
+            for ((kind, line), g) in want.iter().cloned().zip(game) {
+                kind_line(kind, line, g);
+            }
+            let cleared_place = matches!(want[..], [("cleared" | "end_mark", _)]);
+            assert_eq!(asked, cleared_place, "{what}");
+            assert_eq!(read.is_some(), cleared_place, "{what}");
+        }
+    }
+    // The same for the facts each of the study's mark scenarios gives.
+    for id in SCENARIOS.iter().filter(|id| id.starts_with("stage-mark")) {
+        let s: Scenario =
+            serde_json::from_str(&read(&dir().join(format!("scenarios/{id}.json")))).unwrap();
+        let facts = s
+            .happenings
+            .iter()
+            .find_map(|h| match h {
+                study::Happening::ResultsOpen { facts, .. } => facts.clone(),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{id}: its facts"));
+        let lamp = lamps.iter().find(|l| l.1 == facts.lamp).unwrap().0;
+        let mut earned: Vec<BattleMark> = facts
+            .marks
+            .iter()
+            .map(|w| BattleMark::of_word(w).unwrap_or_else(|| panic!("{id}: {w}")))
+            .collect();
+        earned.sort_by_key(|m| BattleMark::ALL.iter().position(|x| x == m));
+        let full = if lamp >= Lamp::FullCombo {
+            FullCombo::FC
+        } else {
+            FullCombo::None
+        };
+        let (game, _) = moments::stage_end_lines(lamp == Lamp::Failed, full, Some(lamp), || earned);
+        let want = study::end_of(&facts, true);
+        assert_eq!(game.len(), want.len(), "{id}");
         for ((kind, line), g) in want.into_iter().zip(game) {
             kind_line(kind, line, g);
         }
