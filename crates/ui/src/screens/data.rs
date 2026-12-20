@@ -838,6 +838,8 @@ pub struct Hit {
 pub struct BeatGroup {
     /// "4th", "16th", "Other".
     pub name: String,
+    /// The places it counts: one, or Other's several.
+    pub places: Vec<Quantization>,
     /// Its notes: hit and missed.
     pub count: u32,
     pub misses: u32,
@@ -1122,6 +1124,7 @@ impl ResultsData {
             let (mean, sd) = mean_sd(&offsets);
             BeatGroup {
                 name: name.to_string(),
+                places: qs.to_vec(),
                 count: hits.len() as u32,
                 misses: (hits.len() - offsets.len()) as u32,
                 mean,
@@ -1490,6 +1493,9 @@ mod tests {
         );
         // Each row's first note missed; 16ths 10 ms early.
         assert_eq!((g[2].misses, g[2].mean, g[2].sd), (1, -10.0, 0.0));
+        // Each row knows its places: Other its several.
+        assert_eq!(g[0].places, [N4]);
+        assert_eq!(g[3].places, [N12, N24]);
         // Room for three: the 16ths join Other.
         assert_eq!(
             names(&d.beat_groups(3, 5)),

@@ -1323,6 +1323,130 @@ fn the_results_buttons_say_what_happens_next() {
     assert!(ddi_l10n::set_language("en"));
 }
 
+/// The results' offsets panel and By beat panel as one (the
+/// maintainer's feedback of 2026-12-20): each By beat row has a mark in
+/// its color (its place's, `look::quant_color`; Other's grey) and the
+/// offsets panel draws that row's hits in it, a frame of points a row,
+/// the commonest first; none of a row's hits elsewhere. Asserted of `h`
+/// on a results screen whose panels show the offsets and By beat; the
+/// rows checked.
+pub(super) fn beat_colors_agree(h: &Harness) -> usize {
+    use ddi_actor::Actor;
+    let inside = |owner: &str, part: &str| -> Option<Actor> {
+        let o = h.ui.actor(owner)?;
+        crate::hit::actor_at(o, &crate::hit::find(o, part)?).cloned()
+    };
+    let color = |a: &Actor| a.current().diffuse();
+    let count = |i: usize| -> u32 {
+        match inside("Panel.Beats", &format!("BeatCount{i}")).map(|a| a.kind) {
+            Some(ddi_actor::Kind::Text(t)) => t.text().parse().expect("a count"),
+            _ => panic!("row {i} has no count"),
+        }
+    };
+    let offsets = h.ui.actor("Panel.Offsets").expect("the offsets panel");
+    let points: Vec<(usize, &Actor)> = offsets
+        .children()
+        .iter()
+        .filter_map(|a| Some((a.name.strip_prefix("Offsets.Points")?.parse().ok()?, a)))
+        .collect();
+    let mut rows = 0;
+    let mut seen = Vec::new();
+    while let Some(mark) = inside("Panel.Beats", &format!("BeatMark{rows}")) {
+        let c = color(&mark);
+        assert!(!seen.contains(&c), "row {rows}: a color another row has");
+        seen.push(c);
+        let shown = points.iter().find(|(i, _)| *i == rows).map(|(_, a)| *a);
+        let n = shown.map_or(0, |a| a.children().len()) as u32;
+        // A row's notes are its points and its misses (a line each).
+        assert!(n <= count(rows), "row {rows}: {n} points of {}", count(rows));
+        if let Some(a) = shown {
+            for p in a.children() {
+                assert_eq!(color(p), c, "row {rows}: a point in another color");
+            }
+        }
+        rows += 1;
+    }
+    // Every point in a row of the panel, the commonest row drawn first.
+    assert!(points.iter().all(|(i, _)| *i < rows), "a point of no row");
+    let sizes: Vec<usize> = points.iter().map(|(_, a)| a.children().len()).collect();
+    assert!(sizes.windows(2).all(|w| w[0] >= w[1]), "drawn commonest first: {sizes:?}");
+    rows
+}
+
+#[test]
+fn the_offsets_points_take_their_by_beat_rows_colors() {
+    use super::data::{Hit, ResultsKind};
+    use super::results::{ResultsActions, ResultsScreen};
+    use ddi_chart::Quantization;
+    // The sample (4ths, 8ths, 16ths, a few 12ths and 24ths), and with a
+    // few rarer places too, which By beat puts together as Other.
+    let rare = || {
+        let mut d = sample::results();
+        for (k, q) in [Quantization::N32, Quantization::N32, Quantization::N48, Quantization::N64]
+            .into_iter()
+            .enumerate()
+        {
+            d.hits.push(Hit {
+                time: 20.0 + k as f32,
+                offset: Some(3.0),
+                lane: 0,
+                beat: Some(q),
+            });
+        }
+        d.hits.sort_by(|a, b| a.time.total_cmp(&b.time));
+        d
+    };
+    for what in ["sample", "rare"] {
+        for kind in [ResultsKind::Play, ResultsKind::Replay, ResultsKind::Kept] {
+            for (size, design) in [([1280.0, 720.0], DESIGN), ([390.0, 844.0], COMPACT)] {
+                let mut d = if what == "rare" { rare() } else { sample::results() };
+                if kind != ResultsKind::Play {
+                    super::play::mark_replay(&mut d, kind, "");
+                }
+                let mut h = Harness::new(design, size, 1.0, TextMode::Mirror);
+                h.push(ResultsScreen::new(env(), d, ResultsActions::default()));
+                h.run(1.0);
+                let rows = beat_colors_agree(&h);
+                assert!(rows >= 5, "{what} {kind:?} {size:?}: {rows} rows");
+                let names: Vec<String> = (0..rows)
+                    .filter_map(|i| {
+                        let o = h.ui.actor("Panel.Beats")?;
+                        match &crate::hit::actor_at(o, &crate::hit::find(o, &format!("Beat{i}"))?)?.kind {
+                            ddi_actor::Kind::Text(t) => Some(t.text().to_string()),
+                            _ => None,
+                        }
+                    })
+                    .collect();
+                if what == "rare" {
+                    assert_eq!(names.last().map(String::as_str), Some("Other"), "{names:?}");
+                    // Other's points in the palette's grey.
+                    let grey = crate::look::quant_color(&*env().look, Quantization::N192);
+                    let last = h.ui.actor("Panel.Beats").and_then(|o| {
+                        crate::hit::actor_at(o, &crate::hit::find(o, &format!("BeatMark{}", rows - 1))?).cloned()
+                    });
+                    assert_eq!(last.map(|a| a.current().diffuse()), Some(grey));
+                }
+            }
+        }
+    }
+    // A play kept before the places were: every point in Graph.Point's
+    // color, no row.
+    let mut d = sample::results();
+    for h in &mut d.hits {
+        h.beat = None;
+    }
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let e = env();
+    let point = e.color("Graph.Point");
+    h.push(ResultsScreen::new(e, d, ResultsActions::default()));
+    h.run(1.0);
+    assert_eq!(beat_colors_agree(&h), 0);
+    let offsets = h.ui.actor("Panel.Offsets").expect("the offsets panel");
+    let all = offsets.children().iter().find(|a| a.name == "Offsets.Points").expect("the points");
+    assert_eq!(all.children().len(), 282);
+    assert!(all.children().iter().all(|p| p.current().diffuse() == point));
+}
+
 // Song select on a shell (step 6.2): what it asks, what it is sent.
 
 use std::cell::RefCell;

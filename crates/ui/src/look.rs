@@ -255,6 +255,29 @@ pub fn color(look: &dyn Look, name: &str) -> Rgba {
         .unwrap_or([1.0; 4])
 }
 
+/// A note's color by its place in the beat, the game's one palette for it
+/// (StepMania's editor's: 4th red, 8th blue, 12th purple, 16th yellow,
+/// …, the hues the built-in arrows' Quantized colors have): the chart
+/// editor's plates and the results' offsets and By beat panels. A look
+/// may name its own as `Editor.Quant.<n>` (the editor's, where the
+/// palette was first).
+pub fn quant_color(look: &dyn Look, q: ddi_chart::Quantization) -> Rgba {
+    use ddi_chart::Quantization;
+    let (name, default) = match q {
+        Quantization::N4 => ("4", [0.92, 0.25, 0.3, 1.0]),
+        Quantization::N8 => ("8", [0.25, 0.45, 0.95, 1.0]),
+        Quantization::N12 => ("12", [0.68, 0.3, 0.9, 1.0]),
+        Quantization::N16 => ("16", [0.95, 0.82, 0.2, 1.0]),
+        Quantization::N24 => ("24", [0.95, 0.45, 0.75, 1.0]),
+        Quantization::N32 => ("32", [0.95, 0.6, 0.2, 1.0]),
+        Quantization::N48 => ("48", [0.3, 0.85, 0.9, 1.0]),
+        Quantization::N64 => ("64", [0.35, 0.8, 0.4, 1.0]),
+        Quantization::N192 => ("192", [0.6, 0.6, 0.65, 1.0]),
+    };
+    look.color(&format!("Editor.Quant.{name}"))
+        .unwrap_or(default)
+}
+
 pub fn font(look: &dyn Look) -> Arc<str> {
     look.font().unwrap_or_else(|| PLAIN_FONT.into())
 }

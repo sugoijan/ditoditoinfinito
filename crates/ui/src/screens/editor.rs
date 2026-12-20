@@ -48,8 +48,8 @@ use ddi_engine::MenuInput as HintAction;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use ddi_actor::{Actor, Kind, Rgba};
-use ddi_chart::{DisplayBpm, Glyph, NoteKind, Quantization, TICKS_PER_BEAT, Tick};
+use ddi_actor::{Actor, Kind};
+use ddi_chart::{DisplayBpm, Glyph, NoteKind, TICKS_PER_BEAT, Tick};
 use ddi_engine::transform::Turn;
 
 use super::dialog::{ActionsDialog, ConfirmDialog};
@@ -58,7 +58,7 @@ use super::editor_field::{self, FieldPicture, FieldView, Mapping, SkinField};
 use super::{Env, footer, frame, ground, header, left, named, pick, right};
 use crate::gesture::{Gesture, WheelKind};
 use crate::hit;
-use crate::look::{Spec, call, quad, quad_at, with_alpha};
+use crate::look::{self, Spec, call, quad, quad_at, with_alpha};
 use crate::message::{Message, Param};
 use crate::nav::MenuAction;
 use crate::screen::{Cx, Handled, Input, Screen, Waiting};
@@ -261,26 +261,6 @@ pub struct EditorView {
     pub record: Option<RecordView>,
     /// The audio view ([`audio`]).
     pub audio: audio::AudioDebug,
-}
-
-/// A note's plate color by its beat (StepMania's editor's: 4th red, 8th
-/// blue, 12th purple, 16th yellow, …), unless the look names
-/// `Editor.Quant.<n>`.
-fn quant_color(env: &Env, q: Quantization) -> Rgba {
-    let (name, default) = match q {
-        Quantization::N4 => ("4", [0.92, 0.25, 0.3, 1.0]),
-        Quantization::N8 => ("8", [0.25, 0.45, 0.95, 1.0]),
-        Quantization::N12 => ("12", [0.68, 0.3, 0.9, 1.0]),
-        Quantization::N16 => ("16", [0.95, 0.82, 0.2, 1.0]),
-        Quantization::N24 => ("24", [0.95, 0.45, 0.75, 1.0]),
-        Quantization::N32 => ("32", [0.95, 0.6, 0.2, 1.0]),
-        Quantization::N48 => ("48", [0.3, 0.85, 0.9, 1.0]),
-        Quantization::N64 => ("64", [0.35, 0.8, 0.4, 1.0]),
-        Quantization::N192 => ("192", [0.6, 0.6, 0.65, 1.0]),
-    };
-    env.look
-        .color(&format!("Editor.Quant.{name}"))
-        .unwrap_or(default)
 }
 
 /// The arrow a lane's glyph points (`Glyph::Arrow`: 0 left, 90 up).
@@ -923,7 +903,7 @@ impl EditorScreen {
                 let y = y_of(n.tick.0 as f64);
                 let color = match n.kind {
                     NoteKind::Mine => [0.95, 0.4, 0.4, 1.0],
-                    _ => quant_color(env, n.tick.quantization()),
+                    _ => look::quant_color(&*env.look, n.tick.quantization()),
                 };
                 let tick_w = (g.lane_w * 0.16).max(4.0);
                 c.push(quad_at(
@@ -1000,7 +980,7 @@ impl EditorScreen {
                 let (plate_color, text) = match n.kind {
                     NoteKind::Mine => ([0.25, 0.25, 0.28, 1.0], "✕"),
                     _ => (
-                        quant_color(env, n.tick.quantization()),
+                        look::quant_color(&*env.look, n.tick.quantization()),
                         lane.map_or("●", |l| glyph_text(&l.glyph)),
                     ),
                 };

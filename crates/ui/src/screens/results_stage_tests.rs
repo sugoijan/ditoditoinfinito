@@ -292,6 +292,8 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
     assert_eq!(view(&env).tab, Tab::Graphs);
     assert!(there(&h, "Panel.Timing") && !there(&h, "Panel.Standings"));
     assert!(there(&h, "Panel.Life") && there(&h, "Panel.Offsets"));
+    // The offsets' points in their By beat rows' colors.
+    assert!(super::tests::beat_colors_agree(&h) >= 5);
     h.key("ArrowLeft", "ArrowLeft");
     h.run(0.2);
     assert_eq!(view(&env).tab, Tab::Standings);
@@ -916,6 +918,8 @@ fn a_phones_table_drops_columns() {
         h.run(0.3);
         assert_eq!(view(&env).tab, Tab::Graphs);
         assert!(there(&h, "Panel.Timing") && !there(&h, "Panel.Standings"));
+        // The offsets' points in their By beat rows' colors.
+        assert!(super::tests::beat_colors_agree(&h) >= 5, "{size:?}");
         h.tap(PointerKind::Touch, "Tab.Standings");
         h.run(0.3);
     }

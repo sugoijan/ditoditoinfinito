@@ -383,3 +383,117 @@ fn the_timing_editor_fits_in_every_language() {
     assert!(ddi_l10n::set_language("en"));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The sample play with a few rarer places in the beat too (32nds, a
+/// 48th, a 64th: By beat's Other), and its hits `copies` times over,
+/// each copy a moment later.
+fn beats_sample(copies: usize) -> ddi_ui::screens::data::ResultsData {
+    use ddi_chart::Quantization;
+    let mut data = sample::results();
+    for (k, q) in [Quantization::N32, Quantization::N32, Quantization::N48, Quantization::N64]
+        .into_iter()
+        .enumerate()
+    {
+        data.hits.push(ddi_ui::screens::data::Hit {
+            time: 20.0 + 7.0 * k as f32,
+            offset: Some(4.0 - 3.0 * k as f32),
+            lane: 0,
+            beat: Some(q),
+        });
+    }
+    let one = data.hits.clone();
+    for c in 1..copies {
+        data.hits.extend(one.iter().map(|h| ddi_ui::screens::data::Hit {
+            time: h.time + 0.05 * c as f32,
+            ..*h
+        }));
+    }
+    data.hits.sort_by(|a, b| a.time.total_cmp(&b.time));
+    data
+}
+
+/// The results' offsets and By beat panels as one (the maintainer's
+/// feedback of 2026-12-20): each hit's point in its note's By beat row's
+/// color, the rows marked with it, at 1280×720 and on a phone held
+/// upright (scrolled to them), in the game's theme; the 2D pass's draws
+/// the same for ten times the points (`DDI_OFFSCREEN_PPM` keeps
+/// `results-beats-<w>x<h>.png`).
+#[test]
+fn the_offsets_points_are_colored_by_their_by_beat_rows() {
+    assert!(ddi_l10n::set_language("en"));
+    ddi_l10n::set_advanced(true);
+    let mut pictures = common::gpu::Pictures::new();
+    let mut draws = Vec::new();
+    for (size, copies) in [([1280u32, 720u32], 1), ([390, 844], 1), ([1280, 720], 10)] {
+        let css = [size[0] as f32, size[1] as f32];
+        let look = Rc::new(ddi_theme::Infinito::new());
+        let env = Env::new(look.clone(), Rc::new(|s: &str| s.to_string()));
+        env.reduced_motion.set(true);
+        let design = ddi_ui::screens::design_for(&*look, css);
+        let mut ui = Ui::new(design, ddi_ui::TextMode::Own, false);
+        ui.set_focus_ring(false);
+        let data = beats_sample(copies);
+        let points = data.hits.iter().filter(|h| h.offset.is_some()).count();
+        ui.push(ResultsScreen::new(env.clone(), data, ResultsActions::default()));
+        ui.handle(UiEvent::Resize {
+            size: css,
+            ratio: 1.0,
+        });
+        for _ in 0..90 {
+            ui.update(1.0 / 60.0);
+        }
+        if size[0] < size[1] {
+            // A phone's panels one under another: to the last two.
+            ui.handle(UiEvent::Wheel(ddi_ui::event::WheelEvent {
+                pos: [css[0] / 2.0, css[1] / 2.0],
+                delta: [0.0, 4000.0],
+                source: ddi_ui::event::WheelSource::Pixels,
+                modifiers: Default::default(),
+                time: 2.0,
+            }));
+            for _ in 0..30 {
+                ui.update(1.0 / 60.0);
+            }
+        }
+        let name = format!("results-beats-{}x{}.png", size[0], size[1]);
+        let picture = if copies == 1 {
+            pictures.shot(&mut ui, size, &name)
+        } else {
+            pictures.draw(&mut ui, size)
+        };
+        if picture.is_some()
+            && let Some(gpu) = pictures.gpu()
+        {
+            let stats = gpu.painter.stats();
+            eprintln!("{size:?} ×{copies}: {points} points, {} draws, {} instances", stats.draws, stats.instances);
+            if size == [1280, 720] {
+                draws.push(stats.draws);
+            }
+        }
+        // The rows' marks and the points' colors, as drawn.
+        let offsets = ui.actor("Panel.Offsets").expect("the offsets panel");
+        let colored: Vec<(String, usize, [f32; 4])> = offsets
+            .children()
+            .iter()
+            .filter(|a| a.name.starts_with("Offsets.Points"))
+            .map(|a| {
+                let c = a.children().first().map_or([0.0; 4], |p| p.current().diffuse());
+                (a.name.to_string(), a.children().len(), c)
+            })
+            .collect();
+        assert_eq!(colored.iter().map(|c| c.1).sum::<usize>(), points, "{size:?}");
+        let beats = ui.actor("Panel.Beats").expect("the By beat panel");
+        for (name, n, color) in &colored {
+            let row = name.strip_prefix("Offsets.Points").expect("a row's");
+            let mark = ddi_ui::hit::find(beats, &format!("BeatMark{row}"))
+                .and_then(|p| ddi_ui::hit::actor_at(beats, &p))
+                .unwrap_or_else(|| panic!("{size:?}: no mark for row {row}"));
+            assert_eq!(mark.current().diffuse(), *color, "{size:?}: row {row}'s {n} points");
+        }
+        eprintln!("{size:?} ×{copies}: {} rows of points {colored:?}", colored.len());
+    }
+    // Ten times the points: no more draws.
+    if let [one, ten] = draws[..] {
+        assert_eq!(one, ten, "the draws grew with the points");
+    }
+}

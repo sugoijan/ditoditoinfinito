@@ -46,12 +46,12 @@
 use ddi_engine::MenuInput as HintAction;
 use std::rc::Rc;
 
-use ddi_actor::{Actor, Kind, Sprite};
+use ddi_actor::{Actor, Kind, Rgba, Sprite};
 
 use ddi_l10n::UiText;
 use ddi_l10n::msg::results as rm;
 
-use super::data::{PanelKind, ResultsData, ResultsKind, SongOffset};
+use super::data::{BeatGroup, PanelKind, ResultsData, ResultsKind, SongOffset};
 use super::{Backdrop, Env, footer, frame, ground, header, left, right};
 use crate::graph;
 use crate::hit;
@@ -187,6 +187,9 @@ fn grade_fit(grade: &str) -> (f32, f32) {
 /// The life panel's largest drop is the largest fall within this many
 /// seconds (the maintainer's choice: one bad burst, not the lowest point).
 pub const DROP_WINDOW: f32 = 4.0;
+
+/// A By beat row's height, logical pixels.
+const BEAT_ROW: f32 = 26.0;
 
 /// The offset editor's buttons focus moves through after the bar's.
 const OFFSET_BUTTONS: [&str; 4] = ["OffsetDown", "OffsetUp", "UseMean", "ResetOffset"];
@@ -1309,7 +1312,11 @@ impl ResultsScreen {
         self.panel("Life", &rm::panel_life(), &note, rect, c)
     }
 
-    /// Each hit's offset over the song (early above), misses as lines.
+    /// Each hit's offset over the song (early above), misses as lines,
+    /// each point in its note's By beat row's color
+    /// ([`ResultsScreen::beat_rows`]): the commonest row's drawn first,
+    /// the rarer over it; a hit whose place was not kept (a play kept
+    /// before it was) in `Graph.Point`. One frame of points a color.
     fn offsets_panel(&self, rect: [f32; 4]) -> Actor {
         let env = &self.env;
         let [_, _, w, h] = rect;
@@ -1322,12 +1329,23 @@ impl ResultsScreen {
             1.0,
             env.color("Graph.Axis"),
         )];
-        let mut pts = Vec::new();
+        let rows = self.beat_rows(h);
+        let mut by_row: Vec<Vec<[f32; 2]>> = vec![Vec::new(); rows.len()];
+        let mut unplaced = Vec::new();
         let mut misses = 0;
         for hit in &self.data.hits {
             let x = ix + (hit.time / len).clamp(0.0, 1.0) * iw;
             match hit.offset {
-                Some(o) => pts.push([x, iy + ih / 2.0 + (o / range).clamp(-1.0, 1.0) * ih / 2.0]),
+                Some(o) => {
+                    let at = [x, iy + ih / 2.0 + (o / range).clamp(-1.0, 1.0) * ih / 2.0];
+                    let row = hit
+                        .beat
+                        .and_then(|b| rows.iter().position(|g| g.places.contains(&b)));
+                    match row {
+                        Some(i) => by_row[i].push(at),
+                        None => unplaced.push(at),
+                    }
+                }
                 None => {
                     misses += 1;
                     c.push(graph::segment(
@@ -1339,17 +1357,53 @@ impl ResultsScreen {
                 }
             }
         }
-        c.push(graph::points(
-            "Offsets.Points",
-            &pts,
-            2.0,
-            env.color("Graph.Point"),
-        ));
+        if !unplaced.is_empty() {
+            c.push(graph::points(
+                "Offsets.Points",
+                &unplaced,
+                2.0,
+                env.color("Graph.Point"),
+            ));
+        }
+        let mut order: Vec<usize> = (0..rows.len()).filter(|&i| !by_row[i].is_empty()).collect();
+        order.sort_by_key(|&i| (std::cmp::Reverse(by_row[i].len()), i));
+        for i in order {
+            c.push(graph::points(
+                &format!("Offsets.Points{i}"),
+                &by_row[i],
+                2.0,
+                self.row_color(&rows[i]),
+            ));
+        }
         let note = match misses {
             0 => rm::offsets_range(format!("{range:.0}")),
             n => rm::offsets_misses(n),
         };
         self.panel("Offsets", &rm::panel_offsets(), &note, rect, c)
+    }
+
+    /// The By beat panel's rows in a panel `h` tall
+    /// ([`ResultsData::beat_groups`]: as many as fit, the rare places
+    /// together). The offsets panel colors its points by them, asked at
+    /// its own height: the two panels are the same height in every panel
+    /// set that has them (in one row, or one under another on a phone),
+    /// so the points and the rows never disagree.
+    fn beat_rows(&self, h: f32) -> Vec<BeatGroup> {
+        let ih = h - 40.0 - 12.0;
+        let rows = ((ih / BEAT_ROW).floor() as usize).clamp(1, 7);
+        let known = self.data.hits.iter().filter(|h| h.beat.is_some()).count() as u32;
+        self.data.beat_groups(rows, (known / 50).max(5))
+    }
+
+    /// A By beat row's color, and its points': its place's
+    /// ([`look::quant_color`]), or for Other's several the palette's grey
+    /// (its 192nd's, the finest).
+    fn row_color(&self, g: &BeatGroup) -> Rgba {
+        let place = match g.places.as_slice() {
+            [one] => *one,
+            _ => ddi_chart::Quantization::N192,
+        };
+        look::quant_color(&*self.env.look, place)
     }
 
     /// Per lane, the hits short of the best tier.
@@ -1429,10 +1483,8 @@ impl ResultsScreen {
         let env = &self.env;
         let [_, _, w, h] = rect;
         let [ix, iy, iw, ih] = [14.0, 40.0, w - 28.0, h - 40.0 - 12.0];
-        let row = 26.0;
-        let rows = ((ih / row).floor() as usize).clamp(1, 7);
-        let known = self.data.hits.iter().filter(|h| h.beat.is_some()).count() as u32;
-        let groups = self.data.beat_groups(rows, (known / 50).max(5));
+        let row = BEAT_ROW;
+        let groups = self.beat_rows(h);
         let mut c = Vec::new();
         if groups.is_empty() {
             let why = if self.data.hits.is_empty() {
@@ -1469,9 +1521,15 @@ impl ResultsScreen {
         ));
         for (i, g) in groups.iter().enumerate() {
             let y = top + row * (i as f32 + 0.5);
+            // The row's color, as its points have it in the offsets
+            // panel: a mark before its name, and its spread and mean.
+            let color = self.row_color(g);
+            let mut mark = quad_at(&format!("BeatMark{i}"), [8.0, 8.0], color, [ix + 4.0, y]);
+            call(&mut mark, "cornerradius", &[4.0]);
+            c.push(mark);
             c.push(left(
                 env.text(&format!("Beat{i}"), &g.name, 13.0, 600, "Secondary"),
-                ix,
+                ix + 14.0,
                 y,
             ));
             c.push(right(
@@ -1494,17 +1552,12 @@ impl ResultsScreen {
                 let mut spread = quad_at(
                     "",
                     [b - a, 6.0],
-                    with_alpha(env.color("Graph.Point"), 0.45),
+                    with_alpha(color, 0.45),
                     [(a + b) / 2.0, y],
                 );
                 call(&mut spread, "cornerradius", &[3.0]);
                 c.push(spread);
-                c.push(quad_at(
-                    "",
-                    [2.0, 14.0],
-                    env.color("Graph.Point"),
-                    [px(g.mean), y],
-                ));
+                c.push(quad_at("", [2.0, 14.0], color, [px(g.mean), y]));
             }
             // A readout, the same in every language.
             let stats = if g.count > g.misses {
