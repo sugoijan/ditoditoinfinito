@@ -2202,6 +2202,90 @@ fn a_watched_split_stage_moves_to_the_standings() {
     super::results::forget_tab();
 }
 
+/// Review 7: the tab a stage's results open on and whether the view
+/// moves to the Standings by itself, for every tab remembered from an
+/// earlier stage's results and every set of tabs a results screen has
+/// (played or watched, with Stats or without, split or combined, a middle
+/// stage, the last, a one-stage match): it moves where it opens on a
+/// split Stage tab with the Standings beside it, and the room's results
+/// are seen wherever it opens.
+#[test]
+fn every_remembered_tab_opens_and_moves_by_one_rule() {
+    use Tab::{Graphs, Stage, Standings, Stats};
+    let env = env();
+    // The match's stages and the one whose results show.
+    for (shape, stages, shown) in [("middle", 3u16, 2u16), ("last", 3, 3), ("one", 1, 1)] {
+        for attacks in [true, false] {
+            for watched in [false, true] {
+                for split in [true, false] {
+                    let mut tabs = match (split, stages) {
+                        (false, _) => vec![Standings],
+                        (true, 1) => vec![Stage],
+                        (true, _) => vec![Stage, Standings],
+                    };
+                    if attacks {
+                        tabs.push(Stats);
+                    }
+                    if !watched {
+                        tabs.push(Graphs);
+                    }
+                    for remembered in [Stage, Standings, Stats, Graphs] {
+                        // The last stage's where the match's result is: the
+                        // Standings, a one-stage match's Stage.
+                        let open = if shown == stages {
+                            if tabs.contains(&Standings) {
+                                Standings
+                            } else {
+                                Stage
+                            }
+                        } else if tabs.contains(&remembered) {
+                            remembered
+                        } else {
+                            tabs[0]
+                        };
+                        let moves = split && open == Stage && stages > 1;
+                        let case = format!(
+                            "{shape}, attacks {attacks}, watched {watched}, split {split}, \
+                             {remembered:?} remembered"
+                        );
+                        combined(!split);
+                        let room = practice_with(stages, 3, attacks);
+                        let mut order = None;
+                        for _ in 0..shown {
+                            order = Some(play(&room, &[&[0], &[3], &[2], &[1]], &descending));
+                        }
+                        let order = order.unwrap();
+                        super::results::choose_tab(remembered);
+                        let s = results(&env, &room, &order);
+                        let mut h = harness();
+                        h.push(if watched { s.watched() } else { s });
+                        h.run(0.05);
+                        let v = view(&env);
+                        assert_eq!(v.tabs, tabs, "{case}");
+                        let auto = if moves { "pending" } else { "off" };
+                        assert_eq!((v.tab, v.auto.as_str()), (open, auto), "{case}");
+                        h.run(AT_REST);
+                        let v = view(&env);
+                        let (tab, auto) = if moves {
+                            (Standings, "done")
+                        } else {
+                            (open, "off")
+                        };
+                        assert_eq!(
+                            (v.tab, v.auto.as_str(), v.reorder.as_str()),
+                            (tab, auto, "after"),
+                            "{case}"
+                        );
+                        assert_eq!(room.borrow().unseen_results(), None, "{case}");
+                    }
+                }
+            }
+        }
+    }
+    combined(false);
+    super::results::forget_tab();
+}
+
 /// A phone, split: each tab's columns as the width runs out, its text
 /// never smaller.
 #[test]

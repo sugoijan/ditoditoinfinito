@@ -288,6 +288,18 @@ fn opening(table: Option<&StageTable>, watched: bool, split: bool) -> Tab {
     if tabs.contains(&tab) { tab } else { tabs[0] }
 }
 
+/// Whether the view moves by itself to the Standings from `tab`, the one
+/// a stage's results open on (round RT): from a split table's Stage tab,
+/// where the match has the Standings beside it. Played or watched alike
+/// (review 7).
+fn auto_from(table: Option<&StageTable>, tab: Tab, split: bool) -> Auto {
+    if split && tab == Tab::Stage && !table.is_some_and(one_stage) {
+        Auto::Pending(None)
+    } else {
+        Auto::Off
+    }
+}
+
 /// The view's move by itself from the Stage tab to the Standings for the
 /// rows' slide (round RT).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1883,11 +1895,7 @@ impl ResultsScreen {
         let tab = opening(table.as_ref(), false, split);
         // The stage shown first moves to the standings by itself (round
         // RT), where there are both.
-        let auto = if split && tab == Tab::Stage && !table.as_ref().is_some_and(one_stage) {
-            Auto::Pending(None)
-        } else {
-            Auto::Off
-        };
+        let auto = auto_from(table.as_ref(), tab, split);
         // Its grade revealed as a play's is (round SR; the screen's
         // `reveal`, a play just finished, drawn still under reduced
         // motion on the same schedule),
@@ -1983,9 +1991,9 @@ impl ResultsScreen {
             sm.watched = true;
             let table = sm.room.borrow().stage_table(sm.stage);
             sm.tab = opening(table.as_ref(), true, sm.split);
-            if sm.tab != Tab::Stage {
-                sm.auto = Auto::Off;
-            }
+            // As a player's (review 7: opened on the Stage tab in place of
+            // the Graphs chosen, it moves too).
+            sm.auto = auto_from(table.as_ref(), sm.tab, sm.split);
         }
         // No grade of their own to reveal: the standings' reorder leads.
         self.reveal = None;
