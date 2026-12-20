@@ -721,6 +721,14 @@ fn an_online_stages_lines_fill_in_as_the_reports_come() {
         room_unseen(&alice).is_none(),
         "nothing confirmed to see yet"
     );
+    // While it waits, a table a frame (the reorder's look for the room's
+    // confirmation), none for whether its results were seen: the room's
+    // cheap reads come first. 30 frames.
+    let before = crate::state::room::stage_tables_asked();
+    for _ in 0..30 {
+        h.run(1.0 / 60.0);
+    }
+    assert_eq!(crate::state::room::stage_tables_asked() - before, 30);
     // Bob's report (an older build's: his run alone) settles the stage:
     // the screen, which keeps the room's messages coming, shows it.
     bob.borrow_mut()

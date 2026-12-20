@@ -2603,18 +2603,22 @@ impl ResultsScreen {
         let (tab, stage) = (sm.tab, sm.stage);
         // The match's standings shown (round RT: a one-stage match's on its
         // Stage tab), or their reorder come to its slide (or its end)
-        // whichever tab shows (review 7): seen by the same clock.
-        let standings = tab == Tab::Standings
-            || sm.voiced.1
-            || (tab == Tab::Stage
-                && room
-                    .borrow()
-                    .stage_table(stage)
-                    .is_some_and(|t| one_stage(&t)));
-        if standings && {
+        // whichever tab shows (review 7): seen by the same clock. (The
+        // room's cheap reads first: the table is built only while the
+        // stage is confirmed and its results unseen.)
+        let unseen = {
             let r = room.borrow();
             r.unseen_results().is_some() && r.stage_confirmed(stage)
-        } {
+        };
+        if unseen
+            && (tab == Tab::Standings
+                || sm.voiced.1
+                || (tab == Tab::Stage
+                    && room
+                        .borrow()
+                        .stage_table(stage)
+                        .is_some_and(|t| one_stage(&t))))
+        {
             // Seen here: song select does not pop the standings up again.
             room.borrow_mut().results_shown();
         }
