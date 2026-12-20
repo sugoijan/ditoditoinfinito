@@ -29,6 +29,10 @@ serde_json.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The built-in pack's sounds decoded natively (`src/bin/pack.rs`).
 ddi-platform = { workspace = true, features = ["decode-all"] }
+# The estimator's expected points by part made into what the evaluation
+# expects of a player at each bar (`expect`, round E4): natively, never
+# in the wasm, so that the core stays apart from the estimator.
+ddi-rating.workspace = true
 
 [dev-dependencies]
 # The reveal's restatement checked against the game's own

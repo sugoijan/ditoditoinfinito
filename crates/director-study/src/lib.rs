@@ -12,6 +12,8 @@
 //! director's alone, and a pack is read by the library's own code
 //! ([`packs`]).
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod expect;
 pub mod packs;
 pub mod reveal;
 pub mod study;

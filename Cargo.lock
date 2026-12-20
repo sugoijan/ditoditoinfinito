@@ -1020,6 +1020,7 @@ dependencies = [
  "ddi-library",
  "ddi-noteskin",
  "ddi-platform",
+ "ddi-rating",
  "ddi-session",
  "ddi-ui",
  "ddi-voice-director",
