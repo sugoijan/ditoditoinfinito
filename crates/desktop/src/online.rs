@@ -84,9 +84,10 @@ thread_local! {
     static JOIN: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Where the session is kept: beside the settings.
+/// Where the session is kept: beside the settings, the account's
+/// ([`crate::profile::Account::OnlineSession`]).
 fn token_file() -> Option<PathBuf> {
-    crate::paths::config_dir().map(|d| d.join("online-session"))
+    crate::profile::account(crate::profile::Account::OnlineSession)
 }
 
 fn load_token() -> Option<String> {

@@ -15,9 +15,10 @@ use std::time::Duration;
 use ddi_platform::storage::{self, Area, MemoryStore, Store};
 
 /// `storage.json` in the configuration folder ([`crate::paths`]:
-/// `$DDI_HOME/config` for a run that is not the player's).
+/// `$DDI_HOME/config` for a run that is not the player's): the profile's
+/// ([`crate::profile::Personal::Storage`]).
 pub fn default_path() -> Option<PathBuf> {
-    Some(crate::paths::config_dir()?.join("storage.json"))
+    crate::profile::personal(crate::profile::Personal::Storage)
 }
 
 /// What the writing thread is given.

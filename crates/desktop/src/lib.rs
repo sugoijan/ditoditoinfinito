@@ -58,6 +58,7 @@ pub mod play_history;
 pub mod plays;
 pub mod preview;
 pub mod preview_movie;
+pub mod profile;
 pub mod quit;
 pub mod ratings;
 pub mod room;

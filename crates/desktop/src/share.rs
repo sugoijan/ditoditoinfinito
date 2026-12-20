@@ -191,11 +191,10 @@ const SONG_DIR: &str = "song";
 /// 2 of the room's song list: `rooms/<store>/<id>/` in the cache folder,
 /// deleted when the room is left, [`forget_store`]), else `shares/<id>/`.
 fn share_root(store: Option<&str>, id: &str) -> Result<PathBuf, ShareError> {
-    let cache = crate::paths::cache_dir()
-        .ok_or_else(|| ShareError::failed("finding the cache folder")("no cache folder"))?;
+    let no_cache = || ShareError::failed("finding the cache folder")("no cache folder");
     Ok(match store {
-        Some(store) => cache.join(plan::ROOMS).join(store_name(store)).join(id),
-        None => cache.join(plan::SHARES).join(id),
+        Some(store) => rooms_dir().ok_or_else(no_cache)?.join(store_name(store)).join(id),
+        None => crate::paths::cache_dir().ok_or_else(no_cache)?.join(plan::SHARES).join(id),
     })
 }
 
@@ -211,11 +210,13 @@ fn store_name(store: &str) -> String {
 
 /// Room store `store`'s folder (`rooms/<store>/` in the cache folder).
 pub fn store_dir(store: &str) -> Option<PathBuf> {
-    Some(
-        crate::paths::cache_dir()?
-            .join(plan::ROOMS)
-            .join(store_name(store)),
-    )
+    Some(rooms_dir()?.join(store_name(store)))
+}
+
+/// The rooms' stores' folder, `rooms/` in the cache folder: the account's
+/// ([`crate::profile::Account::RoomSongs`]).
+fn rooms_dir() -> Option<PathBuf> {
+    crate::profile::account(crate::profile::Account::RoomSongs)
 }
 
 /// TESTING ONLY: share `doc` (its `id` set) as [`load_with`] keeps it once
@@ -277,7 +278,7 @@ pub fn forget_in(store: &str, share: &str) {
 /// (a crash, a quit in a room): deleted at the start of a run that opens
 /// the window (the one app of the data folder, `crate::instance`).
 pub fn clear_stores() {
-    let Some(dir) = crate::paths::cache_dir().map(|c| c.join(plan::ROOMS)) else {
+    let Some(dir) = rooms_dir() else {
         return;
     };
     match crate::cache::discard(&dir) {

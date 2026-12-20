@@ -31,9 +31,10 @@ pub const APP_FOLDER: &str = if cfg!(target_os = "linux") {
     "DitoDitoInfinito"
 };
 
-/// `plays/` in the data folder.
+/// `plays/` in the data folder: the profile's
+/// ([`crate::profile::Personal::Plays`]).
 pub fn plays_dir() -> Option<PathBuf> {
-    Some(crate::paths::data_dir()?.join("plays"))
+    crate::profile::personal(crate::profile::Personal::Plays)
 }
 
 /// What moving the plays did.
