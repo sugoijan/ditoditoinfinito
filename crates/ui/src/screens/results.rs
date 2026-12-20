@@ -2252,8 +2252,10 @@ impl ResultsScreen {
             }
             return Some(false);
         }
-        // Revealing, or a stage's standings moving (round SR).
-        if self.reveal.is_none() && !self.stage_moving() {
+        // Revealing, or a stage's standings moving (round SR), or its
+        // view's move to them still due (review 7: under reduced motion
+        // they are at rest by then).
+        if self.reveal.is_none() && !self.stage_moving() && !self.stage_auto_due() {
             return None;
         }
         match input {

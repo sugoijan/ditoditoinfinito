@@ -2115,6 +2115,33 @@ fn a_press_on_a_tab_stops_the_move() {
     super::results::forget_tab();
 }
 
+/// Review 7: under reduced motion, a press that is not a tab's once the
+/// grade has landed and before the plain change of tab shows the end at
+/// once, the Standings at rest, as it does with motion (with and without
+/// a grade revealed); a tab's press there still stops the move.
+#[test]
+fn reduced_motion_a_press_shows_the_standings_at_once() {
+    super::results::forget_tab();
+    let calm = env_calm();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    // (Landed at 0, or at 240 revealed; the change due at 81, or 321.)
+    for (revealed, at) in [(false, 60), (true, 300)] {
+        super::results::forget_tab();
+        let (_h, log) = split_timeline(&calm, &room, &order, revealed, Some((at, "KeyQ")), 400);
+        assert_eq!(frame_of(&log, "Standings"), Some(at), "{revealed}: {log:?}");
+        let v = view(&calm);
+        assert_eq!((v.auto.as_str(), v.reorder.as_str()), ("done", "after"));
+        super::results::forget_tab();
+        let (_h, log) =
+            split_timeline(&calm, &room, &order, revealed, Some((at, "ArrowLeft")), 400);
+        assert_eq!(frame_of(&log, "Standings"), None, "{revealed}: {log:?}");
+        assert_eq!(view(&calm).auto, "stopped", "{revealed}: {log:?}");
+    }
+    super::results::forget_tab();
+}
+
 /// A later stage's results open on the tab last chosen (Graphs: the
 /// reorder plays there unseen, review 7, the room's results seen by its
 /// clock); the match's last stage's on the Standings, whatever was

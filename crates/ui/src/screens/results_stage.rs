@@ -2253,7 +2253,8 @@ impl ResultsScreen {
         };
         // A press on a tab stops the view's move by itself (round RT),
         // whatever it changes.
-        if matches!(sm.auto, Auto::Pending(_)) {
+        let stopped = matches!(sm.auto, Auto::Pending(_));
+        if stopped {
             sm.auto = Auto::Stopped;
         }
         let tabs = tabs_of(
@@ -2262,6 +2263,10 @@ impl ResultsScreen {
             sm.split,
         );
         if sm.tab == tab || !tabs.contains(&tab) {
+            // (Said even where the tab stays.)
+            if stopped {
+                self.stage_publish();
+            }
             return;
         }
         sm.tab = tab;
@@ -2466,6 +2471,8 @@ impl ResultsScreen {
         };
         if tab {
             sm.auto = Auto::Stopped;
+            // Said even where the tab stays (Left on the first).
+            self.stage_publish();
         }
         tab
     }
@@ -2478,8 +2485,9 @@ impl ResultsScreen {
     }
 
     /// The standings at their end at once (round SR): a press that
-    /// skipped the reveal or the reorder, or another screen over the
-    /// results; whether they were moving.
+    /// skipped the reveal, the reorder or the view's move still due, or
+    /// another screen over the results; whether they were moving (or the
+    /// view moved).
     pub(super) fn stage_skip(&mut self, root: &mut Actor) -> bool {
         let Some(sm) = &mut self.stage else {
             return false;
@@ -2494,7 +2502,18 @@ impl ResultsScreen {
             sm.skip_known = Some(known);
         }
         if !matches!(sm.reorder, Reorder::Moving { .. }) {
-            return false;
+            // At rest, the view's move still on its clock (under reduced
+            // motion, before the plain change of tab): made now, as with
+            // motion (review 7).
+            if !matches!(sm.auto, Auto::Pending(Some(_))) {
+                return false;
+            }
+            sm.auto = Auto::Done;
+            sm.tab = Tab::Standings;
+            sm.first = 0;
+            self.stage_draw(root);
+            self.stage_publish();
+            return true;
         }
         // A press during the reorder: what the announcer says of it
         // fades, and nothing more of it is said (2.14, item 23).
