@@ -746,15 +746,22 @@ fn columns_in(layout: Layout, w: f32, table: &StageTable, rows: &[StageRowView])
     cols
 }
 
-/// The rows' places from the top in the stage's order (round RT: the
-/// Stats tab's), a slot a row of `table` (whose rows are in the match's
-/// order): by the stage's place, else (not confirmed yet) as seated.
-fn stage_slots(table: &StageTable) -> Vec<usize> {
+/// The rows' indexes of `table` (whose rows are in the match's order)
+/// from the top down in the stage's order (round RT: the Stage and Stats
+/// tabs'): by the stage's place, else (not confirmed yet) as seated.
+fn stage_order(table: &StageTable) -> Vec<usize> {
     let mut by: Vec<usize> = (0..table.rows.len()).collect();
     by.sort_by_key(|&k| {
         let row = &table.rows[k];
         (row.placement.map_or(u16::MAX, |p| p.place), row.participant)
     });
+    by
+}
+
+/// The rows' places from the top in the stage's order, a slot a row of
+/// `table`: [`stage_order`]'s inverse.
+fn stage_slots(table: &StageTable) -> Vec<usize> {
+    let by = stage_order(table);
     let mut slot = vec![0; by.len()];
     for (s, k) in by.into_iter().enumerate() {
         slot[k] = s;
@@ -1129,12 +1136,7 @@ fn view_in(r: &dyn TableWho, table: &StageTable, w: f32, shown: Shown) -> StageV
 fn order_in(layout: Layout, table: &StageTable) -> Vec<usize> {
     match layout {
         Layout::Combined | Layout::Match => (0..table.rows.len()).collect(),
-        Layout::Stage | Layout::Stats => {
-            let slots = stage_slots(table);
-            let mut v: Vec<usize> = (0..table.rows.len()).collect();
-            v.sort_by_key(|&k| slots[k]);
-            v
-        }
+        Layout::Stage | Layout::Stats => stage_order(table),
     }
 }
 
