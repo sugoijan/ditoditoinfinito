@@ -743,14 +743,14 @@ fn stops_and_warps() -> Song {
 
 /// The chart estimate's expectation by part (`ddi_rating::expected_parts`,
 /// round E3; read by the announcer's experimental remarks,
-/// `announcer.remarks`, off by default) is read over the parts
-/// the spots cut a chart in, given their bounds: it places a time where
-/// the spots place a judgment ([`part_of`], against `ddi_rating::part_of`)
-/// and has a part for each of theirs. Every bundled Single chart and one
-/// with a stop and a warp, at every judgeable note's time, a hold's end
-/// and each bound's edges. Fails if either side's parts drift.
+/// `announcer.remarks`, off by default) is read over the parts the spots
+/// cut a chart in, given their bounds (`expected::bounds`), placing a time
+/// where the spots place a judgment (both call `ddi_rating::part_of`): it
+/// has a part for each of theirs. Every bundled Single chart and one with
+/// a stop and a warp.
 #[test]
 fn the_ratings_parts_are_the_spots_parts() {
+    use crate::state::expected::bounds;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut songs = ddi_library::bundled_charts::songs(&root).unwrap();
     let odd = stops_and_warps();
@@ -766,23 +766,6 @@ fn the_ratings_parts_are_the_spots_parts() {
             }
             charts += 1;
             let b = bounds(song, i);
-            let player = Player::new(song, i, practice().build(c), PlayOptions::default());
-            let mut times: Vec<f64> = player
-                .judge()
-                .notes()
-                .iter()
-                .filter(|n| n.judgeable)
-                .flat_map(|n| [n.seconds, n.end_seconds])
-                .collect();
-            for &x in &b {
-                let x = x as f64 / 1e6;
-                for d in [-1e-3 - 1e-6, -1e-3, -1e-3 + 1e-6, -1e-6, 0.0, 1e-6] {
-                    times.push(x + d);
-                }
-            }
-            for t in times {
-                assert_eq!(ddi_rating::part_of(&b, t), part_of(&b, t), "{id} {i}: {t}");
-            }
             let e =
                 ddi_rating::expected_parts(song, i, &b).unwrap_or_else(|e| panic!("{id} {i}: {e}"));
             for parts in &e.levels {
@@ -791,31 +774,4 @@ fn the_ratings_parts_are_the_spots_parts() {
         }
     }
     assert!(charts >= 20, "{charts} charts");
-    // The same slack, and the same answer at the edges: no bounds, one,
-    // before the first, long past the last, a time a part's bound rounds
-    // to either way.
-    assert_eq!(ddi_rating::PLACE_SLACK.to_bits(), PLACE_SLACK.to_bits());
-    let edges: [&[i64]; 4] = [
-        &[],
-        &[1_000_000],
-        &[0, 1_000_000, 1_000_000, 2_000_000],
-        &[-500, 7],
-    ];
-    for b in edges {
-        for t in [
-            -1e9,
-            -5.0,
-            -1e-3,
-            -0.000_999_5,
-            0.0,
-            0.998_999_5,
-            0.999,
-            1.0,
-            1.999,
-            2.5,
-            1e9,
-        ] {
-            assert_eq!(ddi_rating::part_of(b, t), part_of(b, t), "{b:?}: {t}");
-        }
-    }
 }

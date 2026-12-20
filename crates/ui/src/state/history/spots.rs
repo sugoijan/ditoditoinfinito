@@ -99,10 +99,11 @@ pub const SKILL_LEVELS: f64 = 2.0;
 /// ... where the estimate is confident: the player's level on the scale
 /// fitted over at least so many charts.
 pub const SKILL_CHARTS: usize = 10;
-/// A judgment's place is its note's time and this much more, seconds, so
-/// that a note on a part's first beat falls in that part whatever a
-/// record's rounding (the timeline keeps times as `f32`).
-pub const PLACE_SLACK: f64 = 0.001;
+// A judgment's place is its note's time and this much more, seconds, so
+// that a note on a part's first beat falls in that part whatever a
+// record's rounding (the timeline keeps times as `f32`): the estimator's
+// own, so that its parts and the spots' cannot drift apart.
+pub use ddi_rating::PLACE_SLACK;
 
 /// Why a play was left out ([`Why::left_out`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -478,22 +479,6 @@ pub struct Read<'a> {
     pub entry: &'a PlayEntry,
 }
 
-/// The parts' bounds of `song`'s chart `chart` (its own seconds, µs):
-/// the battle plan's checkpoints, every four beats.
-pub(super) fn bounds(song: &Song, chart: usize) -> Vec<i64> {
-    ddi_battle_plan::checkpoints(song, chart, &ddi_room::attacks::ATTACKS)
-}
-
-/// The part among `bounds`'s a judgment placed at song second `at` (the
-/// song's own) is in: `at` with [`PLACE_SLACK`], to the microsecond; the
-/// last part takes the rest.
-pub(super) fn part_of(bounds: &[i64], at: f64) -> usize {
-    let us = ddi_battle_plan::micros(at + PLACE_SLACK);
-    bounds
-        .partition_point(|&b| b <= us)
-        .min(bounds.len().max(1) - 1)
-}
-
 /// The ticks a part spans.
 fn part_ticks() -> i64 {
     i64::from(ddi_room::attacks::ATTACKS.checkpoint_beats) * TICKS_PER_BEAT
@@ -526,7 +511,7 @@ fn judge(song: &Song, chart: usize, read: &Read, bounds: &[i64]) -> Result<Judge
             JudgeEventKind::Held | JudgeEventKind::LetGo | JudgeEventKind::HitMine => time,
             _ => continue,
         } - by.song_offset;
-        let p = &mut parts[part_of(bounds, at)];
+        let p = &mut parts[ddi_rating::part_of(bounds, at)];
         match j.kind {
             JudgeEventKind::Tap(t, delta) => {
                 p.taps[t.index()] += 1;
@@ -615,7 +600,9 @@ impl Making {
         let chart = (0..song.charts.len()).find(|&i| song.chart_digest(i) == digest);
         Making {
             chart,
-            bounds: chart.map(|c| bounds(song, c)).unwrap_or_default(),
+            bounds: chart
+                .map(|c| crate::state::expected::bounds(song, c))
+                .unwrap_or_default(),
             skill,
             why: Why::default(),
             judged: Vec::new(),
