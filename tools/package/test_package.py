@@ -104,6 +104,35 @@ Symbol table '.dynsym' contains 2 entries:
      1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcpy
 """
 
+# `readelf --dyn-syms --version-info --wide` (review 7): the symbols need
+# nothing past 2.34, the version-needs section (`.gnu.version_r`) more: a
+# release no symbol names and `GLIBC_ABI_DT_RELR` (glibc 2.36's, linked
+# in by `-z pack-relative-relocs`); the symbols' versions and another
+# library's needs are listed too, and read as before.
+NEEDS = """
+Symbol table '.dynsym' contains 4 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcpy@GLIBC_2.14 (2)
+     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_start_main@GLIBC_2.34 (3)
+     3: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND _Unwind_Resume@GCC_3.0 (4)
+
+Version symbols section '.gnu.version' contains 4 entries:
+ Addr: 0x0000000000000556  Offset: 0x00000556  Link: 6 (.dynsym)
+  000:   0 (*local*)       2 (GLIBC_2.14)    3 (GLIBC_2.34)    4 (GCC_3.0)
+
+Version needs section '.gnu.version_r' contains 2 entries:
+ Addr: 0x0000000000000568  Offset: 0x00000568  Link: 7 (.dynstr)
+  000000: Version: 1  File: libgcc_s.so.1  Cnt: 1
+  0x0010:   Name: GCC_3.0  Flags: none  Version: 4
+  0x0020: Version: 1  File: libc.so.6  Cnt: 5
+  0x0030:   Name: GLIBC_ABI_DT_RELR  Flags: none  Version: 7
+  0x0040:   Name: GLIBC_2.35  Flags: none  Version: 6
+  0x0050:   Name: GLIBC_PRIVATE  Flags: none  Version: 5
+  0x0060:   Name: GLIBC_2.34  Flags: none  Version: 3
+  0x0070:   Name: GLIBC_2.14  Flags: none  Version: 2
+"""
+
 
 @unittest.skipIf(sys.platform == 'win32', 'a shell script stands for readelf')
 class Glibc(unittest.TestCase):
@@ -115,7 +144,8 @@ class Glibc(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         self.package = load(alone(self.root))
-        self.readelf = self.script('readelf', '[ "$1 $2" = "--dyn-syms --wide" ] || exit 9\ncat "$3"')
+        self.readelf = self.script(
+            'readelf', '[ "$1 $2 $3" = "--dyn-syms --version-info --wide" ] || exit 9\ncat "$4"')
 
     def tearDown(self):
         self.directory.cleanup()
@@ -145,6 +175,19 @@ class Glibc(unittest.TestCase):
         # An older readelf writes no version index after the name.
         self.assertEqual(self.package.glibc_needs('  1: 0 0 FUNC GLOBAL DEFAULT UND memcpy@GLIBC_2.14\n'),
                          {(2, 14): ['memcpy@GLIBC_2.14']})
+
+    def test_a_version_needed_and_on_no_symbol_is_read(self):
+        needs = self.package.glibc_needs(NEEDS)
+        self.assertEqual(sorted(needs), [(2, 14), (2, 34), (2, 35), (2, 36)])
+        self.assertEqual(needs[(2, 34)], ['__libc_start_main@GLIBC_2.34'])
+        self.assertEqual(needs[(2, 35)], ['GLIBC_2.35'])
+        self.assertEqual(needs[(2, 36)], ['GLIBC_ABI_DT_RELR'])
+        value, log = self.report({'ddi': self.binary('ddi', NEEDS)})
+        self.assertEqual(value, {'highest': '2.36', 'binaries': {'ddi': '2.36'}})
+        self.assertIn('glibc: ddi needs GLIBC_2.36', log)
+        with self.assertRaises(ValueError) as refused:
+            self.report({'ddi': self.binary('ddi', NEEDS)}, (2, 34))
+        self.assertIn('ddi (GLIBC_2.35, GLIBC_ABI_DT_RELR)', str(refused.exception))
 
     def test_the_highest_version_is_recorded_and_logged(self):
         value, log = self.report({'ddi': self.binary('ddi', LISTING),

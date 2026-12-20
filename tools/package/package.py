@@ -98,6 +98,17 @@ def native_dependencies(binary, target):
 # have it; older readelfs write no `(3)`).
 GLIBC_SYMBOL = re.compile(r'\sUND\s+([^\s@]+)@+GLIBC_(\d+(?:\.\d+)+)\b')
 
+# A version needed of glibc as `readelf --version-info --wide` lists it in
+# the version-needs section (`.gnu.version_r`): `0x0030:   Name: GLIBC_2.34
+# Flags: none  Version: 3`. A requirement may be there and on no symbol
+# (review 7), as `GLIBC_ABI_DT_RELR`, which `-z pack-relative-relocs`
+# links in.
+GLIBC_NEEDED = re.compile(r'^\s*0x[0-9a-fA-F]+:\s+Name:\s+(GLIBC_\S+)\s', re.M)
+
+# The release that first has a version naming none (glibc 2.36's NEWS:
+# DT_RELR, and the GLIBC_ABI_DT_RELR a binary using it needs).
+GLIBC_ABI = {'GLIBC_ABI_DT_RELR': (2, 36)}
+
 
 def glibc_version(text):
     """`2.39` as (2, 39), or None for what is not a version."""
@@ -120,13 +131,34 @@ def version_text(version):
     return '.'.join(str(part) for part in version)
 
 
+def version_needs(listing):
+    """The glibc versions named in the version-needs sections of
+    `listing` (`readelf --version-info`'s): its lines up to the next
+    section's heading."""
+    names = []
+    for block in re.split(r'^(?=\S)', listing, flags=re.M):
+        if block.startswith('Version needs section'):
+            names += GLIBC_NEEDED.findall(block)
+    return names
+
+
 def glibc_needs(listing):
-    """The glibc versions the symbols in `readelf --dyn-syms --wide`'s
-    `listing` need, each with its symbols (`name@GLIBC_x.y`, sorted);
-    empty where none is versioned (GLIBC_PRIVATE is no release)."""
+    """The glibc versions the symbols in `readelf --dyn-syms
+    --version-info --wide`'s `listing` need, each with its symbols
+    (`name@GLIBC_x.y`, sorted), and those its version-needs section
+    names that no symbol does, each with its name (`GLIBC_2.35`,
+    `GLIBC_ABI_DT_RELR`: review 7); empty where none is versioned
+    (GLIBC_PRIVATE is no release)."""
     needs = {}
     for symbol, number in GLIBC_SYMBOL.findall(listing):
         needs.setdefault(glibc_version(number), set()).add(f'{symbol}@GLIBC_{number}')
+    named = {}
+    for name in version_needs(listing):
+        version = GLIBC_ABI.get(name) or glibc_version(name.removeprefix('GLIBC_'))
+        if version and version not in needs:
+            named.setdefault(version, set()).add(name)
+    for version, names in named.items():
+        needs[version] = names
     return {version: sorted(symbols) for version, symbols in needs.items()}
 
 
@@ -134,8 +166,8 @@ def read_glibc_needs(binary, tool='readelf'):
     """`binary`'s glibc needs ([`glibc_needs`]), or the reason they could
     not be read (the tool missing or failing): (needs, None) or (None, why)."""
     try:
-        listing = subprocess.run([tool, '--dyn-syms', '--wide', str(binary)], check=True,
-                                 capture_output=True, text=True).stdout
+        listing = subprocess.run([tool, '--dyn-syms', '--version-info', '--wide', str(binary)],
+                                 check=True, capture_output=True, text=True).stdout
     except FileNotFoundError:
         return None, f'{tool} not found'
     except subprocess.CalledProcessError as failure:
