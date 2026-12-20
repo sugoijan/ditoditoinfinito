@@ -480,8 +480,18 @@ pub struct Read<'a> {
 
 /// The parts' bounds of `song`'s chart `chart` (its own seconds, µs):
 /// the battle plan's checkpoints, every four beats.
-fn bounds(song: &Song, chart: usize) -> Vec<i64> {
+pub(super) fn bounds(song: &Song, chart: usize) -> Vec<i64> {
     ddi_battle_plan::checkpoints(song, chart, &ddi_room::attacks::ATTACKS)
+}
+
+/// The part among `bounds`'s a judgment placed at song second `at` (the
+/// song's own) is in: `at` with [`PLACE_SLACK`], to the microsecond; the
+/// last part takes the rest.
+pub(super) fn part_of(bounds: &[i64], at: f64) -> usize {
+    let us = ddi_battle_plan::micros(at + PLACE_SLACK);
+    bounds
+        .partition_point(|&b| b <= us)
+        .min(bounds.len().max(1) - 1)
 }
 
 /// The ticks a part spans.
@@ -516,9 +526,7 @@ fn judge(song: &Song, chart: usize, read: &Read, bounds: &[i64]) -> Result<Judge
             JudgeEventKind::Held | JudgeEventKind::LetGo | JudgeEventKind::HitMine => time,
             _ => continue,
         } - by.song_offset;
-        let us = ddi_battle_plan::micros(at + PLACE_SLACK);
-        let part = bounds.partition_point(|&b| b <= us).min(parts.len() - 1);
-        let p = &mut parts[part];
+        let p = &mut parts[part_of(bounds, at)];
         match j.kind {
             JudgeEventKind::Tap(t, delta) => {
                 p.taps[t.index()] += 1;

@@ -728,3 +728,66 @@ fn bench_one_chart_s_spots() {
         took.as_secs_f64() * 1000.0
     );
 }
+
+/// A chart with a stop on a part's bound, a warp over another, a note
+/// before beat 0's part ends and a hold over a bound, for
+/// [`the_ratings_parts_are_the_spots_parts`].
+fn stops_and_warps() -> Song {
+    let measure = "1000\n0200\n0010\n0301\n";
+    let notes = vec![measure; 12].join(",\n");
+    let ssc = format!(
+        "#VERSION:0.83;#TITLE:Parts;#OFFSET:-0.1;#BPMS:0=120;#STOPS:8=1.5;#WARPS:20=4;\n#NOTEDATA:;#STEPSTYPE:dance-single;#DIFFICULTY:Hard;#METER:6;#NOTES:\n{notes};\n"
+    );
+    parse_simfile(&ssc, "ssc").unwrap()
+}
+
+/// The chart estimate's expectation by part (`ddi_rating::expected_parts`,
+/// round E3; nothing in the game reads it yet) is read over the parts
+/// the spots cut a chart in, given their bounds: it places a time where
+/// the spots place a judgment ([`part_of`], against `ddi_rating::part_of`)
+/// and has a part for each of theirs. Every bundled Single chart and one
+/// with a stop and a warp, at every judgeable note's time, a hold's end
+/// and each bound's edges. Fails if either side's parts drift.
+#[test]
+fn the_ratings_parts_are_the_spots_parts() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut songs = ddi_library::bundled_charts::songs(&root).unwrap();
+    let odd = stops_and_warps();
+    let b = bounds(&odd, 0);
+    assert_eq!(b[2] - b[1], 3_500_000, "the stop lengthens the third part");
+    assert_eq!(b[4], b[5], "the warp empties the sixth part");
+    songs.push(("stops and warps".into(), odd));
+    let mut charts = 0;
+    for (id, song) in &songs {
+        for (i, c) in song.charts.iter().enumerate() {
+            if c.layout != "dance-single" || c.derivation.is_some() {
+                continue;
+            }
+            charts += 1;
+            let b = bounds(song, i);
+            let player = Player::new(song, i, practice().build(c), PlayOptions::default());
+            let mut times: Vec<f64> = player
+                .judge()
+                .notes()
+                .iter()
+                .filter(|n| n.judgeable)
+                .flat_map(|n| [n.seconds, n.end_seconds])
+                .collect();
+            for &x in &b {
+                let x = x as f64 / 1e6;
+                for d in [-1e-3 - 1e-6, -1e-3, -1e-3 + 1e-6, -1e-6, 0.0, 1e-6] {
+                    times.push(x + d);
+                }
+            }
+            for t in times {
+                assert_eq!(ddi_rating::part_of(&b, t), part_of(&b, t), "{id} {i}: {t}");
+            }
+            let e =
+                ddi_rating::expected_parts(song, i, &b).unwrap_or_else(|e| panic!("{id} {i}: {e}"));
+            for parts in &e.levels {
+                assert_eq!(parts.len(), b.len().max(1), "{id} {i}");
+            }
+        }
+    }
+    assert!(charts >= 20, "{charts} charts");
+}
