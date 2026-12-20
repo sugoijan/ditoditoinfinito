@@ -1248,7 +1248,9 @@ version = "0.1.0"
 dependencies = [
  "ddi-platform",
  "ddi-services-abi",
+ "libc",
  "libloading",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

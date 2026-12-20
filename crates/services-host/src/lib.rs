@@ -12,9 +12,48 @@
 //! The adapter is loaded from one place: `<package>/<ADAPTER_FILE>`, by
 //! its full path, the package's folder given absolute and without `.` or
 //! `..`; the file itself never a link, and the folder it resolves to the
-//! package's own. No search path is asked, no environment variable read,
-//! no working directory looked in. Any doubt is a refusal, and a refusal
+//! package's own. The host reads no environment variable and looks in no
+//! working directory. The system's loader may still map another file of
+//! the adapter's name (macOS's looks in `DYLD_LIBRARY_PATH` by the file's
+//! name before the full path it is given), so once the library is open
+//! the host asks the system which file holds the entry point and refuses
+//! unless it is the file it located, both paths canonical
+//! ([`LoadError::Elsewhere`]). A package reached through a link (its
+//! folder, or one above it) is followed once, by [`locate`]: the
+//! adapter is opened by its resolved path, which is what the system then
+//! names, so such a package loads. Any doubt is a refusal, and a refusal
 //! leaves the game with no platform services at all.
+//!
+//! What this does not defend against, by system. An adapter ships only
+//! in a package signed with the hardened runtime, where macOS's loader
+//! ignores its environment variables; the default package is not, and
+//! carries no adapter.
+//!
+//! - Every system: opening a library runs its initializers, before
+//!   anything can check which file was opened, so a file refused for
+//!   being another has already run its code. A hard link in the package
+//!   to a file elsewhere is the package's file. Between [`locate`] and
+//!   the opening, whoever may write the package's folder can replace
+//!   the file (the comparison is by path, not by content). The package's
+//!   folder is what the caller gives: once wired, the executable's
+//!   folder, which a link (or a hard link) to the game placed in a
+//!   folder someone can write moves there. The adapter's own
+//!   dependencies are found by the system's usual rules.
+//! - macOS: `DYLD_INSERT_LIBRARIES` (any library, into the whole
+//!   process), and the adapter's dependencies through `@rpath`,
+//!   `DYLD_LIBRARY_PATH` and `DYLD_FALLBACK_LIBRARY_PATH`. The adapter
+//!   itself, mapped from `DYLD_LIBRARY_PATH`, is refused, after its
+//!   initializers ran.
+//! - Linux: `LD_PRELOAD` (into the whole process), and the adapter's
+//!   dependencies through `LD_LIBRARY_PATH`, its RPATH or RUNPATH and
+//!   `ld.so.cache`. The adapter itself is never searched for: a path with
+//!   a slash is opened as it is.
+//! - Windows (type-checked only: nothing here has run on Windows): the
+//!   adapter's dependencies are looked for in its folder and the
+//!   system's alone, but KnownDLLs still apply, and a redirection (a
+//!   `.local` folder under the `DevOverrideEnable` policy, or a manifest)
+//!   can stand another file in, which takes an administrator or write
+//!   access to the package's folder.
 
 use std::cell::RefCell;
 use std::path::{Component, Path, PathBuf};
@@ -55,6 +94,9 @@ pub enum LoadError {
     Misaligned,
     /// A function of this version is null in its table: which one.
     NullEntry { entry: &'static str },
+    /// The system holds the entry point in another file than the
+    /// package's adapter, or cannot say which file holds it.
+    Elsewhere,
 }
 
 /// Why the system would not read or open a file: the error's kind or
@@ -118,6 +160,10 @@ impl std::fmt::Display for LoadError {
             ),
             LoadError::Misaligned => write!(f, "{file}'s table is not aligned"),
             LoadError::NullEntry { entry } => write!(f, "{file}'s table has no {entry} function"),
+            LoadError::Elsewhere => write!(
+                f,
+                "the system loaded another file than the package's {file}, or cannot say which"
+            ),
         }
     }
 }
@@ -185,6 +231,76 @@ fn open(path: &Path) -> Result<Library, LoadError> {
         // SAFETY: a library of the game's own package, by its full path,
         // its initializers run as any library's.
         unsafe { Library::new(path) }.map_err(|e| LoadError::Open(Cause::of_loader(&e)))
+    }
+}
+
+/// The file the system holds the code at `address` in, as the system
+/// names it; `None` where it cannot say.
+#[cfg(unix)]
+fn image_of(address: *const std::ffi::c_void) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: `Dl_info` is plain data (integers and pointers), for which
+    // all zeros is a value.
+    let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
+    // SAFETY: `dladdr` only looks `address` up among the images loaded
+    // (it reads nothing at it) and writes `info`, ours.
+    if unsafe { libc::dladdr(address, &mut info) } == 0 || info.dli_fname.is_null() {
+        return None;
+    }
+    // SAFETY: `dli_fname` is a NUL-terminated string the loader keeps
+    // while the image stays loaded, which the caller's library keeps it;
+    // it is copied here at once.
+    let name = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) };
+    Some(PathBuf::from(std::ffi::OsStr::from_bytes(name.to_bytes())))
+}
+
+/// The file the system holds the code at `address` in, as the system
+/// names it; `None` where it cannot say.
+#[cfg(windows)]
+fn image_of(address: *const std::ffi::c_void) -> Option<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::Foundation::HMODULE;
+    use windows_sys::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        GetModuleFileNameW, GetModuleHandleExW,
+    };
+    let mut module: HMODULE = std::ptr::null_mut();
+    // SAFETY: with `FROM_ADDRESS` the name argument is an address looked
+    // up among the modules loaded (nothing is read at it); `module` is
+    // ours to write; `UNCHANGED_REFCOUNT` takes no reference, the
+    // caller's library keeping the module loaded.
+    let found = unsafe {
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            address.cast(),
+            &mut module,
+        )
+    };
+    if found == 0 || module.is_null() {
+        return None;
+    }
+    let mut name = vec![0u16; 32_768];
+    // SAFETY: `name` is ours, as long as the length given; the system
+    // writes at most that many units into it.
+    let n = unsafe { GetModuleFileNameW(module, name.as_mut_ptr(), name.len() as u32) } as usize;
+    // 0: failed; the whole buffer: cut short.
+    if n == 0 || n >= name.len() {
+        return None;
+    }
+    Some(PathBuf::from(std::ffi::OsString::from_wide(&name[..n])))
+}
+
+/// Whether `held`, the file the system says it loaded, is `located`, the
+/// adapter [`locate`] found (canonical): `held` made canonical first, so
+/// that a link on the way to either is followed alike.
+fn same_file(located: &Path, held: Option<&Path>) -> Result<(), LoadError> {
+    let held = held
+        .and_then(|h| h.canonicalize().ok())
+        .ok_or(LoadError::Elsewhere)?;
+    if held == located {
+        Ok(())
+    } else {
+        Err(LoadError::Elsewhere)
     }
 }
 
@@ -275,6 +391,9 @@ impl Adapter {
         let entry: abi::Entry = unsafe { library.get::<abi::Entry>(abi::ENTRY) }
             .map(|s| *s)
             .map_err(|_| LoadError::NoEntry)?;
+        // Before anything of it is called: the file the system took it
+        // from is the one located, not another of the same name.
+        same_file(&path, image_of(entry as *const std::ffi::c_void).as_deref())?;
         let host = abi::HostInfo::current();
         // SAFETY: the contract's entry point; `host` lives through the
         // call, and the contract lets the adapter keep no pointer to it.
@@ -565,6 +684,48 @@ mod tests {
             std::os::unix::fs::symlink(inside.join("real"), inside.join(ADAPTER_FILE)).unwrap();
             assert_eq!(locate(&inside), Err(LoadError::Link));
         }
+    }
+
+    /// The comparison the host makes once a library is open: the file
+    /// the system says it loaded is the located one, canonical both, or
+    /// the library is refused. The system's own answer for code of this
+    /// test is this test's executable.
+    #[test]
+    fn only_the_located_file_is_kept() {
+        let dir = scratch("same-file");
+        std::fs::write(dir.join(ADAPTER_FILE), b"x").unwrap();
+        let located = locate(&dir).unwrap();
+        assert_eq!(same_file(&located, Some(&located)), Ok(()));
+        // A file of the same name in another folder.
+        let other = scratch("same-file-other");
+        std::fs::write(other.join(ADAPTER_FILE), b"x").unwrap();
+        assert_eq!(
+            same_file(&located, Some(&other.join(ADAPTER_FILE))),
+            Err(LoadError::Elsewhere)
+        );
+        // No answer, or a file that is not there.
+        assert_eq!(same_file(&located, None), Err(LoadError::Elsewhere));
+        assert_eq!(
+            same_file(&located, Some(&other.join("gone"))),
+            Err(LoadError::Elsewhere)
+        );
+        #[cfg(unix)]
+        {
+            // A package reached through a link to its folder: located
+            // as its resolved path, and the system's name for the file
+            // through the link is the same file.
+            let link = scratch("same-file-link").join("package");
+            std::os::unix::fs::symlink(&dir, &link).unwrap();
+            let through = locate(&link).unwrap();
+            assert_eq!(through, located);
+            assert_eq!(same_file(&through, Some(&link.join(ADAPTER_FILE))), Ok(()));
+        }
+        fn here() {}
+        let exe = std::env::current_exe().unwrap().canonicalize().unwrap();
+        assert_eq!(
+            same_file(&exe, image_of(here as *const std::ffi::c_void).as_deref()),
+            Ok(())
+        );
     }
 
     #[test]
