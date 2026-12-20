@@ -66,6 +66,9 @@ struct Heard {
     /// stage committed them.
     launched: usize,
     against: usize,
+    /// The marks at the play's end (round MK2): those earned and the one
+    /// asked for, by name, as the debug record says them.
+    marks: Vec<(String, String)>,
 }
 
 /// A one-stage practice match under the attacks' battle on Beatucada's
@@ -214,6 +217,14 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
         moments: marked("a battle's moment told"),
         launched: committed("from"),
         against: committed("to"),
+        marks: said
+            .all("a stage's marks at the play's end")
+            .iter()
+            .map(|r| {
+                let f = |k| common::said::text(r, k).unwrap_or_default();
+                (f("earned"), f("asked"))
+            })
+            .collect(),
     })
 }
 
@@ -347,9 +358,11 @@ fn a_scratch_pack_s_attack_lines_are_said_in_a_practice_stage() {
 /// practice stage's battle lines from the assets, the two attack lines
 /// among them, each by its own line (never a play's routine line but the
 /// combo lines, `battle-voice-v1`; the play's end says the autoplay's
-/// lamp's line, cleared for Absolute Dito, then the results its grade's
-/// line and the places as the standings show them, step 2 of plan
-/// `announcer-revamp`; never one in another's place), the
+/// lamp's line, cleared for Absolute Dito, or since round MK2 the
+/// highest mark the play earned in cleared's place, here every shock
+/// dodged, then the results its grade's line and the places as the
+/// standings show them, step 2 of plan `announcer-revamp`; never one in
+/// another's place), the
 /// autoplayed player's steps up as their new charts begin, and the status
 /// line shows only the moments passed over for a line that mattered as
 /// much: a launch in a quiet moment is said, one over an attack against
@@ -395,17 +408,32 @@ fn our_announcers_say_the_battle_lines_in_a_practice_stage() {
             "{key}: {:?}",
             heard.spoken
         );
-        // The autoplay's Absolute Dito: cleared, then the grade's line as
-        // it lands, then the stage's place and the match's (or the
-        // standings' change).
-        let at = heard.spoken.iter().position(|l| l == "gameplay cleared");
+        // The autoplay's Absolute Dito: cleared's place taken by the
+        // highest mark earned (round MK2: every shock dodged, the attacks
+        // against the player all avoided, and never in trouble below it;
+        // the CPUs never went out under an attack of the player's), then
+        // the grade's line as it lands, then the stage's place and the
+        // match's (or the standings' change).
+        assert_eq!(
+            heard.marks,
+            [(
+                "every shock dodged, never in trouble".to_string(),
+                "every shock dodged".to_string()
+            )],
+            "{key}"
+        );
+        let at = heard
+            .spoken
+            .iter()
+            .position(|l| l == "battle mark every shock dodged");
         let at = at.unwrap_or_else(|| panic!("{key}: {:?}", heard.spoken));
         assert_eq!(heard.spoken[at + 1], "evaluation grade absolute", "{key}: {:?}", heard.spoken);
         assert!(heard.spoken[at + 2].starts_with("battle stage "), "{key}: {:?}", heard.spoken);
         // The results' lines are said on the play's sound kept for them:
-        // none of the play's own lines' ends, which stop at cleared.
+        // none of the play's own lines' ends, which stop at the mark.
         assert_eq!(heard.ends.len(), at + 1, "{key}");
-        assert_eq!(said("gameplay cleared"), 1, "{key}: {:?}", heard.spoken);
+        assert_eq!(said("gameplay cleared"), 0, "{key}: {:?}", heard.spoken);
+        assert_eq!(said("battle mark every shock dodged"), 1, "{key}: {:?}", heard.spoken);
         assert_eq!(said("gameplay failed"), 0, "{key}: {:?}", heard.spoken);
         assert!(!heard.spoken.iter().any(|l| l.contains("full combo")), "{key}: {:?}", heard.spoken);
         assert!(heard.spoken.iter().any(|l| combo(l)), "{key}: a combo line: {:?}", heard.spoken);

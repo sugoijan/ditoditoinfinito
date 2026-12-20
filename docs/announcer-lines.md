@@ -655,6 +655,10 @@ more. Someone watching the stage hears none of them.
 | `battle eliminated` | Your life runs out: you are out of the stage | `gameplay failed` |
 | `battle last one standing` | Everyone else is out before the song ends: you alone win the stage, as it is decided (the song goes on for you) | `battle stage won` |
 | `battle stage drawn` | You share the stage's first place as it is decided (the last ones out together) | nothing |
+| `battle mark knockout` | At the end of your play, in place of `gameplay cleared` (a plain clear or ABSOLUTE DITO; since 2026-12-20): an attack you sent was still on its way or under way when the player it was sent to went out. The highest mark | `gameplay cleared` |
+| `battle mark climbed back` | The same, where no higher mark was earned: under "Charts: Adaptive" you stepped down, later stepped up, and ended on a chart as hard as the one you started on, or harder | `gameplay cleared` |
+| `battle mark every shock dodged` | The same: shocks reached your field and you stepped on none of them (none still to come as your play ended) | `gameplay cleared` |
+| `battle mark never in trouble` | The same: an attack reached your field and your life never went under half | `gameplay cleared` |
 | `battle stage first` | On the results, as the points come in: first in the stage | `battle stage won` |
 | `battle stage first shared` | The same, first shared | `battle stage first`, `battle stage drawn` |
 | `battle stage second`, `third` | The same, second or third | `battle stage not won` |
@@ -671,6 +675,16 @@ more. Someone watching the stage hears none of them.
 A stage opens with one line, never two: the match's beginning on its
 first stage (a one-stage match's too), the final stage's on its last
 (an open match's song marked as its last included), else the stage's.
+
+A stage's marks (since 2026-12-20) are feats of your own in a stage,
+read at your play's end from what your own device knows then. Where
+the end would say `gameplay cleared` (a plain clear or ABSOLUTE DITO),
+the highest mark you earned is said in its place, in the order of the
+table above, one only; a pack without that mark's line says `cleared`,
+never a lower mark. A lamp above a plain clear says its own line and
+no mark; a failed or quit play, and a stage you watch, none. Online a
+knockout counts only once the other player's going out has reached
+your device by the play's end.
 
 `here we go` still ends half a second before the first note. One line
 speaks at a time, as "When two lines meet" says; a line about a moment

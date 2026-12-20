@@ -12,4 +12,4 @@ results on the play's sound: 17 moments, 10 lines, 1172 bytes (1564 in the recor
 stage 1 of 2: 5 moments, 5 lines, 715 bytes (956 in the record), 2023 JSON
 stage 2 of 2, revealed: 4 moments, 4 lines, 687 bytes (916 in the record), 1706 JSON
 a stage without presses: 11 moments, 5 lines, 713 bytes (952 in the record), 2514 JSON
-a stage of attacks: 14 moments, 14 lines, 1272 bytes (1696 in the record), 4863 JSON
+a stage of attacks: 14 moments, 14 lines, 1304 bytes (1740 in the record), 4906 JSON

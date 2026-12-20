@@ -1901,8 +1901,20 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // The lines of the player's own play's end, after what the
             // battle just told (`battle-voice-v2`; cleared and failed
             // giving way to the outcome's line the results will say,
-            // `battle-voice-v3`).
-            self.announcer.stage_play_end(&mut *self.audio, now);
+            // `battle-voice-v3`); the play's highest mark in cleared's
+            // place (plan `announcer-revamp`, section 2.23), read from this
+            // device's battle only as the end is told, and only where the
+            // player competes (a watched stage has none).
+            let (battle, player) = (self.battle.as_ref(), &self.player);
+            let marks = || {
+                battle
+                    .filter(|b| b.competes())
+                    .map_or_else(Vec::new, |b| {
+                        crate::battle::marks::earned(&b.mark_facts(player))
+                    })
+            };
+            self.announcer
+                .stage_play_end_marked(&mut *self.audio, now, marks);
             self.settle_told();
         }
 

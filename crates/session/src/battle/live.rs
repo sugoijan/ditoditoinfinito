@@ -1248,6 +1248,12 @@ impl Live {
         }
     }
 
+    /// Checkpoint `k`'s song time (µs) by the stage's battle plan, where
+    /// this device has the plan.
+    pub(crate) fn checkpoint_us(&self, k: usize) -> Option<i64> {
+        self.plan.as_ref()?.checkpoints_us.get(k).copied()
+    }
+
     /// How far behind this play's song time (seconds) a remote
     /// competitor's field is drawn: the view's delay, less this device's
     /// correction, plus that competitor's (its notes and moments are on

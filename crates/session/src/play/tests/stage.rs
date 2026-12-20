@@ -16,6 +16,7 @@ mod ends;
 mod grades;
 mod heard;
 mod live;
+mod marks;
 mod pinned;
 mod rule_changes;
 mod song_end;

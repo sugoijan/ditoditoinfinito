@@ -1,0 +1,415 @@
+//! A battle stage's marks (plan `announcer-revamp`, section 2.23, round
+//! MK2; `crate::battle::marks`) in practice stages played to their end:
+//! each read from the play's own facts, the highest earned said in
+//! cleared's place, cleared where the pack lacks its line, none where a
+//! lamp above a plain Clear is told; and the two points the plan left to
+//! these tests (shocks pending at the end; a winner played on after
+//! their gauge emptied).
+
+use super::step_down::HARD;
+use super::*;
+use crate::battle::marks::{self, Facts};
+use ddi_library::announcer::BattleMark;
+
+const CLEARED: &str = "gameplay cleared";
+const KNOCKOUT: &str = "battle mark knockout";
+const CLIMBED_BACK: &str = "battle mark climbed back";
+const DODGED: &str = "battle mark every shock dodged";
+const NEVER: &str = "battle mark never in trouble";
+const MARKS: [&str; 4] = [KNOCKOUT, CLIMBED_BACK, DODGED, NEVER];
+
+/// A voice of cleared and the marks but those `without`.
+fn voice_without(without: &[&str]) -> crate::announcer::SharedVoice<f64> {
+    let folders: Vec<&str> = std::iter::once(CLEARED)
+        .chain(MARKS)
+        .filter(|f| !without.contains(f))
+        .collect();
+    voice_of(&folders)
+}
+
+/// The end lines said: cleared and the marks, in order.
+fn ends_said(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<String> {
+    said_by(s)
+        .into_iter()
+        .filter(|f| f == CLEARED || f.starts_with("battle mark") || f.starts_with("gameplay lamp"))
+        .collect()
+}
+
+/// The marks the play earned, as its end read them.
+fn facts(s: &PlaySession<FakeAudio, FakeInputs>) -> Facts {
+    s.battle().unwrap().mark_facts(&s.player)
+}
+
+fn lamp(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<ddi_engine::rules::ddi::Lamp> {
+    s.player.results_brief().ddi.map(|d| d.lamp)
+}
+
+/// The stage of `order` autoplayed with `voice` (`bias`: the
+/// autoplayer's lateness), `keys` queued: the session at its end.
+fn voiced(
+    song: &Song,
+    order: &StageOrder,
+    bias: f64,
+    keys: &[(f64, &str, bool)],
+    voice: crate::announcer::SharedVoice<f64>,
+) -> PlaySession<FakeAudio, FakeInputs> {
+    let clock: Clock = Rc::new(RefCell::new(0.0));
+    let settings = Settings::default();
+    let mut inputs = FakeInputs::new(&clock);
+    for &(at, code, pressed) in keys {
+        inputs.key(at, code, pressed);
+    }
+    let mut config = SessionConfig::from_settings(&settings, true, None);
+    config.opponents = Some(order.setup.clone());
+    config.auto_bias = bias;
+    let mut s = PlaySession::start(
+        song,
+        order.chart.index,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.0),
+        110.0,
+        inputs,
+    )
+    .unwrap();
+    s.set_voice(voice);
+    run(&mut s, &clock, 60.0, 300.0).expect("the stage ends");
+    s
+}
+
+/// The debug records of the marks at the play's end: the marks earned
+/// and the one asked for, by name.
+fn records(cap: &ddi_log::testing::Capture) -> Vec<(String, String)> {
+    let text = |r: &ddi_log::Record, f: &str| match r.field(f) {
+        Some(ddi_log::Value::Str(s)) => s.to_string(),
+        other => panic!("{f}: {other:?}"),
+    };
+    cap.records()
+        .iter()
+        .filter(|r| r.message == "a stage's marks at the play's end")
+        .inspect(|r| {
+            assert_eq!(
+                (r.level, r.target.as_ref()),
+                (ddi_log::Level::Debug, "ddi::announcer")
+            )
+        })
+        .map(|r| (text(r, "earned"), text(r, "asked")))
+        .collect()
+}
+
+/// An Adaptive practice stage on chart `chart`, `cpus` CPUs at `level`.
+fn adaptive(song: &Song, cpus: u16, level: u8, chart: usize) -> StageOrder {
+    let mut room = attacks_room(cpus, level);
+    let rules = MatchRules {
+        charts: ddi_room::Charts::Adaptive,
+        easiest: ddi_room::AtEasiest::Out,
+        ..room.rules().clone()
+    };
+    room.save_rules(rules).unwrap();
+    let mut now = 0;
+    begin_at(song, &mut room, &mut now, chart)
+}
+
+/// The host second of song second `t` in every play of a stage (its
+/// lead-in), as `s` has it.
+fn host_of(s: &PlaySession<FakeAudio, FakeInputs>, t: f64) -> f64 {
+    t + 10.0 - s.player.clock().song_time_at_host(HostTime(10.0))
+}
+
+/// Knockout, in practice: one of the player's attacks was still active
+/// (from its checkpoint to its clearing) when its recipient, a CPU
+/// judged on this device, went out; exact. Said in cleared's place
+/// (the play an Absolute Dito, whose line is cleared), the highest of
+/// the marks earned; a pack without its line says cleared, never a lower
+/// mark. One debug record says the marks earned and the one asked for.
+#[test]
+fn a_knockout_is_said_in_cleared_s_place_and_cleared_where_the_pack_lacks_it() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(7, 1);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, HARD);
+    let cap = ddi_log::testing::capture("ddi::announcer=debug");
+    let s = voiced(&song, &order, 0.0, &[], voice_without(&[]));
+    assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::AbsoluteDito));
+    let b = s.battle().unwrap();
+    let ledger = b.attacks().unwrap().ledger();
+    // The attack that knocked out, by the ledger and the CPU's own play.
+    let knocked: Vec<_> = ledger
+        .attacks()
+        .iter()
+        .filter(|x| x.sender == order.me)
+        .filter(|x| {
+            let seat = order
+                .cpus
+                .iter()
+                .position(|c| c.participant == x.recipient)
+                .unwrap();
+            let out = b.opponent_player(seat).unwrap().gauge_failed_at();
+            let from = ledger.checkpoints_us()[x.checkpoint];
+            out.is_some_and(|o| (from..=x.clear_us).contains(&ddi_battle_plan::micros(o)))
+        })
+        .collect();
+    assert!(!knocked.is_empty(), "{:?}", ledger.attacks());
+    for x in &knocked {
+        assert_eq!(
+            x.state,
+            ddi_room::attacks::AttackState::Expired,
+            "its recipient out"
+        );
+    }
+    let f = facts(&s);
+    assert!(marks::knockout(&f.sent), "{f:?}");
+    let earned = marks::earned(&f);
+    assert_eq!(earned[0], BattleMark::Knockout, "{earned:?}");
+    assert_eq!(ends_said(&s), [KNOCKOUT]);
+    assert_eq!(
+        records(&cap),
+        [(marks::names(&earned), "knockout".to_string())]
+    );
+    // A pack without the knockout's line: cleared, not the next mark.
+    let s = voiced(&song, &order, 0.0, &[], voice_without(&[KNOCKOUT]));
+    assert_eq!(ends_said(&s), [CLEARED]);
+    drop(cap);
+}
+
+/// The stage of `order` autoplayed, but nothing pressed from host second
+/// `from` until the player's first step (down); then autoplayed again on
+/// the chart stepped to. The session at its end.
+fn dipped(
+    song: &Song,
+    order: &StageOrder,
+    from: f64,
+    voice: crate::announcer::SharedVoice<f64>,
+) -> PlaySession<FakeAudio, FakeInputs> {
+    let (mut s, clock) = stage_session(song, order, true, &[]);
+    s.set_voice(voice);
+    let mut kept: Option<AutoPlay> = None;
+    let mut dipped = false;
+    loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        if !dipped && kept.is_none() && now >= from {
+            assert!(s.player.steps().is_empty(), "no step before the dip");
+            kept = s.auto.take();
+        }
+        if let Some(mut a) = kept.take_if(|_| !s.player.steps().is_empty()) {
+            dipped = true;
+            let heard = s.player.clock().heard_now(HostTime(now));
+            a.events = ddi_engine::autoplay::script(s.player.judge().notes(), a.bias);
+            a.next = a.events.partition_point(|p| p.press < heard + 0.05);
+            s.auto = Some(a);
+        }
+        let (_, event) = s.tick(HostTime(now));
+        if event.is_some() {
+            break;
+        }
+        assert!(now < 400.0, "the stage never ended");
+    }
+    assert!(dipped, "the player stepped down");
+    s
+}
+
+/// Climbed back, under Adaptive: on Hard, nothing pressed from the 20th
+/// second until the life runs out (a step down to Medium), then played
+/// again: up to Hard, then Challenge. The play ends above where it
+/// started, on a plain Clear (the misses' breaks): climbed back, said.
+#[test]
+fn climbed_back_is_a_step_down_then_up_to_the_start_or_above() {
+    let song = bundled("beatucada");
+    let order = adaptive(&song, 3, 8, HARD);
+    let s = dipped(&song, &order, 20.0, voice_without(&[]));
+    assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::Clear));
+    let steps: Vec<bool> = s.player.steps().iter().map(|st| st.up).collect();
+    assert_eq!(steps, [false, true, true]);
+    let f = facts(&s);
+    let climb = f.climb.clone().expect("Adaptive");
+    assert_eq!(climb.start, 0);
+    assert_eq!(climb.steps, [(false, -1), (true, 0), (true, 1)]);
+    // The step down emptied the gauge: never in trouble is not given.
+    assert_eq!(f.lowest_life, 0.0);
+    assert_eq!(
+        marks::earned(&f),
+        [BattleMark::ClimbedBack, BattleMark::EveryShockDodged]
+    );
+    assert_eq!(ends_said(&s), [CLIMBED_BACK]);
+}
+
+/// Every shock dodged and never in trouble, autoplayed against three
+/// eight-star CPUs: every shock in the play avoided, the life never
+/// under its start (one half); the higher said. A pack without it says
+/// cleared, not never in trouble. Two shocks stepped on (a plain Clear,
+/// the life still never under half): never in trouble alone, said. A
+/// lamp above Clear (a play a little late, never breaking the combo):
+/// its line, no mark, none asked for.
+#[test]
+fn every_shock_dodged_and_never_in_trouble_and_none_under_a_lamp_above_clear() {
+    use ddi_engine::rules::ddi::Lamp;
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, LONG);
+    let cap = ddi_log::testing::capture("ddi::announcer=debug");
+    let s = voiced(&song, &order, 0.0, &[], voice_without(&[]));
+    assert_eq!(lamp(&s), Some(Lamp::AbsoluteDito));
+    let f = facts(&s);
+    let shocks = f.shocks.unwrap();
+    assert!(
+        shocks.avoided >= 4 && shocks.hit == 0 && shocks.pending == 0,
+        "{shocks:?}"
+    );
+    assert_eq!(f.lowest_life, 0.5, "the start's, never under it");
+    assert_eq!(
+        marks::earned(&f),
+        [BattleMark::EveryShockDodged, BattleMark::NeverInTrouble]
+    );
+    assert_eq!(ends_said(&s), [DODGED]);
+    let s = voiced(&song, &order, 0.0, &[], voice_without(&[DODGED]));
+    assert_eq!(ends_said(&s), [CLEARED]);
+    // Two shocks of the first attack against the player stepped on,
+    // each its lane's key 30 ms before it.
+    let mines = s.player.hazards().unwrap().mines().to_vec();
+    let keys: Vec<(f64, &str, bool)> = mines[..2]
+        .iter()
+        .flat_map(|m| {
+            let key = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"][usize::from(m.lane)];
+            let at = host_of(&s, m.seconds - 0.03);
+            [(at, key, true), (at + 0.06, key, false)]
+        })
+        .collect();
+    let s = voiced(&song, &order, 0.0, &keys, voice_without(&[]));
+    assert_eq!(lamp(&s), Some(Lamp::Clear));
+    let f = facts(&s);
+    assert_eq!(f.shocks.unwrap().hit, 2, "{f:?}");
+    assert!(f.lowest_life >= marks::NEVER_IN_TROUBLE_LIFE, "{f:?}");
+    assert_eq!(marks::earned(&f), [BattleMark::NeverInTrouble]);
+    assert_eq!(ends_said(&s), [NEVER]);
+    assert_eq!(records(&cap).len(), 3, "one a play");
+    // A little late on every note: a lamp above Clear, its line said
+    // (cleared where the pack lacks it, as here), no mark asked for.
+    let late = voiced(&song, &order, 0.03, &[], voice_without(&[]));
+    let l = lamp(&late).unwrap();
+    assert!(l > Lamp::Clear && l != Lamp::AbsoluteDito, "{l:?}");
+    assert!(marks::earned(&facts(&late)).contains(&BattleMark::EveryShockDodged));
+    assert_eq!(ends_said(&late), [CLEARED]);
+    assert_eq!(records(&cap).len(), 3, "no mark asked for under a lamp");
+    drop(cap);
+}
+
+/// Open point 1 (plan 2.23): shocks can still be pending at the end. A
+/// play ends once its chart's notes are judged and a second has passed
+/// (`Player::update_at`: `end_time`, `Judge::all_resolved`); its battle
+/// shocks are not waited for. Under Adaptive the chart a player is on
+/// may end before the stage chart's last attack's shocks: put here as a
+/// shock two seconds past the last note of the chart the play ends on
+/// (beatucada's charts end too close together, and its last shocks too
+/// early, for an attack to do so). The play ends with it pending: every
+/// shock dodged is not given; never in trouble still is (an attack
+/// reached the field).
+#[test]
+fn a_shock_still_pending_at_the_end_gives_no_every_shock_dodged() {
+    let song = bundled("beatucada");
+    let order = adaptive(&song, 3, 8, single_medium(&song));
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    s.set_voice(voice_without(&[]));
+    let mut put = false;
+    loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        let heard = s.player.clock().heard_now(HostTime(now));
+        let last = s.player.judge().last_end_seconds().unwrap();
+        if !put && heard > last - 2.0 {
+            let tick = s
+                .player
+                .judge()
+                .notes()
+                .iter()
+                .filter(|n| n.judgeable)
+                .map(|n| n.note.tick)
+                .max()
+                .unwrap();
+            // Two seconds past the last note (four beats at 120 BPM or
+            // faster).
+            let mut at = tick;
+            while s.player.timing().seconds_at(at) < last + 2.0 {
+                at = ddi_chart::Tick(at.0 + 12);
+            }
+            let shock = ddi_engine::battle::Hazard { tick: at, lane: 0 };
+            s.player.add_hazards(&[shock]).expect("put in");
+            put = true;
+        }
+        let (_, event) = s.tick(HostTime(now));
+        if event.is_some() {
+            break;
+        }
+        assert!(now < 400.0, "the stage never ended");
+    }
+    assert!(s.player.finished() && !s.player.failed());
+    assert!(!s.player.steps().is_empty(), "Adaptive: the play stepped");
+    let mines = s.player.hazards().unwrap().mines();
+    assert_eq!(
+        mines.last().unwrap().state,
+        ddi_engine::battle::HazardState::Pending,
+        "the end does not wait for it"
+    );
+    let f = facts(&s);
+    let shocks = f.shocks.unwrap();
+    assert_eq!((shocks.hit, shocks.pending), (0, 1), "{shocks:?}");
+    let earned = marks::earned(&f);
+    assert!(
+        !earned.contains(&BattleMark::EveryShockDodged),
+        "{earned:?}"
+    );
+    assert!(earned.contains(&BattleMark::NeverInTrouble), "{earned:?}");
+    assert_eq!(ends_said(&s), [NEVER]);
+}
+
+/// Beatucada's Medium single.
+fn single_medium(song: &Song) -> usize {
+    song.charts
+        .iter()
+        .position(|c| {
+            c.layout == "dance-single"
+                && c.difficulty == ddi_chart::Difficulty::Medium
+                && c.derivation.is_none()
+        })
+        .unwrap()
+}
+
+/// Open point 2 (plan 2.23): a winner who played on after their gauge
+/// emptied ends on a plain Clear. Seven one-star CPUs go out early on
+/// Hard; the player, the decided winner, stops pressing: their fail is
+/// Off (`FailPolicy::Off`), the gauge empties (its first emptying
+/// kept), the play is not failed, and its lamp is Clear (DDI's
+/// `Lamp::of`, the misses' breaks). The marks may then be said; never
+/// in trouble is not given (the gauge emptied).
+#[test]
+fn a_winner_played_on_after_the_gauge_emptied_ends_on_a_plain_clear() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(7, 0);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, HARD);
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    s.set_voice(voice_without(&[]));
+    loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        if s.battle().is_some_and(|b| b.won()) {
+            s.auto = None;
+        }
+        let (_, event) = s.tick(HostTime(now));
+        if event.is_some() {
+            break;
+        }
+        assert!(now < 400.0, "the stage never ended");
+    }
+    assert!(s.battle().unwrap().won());
+    assert_eq!(s.player.ruleset().fail, ddi_engine::FailPolicy::Off);
+    assert!(s.player.gauge_failed_at().is_some(), "the gauge emptied");
+    assert!(!s.player.failed());
+    assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::Clear));
+    // The CPUs out before any attack: no mark earned, cleared said.
+    let f = facts(&s);
+    assert_eq!(f.lowest_life, 0.0);
+    assert_eq!(marks::earned(&f), []);
+    assert_eq!(ends_said(&s), [CLEARED]);
+}

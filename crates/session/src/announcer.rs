@@ -4162,6 +4162,23 @@ impl<B> Announcer<B> {
     /// the results as their standings show them
     /// ([`Announcer::stage_standing`]).
     pub fn stage_play_end<A: AudioBackend<Buffer = B>>(&mut self, audio: &mut A, now: f64) {
+        self.stage_play_end_marked(audio, now, Vec::new);
+    }
+
+    /// [`Announcer::stage_play_end`] with the play's marks (plan
+    /// `announcer-revamp`, section 2.23; `crate::battle::marks`), asked
+    /// for only as the end is told: under DDI, where the end says cleared
+    /// (a plain Clear, Absolute Dito), the highest mark earned in its
+    /// place (the core's `end_mark`, its line `battle mark …`, falling
+    /// back on cleared where the pack lacks it); with a lamp above Clear
+    /// the lamp's line and no mark; failed, none. A debug record says the
+    /// marks earned and the one asked for.
+    pub fn stage_play_end_marked<A: AudioBackend<Buffer = B>>(
+        &mut self,
+        audio: &mut A,
+        now: f64,
+        marks: impl FnOnce() -> Vec<ddi_library::announcer::BattleMark>,
+    ) {
         let Some((failed, full, lamp)) = self.stage.as_mut().and_then(|s| s.ending.take()) else {
             return;
         };
@@ -4169,10 +4186,20 @@ impl<B> Announcer<B> {
             return;
         }
         let t = now + LEAD;
-        let batch: Vec<Raised> = moments::end_lines_of(failed, full, lamp)
-            .into_iter()
-            .map(|l| moments::of(l, t))
-            .collect();
+        let mut lines = moments::end_lines_of(failed, full, lamp);
+        if lamp.is_some() && lines == [Line::Cleared] {
+            let earned = marks();
+            ddi_log::debug!(
+                target: "ddi::announcer",
+                earned = %crate::battle::marks::names(&earned),
+                asked = earned.first().map_or("none", |m| m.name()),
+                "a stage's marks at the play's end"
+            );
+            if let Some(&mark) = earned.first() {
+                lines = vec![Line::Mark(mark)];
+            }
+        }
+        let batch: Vec<Raised> = lines.into_iter().map(|l| moments::of(l, t)).collect();
         self.decide(audio, t, &batch);
     }
 

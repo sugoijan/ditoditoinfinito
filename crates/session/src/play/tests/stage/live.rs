@@ -658,6 +658,90 @@ fn the_rooms_attacks_go_into_the_plays_and_onto_the_fields() {
     }
 }
 
+/// A knockout online (plan `announcer-revamp`, section 2.23, round
+/// MK2): Bob stops pressing as the room commits Alice's first attack
+/// against him and goes out while it is active. Alice's device reads his
+/// going out from his live stream's end (`StreamEnd::Out`, on the room's
+/// clock, the attacks' too), never before it came: while his own play
+/// had emptied and her device had not heard, no knockout was read. At
+/// her play's end the mark is earned and said in cleared's place.
+#[test]
+fn a_knockout_online_is_read_from_the_recipient_s_stream_once_it_says_out() {
+    use crate::battle::marks;
+    let song = bundled("beatucada");
+    let r = Room::new(
+        &[("alice", Intent::Play), ("bob", Intent::Play)],
+        Some(Latency {
+            down_ms: 40,
+            down_jitter_ms: 80,
+            up_ms: 40,
+            up_jitter_ms: 80,
+            seed: 9,
+        }),
+    );
+    // The picked chart, out when life runs out: Bob out at his gauge's
+    // first emptying.
+    for _ in 0..10 {
+        r.run(0.5);
+        if r.rooms.iter().all(|x| x.borrow().room_now().is_some()) {
+            break;
+        }
+    }
+    let mut rules = r.rooms[0].borrow().rules().clone();
+    rules.charts = ddi_room::Charts::AsPicked;
+    rules.set_life_out(ddi_room::AtEasiest::Out);
+    r.rooms[0].borrow_mut().save_rules(rules).unwrap();
+    let orders = pick_and_ready(&r, &song, true, 0);
+    assert!(!orders[0].as_ref().unwrap().rules.adaptive());
+    let ids: Vec<_> = r.rooms.iter().map(|x| x.borrow().me()).collect();
+    let mut plays = sessions(&r, &song, &orders, &[0.0, 0.0]);
+    plays[0].set_voice(super::voice_of(&[
+        "gameplay cleared",
+        "battle mark knockout",
+        "battle mark every shock dodged",
+        "battle mark never in trouble",
+    ]));
+    let mut stopped = false;
+    let mut behind = false;
+    let mut ended = play_out(&r, &mut plays, 200.0, |_, plays| {
+        let committed = {
+            let server = r.server.borrow();
+            let live = server.live().unwrap().stage_or_last().unwrap();
+            live.ledger().is_some_and(|l| {
+                l.attacks()
+                    .iter()
+                    .any(|a| a.sender == ids[0] && a.recipient == ids[1])
+            })
+        };
+        if committed && !stopped {
+            plays[1].auto = None;
+            stopped = true;
+        }
+        if plays[1].player.gauge_failed_at().is_some() && !plays[0].player.finished() {
+            let f = plays[0].battle().unwrap().mark_facts(&plays[0].player);
+            if f.sent.iter().all(|x| x.out_us.is_none()) {
+                behind = true;
+            }
+        }
+    });
+    assert!(stopped, "Alice attacked Bob");
+    assert!(behind, "a frame where Bob was out and Alice's device had not heard");
+    let (_, alice) = ended[0].take().expect("Alice's play ended");
+    assert!(alice.confirmed_early);
+    let server = r.server.borrow();
+    let live = server.live().unwrap().stage_or_last().unwrap();
+    let Some(StreamEnd::Out { at_us }) = live.end(ids[1]) else {
+        panic!("Bob went out: {:?}", live.end(ids[1]));
+    };
+    let f = plays[0].battle().unwrap().mark_facts(&plays[0].player);
+    assert!(f.sent.iter().all(|x| x.out_us == Some(at_us)), "{f:?}");
+    assert!(marks::knockout(&f.sent), "{f:?}");
+    assert_eq!(marks::earned(&f)[0], ddi_library::announcer::BattleMark::Knockout);
+    let said = super::said_by(&plays[0]);
+    assert!(said.iter().any(|f| f == "battle mark knockout"), "{said:?}");
+    assert!(!said.iter().any(|f| f == "gameplay cleared"), "{said:?}");
+}
+
 /// A member who watches gets the live stage: the music from the room's
 /// instant, every competitor's field fed by the frames (a second behind),
 /// the room's attacks between them; nothing of their own is streamed.

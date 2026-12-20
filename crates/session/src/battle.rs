@@ -44,6 +44,7 @@ pub mod attacks;
 pub mod cpus;
 pub mod feed;
 pub mod live;
+pub mod marks;
 
 use std::rc::Rc;
 
@@ -2936,6 +2937,94 @@ impl Battle {
         Some(summary)
     }
 
+    /// What the local player's marks are read from at their play's end
+    /// ([`marks`], plan `announcer-revamp`, section 2.23): their own play
+    /// `human` (its steps, its battle shocks, its life), the attacks they
+    /// sent as this device has them (the ledger run here in practice, the
+    /// room's as its news came online) and when each recipient went out
+    /// where this device knows it ([`Battle::out_us_of`]).
+    pub fn mark_facts(&self, human: &Player) -> marks::Facts {
+        let me = self.setup.me;
+        let sent = self.attack_read().map_or_else(Vec::new, |read| {
+            read.attacks()
+                .iter()
+                .filter(|x| x.sender == me)
+                .filter_map(|x| {
+                    Some(marks::Sent {
+                        committed_us: read.checkpoint_us(x)?,
+                        clear_us: x.clear_us,
+                        out_us: self.out_us_of(x.recipient),
+                    })
+                })
+                .collect()
+        });
+        let climb = (!self.rungs.is_empty()).then(|| marks::Climb {
+            start: self.rung_height(self.my_start),
+            steps: human
+                .steps()
+                .iter()
+                .map(|s| (s.up, self.rung_height(s.rung)))
+                .collect(),
+        });
+        let shocks = human
+            .hazards()
+            .filter(|h| !h.mines().is_empty())
+            .map(|h| {
+                let (hit, avoided) = h.counts();
+                marks::Shocks {
+                    hit,
+                    avoided,
+                    pending: (h.mines().len() as u32).saturating_sub(hit + avoided),
+                }
+            });
+        // The life's record, from the play's start; a step down or an
+        // emptied gauge (played on) touched zero, which the record leaves
+        // out (the life given back is what it keeps).
+        let emptied = human.gauge_failed_at().is_some() || human.steps().iter().any(|s| !s.up);
+        let lowest_life = if emptied {
+            0.0
+        } else {
+            human
+                .results()
+                .life
+                .iter()
+                .map(|l| l[1])
+                .fold(human.ruleset().gauge.life(), f32::min)
+        };
+        marks::Facts {
+            sent,
+            climb,
+            shocks,
+            lowest_life,
+        }
+    }
+
+    /// When competitor `p` went out of the stage (their gauge first
+    /// emptied: out of the battle, or failed and playing on), on the
+    /// clock the attacks are timed on (song µs: the ledger's, the room's
+    /// online), where this device knows it: a CPU judged here, exactly; a
+    /// person by their live stream's end (`StreamEnd::Out`, on the
+    /// room's clock) or, under Play on, its failed moment (on their own
+    /// clock, put back on the room's by their stream's shift), none while
+    /// their stream has not said either. A forfeit or a dropped
+    /// connection is not going out.
+    fn out_us_of(&self, p: ParticipantId) -> Option<i64> {
+        let micros = |t: f64| (t * 1e6).round() as i64;
+        if let Some(s) = cpu_in(&self.seats, p) {
+            return s.out_at().map(micros);
+        }
+        let r = self
+            .remote_live
+            .as_ref()?
+            .seats
+            .iter()
+            .find(|r| r.participant == p)?;
+        match r.end {
+            Some(ddi_room::live::StreamEnd::Out { at_us }) => Some(at_us),
+            _ => r.feed.failed_at().map(|t| micros(t) + r.shift_us),
+        }
+    }
+
     /// How each CPU performed, as judged by its own play.
     fn cpu_details(&self) -> Vec<(ParticipantId, RunDetail)> {
         (0..self.seats.len())
@@ -3224,6 +3313,16 @@ impl AttackRead<'_> {
                 let ledger = a.ledger();
                 ledger.checkpoints_us().get(x.checkpoint).copied().unwrap_or(0) as f64 / 1e6
             }
+        }
+    }
+
+    /// The attack `x`'s checkpoint's time (song µs): when it was
+    /// committed, by the stage's battle plan online, by the ledger run here
+    /// in practice; none where this device has no such checkpoint.
+    fn checkpoint_us(&self, x: &ddi_room::attacks::Attack) -> Option<i64> {
+        match self {
+            AttackRead::Live(l) => l.checkpoint_us(x.checkpoint),
+            AttackRead::Local(a) => a.ledger().checkpoints_us().get(x.checkpoint).copied(),
         }
     }
 
