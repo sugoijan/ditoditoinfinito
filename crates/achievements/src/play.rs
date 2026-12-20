@@ -36,40 +36,6 @@ pub enum Origin {
     Imported,
 }
 
-/// What the notes looked like as they came: the play's appearance as it
-/// was played ([`Results::appearance`]), whatever the settings say later.
-/// The lane covers changed during play are not an appearance.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Look {
-    Visible,
-    Hidden,
-    Sudden,
-    HiddenSudden,
-    Stealth,
-}
-
-impl From<Appearance> for Look {
-    fn from(a: Appearance) -> Look {
-        match a {
-            Appearance::Visible => Look::Visible,
-            Appearance::Hidden => Look::Hidden,
-            Appearance::Sudden => Look::Sudden,
-            Appearance::HiddenSudden => Look::HiddenSudden,
-            Appearance::Stealth => Look::Stealth,
-        }
-    }
-}
-
-impl Look {
-    pub(crate) fn hidden(self, rules: &Rules) -> bool {
-        self == Look::Hidden || (rules.hidden_sudden_counts_both && self == Look::HiddenSudden)
-    }
-
-    pub(crate) fn sudden(self, rules: &Rules) -> bool {
-        self == Look::Sudden || (rules.hidden_sudden_counts_both && self == Look::HiddenSudden)
-    }
-}
-
 /// A finished Freeplay play, as the goals read it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FreeplayPlay {
@@ -100,7 +66,10 @@ pub struct FreeplayPlay {
     pub turn: Turn,
     /// Reverse scrolling as played.
     pub reverse: bool,
-    pub look: Look,
+    /// What the notes looked like as they came: the play's appearance as
+    /// it was played ([`Results::appearance`]), whatever the settings say
+    /// later. The lane covers changed during play are not an appearance.
+    pub look: Appearance,
     /// The music rate played (song seconds a second: 1.0 the song's own).
     pub rate: f64,
 }
@@ -136,7 +105,7 @@ impl FreeplayPlay {
             holds_missed: holds.saturating_sub(tally.held.saturating_add(tally.let_go)),
             turn: results.transform.turn,
             reverse: options.scroll.reverse,
-            look: results.appearance.into(),
+            look: results.appearance,
             rate: options.clock.rate,
         }
     }
@@ -235,8 +204,8 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
         | GoalId::ChartVariety => Ok(()),
         GoalId::MirrorClear => short(play.turn == Turn::Mirror),
         GoalId::ReverseClear => short(play.reverse),
-        GoalId::HiddenSudden => short(play.look.hidden(rules) || play.look.sudden(rules)),
-        GoalId::StealthClear => short(play.look == Look::Stealth),
+        GoalId::HiddenSudden => short(rules.hidden(play.look) || rules.sudden(play.look)),
+        GoalId::StealthClear => short(play.look == Appearance::Stealth),
         GoalId::ComboMilestone => short(play.max_combo >= goal.target),
         GoalId::HoldStreak => short(
             play.holds_kept >= goal.target && play.holds_dropped == 0 && play.holds_missed == 0,

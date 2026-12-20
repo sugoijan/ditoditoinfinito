@@ -8,7 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use ddi_chart::ChartDigest;
 
 use crate::goals::{GoalId, Rules};
-use crate::play::{self, FreeplayPlay, Look};
+use ddi_engine::Appearance;
+
+use crate::play::{self, FreeplayPlay};
 use crate::stage::{self, Stage};
 
 /// One distinct Freeplay clear: what the counting goals read. Kept by
@@ -19,7 +21,7 @@ pub struct ClearFact {
     pub chart: ChartDigest,
     pub ruleset: String,
     pub assisted: bool,
-    pub look: Look,
+    pub look: Appearance,
 }
 
 /// The goals earned and the evidence toward the counting ones.
@@ -108,8 +110,8 @@ impl Progress {
                 let mut looks: BTreeMap<ChartDigest, (bool, bool)> = BTreeMap::new();
                 for c in clears {
                     let seen = looks.entry(c.chart).or_default();
-                    seen.0 |= c.look.hidden(rules);
-                    seen.1 |= c.look.sudden(rules);
+                    seen.0 |= rules.hidden(c.look);
+                    seen.1 |= rules.sudden(c.look);
                 }
                 looks.values().filter(|&&(h, s)| h && s).count() as u32
             }

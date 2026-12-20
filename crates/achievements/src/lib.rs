@@ -20,6 +20,6 @@ pub mod progress;
 pub mod stage;
 
 pub use goals::{Boos, Goal, GoalId, Group, Rules};
-pub use play::{FreeplayPlay, Look, Miss, Origin};
+pub use play::{FreeplayPlay, Miss, Origin};
 pub use progress::{ClearFact, Progress};
 pub use stage::{Seat, Stage};

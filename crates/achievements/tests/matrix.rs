@@ -3,9 +3,7 @@
 //! and Normal timing, a turn and a cut, a tie for first).
 
 use ddi_achievements::play::check;
-use ddi_achievements::{
-    Boos, FreeplayPlay, GoalId, Look, Miss, Origin, Progress, Rules, Seat, Stage,
-};
+use ddi_achievements::{Boos, FreeplayPlay, GoalId, Miss, Origin, Progress, Rules, Seat, Stage};
 use ddi_chart::{ChartDigest, Difficulty as Label};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty, Lamp};
 use ddi_engine::{
@@ -49,7 +47,7 @@ fn play() -> FreeplayPlay {
         holds_missed: 0,
         turn: Turn::Off,
         reverse: false,
-        look: Look::Visible,
+        look: Appearance::Visible,
         rate: 1.0,
     }
 }
@@ -383,11 +381,11 @@ fn other_way_up_is_reverse_as_played() {
 #[test]
 fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
     let hidden = FreeplayPlay {
-        look: Look::Hidden,
+        look: Appearance::Hidden,
         ..play()
     };
     let sudden = FreeplayPlay {
-        look: Look::Sudden,
+        look: Appearance::Sudden,
         ..play()
     };
     assert!(has(
@@ -416,7 +414,7 @@ fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
     ));
     // Both at once is each (a rule of its own).
     let both = FreeplayPlay {
-        look: Look::HiddenSudden,
+        look: Appearance::HiddenSudden,
         ..play()
     };
     assert!(has(
@@ -437,7 +435,7 @@ fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
     );
     // Stealth is neither.
     let stealth = FreeplayPlay {
-        look: Look::Stealth,
+        look: Appearance::Stealth,
         ..play()
     };
     assert_eq!(earns(GoalId::HiddenSudden, &stealth), Err(Miss::Short));
@@ -455,7 +453,7 @@ fn the_look_is_the_play_s_own_appearance() {
     };
     let c = bundled(Label::Beginner);
     let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0);
-    assert_eq!(p.look, Look::Stealth);
+    assert_eq!(p.look, Appearance::Stealth);
     assert_eq!(earns(GoalId::StealthClear, &p), Ok(()));
 }
 
@@ -463,14 +461,14 @@ fn the_look_is_the_play_s_own_appearance() {
 fn by_heart_is_stealth_on_an_original_bundled_chart_combo_break_allowed() {
     // A Beginner chart with a combo break: still By Heart.
     let p = FreeplayPlay {
-        look: Look::Stealth,
+        look: Appearance::Stealth,
         ddi_lamp: Some(Lamp::Clear),
         max_combo: 12,
         ..on(bundled(Label::Beginner), play())
     };
     assert_eq!(earns(GoalId::StealthClear, &p), Ok(()));
     let imported = FreeplayPlay {
-        look: Look::Stealth,
+        look: Appearance::Stealth,
         ..imported(1)
     };
     assert_eq!(
@@ -483,7 +481,7 @@ fn by_heart_is_stealth_on_an_original_bundled_chart_combo_break_allowed() {
     };
     assert_eq!(earns(GoalId::StealthClear, &assisted), Err(Miss::Assisted));
     let hidden = FreeplayPlay {
-        look: Look::Hidden,
+        look: Appearance::Hidden,
         ..p
     };
     assert_eq!(earns(GoalId::StealthClear, &hidden), Err(Miss::Short));
@@ -1150,7 +1148,7 @@ fn a_slowed_play_earns_no_skill_goal() {
             assert_eq!(earns(id, &p), Ok(()), "{id:?} at {rate}");
         }
         let stealth = FreeplayPlay {
-            look: Look::Stealth,
+            look: Appearance::Stealth,
             ..at(rate)
         };
         assert_eq!(earns(GoalId::StealthClear, &stealth), Ok(()), "{rate}");

@@ -1,5 +1,6 @@
 //! The goals: their stable ids and, as data, what each asks for.
 
+use ddi_engine::Appearance;
 use ddi_engine::rules::ddi::Difficulty;
 
 /// A goal, by the id it keeps whatever its name, threshold or conditions
@@ -187,6 +188,18 @@ const fn skill(mut g: Goal) -> Goal {
 }
 
 impl Rules {
+    /// A play that looked as `look` counts as a Hidden one.
+    pub(crate) fn hidden(&self, look: Appearance) -> bool {
+        look == Appearance::Hidden
+            || (self.hidden_sudden_counts_both && look == Appearance::HiddenSudden)
+    }
+
+    /// A play that looked as `look` counts as a Sudden one.
+    pub(crate) fn sudden(&self, look: Appearance) -> bool {
+        look == Appearance::Sudden
+            || (self.hidden_sudden_counts_both && look == Appearance::HiddenSudden)
+    }
+
     /// The starting set: eighteen goals.
     pub const fn launch() -> Rules {
         use GoalId::*;

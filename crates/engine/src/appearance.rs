@@ -17,8 +17,11 @@
 
 use serde::{Deserialize, Serialize};
 
-/// DDR "APPEARANCE" / StepMania appearance mods.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// DDR "APPEARANCE" / StepMania appearance mods (ordered as written, for
+/// a set of plays kept by it).
+#[derive(
+    Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 pub enum Appearance {
     #[default]
     Visible,
