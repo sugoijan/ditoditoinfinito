@@ -15,8 +15,10 @@
 //! are drawn with (stills, Show advanced settings' cards); again on
 //! 2026-12-19 (round S10) for Announcer lines' row, its four word tiles,
 //! and the voice's row, Off no longer among its tiles (one voice: no
-//! tiles), every other line the same; write
-//! it again only on purpose, for a change that changes what a row opens:
+//! tiles), every other line the same; again on 2026-12-20 (round RT)
+//! for the settings' new field (`stage_results`), its blocks' counts the
+//! same, their digests anew (the lines not compared with those before);
+//! write it again only on purpose, for a change that changes what a row opens:
 //! `DDI_WRITE_OPTIONS_ENTRIES=<dir> cargo test -p ddi-ui --lib
 //! options_entries_tests` (the record and the lines in `<dir>`).
 

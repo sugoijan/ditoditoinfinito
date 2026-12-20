@@ -1,139 +1,157 @@
-full-Web-ddi	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	adda35c2b8ab982e	in Play
-full-Web-ddi	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	bd04f5745291010c	in Play
-full-Web-ddi	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	18f5bbb77a13eb92	in Play
-full-Web-ddi	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	d899e83246ce4945	in Play
-full-Web-ddi	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	f5889d0aa3c7ba23	in Play
-full-Web-ddi	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	63cfcf925737c767	in Play
-full-Web-ddi	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	4dd482c475c759a3	in Play
-full-Web-ddi	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	b0d81252d3861570	in Play
-full-Web-ddi	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	7d0f9025a2132f9c	in Play
-full-Web-ddi	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	740fea5851e66dcb	in Play
-full-Web-ddi	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	a72e6b1bb7528975	in Play
-full-Web-ddi	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	244a2241a9575ef8	in Play
-full-Web-ddi	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	088f34fce2ff7ae6	in Play
-full-Web-ddi	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	94ad470c3286f9fd	in Arrows
-full-Web-ddi	Advanced	noteskin.remove	Basic	This noteskin	Remove	0	None	-	in Arrows
-full-Web-ddi	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	3a5a5c1633a15d7f	in Arrows
-full-Web-ddi	Advanced	pump_noteskin.remove	Advanced	This pump noteskin	Remove	0	None	-	in Arrows
-full-Web-ddi	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	2e3debc537a1e761	in Screen
-full-Web-ddi	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	90249109f10655e0	in Screen
-full-Web-ddi	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	26465a9445be52ca	in Screen
-full-Web-ddi	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	e1062b1855af89fa	in Screen
-full-Web-ddi	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	ad297891a6146968	in Screen
-full-Web-ddi	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	42f91f376e9619f6	in Screen
-full-Web-ddi	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	22090941211185aa	in Screen
-full-Web-ddi	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	face754349d6aac0	in Screen
-full-Web-ddi	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	035329b0aeae0251	in Screen
-full-Web-ddi	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	7bab6d230e592f32	in Screen
-full-Web-ddi	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	1282d084bc1e32d3	in Screen
-full-Web-ddi	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	2ef8719578357e6f	in Backgrounds
-full-Web-ddi	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	9350daaf37b031c7	in Backgrounds
-full-Web-ddi	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	d0b45e62cbad570f	in Backgrounds
-full-Web-ddi	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	8fcf48614d76de2c	in Backgrounds
-full-Web-ddi	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	d4da5494bf39fc00	in Backgrounds
-full-Web-ddi	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	7800315b855b8e00	in Backgrounds
-full-Web-ddi	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	16f028cab2a8b260	in Backgrounds
-full-Web-ddi	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	9b94a9a8edc2ea2e	in Backgrounds
-full-Web-ddi	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	b4c6238fbe6c1c2f	in Rules
-full-Web-ddi	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	f4b53b68aa5051cc	in Rules
-full-Web-ddi	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	2b336df50cafd426	in Rules
-full-Web-ddi	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	275b37035ad1c1a3	in Rules
-full-Web-ddi	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	5fde53d0e5c4f3d6	in Rules
-full-Web-ddi	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Rules
-full-Web-ddi	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	29c59863b07487c1	in Rules
-full-Web-ddi	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	21c2345f98703459	in Rules
-full-Web-ddi	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	86bf8568c5d43a03	in Rules
-full-Web-ddi	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	72ccd8e91b113cda	in Rules
-full-Web-ddi	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	921c731b5339b28c	in Rules
-full-Web-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
-full-Web-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	622ef7ae081365cc	in Timing
-full-Web-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	6670ddd369284fd2	in Timing
-full-Web-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	abe7ef278f363120	in Timing
-full-Web-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	ddf355f2d37bc354	in Timing
-full-Web-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	4e331bb26df5bcca	in Sound
+full-Web-ddi	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	4ce9d0ab4c566a87	in Gameplay
+full-Web-ddi	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	527de0a5d001c8c5	in Gameplay
+full-Web-ddi	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	618ee0b897f13d63	in Gameplay
+full-Web-ddi	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	d60f656f95d842ec	in Gameplay
+full-Web-ddi	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	87c94db40e5ad648	in Gameplay
+full-Web-ddi	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	7ff964e2068ee408	in Gameplay
+full-Web-ddi	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	b457d73f9ae3a9ef	in Gameplay
+full-Web-ddi	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	50c4ddc00291a309	in Gameplay
+full-Web-ddi	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	d1dd8e8ff1c26a3c	in Gameplay
+full-Web-ddi	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	f977cede4f0b3716	in Gameplay
+full-Web-ddi	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	11c8e375fdb420aa	in Gameplay
+full-Web-ddi	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	08fe62e0a4902711	in Gameplay
+full-Web-ddi	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	52695e5385abed95	in Gameplay
+full-Web-ddi	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	26b024959b0b787e	in Gameplay
+full-Web-ddi	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	3577d85bd3c85f85	in Gameplay
+full-Web-ddi	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	e109c038f76aed1f	in Gameplay
+full-Web-ddi	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	c3f69aab4487b02b	in Gameplay
+full-Web-ddi	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	acc95c438fac0a45	in Gameplay
+full-Web-ddi	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	7b8744b2f1b588aa	in Gameplay
+full-Web-ddi	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	d31651867aeda48f	in Gameplay
+full-Web-ddi	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Gameplay
+full-Web-ddi	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	9ce81cc7dc65d4e0	in Gameplay
+full-Web-ddi	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	5bbed55d937e0f58	in Gameplay
+full-Web-ddi	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	bb2c20c82603f60a	in Gameplay
+full-Web-ddi	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	5a889e7361141a04	in Look
+full-Web-ddi	Advanced	noteskin.remove	Basic	This noteskin	Remove	0	None	-	in Look
+full-Web-ddi	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	a294857bd531d50e	in Look
+full-Web-ddi	Advanced	pump_noteskin.remove	Advanced	This pump noteskin	Remove	0	None	-	in Look
+full-Web-ddi	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	5909128ef93f1880	in Look
+full-Web-ddi	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	a0071a1569bca641	in Look
+full-Web-ddi	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	c6c0de894f10eb1b	in Look
+full-Web-ddi	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	a3644e8a4bc6294b	in Look
+full-Web-ddi	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	ca5cefa2cebe8ce9	in Look
+full-Web-ddi	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	9f5376951bafe42f	in Look
+full-Web-ddi	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	3a525d27dc6fd27b	in Look
+full-Web-ddi	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	5b159b07340f5abe	in Look
+full-Web-ddi	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	3d4c2c256b762c76	in Look
+full-Web-ddi	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	3e7be7a25ff399d2	in Look
+full-Web-ddi	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	37513aa90a4a95e5	in Look
+full-Web-ddi	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	2c62cc4ae153ab61	in Look
+full-Web-ddi	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	f875d745857ffd61	in Look
+full-Web-ddi	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	7fe1e67fa14eb2c1	in Look
+full-Web-ddi	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	6ca00b875d207c87	in Look
+full-Web-ddi	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	1259ee3c32365b21	in Look
+full-Web-ddi	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	001e74395e3a6670	in Look
+full-Web-ddi	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	9933526392aa2903	in Look
+full-Web-ddi	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	95e6aca68a7266da	in Look
+full-Web-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	ab5492c097e0509b	in Sound
 full-Web-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
-full-Web-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	aefe333d7d79d9ee	in Sound
-full-Web-ddi	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	c0eadf6aafc8681a	in Sound
+full-Web-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	30f365adf8a13147	in Sound
+full-Web-ddi	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	a5bbf842768bb36b	in Sound
 full-Web-ddi	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
-full-Web-ddi	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	4659429ac958c732	in Sound
-full-Web-ddi	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	2ce7ca3ebf1a57e6	in Sound
-full-Web-ddi	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	3925f2ee4704825e	in Sound
-full-Web-ddi	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	14ce0d2ed23df7e8	in Sound
+full-Web-ddi	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	399b13bc6672c103	in Sound
+full-Web-ddi	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	4050af777ca925df	in Sound
+full-Web-ddi	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	12f4d8d17ddb2d37	in Sound
+full-Web-ddi	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	0fc90c4e793e8b69	in Sound
 full-Web-ddi	Advanced	announcer.remove	Basic	This announcer	Remove	0	None	-	in Sound
 full-Web-ddi	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
-full-Web-ddi	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	711c67b0975d31fd	in Controls
+full-Web-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
+full-Web-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	d585ad1fdefaf385	in Sound
+full-Web-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	bdeb25369dedb35f	in Sound
+full-Web-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	59977779e3cc9281	in Sound
+full-Web-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	4ef2ddaec18315cd	in Sound
+full-Web-ddi	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	66b0ac1e5d6f5204	in Controls
 full-Web-ddi	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
 full-Web-ddi	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
 full-Web-ddi	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
-full-Web-ddi	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	cca7dbe7c95023d9	in Controls
-full-Web-ddi	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	fbb479df50330698	in Controls
-full-Web-ddi	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	d667443a7a52527f	in Controls
+full-Web-ddi	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	9295447d90547dec	in Controls
+full-Web-ddi	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	d707b459ad32e6f7	in Controls
+full-Web-ddi	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	0a48a97b99c59ece	in Controls
+full-Web-ddi	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	80b3a63f139a5351	in Controls
 full-Web-ddi	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
-full-Web-ddi	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	fe96087b9140bfb9	in Controls
+full-Web-ddi	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	16e0651cdac12a38	in Controls
 full-Web-ddi	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
 full-Web-ddi	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
-full-Web-ddi	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	0646a8c41de263b0	in Controls
-full-Web-ddi	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	fe6bf28a5d7459bf	in Song list
-full-Web-ddi	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	5dd77bd9cdcb50bf	in Song list
-full-Web-ddi	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	35d5bea1857fe982	in Song list
-full-Web-ddi	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	55ff6fdaa4f5e2a4	in Song list
-full-Web-ddi	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	9760a4d380ad6ef2	in Song list
-full-Web-ddi	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	642439252c82ce4e	in Song list
-full-Web-ddi	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	a3fc90ec13dc8462	in Multiplayer
-full-Web-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	a5624b71b9e893a4	in Multiplayer
-full-Web-ddi	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	bc16c3fbd0a444e5	in Multiplayer
-full-Web-ddi	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	9131e0f3c327a3a0	in Multiplayer
-full-Web-ddi	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	da2b7e8b370c4d7a	in Multiplayer
-full-Web-ddi	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	089dd8fb25f198ca	in Multiplayer
-full-Web-ddi	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	1d91575bae59223b	in Multiplayer
-full-Web-ddi	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	847ae7c2e74b6ef4	in Multiplayer
-full-Web-ddi	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	632e4da17227b323	in Interface
-full-Web-ddi	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	6394987fb20d90d5	in Interface
-full-Web-ddi	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	eeb13e7dcf5f00e7	in Interface
-full-Web-ddi	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	9df76dd956327dd0	in Interface
-full-Web-ddi	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	f6cd0e13b5232a66	in Interface
-full-Web-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	f59753c64b7731db	in Interface
-full-Web-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	dd98bae8417f656c	in Interface
-full-Web-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
-full-Web-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
-full-Web-ddi	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
-full-Web-ddi	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
-full-Web-ddi	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
-full-Web-ddi	Advanced	terms	Basic	Terms of use	Read	0	None	-	in Data
-full-Web-ddi	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	d41029d7206bfb98	in Data
-full-Web-ddi	Advanced	error_reports	Basic	Send error reports	Off|On	1	Some(1)	1de264f320865732	in Data
-full-Web-ddi	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in Data
-full-Web-ddi	Advanced	reset.songs	Basic	Imported songs	Remove	0	None	-	in Data
-full-Web-ddi	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in Data
-full-Web-ddi	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in Data
-full-Web-ddi	Advanced	share.shares	Advanced	Shares		0	None	-	in Data
-full-Web-ddi	Advanced	share.server	Advanced	Server		0	None	-	in Data
-full-Web-ddi	Advanced	share.about	Advanced	What a share is		0	None	-	in Data
+full-Web-ddi	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	ded9fcfe5dd302fe	in Songs
+full-Web-ddi	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	1029071acd59e64e	in Songs
+full-Web-ddi	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	dc11f2548e910353	in Songs
+full-Web-ddi	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	e0f922a1d280b39d	in Songs
+full-Web-ddi	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	e186a4fc806ee4c3	in Songs
+full-Web-ddi	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	6032171e72b16fa7	in Songs
+full-Web-ddi	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	e91ee2477eb11cb3	in Multiplayer
+full-Web-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	6f5cff3e313fc49d	in Multiplayer
+full-Web-ddi	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	d7ebfaea2b8e590c	in Multiplayer
+full-Web-ddi	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	2ca0691465306fdb	in Multiplayer
+full-Web-ddi	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	e94068f22a1f3ccb	in Multiplayer
+full-Web-ddi	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	7e30be28d67a711b	in Multiplayer
+full-Web-ddi	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	7a173e0856ad00c2	in Multiplayer
+full-Web-ddi	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	31445a4df8b3e96d	in Multiplayer
+full-Web-ddi	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	b704f30523bba1c8	in Multiplayer
+full-Web-ddi	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	d242b28a27b6ed2b	in Multiplayer
+full-Web-ddi	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	ee3956ff9434b6f4	in Multiplayer
+full-Web-ddi	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	80af8ff984573f9c	in Multiplayer
+full-Web-ddi	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	b4fd48e87f23dc93	in Multiplayer
+full-Web-ddi	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	f87bb16b56a0df96	in Multiplayer
+full-Web-ddi	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	f5e3ca36570be90a	in Multiplayer
+full-Web-ddi	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	b28640c6fb591fa7	in Multiplayer
+full-Web-ddi	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	bcb5754a4ab2b2d9	in Multiplayer
+full-Web-ddi	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	3d22f2655de4b986	in Multiplayer
+full-Web-ddi	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	31229e5618379c20	in Multiplayer
+full-Web-ddi	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+full-Web-ddi	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	a14821a36c19731a	in Multiplayer
+full-Web-ddi	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	1c53c57fd72c7a31	in Multiplayer
+full-Web-ddi	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	15b95cbb9bcf4939	in Multiplayer
+full-Web-ddi	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	58f5c5619807cc25	in Multiplayer
+full-Web-ddi	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	51939d2f3a996191	in Multiplayer
+full-Web-ddi	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	c72139df37022e75	in Multiplayer
+full-Web-ddi	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	befd85f9e5850a2a	in General
+full-Web-ddi	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	b2e791d25f8612fc	in General
+full-Web-ddi	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	170f0ff4c5f70096	in General
+full-Web-ddi	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	30788bc8ec666371	in General
+full-Web-ddi	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	34ac7c939ce9e85f	in General
+full-Web-ddi	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in General
+full-Web-ddi	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in General
+full-Web-ddi	Advanced	reset.songs	Basic	Imported songs	Remove	0	None	-	in General
+full-Web-ddi	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in General
+full-Web-ddi	Advanced	twitch	Basic	Twitch access		0	None	-	in General
+full-Web-ddi	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	570dcb3b45a61337	in General
+full-Web-ddi	Advanced	error_reports	Basic	Send error reports	Off|On	1	Some(1)	a81e6be524565103	in General
+full-Web-ddi	Advanced	privacy	Basic	Privacy	Read	0	None	-	in General
+full-Web-ddi	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
+full-Web-ddi	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in General
+full-Web-ddi	Advanced	share.shares	Advanced	Shares		0	None	-	in General
+full-Web-ddi	Advanced	share.server	Advanced	Server		0	None	-	in General
+full-Web-ddi	Advanced	share.about	Advanced	What a share is		0	None	-	in General
+full-Web-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	5eb35f961d7ec762	in General
+full-Web-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	2b9f6a3d52a13b25	in General
+full-Web-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Web-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
 full-Web-ddi	Basic	speed
 full-Web-ddi	Basic	reverse
 full-Web-ddi	Basic	cut
 full-Web-ddi	Basic	at_once
 full-Web-ddi	Basic	no_holds
+full-Web-ddi	Basic	ddi.difficulty
+full-Web-ddi	Basic	ddi.practice
+full-Web-ddi	Basic	song_ending
 full-Web-ddi	Basic	noteskin
 full-Web-ddi	Basic	noteskin.remove
 full-Web-ddi	Basic	ddi.words
 full-Web-ddi	Basic	ddi.score
 full-Web-ddi	Basic	ghost
 full-Web-ddi	Basic	lyrics
-full-Web-ddi	Basic	dancing_hand
 full-Web-ddi	Basic	bg_brightness
 full-Web-ddi	Basic	field_filter
 full-Web-ddi	Basic	video
-full-Web-ddi	Basic	ddi.difficulty
-full-Web-ddi	Basic	ddi.practice
-full-Web-ddi	Basic	calibrate
+full-Web-ddi	Basic	dancing_hand
 full-Web-ddi	Basic	volume
 full-Web-ddi	Basic	sample
 full-Web-ddi	Basic	assist_clap
@@ -142,6 +160,7 @@ full-Web-ddi	Basic	announcer_lines
 full-Web-ddi	Basic	announcer_volume
 full-Web-ddi	Basic	announcer.remove
 full-Web-ddi	Basic	announcer.studio
+full-Web-ddi	Basic	calibrate
 full-Web-ddi	Basic	bind_layout
 full-Web-ddi	Basic	bind.any
 full-Web-ddi	Basic	keys
@@ -160,890 +179,10 @@ full-Web-ddi	Basic	pad.0.lane.2
 full-Web-ddi	Basic	pad.0.lane.3
 full-Web-ddi	Basic	pad.0.start
 full-Web-ddi	Basic	pad.0.back
-full-Web-ddi	Basic	song_ending
 full-Web-ddi	Basic	start_countdown
 full-Web-ddi	Basic	room_ahead
 full-Web-ddi	Basic	twitch_chat
 full-Web-ddi	Basic	chat_emotes_from
-full-Web-ddi	Basic	show_advanced
-full-Web-ddi	Basic	language
-full-Web-ddi	Basic	reduced_motion
-full-Web-ddi	Basic	cursor_style
-full-Web-ddi	Basic	cursor_size
-full-Web-ddi	Basic	history.export
-full-Web-ddi	Basic	twitch
-full-Web-ddi	Basic	privacy
-full-Web-ddi	Basic	terms
-full-Web-ddi	Basic	usage_stats
-full-Web-ddi	Basic	error_reports
-full-Web-ddi	Basic	reset.settings
-full-Web-ddi	Basic	reset.songs
-full-Web-ddi	Basic	reset.everything
-full-Web-ddi	Basic	changed 3
-full-Web-itg	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	676bd01f6f45e877	in Play
-full-Web-itg	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	c972e4eec309ea6f	in Play
-full-Web-itg	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	303104f161075c1f	in Play
-full-Web-itg	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	deef4e39e0b7ff20	in Play
-full-Web-itg	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	73873f5041ee6446	in Play
-full-Web-itg	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	5abdb1a6260862fc	in Play
-full-Web-itg	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	3d99dc397be9b318	in Play
-full-Web-itg	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	2a4243f35701b863	in Play
-full-Web-itg	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	79909086395073df	in Play
-full-Web-itg	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	3bb2244bd1627316	in Play
-full-Web-itg	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	f16bd14c6aaa0846	in Play
-full-Web-itg	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	daffb712e98cf1d1	in Play
-full-Web-itg	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	04a79c3005bd5f8b	in Play
-full-Web-itg	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	836f332c80eebbd6	in Arrows
-full-Web-itg	Advanced	noteskin.remove	Basic	This noteskin	Remove	0	None	-	in Arrows
-full-Web-itg	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	cbe32514a1ef2dd4	in Arrows
-full-Web-itg	Advanced	pump_noteskin.remove	Advanced	This pump noteskin	Remove	0	None	-	in Arrows
-full-Web-itg	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	da254e59de24685a	in Screen
-full-Web-itg	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	1d7f2e447d3f4159	in Screen
-full-Web-itg	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	fbef04222d94791b	in Screen
-full-Web-itg	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	2ea05873c410d633	in Screen
-full-Web-itg	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	a7ea62a9295286a9	in Screen
-full-Web-itg	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	84693d4ea1224c13	in Screen
-full-Web-itg	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	5e59bf61074b38ea	in Screen
-full-Web-itg	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	0791dd1bdffa2971	in Screen
-full-Web-itg	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	c000c345f14916e8	in Screen
-full-Web-itg	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	d585e399748e0624	in Backgrounds
-full-Web-itg	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	6cf6e399729bf8dc	in Backgrounds
-full-Web-itg	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	cc043e1966542ca8	in Backgrounds
-full-Web-itg	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	87780915d1e7aa8f	in Backgrounds
-full-Web-itg	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	cd7aef2711c1ff53	in Backgrounds
-full-Web-itg	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	70a0cbedd7e39153	in Backgrounds
-full-Web-itg	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	8b319bc7d31100b3	in Backgrounds
-full-Web-itg	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	0712322b42e43add	in Backgrounds
-full-Web-itg	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	dfd10a8c46abc574	in Rules
-full-Web-itg	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	1	Some(0)	3496bb23e2a3bda3	in Rules
-full-Web-itg	Advanced	holds	Advanced	Holds	By game|Dance|Ticked	0	Some(0)	1cc3666af015e25c	in Rules
-full-Web-itg	Advanced	fail	Advanced	Fail	Immediate|Delayed|Fail at end|Off	0	Some(0)	91a8d4e1e82be297	in Rules
-full-Web-itg	Advanced	life	Advanced	Life difficulty	1|2|3|4|5|6|7	3	Some(3)	791cd812643e3267	in Rules
-full-Web-itg	Advanced	judge	Advanced	Judge difficulty	1|2|3|4|5|6|7|8|Justice	3	Some(3)	dfb5cb1db3b13cc5	in Rules
-full-Web-itg	Advanced	life_type	Advanced	Life	Bar|Battery	0	Some(0)	f1ad73c6b1c03bf6	in Rules
-full-Web-itg	Advanced	lives	Advanced	Battery lives	1|2|3|4|5|6|7|8|9|10	3	Some(3)	d30bf20f90efce17	in Rules
-full-Web-itg	Advanced	ddr_gauge	Advanced	DDR gauge	14 values #a5790714993cd637	0	Some(0)	066e1f6d8ef58fb3	in Rules
-full-Web-itg	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Rules
-full-Web-itg	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	914e2ed8ce7e88ba	in Rules
-full-Web-itg	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	c0cffa59279e54d2	in Rules
-full-Web-itg	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	705578abc81914f8	in Rules
-full-Web-itg	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	2ceed18fd9792451	in Rules
-full-Web-itg	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	b37505ee22134af7	in Rules
-full-Web-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
-full-Web-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	71ea5d867ab5782f	in Timing
-full-Web-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	9c702fbf1af27c39	in Timing
-full-Web-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	6f78d8bb2f987873	in Timing
-full-Web-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	6cd01ba7eac735d7	in Timing
-full-Web-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	fb60b8fb0788df95	in Sound
-full-Web-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
-full-Web-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	08b83ed1f6da909d	in Sound
-full-Web-itg	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	1e752e19d0596979	in Sound
-full-Web-itg	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
-full-Web-itg	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	d23fb2939af9c171	in Sound
-full-Web-itg	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	18f252e168580a35	in Sound
-full-Web-itg	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	ea98183cf9e13e6d	in Sound
-full-Web-itg	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	639398bf59be079b	in Sound
-full-Web-itg	Advanced	announcer.remove	Basic	This announcer	Remove	0	None	-	in Sound
-full-Web-itg	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
-full-Web-itg	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	5fde53d0e5c4f3d6	in Controls
-full-Web-itg	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
-full-Web-itg	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
-full-Web-itg	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	c406a4bee12d42c6	in Controls
-full-Web-itg	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	7ed6470c83806219	in Controls
-full-Web-itg	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	154dff05eec4fcd8	in Controls
-full-Web-itg	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
-full-Web-itg	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	3692a9664f748d32	in Controls
-full-Web-itg	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
-full-Web-itg	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
-full-Web-itg	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
-full-Web-itg	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	3a95b2d450554ba3	in Controls
-full-Web-itg	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	1564809ef364903c	in Song list
-full-Web-itg	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	7bb99d740c0b4e14	in Song list
-full-Web-itg	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	c8ad3dfc93471967	in Song list
-full-Web-itg	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	7c3f8f55a7f9e5af	in Song list
-full-Web-itg	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	337e771400ac8e31	in Song list
-full-Web-itg	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	dcfed54f3f5a18fd	in Song list
-full-Web-itg	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	16ba8f9573ffae81	in Multiplayer
-full-Web-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	01547c33256aac47	in Multiplayer
-full-Web-itg	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	f8deb83fb8d9587e	in Multiplayer
-full-Web-itg	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	90ec7fdb3d30b9dd	in Multiplayer
-full-Web-itg	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	16a481b75e9c04d9	in Multiplayer
-full-Web-itg	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	5a0ec158bedde2c9	in Multiplayer
-full-Web-itg	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	b58d662ab10b14f0	in Multiplayer
-full-Web-itg	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	341772effb1c3e77	in Multiplayer
-full-Web-itg	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	52f3a716784a0c98	in Interface
-full-Web-itg	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	1debe7672e69ba4e	in Interface
-full-Web-itg	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	e59f20919e2f9c7c	in Interface
-full-Web-itg	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	bec9aec953039343	in Interface
-full-Web-itg	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	e2d796b65e60dcb5	in Interface
-full-Web-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	a8d2964d084c2690	in Interface
-full-Web-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	57b302d0a49198cf	in Interface
-full-Web-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
-full-Web-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
-full-Web-itg	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
-full-Web-itg	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
-full-Web-itg	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
-full-Web-itg	Advanced	terms	Basic	Terms of use	Read	0	None	-	in Data
-full-Web-itg	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	0c5061ef0f0c4851	in Data
-full-Web-itg	Advanced	error_reports	Basic	Send error reports	Off|On	1	Some(1)	a9c8d4ebf2275171	in Data
-full-Web-itg	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in Data
-full-Web-itg	Advanced	reset.songs	Basic	Imported songs	Remove	0	None	-	in Data
-full-Web-itg	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in Data
-full-Web-itg	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in Data
-full-Web-itg	Advanced	share.shares	Advanced	Shares		0	None	-	in Data
-full-Web-itg	Advanced	share.server	Advanced	Server		0	None	-	in Data
-full-Web-itg	Advanced	share.about	Advanced	What a share is		0	None	-	in Data
-full-Web-itg	Basic	speed
-full-Web-itg	Basic	reverse
-full-Web-itg	Basic	cut
-full-Web-itg	Basic	at_once
-full-Web-itg	Basic	no_holds
-full-Web-itg	Basic	noteskin
-full-Web-itg	Basic	noteskin.remove
-full-Web-itg	Basic	ghost
-full-Web-itg	Basic	lyrics
-full-Web-itg	Basic	dancing_hand
-full-Web-itg	Basic	bg_brightness
-full-Web-itg	Basic	field_filter
-full-Web-itg	Basic	video
-full-Web-itg	Basic	calibrate
-full-Web-itg	Basic	volume
-full-Web-itg	Basic	sample
-full-Web-itg	Basic	assist_clap
-full-Web-itg	Basic	announcer
-full-Web-itg	Basic	announcer_lines
-full-Web-itg	Basic	announcer_volume
-full-Web-itg	Basic	announcer.remove
-full-Web-itg	Basic	announcer.studio
-full-Web-itg	Basic	bind_layout
-full-Web-itg	Basic	bind.any
-full-Web-itg	Basic	keys
-full-Web-itg	Basic	keys.lane.0
-full-Web-itg	Basic	keys.lane.1
-full-Web-itg	Basic	keys.lane.2
-full-Web-itg	Basic	keys.lane.3
-full-Web-itg	Basic	touch_controls
-full-Web-itg	Basic	touch_hand
-full-Web-itg	Basic	touch_size
-full-Web-itg	Basic	pad.0
-full-Web-itg	Basic	pad_style.0
-full-Web-itg	Basic	pad.0.lane.0
-full-Web-itg	Basic	pad.0.lane.1
-full-Web-itg	Basic	pad.0.lane.2
-full-Web-itg	Basic	pad.0.lane.3
-full-Web-itg	Basic	pad.0.start
-full-Web-itg	Basic	pad.0.back
-full-Web-itg	Basic	song_ending
-full-Web-itg	Basic	start_countdown
-full-Web-itg	Basic	room_ahead
-full-Web-itg	Basic	twitch_chat
-full-Web-itg	Basic	chat_emotes_from
-full-Web-itg	Basic	show_advanced
-full-Web-itg	Basic	language
-full-Web-itg	Basic	reduced_motion
-full-Web-itg	Basic	cursor_style
-full-Web-itg	Basic	cursor_size
-full-Web-itg	Basic	history.export
-full-Web-itg	Basic	twitch
-full-Web-itg	Basic	privacy
-full-Web-itg	Basic	terms
-full-Web-itg	Basic	usage_stats
-full-Web-itg	Basic	error_reports
-full-Web-itg	Basic	reset.settings
-full-Web-itg	Basic	reset.songs
-full-Web-itg	Basic	reset.everything
-full-Web-itg	Basic	changed 4
-full-Desktop-ddi	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	adda35c2b8ab982e	in Play
-full-Desktop-ddi	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	bd04f5745291010c	in Play
-full-Desktop-ddi	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	18f5bbb77a13eb92	in Play
-full-Desktop-ddi	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	d899e83246ce4945	in Play
-full-Desktop-ddi	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	f5889d0aa3c7ba23	in Play
-full-Desktop-ddi	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	63cfcf925737c767	in Play
-full-Desktop-ddi	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	4dd482c475c759a3	in Play
-full-Desktop-ddi	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	b0d81252d3861570	in Play
-full-Desktop-ddi	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	7d0f9025a2132f9c	in Play
-full-Desktop-ddi	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	740fea5851e66dcb	in Play
-full-Desktop-ddi	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	a72e6b1bb7528975	in Play
-full-Desktop-ddi	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	244a2241a9575ef8	in Play
-full-Desktop-ddi	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	088f34fce2ff7ae6	in Play
-full-Desktop-ddi	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	94ad470c3286f9fd	in Arrows
-full-Desktop-ddi	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	3a5a5c1633a15d7f	in Arrows
-full-Desktop-ddi	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	2e3debc537a1e761	in Screen
-full-Desktop-ddi	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	90249109f10655e0	in Screen
-full-Desktop-ddi	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	26465a9445be52ca	in Screen
-full-Desktop-ddi	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	e1062b1855af89fa	in Screen
-full-Desktop-ddi	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	ad297891a6146968	in Screen
-full-Desktop-ddi	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	42f91f376e9619f6	in Screen
-full-Desktop-ddi	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	22090941211185aa	in Screen
-full-Desktop-ddi	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	face754349d6aac0	in Screen
-full-Desktop-ddi	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	035329b0aeae0251	in Screen
-full-Desktop-ddi	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	7bab6d230e592f32	in Screen
-full-Desktop-ddi	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	1282d084bc1e32d3	in Screen
-full-Desktop-ddi	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	2ef8719578357e6f	in Backgrounds
-full-Desktop-ddi	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	9350daaf37b031c7	in Backgrounds
-full-Desktop-ddi	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	d0b45e62cbad570f	in Backgrounds
-full-Desktop-ddi	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	8fcf48614d76de2c	in Backgrounds
-full-Desktop-ddi	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	d4da5494bf39fc00	in Backgrounds
-full-Desktop-ddi	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	7800315b855b8e00	in Backgrounds
-full-Desktop-ddi	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	16f028cab2a8b260	in Backgrounds
-full-Desktop-ddi	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	9b94a9a8edc2ea2e	in Backgrounds
-full-Desktop-ddi	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	b4c6238fbe6c1c2f	in Rules
-full-Desktop-ddi	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	f4b53b68aa5051cc	in Rules
-full-Desktop-ddi	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	2b336df50cafd426	in Rules
-full-Desktop-ddi	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	275b37035ad1c1a3	in Rules
-full-Desktop-ddi	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	5fde53d0e5c4f3d6	in Rules
-full-Desktop-ddi	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Rules
-full-Desktop-ddi	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	29c59863b07487c1	in Rules
-full-Desktop-ddi	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	21c2345f98703459	in Rules
-full-Desktop-ddi	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	86bf8568c5d43a03	in Rules
-full-Desktop-ddi	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	72ccd8e91b113cda	in Rules
-full-Desktop-ddi	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	921c731b5339b28c	in Rules
-full-Desktop-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
-full-Desktop-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	622ef7ae081365cc	in Timing
-full-Desktop-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	6670ddd369284fd2	in Timing
-full-Desktop-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	abe7ef278f363120	in Timing
-full-Desktop-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	ddf355f2d37bc354	in Timing
-full-Desktop-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	4e331bb26df5bcca	in Sound
-full-Desktop-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
-full-Desktop-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	aefe333d7d79d9ee	in Sound
-full-Desktop-ddi	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	c0eadf6aafc8681a	in Sound
-full-Desktop-ddi	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
-full-Desktop-ddi	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	4659429ac958c732	in Sound
-full-Desktop-ddi	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	2ce7ca3ebf1a57e6	in Sound
-full-Desktop-ddi	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	3925f2ee4704825e	in Sound
-full-Desktop-ddi	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	14ce0d2ed23df7e8	in Sound
-full-Desktop-ddi	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
-full-Desktop-ddi	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	711c67b0975d31fd	in Controls
-full-Desktop-ddi	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
-full-Desktop-ddi	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
-full-Desktop-ddi	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	cca7dbe7c95023d9	in Controls
-full-Desktop-ddi	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	fbb479df50330698	in Controls
-full-Desktop-ddi	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	d667443a7a52527f	in Controls
-full-Desktop-ddi	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
-full-Desktop-ddi	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	fe96087b9140bfb9	in Controls
-full-Desktop-ddi	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
-full-Desktop-ddi	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
-full-Desktop-ddi	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
-full-Desktop-ddi	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	0646a8c41de263b0	in Controls
-full-Desktop-ddi	Advanced	pads.none	Basic	Controllers		0	None	-	in Controls
-full-Desktop-ddi	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	fe6bf28a5d7459bf	in Song list
-full-Desktop-ddi	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	5dd77bd9cdcb50bf	in Song list
-full-Desktop-ddi	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	35d5bea1857fe982	in Song list
-full-Desktop-ddi	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	55ff6fdaa4f5e2a4	in Song list
-full-Desktop-ddi	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	9760a4d380ad6ef2	in Song list
-full-Desktop-ddi	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	642439252c82ce4e	in Song list
-full-Desktop-ddi	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Song list
-full-Desktop-ddi	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Song list
-full-Desktop-ddi	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	a3fc90ec13dc8462	in Multiplayer
-full-Desktop-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	a5624b71b9e893a4	in Multiplayer
-full-Desktop-ddi	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	bc16c3fbd0a444e5	in Multiplayer
-full-Desktop-ddi	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	9131e0f3c327a3a0	in Multiplayer
-full-Desktop-ddi	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	da2b7e8b370c4d7a	in Multiplayer
-full-Desktop-ddi	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	089dd8fb25f198ca	in Multiplayer
-full-Desktop-ddi	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	1d91575bae59223b	in Multiplayer
-full-Desktop-ddi	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	847ae7c2e74b6ef4	in Multiplayer
-full-Desktop-ddi	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	632e4da17227b323	in Interface
-full-Desktop-ddi	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	6394987fb20d90d5	in Interface
-full-Desktop-ddi	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	eeb13e7dcf5f00e7	in Interface
-full-Desktop-ddi	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	9df76dd956327dd0	in Interface
-full-Desktop-ddi	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	f6cd0e13b5232a66	in Interface
-full-Desktop-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	f59753c64b7731db	in Interface
-full-Desktop-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	dd98bae8417f656c	in Interface
-full-Desktop-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
-full-Desktop-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
-full-Desktop-ddi	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
-full-Desktop-ddi	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
-full-Desktop-ddi	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
-full-Desktop-ddi	Advanced	terms	Basic	Terms of use	Read	0	None	-	in Data
-full-Desktop-ddi	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	d41029d7206bfb98	in Data
-full-Desktop-ddi	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in Data
-full-Desktop-ddi	Advanced	reset.songs	Basic	Song folders	Forget	0	None	-	in Data
-full-Desktop-ddi	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in Data
-full-Desktop-ddi	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in Data
-full-Desktop-ddi	Advanced	share.shares	Advanced	Shares		0	None	-	in Data
-full-Desktop-ddi	Advanced	share.server	Advanced	Server		0	None	-	in Data
-full-Desktop-ddi	Advanced	share.about	Advanced	What a share is		0	None	-	in Data
-full-Desktop-ddi	Basic	speed
-full-Desktop-ddi	Basic	reverse
-full-Desktop-ddi	Basic	cut
-full-Desktop-ddi	Basic	at_once
-full-Desktop-ddi	Basic	no_holds
-full-Desktop-ddi	Basic	noteskin
-full-Desktop-ddi	Basic	ddi.words
-full-Desktop-ddi	Basic	ddi.score
-full-Desktop-ddi	Basic	ghost
-full-Desktop-ddi	Basic	lyrics
-full-Desktop-ddi	Basic	dancing_hand
-full-Desktop-ddi	Basic	bg_brightness
-full-Desktop-ddi	Basic	field_filter
-full-Desktop-ddi	Basic	video
-full-Desktop-ddi	Basic	ddi.difficulty
-full-Desktop-ddi	Basic	ddi.practice
-full-Desktop-ddi	Basic	calibrate
-full-Desktop-ddi	Basic	volume
-full-Desktop-ddi	Basic	sample
-full-Desktop-ddi	Basic	assist_clap
-full-Desktop-ddi	Basic	announcer
-full-Desktop-ddi	Basic	announcer_lines
-full-Desktop-ddi	Basic	announcer_volume
-full-Desktop-ddi	Basic	announcer.studio
-full-Desktop-ddi	Basic	bind_layout
-full-Desktop-ddi	Basic	bind.any
-full-Desktop-ddi	Basic	keys
-full-Desktop-ddi	Basic	keys.lane.0
-full-Desktop-ddi	Basic	keys.lane.1
-full-Desktop-ddi	Basic	keys.lane.2
-full-Desktop-ddi	Basic	keys.lane.3
-full-Desktop-ddi	Basic	touch_controls
-full-Desktop-ddi	Basic	touch_hand
-full-Desktop-ddi	Basic	touch_size
-full-Desktop-ddi	Basic	pad.0
-full-Desktop-ddi	Basic	pad_style.0
-full-Desktop-ddi	Basic	pad.0.lane.0
-full-Desktop-ddi	Basic	pad.0.lane.1
-full-Desktop-ddi	Basic	pad.0.lane.2
-full-Desktop-ddi	Basic	pad.0.lane.3
-full-Desktop-ddi	Basic	pad.0.start
-full-Desktop-ddi	Basic	pad.0.back
-full-Desktop-ddi	Basic	pads.none
-full-Desktop-ddi	Basic	song_ending
-full-Desktop-ddi	Basic	start_countdown
-full-Desktop-ddi	Basic	folders.0
-full-Desktop-ddi	Basic	folders.add
-full-Desktop-ddi	Basic	room_ahead
-full-Desktop-ddi	Basic	twitch_chat
-full-Desktop-ddi	Basic	chat_emotes_from
-full-Desktop-ddi	Basic	show_advanced
-full-Desktop-ddi	Basic	language
-full-Desktop-ddi	Basic	reduced_motion
-full-Desktop-ddi	Basic	cursor_style
-full-Desktop-ddi	Basic	cursor_size
-full-Desktop-ddi	Basic	history.export
-full-Desktop-ddi	Basic	twitch
-full-Desktop-ddi	Basic	privacy
-full-Desktop-ddi	Basic	terms
-full-Desktop-ddi	Basic	usage_stats
-full-Desktop-ddi	Basic	reset.settings
-full-Desktop-ddi	Basic	reset.songs
-full-Desktop-ddi	Basic	reset.everything
-full-Desktop-ddi	Basic	changed 3
-full-Desktop-itg	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	676bd01f6f45e877	in Play
-full-Desktop-itg	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	c972e4eec309ea6f	in Play
-full-Desktop-itg	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	303104f161075c1f	in Play
-full-Desktop-itg	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	deef4e39e0b7ff20	in Play
-full-Desktop-itg	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	73873f5041ee6446	in Play
-full-Desktop-itg	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	5abdb1a6260862fc	in Play
-full-Desktop-itg	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	3d99dc397be9b318	in Play
-full-Desktop-itg	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	2a4243f35701b863	in Play
-full-Desktop-itg	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	79909086395073df	in Play
-full-Desktop-itg	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	3bb2244bd1627316	in Play
-full-Desktop-itg	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	f16bd14c6aaa0846	in Play
-full-Desktop-itg	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	daffb712e98cf1d1	in Play
-full-Desktop-itg	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	04a79c3005bd5f8b	in Play
-full-Desktop-itg	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	836f332c80eebbd6	in Arrows
-full-Desktop-itg	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	cbe32514a1ef2dd4	in Arrows
-full-Desktop-itg	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	da254e59de24685a	in Screen
-full-Desktop-itg	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	1d7f2e447d3f4159	in Screen
-full-Desktop-itg	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	fbef04222d94791b	in Screen
-full-Desktop-itg	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	2ea05873c410d633	in Screen
-full-Desktop-itg	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	a7ea62a9295286a9	in Screen
-full-Desktop-itg	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	84693d4ea1224c13	in Screen
-full-Desktop-itg	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	5e59bf61074b38ea	in Screen
-full-Desktop-itg	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	0791dd1bdffa2971	in Screen
-full-Desktop-itg	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	c000c345f14916e8	in Screen
-full-Desktop-itg	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	d585e399748e0624	in Backgrounds
-full-Desktop-itg	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	6cf6e399729bf8dc	in Backgrounds
-full-Desktop-itg	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	cc043e1966542ca8	in Backgrounds
-full-Desktop-itg	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	87780915d1e7aa8f	in Backgrounds
-full-Desktop-itg	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	cd7aef2711c1ff53	in Backgrounds
-full-Desktop-itg	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	70a0cbedd7e39153	in Backgrounds
-full-Desktop-itg	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	8b319bc7d31100b3	in Backgrounds
-full-Desktop-itg	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	0712322b42e43add	in Backgrounds
-full-Desktop-itg	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	dfd10a8c46abc574	in Rules
-full-Desktop-itg	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	1	Some(0)	3496bb23e2a3bda3	in Rules
-full-Desktop-itg	Advanced	holds	Advanced	Holds	By game|Dance|Ticked	0	Some(0)	1cc3666af015e25c	in Rules
-full-Desktop-itg	Advanced	fail	Advanced	Fail	Immediate|Delayed|Fail at end|Off	0	Some(0)	91a8d4e1e82be297	in Rules
-full-Desktop-itg	Advanced	life	Advanced	Life difficulty	1|2|3|4|5|6|7	3	Some(3)	791cd812643e3267	in Rules
-full-Desktop-itg	Advanced	judge	Advanced	Judge difficulty	1|2|3|4|5|6|7|8|Justice	3	Some(3)	dfb5cb1db3b13cc5	in Rules
-full-Desktop-itg	Advanced	life_type	Advanced	Life	Bar|Battery	0	Some(0)	f1ad73c6b1c03bf6	in Rules
-full-Desktop-itg	Advanced	lives	Advanced	Battery lives	1|2|3|4|5|6|7|8|9|10	3	Some(3)	d30bf20f90efce17	in Rules
-full-Desktop-itg	Advanced	ddr_gauge	Advanced	DDR gauge	14 values #a5790714993cd637	0	Some(0)	066e1f6d8ef58fb3	in Rules
-full-Desktop-itg	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Rules
-full-Desktop-itg	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	914e2ed8ce7e88ba	in Rules
-full-Desktop-itg	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	c0cffa59279e54d2	in Rules
-full-Desktop-itg	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	705578abc81914f8	in Rules
-full-Desktop-itg	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	2ceed18fd9792451	in Rules
-full-Desktop-itg	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	b37505ee22134af7	in Rules
-full-Desktop-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
-full-Desktop-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	71ea5d867ab5782f	in Timing
-full-Desktop-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	9c702fbf1af27c39	in Timing
-full-Desktop-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	6f78d8bb2f987873	in Timing
-full-Desktop-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	6cd01ba7eac735d7	in Timing
-full-Desktop-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	fb60b8fb0788df95	in Sound
-full-Desktop-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
-full-Desktop-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	08b83ed1f6da909d	in Sound
-full-Desktop-itg	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	1e752e19d0596979	in Sound
-full-Desktop-itg	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
-full-Desktop-itg	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	d23fb2939af9c171	in Sound
-full-Desktop-itg	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	18f252e168580a35	in Sound
-full-Desktop-itg	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	ea98183cf9e13e6d	in Sound
-full-Desktop-itg	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	639398bf59be079b	in Sound
-full-Desktop-itg	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
-full-Desktop-itg	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	5fde53d0e5c4f3d6	in Controls
-full-Desktop-itg	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
-full-Desktop-itg	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
-full-Desktop-itg	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	c406a4bee12d42c6	in Controls
-full-Desktop-itg	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	7ed6470c83806219	in Controls
-full-Desktop-itg	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	154dff05eec4fcd8	in Controls
-full-Desktop-itg	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
-full-Desktop-itg	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	3692a9664f748d32	in Controls
-full-Desktop-itg	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
-full-Desktop-itg	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
-full-Desktop-itg	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
-full-Desktop-itg	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	3a95b2d450554ba3	in Controls
-full-Desktop-itg	Advanced	pads.none	Basic	Controllers		0	None	-	in Controls
-full-Desktop-itg	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	1564809ef364903c	in Song list
-full-Desktop-itg	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	7bb99d740c0b4e14	in Song list
-full-Desktop-itg	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	c8ad3dfc93471967	in Song list
-full-Desktop-itg	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	7c3f8f55a7f9e5af	in Song list
-full-Desktop-itg	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	337e771400ac8e31	in Song list
-full-Desktop-itg	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	dcfed54f3f5a18fd	in Song list
-full-Desktop-itg	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Song list
-full-Desktop-itg	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Song list
-full-Desktop-itg	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	16ba8f9573ffae81	in Multiplayer
-full-Desktop-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	01547c33256aac47	in Multiplayer
-full-Desktop-itg	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	f8deb83fb8d9587e	in Multiplayer
-full-Desktop-itg	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	90ec7fdb3d30b9dd	in Multiplayer
-full-Desktop-itg	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	16a481b75e9c04d9	in Multiplayer
-full-Desktop-itg	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	5a0ec158bedde2c9	in Multiplayer
-full-Desktop-itg	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	b58d662ab10b14f0	in Multiplayer
-full-Desktop-itg	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	341772effb1c3e77	in Multiplayer
-full-Desktop-itg	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	52f3a716784a0c98	in Interface
-full-Desktop-itg	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	1debe7672e69ba4e	in Interface
-full-Desktop-itg	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	e59f20919e2f9c7c	in Interface
-full-Desktop-itg	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	bec9aec953039343	in Interface
-full-Desktop-itg	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	e2d796b65e60dcb5	in Interface
-full-Desktop-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	a8d2964d084c2690	in Interface
-full-Desktop-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	57b302d0a49198cf	in Interface
-full-Desktop-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
-full-Desktop-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
-full-Desktop-itg	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
-full-Desktop-itg	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
-full-Desktop-itg	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
-full-Desktop-itg	Advanced	terms	Basic	Terms of use	Read	0	None	-	in Data
-full-Desktop-itg	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	0c5061ef0f0c4851	in Data
-full-Desktop-itg	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in Data
-full-Desktop-itg	Advanced	reset.songs	Basic	Song folders	Forget	0	None	-	in Data
-full-Desktop-itg	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in Data
-full-Desktop-itg	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in Data
-full-Desktop-itg	Advanced	share.shares	Advanced	Shares		0	None	-	in Data
-full-Desktop-itg	Advanced	share.server	Advanced	Server		0	None	-	in Data
-full-Desktop-itg	Advanced	share.about	Advanced	What a share is		0	None	-	in Data
-full-Desktop-itg	Basic	speed
-full-Desktop-itg	Basic	reverse
-full-Desktop-itg	Basic	cut
-full-Desktop-itg	Basic	at_once
-full-Desktop-itg	Basic	no_holds
-full-Desktop-itg	Basic	noteskin
-full-Desktop-itg	Basic	ghost
-full-Desktop-itg	Basic	lyrics
-full-Desktop-itg	Basic	dancing_hand
-full-Desktop-itg	Basic	bg_brightness
-full-Desktop-itg	Basic	field_filter
-full-Desktop-itg	Basic	video
-full-Desktop-itg	Basic	calibrate
-full-Desktop-itg	Basic	volume
-full-Desktop-itg	Basic	sample
-full-Desktop-itg	Basic	assist_clap
-full-Desktop-itg	Basic	announcer
-full-Desktop-itg	Basic	announcer_lines
-full-Desktop-itg	Basic	announcer_volume
-full-Desktop-itg	Basic	announcer.studio
-full-Desktop-itg	Basic	bind_layout
-full-Desktop-itg	Basic	bind.any
-full-Desktop-itg	Basic	keys
-full-Desktop-itg	Basic	keys.lane.0
-full-Desktop-itg	Basic	keys.lane.1
-full-Desktop-itg	Basic	keys.lane.2
-full-Desktop-itg	Basic	keys.lane.3
-full-Desktop-itg	Basic	touch_controls
-full-Desktop-itg	Basic	touch_hand
-full-Desktop-itg	Basic	touch_size
-full-Desktop-itg	Basic	pad.0
-full-Desktop-itg	Basic	pad_style.0
-full-Desktop-itg	Basic	pad.0.lane.0
-full-Desktop-itg	Basic	pad.0.lane.1
-full-Desktop-itg	Basic	pad.0.lane.2
-full-Desktop-itg	Basic	pad.0.lane.3
-full-Desktop-itg	Basic	pad.0.start
-full-Desktop-itg	Basic	pad.0.back
-full-Desktop-itg	Basic	pads.none
-full-Desktop-itg	Basic	song_ending
-full-Desktop-itg	Basic	start_countdown
-full-Desktop-itg	Basic	folders.0
-full-Desktop-itg	Basic	folders.add
-full-Desktop-itg	Basic	room_ahead
-full-Desktop-itg	Basic	twitch_chat
-full-Desktop-itg	Basic	chat_emotes_from
-full-Desktop-itg	Basic	show_advanced
-full-Desktop-itg	Basic	language
-full-Desktop-itg	Basic	reduced_motion
-full-Desktop-itg	Basic	cursor_style
-full-Desktop-itg	Basic	cursor_size
-full-Desktop-itg	Basic	history.export
-full-Desktop-itg	Basic	twitch
-full-Desktop-itg	Basic	privacy
-full-Desktop-itg	Basic	terms
-full-Desktop-itg	Basic	usage_stats
-full-Desktop-itg	Basic	reset.settings
-full-Desktop-itg	Basic	reset.songs
-full-Desktop-itg	Basic	reset.everything
-full-Desktop-itg	Basic	changed 4
-new-Web	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	fab338a9f4037069	in Play
-new-Web	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	b8c7d7b030fcc6af	in Play
-new-Web	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	4f8885c5d4b1e59d	in Play
-new-Web	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	beefc4d8fb3bcaec	in Play
-new-Web	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	b2f53f3368badeba	in Play
-new-Web	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	8f8ba76eadd15c72	in Play
-new-Web	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	0	Some(0)	9441903ed85d44aa	in Play
-new-Web	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	3e74c2d097ded1ba	in Play
-new-Web	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	32a3fc84340db81c	in Play
-new-Web	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	6d436e8e457ce1bb	in Play
-new-Web	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	cbd97509aae65139	in Play
-new-Web	Advanced	noteskin	Basic	Arrows	Infinito	0	Some(0)	-	in Arrows
-new-Web	Advanced	skin.Colors	Basic	Note colors	Vivid|Rainbow|Flat	0	Some(0)	9f7531fa5e9aca68	in Arrows
-new-Web	Advanced	skin.NoteTimedCharge	Advanced	Charge by note timing	Off|On	1	Some(1)	da88ddc7efb934bc	in Arrows
-new-Web	Advanced	skin.Onigiri	Advanced	Onigiri note	Off|On	1	Some(1)	924ebdd2cada996e	in Arrows
-new-Web	Advanced	skin.ShockArrows	Advanced	Shock arrows	Off|On	0	Some(0)	e4ec3b92995ac0e2	in Arrows
-new-Web	Advanced	skin.Explosions	Advanced	Explosions	Off|On	1	Some(1)	673c74350e0e8867	in Arrows
-new-Web	Advanced	skin.ReceptorFill	Advanced	Receptor interior	Off|On	1	Some(1)	bc901dfa328bf5e2	in Arrows
-new-Web	Advanced	skin.HitVariation	Advanced	Vary bursts	Off|On	1	Some(1)	4561bc118a06907d	in Arrows
-new-Web	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	04b671412be7c3c8	in Screen
-new-Web	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	6e4b4cea77f88b37	in Screen
-new-Web	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	27884ca119311acd	in Screen
-new-Web	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	ac6a96d78b7a530d	in Screen
-new-Web	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	2c11d2da450c4723	in Screen
-new-Web	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	5a68e56be984da69	in Screen
-new-Web	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	adf6b9771c3794bd	in Screen
-new-Web	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	c803098a39f3a003	in Screen
-new-Web	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	547134c8f386ef04	in Screen
-new-Web	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	72e6facc0dd5ae19	in Screen
-new-Web	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	a7bd213fa1e56fc6	in Screen
-new-Web	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	7467b26c94574e5e	in Backgrounds
-new-Web	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	9b492358a02a13b6	in Backgrounds
-new-Web	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	b85cbd77aeb4b202	in Backgrounds
-new-Web	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	d07b75b38bb6d27f	in Backgrounds
-new-Web	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	ce98d13ac98d1c4b	in Backgrounds
-new-Web	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	97844166e0205ca3	in Backgrounds
-new-Web	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	f96b56a076721e7f	in Backgrounds
-new-Web	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	6b83cc914b8c2765	in Backgrounds
-new-Web	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	3117c476521690da	in Rules
-new-Web	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	562815d31df179ff	in Rules
-new-Web	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	b2572ec07e8819f5	in Rules
-new-Web	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	a0a908a5becd11aa	in Rules
-new-Web	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	d3659109442c96f1	in Rules
-new-Web	Advanced	rejudge	Advanced	Kept plays		0	None	-	in Rules
-new-Web	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	674cbd0f7a71bfb4	in Rules
-new-Web	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	ace954783cdee118	in Rules
-new-Web	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	0993e8cc59712fae	in Rules
-new-Web	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	d9ef439b2a432645	in Rules
-new-Web	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	6b897d35cd020407	in Rules
-new-Web	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
-new-Web	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	cc2f57e3244faa83	in Timing
-new-Web	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	6cb4600f1fecb24f	in Timing
-new-Web	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	9eceb9e7c8fc438b	in Sound
-new-Web	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
-new-Web	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	ccb2ae3ca4ff6f95	in Sound
-new-Web	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	696d091f98d94405	in Sound
-new-Web	Advanced	announcer	Basic	Announcer	Mr. Clank	0	Some(0)	-	in Sound
-new-Web	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	e828ef55d68693a5	in Sound
-new-Web	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	55d61939e6aae6b7	in Sound
-new-Web	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
-new-Web	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	4b8849544fda2bf4	in Controls
-new-Web	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
-new-Web	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
-new-Web	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
-new-Web	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
-new-Web	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
-new-Web	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
-new-Web	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	5f41858f585bf1f0	in Controls
-new-Web	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	32e6dfc62a7e5d7b	in Controls
-new-Web	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	f3a36353877ea5be	in Controls
-new-Web	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	66c8a9a88781106b	in Controls
-new-Web	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	a8ab463a31959b4e	in Song list
-new-Web	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	b8e2d1c0809c9832	in Song list
-new-Web	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	308fd0192206bad5	in Song list
-new-Web	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	309f21123b560b07	in Song list
-new-Web	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	b205da5c2f8eb041	in Song list
-new-Web	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	aea6f29e0f1defb5	in Song list
-new-Web	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	9bb0dbba492488a9	in Multiplayer
-new-Web	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	25027e5e238eb007	in Multiplayer
-new-Web	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	416c9c0a531adde4	in Multiplayer
-new-Web	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	34639f691f318270	in Multiplayer
-new-Web	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	0c8dccd8d4f1bdb6	in Interface
-new-Web	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	762cb9ca93e7b98c	in Interface
-new-Web	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	e13d9b8a4bb460b6	in Interface
-new-Web	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	4436cc8587afa36b	in Interface
-new-Web	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	da3ba03f93968855	in Interface
-new-Web	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	5ed0fcf236161ce6	in Interface
-new-Web	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	f3543172b2363bbf	in Interface
-new-Web	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
-new-Web	Advanced	history.export	Basic	Play history	Import…	0	None	-	in Data
-new-Web	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
-new-Web	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
-new-Web	Advanced	terms	Basic	Terms of use	Read	0	None	-	in Data
-new-Web	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	27b1672aab5c3b47	in Data
-new-Web	Advanced	error_reports	Basic	Send error reports	Off|On	1	Some(1)	18ea55e100a9fbb5	in Data
-new-Web	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in Data
-new-Web	Advanced	reset.songs	Basic	Imported songs		0	None	-	in Data
-new-Web	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in Data
-new-Web	Basic	speed
-new-Web	Basic	reverse
-new-Web	Basic	cut
-new-Web	Basic	at_once
-new-Web	Basic	no_holds
-new-Web	Basic	noteskin
-new-Web	Basic	skin.Colors
-new-Web	Basic	ddi.words
-new-Web	Basic	ddi.score
-new-Web	Basic	ghost
-new-Web	Basic	lyrics
-new-Web	Basic	dancing_hand
-new-Web	Basic	bg_brightness
-new-Web	Basic	field_filter
-new-Web	Basic	video
-new-Web	Basic	ddi.difficulty
-new-Web	Basic	ddi.practice
-new-Web	Basic	calibrate
-new-Web	Basic	volume
-new-Web	Basic	sample
-new-Web	Basic	assist_clap
-new-Web	Basic	announcer
-new-Web	Basic	announcer_lines
-new-Web	Basic	announcer_volume
-new-Web	Basic	announcer.studio
-new-Web	Basic	bind_layout
-new-Web	Basic	bind.any
-new-Web	Basic	keys
-new-Web	Basic	keys.lane.0
-new-Web	Basic	keys.lane.1
-new-Web	Basic	keys.lane.2
-new-Web	Basic	keys.lane.3
-new-Web	Basic	touch_controls
-new-Web	Basic	touch_hand
-new-Web	Basic	touch_size
-new-Web	Basic	song_ending
-new-Web	Basic	start_countdown
-new-Web	Basic	room_ahead
-new-Web	Basic	twitch_chat
-new-Web	Basic	show_advanced
-new-Web	Basic	language
-new-Web	Basic	reduced_motion
-new-Web	Basic	cursor_style
-new-Web	Basic	cursor_size
-new-Web	Basic	history.export
-new-Web	Basic	twitch
-new-Web	Basic	privacy
-new-Web	Basic	terms
-new-Web	Basic	usage_stats
-new-Web	Basic	error_reports
-new-Web	Basic	reset.settings
-new-Web	Basic	reset.songs
-new-Web	Basic	reset.everything
-new-Web	Basic	changed 0
-new-Desktop	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	fab338a9f4037069	in Play
-new-Desktop	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	b8c7d7b030fcc6af	in Play
-new-Desktop	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	4f8885c5d4b1e59d	in Play
-new-Desktop	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	beefc4d8fb3bcaec	in Play
-new-Desktop	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	b2f53f3368badeba	in Play
-new-Desktop	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	8f8ba76eadd15c72	in Play
-new-Desktop	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	0	Some(0)	9441903ed85d44aa	in Play
-new-Desktop	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	3e74c2d097ded1ba	in Play
-new-Desktop	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	32a3fc84340db81c	in Play
-new-Desktop	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	6d436e8e457ce1bb	in Play
-new-Desktop	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	cbd97509aae65139	in Play
-new-Desktop	Advanced	noteskin	Basic	Arrows	Infinito	0	Some(0)	-	in Arrows
-new-Desktop	Advanced	skin.Colors	Basic	Note colors	Vivid|Rainbow|Flat	0	Some(0)	9f7531fa5e9aca68	in Arrows
-new-Desktop	Advanced	skin.NoteTimedCharge	Advanced	Charge by note timing	Off|On	1	Some(1)	da88ddc7efb934bc	in Arrows
-new-Desktop	Advanced	skin.Onigiri	Advanced	Onigiri note	Off|On	1	Some(1)	924ebdd2cada996e	in Arrows
-new-Desktop	Advanced	skin.ShockArrows	Advanced	Shock arrows	Off|On	0	Some(0)	e4ec3b92995ac0e2	in Arrows
-new-Desktop	Advanced	skin.Explosions	Advanced	Explosions	Off|On	1	Some(1)	673c74350e0e8867	in Arrows
-new-Desktop	Advanced	skin.ReceptorFill	Advanced	Receptor interior	Off|On	1	Some(1)	bc901dfa328bf5e2	in Arrows
-new-Desktop	Advanced	skin.HitVariation	Advanced	Vary bursts	Off|On	1	Some(1)	4561bc118a06907d	in Arrows
-new-Desktop	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	04b671412be7c3c8	in Screen
-new-Desktop	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	6e4b4cea77f88b37	in Screen
-new-Desktop	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	27884ca119311acd	in Screen
-new-Desktop	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	ac6a96d78b7a530d	in Screen
-new-Desktop	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	2c11d2da450c4723	in Screen
-new-Desktop	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	5a68e56be984da69	in Screen
-new-Desktop	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	adf6b9771c3794bd	in Screen
-new-Desktop	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	c803098a39f3a003	in Screen
-new-Desktop	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	547134c8f386ef04	in Screen
-new-Desktop	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	72e6facc0dd5ae19	in Screen
-new-Desktop	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	a7bd213fa1e56fc6	in Screen
-new-Desktop	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	7467b26c94574e5e	in Backgrounds
-new-Desktop	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	9b492358a02a13b6	in Backgrounds
-new-Desktop	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	b85cbd77aeb4b202	in Backgrounds
-new-Desktop	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	d07b75b38bb6d27f	in Backgrounds
-new-Desktop	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	ce98d13ac98d1c4b	in Backgrounds
-new-Desktop	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	97844166e0205ca3	in Backgrounds
-new-Desktop	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	f96b56a076721e7f	in Backgrounds
-new-Desktop	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	6b83cc914b8c2765	in Backgrounds
-new-Desktop	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	3117c476521690da	in Rules
-new-Desktop	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	562815d31df179ff	in Rules
-new-Desktop	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	b2572ec07e8819f5	in Rules
-new-Desktop	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	a0a908a5becd11aa	in Rules
-new-Desktop	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	d3659109442c96f1	in Rules
-new-Desktop	Advanced	rejudge	Advanced	Kept plays		0	None	-	in Rules
-new-Desktop	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	674cbd0f7a71bfb4	in Rules
-new-Desktop	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	ace954783cdee118	in Rules
-new-Desktop	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	0993e8cc59712fae	in Rules
-new-Desktop	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	d9ef439b2a432645	in Rules
-new-Desktop	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	6b897d35cd020407	in Rules
-new-Desktop	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
-new-Desktop	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	cc2f57e3244faa83	in Timing
-new-Desktop	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	6cb4600f1fecb24f	in Timing
-new-Desktop	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	9eceb9e7c8fc438b	in Sound
-new-Desktop	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
-new-Desktop	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	ccb2ae3ca4ff6f95	in Sound
-new-Desktop	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	696d091f98d94405	in Sound
-new-Desktop	Advanced	announcer	Basic	Announcer	Mr. Clank	0	Some(0)	-	in Sound
-new-Desktop	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	e828ef55d68693a5	in Sound
-new-Desktop	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	55d61939e6aae6b7	in Sound
-new-Desktop	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
-new-Desktop	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	4b8849544fda2bf4	in Controls
-new-Desktop	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
-new-Desktop	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
-new-Desktop	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
-new-Desktop	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
-new-Desktop	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
-new-Desktop	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
-new-Desktop	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	5f41858f585bf1f0	in Controls
-new-Desktop	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	32e6dfc62a7e5d7b	in Controls
-new-Desktop	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	f3a36353877ea5be	in Controls
-new-Desktop	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	66c8a9a88781106b	in Controls
-new-Desktop	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	a8ab463a31959b4e	in Song list
-new-Desktop	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	b8e2d1c0809c9832	in Song list
-new-Desktop	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	308fd0192206bad5	in Song list
-new-Desktop	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	309f21123b560b07	in Song list
-new-Desktop	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	b205da5c2f8eb041	in Song list
-new-Desktop	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	aea6f29e0f1defb5	in Song list
-new-Desktop	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Song list
-new-Desktop	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Song list
-new-Desktop	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	9bb0dbba492488a9	in Multiplayer
-new-Desktop	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	25027e5e238eb007	in Multiplayer
-new-Desktop	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	416c9c0a531adde4	in Multiplayer
-new-Desktop	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	34639f691f318270	in Multiplayer
-new-Desktop	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	0c8dccd8d4f1bdb6	in Interface
-new-Desktop	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	762cb9ca93e7b98c	in Interface
-new-Desktop	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	e13d9b8a4bb460b6	in Interface
-new-Desktop	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	4436cc8587afa36b	in Interface
-new-Desktop	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	da3ba03f93968855	in Interface
-new-Desktop	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	5ed0fcf236161ce6	in Interface
-new-Desktop	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	f3543172b2363bbf	in Interface
-new-Desktop	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
-new-Desktop	Advanced	history.export	Basic	Play history	Import…	0	None	-	in Data
-new-Desktop	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
-new-Desktop	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
-new-Desktop	Advanced	terms	Basic	Terms of use	Read	0	None	-	in Data
-new-Desktop	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	27b1672aab5c3b47	in Data
-new-Desktop	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in Data
-new-Desktop	Advanced	reset.songs	Basic	Song folders	Forget	0	None	-	in Data
-new-Desktop	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in Data
-new-Desktop	Basic	speed
-new-Desktop	Basic	reverse
-new-Desktop	Basic	cut
-new-Desktop	Basic	at_once
-new-Desktop	Basic	no_holds
-new-Desktop	Basic	noteskin
-new-Desktop	Basic	skin.Colors
-new-Desktop	Basic	ddi.words
-new-Desktop	Basic	ddi.score
-new-Desktop	Basic	ghost
-new-Desktop	Basic	lyrics
-new-Desktop	Basic	dancing_hand
-new-Desktop	Basic	bg_brightness
-new-Desktop	Basic	field_filter
-new-Desktop	Basic	video
-new-Desktop	Basic	ddi.difficulty
-new-Desktop	Basic	ddi.practice
-new-Desktop	Basic	calibrate
-new-Desktop	Basic	volume
-new-Desktop	Basic	sample
-new-Desktop	Basic	assist_clap
-new-Desktop	Basic	announcer
-new-Desktop	Basic	announcer_lines
-new-Desktop	Basic	announcer_volume
-new-Desktop	Basic	announcer.studio
-new-Desktop	Basic	bind_layout
-new-Desktop	Basic	bind.any
-new-Desktop	Basic	keys
-new-Desktop	Basic	keys.lane.0
-new-Desktop	Basic	keys.lane.1
-new-Desktop	Basic	keys.lane.2
-new-Desktop	Basic	keys.lane.3
-new-Desktop	Basic	touch_controls
-new-Desktop	Basic	touch_hand
-new-Desktop	Basic	touch_size
-new-Desktop	Basic	song_ending
-new-Desktop	Basic	start_countdown
-new-Desktop	Basic	folders.0
-new-Desktop	Basic	folders.add
-new-Desktop	Basic	room_ahead
-new-Desktop	Basic	twitch_chat
-new-Desktop	Basic	show_advanced
-new-Desktop	Basic	language
-new-Desktop	Basic	reduced_motion
-new-Desktop	Basic	cursor_style
-new-Desktop	Basic	cursor_size
-new-Desktop	Basic	history.export
-new-Desktop	Basic	twitch
-new-Desktop	Basic	privacy
-new-Desktop	Basic	terms
-new-Desktop	Basic	usage_stats
-new-Desktop	Basic	reset.settings
-new-Desktop	Basic	reset.songs
-new-Desktop	Basic	reset.everything
-new-Desktop	Basic	changed 0
-full-Web-ddi	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	fb02ac761176b549	in Multiplayer
-full-Web-ddi	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	91c5c605645b99da	in Multiplayer
-full-Web-ddi	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	361ad6aba6ca2d6d	in Multiplayer
-full-Web-ddi	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	80ec1a27bf794f75	in Multiplayer
-full-Web-ddi	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	17fd82f3c26700c2	in Multiplayer
-full-Web-ddi	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	3ab4c2f668db3fe7	in Multiplayer
-full-Web-ddi	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	c7cf3ce43cef0d03	in Multiplayer
-full-Web-ddi	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	f485bac834287e4e	in Multiplayer
-full-Web-ddi	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	ce5d26e4ef827998	in Multiplayer
-full-Web-ddi	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	9fc49c313c1b7dd7	in Multiplayer
-full-Web-ddi	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	cea7ca3304592301	in Multiplayer
-full-Web-ddi	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
-full-Web-ddi	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	7074a7486df66f13	in Multiplayer
-full-Web-ddi	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	b4bb802b13571190	in Multiplayer
-full-Web-ddi	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	7ae5dc5a4a228bf8	in Multiplayer
-full-Web-ddi	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	d3248298b149966c	in Multiplayer
-full-Web-ddi	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	dc43c099df5a5ff0	in Multiplayer
-full-Web-ddi	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	a31fa31bb0d4697c	in Multiplayer
 full-Web-ddi	Basic	host.stages
 full-Web-ddi	Basic	host.difficulty
 full-Web-ddi	Basic	host.boos
@@ -1062,24 +201,204 @@ full-Web-ddi	Basic	host.list_size
 full-Web-ddi	Basic	host.when_full
 full-Web-ddi	Basic	host.twitch_bans
 full-Web-ddi	Basic	host.twitch_chat
-full-Web-itg	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	2191017f6dd8ad62	in Multiplayer
-full-Web-itg	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	0031871011fd6739	in Multiplayer
-full-Web-itg	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	f75e015934018566	in Multiplayer
-full-Web-itg	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	dd541b8216a513ee	in Multiplayer
-full-Web-itg	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	ad4d371d144d38e1	in Multiplayer
-full-Web-itg	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	31a2a50a37abdb7c	in Multiplayer
-full-Web-itg	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	b16530273f33e7f8	in Multiplayer
-full-Web-itg	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	6d6056f246ffc8fd	in Multiplayer
-full-Web-itg	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	dca8d8e8fa9bd66b	in Multiplayer
-full-Web-itg	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	4578cc266e09b80c	in Multiplayer
-full-Web-itg	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	2b451c35c84c8ffa	in Multiplayer
+full-Web-ddi	Basic	show_advanced
+full-Web-ddi	Basic	language
+full-Web-ddi	Basic	reduced_motion
+full-Web-ddi	Basic	cursor_style
+full-Web-ddi	Basic	cursor_size
+full-Web-ddi	Basic	history.export
+full-Web-ddi	Basic	reset.settings
+full-Web-ddi	Basic	reset.songs
+full-Web-ddi	Basic	reset.everything
+full-Web-ddi	Basic	twitch
+full-Web-ddi	Basic	usage_stats
+full-Web-ddi	Basic	error_reports
+full-Web-ddi	Basic	privacy
+full-Web-ddi	Basic	terms
+full-Web-ddi	Basic	changed 3
+full-Web-itg	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	ea48f3ee9a290da6	in Gameplay
+full-Web-itg	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	fb0a571f054446be	in Gameplay
+full-Web-itg	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	0241aca0829147ae	in Gameplay
+full-Web-itg	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	cce1f93eea47a081	in Gameplay
+full-Web-itg	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	d9e8ad23a3c8e001	in Gameplay
+full-Web-itg	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	522091e9604ba2c3	in Gameplay
+full-Web-itg	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	b945a208a13b17d2	in Gameplay
+full-Web-itg	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	54ba0ea7d8534df0	in Gameplay
+full-Web-itg	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	e4429e0ef03dc075	in Gameplay
+full-Web-itg	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	17d0bd7bf742b7f5	in Gameplay
+full-Web-itg	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	2f0afef3edde7c59	in Gameplay
+full-Web-itg	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	aedfb197ab63376a	in Gameplay
+full-Web-itg	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	f163e5168682be6e	in Gameplay
+full-Web-itg	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	ccee685134464870	in Gameplay
+full-Web-itg	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	dd9a7225fc846026	in Gameplay
+full-Web-itg	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	7a8447a925c5afed	in Gameplay
+full-Web-itg	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	1	Some(0)	6c38e158b49e04aa	in Gameplay
+full-Web-itg	Advanced	holds	Advanced	Holds	By game|Dance|Ticked	0	Some(0)	17c26b4d6001ec55	in Gameplay
+full-Web-itg	Advanced	fail	Advanced	Fail	Immediate|Delayed|Fail at end|Off	0	Some(0)	1af063e35730f56e	in Gameplay
+full-Web-itg	Advanced	life	Advanced	Life difficulty	1|2|3|4|5|6|7	3	Some(3)	fa9b717baa4055fe	in Gameplay
+full-Web-itg	Advanced	judge	Advanced	Judge difficulty	1|2|3|4|5|6|7|8|Justice	3	Some(3)	67625ac05d7905d8	in Gameplay
+full-Web-itg	Advanced	life_type	Advanced	Life	Bar|Battery	0	Some(0)	d87fcc5538a04ca3	in Gameplay
+full-Web-itg	Advanced	lives	Advanced	Battery lives	1|2|3|4|5|6|7|8|9|10	3	Some(3)	28d8ecd58a95866e	in Gameplay
+full-Web-itg	Advanced	ddr_gauge	Advanced	DDR gauge	14 values #a5790714993cd637	0	Some(0)	976e1cf9b17d2980	in Gameplay
+full-Web-itg	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Gameplay
+full-Web-itg	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	890d03a3f200410b	in Gameplay
+full-Web-itg	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	caf9327c8bef9ea3	in Gameplay
+full-Web-itg	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	88945502e0733239	in Gameplay
+full-Web-itg	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	c6ee43db7e926c8f	in Look
+full-Web-itg	Advanced	noteskin.remove	Basic	This noteskin	Remove	0	None	-	in Look
+full-Web-itg	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	d3d62eaaa917704d	in Look
+full-Web-itg	Advanced	pump_noteskin.remove	Advanced	This pump noteskin	Remove	0	None	-	in Look
+full-Web-itg	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	30bbdd2f0c0e2bab	in Look
+full-Web-itg	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	dce072c2dcd3fc58	in Look
+full-Web-itg	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	9a6b429bb4ecc2a2	in Look
+full-Web-itg	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	7523cbda6e9e9cba	in Look
+full-Web-itg	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	dc14b4218cee9b28	in Look
+full-Web-itg	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	e13d8dcb9b19271d	in Look
+full-Web-itg	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	816394571fe172d5	in Look
+full-Web-itg	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	ab53f2511376ff4d	in Look
+full-Web-itg	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	f1c6027b70c5ff5e	in Look
+full-Web-itg	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	e9fa5a1a16efe35a	in Look
+full-Web-itg	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	b60d6514bb1c355a	in Look
+full-Web-itg	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	46deb65c3307b73a	in Look
+full-Web-itg	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	1b2da72092248864	in Look
+full-Web-itg	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	c969f2e98cba301a	in Look
+full-Web-itg	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	860b0efc9ce623bb	in Look
+full-Web-itg	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	8cc08de44542ad10	in Look
+full-Web-itg	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	c1df43e41dcb4a69	in Look
+full-Web-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	b42339b22c44fc1c	in Sound
+full-Web-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
+full-Web-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	93faf3883b550124	in Sound
+full-Web-itg	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	63e332e2521ce4f8	in Sound
+full-Web-itg	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Web-itg	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	2d284f3d190b4510	in Sound
+full-Web-itg	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	7df95da729fb045c	in Sound
+full-Web-itg	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	761b0c061e7c27f4	in Sound
+full-Web-itg	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	dfd75f475f6cc122	in Sound
+full-Web-itg	Advanced	announcer.remove	Basic	This announcer	Remove	0	None	-	in Sound
+full-Web-itg	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
+full-Web-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
+full-Web-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	b43f3a30bcef547e	in Sound
+full-Web-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	a158c83543b3cf1c	in Sound
+full-Web-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	64f9882df56904fa	in Sound
+full-Web-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	fdae8d4cfb257186	in Sound
+full-Web-itg	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	d31651867aeda48f	in Controls
+full-Web-itg	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
+full-Web-itg	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
+full-Web-itg	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	ea4fa87ef7041d63	in Controls
+full-Web-itg	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	9861aa4419da9cfa	in Controls
+full-Web-itg	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	57f71c58f1797d91	in Controls
+full-Web-itg	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	b93ecd1fceb0d2aa	in Controls
+full-Web-itg	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
+full-Web-itg	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	8aea3401cff4c703	in Controls
+full-Web-itg	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
+full-Web-itg	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
+full-Web-itg	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	f678fa8e8d563e8d	in Songs
+full-Web-itg	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	92d1e4be72f7348d	in Songs
+full-Web-itg	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	c2df97d7b3cd4916	in Songs
+full-Web-itg	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	ea024b79d973d1fe	in Songs
+full-Web-itg	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	8142675f2c0b31d0	in Songs
+full-Web-itg	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	b490150eee68d904	in Songs
+full-Web-itg	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	f872c97d595577a0	in Multiplayer
+full-Web-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	b246dfdbb19796f6	in Multiplayer
+full-Web-itg	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	b989eab8b938aa57	in Multiplayer
+full-Web-itg	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	e36139b4602ca8d2	in Multiplayer
+full-Web-itg	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	22bc8d2abb2d0fd8	in Multiplayer
+full-Web-itg	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	72ff57d250eadf48	in Multiplayer
+full-Web-itg	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	d93de6d570fff691	in Multiplayer
+full-Web-itg	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	ec16af2cc6fba3a6	in Multiplayer
+full-Web-itg	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	1651c00ee5b6a5b3	in Multiplayer
+full-Web-itg	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	dd01489846d7a1b8	in Multiplayer
+full-Web-itg	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	64735b424158635f	in Multiplayer
+full-Web-itg	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	db47363a4f062b47	in Multiplayer
+full-Web-itg	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	5c70347e1c27fa00	in Multiplayer
+full-Web-itg	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	16d4a008fed86075	in Multiplayer
+full-Web-itg	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	c34bfe71117b2539	in Multiplayer
+full-Web-itg	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	06e43eb777108904	in Multiplayer
+full-Web-itg	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	68463267c4a733b2	in Multiplayer
+full-Web-itg	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	dc9797dc9f051fc5	in Multiplayer
+full-Web-itg	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	ed7ae74bb6c16f4b	in Multiplayer
 full-Web-itg	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
-full-Web-itg	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	d38eb282c02d4728	in Multiplayer
-full-Web-itg	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	dc700f1ed806e303	in Multiplayer
-full-Web-itg	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	deee7d4949927e4b	in Multiplayer
-full-Web-itg	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	4d3eca81145bc9cf	in Multiplayer
-full-Web-itg	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	55adf23a62d602e3	in Multiplayer
-full-Web-itg	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	aea72af9de07e4bf	in Multiplayer
+full-Web-itg	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	8e6f53ff5956f5a9	in Multiplayer
+full-Web-itg	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	5a4b8bf3aaafff0a	in Multiplayer
+full-Web-itg	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	58d76ff10d49de92	in Multiplayer
+full-Web-itg	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	fb74387a4bd98d9e	in Multiplayer
+full-Web-itg	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	f774ebe6416c71ea	in Multiplayer
+full-Web-itg	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	4cbb2f350795fa4e	in Multiplayer
+full-Web-itg	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	dc3fa177d5af65d9	in General
+full-Web-itg	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	54a21bd10ae8dba7	in General
+full-Web-itg	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	3567fe926e2e8175	in General
+full-Web-itg	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	934b7c289b20ce4a	in General
+full-Web-itg	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	72552ac34a3bc6dc	in General
+full-Web-itg	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in General
+full-Web-itg	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in General
+full-Web-itg	Advanced	reset.songs	Basic	Imported songs	Remove	0	None	-	in General
+full-Web-itg	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in General
+full-Web-itg	Advanced	twitch	Basic	Twitch access		0	None	-	in General
+full-Web-itg	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	ad14c830a8774fb2	in General
+full-Web-itg	Advanced	error_reports	Basic	Send error reports	Off|On	1	Some(1)	9baba765d6eed510	in General
+full-Web-itg	Advanced	privacy	Basic	Privacy	Read	0	None	-	in General
+full-Web-itg	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
+full-Web-itg	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in General
+full-Web-itg	Advanced	share.shares	Advanced	Shares		0	None	-	in General
+full-Web-itg	Advanced	share.server	Advanced	Server		0	None	-	in General
+full-Web-itg	Advanced	share.about	Advanced	What a share is		0	None	-	in General
+full-Web-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	cb6d724c4a3b6f31	in General
+full-Web-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	ce1ddd560672fc9e	in General
+full-Web-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Web-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
+full-Web-itg	Basic	speed
+full-Web-itg	Basic	reverse
+full-Web-itg	Basic	cut
+full-Web-itg	Basic	at_once
+full-Web-itg	Basic	no_holds
+full-Web-itg	Basic	song_ending
+full-Web-itg	Basic	noteskin
+full-Web-itg	Basic	noteskin.remove
+full-Web-itg	Basic	ghost
+full-Web-itg	Basic	lyrics
+full-Web-itg	Basic	bg_brightness
+full-Web-itg	Basic	field_filter
+full-Web-itg	Basic	video
+full-Web-itg	Basic	dancing_hand
+full-Web-itg	Basic	volume
+full-Web-itg	Basic	sample
+full-Web-itg	Basic	assist_clap
+full-Web-itg	Basic	announcer
+full-Web-itg	Basic	announcer_lines
+full-Web-itg	Basic	announcer_volume
+full-Web-itg	Basic	announcer.remove
+full-Web-itg	Basic	announcer.studio
+full-Web-itg	Basic	calibrate
+full-Web-itg	Basic	bind_layout
+full-Web-itg	Basic	bind.any
+full-Web-itg	Basic	keys
+full-Web-itg	Basic	keys.lane.0
+full-Web-itg	Basic	keys.lane.1
+full-Web-itg	Basic	keys.lane.2
+full-Web-itg	Basic	keys.lane.3
+full-Web-itg	Basic	touch_controls
+full-Web-itg	Basic	touch_hand
+full-Web-itg	Basic	touch_size
+full-Web-itg	Basic	pad.0
+full-Web-itg	Basic	pad_style.0
+full-Web-itg	Basic	pad.0.lane.0
+full-Web-itg	Basic	pad.0.lane.1
+full-Web-itg	Basic	pad.0.lane.2
+full-Web-itg	Basic	pad.0.lane.3
+full-Web-itg	Basic	pad.0.start
+full-Web-itg	Basic	pad.0.back
+full-Web-itg	Basic	start_countdown
+full-Web-itg	Basic	room_ahead
+full-Web-itg	Basic	twitch_chat
+full-Web-itg	Basic	chat_emotes_from
 full-Web-itg	Basic	host.stages
 full-Web-itg	Basic	host.difficulty
 full-Web-itg	Basic	host.boos
@@ -1098,24 +417,206 @@ full-Web-itg	Basic	host.list_size
 full-Web-itg	Basic	host.when_full
 full-Web-itg	Basic	host.twitch_bans
 full-Web-itg	Basic	host.twitch_chat
-full-Desktop-ddi	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	fb02ac761176b549	in Multiplayer
-full-Desktop-ddi	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	91c5c605645b99da	in Multiplayer
-full-Desktop-ddi	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	361ad6aba6ca2d6d	in Multiplayer
-full-Desktop-ddi	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	80ec1a27bf794f75	in Multiplayer
-full-Desktop-ddi	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	17fd82f3c26700c2	in Multiplayer
-full-Desktop-ddi	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	3ab4c2f668db3fe7	in Multiplayer
-full-Desktop-ddi	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	c7cf3ce43cef0d03	in Multiplayer
-full-Desktop-ddi	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	f485bac834287e4e	in Multiplayer
-full-Desktop-ddi	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	ce5d26e4ef827998	in Multiplayer
-full-Desktop-ddi	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	9fc49c313c1b7dd7	in Multiplayer
-full-Desktop-ddi	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	cea7ca3304592301	in Multiplayer
+full-Web-itg	Basic	show_advanced
+full-Web-itg	Basic	language
+full-Web-itg	Basic	reduced_motion
+full-Web-itg	Basic	cursor_style
+full-Web-itg	Basic	cursor_size
+full-Web-itg	Basic	history.export
+full-Web-itg	Basic	reset.settings
+full-Web-itg	Basic	reset.songs
+full-Web-itg	Basic	reset.everything
+full-Web-itg	Basic	twitch
+full-Web-itg	Basic	usage_stats
+full-Web-itg	Basic	error_reports
+full-Web-itg	Basic	privacy
+full-Web-itg	Basic	terms
+full-Web-itg	Basic	changed 4
+full-Desktop-ddi	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	4ce9d0ab4c566a87	in Gameplay
+full-Desktop-ddi	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	527de0a5d001c8c5	in Gameplay
+full-Desktop-ddi	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	618ee0b897f13d63	in Gameplay
+full-Desktop-ddi	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	d60f656f95d842ec	in Gameplay
+full-Desktop-ddi	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	87c94db40e5ad648	in Gameplay
+full-Desktop-ddi	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	7ff964e2068ee408	in Gameplay
+full-Desktop-ddi	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	b457d73f9ae3a9ef	in Gameplay
+full-Desktop-ddi	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	50c4ddc00291a309	in Gameplay
+full-Desktop-ddi	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	d1dd8e8ff1c26a3c	in Gameplay
+full-Desktop-ddi	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	f977cede4f0b3716	in Gameplay
+full-Desktop-ddi	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	11c8e375fdb420aa	in Gameplay
+full-Desktop-ddi	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	08fe62e0a4902711	in Gameplay
+full-Desktop-ddi	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	52695e5385abed95	in Gameplay
+full-Desktop-ddi	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	26b024959b0b787e	in Gameplay
+full-Desktop-ddi	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	3577d85bd3c85f85	in Gameplay
+full-Desktop-ddi	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	e109c038f76aed1f	in Gameplay
+full-Desktop-ddi	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	c3f69aab4487b02b	in Gameplay
+full-Desktop-ddi	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	acc95c438fac0a45	in Gameplay
+full-Desktop-ddi	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	7b8744b2f1b588aa	in Gameplay
+full-Desktop-ddi	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	d31651867aeda48f	in Gameplay
+full-Desktop-ddi	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Gameplay
+full-Desktop-ddi	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	9ce81cc7dc65d4e0	in Gameplay
+full-Desktop-ddi	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	5bbed55d937e0f58	in Gameplay
+full-Desktop-ddi	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	bb2c20c82603f60a	in Gameplay
+full-Desktop-ddi	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	5a889e7361141a04	in Look
+full-Desktop-ddi	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	a294857bd531d50e	in Look
+full-Desktop-ddi	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	5909128ef93f1880	in Look
+full-Desktop-ddi	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	a0071a1569bca641	in Look
+full-Desktop-ddi	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	c6c0de894f10eb1b	in Look
+full-Desktop-ddi	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	a3644e8a4bc6294b	in Look
+full-Desktop-ddi	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	ca5cefa2cebe8ce9	in Look
+full-Desktop-ddi	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	9f5376951bafe42f	in Look
+full-Desktop-ddi	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	3a525d27dc6fd27b	in Look
+full-Desktop-ddi	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	5b159b07340f5abe	in Look
+full-Desktop-ddi	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	3d4c2c256b762c76	in Look
+full-Desktop-ddi	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	3e7be7a25ff399d2	in Look
+full-Desktop-ddi	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	37513aa90a4a95e5	in Look
+full-Desktop-ddi	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	2c62cc4ae153ab61	in Look
+full-Desktop-ddi	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	f875d745857ffd61	in Look
+full-Desktop-ddi	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	7fe1e67fa14eb2c1	in Look
+full-Desktop-ddi	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	6ca00b875d207c87	in Look
+full-Desktop-ddi	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	1259ee3c32365b21	in Look
+full-Desktop-ddi	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	001e74395e3a6670	in Look
+full-Desktop-ddi	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	9933526392aa2903	in Look
+full-Desktop-ddi	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	95e6aca68a7266da	in Look
+full-Desktop-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	ab5492c097e0509b	in Sound
+full-Desktop-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
+full-Desktop-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	30f365adf8a13147	in Sound
+full-Desktop-ddi	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	a5bbf842768bb36b	in Sound
+full-Desktop-ddi	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Desktop-ddi	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	399b13bc6672c103	in Sound
+full-Desktop-ddi	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	4050af777ca925df	in Sound
+full-Desktop-ddi	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	12f4d8d17ddb2d37	in Sound
+full-Desktop-ddi	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	0fc90c4e793e8b69	in Sound
+full-Desktop-ddi	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
+full-Desktop-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
+full-Desktop-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	d585ad1fdefaf385	in Sound
+full-Desktop-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	bdeb25369dedb35f	in Sound
+full-Desktop-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	59977779e3cc9281	in Sound
+full-Desktop-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	4ef2ddaec18315cd	in Sound
+full-Desktop-ddi	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	66b0ac1e5d6f5204	in Controls
+full-Desktop-ddi	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
+full-Desktop-ddi	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
+full-Desktop-ddi	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	9295447d90547dec	in Controls
+full-Desktop-ddi	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	d707b459ad32e6f7	in Controls
+full-Desktop-ddi	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	0a48a97b99c59ece	in Controls
+full-Desktop-ddi	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	80b3a63f139a5351	in Controls
+full-Desktop-ddi	Advanced	pads.none	Basic	Controllers		0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	16e0651cdac12a38	in Controls
+full-Desktop-ddi	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
+full-Desktop-ddi	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	ded9fcfe5dd302fe	in Songs
+full-Desktop-ddi	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	1029071acd59e64e	in Songs
+full-Desktop-ddi	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	dc11f2548e910353	in Songs
+full-Desktop-ddi	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	e0f922a1d280b39d	in Songs
+full-Desktop-ddi	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	e186a4fc806ee4c3	in Songs
+full-Desktop-ddi	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	6032171e72b16fa7	in Songs
+full-Desktop-ddi	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Songs
+full-Desktop-ddi	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Songs
+full-Desktop-ddi	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	e91ee2477eb11cb3	in Multiplayer
+full-Desktop-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	6f5cff3e313fc49d	in Multiplayer
+full-Desktop-ddi	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	d7ebfaea2b8e590c	in Multiplayer
+full-Desktop-ddi	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	2ca0691465306fdb	in Multiplayer
+full-Desktop-ddi	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	e94068f22a1f3ccb	in Multiplayer
+full-Desktop-ddi	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	7e30be28d67a711b	in Multiplayer
+full-Desktop-ddi	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	7a173e0856ad00c2	in Multiplayer
+full-Desktop-ddi	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	31445a4df8b3e96d	in Multiplayer
+full-Desktop-ddi	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	b704f30523bba1c8	in Multiplayer
+full-Desktop-ddi	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	d242b28a27b6ed2b	in Multiplayer
+full-Desktop-ddi	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	ee3956ff9434b6f4	in Multiplayer
+full-Desktop-ddi	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	80af8ff984573f9c	in Multiplayer
+full-Desktop-ddi	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	b4fd48e87f23dc93	in Multiplayer
+full-Desktop-ddi	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	f87bb16b56a0df96	in Multiplayer
+full-Desktop-ddi	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	f5e3ca36570be90a	in Multiplayer
+full-Desktop-ddi	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	b28640c6fb591fa7	in Multiplayer
+full-Desktop-ddi	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	bcb5754a4ab2b2d9	in Multiplayer
+full-Desktop-ddi	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	3d22f2655de4b986	in Multiplayer
+full-Desktop-ddi	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	31229e5618379c20	in Multiplayer
 full-Desktop-ddi	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
-full-Desktop-ddi	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	7074a7486df66f13	in Multiplayer
-full-Desktop-ddi	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	b4bb802b13571190	in Multiplayer
-full-Desktop-ddi	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	7ae5dc5a4a228bf8	in Multiplayer
-full-Desktop-ddi	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	d3248298b149966c	in Multiplayer
-full-Desktop-ddi	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	dc43c099df5a5ff0	in Multiplayer
-full-Desktop-ddi	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	a31fa31bb0d4697c	in Multiplayer
+full-Desktop-ddi	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	a14821a36c19731a	in Multiplayer
+full-Desktop-ddi	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	1c53c57fd72c7a31	in Multiplayer
+full-Desktop-ddi	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	15b95cbb9bcf4939	in Multiplayer
+full-Desktop-ddi	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	58f5c5619807cc25	in Multiplayer
+full-Desktop-ddi	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	51939d2f3a996191	in Multiplayer
+full-Desktop-ddi	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	c72139df37022e75	in Multiplayer
+full-Desktop-ddi	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	befd85f9e5850a2a	in General
+full-Desktop-ddi	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	b2e791d25f8612fc	in General
+full-Desktop-ddi	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	170f0ff4c5f70096	in General
+full-Desktop-ddi	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	30788bc8ec666371	in General
+full-Desktop-ddi	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	34ac7c939ce9e85f	in General
+full-Desktop-ddi	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in General
+full-Desktop-ddi	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in General
+full-Desktop-ddi	Advanced	reset.songs	Basic	Song folders	Forget	0	None	-	in General
+full-Desktop-ddi	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in General
+full-Desktop-ddi	Advanced	twitch	Basic	Twitch access		0	None	-	in General
+full-Desktop-ddi	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	570dcb3b45a61337	in General
+full-Desktop-ddi	Advanced	privacy	Basic	Privacy	Read	0	None	-	in General
+full-Desktop-ddi	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
+full-Desktop-ddi	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in General
+full-Desktop-ddi	Advanced	share.shares	Advanced	Shares		0	None	-	in General
+full-Desktop-ddi	Advanced	share.server	Advanced	Server		0	None	-	in General
+full-Desktop-ddi	Advanced	share.about	Advanced	What a share is		0	None	-	in General
+full-Desktop-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	5eb35f961d7ec762	in General
+full-Desktop-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	2b9f6a3d52a13b25	in General
+full-Desktop-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Desktop-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
+full-Desktop-ddi	Basic	speed
+full-Desktop-ddi	Basic	reverse
+full-Desktop-ddi	Basic	cut
+full-Desktop-ddi	Basic	at_once
+full-Desktop-ddi	Basic	no_holds
+full-Desktop-ddi	Basic	ddi.difficulty
+full-Desktop-ddi	Basic	ddi.practice
+full-Desktop-ddi	Basic	song_ending
+full-Desktop-ddi	Basic	noteskin
+full-Desktop-ddi	Basic	ddi.words
+full-Desktop-ddi	Basic	ddi.score
+full-Desktop-ddi	Basic	ghost
+full-Desktop-ddi	Basic	lyrics
+full-Desktop-ddi	Basic	bg_brightness
+full-Desktop-ddi	Basic	field_filter
+full-Desktop-ddi	Basic	video
+full-Desktop-ddi	Basic	dancing_hand
+full-Desktop-ddi	Basic	volume
+full-Desktop-ddi	Basic	sample
+full-Desktop-ddi	Basic	assist_clap
+full-Desktop-ddi	Basic	announcer
+full-Desktop-ddi	Basic	announcer_lines
+full-Desktop-ddi	Basic	announcer_volume
+full-Desktop-ddi	Basic	announcer.studio
+full-Desktop-ddi	Basic	calibrate
+full-Desktop-ddi	Basic	bind_layout
+full-Desktop-ddi	Basic	bind.any
+full-Desktop-ddi	Basic	keys
+full-Desktop-ddi	Basic	keys.lane.0
+full-Desktop-ddi	Basic	keys.lane.1
+full-Desktop-ddi	Basic	keys.lane.2
+full-Desktop-ddi	Basic	keys.lane.3
+full-Desktop-ddi	Basic	touch_controls
+full-Desktop-ddi	Basic	touch_hand
+full-Desktop-ddi	Basic	touch_size
+full-Desktop-ddi	Basic	pads.none
+full-Desktop-ddi	Basic	pad.0
+full-Desktop-ddi	Basic	pad_style.0
+full-Desktop-ddi	Basic	pad.0.lane.0
+full-Desktop-ddi	Basic	pad.0.lane.1
+full-Desktop-ddi	Basic	pad.0.lane.2
+full-Desktop-ddi	Basic	pad.0.lane.3
+full-Desktop-ddi	Basic	pad.0.start
+full-Desktop-ddi	Basic	pad.0.back
+full-Desktop-ddi	Basic	start_countdown
+full-Desktop-ddi	Basic	folders.0
+full-Desktop-ddi	Basic	folders.add
+full-Desktop-ddi	Basic	room_ahead
+full-Desktop-ddi	Basic	twitch_chat
+full-Desktop-ddi	Basic	chat_emotes_from
 full-Desktop-ddi	Basic	host.stages
 full-Desktop-ddi	Basic	host.difficulty
 full-Desktop-ddi	Basic	host.boos
@@ -1134,24 +635,203 @@ full-Desktop-ddi	Basic	host.list_size
 full-Desktop-ddi	Basic	host.when_full
 full-Desktop-ddi	Basic	host.twitch_bans
 full-Desktop-ddi	Basic	host.twitch_chat
-full-Desktop-itg	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	2191017f6dd8ad62	in Multiplayer
-full-Desktop-itg	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	0031871011fd6739	in Multiplayer
-full-Desktop-itg	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	f75e015934018566	in Multiplayer
-full-Desktop-itg	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	dd541b8216a513ee	in Multiplayer
-full-Desktop-itg	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	ad4d371d144d38e1	in Multiplayer
-full-Desktop-itg	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	31a2a50a37abdb7c	in Multiplayer
-full-Desktop-itg	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	b16530273f33e7f8	in Multiplayer
-full-Desktop-itg	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	6d6056f246ffc8fd	in Multiplayer
-full-Desktop-itg	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	dca8d8e8fa9bd66b	in Multiplayer
-full-Desktop-itg	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	4578cc266e09b80c	in Multiplayer
-full-Desktop-itg	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	2b451c35c84c8ffa	in Multiplayer
+full-Desktop-ddi	Basic	show_advanced
+full-Desktop-ddi	Basic	language
+full-Desktop-ddi	Basic	reduced_motion
+full-Desktop-ddi	Basic	cursor_style
+full-Desktop-ddi	Basic	cursor_size
+full-Desktop-ddi	Basic	history.export
+full-Desktop-ddi	Basic	reset.settings
+full-Desktop-ddi	Basic	reset.songs
+full-Desktop-ddi	Basic	reset.everything
+full-Desktop-ddi	Basic	twitch
+full-Desktop-ddi	Basic	usage_stats
+full-Desktop-ddi	Basic	privacy
+full-Desktop-ddi	Basic	terms
+full-Desktop-ddi	Basic	changed 3
+full-Desktop-itg	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	ea48f3ee9a290da6	in Gameplay
+full-Desktop-itg	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	fb0a571f054446be	in Gameplay
+full-Desktop-itg	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	0241aca0829147ae	in Gameplay
+full-Desktop-itg	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	cce1f93eea47a081	in Gameplay
+full-Desktop-itg	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	d9e8ad23a3c8e001	in Gameplay
+full-Desktop-itg	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	522091e9604ba2c3	in Gameplay
+full-Desktop-itg	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	b945a208a13b17d2	in Gameplay
+full-Desktop-itg	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	54ba0ea7d8534df0	in Gameplay
+full-Desktop-itg	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	e4429e0ef03dc075	in Gameplay
+full-Desktop-itg	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	17d0bd7bf742b7f5	in Gameplay
+full-Desktop-itg	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	3	Some(0)	2f0afef3edde7c59	in Gameplay
+full-Desktop-itg	Advanced	cover_sudden	Advanced	Sudden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	aedfb197ab63376a	in Gameplay
+full-Desktop-itg	Advanced	cover_hidden	Advanced	Hidden+ height	101 values #735cc38ecf9a39e1	25	Some(25)	f163e5168682be6e	in Gameplay
+full-Desktop-itg	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	ccee685134464870	in Gameplay
+full-Desktop-itg	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	dd9a7225fc846026	in Gameplay
+full-Desktop-itg	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	7a8447a925c5afed	in Gameplay
+full-Desktop-itg	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	1	Some(0)	6c38e158b49e04aa	in Gameplay
+full-Desktop-itg	Advanced	holds	Advanced	Holds	By game|Dance|Ticked	0	Some(0)	17c26b4d6001ec55	in Gameplay
+full-Desktop-itg	Advanced	fail	Advanced	Fail	Immediate|Delayed|Fail at end|Off	0	Some(0)	1af063e35730f56e	in Gameplay
+full-Desktop-itg	Advanced	life	Advanced	Life difficulty	1|2|3|4|5|6|7	3	Some(3)	fa9b717baa4055fe	in Gameplay
+full-Desktop-itg	Advanced	judge	Advanced	Judge difficulty	1|2|3|4|5|6|7|8|Justice	3	Some(3)	67625ac05d7905d8	in Gameplay
+full-Desktop-itg	Advanced	life_type	Advanced	Life	Bar|Battery	0	Some(0)	d87fcc5538a04ca3	in Gameplay
+full-Desktop-itg	Advanced	lives	Advanced	Battery lives	1|2|3|4|5|6|7|8|9|10	3	Some(3)	28d8ecd58a95866e	in Gameplay
+full-Desktop-itg	Advanced	ddr_gauge	Advanced	DDR gauge	14 values #a5790714993cd637	0	Some(0)	976e1cf9b17d2980	in Gameplay
+full-Desktop-itg	Advanced	rejudge	Advanced	Kept plays	Judge again	0	None	-	in Gameplay
+full-Desktop-itg	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	890d03a3f200410b	in Gameplay
+full-Desktop-itg	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	caf9327c8bef9ea3	in Gameplay
+full-Desktop-itg	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	88945502e0733239	in Gameplay
+full-Desktop-itg	Advanced	noteskin	Basic	Arrows	Infinito|Mine	1	Some(0)	c6ee43db7e926c8f	in Look
+full-Desktop-itg	Advanced	pump_noteskin	Advanced	Pump arrows	As above|cmd	1	Some(0)	d3d62eaaa917704d	in Look
+full-Desktop-itg	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	30bbdd2f0c0e2bab	in Look
+full-Desktop-itg	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	dce072c2dcd3fc58	in Look
+full-Desktop-itg	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	9a6b429bb4ecc2a2	in Look
+full-Desktop-itg	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	7523cbda6e9e9cba	in Look
+full-Desktop-itg	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	dc14b4218cee9b28	in Look
+full-Desktop-itg	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	e13d8dcb9b19271d	in Look
+full-Desktop-itg	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	816394571fe172d5	in Look
+full-Desktop-itg	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	ab53f2511376ff4d	in Look
+full-Desktop-itg	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	f1c6027b70c5ff5e	in Look
+full-Desktop-itg	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	e9fa5a1a16efe35a	in Look
+full-Desktop-itg	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	b60d6514bb1c355a	in Look
+full-Desktop-itg	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	46deb65c3307b73a	in Look
+full-Desktop-itg	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	1b2da72092248864	in Look
+full-Desktop-itg	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	c969f2e98cba301a	in Look
+full-Desktop-itg	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	860b0efc9ce623bb	in Look
+full-Desktop-itg	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	8cc08de44542ad10	in Look
+full-Desktop-itg	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	c1df43e41dcb4a69	in Look
+full-Desktop-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	b42339b22c44fc1c	in Sound
+full-Desktop-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
+full-Desktop-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	93faf3883b550124	in Sound
+full-Desktop-itg	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	63e332e2521ce4f8	in Sound
+full-Desktop-itg	Advanced	announcer	Basic	Announcer	Mine	0	Some(1)	-	in Sound
+full-Desktop-itg	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	2d284f3d190b4510	in Sound
+full-Desktop-itg	Advanced	announcer.tag.profanity	Advanced	Profanity	Off|On	0	Some(0)	7df95da729fb045c	in Sound
+full-Desktop-itg	Advanced	announcer.param.Mood	Advanced	Mood	Normal|Calm	0	Some(0)	761b0c061e7c27f4	in Sound
+full-Desktop-itg	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	dfd75f475f6cc122	in Sound
+full-Desktop-itg	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
+full-Desktop-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
+full-Desktop-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	b43f3a30bcef547e	in Sound
+full-Desktop-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	a158c83543b3cf1c	in Sound
+full-Desktop-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	64f9882df56904fa	in Sound
+full-Desktop-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	fdae8d4cfb257186	in Sound
+full-Desktop-itg	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	d31651867aeda48f	in Controls
+full-Desktop-itg	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
+full-Desktop-itg	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
+full-Desktop-itg	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	ea4fa87ef7041d63	in Controls
+full-Desktop-itg	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	9861aa4419da9cfa	in Controls
+full-Desktop-itg	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	57f71c58f1797d91	in Controls
+full-Desktop-itg	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	b93ecd1fceb0d2aa	in Controls
+full-Desktop-itg	Advanced	pads.none	Basic	Controllers		0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
+full-Desktop-itg	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	8aea3401cff4c703	in Controls
+full-Desktop-itg	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0.lane.2	Basic	Up	Add button|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0.lane.3	Basic	Right	Add button|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0.start	Basic	Start		0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0.back	Basic	Back		0	None	-	in Controls
+full-Desktop-itg	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	f678fa8e8d563e8d	in Songs
+full-Desktop-itg	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	92d1e4be72f7348d	in Songs
+full-Desktop-itg	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	c2df97d7b3cd4916	in Songs
+full-Desktop-itg	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	ea024b79d973d1fe	in Songs
+full-Desktop-itg	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	8142675f2c0b31d0	in Songs
+full-Desktop-itg	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	b490150eee68d904	in Songs
+full-Desktop-itg	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Songs
+full-Desktop-itg	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Songs
+full-Desktop-itg	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	f872c97d595577a0	in Multiplayer
+full-Desktop-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	b246dfdbb19796f6	in Multiplayer
+full-Desktop-itg	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	b989eab8b938aa57	in Multiplayer
+full-Desktop-itg	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	e36139b4602ca8d2	in Multiplayer
+full-Desktop-itg	Advanced	chat_style	Advanced	Chat style	Across|Across from the left|Falling|Rising	0	Some(0)	22bc8d2abb2d0fd8	in Multiplayer
+full-Desktop-itg	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	72ff57d250eadf48	in Multiplayer
+full-Desktop-itg	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	d93de6d570fff691	in Multiplayer
+full-Desktop-itg	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	ec16af2cc6fba3a6	in Multiplayer
+full-Desktop-itg	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	1651c00ee5b6a5b3	in Multiplayer
+full-Desktop-itg	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	dd01489846d7a1b8	in Multiplayer
+full-Desktop-itg	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	64735b424158635f	in Multiplayer
+full-Desktop-itg	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	db47363a4f062b47	in Multiplayer
+full-Desktop-itg	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	5c70347e1c27fa00	in Multiplayer
+full-Desktop-itg	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	16d4a008fed86075	in Multiplayer
+full-Desktop-itg	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	c34bfe71117b2539	in Multiplayer
+full-Desktop-itg	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	06e43eb777108904	in Multiplayer
+full-Desktop-itg	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	68463267c4a733b2	in Multiplayer
+full-Desktop-itg	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	dc9797dc9f051fc5	in Multiplayer
+full-Desktop-itg	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	ed7ae74bb6c16f4b	in Multiplayer
 full-Desktop-itg	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
-full-Desktop-itg	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	d38eb282c02d4728	in Multiplayer
-full-Desktop-itg	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	dc700f1ed806e303	in Multiplayer
-full-Desktop-itg	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	deee7d4949927e4b	in Multiplayer
-full-Desktop-itg	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	4d3eca81145bc9cf	in Multiplayer
-full-Desktop-itg	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	55adf23a62d602e3	in Multiplayer
-full-Desktop-itg	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	aea72af9de07e4bf	in Multiplayer
+full-Desktop-itg	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	8e6f53ff5956f5a9	in Multiplayer
+full-Desktop-itg	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	5a4b8bf3aaafff0a	in Multiplayer
+full-Desktop-itg	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	58d76ff10d49de92	in Multiplayer
+full-Desktop-itg	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	fb74387a4bd98d9e	in Multiplayer
+full-Desktop-itg	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	f774ebe6416c71ea	in Multiplayer
+full-Desktop-itg	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	4cbb2f350795fa4e	in Multiplayer
+full-Desktop-itg	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	dc3fa177d5af65d9	in General
+full-Desktop-itg	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	54a21bd10ae8dba7	in General
+full-Desktop-itg	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	3567fe926e2e8175	in General
+full-Desktop-itg	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	934b7c289b20ce4a	in General
+full-Desktop-itg	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	72552ac34a3bc6dc	in General
+full-Desktop-itg	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in General
+full-Desktop-itg	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in General
+full-Desktop-itg	Advanced	reset.songs	Basic	Song folders	Forget	0	None	-	in General
+full-Desktop-itg	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in General
+full-Desktop-itg	Advanced	twitch	Basic	Twitch access		0	None	-	in General
+full-Desktop-itg	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	ad14c830a8774fb2	in General
+full-Desktop-itg	Advanced	privacy	Basic	Privacy	Read	0	None	-	in General
+full-Desktop-itg	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
+full-Desktop-itg	Advanced	share.token	Advanced	Upload token	Set…	0	None	-	in General
+full-Desktop-itg	Advanced	share.shares	Advanced	Shares		0	None	-	in General
+full-Desktop-itg	Advanced	share.server	Advanced	Server		0	None	-	in General
+full-Desktop-itg	Advanced	share.about	Advanced	What a share is		0	None	-	in General
+full-Desktop-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	cb6d724c4a3b6f31	in General
+full-Desktop-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	ce1ddd560672fc9e	in General
+full-Desktop-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Desktop-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
+full-Desktop-itg	Basic	speed
+full-Desktop-itg	Basic	reverse
+full-Desktop-itg	Basic	cut
+full-Desktop-itg	Basic	at_once
+full-Desktop-itg	Basic	no_holds
+full-Desktop-itg	Basic	song_ending
+full-Desktop-itg	Basic	noteskin
+full-Desktop-itg	Basic	ghost
+full-Desktop-itg	Basic	lyrics
+full-Desktop-itg	Basic	bg_brightness
+full-Desktop-itg	Basic	field_filter
+full-Desktop-itg	Basic	video
+full-Desktop-itg	Basic	dancing_hand
+full-Desktop-itg	Basic	volume
+full-Desktop-itg	Basic	sample
+full-Desktop-itg	Basic	assist_clap
+full-Desktop-itg	Basic	announcer
+full-Desktop-itg	Basic	announcer_lines
+full-Desktop-itg	Basic	announcer_volume
+full-Desktop-itg	Basic	announcer.studio
+full-Desktop-itg	Basic	calibrate
+full-Desktop-itg	Basic	bind_layout
+full-Desktop-itg	Basic	bind.any
+full-Desktop-itg	Basic	keys
+full-Desktop-itg	Basic	keys.lane.0
+full-Desktop-itg	Basic	keys.lane.1
+full-Desktop-itg	Basic	keys.lane.2
+full-Desktop-itg	Basic	keys.lane.3
+full-Desktop-itg	Basic	touch_controls
+full-Desktop-itg	Basic	touch_hand
+full-Desktop-itg	Basic	touch_size
+full-Desktop-itg	Basic	pads.none
+full-Desktop-itg	Basic	pad.0
+full-Desktop-itg	Basic	pad_style.0
+full-Desktop-itg	Basic	pad.0.lane.0
+full-Desktop-itg	Basic	pad.0.lane.1
+full-Desktop-itg	Basic	pad.0.lane.2
+full-Desktop-itg	Basic	pad.0.lane.3
+full-Desktop-itg	Basic	pad.0.start
+full-Desktop-itg	Basic	pad.0.back
+full-Desktop-itg	Basic	start_countdown
+full-Desktop-itg	Basic	folders.0
+full-Desktop-itg	Basic	folders.add
+full-Desktop-itg	Basic	room_ahead
+full-Desktop-itg	Basic	twitch_chat
+full-Desktop-itg	Basic	chat_emotes_from
 full-Desktop-itg	Basic	host.stages
 full-Desktop-itg	Basic	host.difficulty
 full-Desktop-itg	Basic	host.boos
@@ -1170,24 +850,175 @@ full-Desktop-itg	Basic	host.list_size
 full-Desktop-itg	Basic	host.when_full
 full-Desktop-itg	Basic	host.twitch_bans
 full-Desktop-itg	Basic	host.twitch_chat
-new-Web	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	1d59882dbed8ab28	in Multiplayer
-new-Web	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	9e6f4b7200f6196d	in Multiplayer
-new-Web	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	4ccac090759216d4	in Multiplayer
-new-Web	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	99417579b5588cdc	in Multiplayer
-new-Web	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	b03dc0635c6c9a89	in Multiplayer
-new-Web	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	bb59269b7c2dea12	in Multiplayer
-new-Web	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	a41218f62a0caeea	in Multiplayer
-new-Web	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	8bf657cd60e96a71	in Multiplayer
-new-Web	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	d0ef051ab1f743c7	in Multiplayer
-new-Web	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	14906dd820d5b8ae	in Multiplayer
-new-Web	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	641108af19a42ff0	in Multiplayer
+full-Desktop-itg	Basic	show_advanced
+full-Desktop-itg	Basic	language
+full-Desktop-itg	Basic	reduced_motion
+full-Desktop-itg	Basic	cursor_style
+full-Desktop-itg	Basic	cursor_size
+full-Desktop-itg	Basic	history.export
+full-Desktop-itg	Basic	reset.settings
+full-Desktop-itg	Basic	reset.songs
+full-Desktop-itg	Basic	reset.everything
+full-Desktop-itg	Basic	twitch
+full-Desktop-itg	Basic	usage_stats
+full-Desktop-itg	Basic	privacy
+full-Desktop-itg	Basic	terms
+full-Desktop-itg	Basic	changed 4
+new-Web	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	33f49959ba1788b6	in Gameplay
+new-Web	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	decfe9002e5df3dc	in Gameplay
+new-Web	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	c56c2873a8a27f92	in Gameplay
+new-Web	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	71a7dc9b9dbd8e7f	in Gameplay
+new-Web	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	1acdd7d600cc39e3	in Gameplay
+new-Web	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	6d5b659fdab7be0b	in Gameplay
+new-Web	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	8ab4f9a43ebfe086	in Gameplay
+new-Web	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	3bce83a5dbed2e50	in Gameplay
+new-Web	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	eec0752515b3dfef	in Gameplay
+new-Web	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	6fa64f7049e7f315	in Gameplay
+new-Web	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	0	Some(0)	d370b178a2bd31ad	in Gameplay
+new-Web	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	c3bd32a86bf39b5d	in Gameplay
+new-Web	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	8c4830769162476c	in Gameplay
+new-Web	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	0243f0d6040007aa	in Gameplay
+new-Web	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	bb9206b881abc4ba	in Gameplay
+new-Web	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	067c11796b4c5ab4	in Gameplay
+new-Web	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	1a21ac4c397bdead	in Gameplay
+new-Web	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	85bc0be2b65fc83e	in Gameplay
+new-Web	Advanced	rejudge	Advanced	Kept plays		0	None	-	in Gameplay
+new-Web	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	9135b9d4f1c3dc87	in Gameplay
+new-Web	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	c14368323fd3f573	in Gameplay
+new-Web	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	52ae648537fbfa09	in Gameplay
+new-Web	Advanced	noteskin	Basic	Arrows	Infinito	0	Some(0)	-	in Look
+new-Web	Advanced	skin.Colors	Basic	Note colors	Vivid|Rainbow|Flat	0	Some(0)	bcb6b44c0a9a8803	in Look
+new-Web	Advanced	skin.NoteTimedCharge	Advanced	Charge by note timing	Off|On	1	Some(1)	036305774cff1a4f	in Look
+new-Web	Advanced	skin.Onigiri	Advanced	Onigiri note	Off|On	1	Some(1)	7f80eccd31880dc9	in Look
+new-Web	Advanced	skin.ShockArrows	Advanced	Shock arrows	Off|On	0	Some(0)	285ba66b2619dc45	in Look
+new-Web	Advanced	skin.Explosions	Advanced	Explosions	Off|On	1	Some(1)	a54aa943d6f2ae94	in Look
+new-Web	Advanced	skin.ReceptorFill	Advanced	Receptor interior	Off|On	1	Some(1)	60528202e930f145	in Look
+new-Web	Advanced	skin.HitVariation	Advanced	Vary bursts	Off|On	1	Some(1)	fcd28a592b6f3572	in Look
+new-Web	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	d4bbf04fccd80463	in Look
+new-Web	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	57edb8694030fc24	in Look
+new-Web	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	c54803cab9d5adc2	in Look
+new-Web	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	99d95fec126ecd02	in Look
+new-Web	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	68d55ff49ebb78a8	in Look
+new-Web	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	bf5004968504b2b6	in Look
+new-Web	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	24f783ba0c6f9bb2	in Look
+new-Web	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	7e2caae6fefea639	in Look
+new-Web	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	8a4c436037cdecf1	in Look
+new-Web	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	f0799d4d8565b255	in Look
+new-Web	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	6f02469e588dcfec	in Look
+new-Web	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	4c4d77ed358717d0	in Look
+new-Web	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	e4b9ac980e7e9e28	in Look
+new-Web	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	b24e20e0a8fd9bec	in Look
+new-Web	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	6e4a4dd65f9ab95a	in Look
+new-Web	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	38aeb8743457ad88	in Look
+new-Web	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	c6e2f250588f7957	in Look
+new-Web	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	0db3566a2622bce6	in Look
+new-Web	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	db08083eae6e48c1	in Look
+new-Web	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	ddd7faefb2ce9694	in Sound
+new-Web	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
+new-Web	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	eb059aa398d5864a	in Sound
+new-Web	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	09d6629e3ceca07a	in Sound
+new-Web	Advanced	announcer	Basic	Announcer	Mr. Clank	0	Some(0)	-	in Sound
+new-Web	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	64800ebf577a5b9a	in Sound
+new-Web	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	559668e640e8a7a4	in Sound
+new-Web	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
+new-Web	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
+new-Web	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	b438ad5df150a808	in Sound
+new-Web	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	ebfc82b3fd037bf4	in Sound
+new-Web	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	1e1de1cbfa6df3c7	in Controls
+new-Web	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
+new-Web	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
+new-Web	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
+new-Web	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
+new-Web	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
+new-Web	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
+new-Web	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	480828a101dd74af	in Controls
+new-Web	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	cd34a748a88ed4ce	in Controls
+new-Web	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	82f258ac848dff99	in Controls
+new-Web	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	c5e411d5c9d52670	in Controls
+new-Web	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	bdd136a81aae91d9	in Songs
+new-Web	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	9186c032a5e45fd5	in Songs
+new-Web	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	f138c2d48c7b468a	in Songs
+new-Web	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	e5508b79e68901b4	in Songs
+new-Web	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	12528028bbcde48e	in Songs
+new-Web	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	b06b46327138f86a	in Songs
+new-Web	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	c995f7f70a0f0ef6	in Multiplayer
+new-Web	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	2dcd5f8d57d186b4	in Multiplayer
+new-Web	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	573bfc063deaba37	in Multiplayer
+new-Web	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	da309de52ba2e049	in Multiplayer
+new-Web	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	035e029aa36e91c3	in Multiplayer
+new-Web	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	81e3c401c4eaa8e2	in Multiplayer
+new-Web	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	cfc33948a2424c27	in Multiplayer
+new-Web	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	1e4b6e47189368ef	in Multiplayer
+new-Web	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	928e8b46ddce0256	in Multiplayer
+new-Web	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	16097a4b80077cb5	in Multiplayer
+new-Web	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	81f0175a9d7ddbed	in Multiplayer
+new-Web	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	59920e8e72beebbe	in Multiplayer
+new-Web	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	2be8addd3adda074	in Multiplayer
+new-Web	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	43a0269edb4de309	in Multiplayer
+new-Web	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	b74ccac1eee4566b	in Multiplayer
 new-Web	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
-new-Web	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	493e6c6ccb9cdcca	in Multiplayer
-new-Web	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	37247ce2cdab2793	in Multiplayer
-new-Web	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	15f0defef099a41b	in Multiplayer
-new-Web	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	3094b4fcf187c577	in Multiplayer
-new-Web	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	d040858fc0b4c34b	in Multiplayer
-new-Web	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	abada557ec8a9593	in Multiplayer
+new-Web	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	a8e20f62d59792cd	in Multiplayer
+new-Web	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	d5e50fc31bba6998	in Multiplayer
+new-Web	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	8a64e847a369fa60	in Multiplayer
+new-Web	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	b3616093f16e1564	in Multiplayer
+new-Web	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	fd62989799335ed0	in Multiplayer
+new-Web	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	cbc96a3626ef1798	in Multiplayer
+new-Web	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	440ae99972d956f1	in General
+new-Web	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	b7cf0c924803929f	in General
+new-Web	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	8a846a91369719f1	in General
+new-Web	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	7d0ba05eb8d8d970	in General
+new-Web	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	327f6065cf4f240a	in General
+new-Web	Advanced	history.export	Basic	Play history	Import…	0	None	-	in General
+new-Web	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in General
+new-Web	Advanced	reset.songs	Basic	Imported songs		0	None	-	in General
+new-Web	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in General
+new-Web	Advanced	twitch	Basic	Twitch access		0	None	-	in General
+new-Web	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	5c8eaf11aa05ca2a	in General
+new-Web	Advanced	error_reports	Basic	Send error reports	Off|On	1	Some(1)	a2ab4ea6e641846a	in General
+new-Web	Advanced	privacy	Basic	Privacy	Read	0	None	-	in General
+new-Web	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
+new-Web	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	61dba5fd583c1761	in General
+new-Web	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	6b3db170891b042c	in General
+new-Web	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+new-Web	Basic	speed
+new-Web	Basic	reverse
+new-Web	Basic	cut
+new-Web	Basic	at_once
+new-Web	Basic	no_holds
+new-Web	Basic	ddi.difficulty
+new-Web	Basic	ddi.practice
+new-Web	Basic	song_ending
+new-Web	Basic	noteskin
+new-Web	Basic	skin.Colors
+new-Web	Basic	ddi.words
+new-Web	Basic	ddi.score
+new-Web	Basic	ghost
+new-Web	Basic	lyrics
+new-Web	Basic	bg_brightness
+new-Web	Basic	field_filter
+new-Web	Basic	video
+new-Web	Basic	dancing_hand
+new-Web	Basic	volume
+new-Web	Basic	sample
+new-Web	Basic	assist_clap
+new-Web	Basic	announcer
+new-Web	Basic	announcer_lines
+new-Web	Basic	announcer_volume
+new-Web	Basic	announcer.studio
+new-Web	Basic	calibrate
+new-Web	Basic	bind_layout
+new-Web	Basic	bind.any
+new-Web	Basic	keys
+new-Web	Basic	keys.lane.0
+new-Web	Basic	keys.lane.1
+new-Web	Basic	keys.lane.2
+new-Web	Basic	keys.lane.3
+new-Web	Basic	touch_controls
+new-Web	Basic	touch_hand
+new-Web	Basic	touch_size
+new-Web	Basic	start_countdown
+new-Web	Basic	room_ahead
+new-Web	Basic	twitch_chat
 new-Web	Basic	host.stages
 new-Web	Basic	host.difficulty
 new-Web	Basic	host.boos
@@ -1206,24 +1037,179 @@ new-Web	Basic	host.list_size
 new-Web	Basic	host.when_full
 new-Web	Basic	host.twitch_bans
 new-Web	Basic	host.twitch_chat
-new-Desktop	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	1d59882dbed8ab28	in Multiplayer
-new-Desktop	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	9e6f4b7200f6196d	in Multiplayer
-new-Desktop	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	4ccac090759216d4	in Multiplayer
-new-Desktop	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	99417579b5588cdc	in Multiplayer
-new-Desktop	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	b03dc0635c6c9a89	in Multiplayer
-new-Desktop	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	bb59269b7c2dea12	in Multiplayer
-new-Desktop	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	a41218f62a0caeea	in Multiplayer
-new-Desktop	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	8bf657cd60e96a71	in Multiplayer
-new-Desktop	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	d0ef051ab1f743c7	in Multiplayer
-new-Desktop	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	14906dd820d5b8ae	in Multiplayer
-new-Desktop	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	641108af19a42ff0	in Multiplayer
+new-Web	Basic	show_advanced
+new-Web	Basic	language
+new-Web	Basic	reduced_motion
+new-Web	Basic	cursor_style
+new-Web	Basic	cursor_size
+new-Web	Basic	history.export
+new-Web	Basic	reset.settings
+new-Web	Basic	reset.songs
+new-Web	Basic	reset.everything
+new-Web	Basic	twitch
+new-Web	Basic	usage_stats
+new-Web	Basic	error_reports
+new-Web	Basic	privacy
+new-Web	Basic	terms
+new-Web	Basic	changed 0
+new-Desktop	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	33f49959ba1788b6	in Gameplay
+new-Desktop	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	decfe9002e5df3dc	in Gameplay
+new-Desktop	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	c56c2873a8a27f92	in Gameplay
+new-Desktop	Advanced	scroll_action	Advanced	Scroll action	Normal|Boost|Brake|Wave	0	Some(0)	71a7dc9b9dbd8e7f	in Gameplay
+new-Desktop	Advanced	cut	Basic	Notes	All|Quarters|Quarters and eighths	0	Some(0)	1acdd7d600cc39e3	in Gameplay
+new-Desktop	Advanced	at_once	Basic	At once	Any|Up to two|One	0	Some(0)	6d5b659fdab7be0b	in Gameplay
+new-Desktop	Advanced	no_holds	Basic	No holds	Off|On	0	Some(0)	8ab4f9a43ebfe086	in Gameplay
+new-Desktop	Advanced	no_stretch	Advanced	No stretch	Off|On	0	Some(0)	3bce83a5dbed2e50	in Gameplay
+new-Desktop	Advanced	turn	Advanced	Turn	Off|Mirror|Left|Right|Shuffle	0	Some(0)	eec0752515b3dfef	in Gameplay
+new-Desktop	Advanced	appearance	Advanced	Appearance	Normal|Hidden|Sudden|Both|Stealth	0	Some(0)	6fa64f7049e7f315	in Gameplay
+new-Desktop	Advanced	lane_cover	Advanced	Lane cover	Off|Sudden+|Hidden+|Both	0	Some(0)	d370b178a2bd31ad	in Gameplay
+new-Desktop	Advanced	ddi.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	c3bd32a86bf39b5d	in Gameplay
+new-Desktop	Advanced	ddi.practice	Basic	Practice	Off|On	0	Some(0)	8c4830769162476c	in Gameplay
+new-Desktop	Advanced	ddi.boos	Advanced	Boos	Off|On	0	Some(0)	0243f0d6040007aa	in Gameplay
+new-Desktop	Advanced	song_ending	Basic	Song ending	After the last note|When the music ends	0	Some(0)	bb9206b881abc4ba	in Gameplay
+new-Desktop	Advanced	song_end_fade	Advanced	Fade out	Off|1 s|2 s|3 s|5 s|10 s	0	Some(0)	067c11796b4c5ab4	in Gameplay
+new-Desktop	Advanced	ruleset_mode	Advanced	Rules for each chart	The ruleset below|The chart's game|Dancing☆Onigiri	0	Some(0)	1a21ac4c397bdead	in Gameplay
+new-Desktop	Advanced	ruleset	Advanced	Ruleset	8 values #f178eff0b2cf1dcf	0	Some(0)	85bc0be2b65fc83e	in Gameplay
+new-Desktop	Advanced	rejudge	Advanced	Kept plays		0	None	-	in Gameplay
+new-Desktop	Advanced	danoni.gauge	Advanced	Gauge	10 values #d2bed868e2fc5c51	0	Some(0)	9135b9d4f1c3dc87	in Gameplay
+new-Desktop	Advanced	danoni.range	Advanced	Judge range	Normal|Narrow|Hard|ExHard	0	Some(0)	c14368323fd3f573	in Gameplay
+new-Desktop	Advanced	danoni.excessive	Advanced	Excessive	As the chart says|Off|On	0	Some(0)	52ae648537fbfa09	in Gameplay
+new-Desktop	Advanced	noteskin	Basic	Arrows	Infinito	0	Some(0)	-	in Look
+new-Desktop	Advanced	skin.Colors	Basic	Note colors	Vivid|Rainbow|Flat	0	Some(0)	bcb6b44c0a9a8803	in Look
+new-Desktop	Advanced	skin.NoteTimedCharge	Advanced	Charge by note timing	Off|On	1	Some(1)	036305774cff1a4f	in Look
+new-Desktop	Advanced	skin.Onigiri	Advanced	Onigiri note	Off|On	1	Some(1)	7f80eccd31880dc9	in Look
+new-Desktop	Advanced	skin.ShockArrows	Advanced	Shock arrows	Off|On	0	Some(0)	285ba66b2619dc45	in Look
+new-Desktop	Advanced	skin.Explosions	Advanced	Explosions	Off|On	1	Some(1)	a54aa943d6f2ae94	in Look
+new-Desktop	Advanced	skin.ReceptorFill	Advanced	Receptor interior	Off|On	1	Some(1)	60528202e930f145	in Look
+new-Desktop	Advanced	skin.HitVariation	Advanced	Vary bursts	Off|On	1	Some(1)	fcd28a592b6f3572	in Look
+new-Desktop	Advanced	field_place	Advanced	Field position	Center|Left|Right|Near left|Near right	0	Some(0)	d4bbf04fccd80463	in Look
+new-Desktop	Advanced	ddi.words	Basic	Judgment words	English|日本語|Same as game language	0	Some(0)	57edb8694030fc24	in Look
+new-Desktop	Advanced	ddi.score	Basic	Score display	Score|Percent	0	Some(0)	c54803cab9d5adc2	in Look
+new-Desktop	Advanced	ghost	Basic	Ghost of your best	Off|On	0	Some(0)	99d95fec126ecd02	in Look
+new-Desktop	Advanced	lyrics	Basic	Lyrics	Off|On	1	Some(1)	68d55ff49ebb78a8	in Look
+new-Desktop	Advanced	show_deltas	Advanced	Timing error of each hit	Off|On	0	Some(0)	bf5004968504b2b6	in Look
+new-Desktop	Advanced	receptor_snap	Advanced	Receptor snap	Off|On	1	Some(1)	24f783ba0c6f9bb2	in Look
+new-Desktop	Advanced	bg_brightness	Basic	Background brightness	21 values #b81ab5ea05e5154d	8	Some(8)	7e2caae6fefea639	in Look
+new-Desktop	Advanced	field_filter	Basic	Field filter	Off|40%|60%|80%	1	Some(1)	8a4c436037cdecf1	in Look
+new-Desktop	Advanced	video	Basic	Background videos	Automatic|On|Off	0	Some(0)	f0799d4d8565b255	in Look
+new-Desktop	Advanced	random_movies	Advanced	Random movies	Off|On	1	Some(1)	6f02469e588dcfec	in Look
+new-Desktop	Advanced	generated_background	Advanced	Generated background	Dusk sky|Spectrum bars|Kaleidoscope|Field and lines|Outline rain	0	Some(0)	4c4d77ed358717d0	in Look
+new-Desktop	Advanced	generated_over_pictures	Advanced	Over song backgrounds	Off|On	0	Some(0)	e4b9ac980e7e9e28	in Look
+new-Desktop	Advanced	generated_palette	Advanced	Generated colors	Ink|Dusk|Moss|Ember|Mono	0	Some(0)	b24e20e0a8fd9bec	in Look
+new-Desktop	Advanced	background_frame	Advanced	Background frame	Automatic|4:3|16:9|Whole screen	0	Some(0)	6e4a4dd65f9ab95a	in Look
+new-Desktop	Advanced	dancing_hand	Basic	Dancing hand	Off|On	1	Some(1)	38aeb8743457ad88	in Look
+new-Desktop	Advanced	hand_layout	Advanced	Field + hand layout	7 values #3af7a1a4adc2fd9d	0	Some(0)	c6e2f250588f7957	in Look
+new-Desktop	Advanced	hand_frame_width	Advanced	Hand frame width	30%|40%|50%|60%|70%|80%|90%|100%	2	Some(2)	0db3566a2622bce6	in Look
+new-Desktop	Advanced	hand_frame_height	Advanced	Hand frame height	50%|60%|70%|80%|90%|100%	5	Some(5)	db08083eae6e48c1	in Look
+new-Desktop	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	ddd7faefb2ce9694	in Sound
+new-Desktop	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
+new-Desktop	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	eb059aa398d5864a	in Sound
+new-Desktop	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	09d6629e3ceca07a	in Sound
+new-Desktop	Advanced	announcer	Basic	Announcer	Mr. Clank	0	Some(0)	-	in Sound
+new-Desktop	Advanced	announcer_lines	Basic	Announcer lines	None|Sparse|Normal|Noisy	2	Some(2)	64800ebf577a5b9a	in Sound
+new-Desktop	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	559668e640e8a7a4	in Sound
+new-Desktop	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
+new-Desktop	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
+new-Desktop	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	b438ad5df150a808	in Sound
+new-Desktop	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	ebfc82b3fd037bf4	in Sound
+new-Desktop	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	1e1de1cbfa6df3c7	in Controls
+new-Desktop	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
+new-Desktop	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls
+new-Desktop	Advanced	keys.lane.0	Basic	Left	Add key|Clear	0	None	-	in Controls
+new-Desktop	Advanced	keys.lane.1	Basic	Down	Add key|Clear	0	None	-	in Controls
+new-Desktop	Advanced	keys.lane.2	Basic	Up	Add key|Clear	0	None	-	in Controls
+new-Desktop	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
+new-Desktop	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	480828a101dd74af	in Controls
+new-Desktop	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	cd34a748a88ed4ce	in Controls
+new-Desktop	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	82f258ac848dff99	in Controls
+new-Desktop	Advanced	fast_pad_poll	Advanced	Poll every millisecond	Off|On	1	Some(1)	c5e411d5c9d52670	in Controls
+new-Desktop	Advanced	start_countdown	Basic	Start countdown	Off|3 s|5 s|10 s	1	Some(1)	bdd136a81aae91d9	in Songs
+new-Desktop	Advanced	chart_ratings	Advanced	Chart ratings	From the song|MSD|DDI estimate	2	Some(2)	9186c032a5e45fd5	in Songs
+new-Desktop	Advanced	simplify_onigiri	Advanced	Without onigiri	Off|On	0	Some(0)	f138c2d48c7b468a	in Songs
+new-Desktop	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1	Some(1)	e5508b79e68901b4	in Songs
+new-Desktop	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	12528028bbcde48e	in Songs
+new-Desktop	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	b06b46327138f86a	in Songs
+new-Desktop	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Songs
+new-Desktop	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Songs
+new-Desktop	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	c995f7f70a0f0ef6	in Multiplayer
+new-Desktop	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	2dcd5f8d57d186b4	in Multiplayer
+new-Desktop	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	573bfc063deaba37	in Multiplayer
+new-Desktop	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	da309de52ba2e049	in Multiplayer
+new-Desktop	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	035e029aa36e91c3	in Multiplayer
+new-Desktop	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	81e3c401c4eaa8e2	in Multiplayer
+new-Desktop	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	cfc33948a2424c27	in Multiplayer
+new-Desktop	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	1e4b6e47189368ef	in Multiplayer
+new-Desktop	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	928e8b46ddce0256	in Multiplayer
+new-Desktop	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	16097a4b80077cb5	in Multiplayer
+new-Desktop	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	81f0175a9d7ddbed	in Multiplayer
+new-Desktop	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	59920e8e72beebbe	in Multiplayer
+new-Desktop	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	2be8addd3adda074	in Multiplayer
+new-Desktop	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	43a0269edb4de309	in Multiplayer
+new-Desktop	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	b74ccac1eee4566b	in Multiplayer
 new-Desktop	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
-new-Desktop	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	493e6c6ccb9cdcca	in Multiplayer
-new-Desktop	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	37247ce2cdab2793	in Multiplayer
-new-Desktop	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	15f0defef099a41b	in Multiplayer
-new-Desktop	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	3094b4fcf187c577	in Multiplayer
-new-Desktop	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	d040858fc0b4c34b	in Multiplayer
-new-Desktop	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	abada557ec8a9593	in Multiplayer
+new-Desktop	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	a8e20f62d59792cd	in Multiplayer
+new-Desktop	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	d5e50fc31bba6998	in Multiplayer
+new-Desktop	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	8a64e847a369fa60	in Multiplayer
+new-Desktop	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	b3616093f16e1564	in Multiplayer
+new-Desktop	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	fd62989799335ed0	in Multiplayer
+new-Desktop	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	cbc96a3626ef1798	in Multiplayer
+new-Desktop	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	440ae99972d956f1	in General
+new-Desktop	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	b7cf0c924803929f	in General
+new-Desktop	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	8a846a91369719f1	in General
+new-Desktop	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	7d0ba05eb8d8d970	in General
+new-Desktop	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	12	Some(12)	327f6065cf4f240a	in General
+new-Desktop	Advanced	history.export	Basic	Play history	Import…	0	None	-	in General
+new-Desktop	Advanced	reset.settings	Basic	Settings	Reset	0	None	-	in General
+new-Desktop	Advanced	reset.songs	Basic	Song folders	Forget	0	None	-	in General
+new-Desktop	Advanced	reset.everything	Basic	Everything	Reset	0	None	-	in General
+new-Desktop	Advanced	twitch	Basic	Twitch access		0	None	-	in General
+new-Desktop	Advanced	usage_stats	Basic	Send usage statistics	Off|On	1	Some(1)	5c8eaf11aa05ca2a	in General
+new-Desktop	Advanced	privacy	Basic	Privacy	Read	0	None	-	in General
+new-Desktop	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
+new-Desktop	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	61dba5fd583c1761	in General
+new-Desktop	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	6b3db170891b042c	in General
+new-Desktop	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+new-Desktop	Basic	speed
+new-Desktop	Basic	reverse
+new-Desktop	Basic	cut
+new-Desktop	Basic	at_once
+new-Desktop	Basic	no_holds
+new-Desktop	Basic	ddi.difficulty
+new-Desktop	Basic	ddi.practice
+new-Desktop	Basic	song_ending
+new-Desktop	Basic	noteskin
+new-Desktop	Basic	skin.Colors
+new-Desktop	Basic	ddi.words
+new-Desktop	Basic	ddi.score
+new-Desktop	Basic	ghost
+new-Desktop	Basic	lyrics
+new-Desktop	Basic	bg_brightness
+new-Desktop	Basic	field_filter
+new-Desktop	Basic	video
+new-Desktop	Basic	dancing_hand
+new-Desktop	Basic	volume
+new-Desktop	Basic	sample
+new-Desktop	Basic	assist_clap
+new-Desktop	Basic	announcer
+new-Desktop	Basic	announcer_lines
+new-Desktop	Basic	announcer_volume
+new-Desktop	Basic	announcer.studio
+new-Desktop	Basic	calibrate
+new-Desktop	Basic	bind_layout
+new-Desktop	Basic	bind.any
+new-Desktop	Basic	keys
+new-Desktop	Basic	keys.lane.0
+new-Desktop	Basic	keys.lane.1
+new-Desktop	Basic	keys.lane.2
+new-Desktop	Basic	keys.lane.3
+new-Desktop	Basic	touch_controls
+new-Desktop	Basic	touch_hand
+new-Desktop	Basic	touch_size
+new-Desktop	Basic	start_countdown
+new-Desktop	Basic	folders.0
+new-Desktop	Basic	folders.add
+new-Desktop	Basic	room_ahead
+new-Desktop	Basic	twitch_chat
 new-Desktop	Basic	host.stages
 new-Desktop	Basic	host.difficulty
 new-Desktop	Basic	host.boos
@@ -1242,3 +1228,17 @@ new-Desktop	Basic	host.list_size
 new-Desktop	Basic	host.when_full
 new-Desktop	Basic	host.twitch_bans
 new-Desktop	Basic	host.twitch_chat
+new-Desktop	Basic	show_advanced
+new-Desktop	Basic	language
+new-Desktop	Basic	reduced_motion
+new-Desktop	Basic	cursor_style
+new-Desktop	Basic	cursor_size
+new-Desktop	Basic	history.export
+new-Desktop	Basic	reset.settings
+new-Desktop	Basic	reset.songs
+new-Desktop	Basic	reset.everything
+new-Desktop	Basic	twitch
+new-Desktop	Basic	usage_stats
+new-Desktop	Basic	privacy
+new-Desktop	Basic	terms
+new-Desktop	Basic	changed 0

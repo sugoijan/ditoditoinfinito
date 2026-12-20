@@ -1461,6 +1461,8 @@ mod tests {
     /// LG3, and `song_ending: AfterLastNote, song_end_fade: 0.000`, round
     /// SE; and for the settings' `announcer_lines: Normal`, round S10,
     /// the text otherwise byte for byte the same: checked by hashing it
-    /// with that field taken out, 17220161622253668630).
-    const PIN: u64 = 7425179706984375452;
+    /// with that field taken out, 17220161622253668630; and for the
+    /// settings' `stage_results: Split`, round RT, the same check giving
+    /// 7425179706984375452).
+    const PIN: u64 = 7822771645326922175;
 }

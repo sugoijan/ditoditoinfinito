@@ -1,38 +1,63 @@
 //! A multiplayer stage's results (feedback round B,
 //! plan `multiplayer-prototype-progress`): where a play's four
-//! graphs are, two tabs.
+//! graphs are, tabs. Round RT (the maintainer, 2026-12-20: split the
+//! standings in two, the stage's and the match's, maybe configurable;
+//! the attack lines on a tab of their own) made them Stage, Standings,
+//! Stats and Graphs, Settings → Battle, "Stage results" choosing Split
+//! (the default) or Combined (the one table before it).
 //!
-//! - **Standings** (shown first): every starter of the stage on a line,
-//!   in the stage's order once the room confirmed it: the place, the name
-//!   (You on a quiet plate, a bot labeled, a CPU's stars), the points the
-//!   stage awarded, the match total after it and the place in the match
-//!   (a quiet mark where it moved), and how they performed: the ruleset's
-//!   score or percent (as the player's settings show it), the grade, life
-//!   at the end or when they went out, the longest combo and their
-//!   judgments as one thin stacked bar in the ruleset's colors, the exact
-//!   counts on a second line where the rows have room and for the row the
-//!   pointer is over (the local player's otherwise) where they have not;
-//!   with attacks, those launched and the shocks stepped on (the player's
-//!   own battle in lines is the Stats tab's since round RT). Before the
-//!   room confirms (an online stage whose starters are still playing),
-//!   the lines are as seated and fill in as reports come. After the
-//!   match's last stage its result is on top: the winner or winners, then
-//!   everyone's final place and total.
-//! - **Stats** (round RT, where the stage had attacks, or Adaptive charts
-//!   someone moved on): the battle's numbers, a line a player in the
-//!   stage's order, each led by its place in it: attacks launched, attacks
+//! - **Stage** (Split, shown first): the stage alone, a line a starter in
+//!   its order once the room confirmed it (as seated before, filling in
+//!   as reports come), each led by its place in it: the name (You on a
+//!   quiet plate, a bot labeled, a CPU's stars, the chart a stepped
+//!   player finished on), the points the stage awarded, and how they
+//!   performed: the ruleset's score or percent (as the player's settings
+//!   show it), the grade, life at the end or when they went out, the
+//!   longest combo and their judgments as one thin stacked bar in the
+//!   ruleset's colors, the exact counts on a second line where the rows
+//!   have room and for the row the pointer is over (the local player's
+//!   otherwise) where they have not. Its places and points come in as the
+//!   reorder's do (`results_reorder.rs`). A one-stage match has this tab
+//!   alone, the match's result on top.
+//! - **Standings**: the match alone (Split), a line a starter in its order
+//!   after the stage, each led by its place in it and its move (round
+//!   SR): each earlier stage's points (small, by the stage's number), this
+//!   stage's and the total; after the match's last stage its result on
+//!   top: the winner or winners, then everyone's final place and total.
+//!   Its lines open on the match before the stage and slide to it after
+//!   (round SR). Combined: both in one table in the match's order, with
+//!   the stage's own place a column and, with attacks, those launched,
+//!   received and the shocks stepped on.
+//! - **Stats** (where the stage had attacks, or Adaptive charts someone
+//!   moved on): the battle's numbers, a line a player in the stage's
+//!   order, each led by its place in it: attacks launched, attacks
 //!   received, shocks stepped on, the chart started and finished on, when
 //!   their life ran out; under it the local player's own battle in short
-//!   ([`battle_lines`]). Only what a stage reports already: nothing new is
-//!   asked of the room or its peers.
-//! - **Graphs**: the four graphs, as a play's results have them.
+//!   ([`battle_lines`], under the standings before round RT). Only what a
+//!   stage reports already: nothing new is asked of the room or its peers.
+//! - **Graphs**: the four graphs, as a play's results have them (none for
+//!   a stage the player watched).
+//!
+//! The view moves by itself from Stage to Standings for the rows' slide
+//! once the room has confirmed the stage (and the grade has landed), on
+//! the frame the slide begins and the announcer's line of it is asked
+//! for (under reduced motion, a plain change of tab when it would have
+//! begun); a press on a tab or a key that changes it, before or during,
+//! stops that for this showing (and does what it says); any other press
+//! shows the end at once, the Standings at rest. The reveal's and the
+//! announcer's times are those before the round
+//! (`results_stage_tests::the_reveal_and_the_announcer_keep_their_times`).
 //!
 //! Left and Right (a keyboard's), the shoulders, a tap or the focus walk
-//! change the tab; the one chosen is remembered for the session (never
-//! saved), the last stage's results opening on the standings whatever it
-//! was. A phone shows fewer columns, dropped in this order as the width
-//! runs out: the judgments, the combo, life, the place in the match, the
-//! grade; its text is never made smaller.
+//! change the tab; the one chosen by a press is remembered for the
+//! session (never saved), the last stage's results opening on the
+//! standings whatever it was, a tab this stage has not on the first. A
+//! phone shows fewer columns, dropped in this order as the width runs out
+//! (its text never made smaller): on Stage the judgments, the combo, life,
+//! the grade; on the Standings the earlier stages' points, the first
+//! stage's first; on Stats when they went out, then the chart; Combined
+//! the judgments, the combo, life, the grade, the stage's place
+//! ([`columns`]). The tabs' buttons narrow to fit, their words whole.
 //!
 //! The room is read, never changed: what a line shows is
 //! [`crate::state::room::StageTable`]. The screen keeps the room's
@@ -107,7 +132,10 @@ const DETAIL_H: f32 = 22.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tab {
+    /// The stage alone, in its order (round RT; a split table's first).
     #[default]
+    Stage,
+    /// The match's standings (the combined table: with the stage).
     Standings,
     /// The battle's numbers, a row a player (round RT), where the stage
     /// had attacks or Adaptive charts.
@@ -119,6 +147,7 @@ impl Tab {
     /// Its button's name.
     fn button(self) -> &'static str {
         match self {
+            Tab::Stage => "Tab.Stage",
             Tab::Standings => "Tab.Standings",
             Tab::Stats => "Tab.Stats",
             Tab::Graphs => "Tab.Graphs",
@@ -127,6 +156,7 @@ impl Tab {
 
     fn label(self) -> UiText {
         match self {
+            Tab::Stage => m::results_tab_stage(),
             Tab::Standings => m::results_tab_standings(),
             Tab::Stats => m::results_tab_stats(),
             Tab::Graphs => m::results_tab_graphs(),
@@ -136,6 +166,7 @@ impl Tab {
     /// Its panel's name (`Panel.<name>`).
     fn panel(self) -> &'static str {
         match self {
+            Tab::Stage => "Stage",
             Tab::Standings => "Standings",
             Tab::Stats => "Stats",
             Tab::Graphs => "Graphs",
@@ -144,7 +175,7 @@ impl Tab {
 
     /// The tab whose button is named `name`.
     fn of_button(name: &str) -> Option<Tab> {
-        [Tab::Standings, Tab::Stats, Tab::Graphs]
+        [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
             .into_iter()
             .find(|t| t.button() == name)
     }
@@ -156,6 +187,11 @@ pub(crate) enum Layout {
     /// The stage and the match in one table (the Standings as they were
     /// before round RT).
     Combined,
+    /// The stage alone, in its order, still (a split table's Stage).
+    Stage,
+    /// The match alone, in its order after the stage, sliding to it (a
+    /// split table's Standings).
+    Match,
     /// The battle's numbers, a row a player, in the stage's order.
     Stats,
 }
@@ -173,9 +209,22 @@ fn has_stats(table: &StageTable) -> bool {
             }))
 }
 
-/// The tabs of a stage's results.
-fn tabs_of(table: Option<&StageTable>, watched: bool) -> Vec<Tab> {
-    let mut v = vec![Tab::Standings];
+/// The match has one stage: its Stage and Standings would say the same
+/// (round RT: a split table's Stage alone, the match's result on top).
+fn one_stage(table: &StageTable) -> bool {
+    !table.open_ended && table.of <= 1
+}
+
+/// The tabs of a stage's results, `split` or not (Settings → Battle,
+/// "Stage results").
+fn tabs_of(table: Option<&StageTable>, watched: bool, split: bool) -> Vec<Tab> {
+    let mut v = if !split {
+        vec![Tab::Standings]
+    } else if table.is_some_and(one_stage) {
+        vec![Tab::Stage]
+    } else {
+        vec![Tab::Stage, Tab::Standings]
+    };
     if table.is_some_and(has_stats) {
         v.push(Tab::Stats);
     }
@@ -186,8 +235,10 @@ fn tabs_of(table: Option<&StageTable>, watched: bool) -> Vec<Tab> {
 }
 
 /// The table a tab shows (none: the graphs).
-fn layout_of(tab: Tab) -> Option<Layout> {
+fn layout_of(tab: Tab, split: bool) -> Option<Layout> {
     match tab {
+        Tab::Stage => Some(Layout::Stage),
+        Tab::Standings if split => Some(Layout::Match),
         Tab::Standings => Some(Layout::Combined),
         Tab::Stats => Some(Layout::Stats),
         Tab::Graphs => None,
@@ -196,13 +247,62 @@ fn layout_of(tab: Tab) -> Option<Layout> {
 
 thread_local! {
     /// The tab last chosen: for the session, never saved.
-    static CHOSEN: Cell<Tab> = const { Cell::new(Tab::Standings) };
+    static CHOSEN: Cell<Tab> = const { Cell::new(Tab::Stage) };
 }
 
 /// Forgets the tab chosen (tests: each starts as a session does).
 #[cfg(test)]
 pub fn forget_tab() {
-    CHOSEN.set(Tab::Standings);
+    CHOSEN.set(Tab::Stage);
+}
+
+/// The tab last chosen in the session (tests).
+#[cfg(test)]
+pub fn opening_tab() -> Tab {
+    CHOSEN.get()
+}
+
+/// Whether the results' tables are split (Settings → Battle, "Stage
+/// results").
+fn split_setting() -> bool {
+    Settings::cached().stage_results == crate::state::settings::StageResults::Split
+}
+
+/// The tab a stage's results open on (round RT): the match's last stage's
+/// on its standings (its result there); else the one last chosen in the
+/// session; the first there is where that one is not.
+fn opening(table: Option<&StageTable>, watched: bool, split: bool) -> Tab {
+    let tabs = tabs_of(table, watched, split);
+    let last = table.is_some_and(|t| t.number >= t.of);
+    let tab = if last { Tab::Standings } else { CHOSEN.get() };
+    if tabs.contains(&tab) { tab } else { tabs[0] }
+}
+
+/// The view's move by itself from the Stage tab to the Standings for the
+/// rows' slide (round RT).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Auto {
+    /// None to make (Combined, a one-stage match, another tab opened).
+    Off,
+    /// To come: once the reorder begins, at the slide's start from its
+    /// beginning (the screen's age then; under reduced motion when it
+    /// would have begun).
+    Pending(Option<f32>),
+    /// Made.
+    Done,
+    /// A press on a tab (or a key that changes it) stopped it.
+    Stopped,
+}
+
+impl Auto {
+    fn name(self) -> &'static str {
+        match self {
+            Auto::Off => "off",
+            Auto::Pending(_) => "pending",
+            Auto::Done => "done",
+            Auto::Stopped => "stopped",
+        }
+    }
 }
 
 /// The results' stage: its room, the tab shown and what was drawn.
@@ -250,6 +350,11 @@ pub(super) struct StageMode {
     /// slide ([`StandingCue`]).
     voiced: (bool, bool),
     timing: ReorderTiming,
+    /// The stage and the match on tabs of their own (round RT; Settings →
+    /// Battle, "Stage results", read as the results open).
+    split: bool,
+    /// The view's move to the Standings by itself.
+    auto: Auto,
 }
 
 /// Where a stage's standings' reorder is (round SR).
@@ -322,6 +427,12 @@ pub struct StageView {
     /// `after`; `after` where nothing moves, the pop-up's and the
     /// audience's).
     pub reorder: String,
+    /// The stage and the match on tabs of their own (round RT, Settings →
+    /// Battle, "Stage results": Split).
+    pub split: bool,
+    /// The view's move by itself from Stage to Standings: `off`,
+    /// `pending`, `done` or `stopped` (by a press).
+    pub auto: String,
 }
 
 /// A table tab as the debug state says it (round RT).
@@ -405,6 +516,9 @@ enum Col {
     /// charts), and when their life ran out or that they left.
     Chart,
     Out,
+    /// On the Standings tab: the points an earlier stage of the match (its
+    /// number, from 1) awarded.
+    Earlier(u16),
 }
 
 impl Col {
@@ -423,7 +537,20 @@ impl Col {
             Col::Shocks => "shocks",
             Col::Chart => "chart",
             Col::Out => "out",
+            Col::Earlier(n) => return format!("stage{n}"),
         })
+    }
+
+    /// Its heading in a table of `layout` of stage `number` (round RT: on
+    /// the Stage tab the award is the stage's points; on the Standings
+    /// each stage's column is headed by its number, this one's too).
+    fn heading_in(self, layout: Layout, number: u16) -> UiText {
+        match (layout, self) {
+            (Layout::Stage, Col::Award) => m::table_points(),
+            (Layout::Match, Col::Award) => UiText::data(number.to_string()),
+            (_, Col::Earlier(n)) => UiText::data(n.to_string()),
+            _ => self.heading(),
+        }
     }
 
     fn heading(self) -> UiText {
@@ -441,6 +568,7 @@ impl Col {
             Col::Shocks => m::table_shocks(),
             Col::Chart => m::table_chart(),
             Col::Out => m::table_went_out(),
+            Col::Earlier(_) => UiText::data(String::new()),
         }
     }
 
@@ -451,6 +579,8 @@ impl Col {
             (Layout::Stats, Col::Sent | Col::Taken | Col::Shocks) => 64.0,
             (_, Col::Chart) => 160.0,
             (_, Col::Out) => 104.0,
+            (_, Col::Earlier(_)) => 40.0,
+            (Layout::Match, Col::Total) => 58.0,
             _ => self.width_with(attacks),
         }
     }
@@ -480,6 +610,7 @@ impl Col {
             Col::Shocks => 46.0,
             Col::Chart => 160.0,
             Col::Out => 104.0,
+            Col::Earlier(_) => 40.0,
         }
     }
 }
@@ -534,12 +665,26 @@ const NAME_MIN: f32 = 150.0;
 /// The columns a table of `layout` `w` wide shows after the line's lead
 /// and the name (round RT; the combined table's are [`columns`]'s): those
 /// that drop going first, in their order, as the width runs out. The
-/// Stats tab: attacks launched, received and the shocks stepped on (with
-/// attacks), the chart started and finished on (where someone moved),
-/// when someone went out; the last two drop, in that order.
+/// Stage tab: the stage's points, the score, grade, life, combo and the
+/// judgments (these four drop, the judgments first, then the combo, life
+/// and the grade). The Standings: each earlier stage's points (dropping
+/// from the first stage on), this stage's and the total. The Stats tab:
+/// attacks launched, received and the shocks stepped on (with attacks),
+/// the chart started and finished on (where someone moved), when someone
+/// went out; the last two drop, in that order.
 fn columns_in(layout: Layout, w: f32, table: &StageTable, rows: &[StageRowView]) -> Vec<Col> {
     let (mut cols, drops) = match layout {
         Layout::Combined => return columns(w, table.attacks),
+        Layout::Stage => (
+            vec![Col::Award, Col::Score, Col::Grade, Col::Life, Col::Combo, Col::Judgments],
+            vec![Col::Judgments, Col::Combo, Col::Life, Col::Grade],
+        ),
+        Layout::Match => {
+            let earlier: Vec<Col> = (1..table.number).map(Col::Earlier).collect();
+            let mut c = earlier.clone();
+            c.extend([Col::Award, Col::Total]);
+            (c, earlier)
+        }
         Layout::Stats => {
             let mut c = Vec::new();
             if table.attacks {
@@ -848,8 +993,14 @@ fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool)
     }
 }
 
-/// The stage's standings as the debug state has them.
+/// The stage's standings as the debug state has them (the combined
+/// table's: the room's pop-up's and the audience's).
 pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) -> StageView {
+    view_in(r, table, tab, w, false)
+}
+
+/// [`view_of`], the tables `split` or not (round RT).
+fn view_in(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32, split: bool) -> StageView {
     let cols = &columns(w, table.attacks);
     let percent = shows_percent(table);
     let name = |id| name_of(r, id).0;
@@ -859,10 +1010,10 @@ pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) ->
         .iter()
         .map(|row| row_view(r, table, row, percent))
         .collect();
-    let tables = tabs_of(Some(table), true)
+    let tables = tabs_of(Some(table), true, split)
         .into_iter()
         .filter_map(|tab| {
-            let layout = layout_of(tab)?;
+            let layout = layout_of(tab, split)?;
             Some(TableView {
                 tab,
                 columns: columns_in(layout, w, table, &rows)
@@ -878,8 +1029,10 @@ pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) ->
         .collect();
     StageView {
         tab,
-        tabs: tabs_of(Some(table), false),
+        tabs: tabs_of(Some(table), false, split),
         tables,
+        split,
+        auto: Auto::Off.name().into(),
         number: table.number,
         of: table.of,
         confirmed: table.confirmed,
@@ -910,8 +1063,8 @@ pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) ->
 /// `layout`, at rest.
 fn order_in(layout: Layout, table: &StageTable) -> Vec<usize> {
     match layout {
-        Layout::Combined => (0..table.rows.len()).collect(),
-        Layout::Stats => {
+        Layout::Combined | Layout::Match => (0..table.rows.len()).collect(),
+        Layout::Stage | Layout::Stats => {
             let slots = stage_slots(table);
             let mut v: Vec<usize> = (0..table.rows.len()).collect();
             v.sort_by_key(|&k| slots[k]);
@@ -1147,7 +1300,7 @@ pub(crate) fn standings_at(
     let cols = columns_in(layout, w, table, &rows);
     // The match's order (the combined table, sliding) or the stage's
     // (round RT: the Stats tab's, still).
-    let in_match = layout == Layout::Combined;
+    let in_match = matches!(layout, Layout::Combined | Layout::Match);
     let width = |col: Col| col.width_in(layout, table.attacks);
     // The player's battle summary under the lines: its room first.
     let summary = summary_flow(lines, w);
@@ -1163,7 +1316,9 @@ pub(crate) fn standings_at(
     // result itself coming in with the lines' moves (round SR: after the
     // reorder, never before it says who won).
     let result_from = out.len();
-    if let Some(result) = table.result.as_ref().filter(|_| in_match) {
+    // (A one-stage match's on its Stage tab, its only table.)
+    let with_result = in_match || (layout == Layout::Stage && one_stage(table));
+    if let Some(result) = table.result.as_ref().filter(|_| with_result) {
         let head = look::tracked(
             env.text("Final.Heading", &m::final_heading(), 11.0, 700, "Faint"),
             120,
@@ -1251,7 +1406,7 @@ pub(crate) fn standings_at(
     for (col, end) in &ends {
         let mut t = env.text(
             &format!("Head.{}", col.name()),
-            &col.heading(),
+            &col.heading_in(layout, table.number),
             11.0,
             700,
             "Faint",
@@ -1408,7 +1563,10 @@ pub(crate) fn standings_at(
         // name keeps its room either way: the mark gives way, down to its
         // arrow.
         // (The Stats tab has the chart a column of its own.)
-        let stepped = row.stepped.as_ref().filter(|_| layout != Layout::Stats);
+        let stepped = row
+            .stepped
+            .as_ref()
+            .filter(|_| matches!(layout, Layout::Combined | Layout::Stage));
         let under = stepped.is_some() && row_h >= ROW_MARK_UNDER;
         let name_y = if under && !two { mid - 5.0 } else { mid };
         let (mark_y, mark_size) = if two { (mid + 18.0, 11.0) } else { (mid + 8.0, 10.0) };
@@ -1512,6 +1670,13 @@ pub(crate) fn standings_at(
             None => row.total_before.clone(),
         };
         number(&mut c, "Total", &total, Col::Total, color);
+        // The earlier stages' points (round RT, the Standings tab's).
+        for (k, points) in row.stages.iter().enumerate() {
+            if let Some(points) = points {
+                let n = u16::try_from(k + 1).unwrap_or(u16::MAX);
+                number(&mut c, &format!("Earlier{}", k + 1), points, Col::Earlier(n), "Muted");
+            }
+        }
         if let (Some(end), Some(text)) = (end_of(Col::Chart), row.stepped.as_ref()) {
             let mut t = env.text("Chart", text, 13.0, 600, "Gold");
             look::ellipsized(&mut t, width(Col::Chart) - 8.0);
@@ -1683,14 +1848,14 @@ impl ResultsScreen {
         // The last stage's results open on the standings: the match's
         // result is there.
         let table = room.borrow().stage_table(stage);
-        let last = table.as_ref().is_some_and(|t| t.number >= t.of);
-        let tab = if last { Tab::Standings } else { CHOSEN.get() };
-        // A tab this stage has not (Stats, after a stage with attacks): the
-        // first.
-        let tab = if tabs_of(table.as_ref(), false).contains(&tab) {
-            tab
+        let split = split_setting();
+        let tab = opening(table.as_ref(), false, split);
+        // The stage shown first moves to the standings by itself (round
+        // RT), where there are both.
+        let auto = if split && tab == Tab::Stage && !table.as_ref().is_some_and(one_stage) {
+            Auto::Pending(None)
         } else {
-            Tab::Standings
+            Auto::Off
         };
         // Its grade revealed as a play's is (round SR; the screen's
         // `reveal`, a play just finished, drawn still under reduced
@@ -1713,6 +1878,8 @@ impl ResultsScreen {
             skip_known: None,
             voiced: (false, false),
             timing: ReorderTiming::from_env(&self.env),
+            split,
+            auto,
         });
         self
     }
@@ -1783,7 +1950,11 @@ impl ResultsScreen {
     pub fn watched(mut self) -> ResultsScreen {
         if let Some(sm) = &mut self.stage {
             sm.watched = true;
-            sm.tab = Tab::Standings;
+            let table = sm.room.borrow().stage_table(sm.stage);
+            sm.tab = opening(table.as_ref(), true, sm.split);
+            if sm.tab != Tab::Stage {
+                sm.auto = Auto::Off;
+            }
         }
         // No grade of their own to reveal: the standings' reorder leads.
         self.reveal = None;
@@ -1855,7 +2026,7 @@ impl ResultsScreen {
             return Vec::new();
         };
         let table = sm.room.borrow().stage_table(sm.stage);
-        tabs_of(table.as_ref(), sm.watched)
+        tabs_of(table.as_ref(), sm.watched, sm.split)
     }
 
     /// The tabs' row from `[x, y]`, `w` wide at most: each tab's button,
@@ -1911,7 +2082,11 @@ impl ResultsScreen {
     /// phone's, as tall as its lines), and the panel's height.
     fn table_panel(&self, tab: Tab, [x, y, w, h]: [f32; 4], fitted: bool) -> (Actor, f32) {
         let name = tab.panel();
-        let Some((sm, layout)) = self.stage.as_ref().zip(layout_of(tab)) else {
+        let Some((sm, layout)) = self
+            .stage
+            .as_ref()
+            .and_then(|sm| Some((sm, layout_of(tab, sm.split)?)))
+        else {
             return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
         };
         let r = sm.room.borrow();
@@ -1925,7 +2100,8 @@ impl ResultsScreen {
         // own battle (round RT: moved there from under the standings).
         let lines = match layout {
             Layout::Stats => battle_lines(&*r, &table),
-            Layout::Combined => chat_lines(&table),
+            Layout::Combined | Layout::Stage => chat_lines(&table),
+            Layout::Match => Vec::new(),
         };
         let drawn = standings_at(
             &self.env,
@@ -1955,7 +2131,13 @@ impl ResultsScreen {
             String::new()
         };
         let h = if fitted { h } else { top + drawn.height + 12.0 };
-        let title = m::table_title(usize::from(table.number), usize::from(table.of_shown()));
+        // The Standings tab's: the match's standings after the stage (as
+        // the room's pop-up names them).
+        let title: String = if layout == Layout::Match {
+            m::standings_title(table.number).into()
+        } else {
+            m::table_title(usize::from(table.number), usize::from(table.of_shown())).into()
+        };
         let panel = self.panel(name, &title, &note, [x, y, w, h], content);
         self.stage_shown
             .set((drawn.first, drawn.shown, table.rows.len(), w - 2.0 * pad));
@@ -2019,7 +2201,13 @@ impl ResultsScreen {
         let Some(sm) = &mut self.stage else {
             return;
         };
-        if sm.tab == tab || !tabs_of(sm.room.borrow().stage_table(sm.stage).as_ref(), sm.watched).contains(&tab) {
+        // A press on a tab stops the view's move by itself (round RT),
+        // whatever it changes.
+        if matches!(sm.auto, Auto::Pending(_)) {
+            sm.auto = Auto::Stopped;
+        }
+        let tabs = tabs_of(sm.room.borrow().stage_table(sm.stage).as_ref(), sm.watched, sm.split);
+        if sm.tab == tab || !tabs.contains(&tab) {
             return;
         }
         sm.tab = tab;
@@ -2075,7 +2263,9 @@ impl ResultsScreen {
         };
         let table = |sm: &StageMode| sm.room.borrow().stage_table(sm.stage);
         let next = match &sm.reorder {
-            Reorder::Before if landed && sm.tab == Tab::Standings => {
+            // (Round RT: on the Stage tab as on the Standings, the view
+            // moving to the Standings for the slide.)
+            Reorder::Before if landed && matches!(sm.tab, Tab::Stage | Tab::Standings) => {
                 match table(sm).filter(|t| t.confirmed) {
                     Some(t) if sm.skipped || reduced => Some(Reorder::After { drawn: ids(&t) }),
                     Some(t) => Some(Reorder::Moving {
@@ -2135,8 +2325,31 @@ impl ResultsScreen {
             }
             _ => {}
         }
+        // The view's move to the Standings (round RT): its clock begins
+        // with the reorder's, at once where a press skipped it; it moves at
+        // the slide's start (under reduced motion when the slide would
+        // have begun), never later than the announcer's line of it.
+        let mut switched = false;
+        if sm.auto == Auto::Pending(None) {
+            match (&sm.reorder, &next) {
+                (Reorder::Before, Some(Reorder::Moving { at, .. })) => sm.auto = Auto::Pending(Some(*at)),
+                (Reorder::Before, Some(Reorder::After { .. })) if sm.skipped => switched = true,
+                (Reorder::Before, Some(Reorder::After { .. })) => sm.auto = Auto::Pending(Some(age)),
+                _ => {}
+            }
+        }
+        if let Auto::Pending(Some(from)) = sm.auto
+            && f64::from(age - from) >= sm.timing.slide_from()
+        {
+            switched = true;
+        }
+        if switched {
+            sm.auto = Auto::Done;
+            sm.tab = Tab::Standings;
+            sm.first = 0;
+        }
         let moving = matches!(sm.reorder, Reorder::Moving { .. });
-        let stepped = next.is_some();
+        let stepped = next.is_some() || switched;
         if let Some(next) = next {
             sm.reorder = next;
         }
@@ -2150,6 +2363,49 @@ impl ResultsScreen {
             }
         }
         moving || stepped
+    }
+
+    /// Whether the view's move to the Standings is on its clock (round
+    /// RT): frames keep coming for it, under reduced motion too.
+    pub(super) fn stage_auto_due(&self) -> bool {
+        self.stage
+            .as_ref()
+            .is_some_and(|sm| matches!(sm.auto, Auto::Pending(Some(_))))
+    }
+
+    /// A press on a tab or a key that changes it (round RT), where the
+    /// view's move to the Standings is still to come: it stops the move,
+    /// and says so (true).
+    pub(super) fn stage_tab_press(&mut self, input: &Input, cx: &Cx) -> bool {
+        let Some(sm) = &mut self.stage else {
+            return false;
+        };
+        if !matches!(sm.auto, Auto::Pending(_)) {
+            return false;
+        }
+        let on_tab = |name: &str| Tab::of_button(name).is_some();
+        let tab = match input {
+            Input::Menu {
+                action, repeat: false, ..
+            } => match action {
+                MenuAction::Previous | MenuAction::Next => true,
+                MenuAction::Left | MenuAction::Right => cx.menu_from_keyboard(),
+                _ => false,
+            },
+            Input::Activate { name } => on_tab(name),
+            Input::Pointer {
+                target: Some(t),
+                gesture: crate::Gesture::Press,
+                ..
+            } => [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
+                .iter()
+                .any(|tab| t.within(tab.button())),
+            _ => false,
+        };
+        if tab {
+            sm.auto = Auto::Stopped;
+        }
+        tab
     }
 
     /// Whether the standings are moving (their reorder).
@@ -2194,6 +2450,13 @@ impl ResultsScreen {
             .map(|t| ids(&t))
             .unwrap_or_default();
         sm.reorder = Reorder::After { drawn };
+        // Its end at once: the view on the Standings, where it was moving
+        // to (round RT; a press on a tab stopped it before this).
+        if matches!(sm.auto, Auto::Pending(_)) {
+            sm.auto = Auto::Done;
+            sm.tab = Tab::Standings;
+            sm.first = 0;
+        }
         self.stage_draw(root);
         self.stage_publish();
         true
@@ -2235,7 +2498,11 @@ impl ResultsScreen {
         let version = room.borrow().version();
         let changed = sm.seen.replace(version) != Some(version);
         let (tab, stage) = (sm.tab, sm.stage);
-        if tab == Tab::Standings && {
+        // The match's standings shown (round RT: a one-stage match's on its
+        // Stage tab).
+        let standings = tab == Tab::Standings
+            || (tab == Tab::Stage && room.borrow().stage_table(stage).is_some_and(|t| one_stage(&t)));
+        if standings && {
             let r = room.borrow();
             r.unseen_results().is_some() && r.stage_confirmed(stage)
         } {
@@ -2302,9 +2569,10 @@ impl ResultsScreen {
                 w if w > 0.0 => w,
                 _ => self.places().1[2] - 28.0,
             };
-            let mut view = view_of(&*r, &table, sm.tab, w);
+            let mut view = view_in(&*r, &table, sm.tab, w, sm.split);
             view.watched = sm.watched;
-            view.tabs = tabs_of(Some(&table), sm.watched);
+            view.auto = sm.auto.name().into();
+            view.tabs = tabs_of(Some(&table), sm.watched, sm.split);
             if let Some(t) = view.tables.iter().find(|t| t.tab == sm.tab) {
                 view.columns = t.columns.clone();
             }

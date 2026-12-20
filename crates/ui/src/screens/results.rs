@@ -63,8 +63,8 @@ use crate::widgets::{part, set_image, set_text};
 #[path = "results_stage.rs"]
 mod stage_mode;
 #[cfg(test)]
-pub use stage_mode::forget_tab;
-pub use stage_mode::{StageRowView, StageView, Tab};
+pub use stage_mode::{forget_tab, opening_tab};
+pub use stage_mode::{StageRowView, StageView, Tab, TableView};
 pub(crate) use stage_mode::{
     TableWho, move_lead as stage_move_icon, standings as stage_standings, view_of as stage_view_of,
 };
@@ -2336,7 +2336,7 @@ impl Screen for ResultsScreen {
     /// Waiting on the player once its grade has landed and its standings
     /// are at rest (round PA2): Settings' pictures are drawn ahead then.
     fn waiting(&self) -> Waiting {
-        if self.landed && !self.stage_moving() {
+        if self.landed && !self.stage_moving() && !self.stage_auto_due() {
             Waiting::OnPlayer
         } else {
             Waiting::NotYet
@@ -2351,6 +2351,7 @@ impl Screen for ResultsScreen {
         self.age < SETTLE
             || self.reveal.is_some()
             || self.stage_moving()
+            || self.stage_auto_due()
             || self.say_at.is_some_and(|_| !self.landed)
             || self.live.animating(&self.env)
     }
@@ -2458,12 +2459,22 @@ impl Screen for ResultsScreen {
             self.tell_landed(cx, Landed::Revealed);
         }
         if let Some(pointer) = self.skips(input) {
+            // A press on a tab stops a stage's view moving to its
+            // standings by itself, and does what it says too (round RT).
+            let tab = self.stage_tab_press(input, cx);
             if self.reveal.is_some() {
                 self.finish_reveal(root, cx, Landed::Skipped);
                 self.swallow = pointer;
                 self.env.state.borrow_mut().revealing = false;
             } else if self.stage_skip(root) {
                 self.swallow = pointer;
+            }
+            if tab {
+                // A tap's own: its tap comes as the tab's activation.
+                self.swallow = false;
+                if !matches!(input, Input::Pointer { .. }) {
+                    self.stage_input(input, root, cx);
+                }
             }
             return Handled::Yes;
         }

@@ -425,6 +425,12 @@ pub struct Settings {
     /// the play ([`OpponentFields`]): every one that fits, by default.
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub opponent_fields: OpponentFields,
+    /// Settings → Battle, "Stage results" (round RT): a Battle stage's
+    /// results with the stage and the match's standings on tabs of their
+    /// own, or in one table ([`StageResults`]). Split by default; settings
+    /// stored before it lack the field and read Split.
+    #[serde(deserialize_with = "ddi_engine::lenient")]
+    pub stage_results: StageResults,
     /// Options → Controls, "Touch controls" (plan `touch-controls`):
     /// how a touch screen plays (`crate::touch_controls::Style`): buttons
     /// under the thumbs by default, the dance mat's pad, or the play
@@ -726,6 +732,18 @@ pub enum OpponentFields {
     /// A room of nine's eight at most, those that matter to the player in
     /// them past eight (as before the round).
     UpToEight,
+}
+
+/// How a Battle stage's results show it (round RT, `screens/results_stage.rs`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StageResults {
+    /// The stage on a tab (Stage), the match's standings on the next
+    /// (Standings), the view moving from the first to the second once the
+    /// room confirms the stage.
+    #[default]
+    Split,
+    /// One table of both, named Standings (as before the round).
+    Combined,
 }
 
 /// How much of an online room's song list a device downloads ahead of
@@ -1288,6 +1306,7 @@ impl Default for Settings {
             ratings_moved: true,
             players_folded: false,
             opponent_fields: OpponentFields::default(),
+            stage_results: StageResults::default(),
             touch_controls: Default::default(),
             touch_hand: Default::default(),
             touch_size: Default::default(),

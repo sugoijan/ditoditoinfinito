@@ -159,6 +159,19 @@ fn said(h: &Harness, owner: &str, part: &str) -> String {
 }
 
 
+/// Round RT: Settings → Battle, "Stage results" Combined (the one table
+/// the tests before the round were written for) or Split (the default).
+fn combined(on: bool) {
+    use crate::state::settings::{Settings, StageResults};
+    let mut s = Settings::load();
+    s.stage_results = if on {
+        StageResults::Combined
+    } else {
+        StageResults::Split
+    };
+    s.save();
+}
+
 /// Long enough for a stage's standings to be at rest after their reorder
 /// (`results_reorder.rs`: about 2.2 s where no grade is revealed, as
 /// here, the sample results revealing none).
@@ -201,6 +214,7 @@ fn descending(i: usize) -> Went {
 /// not pop the standings up again.
 #[test]
 fn a_stages_results_have_the_standings_and_the_graphs() {
+    combined(true);
     let env = env();
     let room = practice(3, 8);
     // The local player third.
@@ -376,6 +390,7 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
 /// one who left says so and earns nothing.
 #[test]
 fn the_table_says_ties_those_out_and_those_who_left() {
+    combined(true);
     crate::screens::results::forget_tab();
     let env = env();
     let room = practice(2, 3);
@@ -569,6 +584,7 @@ fn a_stepped_mark_never_cuts_the_name() {
 /// Up and Down, the rest counted.
 #[test]
 fn a_long_table_scrolls() {
+    combined(true);
     crate::screens::results::forget_tab();
     let env = env();
     let room = Rc::new(RefCell::new(RoomClient::development(0, 1, 20)));
@@ -740,6 +756,7 @@ fn an_online_stages_lines_fill_in_as_the_reports_come() {
 /// stepped on, a final attack's draw. Without attacks, none of it.
 #[test]
 fn with_attacks_the_lines_count_them_and_the_player_s_battle_is_summed_up() {
+    combined(true);
     use crate::state::room::AttackSummary;
     crate::screens::results::forget_tab();
     let env = env();
@@ -911,6 +928,7 @@ fn room_unseen(room: &SharedRoom) -> Option<Option<u16>> {
 /// smaller; the graphs one under another on the other tab.
 #[test]
 fn a_phones_table_drops_columns() {
+    combined(true);
     crate::screens::results::forget_tab();
     let env = env();
     let room = practice(2, 3);
@@ -954,6 +972,7 @@ fn a_phones_table_drops_columns() {
 /// competitors alone; there is no Graphs tab, and Right changes nothing.
 #[test]
 fn a_watched_stages_results_name_the_winner_and_have_no_graphs() {
+    combined(true);
     super::results::forget_tab();
     let env = env();
     let room = practice(2, 3);
@@ -1067,6 +1086,7 @@ fn before_order(v: &super::results::StageView) -> Vec<usize> {
 /// place; at rest as the room says, everything shown.
 #[test]
 fn the_standings_open_on_the_match_before_the_stage_then_move() {
+    combined(true);
     super::results::forget_tab();
     let env = env();
     let room = practice(3, 3);
@@ -1149,6 +1169,7 @@ fn the_standings_open_on_the_match_before_the_stage_then_move() {
 /// the stage's order; no icons, since no line had a place to move from.
 #[test]
 fn a_first_stage_opens_as_seated_and_shows_no_moves() {
+    combined(true);
     super::results::forget_tab();
     let env = env();
     let room = practice(3, 3);
@@ -1220,6 +1241,7 @@ fn tied_lines_share_their_place_and_their_move() {
 /// grade lands, and a press that skips the reveal skips them too.
 #[test]
 fn a_press_skips_the_reorder_to_its_end() {
+    combined(true);
     super::results::forget_tab();
     let env = env();
     let room = practice(3, 3);
@@ -1363,6 +1385,7 @@ fn a_reorder_whose_table_goes_still_ends() {
 /// match's order after the stage, the icons, the totals not counting.
 #[test]
 fn reduced_motion_shows_the_standings_at_rest() {
+    combined(true);
     super::results::forget_tab();
     let env = env();
     env.follow_motion(crate::state::settings::ReducedMotion::On, false);
@@ -1788,10 +1811,325 @@ fn the_reveal_and_the_announcer_keep_their_times() {
             ],
         ),
     ];
-    for (name, env, revealed, watched, press, want) in want {
-        let got = timeline(&env, &room, &order, revealed, watched, press);
-        let want: Vec<(usize, String)> = want.iter().map(|(f, e)| (*f, e.to_string())).collect();
-        assert_eq!(got, want, "{name}");
+    // Split (round RT's default: the view moving to the Standings by
+    // itself) and Combined alike.
+    for split in [true, false] {
+        combined(!split);
+        for (name, env, revealed, watched, press, want) in &want {
+            let got = timeline(env, &room, &order, *revealed, *watched, *press);
+            let want: Vec<(usize, String)> =
+                want.iter().map(|(f, e)| (*f, e.to_string())).collect();
+            assert_eq!(got, want, "{name}, split {split}");
+        }
+    }
+    super::results::forget_tab();
+}
+
+// Round RT: the stage and the match on tabs of their own (Settings →
+// Battle, "Stage results": Split, the default).
+
+/// What happens to a split stage's results frame by frame at 60 a
+/// second: the tab shown when it changes, the announcer's cues, the grade
+/// landing; `press` a key or a tap (`Tab.<name>`) at a frame.
+fn split_timeline(
+    env: &Env,
+    room: &SharedRoom,
+    order: &StageOrder,
+    revealed: bool,
+    press: Option<(usize, &str)>,
+    frames: usize,
+) -> (Harness, Vec<(usize, String)>) {
+    use super::results::StandingCue;
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let mut data = sample::results();
+    data.kind = ResultsKind::Stage;
+    if revealed {
+        data.grade = "B".into();
+        data.reveal = Some(super::data::GradeReveal {
+            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+            earned: 2,
+            shares: vec![0.0, 0.5, 0.8, 1.0],
+            score: None,
+            stats: Vec::new(),
+        });
+    }
+    let (landed, told) = (log.clone(), log.clone());
+    let actions = ResultsActions {
+        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| {
+            landed.borrow_mut().push("landed".into())
+        }) as super::results::ActionFn),
+        standing: Some(Rc::new(move |cue: StandingCue, _| {
+            told.borrow_mut().push(format!("{cue:?}"))
+        })),
+        ..ResultsActions::default()
+    };
+    let mut h = harness();
+    h.push(ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage));
+    let mut out = Vec::new();
+    let mut tab = None;
+    for frame in 0..frames {
+        if let Some((at, what)) = press
+            && at == frame
+        {
+            if what.starts_with("Tab.") {
+                h.tap(PointerKind::Mouse, what);
+            } else {
+                h.key(what, what);
+            }
+        }
+        h.run(1.0 / 60.0);
+        for e in log.borrow_mut().drain(..) {
+            out.push((frame, e));
+        }
+        let now = view(env).tab;
+        if tab != Some(now) {
+            out.push((frame, format!("{now:?}")));
+            tab = Some(now);
+        }
+    }
+    (h, out)
+}
+
+/// The frame `what` came on.
+fn frame_of(log: &[(usize, String)], what: &str) -> Option<usize> {
+    log.iter().find(|(_, e)| e == what).map(|(f, _)| *f)
+}
+
+/// A middle stage, split: the Stage tab first (the stage alone, in its
+/// order, its places and points coming in), then by itself the Standings
+/// (the match alone: its order after the stage, each line's move, the
+/// earlier stage's points, this one's and the total) on the very frame
+/// the rows begin to slide and the announcer's line of it is asked for,
+/// with or without a grade revealed; under reduced motion on the frame
+/// the slide would have begun. Never chosen: the next stage's results
+/// open on the Stage tab again.
+#[test]
+fn a_split_stage_shows_the_stage_then_moves_to_the_standings() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (h, log) = split_timeline(&env, &room, &order, false, None, 30);
+    assert_eq!(frame_of(&log, "Stage"), Some(0), "{log:?}");
+    let v = view(&env);
+    assert!(v.split && v.auto == "pending", "{v:?}");
+    assert_eq!(v.tabs, [Tab::Stage, Tab::Standings, Tab::Graphs]);
+    assert_eq!(v.columns, ["award", "score", "grade", "life", "combo", "judgments"]);
+    // The stage's order: the player first in it, third in the match.
+    let stage = v.tables.iter().find(|t| t.tab == Tab::Stage).unwrap();
+    let me = v.rows.iter().find(|r| r.me).unwrap();
+    assert_eq!(stage.order[0], me.id);
+    let k = v.rows.iter().position(|r| r.me).unwrap();
+    let line = format!("Stand{k}");
+    assert_eq!(said(&h, &line, "Place"), "1");
+    assert_eq!(said(&h, &line, "Award"), "+12");
+    assert!(inside(&h, &line, "Rank").is_none() && inside(&h, &line, "Total").is_none());
+    assert!(there(&h, "Panel.Stage") && !there(&h, "Panel.Standings"));
+    let texts = h.texts();
+    assert!(texts.iter().any(|t| t == "Points"), "{texts:?}");
+    // On its own: the Standings at the slide's start, with the line.
+    let (h, log) = split_timeline(&env, &room, &order, false, None, 200);
+    assert_eq!(frame_of(&log, "Standings"), Some(81), "{log:?}");
+    assert_eq!(frame_of(&log, "Rows"), Some(81));
+    let v = view(&env);
+    assert_eq!(v.auto, "done");
+    assert_eq!(v.columns, ["stage1", "award", "total"]);
+    assert_eq!(said(&h, &line, "Rank"), "1");
+    assert_eq!(said(&h, &line, "Earlier1"), "3");
+    assert_eq!(said(&h, &line, "Award"), "+12");
+    assert_eq!(said(&h, &line, "Total"), "15");
+    assert!(inside(&h, &line, "Move").is_some() && inside(&h, &line, "Score").is_none());
+    let texts = h.texts();
+    assert!(texts.iter().any(|t| t == "Stage 2 standings"), "{texts:?}");
+    let standings = v.tables.iter().find(|t| t.tab == Tab::Standings).unwrap();
+    assert_eq!(standings.order, v.rows.iter().map(|r| r.id).collect::<Vec<_>>());
+    // With a grade revealed: as the line too.
+    let (_h, log) = split_timeline(&env, &room, &order, true, None, 400);
+    assert_eq!(frame_of(&log, "Standings"), frame_of(&log, "Rows"), "{log:?}");
+    assert_eq!(frame_of(&log, "Standings"), Some(321));
+    // Reduced motion: when the slide would have begun.
+    for (revealed, at) in [(false, 81), (true, 321)] {
+        let calm = env_calm();
+        let (_h, log) = split_timeline(&calm, &room, &order, revealed, None, 400);
+        assert_eq!(frame_of(&log, "Standings"), Some(at), "{revealed}: {log:?}");
+        assert_eq!(view(&calm).reorder, "after");
+    }
+    // The move chose nothing: the next stage's opens on Stage again.
+    let order = play(&room, &[&[0], &[1], &[2], &[3]], &descending);
+    let _ = order;
+    assert_eq!(super::results::opening_tab(), Tab::Stage);
+    super::results::forget_tab();
+}
+
+fn env_calm() -> Env {
+    let e = env();
+    e.follow_motion(crate::state::settings::ReducedMotion::On, false);
+    e
+}
+
+/// A press on a tab (or a key that changes it) before or during the move
+/// stops it for this showing and does what it says; any other press shows
+/// the end at once, the Standings at rest; the announcer is told as
+/// before (a press during the slide: Pressed).
+#[test]
+fn a_press_on_a_tab_stops_the_move() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    // Left on the first tab: stays, stopped; the reorder at its end.
+    super::results::forget_tab();
+    let (_h, log) = split_timeline(&env, &room, &order, false, Some((60, "ArrowLeft")), 200);
+    assert_eq!(frame_of(&log, "Pressed"), Some(60), "{log:?}");
+    assert_eq!(frame_of(&log, "Standings"), None, "{log:?}");
+    let v = view(&env);
+    assert_eq!((v.tab, v.auto.as_str(), v.reorder.as_str()), (Tab::Stage, "stopped", "after"));
+    // Right: to the Standings, at rest.
+    super::results::forget_tab();
+    let (_h, log) = split_timeline(&env, &room, &order, false, Some((60, "ArrowRight")), 200);
+    assert_eq!(frame_of(&log, "Standings"), Some(60), "{log:?}");
+    assert_eq!(view(&env).auto, "stopped");
+    // A tap on Stats.
+    let room_a = practice_with(3, 3, true);
+    play(&room_a, &[&[1], &[2], &[0], &[3]], &descending);
+    let order_a = play(&room_a, &[&[0], &[3], &[2], &[1]], &descending);
+    super::results::forget_tab();
+    let (_h, log) = split_timeline(&env, &room_a, &order_a, false, Some((60, "Tab.Stats")), 200);
+    assert_eq!(frame_of(&log, "Stats"), Some(60), "{log:?}");
+    assert_eq!(view(&env).tab, Tab::Stats);
+    // Any other press: the end at once, on the Standings.
+    super::results::forget_tab();
+    let (_h, log) = split_timeline(&env, &room, &order, false, Some((60, "KeyQ")), 200);
+    assert_eq!(frame_of(&log, "Standings"), Some(60), "{log:?}");
+    assert_eq!(view(&env).auto, "done");
+    // Over a grade's reveal: Right skips it and goes to the Standings.
+    super::results::forget_tab();
+    let (_h, log) = split_timeline(&env, &room, &order, true, Some((60, "ArrowRight")), 200);
+    assert_eq!(frame_of(&log, "landed"), Some(60), "{log:?}");
+    assert_eq!(frame_of(&log, "Standings"), Some(60), "{log:?}");
+    // The press chose: the next stage's results open on the Standings,
+    // whose reorder plays there (no move to make).
+    assert_eq!(super::results::opening_tab(), Tab::Standings);
+    let order = play(&room, &[&[2], &[0], &[1], &[3]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(0.05);
+    let v = view(&env);
+    assert_eq!((v.tab, v.auto.as_str(), v.reorder.as_str()), (Tab::Standings, "off", "moving"));
+    super::results::forget_tab();
+}
+
+/// A later stage's results open on the tab last chosen (Graphs: the
+/// reorder waits for a table); the match's last stage's on the
+/// Standings, whatever was chosen.
+#[test]
+fn a_later_stage_opens_the_tab_last_chosen_and_the_last_on_the_standings() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    let order = play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(1.0);
+    h.tap(PointerKind::Mouse, "Tab.Graphs");
+    h.run(0.2);
+    assert_eq!(view(&env).tab, Tab::Graphs);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(AT_REST);
+    let v = view(&env);
+    assert_eq!((v.tab, v.reorder.as_str(), v.auto.as_str()), (Tab::Graphs, "before", "off"));
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(AT_REST);
+    let v = view(&env);
+    assert_eq!((v.tab, v.auto.as_str()), (Tab::Standings, "off"));
+    assert_eq!(v.winners, ["You"]);
+    assert_eq!(said(&h, "Panel.Standings", "Final.Winners"), "Winner: You");
+    assert_eq!(v.columns, ["stage1", "stage2", "award", "total"]);
+    assert_eq!(room.borrow().unseen_results(), None);
+    super::results::forget_tab();
+}
+
+/// A one-stage match: Stage and Standings would say the same, so one
+/// table, Stage, the match's result on top; no move to make.
+#[test]
+fn a_one_stage_match_has_the_stage_alone_with_its_winners() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(1, 3);
+    let order = play(&room, &[&[2], &[0], &[1], &[3]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(AT_REST);
+    let v = view(&env);
+    assert_eq!(v.tabs, [Tab::Stage, Tab::Graphs]);
+    assert_eq!((v.tab, v.auto.as_str(), v.reorder.as_str()), (Tab::Stage, "off", "after"));
+    assert_eq!(v.winners.len(), 1);
+    assert!(there(&h, "Panel.Stage"));
+    assert!(inside(&h, "Panel.Stage", "Final.Heading").is_some());
+    assert!(inside(&h, "Panel.Stage", "Final.Winners").is_some());
+    assert_eq!(room.borrow().unseen_results(), None, "seen there");
+    super::results::forget_tab();
+}
+
+/// A watched stage, split: Stage and Standings (no Graphs), the move to
+/// the Standings made as for a player.
+#[test]
+fn a_watched_split_stage_moves_to_the_standings() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order).watched());
+    h.run(0.2);
+    let v = view(&env);
+    assert_eq!(v.tabs, [Tab::Stage, Tab::Standings]);
+    assert_eq!((v.tab, v.auto.as_str()), (Tab::Stage, "pending"));
+    h.run(AT_REST);
+    assert_eq!((view(&env).tab, view(&env).auto.as_str()), (Tab::Standings, "done"));
+    super::results::forget_tab();
+}
+
+/// A phone, split: each tab's columns as the width runs out, its text
+/// never smaller.
+#[test]
+fn a_phones_split_tables_drop_columns() {
+    let env = env();
+    let room = practice_with(3, 3, true);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[1], &[0], &[2], &[3]], &descending);
+    for size in [[844.0, 390.0], [390.0, 844.0]] {
+        super::results::forget_tab();
+        let mut h = Harness::new(super::COMPACT, size, 1.0, TextMode::Own);
+        h.push(results(&env, &room, &order));
+        h.run(AT_REST);
+        let v = view(&env);
+        let cols = |tab: Tab| v.tables.iter().find(|t| t.tab == tab).unwrap().columns.clone();
+        assert_eq!(cols(Tab::Stage), ["award", "score", "grade"], "{size:?}");
+        assert_eq!(cols(Tab::Standings), ["stage1", "award", "total"], "{size:?}");
+        assert_eq!(cols(Tab::Stats), ["sent", "taken", "shocks"], "{size:?}");
+        // The four tabs side by side within the screen.
+        assert_eq!(v.tabs, [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]);
+        let last = h.ui.bounds("Tab.Graphs").expect("the last tab");
+        assert!(h.css([last[2], last[3]])[0] <= size[0] + 0.5, "{size:?}");
+        for tab in ["Tab.Stage", "Tab.Standings", "Tab.Stats"] {
+            h.tap(PointerKind::Touch, tab);
+            h.run(0.3);
+            let panel = h.ui.bounds(&format!("Panel.{}", &tab[4..])).expect(tab);
+            let [x0, _] = h.css([panel[0], panel[1]]);
+            let [x1, _] = h.css([panel[2], panel[3]]);
+            assert!(x0 >= 0.0 && x1 <= size[0] + 0.5, "{size:?} {tab}: {x0} {x1}");
+            for k in 0..4 {
+                assert!(there(&h, &format!("Stand{k}")), "{size:?} {tab} line {k}");
+            }
+        }
     }
     super::results::forget_tab();
 }
