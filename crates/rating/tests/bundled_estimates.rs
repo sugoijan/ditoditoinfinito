@@ -91,9 +91,29 @@ fn curve(values: &[f64]) -> String {
 /// precision.
 type Line = (Vec<String>, [f64; 10], Option<[f64; 10]>);
 
-/// Each bundled original Single chart's line.
-fn lines() -> Vec<Line> {
+/// What failed of the chart `name`'s two estimates, said by its name
+/// (review 7: a failed estimate fails the test, written or compared,
+/// never pinned as a curve of NaN).
+fn failed(
+    name: &str,
+    original: &Result<ddi_rating::Estimate, String>,
+    select: &Result<ddi_rating::Estimate, String>,
+) -> Vec<String> {
+    [("estimate", original), ("estimate_for_song_select", select)]
+        .into_iter()
+        .filter_map(|(what, r)| {
+            r.as_ref()
+                .err()
+                .map(|e| format!("{name}: {what} failed: {e}"))
+        })
+        .collect()
+}
+
+/// Each bundled original Single chart's line, and what failed of their
+/// estimates.
+fn lines() -> (Vec<Line>, Vec<String>) {
     let mut out = Vec::new();
+    let mut failures = Vec::new();
     for (id, path) in simfiles() {
         let ext = path.extension().unwrap().to_str().unwrap().to_string();
         let text = ddi_library::pack::decode_text(&std::fs::read(&path).unwrap());
@@ -104,6 +124,7 @@ fn lines() -> Vec<Line> {
             }
             let original = ddi_rating::estimate(&song, i);
             let select = ddi_rating::estimate_for_song_select(&song, i);
+            failures.extend(failed(&format!("{id} {i}"), &original, &select));
             let (shown_o, spokes_o) = shown(&original);
             let (shown_s, spokes_s) = shown(&select);
             let means = original
@@ -129,7 +150,7 @@ fn lines() -> Vec<Line> {
             ));
         }
     }
-    out
+    (out, failures)
 }
 
 /// Whether `pinned` (a curve as written) holds `values`.
@@ -145,7 +166,12 @@ fn curve_holds(pinned: &str, values: Option<&[f64; 10]>) -> bool {
 
 #[test]
 fn bundled_single_charts_keep_their_estimates() {
-    let now = lines();
+    let (now, failures) = lines();
+    assert!(
+        failures.is_empty(),
+        "a bundled Single chart's estimate failed (nothing written or compared):\n{}",
+        failures.join("\n")
+    );
     let path = root().join(TSV);
     if std::env::var("DDI_RATING_PIN").as_deref() == Ok("write") {
         let mut text = format!("{HEADER}\n");
@@ -231,4 +257,17 @@ fn a_pinned_curve_holds_float_noise_and_nothing_more() {
     assert!(!curve_holds("10.00 20.00", Some(&v)));
     assert!(!curve_holds("-", Some(&v)));
     assert!(curve_holds("-", None));
+}
+
+/// Review 7: each failed estimate of a chart is named, with the chart.
+#[test]
+fn a_failed_estimate_is_named_by_its_chart() {
+    let f = failed("song 2", &Err("too long".into()), &Err("no lanes".into()));
+    assert_eq!(
+        f,
+        [
+            "song 2: estimate failed: too long",
+            "song 2: estimate_for_song_select failed: no lanes"
+        ]
+    );
 }
