@@ -15,6 +15,18 @@
 //! is the same and [`Spacing::between_changed`] where it changed; Rough
 //! once a stretch (round S9). The remark's voiced length is the caller's
 //! (Clank's English remarks are about 1.1 s voiced).
+//!
+//! Where the session asks no remark, the model says none (review 8): in
+//! danger the session asks the life's danger comment in the remark's
+//! place (`Announcer::comment_line`: the remark only where the moment is
+//! not in danger and the gauge counts no lives), and from a spot's
+//! warning to that spot's end it keeps the remarks quiet (the marker
+//! `remarks_quiet` that `Announcer::tick` raises beside spot ahead, read
+//! by `may_comment` through the director's `remarks_from`). The caller
+//! gives those stretches ([`danger_spans`] from a play's life record; a
+//! spot's warning to its end, where the play's voice warned of it); a
+//! remark due inside one is said at its end at the earliest. What the
+//! danger comment itself does to the spacing after it is not modelled.
 
 use ddi_voice_director::{
     Against, Evaluation, EvaluationWatch, Form, Judged, Rules, Spacing, opens,
@@ -85,8 +97,16 @@ pub fn bars(
 
 /// The remarks said over `bars` (as [`bars`] gives them) by the spacing
 /// `spacing`, remarks open from `open`, each voiced `voiced` seconds, none
-/// from `end` on.
-pub fn remarks(bars: &[Ended], spacing: &Spacing, open: f64, voiced: f64, end: f64) -> Vec<Remark> {
+/// from `end` on, nor inside a stretch of `quiet` (from, to: in danger,
+/// or from a spot's warning to its end).
+pub fn remarks(
+    bars: &[Ended],
+    spacing: &Spacing,
+    open: f64,
+    voiced: f64,
+    end: f64,
+    quiet: &[(f64, f64)],
+) -> Vec<Remark> {
     let mut out: Vec<Remark> = Vec::new();
     let mut rough_said: Option<u32> = None;
     for (k, b) in bars.iter().enumerate() {
@@ -107,6 +127,9 @@ pub fn remarks(bars: &[Ended], spacing: &Spacing, open: f64, voiced: f64, end: f
                     .max(last.at + voiced + spacing.after_line)
                     .max(last.at + gap);
             }
+            while let Some(&(_, to)) = quiet.iter().find(|&&(from, to)| from <= at && at < to) {
+                at = to;
+            }
             if at >= until {
                 break;
             }
@@ -115,6 +138,32 @@ pub fn remarks(bars: &[Ended], spacing: &Spacing, open: f64, voiced: f64, end: f
                 rough_said = Some(b.stretch);
             }
         }
+    }
+    out
+}
+
+/// The stretches (from, to) a play's life was in danger, as the session's
+/// moment has it (`danger`: the gauge's `danger`, above zero and under its
+/// danger line, the fail not Off; the caller checks the fail): from its
+/// life at the start, `start`, and its record `life` (`[song second,
+/// life]` after each change, `ddi_engine::player::Results::life`), under
+/// `line`, the last to `end`.
+pub fn danger_spans(start: f32, life: &[[f32; 2]], line: f32, end: f64) -> Vec<(f64, f64)> {
+    let in_danger = |l: f32| l > 0.0 && l < line;
+    let mut out = Vec::new();
+    let mut from = in_danger(start).then_some(f64::NEG_INFINITY);
+    for &[t, l] in life {
+        match (from, in_danger(l)) {
+            (None, true) => from = Some(f64::from(t)),
+            (Some(f), false) => {
+                out.push((f, f64::from(t)));
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(f) = from {
+        out.push((f, end));
     }
     out
 }
@@ -179,7 +228,7 @@ mod tests {
         let b = bars(&rule, &Against::default(), &judged(&[0.93; 80]), |b| {
             b as f64 + 1.0
         });
-        let r = remarks(&b, &spacing(), 15.0, 1.1, 80.0);
+        let r = remarks(&b, &spacing(), 15.0, 1.1, 80.0, &[]);
         let at: Vec<f64> = r.iter().map(|r| r.at).collect();
         assert_eq!(at, [15.0, 35.0, 55.0, 75.0]);
         assert!(r.iter().all(|r| r.form == Form::Strong));
@@ -195,7 +244,7 @@ mod tests {
         let b = bars(&rule, &Against::default(), &judged(&shares), |b| {
             b as f64 + 1.0
         });
-        let r = remarks(&b, &spacing(), 15.0, 1.1, 70.0);
+        let r = remarks(&b, &spacing(), 15.0, 1.1, 70.0, &[]);
         let forms: Vec<(f64, Form)> = r.iter().map(|r| (r.at, r.form)).collect();
         // Strong at 15; the window under 60% from bar 25 or so: Rough
         // once, 10 s after the last start at the earliest.
@@ -224,7 +273,7 @@ mod tests {
         let hybrid = Against::hybrid(&Bands::default(), &ByPart::default(), Some(expectation));
         let said = |a: &Against| {
             let b = bars(&rule, a, &judged(&shares), |b| b as f64 + 1.0);
-            remarks(&b, &spacing(), 15.0, 1.1, 60.0)
+            remarks(&b, &spacing(), 15.0, 1.1, 60.0, &[])
                 .iter()
                 .map(|r| r.form)
                 .collect::<Vec<_>>()
@@ -238,6 +287,53 @@ mod tests {
             b as f64 + 1.0
         });
         assert!(b.iter().any(|e| e.settled.is_none() && e.bar > 2));
+    }
+
+    /// No remark in danger or from a spot's warning to its end, as the
+    /// session asks none there (review 8): a remark due inside such a
+    /// stretch is said at its end at the earliest.
+    #[test]
+    fn no_remark_where_the_session_asks_none() {
+        let rule = Evaluation::default();
+        let b = bars(&rule, &Against::default(), &judged(&[0.93; 80]), |b| {
+            b as f64 + 1.0
+        });
+        let at = |quiet: &[(f64, f64)]| -> Vec<f64> {
+            remarks(&b, &spacing(), 15.0, 1.1, 80.0, quiet)
+                .iter()
+                .map(|r| r.at)
+                .collect()
+        };
+        assert_eq!(at(&[]), [15.0, 35.0, 55.0, 75.0]);
+        // In danger from 30 to 40: the remark due at 35 waits to 40, the
+        // next spaced from it.
+        assert_eq!(at(&[(30.0, 40.0)]), [15.0, 40.0, 60.0]);
+        // Quiet to the end: none after.
+        assert_eq!(at(&[(10.0, 16.0), (50.0, 80.0)]), [16.0, 36.0]);
+    }
+
+    /// The danger stretches from a life record: above zero and under the
+    /// line, from the start where the play began in danger, the last to
+    /// the end.
+    #[test]
+    fn danger_is_above_zero_and_under_the_line() {
+        let life = [
+            [10.0, 0.3],
+            [12.0, 0.1],
+            [14.0, 0.25],
+            [20.0, 0.15],
+            [25.0, 0.0],
+            [26.0, 0.18],
+        ];
+        assert_eq!(
+            danger_spans(0.5, &life, 0.2, 90.0),
+            [(12.0, 14.0), (20.0, 25.0), (26.0, 90.0)]
+        );
+        assert_eq!(
+            danger_spans(0.1, &[[3.0, 0.5]], 0.2, 90.0),
+            [(f64::NEG_INFINITY, 3.0)]
+        );
+        assert_eq!(danger_spans(0.5, &[], 0.2, 90.0), []);
     }
 
     /// The game's spacing opens remarks after 15 s of notes and 40 notes

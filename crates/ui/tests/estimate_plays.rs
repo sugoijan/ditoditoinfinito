@@ -1359,11 +1359,17 @@ struct Kept {
     bar_ends: Vec<f64>,
     notes: Vec<f64>,
     end: f64,
+    /// The stretches its life was in danger under DDI Normal, where the
+    /// session asks the danger comment in a remark's place (review 8).
+    danger: Vec<(f64, f64)>,
 }
 
 /// A play's judgments under DDI Normal rebuilt from its log, each as the
 /// game's evaluation takes it, with its bars' ends, its judged notes'
-/// times and its last note's end (song seconds).
+/// times, its last note's end (song seconds) and its life's danger
+/// stretches. (A spot's warning keeps the remarks quiet too, where the
+/// play's voice warned of one: that rests on the history the play's
+/// trouble spots were read from, which the study does not rebuild.)
 fn rebuilt(entry: &PlayEntry, record: &PlayRecord, song: &Song, index: usize) -> Option<Kept> {
     use ddi_session::announcer::evaluation::{bar_at, points_of};
     let log = PlayLog::decode(&entry.log).ok()?;
@@ -1421,6 +1427,18 @@ fn rebuilt(entry: &PlayEntry, record: &PlayRecord, song: &Song, index: usize) ->
         .map(|n| n.seconds)
         .collect();
     let end = player.judge().last_end_seconds().unwrap_or(last);
+    let fresh = ddi::ruleset(&TARGET);
+    let danger = match fresh.gauge.danger_line() {
+        Some(line) if !matches!(fresh.fail, ddi_engine::FailPolicy::Off) => {
+            ddi_director_study::heard::danger_spans(
+                fresh.gauge.life(),
+                &player.results().life,
+                line,
+                f64::INFINITY,
+            )
+        }
+        _ => Vec::new(),
+    };
     Some(Kept {
         chart: record.chart.digest,
         time: record.time,
@@ -1429,6 +1447,7 @@ fn rebuilt(entry: &PlayEntry, record: &PlayRecord, song: &Song, index: usize) ->
         bar_ends,
         notes,
         end,
+        danger,
     })
 }
 
@@ -1621,7 +1640,7 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
                     }
                 }
             }
-            let said = heard::remarks(&bars, &spacing, open, 1.1, k.end);
+            let said = heard::remarks(&bars, &spacing, open, 1.1, k.end, &k.danger);
             let trend_at = |t: f64| {
                 bars.iter()
                     .take_while(|b| b.at <= t + 1e-9)
