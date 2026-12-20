@@ -26,11 +26,6 @@
 
 use ddi_rating::PartPoints;
 
-/// Where a usual stands among the levels, and a level's whole song: the
-/// estimator's own since round E5b ([`ddi_rating::placed`], moved there
-/// so that the game reads the same), named here as the study always did.
-pub use ddi_rating::{Placed, placed, whole};
-
 /// The fewest plays a usual is made from (round S5c's `EXPECTED_PLAYS`).
 pub const USUAL_FROM: usize = 2;
 
@@ -64,32 +59,46 @@ pub fn usual_of_last(plays: &[f64], last: usize) -> Option<f64> {
         .flatten()
 }
 
-/// The levels' whole songs made monotone (each at least the one below),
-/// read at `level` (1 to 10, between two in a straight line); none where
-/// a level has no most.
-pub fn whole_at(levels: &[Vec<PartPoints>; 10], level: f64) -> Option<f64> {
-    let m = monotone(levels)?;
-    let x = level.clamp(1.0, 10.0) - 1.0;
-    let i = (x.floor() as usize).min(8);
-    Some(m[i] + (m[i + 1] - m[i]) * (x - i as f64))
+/// A curve of the ten levels' values made monotone (each at least the
+/// one below it).
+pub fn monotone(curve: &[f64; 10]) -> [f64; 10] {
+    let mut m = *curve;
+    for i in 1..10 {
+        m[i] = m[i].max(m[i - 1]);
+    }
+    m
 }
 
-fn monotone(levels: &[Vec<PartPoints>; 10]) -> Option<[f64; 10]> {
+/// `curve` made monotone, read at `level` (1 to 10, between two in a
+/// straight line; past them, the end).
+pub fn at_level(curve: &[f64; 10], level: f64) -> f64 {
+    let m = monotone(curve);
+    let x = level.clamp(1.0, 10.0) - 1.0;
+    let i = (x.floor() as usize).min(8);
+    m[i] + (m[i + 1] - m[i]) * (x - i as f64)
+}
+
+/// The levels' whole songs ([`ddi_rating::whole`]); none where a level
+/// has no most.
+fn wholes(levels: &[Vec<PartPoints>; 10]) -> Option<[f64; 10]> {
     let mut m = [0.0; 10];
     for (l, parts) in levels.iter().enumerate() {
-        m[l] = whole(parts)?;
-        if l > 0 {
-            m[l] = m[l].max(m[l - 1]);
-        }
+        m[l] = ddi_rating::whole(parts)?;
     }
     Some(m)
+}
+
+/// The levels' whole songs made monotone, read at `level`
+/// ([`at_level`]); none where a level has no most.
+pub fn whole_at(levels: &[Vec<PartPoints>; 10], level: f64) -> Option<f64> {
+    Some(at_level(&wholes(levels)?, level))
 }
 
 /// The level (1 to 10) at which the levels' whole songs, made monotone,
 /// are `share` (round E1's placement, on this curve): the ends where it
 /// is past them.
 pub fn level_of(levels: &[Vec<PartPoints>; 10], share: f64) -> Option<f64> {
-    let m = monotone(levels)?;
+    let m = monotone(&wholes(levels)?);
     if !share.is_finite() {
         return None;
     }
@@ -201,12 +210,12 @@ mod tests {
         })
     }
 
+    /// What the evaluation expects of a usual between two levels (where
+    /// it stands among them is the estimator's, `ddi_rating::placed`, and
+    /// tested there).
     #[test]
     fn a_usual_between_two_levels_reads_both() {
         let levels = levels();
-        let at = placed(&levels, 0.775).unwrap();
-        assert_eq!((at.lower, at.upper), (3, 4));
-        assert!((at.weight - 0.75).abs() < 1e-9);
         let e = expectation(&levels, 0.775).unwrap();
         assert_eq!(e.usual, 0.775);
         assert_eq!(e.parts.len(), 4);
@@ -221,10 +230,6 @@ mod tests {
     #[test]
     fn a_usual_past_the_levels_reads_the_nearer_end() {
         let levels = levels();
-        let low = placed(&levels, 0.40).unwrap();
-        assert_eq!((low.lower, low.upper, low.weight), (0, 0, 0.0));
-        let high = placed(&levels, 0.99).unwrap();
-        assert_eq!((high.lower, high.upper, high.weight), (9, 9, 0.0));
         let e = expectation(&levels, 0.99).unwrap();
         assert!((e.at(2, 3).expected - 0.89).abs() < 1e-9);
         assert_eq!(e.at(0, 1).expected, ddi_voice_director::MOST_EXPECTED);
@@ -233,7 +238,6 @@ mod tests {
         let on = expectation(&levels, 0.74).unwrap();
         assert!((on.parts[0].spread - 0.07).abs() < 1e-9);
         assert!((on.at(0, 1).expected - 0.84).abs() < 1e-9);
-        assert_eq!(placed(&levels, f64::NAN), None);
         let empty: [Vec<PartPoints>; 10] = std::array::from_fn(|_| Vec::new());
         assert_eq!(expectation(&empty, 0.8), None);
     }

@@ -47,6 +47,9 @@
 //! `FilePlayStore`).
 
 use ddi_chart::{NoteKind, Song};
+// A curve of the ten levels made monotone, and read at a level (the
+// expected accuracy there): the study's.
+use ddi_director_study::expect::{at_level, monotone};
 use ddi_engine::cpu::{CPU_LEVELS_V2, CpuPlay, MINE_RESPONSE_V0, Plan, Skills, Strength};
 use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty};
@@ -172,15 +175,6 @@ fn chart_facts(song: &Song, index: usize) -> Result<ChartFacts, String> {
     })
 }
 
-/// The curve made monotone (each level at least the one below it).
-fn monotone(curve: &[f64; 10]) -> [f64; 10] {
-    let mut m = *curve;
-    for i in 1..10 {
-        m[i] = m[i].max(m[i - 1]);
-    }
-    m
-}
-
 /// The CPU level (1 to 10) whose expected accuracy on `curve` is `acc`,
 /// and whether it was below level 1's (-1) or above level 10's (1).
 fn placement(curve: &[f64; 10], acc: f64) -> (f64, i8) {
@@ -198,14 +192,6 @@ fn placement(curve: &[f64; 10], acc: f64) -> (f64, i8) {
     }
     // Flat at `acc` from level 1 (it equals level 1's).
     (1.0, 0)
-}
-
-/// The expected accuracy at level `x` (1 to 10) on `curve`.
-fn expected(curve: &[f64; 10], x: f64) -> f64 {
-    let m = monotone(curve);
-    let x = x.clamp(1.0, 10.0) - 1.0;
-    let i = (x.floor() as usize).min(8);
-    m[i] + (m[i + 1] - m[i]) * (x - i as f64)
 }
 
 fn median(v: &[f64]) -> f64 {
@@ -581,7 +567,7 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
             .filter(|t| t.chart != c)
             .map(|t| t.accuracy)
             .collect();
-        let e = last.accuracy - expected(curve_of(c), median(&others));
+        let e = last.accuracy - at_level(curve_of(c), median(&others));
         let n = last.accuracy - median(&other_acc);
         est.push(e);
         none.push(n);
@@ -1239,9 +1225,9 @@ fn a_placement_reads_the_curve_both_ways() {
     assert_eq!(c, 0);
     assert!((x - 6.5).abs() < 1e-12, "{x}");
     for x in [1.0, 2.25, 4.5, 6.5, 9.75, 10.0] {
-        let (back, _) = placement(&curve, expected(&curve, x));
+        let (back, _) = placement(&curve, at_level(&curve, x));
         assert!(
-            (back - x).abs() < 1e-9 || expected(&curve, x) == expected(&curve, back),
+            (back - x).abs() < 1e-9 || at_level(&curve, x) == at_level(&curve, back),
             "{x} {back}"
         );
     }
