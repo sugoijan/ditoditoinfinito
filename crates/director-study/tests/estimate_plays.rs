@@ -1266,10 +1266,10 @@ fn a_placement_reads_the_curve_both_ways() {
 //
 // For each taken play, in the order played: its judgments rebuilt from its
 // log under DDI Normal, each one's points and most as the game's
-// evaluation takes them (`ddi_session`'s `points_of` and `bar_at`), the
-// bars closed at their ends; the chart's expectation by part
-// (`ddi_rating::expected_parts` over the battle plan's checkpoints, as the
-// game would pass them); the usual as the game would have known it then,
+// evaluation takes them (`ddi_session`'s `judged_of`), the bars closed at
+// their ends; the chart's expectation by part (the game's own,
+// `ddi_ui::state::expected::make`: `ddi_rating::expected_parts` over the
+// battle plan's checkpoints); the usual as the game would have known it then,
 // from the plays of that chart taken before this one: the median of the
 // last five (round S5c's), of the last ten, and the five shrunk toward the
 // chart's expectation at the player's level on the other charts played
@@ -1371,7 +1371,7 @@ struct Kept {
 /// play's voice warned of one: that rests on the history the play's
 /// trouble spots were read from, which the study does not rebuild.)
 fn rebuilt(entry: &PlayEntry, record: &PlayRecord, song: &Song, index: usize) -> Option<Kept> {
-    use ddi_session::announcer::evaluation::{bar_at, points_of};
+    use ddi_session::announcer::evaluation::judged_of;
     let log = PlayLog::decode(&entry.log).ok()?;
     let song = song.shifted(record.song_offset);
     let mut player = Player::new(&song, index, ddi::ruleset(&TARGET), record.options);
@@ -1388,19 +1388,9 @@ fn rebuilt(entry: &PlayEntry, record: &PlayRecord, song: &Song, index: usize) ->
         let _ = player.add_hazards(&cells);
     }
     let mut judged = Vec::new();
+    // What the game's evaluation is fed.
     let mut take = |player: &Player, events: Vec<ddi_engine::judge::JudgeEvent>| {
-        for ev in &events {
-            let (points, most) = points_of(player, ev);
-            if points == 0 && most == 0 {
-                continue;
-            }
-            judged.push(ddi_voice_director::Judged {
-                at: ev.song_time,
-                bar: bar_at(player, ev.song_time),
-                points,
-                most,
-            });
-        }
+        judged.extend(events.iter().filter_map(|ev| judged_of(player, ev)));
     };
     let mut covers = log.covers.iter().peekable();
     for i in &log.inputs {
@@ -1619,22 +1609,17 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
         };
         for (w, against) in ways(levels, m5, m10, shrunk).iter().enumerate() {
             let bars = heard::bars(&rule, against, &k.judged, bar_end);
-            if w == 2 {
-                let band = expect::level_of(levels, usual).map(|l| band(l, &LEVEL_BANDS));
-                let expectation = ddi_session::announcer::evaluation::expectation_at(levels, usual);
-                if let (Some(band), Some(e)) = (band, expectation) {
-                    let (zs, plays) = s.wander.entry(band).or_default();
-                    *plays += 1;
-                    let mut window: std::collections::VecDeque<i64> = Default::default();
-                    for b in &bars {
-                        window.push_back(b.bar);
-                        while window.len() > rule.bars as usize {
-                            window.pop_front();
-                        }
-                        let at = e.at(*window.front().unwrap(), b.bar);
-                        if at.spread > 0.0 {
-                            zs.push((b.trend - at.expected) / at.spread);
-                        }
+            // By part with the five plays' usual (an expectation where
+            // the levels have a most): what the watch expected at each bar.
+            if w == 2
+                && matches!(against, ddi_voice_director::Against::ByPart { .. })
+                && let Some(band) = expect::level_of(levels, usual).map(|l| band(l, &LEVEL_BANDS))
+            {
+                let (zs, plays) = s.wander.entry(band).or_default();
+                *plays += 1;
+                for b in &bars {
+                    if let Some(at) = b.expected.filter(|at| at.spread > 0.0) {
+                        zs.push((b.trend - at.expected) / at.spread);
                     }
                 }
             }

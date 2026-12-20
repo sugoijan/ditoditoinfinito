@@ -29,7 +29,7 @@
 //! danger comment itself does to the spacing after it is not modelled.
 
 use ddi_voice_director::{
-    Against, Evaluation, EvaluationWatch, Form, Judged, Rules, Spacing, opens,
+    Against, Evaluation, EvaluationWatch, ExpectedAt, Form, Judged, Rules, Spacing, opens,
 };
 
 /// A remark the model says.
@@ -51,8 +51,9 @@ pub struct Ended {
     pub band: Option<Form>,
     pub settled: Option<Form>,
     pub stretch: u32,
-    /// What was expected there, where the rule reads an expectation.
-    pub expected: Option<f64>,
+    /// What was expected there (the trend and its spread), where the rule
+    /// reads an expectation: the watch's own reading at the bar.
+    pub expected: Option<ExpectedAt>,
 }
 
 /// The bars of `judged` (in the order judged) as `against` reads them
@@ -75,7 +76,7 @@ pub fn bars(
                 band: w.band(),
                 settled: w.settled(),
                 stretch: w.stretch(),
-                expected: w.expected().map(|e| e.expected),
+                expected: w.expected(),
             });
         }
     };

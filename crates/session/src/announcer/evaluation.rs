@@ -62,17 +62,8 @@ impl Evaluating {
     /// A frame's `events` of `player`'s play, judged to song second `t`:
     /// each one's points, and the bars before `t`'s ended.
     pub fn judged(&mut self, player: &Player, events: &[JudgeEvent], t: f64) {
-        for ev in events {
-            let (points, most) = points_of(player, ev);
-            if points == 0 && most == 0 {
-                continue;
-            }
-            self.watch.judged(&Judged {
-                at: ev.song_time,
-                bar: bar_at(player, ev.song_time),
-                points,
-                most,
-            });
+        for j in events.iter().filter_map(|ev| judged_of(player, ev)) {
+            self.watch.judged(&j);
         }
         self.watch.close_before(bar_at(player, t), t);
     }
@@ -157,6 +148,22 @@ pub fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
         | JudgeEventKind::AvoidShock
         | JudgeEventKind::Checkpoint { .. } => (points(0), 0),
     }
+}
+
+/// `player`'s judgment `ev` as the evaluation takes it: its points and
+/// the most it could have given ([`points_of`]) in the bar it was judged
+/// in ([`bar_at`]); none where it gives nothing and could give nothing.
+pub fn judged_of(player: &Player, ev: &JudgeEvent) -> Option<Judged> {
+    let (points, most) = points_of(player, ev);
+    if points == 0 && most == 0 {
+        return None;
+    }
+    Some(Judged {
+        at: ev.song_time,
+        bar: bar_at(player, ev.song_time),
+        points,
+        most,
+    })
 }
 
 /// The bar (four beats) song second `t` falls in.
