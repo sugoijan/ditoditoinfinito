@@ -41,8 +41,8 @@ mod words;
 pub use comeback::{Comebacks, Gauge, Watch, comebacks};
 pub use evaluation::{
     Against, BY_PART, Bands, ByPart, EVALUATION, Edges, Evaluation, Expectation, ExpectedAt, Form,
-    Judged, PartExpected, Point as EvaluationPoint, Stretches, Watch as EvaluationWatch, evaluate,
-    evaluate_against,
+    Judged, MOST_EXPECTED, PartExpected, Point as EvaluationPoint, Stretches,
+    Watch as EvaluationWatch, evaluate, evaluate_against,
 };
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{

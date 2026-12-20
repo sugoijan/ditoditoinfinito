@@ -31,6 +31,11 @@ use super::{Bands, Form};
 /// The rule's name, for the record (PROPOSED, round E4).
 pub const BY_PART: &str = "evaluation-by-part-v0";
 
+/// The most a trend is ever expected to be (all the most points): a
+/// high usual moved up by an easy window would expect more than a play
+/// can give, and call a perfect stretch even.
+pub const MOST_EXPECTED: f64 = 1.0;
+
 /// A share "at least" so many points from another, taken as reached
 /// within this much (shares are sums of whole points divided, never
 /// exact).
@@ -191,8 +196,8 @@ impl Expectation {
     }
 
     /// What is expected of the trend over bars `first` to `last`, both
-    /// in: the usual moved by the shape's window less its whole song, and
-    /// the spread at `last`. The usual and no spread where the shape is
+    /// in: the usual moved by the shape's window less its whole song (at
+    /// most [`MOST_EXPECTED`]), and the spread at `last`. The usual and no spread where the shape is
     /// flat or the window has no most.
     pub fn at(&self, first: i64, last: i64) -> ExpectedAt {
         let flat = ExpectedAt {
@@ -211,7 +216,7 @@ impl Expectation {
             return ExpectedAt { spread, ..flat };
         }
         ExpectedAt {
-            expected: self.usual + (p / m - whole),
+            expected: (self.usual + (p / m - whole)).min(MOST_EXPECTED),
             spread,
         }
     }
@@ -369,6 +374,12 @@ mod tests {
         assert!((at.expected - 0.60).abs() < 1e-12 && at.spread == 0.07);
         let at = e.at(0, 7);
         assert!((at.expected - 0.75).abs() < 1e-12);
+        // Never more than all the most points.
+        let high = Expectation {
+            usual: 0.97,
+            ..e.clone()
+        };
+        assert_eq!(high.at(0, 3).expected, MOST_EXPECTED);
         // Bars before the first and past the last read the ends.
         assert_eq!(e.at(-3, -1), e.at(0, 0));
         assert_eq!(e.at(9, 12), e.at(7, 7));

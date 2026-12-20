@@ -147,7 +147,8 @@ mod tests {
         let high = placed(&levels, 0.99).unwrap();
         assert_eq!((high.lower, high.upper, high.weight), (9, 9, 0.0));
         let e = expectation(&levels, 0.99).unwrap();
-        assert!((e.at(0, 1).expected - 1.09).abs() < 1e-9);
+        assert!((e.at(2, 3).expected - 0.89).abs() < 1e-9);
+        assert_eq!(e.at(0, 1).expected, ddi_voice_director::MOST_EXPECTED);
         assert!((e.parts[0].spread - 0.035).abs() < 1e-12);
         // On a level exactly: that level's shape and spread.
         let on = expectation(&levels, 0.74).unwrap();

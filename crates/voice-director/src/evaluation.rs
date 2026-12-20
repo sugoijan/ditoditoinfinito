@@ -47,7 +47,9 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-pub use by_part::{Against, BY_PART, ByPart, Edges, Expectation, ExpectedAt, PartExpected};
+pub use by_part::{
+    Against, BY_PART, ByPart, Edges, Expectation, ExpectedAt, MOST_EXPECTED, PartExpected,
+};
 
 /// The rule's name, for the record (PROPOSED, round S4a).
 pub const EVALUATION: &str = "evaluation-bands-v0";
