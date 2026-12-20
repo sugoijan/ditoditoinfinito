@@ -51,6 +51,15 @@ pub enum Account {
     RoomSongs,
 }
 
+/// The stored values' file, in the configuration folder: the resolver's
+/// and [`FILES`]'.
+pub const STORAGE_FILE: &str = "storage.json";
+/// The history's folder, in the data folder (in the configuration folder
+/// before the plays moved, [`crate::plays::default_dir`]).
+pub const PLAYS_FOLDER: &str = "plays";
+/// The session with our server's file, in the configuration folder.
+pub const ONLINE_SESSION_FILE: &str = "online-session";
+
 /// Where `what` is for the run's profile.
 pub fn personal(what: Personal) -> Option<PathBuf> {
     personal_in(current(), what)
@@ -60,9 +69,11 @@ pub fn personal(what: Personal) -> Option<PathBuf> {
 pub fn personal_in(profile: Profile, what: Personal) -> Option<PathBuf> {
     match (profile, what) {
         (Profile::Standalone, Personal::Storage) => {
-            Some(crate::paths::config_dir()?.join("storage.json"))
+            Some(crate::paths::config_dir()?.join(STORAGE_FILE))
         }
-        (Profile::Standalone, Personal::Plays) => Some(crate::paths::data_dir()?.join("plays")),
+        (Profile::Standalone, Personal::Plays) => {
+            Some(crate::paths::data_dir()?.join(PLAYS_FOLDER))
+        }
     }
 }
 
@@ -75,7 +86,7 @@ pub fn account(what: Account) -> Option<PathBuf> {
 pub fn account_in(profile: Profile, what: Account) -> Option<PathBuf> {
     match (profile, what) {
         (Profile::Standalone, Account::OnlineSession) => {
-            Some(crate::paths::config_dir()?.join("online-session"))
+            Some(crate::paths::config_dir()?.join(ONLINE_SESSION_FILE))
         }
         (Profile::Standalone, Account::RoomSongs) => {
             Some(crate::paths::cache_dir()?.join(crate::cache::plan::ROOMS))
@@ -145,7 +156,7 @@ use Scope::{Account as Acct, Machine, Personal as Own};
 pub const FILES: &[File] = &[
     File {
         folder: Config,
-        name: Is("storage.json"),
+        name: Is(STORAGE_FILE),
         holds: Holds::Keys,
         proposed: false,
     },
@@ -158,12 +169,12 @@ pub const FILES: &[File] = &[
         proposed: false,
     },
     file(Config, Is("instance.lock"), Machine),
-    file(Config, Is("online-session"), Acct),
+    file(Config, Is(ONLINE_SESSION_FILE), Acct),
     proposed(file(Config, Is(ddi_source_host::switches::FILE), Machine)),
     // Where plays were kept before they moved to the data folder; moved
     // when the history opens.
-    file(Config, Under("plays"), Own),
-    file(Data, Under("plays"), Own),
+    file(Config, Under(PLAYS_FOLDER), Own),
+    file(Data, Under(PLAYS_FOLDER), Own),
     file(Data, Is("editor-autosave.json"), Own),
     file(Data, Under("editor-autosave"), Own),
     proposed(file(Data, Under("studio"), Own)),

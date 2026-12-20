@@ -14,7 +14,11 @@ use ddi_platform::history::{PlayEntry, PlayStore, Reply};
 
 /// `plays/` in the configuration folder (beside `storage.json`).
 pub fn default_dir() -> Option<PathBuf> {
-    Some(crate::store::default_path()?.parent()?.join("plays"))
+    Some(
+        crate::store::default_path()?
+            .parent()?
+            .join(crate::profile::PLAYS_FOLDER),
+    )
 }
 
 const SUMMARY: &str = ".summary.json";
