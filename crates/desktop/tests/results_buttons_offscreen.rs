@@ -401,6 +401,16 @@ fn beats_sample(copies: usize) -> ddi_ui::screens::data::ResultsData {
             beat: Some(q),
         });
     }
+    // Review 7: notes off every finer grid (a converted chart's), the
+    // 192nd a row of its own beside Other.
+    for k in 0..80 {
+        data.hits.push(ddi_ui::screens::data::Hit {
+            time: 30.0 + 0.25 * k as f32,
+            offset: Some(-6.0 + 0.15 * k as f32),
+            lane: (k % 4) as u8,
+            beat: Some(Quantization::N192),
+        });
+    }
     let one = data.hits.clone();
     for c in 1..copies {
         data.hits.extend(one.iter().map(|h| ddi_ui::screens::data::Hit {
@@ -414,7 +424,8 @@ fn beats_sample(copies: usize) -> ddi_ui::screens::data::ResultsData {
 
 /// The results' offsets and By beat panels as one (the maintainer's
 /// feedback of 2026-12-20): each hit's point in its note's By beat row's
-/// color, the rows marked with it, at 1280×720 and on a phone held
+/// color, the rows marked with it, every row's its own (review 7: Other's
+/// beside a 192nd row), at 1280×720 and on a phone held
 /// upright (scrolled to them), in the game's theme; the 2D pass's draws
 /// the same for ten times the points (`DDI_OFFSCREEN_PPM` keeps
 /// `results-beats-<w>x<h>.png`).
@@ -491,6 +502,12 @@ fn the_offsets_points_are_colored_by_their_by_beat_rows() {
             assert_eq!(mark.current().diffuse(), *color, "{size:?}: row {row}'s {n} points");
         }
         eprintln!("{size:?} ×{copies}: {} rows of points {colored:?}", colored.len());
+        for (k, (name, _, color)) in colored.iter().enumerate() {
+            assert!(
+                colored[..k].iter().all(|c| c.2 != *color),
+                "{size:?}: {name} in another row's color"
+            );
+        }
     }
     // Ten times the points: no more draws.
     if let [one, ten] = draws[..] {

@@ -1396,10 +1396,29 @@ fn the_offsets_points_take_their_by_beat_rows_colors() {
         d.hits.sort_by(|a, b| a.time.total_cmp(&b.time));
         d
     };
-    for what in ["sample", "rare"] {
+    // Review 7: and with many notes off every finer grid (a converted
+    // chart's), the 192nd a row of its own beside Other.
+    let fine = || {
+        let mut d = rare();
+        for k in 0..80 {
+            d.hits.push(Hit {
+                time: 30.0 + 0.25 * k as f32,
+                offset: Some(-6.0 + 0.15 * k as f32),
+                lane: (k % 4) as u8,
+                beat: Some(Quantization::N192),
+            });
+        }
+        d.hits.sort_by(|a, b| a.time.total_cmp(&b.time));
+        d
+    };
+    for what in ["sample", "rare", "fine"] {
         for kind in [ResultsKind::Play, ResultsKind::Replay, ResultsKind::Kept] {
             for (size, design) in [([1280.0, 720.0], DESIGN), ([390.0, 844.0], COMPACT)] {
-                let mut d = if what == "rare" { rare() } else { sample::results() };
+                let mut d = match what {
+                    "rare" => rare(),
+                    "fine" => fine(),
+                    _ => sample::results(),
+                };
                 if kind != ResultsKind::Play {
                     super::play::mark_replay(&mut d, kind, "");
                 }
@@ -1417,14 +1436,18 @@ fn the_offsets_points_take_their_by_beat_rows_colors() {
                         }
                     })
                     .collect();
-                if what == "rare" {
+                if what != "sample" {
                     assert_eq!(names.last().map(String::as_str), Some("Other"), "{names:?}");
-                    // Other's points in the palette's grey.
-                    let grey = crate::look::quant_color(&*env().look, Quantization::N192);
+                    // Other's points in a color of its own, no place's
+                    // (review 7).
+                    let other = crate::look::beat_other_color(&*env().look);
                     let last = h.ui.actor("Panel.Beats").and_then(|o| {
                         crate::hit::actor_at(o, &crate::hit::find(o, &format!("BeatMark{}", rows - 1))?).cloned()
                     });
-                    assert_eq!(last.map(|a| a.current().diffuse()), Some(grey));
+                    assert_eq!(last.map(|a| a.current().diffuse()), Some(other));
+                }
+                if what == "fine" {
+                    assert!(names.iter().any(|n| n == "192nd"), "{names:?}");
                 }
             }
         }

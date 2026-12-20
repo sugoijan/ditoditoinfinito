@@ -278,6 +278,14 @@ pub fn quant_color(look: &dyn Look, q: ddi_chart::Quantization) -> Rgba {
         .unwrap_or(default)
 }
 
+/// The results' By beat row "Other" (several rarer places together) and
+/// its points in the offsets panel: a color of its own, no place's
+/// (review 7: a chart's own 192nd row has the palette's gray).
+pub fn beat_other_color(look: &dyn Look) -> Rgba {
+    look.color("Graph.Beat.Other")
+        .unwrap_or([0.925, 0.902, 0.847, 1.0])
+}
+
 pub fn font(look: &dyn Look) -> Arc<str> {
     look.font().unwrap_or_else(|| PLAIN_FONT.into())
 }

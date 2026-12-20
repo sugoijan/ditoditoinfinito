@@ -1396,12 +1396,12 @@ impl ResultsScreen {
     }
 
     /// A By beat row's color, and its points': its place's
-    /// ([`look::quant_color`]), or for Other's several the palette's grey
-    /// (its 192nd's, the finest).
+    /// ([`look::quant_color`]), or for Other's several one no place has
+    /// ([`look::beat_other_color`], review 7).
     fn row_color(&self, g: &BeatGroup) -> Rgba {
         let place = match g.places.as_slice() {
             [one] => *one,
-            _ => ddi_chart::Quantization::N192,
+            _ => return look::beat_other_color(&*self.env.look),
         };
         look::quant_color(&*self.env.look, place)
     }

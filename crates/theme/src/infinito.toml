@@ -172,6 +172,9 @@ display = "Dosis, Iosevka Term, system-ui, sans-serif"
 "Editor.Quant.48" = "#4dd9e6"
 "Editor.Quant.64" = "#59cc66"
 "Editor.Quant.192" = "#9999a6"
+# The results' By beat row Other (several rarer places together) and its
+# offsets' points: a color no place has (warm white).
+"Graph.Beat.Other" = "#ece6d8"
 # The chart editor's audio view: the spectrogram's ramp from the ground
 # (quiet) up through violet, magenta, the accent and gold to near white
 # (the song's loudest), and the waveform's cool blue with its RMS.

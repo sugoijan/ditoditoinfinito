@@ -471,6 +471,8 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     for n in ["4", "8", "12", "16", "24", "32", "48", "64", "192"] {
         assert!(theme.color(&format!("Editor.Quant.{n}")).is_some(), "{n}");
     }
+    // The results' By beat row Other's (the walk's plays have none).
+    assert!(theme.color("Graph.Beat.Other").is_some());
     let used = theme.used();
     let keys = theme.keys();
     let unused: Vec<&String> = keys.difference(&used).collect();
