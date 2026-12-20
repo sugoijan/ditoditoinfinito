@@ -26,7 +26,8 @@
 //! log's form ([`log`]), what a kept play's director saw and said. So is
 //! the hidden evaluation against fixed bands ([`evaluate`], [`Form`],
 //! round S4a), and against an expectation by part ([`Against`], round
-//! E4, the study's alone).
+//! E4; read in the game only behind the experimental remarks,
+//! `announcer.remarks`, off by default).
 
 mod comeback;
 mod evaluation;

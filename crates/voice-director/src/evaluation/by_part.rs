@@ -1,9 +1,11 @@
 //! The trend's band read against what is expected of the player at each
 //! bar (round E4, plan `announcer-revamp`, section 2.6, "Held off
 //! `dev`"; every number and name PROPOSED, none decided, [`BY_PART`]).
-//! Nothing in the game reads the trend so: a play keeps the fixed bands
-//! ([`super::Bands`]), and only the study hands the watch an
-//! [`Expectation`] ([`Against::ByPart`]).
+//! The game reads the trend so only behind an experimental choice (the
+//! announcer's remarks against the player's usual, `announcer.remarks`,
+//! off by default, since round E5b): elsewhere a play keeps the fixed
+//! bands ([`super::Bands`]); the study hands the watch an [`Expectation`]
+//! ([`Against::ByPart`]) too.
 //!
 //! - **The shape**: each bar's expected points and the most they could
 //!   give (a bar is four beats from the chart's beat 0, the trouble
@@ -25,7 +27,7 @@
 //! expected points by part, a player's history) is the caller's.
 //!
 //! **The hybrid** (round E5a, [`HYBRID`], [`Against::Hybrid`], every
-//! choice PROPOSED, nothing in the game reads it): the rule by part
+//! choice PROPOSED, read behind the same choice): the rule by part
 //! decides Rough and its own praise; where it says Even, the fixed
 //! bands' praise still applies (a steady good play keeps its "Strong"),
 //! and the fixed bands' Rough never does (a hard stretch played as
@@ -245,9 +247,11 @@ pub fn hybrid(by_part: Form, fixed: Form) -> Form {
 }
 
 /// What the trend's band is read against: the fixed bands
-/// (`evaluation-bands-v0`, what the game reads), an expectation by part
-/// ([`BY_PART`], round E4, the study's alone), or the two together
-/// ([`HYBRID`], round E5a, the study's alone).
+/// (`evaluation-bands-v0`, what the game reads by default), an
+/// expectation by part ([`BY_PART`], round E4), or the two together
+/// ([`HYBRID`], round E5a), these two read by the game only behind the
+/// experimental remarks (`announcer.remarks`, off by default) and by the
+/// study.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Against {

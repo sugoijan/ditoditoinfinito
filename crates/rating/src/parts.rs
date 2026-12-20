@@ -1,5 +1,7 @@
 //! The song-select fallback's lane integration read by four-beat part
-//! (plan `ddi-estimator`; round E3, proposed, nothing reads it yet): at
+//! (plan `ddi-estimator`; round E3, proposed; read in the game by the
+//! announcer's experimental remarks, `announcer.remarks`, off by
+//! default, since round E5b): at
 //! each balanced CPU level, each part's expected DDI points and the most
 //! it could give, so that an expectation over any run of parts (the
 //! announcer evaluation's trend over its last eight bars) is their sum,

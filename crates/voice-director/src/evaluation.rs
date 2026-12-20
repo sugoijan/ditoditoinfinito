@@ -36,12 +36,14 @@
 //! come in order).
 //!
 //! **Against an expectation by part** (round E4, [`by_part`], every
-//! number PROPOSED, nothing in the game reads it): the same trend, its
-//! band read against what is expected of the player at each bar, with
-//! bands as wide as the trend's spread there ([`Watch::against`]). The
-//! hysteresis, "settled" and the stretches are the same. **The hybrid**
-//! (round E5a, [`by_part::hybrid`], PROPOSED, nothing in the game reads
-//! it either): by part, but where it says Even the fixed bands' praise.
+//! number PROPOSED; read in the game only behind the experimental
+//! remarks, `announcer.remarks`, off by default, since round E5b): the
+//! same trend, its band read against what is expected of the player at
+//! each bar, with bands as wide as the trend's spread there
+//! ([`Watch::against`]). The hysteresis, "settled" and the stretches are
+//! the same. **The hybrid** (round E5a, [`by_part::hybrid`], PROPOSED,
+//! behind the same choice): by part, but where it says Even the fixed
+//! bands' praise.
 
 mod by_part;
 

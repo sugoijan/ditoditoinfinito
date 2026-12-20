@@ -742,7 +742,8 @@ fn stops_and_warps() -> Song {
 }
 
 /// The chart estimate's expectation by part (`ddi_rating::expected_parts`,
-/// round E3; nothing in the game reads it yet) is read over the parts
+/// round E3; read by the announcer's experimental remarks,
+/// `announcer.remarks`, off by default) is read over the parts
 /// the spots cut a chart in, given their bounds: it places a time where
 /// the spots place a judgment ([`part_of`], against `ddi_rating::part_of`)
 /// and has a part for each of theirs. Every bundled Single chart and one
