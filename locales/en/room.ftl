@@ -1827,11 +1827,18 @@ room-due-go = Go to Ready
 room-due-go-watch = Watch
 room-due-stay = Stay here
 
-## A stage's results: the Standings and Graphs tabs where a play's four
-## graphs are (feedback round B).
+## A stage's results: the tabs where a play's four graphs are (feedback
+## round B; round RT: Stage, Standings, Stats and Graphs).
 
-# The two tabs over the results' right side (about 12 letters each).
+# The tabs over the results' right side (about 12 letters each): Stage,
+# how everyone played this stage (by their place in it); Standings, the
+# match as it stands after it (where Settings → Battle → Stage results is
+# Combined, one table with both, named Standings); Stats, the battle's
+# numbers (attacks, shocks, charts stepped to); Graphs, the player's own
+# play's graphs.
+room-results-tab-stage = Stage
 room-results-tab-standings = Standings
+room-results-tab-stats = Stats
 room-results-tab-graphs = Graphs
 
 # The footer's hint for Left and Right on a stage's results: they change
@@ -1922,9 +1929,23 @@ room-table-taken = Taken
 # The shocks (an attack's hazards) this player stepped on.
 room-table-shocks = Shocks
 
-## Under the standings on the local player's own results, where the
-## stage had attacks: their battle in a few short lines (small, muted),
-## joined by a dot where they fit on one line.
+# Round RT: column headings of the Stage and Stats tabs, in small letters
+# as the others (about 8 letters each). On the Stage tab, the points this
+# stage awarded the player (the combined table heads the same column
+# "Stage").
+room-table-points = Points
+
+# On the Stats tab where the match's charts are Adaptive: the chart each
+# player started and finished on.
+room-table-chart = Chart
+
+# On the Stats tab where someone's life ran out or they left: when (the
+# rows say "Out 1:02", "Failed 1:02" or "Left").
+room-table-went-out = Went out
+
+## Under the Stats tab's table on the local player's own results, where
+## the stage had attacks: their battle in a few short lines (small,
+## muted), joined by a dot where they fit on one line.
 
 # Whom their attacks went to.
 # Variables:

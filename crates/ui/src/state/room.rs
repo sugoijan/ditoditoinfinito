@@ -1132,6 +1132,10 @@ pub struct StageRow {
     /// a late entrant), confirmed or not (round SR: the standings open on
     /// the match as it stood).
     pub total_before: Points,
+    /// The points each earlier stage of the match awarded them, in order
+    /// (none for a stage they did not place in): round RT's Standings tab
+    /// shows them as small columns.
+    pub stage_points: Vec<Option<Points>>,
 }
 
 /// A stage's standings, as its results show them.
@@ -1315,6 +1319,12 @@ impl TableSource<'_> {
                 .then(|| rank_in(&before, &before_sorted, id))
                 .flatten(),
             total_before: before.get(&id).copied().unwrap_or(Points::ZERO),
+            stage_points: self
+                .results
+                .iter()
+                .take(index)
+                .map(|r| r.and_then(|r| r.placement(id)).map(|p| p.points))
+                .collect(),
         };
         // The starters (the stage's placements once confirmed; before, as
         // seated) in the match's order (round SR): as it stands after the

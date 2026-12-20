@@ -821,6 +821,27 @@ fn with_attacks_the_lines_count_them_and_the_player_s_battle_is_summed_up() {
         ]
     );
     let panel = h.ui.bounds("Panel.Standings").unwrap();
+    let last = h.ui.bounds("Stand8").unwrap();
+    assert!(last[3] <= panel[3] + 0.5, "the ninth line in the panel");
+    // Round RT: the summary is the Stats tab's, under its table (a line a
+    // player: the three numbers, in the stage's order).
+    let texts = h.texts();
+    assert!(
+        !texts.iter().any(|t| t.starts_with("Attacks sent: ")),
+        "{texts:?}"
+    );
+    assert_eq!(v.tabs, [Tab::Standings, Tab::Stats, Tab::Graphs]);
+    h.key("ArrowRight", "ArrowRight");
+    h.run(0.2);
+    let v = view(&env);
+    assert_eq!(v.tab, Tab::Stats);
+    assert_eq!(v.columns, ["sent", "taken", "shocks"]);
+    let stats = v.tables.iter().find(|t| t.tab == Tab::Stats).unwrap();
+    assert_eq!(stats.order, v.rows.iter().map(|r| r.id).collect::<Vec<_>>());
+    assert_eq!(said(&h, "Stand0", "Place"), "1");
+    assert_eq!(said(&h, "Stand0", "Sent"), "8");
+    assert_eq!(said(&h, "Stand8", "Shocks"), "57");
+    let panel = h.ui.bounds("Panel.Stats").unwrap();
     let texts = h.texts();
     assert!(
         texts.iter().any(|t| t.starts_with("Attacks sent: ")),
@@ -857,6 +878,7 @@ fn with_attacks_the_lines_count_them_and_the_player_s_battle_is_summed_up() {
     let v = view(&env);
     assert_eq!(v.rows[0].attacks, None);
     assert!(v.summary.is_empty());
+    assert_eq!(v.tabs, [Tab::Standings, Tab::Graphs], "no Stats tab");
     assert!(v.columns.contains(&"combo".to_string()) && !v.columns.contains(&"sent".to_string()));
     assert!(!h.texts().iter().any(|t| t.starts_with("Attacks")));
     // Round TW7: where this device's Twitch chat could not show during

@@ -12,11 +12,19 @@
 //!   judgments as one thin stacked bar in the ruleset's colors, the exact
 //!   counts on a second line where the rows have room and for the row the
 //!   pointer is over (the local player's otherwise) where they have not;
-//!   with attacks, those launched and the shocks stepped on. Before the
+//!   with attacks, those launched and the shocks stepped on (the player's
+//!   own battle in lines is the Stats tab's since round RT). Before the
 //!   room confirms (an online stage whose starters are still playing),
 //!   the lines are as seated and fill in as reports come. After the
 //!   match's last stage its result is on top: the winner or winners, then
 //!   everyone's final place and total.
+//! - **Stats** (round RT, where the stage had attacks, or Adaptive charts
+//!   someone moved on): the battle's numbers, a line a player in the
+//!   stage's order, each led by its place in it: attacks launched, attacks
+//!   received, shocks stepped on, the chart started and finished on, when
+//!   their life ran out; under it the local player's own battle in short
+//!   ([`battle_lines`]). Only what a stage reports already: nothing new is
+//!   asked of the room or its peers.
 //! - **Graphs**: the four graphs, as a play's results have them.
 //!
 //! Left and Right (a keyboard's), the shoulders, a tap or the focus walk
@@ -95,13 +103,95 @@ const ROW_COMPACT: f32 = 30.0;
 const HEAD_H: f32 = 22.0;
 const DETAIL_H: f32 = 22.0;
 
-/// The two tabs.
+/// The tabs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tab {
     #[default]
     Standings,
+    /// The battle's numbers, a row a player (round RT), where the stage
+    /// had attacks or Adaptive charts.
+    Stats,
     Graphs,
+}
+
+impl Tab {
+    /// Its button's name.
+    fn button(self) -> &'static str {
+        match self {
+            Tab::Standings => "Tab.Standings",
+            Tab::Stats => "Tab.Stats",
+            Tab::Graphs => "Tab.Graphs",
+        }
+    }
+
+    fn label(self) -> UiText {
+        match self {
+            Tab::Standings => m::results_tab_standings(),
+            Tab::Stats => m::results_tab_stats(),
+            Tab::Graphs => m::results_tab_graphs(),
+        }
+    }
+
+    /// Its panel's name (`Panel.<name>`).
+    fn panel(self) -> &'static str {
+        match self {
+            Tab::Standings => "Standings",
+            Tab::Stats => "Stats",
+            Tab::Graphs => "Graphs",
+        }
+    }
+
+    /// The tab whose button is named `name`.
+    fn of_button(name: &str) -> Option<Tab> {
+        [Tab::Standings, Tab::Stats, Tab::Graphs]
+            .into_iter()
+            .find(|t| t.button() == name)
+    }
+}
+
+/// What a table of the stage's results shows (round RT).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Layout {
+    /// The stage and the match in one table (the Standings as they were
+    /// before round RT).
+    Combined,
+    /// The battle's numbers, a row a player, in the stage's order.
+    Stats,
+}
+
+/// Whether the stage had what the Stats tab shows: attacks, or Adaptive
+/// charts someone started or finished on a chart of their own on (with
+/// neither, a table of nothing).
+fn has_stats(table: &StageTable) -> bool {
+    table.attacks
+        || (table.rules.charts == ddi_room::Charts::Adaptive
+            && table.rows.iter().any(|r| {
+                r.detail
+                    .as_ref()
+                    .is_some_and(|d| d.start.is_some() || d.chart.is_some())
+            }))
+}
+
+/// The tabs of a stage's results.
+fn tabs_of(table: Option<&StageTable>, watched: bool) -> Vec<Tab> {
+    let mut v = vec![Tab::Standings];
+    if table.is_some_and(has_stats) {
+        v.push(Tab::Stats);
+    }
+    if !watched {
+        v.push(Tab::Graphs);
+    }
+    v
+}
+
+/// The table a tab shows (none: the graphs).
+fn layout_of(tab: Tab) -> Option<Layout> {
+    match tab {
+        Tab::Standings => Some(Layout::Combined),
+        Tab::Stats => Some(Layout::Stats),
+        Tab::Graphs => None,
+    }
 }
 
 thread_local! {
@@ -201,6 +291,11 @@ fn ids(table: &StageTable) -> Vec<ParticipantId> {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct StageView {
     pub tab: Tab,
+    /// The tabs there are, in order (round RT).
+    pub tabs: Vec<Tab>,
+    /// Each table tab's columns and its rows' ids from the top down
+    /// (round RT): what each tab shows at rest.
+    pub tables: Vec<TableView>,
     pub number: u16,
     pub of: u16,
     /// The room confirmed the stage: places and awards are final.
@@ -227,6 +322,15 @@ pub struct StageView {
     /// `after`; `after` where nothing moves, the pop-up's and the
     /// audience's).
     pub reorder: String,
+}
+
+/// A table tab as the debug state says it (round RT).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct TableView {
+    pub tab: Tab,
+    pub columns: Vec<String>,
+    /// The rows' ids from the top down, at rest.
+    pub order: Vec<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -267,6 +371,12 @@ pub struct StageRowView {
     /// Where the battle has attacks: those they launched, those sent
     /// against them and the shocks they stepped on.
     pub attacks: Option<(u32, u32, u32)>,
+    /// The points each earlier stage of the match awarded them (none for
+    /// a stage they did not place in).
+    pub stages: Vec<Option<String>>,
+    /// When their life ran out or that they left ("Out 1:02", "Failed
+    /// 1:02", "Left"); none where they finished.
+    pub out: Option<String>,
     /// Where they finished on another chart than the stage's (a match's
     /// "Charts: Adaptive"): that chart, as the table marks it ("↓ Medium",
     /// "↑ Challenge").
@@ -291,11 +401,15 @@ enum Col {
     Sent,
     Taken,
     Shocks,
+    /// On the Stats tab: the chart started and finished on (Adaptive
+    /// charts), and when their life ran out or that they left.
+    Chart,
+    Out,
 }
 
 impl Col {
-    fn name(self) -> &'static str {
-        match self {
+    fn name(self) -> String {
+        String::from(match self {
             Col::Award => "award",
             Col::Total => "total",
             Col::Place => "place",
@@ -307,7 +421,9 @@ impl Col {
             Col::Sent => "sent",
             Col::Taken => "taken",
             Col::Shocks => "shocks",
-        }
+            Col::Chart => "chart",
+            Col::Out => "out",
+        })
     }
 
     fn heading(self) -> UiText {
@@ -323,6 +439,19 @@ impl Col {
             Col::Sent => m::table_sent(),
             Col::Taken => m::table_taken(),
             Col::Shocks => m::table_shocks(),
+            Col::Chart => m::table_chart(),
+            Col::Out => m::table_went_out(),
+        }
+    }
+
+    /// Its width in a table of `layout`: the Stats tab's wider, its
+    /// numbers the table's own.
+    fn width_in(self, layout: Layout, attacks: bool) -> f32 {
+        match (layout, self) {
+            (Layout::Stats, Col::Sent | Col::Taken | Col::Shocks) => 64.0,
+            (_, Col::Chart) => 160.0,
+            (_, Col::Out) => 104.0,
+            _ => self.width_with(attacks),
         }
     }
 
@@ -349,6 +478,8 @@ impl Col {
             Col::Sent => 34.0,
             Col::Taken => 40.0,
             Col::Shocks => 46.0,
+            Col::Chart => 160.0,
+            Col::Out => 104.0,
         }
     }
 }
@@ -396,16 +527,72 @@ fn columns(w: f32, attacks: bool) -> Vec<Col> {
         .collect()
 }
 
-/// The local player's battle summary of the stage, in lines (where it
-/// had attacks and was played here): whom their attacks went to and how
-/// many, who attacked them, the shocks they stepped on, and a final
-/// attack's draw; then, where this device's Twitch chat could not show
-/// during the stage, why, in one quiet line (round TW7).
-pub(super) fn summary_lines(r: &dyn TableWho, table: &StageTable) -> Vec<String> {
-    let mut lines = battle_lines(r, table);
-    if let Some(t) = table.chat {
-        use ddi_chat::live::Trouble;
-        lines.push(
+/// A line's room at least beside the columns of a round RT table: they
+/// drop, in their order, until it has it.
+const NAME_MIN: f32 = 150.0;
+
+/// The columns a table of `layout` `w` wide shows after the line's lead
+/// and the name (round RT; the combined table's are [`columns`]'s): those
+/// that drop going first, in their order, as the width runs out. The
+/// Stats tab: attacks launched, received and the shocks stepped on (with
+/// attacks), the chart started and finished on (where someone moved),
+/// when someone went out; the last two drop, in that order.
+fn columns_in(layout: Layout, w: f32, table: &StageTable, rows: &[StageRowView]) -> Vec<Col> {
+    let (mut cols, drops) = match layout {
+        Layout::Combined => return columns(w, table.attacks),
+        Layout::Stats => {
+            let mut c = Vec::new();
+            if table.attacks {
+                c.extend([Col::Sent, Col::Taken, Col::Shocks]);
+            }
+            if rows.iter().any(|r| r.stepped.is_some()) {
+                c.push(Col::Chart);
+            }
+            if rows.iter().any(|r| r.out.is_some()) {
+                c.push(Col::Out);
+            }
+            (c, vec![Col::Out, Col::Chart])
+        }
+    };
+    let need = |cols: &[Col]| -> f32 {
+        LEAD + NAME_MIN
+            + cols
+                .iter()
+                .map(|c| c.width_in(layout, table.attacks) + if *c == Col::Score { 12.0 } else { 0.0 })
+                .sum::<f32>()
+    };
+    for d in drops {
+        if need(&cols) <= w {
+            break;
+        }
+        cols.retain(|c| *c != d);
+    }
+    cols
+}
+
+/// The rows' places from the top in the stage's order (round RT: the
+/// Stats tab's), a slot a row of `table` (whose rows are in the match's
+/// order): by the stage's place, else (not confirmed yet) as seated.
+fn stage_slots(table: &StageTable) -> Vec<usize> {
+    let mut by: Vec<usize> = (0..table.rows.len()).collect();
+    by.sort_by_key(|&k| {
+        let row = &table.rows[k];
+        (row.placement.map_or(u16::MAX, |p| p.place), row.participant)
+    });
+    let mut slot = vec![0; by.len()];
+    for (s, k) in by.into_iter().enumerate() {
+        slot[k] = s;
+    }
+    slot
+}
+
+/// Where this device's Twitch chat could not show during the stage, why,
+/// in one quiet line (round TW7): under the first tab's table.
+fn chat_lines(table: &StageTable) -> Vec<String> {
+    use ddi_chat::live::Trouble;
+    table
+        .chat
+        .map(|t| {
             match t {
                 Trouble::Access => m::chat_trouble_access(),
                 Trouble::Refused => m::chat_trouble_refused(),
@@ -413,9 +600,20 @@ pub(super) fn summary_lines(r: &dyn TableWho, table: &StageTable) -> Vec<String>
                 Trouble::Unreachable => m::chat_trouble_unreachable(),
                 Trouble::NotAllowed => m::chat_trouble_not_allowed(),
             }
-            .into(),
-        );
-    }
+            .into()
+        })
+        .into_iter()
+        .collect()
+}
+
+/// The local player's battle summary of the stage, in lines (where it
+/// had attacks and was played here): whom their attacks went to and how
+/// many, who attacked them, the shocks they stepped on, and a final
+/// attack's draw; then, where this device's Twitch chat could not show
+/// during the stage, why, in one quiet line (round TW7).
+pub(super) fn summary_lines(r: &dyn TableWho, table: &StageTable) -> Vec<String> {
+    let mut lines = battle_lines(r, table);
+    lines.extend(chat_lines(table));
     lines
 }
 
@@ -516,6 +714,26 @@ fn score_of(row: &StageRow, percent: bool) -> String {
 /// A line's life column: life at the end, when it ran out, or that they
 /// left.
 fn life_of(row: &StageRow) -> String {
+    if let Some(out) = out_of(row) {
+        return out;
+    }
+    let life = row
+        .detail
+        .as_ref()
+        .map(|d| f64::from(d.life_ppm) / 1e6)
+        .or(match row.run {
+            Some(Run::Live { life, .. }) => Some(life),
+            _ => None,
+        });
+    match life {
+        Some(life) => UiText::data(format!("{:.0}%", life * 100.0)).into(),
+        None => String::new(),
+    }
+}
+
+/// When a line's life ran out, or that they left; none where they
+/// finished.
+fn out_of(row: &StageRow) -> Option<String> {
     let left =
         row.placement.is_some_and(|p| p.finish == Finish::Forfeit) || row.run == Some(Run::Forfeit);
     // Failed and played on (revision 15): when, said as failed.
@@ -530,24 +748,14 @@ fn life_of(row: &StageRow) -> String {
             Some(Run::Out { at } | Run::Failed { at, .. }) => Some(at as f32),
             _ => None,
         });
-    let life = row
-        .detail
-        .as_ref()
-        .map(|d| f64::from(d.life_ppm) / 1e6)
-        .or(match row.run {
-            Some(Run::Live { life, .. }) => Some(life),
-            _ => None,
-        });
     if let Some(at) = out.filter(|_| failed) {
-        m::table_failed(UiText::data(super::super::data::clock(at))).into()
+        Some(m::table_failed(UiText::data(super::super::data::clock(at))).into())
     } else if let Some(at) = out {
-        m::table_out(UiText::data(super::super::data::clock(at))).into()
+        Some(m::table_out(UiText::data(super::super::data::clock(at))).into())
     } else if left {
-        m::table_left().into()
-    } else if let Some(life) = life {
-        UiText::data(format!("{:.0}%", life * 100.0)).into()
+        Some(m::table_left().into())
     } else {
-        String::new()
+        None
     }
 }
 
@@ -617,6 +825,12 @@ fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool)
                 d.shocks.unwrap_or(0),
             ))
         }),
+        stages: row
+            .stage_points
+            .iter()
+            .map(|p| p.map(|p| points_text(p).into()))
+            .collect(),
+        out: if reported { out_of(row) } else { None },
         // Under Adaptive with a chart of their own (round OC): where they
         // started, and where they finished if elsewhere; else where they
         // finished where it is not the stage's.
@@ -640,17 +854,37 @@ pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) ->
     let percent = shows_percent(table);
     let name = |id| name_of(r, id).0;
     let result = table.result.as_deref().unwrap_or_default();
+    let rows: Vec<StageRowView> = table
+        .rows
+        .iter()
+        .map(|row| row_view(r, table, row, percent))
+        .collect();
+    let tables = tabs_of(Some(table), true)
+        .into_iter()
+        .filter_map(|tab| {
+            let layout = layout_of(tab)?;
+            Some(TableView {
+                tab,
+                columns: columns_in(layout, w, table, &rows)
+                    .into_iter()
+                    .map(Col::name)
+                    .collect(),
+                order: order_in(layout, table)
+                    .into_iter()
+                    .map(|k| table.rows[k].participant.0)
+                    .collect(),
+            })
+        })
+        .collect();
     StageView {
         tab,
+        tabs: tabs_of(Some(table), false),
+        tables,
         number: table.number,
         of: table.of,
         confirmed: table.confirmed,
-        columns: cols.iter().map(|c| c.name().to_string()).collect(),
-        rows: table
-            .rows
-            .iter()
-            .map(|row| row_view(r, table, row, percent))
-            .collect(),
+        columns: cols.iter().map(|c| c.name()).collect(),
+        rows,
         summary: summary_lines(r, table),
         winners: result
             .iter()
@@ -669,6 +903,20 @@ pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) ->
             .map(|k| table.rows[k].participant.0)
             .collect(),
         reorder: "after".into(),
+    }
+}
+
+/// The rows' indexes of `table` from the top down in a table of
+/// `layout`, at rest.
+fn order_in(layout: Layout, table: &StageTable) -> Vec<usize> {
+    match layout {
+        Layout::Combined => (0..table.rows.len()).collect(),
+        Layout::Stats => {
+            let slots = stage_slots(table);
+            let mut v: Vec<usize> = (0..table.rows.len()).collect();
+            v.sort_by_key(|&k| slots[k]);
+            v
+        }
     }
 }
 
@@ -783,7 +1031,20 @@ pub(crate) fn standings(
     first: usize,
     out: &mut Vec<Actor>,
 ) -> Drawn {
-    standings_at(env, r, table, rect, height, pointed, first, None, &Moment::AFTER, out)
+    let lines = summary_lines(r, table);
+    standings_at(
+        env,
+        r,
+        table,
+        rect,
+        height,
+        pointed,
+        first,
+        None,
+        &Moment::AFTER,
+        (Layout::Combined, &lines),
+        out,
+    )
 }
 
 /// What sits at a line's start (round SR): its place in the match, then
@@ -854,7 +1115,9 @@ pub(crate) fn move_lead(env: &Env, name: &str, mv: Move, [x, y]: [f32; 2]) -> Ve
 /// `results_reorder.rs`), the lines sliding from the order `from` (none:
 /// the match's before the stage) to the match's after it. A table not
 /// confirmed shows the match as it stood before the stage, whatever the
-/// moment.
+/// moment. `layout` the table drawn (round RT: a Stats tab's lines stand
+/// in the stage's order, still, each led by its place in it) and `lines`
+/// the quiet lines under it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn standings_at(
     env: &Env,
@@ -866,6 +1129,7 @@ pub(crate) fn standings_at(
     first: usize,
     from: Option<&[ParticipantId]>,
     moment: &Moment,
+    (layout, lines): (Layout, &[String]),
     out: &mut Vec<Actor>,
 ) -> Drawn {
     let moment = if table.confirmed {
@@ -875,27 +1139,31 @@ pub(crate) fn standings_at(
     };
     let percent = shows_percent(table);
     let tiers = tiers_of(table);
-    let cols = columns(w, table.attacks);
+    let rows: Vec<StageRowView> = table
+        .rows
+        .iter()
+        .map(|row| row_view(r, table, row, percent))
+        .collect();
+    let cols = columns_in(layout, w, table, &rows);
+    // The match's order (the combined table, sliding) or the stage's
+    // (round RT: the Stats tab's, still).
+    let in_match = layout == Layout::Combined;
+    let width = |col: Col| col.width_in(layout, table.attacks);
     // The player's battle summary under the lines: its room first.
-    let summary = summary_flow(&summary_lines(r, table), w);
+    let summary = summary_flow(lines, w);
     let summary_h = if summary.is_empty() {
         0.0
     } else {
         summary.len() as f32 * SUMMARY_LINE + 6.0
     };
     let height = height.map(|h| (h - summary_h).max(ROW_MIN));
-    let rows: Vec<StageRowView> = table
-        .rows
-        .iter()
-        .map(|row| row_view(r, table, row, percent))
-        .collect();
     let mut ry = y;
     // The match's result on top: the winners, then everyone's final
     // place and total, three across; its room kept from the first, the
     // result itself coming in with the lines' moves (round SR: after the
     // reorder, never before it says who won).
     let result_from = out.len();
-    if let Some(result) = &table.result {
+    if let Some(result) = table.result.as_ref().filter(|_| in_match) {
         let head = look::tracked(
             env.text("Final.Heading", &m::final_heading(), 11.0, 700, "Faint"),
             120,
@@ -970,7 +1238,7 @@ pub(crate) fn standings_at(
     let mut end = x + w;
     for col in cols.iter().rev() {
         ends.push((*col, end));
-        end -= col.width_with(table.attacks) + if *col == Col::Score { 12.0 } else { 0.0 };
+        end -= width(*col) + if *col == Col::Score { 12.0 } else { 0.0 };
     }
     let end_of = |col: Col| ends.iter().find(|(c, _)| *c == col).map(|(_, e)| *e);
     let name_x = x + LEAD;
@@ -988,7 +1256,7 @@ pub(crate) fn standings_at(
             700,
             "Faint",
         );
-        look::ellipsized(&mut t, col.width_with(table.attacks) - 4.0);
+        look::ellipsized(&mut t, width(*col) - 4.0);
         out.push(right(t, *end, hy));
     }
     ry += HEAD_H;
@@ -1034,7 +1302,16 @@ pub(crate) fn standings_at(
             .map(|k| table.rows[k].participant)
             .collect(),
     };
-    let from_slot: Vec<usize> = {
+    // Each line's place from the top at rest (the match's order after the
+    // stage: the rows' own; the stage's: by its places).
+    let to_slot: Vec<usize> = if in_match {
+        (0..rows.len()).collect()
+    } else {
+        stage_slots(table)
+    };
+    let from_slot: Vec<usize> = if !in_match {
+        to_slot.clone()
+    } else {
         let key = |k: usize| {
             from_ids
                 .iter()
@@ -1055,10 +1332,10 @@ pub(crate) fn standings_at(
     // one leaving slides out of it.
     let me_at = rows.iter().position(|row| row.me);
     let keeping = crate::screens::room::window_keeping;
-    let window_to = keeping(rows.len(), first, shown, me_at);
+    let window_to = keeping(rows.len(), first, shown, me_at.map(|k| to_slot[k]));
     let window_from = keeping(rows.len(), first, shown, me_at.map(|k| from_slot[k]));
     let lines: Vec<(usize, f32, f32)> = (0..rows.len())
-        .map(|k| (k, line_in(&window_from, from_slot[k]), line_in(&window_to, k)))
+        .map(|k| (k, line_in(&window_from, from_slot[k]), line_in(&window_to, to_slot[k])))
         .collect();
     let at = |&(_, a, b): &(usize, f32, f32)| line_at(a, b, moment.slide);
     let seen: Vec<(usize, f32, f32)> = lines
@@ -1097,14 +1374,21 @@ pub(crate) fn standings_at(
         } else {
             row.rank_before
         };
-        if let Some(rank) = rank {
+        if let Some(rank) = rank.filter(|_| in_match) {
             c.push(left(
                 env.numbers("Rank", &rank.to_string(), 14.0, "Muted"),
                 x,
                 mid,
             ));
         }
-        let mv = Move::of(row.rank_before, row.rank);
+        // A table in the stage's order (round RT): its place in the
+        // stage there, coming in with the awards.
+        if let Some(place) = row.place.filter(|_| !in_match && moment.awards > 0.0) {
+            let mut p = env.numbers("Place", &place.to_string(), 14.0, "Muted");
+            call(&mut p, "basealpha", &[moment.awards]);
+            c.push(left(p, x, mid));
+        }
+        let mv = Move::of(row.rank_before, row.rank).filter(|_| in_match);
         if let Some(mv) = mv.filter(|_| moment.icons > 0.0) {
             for mut a in move_lead(env, "Move", mv, [x, mid]) {
                 call(&mut a, "basealpha", &[moment.icons]);
@@ -1123,14 +1407,13 @@ pub(crate) fn standings_at(
         // line of a tall line), else after the name (and the stars). The
         // name keeps its room either way: the mark gives way, down to its
         // arrow.
-        let under = row.stepped.is_some() && row_h >= ROW_MARK_UNDER;
+        // (The Stats tab has the chart a column of its own.)
+        let stepped = row.stepped.as_ref().filter(|_| layout != Layout::Stats);
+        let under = stepped.is_some() && row_h >= ROW_MARK_UNDER;
         let name_y = if under && !two { mid - 5.0 } else { mid };
         let (mark_y, mark_size) = if two { (mid + 18.0, 11.0) } else { (mid + 8.0, 10.0) };
-        let mark_w = row
-            .stepped
-            .as_deref()
-            .map_or(0.0, |t| look::mono_width(t, mark_size) + 8.0);
-        let arrow_w = if row.stepped.is_some() && !under {
+        let mark_w = stepped.map_or(0.0, |t| look::mono_width(t, mark_size) + 8.0);
+        let arrow_w = if stepped.is_some() && !under {
             look::mono_width("↑", 11.0) + 10.0
         } else {
             0.0
@@ -1171,7 +1454,7 @@ pub(crate) fn standings_at(
                 c.push(crate::stars::stars_left(env, "Stars", level, stars_h, sx, sy));
             }
         }
-        if let Some(stepped) = &row.stepped {
+        if let Some(stepped) = stepped {
             let (at, y) = if under {
                 (name_x, mark_y)
             } else {
@@ -1198,7 +1481,7 @@ pub(crate) fn standings_at(
             {
                 // Never past its column (a longer language's "+12").
                 let mut a = env.numbers(name, text, 14.0, color);
-                look::ellipsized(&mut a, col.width_with(table.attacks));
+                look::ellipsized(&mut a, width(col));
                 c.push(right(a, end, mid));
             }
         };
@@ -1229,7 +1512,19 @@ pub(crate) fn standings_at(
             None => row.total_before.clone(),
         };
         number(&mut c, "Total", &total, Col::Total, color);
-        if !row.reported {
+        if let (Some(end), Some(text)) = (end_of(Col::Chart), row.stepped.as_ref()) {
+            let mut t = env.text("Chart", text, 13.0, 600, "Gold");
+            look::ellipsized(&mut t, width(Col::Chart) - 8.0);
+            c.push(right(t, end, mid));
+        }
+        if let (Some(end), Some(text)) = (end_of(Col::Out), row.out.as_ref()) {
+            let mut t = env.text("Out", text, 13.0, 400, "Muted");
+            look::ellipsized(&mut t, width(Col::Out) - 4.0);
+            c.push(right(t, end, mid));
+        }
+        if !row.reported && end_of(Col::Score).is_none() {
+            // Nothing of their play on this table to wait for.
+        } else if !row.reported {
             // Their result has not come: quiet, across the performance.
             let from = end_of(Col::Score).map_or(x + w, |e| e - Col::Score.width());
             let mut t = env.text("Waiting", &m::table_playing(), 13.0, 400, "Faint");
@@ -1255,7 +1550,7 @@ pub(crate) fn standings_at(
                 && !row.life.is_empty()
             {
                 let mut l = env.text("Life", &row.life, 13.0, 400, "Muted");
-                look::ellipsized(&mut l, Col::Life.width_with(table.attacks) - 4.0);
+                look::ellipsized(&mut l, width(Col::Life) - 4.0);
                 c.push(right(l, end, mid));
             }
             if let Some(combo) = row.combo {
@@ -1275,7 +1570,7 @@ pub(crate) fn standings_at(
                     &tiers,
                     &row.tiers,
                     [end, mid],
-                    Col::Judgments.width_with(table.attacks) - 12.0,
+                    width(Col::Judgments) - 12.0,
                 ));
                 if two {
                     c.push(counts(
@@ -1387,11 +1682,16 @@ impl ResultsScreen {
     pub fn with_room(mut self, room: SharedRoom, stage: StageId) -> ResultsScreen {
         // The last stage's results open on the standings: the match's
         // result is there.
-        let last = room
-            .borrow()
-            .stage_table(stage)
-            .is_some_and(|t| t.number >= t.of);
+        let table = room.borrow().stage_table(stage);
+        let last = table.as_ref().is_some_and(|t| t.number >= t.of);
         let tab = if last { Tab::Standings } else { CHOSEN.get() };
+        // A tab this stage has not (Stats, after a stage with attacks): the
+        // first.
+        let tab = if tabs_of(table.as_ref(), false).contains(&tab) {
+            tab
+        } else {
+            Tab::Standings
+        };
         // Its grade revealed as a play's is (round SR; the screen's
         // `reveal`, a play just finished, drawn still under reduced
         // motion on the same schedule),
@@ -1549,35 +1849,53 @@ impl ResultsScreen {
         ty + 20.0
     }
 
-    /// The tabs' row from `[x, y]`: Standings, Graphs.
-    fn stage_tabs(&self, [x, y]: [f32; 2], children: &mut Vec<Actor>) {
+    /// The tabs there are, in order.
+    fn stage_tab_list(&self) -> Vec<Tab> {
+        let Some(sm) = &self.stage else {
+            return Vec::new();
+        };
+        let table = sm.room.borrow().stage_table(sm.stage);
+        tabs_of(table.as_ref(), sm.watched)
+    }
+
+    /// The tabs' row from `[x, y]`, `w` wide at most: each tab's button,
+    /// narrower where they would not fit (their words never smaller).
+    fn stage_tabs(&self, [x, y, w]: [f32; 3], children: &mut Vec<Actor>) {
         let Some(sm) = &self.stage else {
             return;
         };
         let env = &self.env;
+        let tabs = self.stage_tab_list();
+        let labels: Vec<(Tab, String)> = tabs.iter().map(|t| (*t, String::from(t.label()))).collect();
+        let texts: Vec<f32> = labels.iter().map(|(_, l)| look::mono_width(l, 13.0)).collect();
+        let gaps = 8.0 * labels.len().saturating_sub(1) as f32;
+        let natural: f32 = texts.iter().map(|t| (t + 32.0).max(104.0)).sum::<f32>() + gaps;
+        // Where they do not fit: the room shared out, each at least its
+        // words and a little.
+        let pad = if natural <= w {
+            None
+        } else {
+            let words: f32 = texts.iter().sum();
+            Some(((w - gaps - words) / labels.len().max(1) as f32).max(16.0))
+        };
         let mut tx = x;
-        // A watched stage has no graphs of the viewer's own.
-        let tabs = [
-            (Tab::Standings, "Tab.Standings", m::results_tab_standings()),
-            (Tab::Graphs, "Tab.Graphs", m::results_tab_graphs()),
-        ];
-        for (tab, name, label) in tabs
-            .into_iter()
-            .filter(|(tab, ..)| *tab == Tab::Standings || !sm.watched)
-        {
-            let w = (look::mono_width(&label, 13.0) + 32.0).max(104.0);
+        for ((tab, label), text) in labels.iter().zip(&texts) {
+            let w = match pad {
+                None => (text + 32.0).max(104.0),
+                Some(pad) => text + pad,
+            };
             let mut b = look::component_or(
                 &*env.look,
                 "StyleTab",
                 "Button",
                 &Spec::new([w, TABS_H], label.as_str()).with_items([String::new()]),
             );
-            b.name = name.into();
+            b.name = tab.button().into();
             let w = super::super::extent(&mut b, [w, TABS_H])[0];
             call(&mut b, "xy", &[tx + w / 2.0, y + TABS_H / 2.0]);
             crate::widgets::play(
                 &mut b,
-                if sm.tab == tab {
+                if sm.tab == *tab {
                     "Selected"
                 } else {
                     "Available"
@@ -1589,19 +1907,26 @@ impl ResultsScreen {
         }
     }
 
-    /// The standings in a panel at `rect` (`height` `None`: a phone's, as
-    /// tall as its lines), and the panel's height.
-    fn standings_panel(&self, [x, y, w, h]: [f32; 4], fitted: bool) -> (Actor, f32) {
-        let Some(sm) = &self.stage else {
-            return (frame("Panel.Standings", Vec::new()), 0.0);
+    /// The table of `tab` in a panel at `rect` (`fitted` false: a
+    /// phone's, as tall as its lines), and the panel's height.
+    fn table_panel(&self, tab: Tab, [x, y, w, h]: [f32; 4], fitted: bool) -> (Actor, f32) {
+        let name = tab.panel();
+        let Some((sm, layout)) = self.stage.as_ref().zip(layout_of(tab)) else {
+            return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
         };
         let r = sm.room.borrow();
         let Some(table) = r.stage_table(sm.stage) else {
-            return (frame("Panel.Standings", Vec::new()), 0.0);
+            return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
         };
         let (top, pad) = (44.0, 14.0);
         let mut content = Vec::new();
         let (from, moment) = sm.moment(self.age);
+        // Under the first tab the chat's trouble; under Stats the player's
+        // own battle (round RT: moved there from under the standings).
+        let lines = match layout {
+            Layout::Stats => battle_lines(&*r, &table),
+            Layout::Combined => chat_lines(&table),
+        };
         let drawn = standings_at(
             &self.env,
             &*r,
@@ -1612,6 +1937,7 @@ impl ResultsScreen {
             sm.first,
             from,
             &moment,
+            (layout, &lines),
             &mut content,
         );
         let note: String = if !table.confirmed {
@@ -1630,7 +1956,7 @@ impl ResultsScreen {
         };
         let h = if fitted { h } else { top + drawn.height + 12.0 };
         let title = m::table_title(usize::from(table.number), usize::from(table.of_shown()));
-        let panel = self.panel("Standings", &title, &note, [x, y, w, h], content);
+        let panel = self.panel(name, &title, &note, [x, y, w, h], content);
         self.stage_shown
             .set((drawn.first, drawn.shown, table.rows.len(), w - 2.0 * pad));
         *self.stage_lines.borrow_mut() = table.rows.iter().map(|row| row.participant).collect();
@@ -1641,11 +1967,12 @@ impl ResultsScreen {
     /// standings or the graphs.
     pub(super) fn stage_panels(&self, [x, y, w, h]: [f32; 4]) -> Actor {
         let mut children = Vec::new();
-        self.stage_tabs([x, y], &mut children);
+        self.stage_tabs([x, y, w], &mut children);
         let rect = [x, y + TABS_H + TABS_GAP, w, h - TABS_H - TABS_GAP];
         match self.stage.as_ref().map(|sm| sm.tab) {
             Some(Tab::Graphs) => children.extend(self.graph_panels(rect)),
-            _ => children.push(self.standings_panel(rect, true).0),
+            Some(tab) => children.push(self.table_panel(tab, rect, true).0),
+            None => {}
         }
         frame("Panels", children)
     }
@@ -1659,7 +1986,7 @@ impl ResultsScreen {
         gap: f32,
     ) -> (Vec<Actor>, f32) {
         let mut children = Vec::new();
-        self.stage_tabs([x, y], &mut children);
+        self.stage_tabs([x, y, w], &mut children);
         let mut py = y + TABS_H + TABS_GAP;
         match self.stage.as_ref().map(|sm| sm.tab) {
             Some(Tab::Graphs) => {
@@ -1668,25 +1995,22 @@ impl ResultsScreen {
                     py += ph + gap;
                 }
             }
-            _ => {
-                let (panel, h) = self.standings_panel([x, py, w, 0.0], false);
+            Some(tab) => {
+                let (panel, h) = self.table_panel(tab, [x, py, w, 0.0], false);
                 children.push(panel);
                 py += h + gap;
             }
+            None => {}
         }
         (children, py)
     }
 
     /// The tabs' place in the focus walk.
     pub(super) fn stage_focusables(&self) -> Vec<Focusable> {
-        match &self.stage {
-            Some(sm) if sm.watched => vec![Focusable::new("Tab.Standings")],
-            Some(_) => vec![
-                Focusable::new("Tab.Standings"),
-                Focusable::new("Tab.Graphs"),
-            ],
-            None => Vec::new(),
-        }
+        self.stage_tab_list()
+            .into_iter()
+            .map(|t| Focusable::new(t.button()))
+            .collect()
     }
 
     /// The tab shown changes: the panels built again, the choice kept
@@ -1695,7 +2019,7 @@ impl ResultsScreen {
         let Some(sm) = &mut self.stage else {
             return;
         };
-        if sm.tab == tab || (sm.watched && tab == Tab::Graphs) {
+        if sm.tab == tab || !tabs_of(sm.room.borrow().stage_table(sm.stage).as_ref(), sm.watched).contains(&tab) {
             return;
         }
         sm.tab = tab;
@@ -1980,6 +2304,10 @@ impl ResultsScreen {
             };
             let mut view = view_of(&*r, &table, sm.tab, w);
             view.watched = sm.watched;
+            view.tabs = tabs_of(Some(&table), sm.watched);
+            if let Some(t) = view.tables.iter().find(|t| t.tab == sm.tab) {
+                view.columns = t.columns.clone();
+            }
             view.reorder = sm.reorder.name().into();
             Some(view)
         });
@@ -2005,15 +2333,20 @@ impl ResultsScreen {
     ) -> Option<Handled> {
         let sm = self.stage.as_ref()?;
         let tab = sm.tab;
+        let tabs = self.stage_tab_list();
+        let at = tabs.iter().position(|t| *t == tab).unwrap_or(0);
+        let table = tab != Tab::Graphs;
         match input {
             Input::Menu { action, .. } => {
+                let back = tabs[at.saturating_sub(1)];
+                let on = tabs[(at + 1).min(tabs.len() - 1)];
                 let to = match action {
-                    MenuAction::Previous => Tab::Standings,
-                    MenuAction::Next => Tab::Graphs,
-                    MenuAction::Left if cx.menu_from_keyboard() => Tab::Standings,
-                    MenuAction::Right if cx.menu_from_keyboard() => Tab::Graphs,
+                    MenuAction::Previous => back,
+                    MenuAction::Next => on,
+                    MenuAction::Left if cx.menu_from_keyboard() => back,
+                    MenuAction::Right if cx.menu_from_keyboard() => on,
                     MenuAction::Up | MenuAction::Down
-                        if cx.menu_from_keyboard() && !self.compact && tab == Tab::Standings =>
+                        if cx.menu_from_keyboard() && !self.compact && table =>
                     {
                         let by = if *action == MenuAction::Down { 1 } else { -1 };
                         return self.stage_scroll(by, root, cx).then_some(Handled::Yes);
@@ -2023,12 +2356,8 @@ impl ResultsScreen {
                 self.set_tab(to, root, cx);
                 Some(Handled::Yes)
             }
-            Input::Activate { name } if name == "Tab.Standings" || name == "Tab.Graphs" => {
-                let to = if name == "Tab.Graphs" {
-                    Tab::Graphs
-                } else {
-                    Tab::Standings
-                };
+            Input::Activate { name } if Tab::of_button(name).is_some() => {
+                let to = Tab::of_button(name).unwrap_or(tab);
                 self.set_tab(to, root, cx);
                 // The focus back on the bar's button: Enter after a tap on
                 // a tab goes back to the room, not to the tab again.
@@ -2039,11 +2368,11 @@ impl ResultsScreen {
                 target: Some(t),
                 delta,
                 ..
-            } if !self.compact && tab == Tab::Standings && t.within("Panel.Standings") => {
+            } if !self.compact && table && t.within(&format!("Panel.{}", tab.panel())) => {
                 self.stage_scroll(crate::screens::wheel_step(*delta), root, cx);
                 Some(Handled::Yes)
             }
-            Input::Hover { target } if tab == Tab::Standings && !self.compact => {
+            Input::Hover { target } if table && !self.compact => {
                 let row = target.as_ref().and_then(|t| {
                     t.chain
                         .iter()

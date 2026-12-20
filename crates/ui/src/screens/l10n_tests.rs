@@ -1658,10 +1658,12 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                     "the match's result is shown"
                 );
             }
-            h.key("ArrowRight", "ArrowRight");
-            shown(&mut h, found);
-            h.key("ArrowLeft", "ArrowLeft");
-            shown(&mut h, found);
+            // Every tab (round RT: Stage, Standings, Stats, Graphs), then
+            // back.
+            for key in ["ArrowRight"; 3].into_iter().chain(["ArrowLeft"; 3]) {
+                h.key(key, key);
+                shown(&mut h, found);
+            }
             // The same stage's results as someone who watched it has
             // them: the stage's winner where their own play would be.
             let mut data = sample::results();
@@ -1673,6 +1675,10 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                     .watched(),
             );
             shown(&mut hw, found);
+            for _ in 0..2 {
+                hw.key("ArrowRight", "ArrowRight");
+                shown(&mut hw, found);
+            }
         }
         checked(
             vec![
@@ -1681,6 +1687,9 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 m::table_sent().into(),
                 m::table_taken().into(),
                 m::table_shocks().into(),
+                m::table_chart().into(),
+                m::table_went_out().into(),
+                m::table_points().into(),
                 m::summary_sent(ddi_l10n::UiText::data("Mira ×2")).into(),
                 m::summary_sent_none().into(),
                 m::summary_taken(ddi_l10n::UiText::data("Tobi")).into(),

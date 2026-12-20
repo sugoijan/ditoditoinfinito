@@ -823,7 +823,9 @@ room-due-go = 準備画面へ
 room-due-go-watch = 観戦する
 room-due-stay = このまま
 
+room-results-tab-stage = ステージ
 room-results-tab-standings = 順位
+room-results-tab-stats = 統計
 room-results-tab-graphs = グラフ
 
 room-results-hint-tabs = タブ切り替え
@@ -862,6 +864,12 @@ room-table-sent = 発動
 room-table-taken = 被攻撃
 
 room-table-shocks = ショック
+
+room-table-points = ポイント
+
+room-table-chart = 譜面
+
+room-table-went-out = 脱落
 
 room-summary-sent = 攻撃した相手：{ $list }
 
