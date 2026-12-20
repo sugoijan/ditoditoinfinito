@@ -140,9 +140,24 @@ fn a_practice_match_plays_its_stages_and_comes_back_to_the_room() {
             }
             ui.update(0.1);
         }
-        // Where the graphs are: the Standings tab first (feedback round
-        // B), the stage confirmed, the player and the three CPUs each
-        // with how they performed, as their engine-judged plays say.
+        // Round RT: the Stage tab first, the view moving to the
+        // Standings by itself as the rows slide (the match's last stage
+        // opens on them).
+        for _ in 0..60 {
+            if env
+                .state
+                .borrow()
+                .stage
+                .as_ref()
+                .is_some_and(|v| v.auto != "pending")
+            {
+                break;
+            }
+            ui.update(0.1);
+        }
+        // Where the graphs are: the Standings tab (feedback round B), the
+        // stage confirmed, the player and the three CPUs each with how
+        // they performed, as their engine-judged plays say.
         let view = env.state.borrow().stage.clone().expect("the standings");
         assert_eq!(view.tab, ddi_ui::screens::results::Tab::Standings);
         assert!(view.confirmed, "{view:?}");
@@ -167,12 +182,18 @@ fn a_practice_match_plays_its_stages_and_comes_back_to_the_room() {
         // The match's result on the last stage's, not before.
         assert_eq!(view.number == view.of, !view.winners.is_empty(), "{view:?}");
         assert!(ui.bounds("Panel.Standings").is_some() && ui.bounds("Panel.Timing").is_none());
-        // Right: the graphs; Left: the standings again.
-        key(ui, "ArrowRight", "ArrowRight");
-        ui.update(0.3);
+        // Right to the graphs (past Stats, with attacks); Left as many
+        // times: the standings again.
+        let steps = view.tabs.len() - 1 - view.tabs.iter().position(|t| *t == view.tab).unwrap();
+        for _ in 0..steps {
+            key(ui, "ArrowRight", "ArrowRight");
+            ui.update(0.3);
+        }
         assert!(ui.bounds("Panel.Timing").is_some() && ui.bounds("Panel.Standings").is_none());
-        key(ui, "ArrowLeft", "ArrowLeft");
-        ui.update(0.3);
+        for _ in 0..steps {
+            key(ui, "ArrowLeft", "ArrowLeft");
+            ui.update(0.3);
+        }
         assert!(ui.bounds("Panel.Standings").is_some());
         // Back to the room (Enter: its button has focus).
         key(ui, "Enter", "Enter");
