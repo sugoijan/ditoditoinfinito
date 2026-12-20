@@ -523,10 +523,7 @@ mod tests {
                 48_000,
                 None,
             );
-            while !load.done() {
-                load.poll();
-                std::thread::yield_now();
-            }
+            finish(&mut load);
             load.sounds()
         };
         let first = load();
@@ -567,11 +564,53 @@ mod tests {
             48_000,
             None,
         );
-        while !load.done() {
-            load.poll();
-            std::thread::yield_now();
-        }
+        finish(&mut load);
         load.sounds()
+    }
+
+    /// The turns a test waits for a voice to load at most, a millisecond
+    /// each: minutes, more than any working decode takes here.
+    const TURNS: u32 = 300_000;
+
+    /// `load` polled to its last sound, failing after [`TURNS`] turns
+    /// (review 7: a decode that hangs fails the test, never holds the
+    /// suite for ever).
+    fn finish(load: &mut super::VoiceLoad) {
+        finish_within(load, TURNS);
+    }
+
+    /// [`finish`] in `turns` turns at most.
+    fn finish_within(load: &mut super::VoiceLoad, turns: u32) {
+        for _ in 0..turns {
+            if load.done() {
+                return;
+            }
+            load.poll();
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        panic!("the voice did not load in {turns} turns");
+    }
+
+    /// Review 7: a voice that never loads (its thread held here) fails
+    /// the wait for it, once its turns are spent.
+    #[test]
+    fn a_voice_that_never_loads_fails_the_wait() {
+        super::hold_test_voices(true);
+        let mut load = super::VoiceLoad::start(
+            "song-folder:none 7a3c".into(),
+            Vec::new(),
+            ddi_session::announcer::For::Menu,
+            ddi_session::announcer::kept::Takes::Run,
+            None,
+            48_000,
+            None,
+        );
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            finish_within(&mut load, 20)
+        }));
+        super::hold_test_voices(false);
+        assert!(waited.is_err(), "the wait gave up");
+        finish(&mut load);
     }
 
     /// The game set up at the announcer's level `lines`, speaking
