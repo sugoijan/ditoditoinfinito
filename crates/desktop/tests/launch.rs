@@ -5,6 +5,8 @@
 //! profile is the standalone one and the platform's services are none.
 //! (Its own test executable: the environment it sets is its own.)
 
+use std::path::Path;
+
 use ddi_desktop::launch::{self, Mode};
 use ddi_desktop::profile::{self, Profile};
 use ddi_platform::services::{self, Capabilities, Identity};
@@ -61,5 +63,91 @@ fn a_steam_launch_s_signs_still_resolve_standalone() {
     assert_eq!(
         ddi_desktop::store::default_path(),
         profile::personal_in(Profile::Standalone, profile::Personal::Storage)
+    );
+}
+
+/// The string literals of `text` before its tests (`#[cfg(test)]`), comments
+/// left out: what a build of it carries.
+fn literals(text: &str) -> Vec<String> {
+    let code = text.split("#[cfg(test)]").next().unwrap_or("");
+    let mut out = Vec::new();
+    for line in code.lines() {
+        let line = line.trim_start();
+        if line.starts_with("//") {
+            continue;
+        }
+        let mut chars = line.chars();
+        let mut current: Option<String> = None;
+        while let Some(c) = chars.next() {
+            match (&mut current, c) {
+                (None, '/') if chars.as_str().starts_with('/') => break,
+                (None, '"') => current = Some(String::new()),
+                (Some(s), '\\') => {
+                    if let Some(next) = chars.next() {
+                        s.push(next);
+                    }
+                }
+                (Some(_), '"') => out.extend(current.take()),
+                (Some(s), c) => s.push(c),
+                (None, _) => {}
+            }
+        }
+    }
+    out
+}
+
+/// No text a standalone or web build carries from this work names the
+/// platform: every message of every language (`locales/`), and the
+/// string literals of the modules the platform services seam added to
+/// the game (the profile's inventory and resolver, the launch, the
+/// services' trait, the achievements' rules). The adapter's host, its
+/// contract and the fake adapter are not in the game. Not covered: the
+/// game's other modules and its dependencies, and text made at run time.
+#[test]
+fn the_game_s_new_text_does_not_name_the_platform() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut said = Vec::new();
+    let mut messages = 0;
+    for language in std::fs::read_dir(root.join("locales")).unwrap().flatten() {
+        let Ok(files) = std::fs::read_dir(language.path()) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let path = file.path();
+            if path.extension().is_some_and(|x| x == "ftl") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                for line in text.lines().filter(|l| !l.trim_start().starts_with('#')) {
+                    messages += 1;
+                    if line.to_lowercase().contains("steam") {
+                        said.push(format!("{}: {line}", path.display()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(messages > 1000, "the locales are read");
+    for module in [
+        "crates/platform/src/profile.rs",
+        "crates/platform/src/services.rs",
+        "crates/desktop/src/profile.rs",
+        "crates/desktop/src/launch.rs",
+        "crates/achievements/src/lib.rs",
+        "crates/achievements/src/goals.rs",
+        "crates/achievements/src/play.rs",
+        "crates/achievements/src/progress.rs",
+        "crates/achievements/src/stage.rs",
+    ] {
+        let text = std::fs::read_to_string(root.join(module)).unwrap();
+        for literal in literals(&text) {
+            if literal.to_lowercase().contains("steam") {
+                said.push(format!("{module}: {literal:?}"));
+            }
+        }
+    }
+    assert!(said.is_empty(), "{said:#?}");
+    // The reading itself: a literal is seen, a comment is not.
+    assert_eq!(
+        literals("let a = \"x \\\" y\"; // \"z\"\n/// \"w\"\n#[cfg(test)]\n\"t\""),
+        ["x \" y"]
     );
 }
