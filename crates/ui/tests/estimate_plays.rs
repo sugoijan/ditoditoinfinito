@@ -392,6 +392,65 @@ fn read_plays(dir: &Path) -> (usize, usize, Vec<(PlayEntry, PlaySummary)>) {
     (files, unread, out)
 }
 
+/// Why a play is left out by its record's own facts, in [`REASONS`]'s
+/// order; none where it is taken so far.
+fn left_out_by_record(record: &PlayRecord) -> Option<&'static str> {
+    if record.autoplay.is_some() {
+        Some("autoplay")
+    } else if record.ended == Ending::Quit {
+        Some("quit")
+    } else if record.ended == Ending::Failed {
+        Some("failed")
+    } else if record.options.clock.rate != 1.0 {
+        Some("rate not 1x")
+    } else if record.options.transform.is_assist() {
+        Some("assisted")
+    } else if !matches!(record.options.transform.turn, Turn::Off | Turn::Mirror) {
+        Some("turned")
+    } else {
+        None
+    }
+}
+
+/// A play's DDI Normal judgment: as played where it was DDI Normal (and
+/// worked out by today's judge), else as judged again before under DDI
+/// Normal, else judged again now; and whether it was judged again.
+fn under_target(
+    entry: &PlayEntry,
+    summary: &PlaySummary,
+    record: &PlayRecord,
+    song: &Song,
+    target: &RulesetKey,
+) -> (Option<Worked>, bool) {
+    let fresh = |w: &Option<Worked>| w.as_ref().filter(|w| !w.is_stale()).cloned();
+    if is_target(&record.ruleset) {
+        match fresh(&summary.worked) {
+            Some(w) => (Some(w), false),
+            None => (
+                rework(entry, song, &Ask::default()).ok().map(|j| j.worked),
+                false,
+            ),
+        }
+    } else {
+        let before = summary
+            .rejudged
+            .as_ref()
+            .filter(|r| is_target(&r.ruleset))
+            .and_then(|r| fresh(&r.worked));
+        match before {
+            Some(w) => (Some(w), true),
+            None => {
+                let ask = Ask {
+                    rules: None,
+                    rejudged: Some(target.clone()),
+                };
+                let judged = rework(entry, song, &ask).ok();
+                (judged.and_then(|j| j.rejudged).and_then(|r| r.worked), true)
+            }
+        }
+    }
+}
+
 /// The study over the plays in `plays` and the songs in `songs`.
 fn study(plays: &Path, songs: &[PathBuf]) -> Study {
     let mut s = Study::default();
@@ -408,22 +467,7 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
             left(&mut s, "unreadable");
             continue;
         };
-        let why = if record.autoplay.is_some() {
-            Some("autoplay")
-        } else if record.ended == Ending::Quit {
-            Some("quit")
-        } else if record.ended == Ending::Failed {
-            Some("failed")
-        } else if record.options.clock.rate != 1.0 {
-            Some("rate not 1x")
-        } else if record.options.transform.is_assist() {
-            Some("assisted")
-        } else if !matches!(record.options.transform.turn, Turn::Off | Turn::Mirror) {
-            Some("turned")
-        } else {
-            None
-        };
-        match why {
+        match left_out_by_record(&record) {
             Some(w) => left(&mut s, w),
             None => first.push((entry, summary, record)),
         }
@@ -453,36 +497,7 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
             left(&mut s, "no estimate");
             continue;
         };
-        // Its DDI Normal judgment: as played where it was DDI Normal (and
-        // worked out by today's judge), else as judged again before
-        // under DDI Normal, else judged again now.
-        let fresh = |w: &Option<Worked>| w.as_ref().filter(|w| !w.is_stale()).cloned();
-        let (worked, again) = if is_target(&record.ruleset) {
-            match fresh(&summary.worked) {
-                Some(w) => (Some(w), false),
-                None => (
-                    rework(&entry, song, &Ask::default()).ok().map(|j| j.worked),
-                    false,
-                ),
-            }
-        } else {
-            let before = summary
-                .rejudged
-                .as_ref()
-                .filter(|r| is_target(&r.ruleset))
-                .and_then(|r| fresh(&r.worked));
-            match before {
-                Some(w) => (Some(w), true),
-                None => {
-                    let ask = Ask {
-                        rules: None,
-                        rejudged: Some(target.clone()),
-                    };
-                    let judged = rework(&entry, song, &ask).ok();
-                    (judged.and_then(|j| j.rejudged).and_then(|r| r.worked), true)
-                }
-            }
-        };
+        let (worked, again) = under_target(&entry, &summary, &record, song, &target);
         let Some(accuracy) = worked
             .as_ref()
             .and_then(|w| w.score.ddi)
@@ -1232,4 +1247,680 @@ fn a_placement_reads_the_curve_both_ways() {
     assert_eq!(median(&[4.0, 1.0, 2.0, 3.0]), 2.5);
     let e = errors(&[1.0, -3.0]);
     assert_eq!((e.n, e.bias, e.mae), (2, -1.0, 2.0));
+}
+
+// Round E5a: the evaluation's rules counted on kept plays.
+//
+// `DDI_ESTIMATE_PLAYS=<the desktop's plays/ folder>
+// DDI_ESTIMATE_SONGS=<songs folders, ':' between> cargo test --release -p
+// ddi-ui --test estimate_plays -- --ignored --nocapture
+// estimate_plays_remarks` reads the same plays as `estimate_plays_study`,
+// takes the same ones (and leaves out a play whose chart has no
+// expectation by part: past the estimator's 3,200 notes), and prints
+// aggregates only (none over fewer than three plays): no song, no title,
+// no path, no date, no play's own numbers. `DDI_ESTIMATE_REMARKS_OUT=<file>`
+// writes them as TSV. Here, in the same file as round E1's study, so that
+// a play is read, taken and judged under DDI Normal exactly as there.
+//
+// For each taken play, in the order played: its judgments rebuilt from its
+// log under DDI Normal, each one's points and most as the game's
+// evaluation takes them (`ddi_session`'s `points_of` and `bar_at`), the
+// bars closed at their ends; the chart's expectation by part
+// (`ddi_rating::expected_parts` over the battle plan's checkpoints, as the
+// game would pass them); the usual as the game would have known it then,
+// from the plays of that chart taken before this one: the median of the
+// last five (round S5c's), of the last ten, and the five shrunk toward the
+// chart's expectation at the player's level on the other charts played
+// before (`ddi_director_study::expect::shrunk`), each from two plays. Then
+// what each rule would have had said, by the study's model
+// (`ddi_director_study::heard`: the evaluation's remarks alone, the
+// director's spacing, Rough once a stretch; the game's other lines are not
+// in it).
+
+/// The rules counted, by name: the fixed bands; S5c's one number; by part;
+/// the hybrid; by part and the hybrid with the usual of ten plays and the
+/// shrunk one. A rule with no usual reads the fixed bands.
+const WAYS: [&str; 8] = [
+    "fixed",
+    "one number",
+    "by part",
+    "hybrid",
+    "by part, ten plays",
+    "hybrid, ten plays",
+    "by part, shrunk",
+    "hybrid, shrunk",
+];
+
+/// A play's result against its usual: under it by more than this (a
+/// share), over it by more, or about (PROPOSED: the rule by part's floor
+/// for Rough, three points).
+const ABOUT: f64 = 0.03;
+
+const SPLITS: [&str; 4] = ["all", "well under", "about", "well over"];
+
+/// How many earlier plays of its chart a play had.
+const EARLIER: [&str; 7] = ["0", "1", "2", "3", "4", "5 to 9", "10 or more"];
+
+/// The level bands a usual's placement falls in, for the trend's spread.
+const LEVEL_BANDS: [(&str, f64); 4] = [
+    ("levels 1 to 3", 4.0),
+    ("levels 4 to 6", 7.0),
+    ("levels 7 to 8", 9.0),
+    ("levels 9 to 10", f64::INFINITY),
+];
+
+/// Fewer plays than this and an aggregate is not printed.
+const AT_LEAST_PLAYS: usize = 3;
+
+/// What a rule said over a group of plays.
+#[derive(Clone, Debug, Default)]
+struct Said {
+    plays: usize,
+    /// Remarks by form (Rough, Even, Strong, On fire).
+    forms: [usize; 4],
+    with_rough: usize,
+    with_praise: usize,
+    /// Seconds from the play's first note to its first Rough.
+    first_rough: Vec<f64>,
+    /// Even remarks said while the trend was under 60%.
+    even_under_60: usize,
+}
+
+/// The rules counted on kept plays.
+#[derive(Debug, Default)]
+struct Remarks {
+    files: usize,
+    left_out: BTreeMap<&'static str, usize>,
+    taken: usize,
+    /// Taken plays by how many earlier plays of their chart there were.
+    earlier: BTreeMap<&'static str, usize>,
+    with_usual: usize,
+    /// (way, split) -> what it said.
+    said: BTreeMap<(usize, usize), Said>,
+    /// By level band: (trend - expected) / spread at each bar end, under
+    /// the rule by part with the five plays' usual, and each play's mean
+    /// of it.
+    wander: BTreeMap<&'static str, (Vec<f64>, usize)>,
+    /// Plays by the split of their result against the usual.
+    split_plays: [usize; 4],
+    /// The rebuilt judgments' accuracy against the play's own DDI Normal
+    /// accuracy: the largest difference (points), for the record.
+    rebuilt_off: f64,
+}
+
+/// A taken play as the remarks' study reads it.
+struct Kept {
+    chart: ddi_chart::ChartDigest,
+    time: f64,
+    accuracy: f64,
+    judged: Vec<ddi_voice_director::Judged>,
+    bar_ends: Vec<f64>,
+    notes: Vec<f64>,
+    end: f64,
+}
+
+/// A play's judgments under DDI Normal rebuilt from its log, each as the
+/// game's evaluation takes it, with its bars' ends, its judged notes'
+/// times and its last note's end (song seconds).
+fn rebuilt(entry: &PlayEntry, record: &PlayRecord, song: &Song, index: usize) -> Option<Kept> {
+    use ddi_session::announcer::evaluation::{bar_at, points_of};
+    let log = PlayLog::decode(&entry.log).ok()?;
+    let song = song.shifted(record.song_offset);
+    let mut player = Player::new(&song, index, ddi::ruleset(&TARGET), record.options);
+    player.start(0.0, log.start);
+    if !log.hazards.is_empty() {
+        let cells: Vec<ddi_engine::battle::Hazard> = log
+            .hazards
+            .iter()
+            .map(|h| ddi_engine::battle::Hazard {
+                tick: ddi_chart::Tick(h.tick),
+                lane: h.lane,
+            })
+            .collect();
+        let _ = player.add_hazards(&cells);
+    }
+    let mut judged = Vec::new();
+    let mut take = |player: &Player, events: Vec<ddi_engine::judge::JudgeEvent>| {
+        for ev in &events {
+            let (points, most) = points_of(player, ev);
+            if points == 0 && most == 0 {
+                continue;
+            }
+            judged.push(ddi_voice_director::Judged {
+                at: ev.song_time,
+                bar: bar_at(player, ev.song_time),
+                points,
+                most,
+            });
+        }
+    };
+    let mut covers = log.covers.iter().peekable();
+    for i in &log.inputs {
+        while let Some(c) = covers.next_if(|c| c.time <= i.time) {
+            player.set_cover_at(c.cover, c.time);
+        }
+        let events = player.input_at(i.lane, i.pressed, i.time);
+        take(&player, events);
+    }
+    let last = log.inputs.last().map_or(log.start, |i| i.time);
+    let events = player.update_at(last.max(player.song_end_time()));
+    take(&player, events);
+    let events = player.update_at(player.end_time());
+    take(&player, events);
+    let bars = judged.iter().map(|j| j.bar).max().unwrap_or(0).max(0) as usize + 1;
+    let bar_ends = (0..bars)
+        .map(|b| player.timing().seconds_at_beat(4.0 * (b as f64 + 1.0)))
+        .collect();
+    let notes = player
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable)
+        .map(|n| n.seconds)
+        .collect();
+    let end = player.judge().last_end_seconds().unwrap_or(last);
+    Some(Kept {
+        chart: record.chart.digest,
+        time: record.time,
+        accuracy: 0.0,
+        judged,
+        bar_ends,
+        notes,
+        end,
+    })
+}
+
+/// The rules of [`WAYS`] for a play whose usuals are `m5`, `m10` and
+/// `shrunk` (shares) on a chart of expected `levels`.
+fn ways(
+    levels: &[Vec<ddi_rating::PartPoints>; 10],
+    m5: Option<f64>,
+    m10: Option<f64>,
+    shrunk: Option<f64>,
+) -> [ddi_voice_director::Against; 8] {
+    use ddi_director_study::expect::expectation;
+    use ddi_voice_director::{Against, Bands, ByPart, Expectation};
+    let bands = Bands::default();
+    let rule = ByPart::default();
+    let e = |u: Option<f64>| u.and_then(|u| expectation(levels, u));
+    [
+        Against::Fixed(bands.clone()),
+        Against::expecting(
+            &bands,
+            &ddi_director_study::study::v0_rule(),
+            m5.map(Expectation::flat),
+        ),
+        Against::expecting(&bands, &rule, e(m5)),
+        Against::hybrid(&bands, &rule, e(m5)),
+        Against::expecting(&bands, &rule, e(m10)),
+        Against::hybrid(&bands, &rule, e(m10)),
+        Against::expecting(&bands, &rule, e(shrunk)),
+        Against::hybrid(&bands, &rule, e(shrunk)),
+    ]
+}
+
+/// The remarks' study over the plays in `plays` and the songs in `songs`.
+fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
+    use ddi_director_study::{expect, heard};
+    use ddi_voice_director::{Evaluation, Form};
+    let mut s = Remarks::default();
+    let (files, unread, kept) = read_plays(plays);
+    s.files = files;
+    let left = |s: &mut Remarks, why: &'static str| *s.left_out.entry(why).or_default() += 1;
+    for _ in 0..unread {
+        left(&mut s, "unreadable");
+    }
+    let mut first = Vec::new();
+    for (entry, summary) in kept {
+        let Ok(record) = serde_json::from_str::<PlayRecord>(&entry.record) else {
+            left(&mut s, "unreadable");
+            continue;
+        };
+        match left_out_by_record(&record) {
+            Some(w) => left(&mut s, w),
+            None => first.push((entry, summary, record)),
+        }
+    }
+    let wanted = first.iter().map(|(_, _, r)| r.chart.digest).collect();
+    let (library, found) = songs_by_digest(songs, &wanted);
+    let target = target_key();
+    let mut estimated: HashMap<ddi_chart::ChartDigest, bool> = HashMap::new();
+    let mut parts: HashMap<ddi_chart::ChartDigest, Option<[Vec<ddi_rating::PartPoints>; 10]>> =
+        HashMap::new();
+    let mut taken: Vec<Kept> = Vec::new();
+    for (entry, summary, record) in first {
+        let digest = record.chart.digest;
+        let Some(&(song_i, index)) = found.get(&digest) else {
+            left(&mut s, "chart not found");
+            continue;
+        };
+        let song = &library[song_i];
+        let chart = &song.charts[index];
+        if chart.layout != "dance-single" || chart.derivation.is_some() {
+            left(&mut s, "not an original Single chart");
+            continue;
+        }
+        if !*estimated
+            .entry(digest)
+            .or_insert_with(|| ddi_rating::estimate_for_song_select(song, index).is_ok())
+        {
+            left(&mut s, "no estimate");
+            continue;
+        }
+        let (worked, _) = under_target(&entry, &summary, &record, song, &target);
+        let Some(accuracy) = worked
+            .as_ref()
+            .and_then(|w| w.score.ddi)
+            .map(|d| d.accuracy as f64 / 10_000.0)
+        else {
+            left(&mut s, "no DDI judgment");
+            continue;
+        };
+        let levels = parts.entry(digest).or_insert_with(|| {
+            let bounds = ddi_battle_plan::checkpoints(song, index, &ddi_room::attacks::ATTACKS);
+            ddi_rating::expected_parts(song, index, &bounds)
+                .ok()
+                .map(|p| p.levels)
+        });
+        if levels.is_none() {
+            left(&mut s, "no expectation by part");
+            continue;
+        }
+        let Some(mut k) = rebuilt(&entry, &record, song, index) else {
+            left(&mut s, "unreadable");
+            continue;
+        };
+        k.accuracy = accuracy;
+        let (p, m) = k
+            .judged
+            .iter()
+            .fold((0i64, 0i64), |(p, m), j| (p + j.points, m + j.most));
+        if m > 0 {
+            s.rebuilt_off = s
+                .rebuilt_off
+                .max((p as f64 / m as f64 - accuracy).abs() * 100.0);
+        }
+        taken.push(k);
+    }
+    for w in REASONS.iter().chain(&["no expectation by part"]) {
+        s.left_out.entry(w).or_default();
+    }
+    s.taken = taken.len();
+    taken.sort_by(|a, b| a.time.total_cmp(&b.time));
+    for e in EARLIER {
+        s.earlier.entry(e).or_default();
+    }
+    let spacing = ddi_voice_director::Rules::default().spacing;
+    let rule = Evaluation::default();
+    for (i, k) in taken.iter().enumerate() {
+        let levels = parts[&k.chart].as_ref().unwrap();
+        let before: Vec<&Kept> = taken[..i].iter().filter(|o| o.chart == k.chart).collect();
+        let n = before.len();
+        let bucket = match n {
+            0..=4 => EARLIER[n],
+            5..=9 => EARLIER[5],
+            _ => EARLIER[6],
+        };
+        *s.earlier.get_mut(bucket).unwrap() += 1;
+        let own: Vec<f64> = before.iter().map(|o| o.accuracy).collect();
+        let m5 = expect::usual_of_last(&own, 5);
+        let Some(usual) = m5 else { continue };
+        s.with_usual += 1;
+        let m10 = expect::usual_of_last(&own, 10);
+        // The player's level on each other chart played before: the
+        // median of its plays' placements.
+        let mut elsewhere: BTreeMap<ddi_chart::ChartDigest, Vec<f64>> = BTreeMap::new();
+        for o in taken[..i].iter().filter(|o| o.chart != k.chart) {
+            if let Some(l) = expect::level_of(parts[&o.chart].as_ref().unwrap(), o.accuracy) {
+                elsewhere.entry(o.chart).or_default().push(l);
+            }
+        }
+        let elsewhere: Vec<f64> = elsewhere
+            .values()
+            .filter_map(|v| expect::median(v))
+            .collect();
+        let last5 = &own[own.len().saturating_sub(5)..];
+        let shrunk = expect::shrunk(last5, &elsewhere, levels).map(|x| x.usual);
+        let split = if k.accuracy < usual - ABOUT {
+            1
+        } else if k.accuracy > usual + ABOUT {
+            3
+        } else {
+            2
+        };
+        s.split_plays[0] += 1;
+        s.split_plays[split] += 1;
+        let open = heard::open_at(&k.notes).unwrap_or(f64::INFINITY);
+        let first_note = k.notes.iter().copied().fold(f64::INFINITY, f64::min);
+        let ends = &k.bar_ends;
+        let bar_end = |b: i64| {
+            ends.get(usize::try_from(b.max(0)).unwrap_or(0))
+                .copied()
+                .unwrap_or(f64::INFINITY)
+        };
+        for (w, against) in ways(levels, m5, m10, shrunk).iter().enumerate() {
+            let bars = heard::bars(&rule, against, &k.judged, bar_end);
+            if w == 2 {
+                let band = expect::level_of(levels, usual).map(|l| band(l, &LEVEL_BANDS));
+                let expectation = expect::expectation(levels, usual);
+                if let (Some(band), Some(e)) = (band, expectation) {
+                    let (zs, plays) = s.wander.entry(band).or_default();
+                    *plays += 1;
+                    let mut window: std::collections::VecDeque<i64> = Default::default();
+                    for b in &bars {
+                        window.push_back(b.bar);
+                        while window.len() > rule.bars as usize {
+                            window.pop_front();
+                        }
+                        let at = e.at(*window.front().unwrap(), b.bar);
+                        if at.spread > 0.0 {
+                            zs.push((b.trend - at.expected) / at.spread);
+                        }
+                    }
+                }
+            }
+            let said = heard::remarks(&bars, &spacing, open, 1.1, k.end);
+            let trend_at = |t: f64| {
+                bars.iter()
+                    .take_while(|b| b.at <= t + 1e-9)
+                    .last()
+                    .map(|b| b.trend)
+            };
+            for sp in [0, split] {
+                let c = s.said.entry((w, sp)).or_default();
+                c.plays += 1;
+                for r in &said {
+                    c.forms[r.form as usize] += 1;
+                    if r.form == Form::Even && trend_at(r.at).is_some_and(|t| t < 0.60) {
+                        c.even_under_60 += 1;
+                    }
+                }
+                if let Some(r) = said.iter().find(|r| r.form == Form::Rough) {
+                    c.with_rough += 1;
+                    c.first_rough.push(r.at - first_note);
+                }
+                if said.iter().any(|r| r.form >= Form::Strong) {
+                    c.with_praise += 1;
+                }
+            }
+        }
+    }
+    s
+}
+
+/// The remarks' study's printout and its TSV (section, group, measure,
+/// value).
+fn remarks_report(s: &Remarks) -> (String, String) {
+    let mut out = String::new();
+    let mut tsv = String::from("section\tgroup\tmeasure\tvalue\n");
+    let mut row = |sec: &str, g: &str, m: &str, v: String| {
+        let _ = writeln!(tsv, "{sec}\t{g}\t{m}\t{v}");
+    };
+    let enough = |n: usize| n >= AT_LEAST_PLAYS;
+    let _ = writeln!(
+        out,
+        "== the evaluation's rules ({}, {}, {}) on kept plays, judged under DDI Normal; the study's model of what is said (remarks alone)",
+        ddi_voice_director::EVALUATION,
+        ddi_voice_director::BY_PART,
+        ddi_voice_director::HYBRID
+    );
+    let left: Vec<String> = s.left_out.iter().map(|(w, n)| format!("{w} {n}")).collect();
+    let _ = writeln!(
+        out,
+        "plays: {} kept, {} taken; left out: {}",
+        s.files,
+        s.taken,
+        left.join(", ")
+    );
+    row("counts", "all", "kept", s.files.to_string());
+    row("counts", "all", "taken", s.taken.to_string());
+    for (w, n) in &s.left_out {
+        row("left out", w, "plays", n.to_string());
+    }
+    let earlier: Vec<String> = s.earlier.iter().map(|(e, n)| format!("{e} {n}")).collect();
+    let _ = writeln!(
+        out,
+        "taken plays by earlier plays of their chart: {}; with a usual (two or more): {}",
+        earlier.join(", "),
+        s.with_usual
+    );
+    for (e, n) in &s.earlier {
+        row("earlier plays", e, "plays", n.to_string());
+    }
+    row("counts", "all", "with a usual", s.with_usual.to_string());
+    let _ = writeln!(
+        out,
+        "rebuilt judgments against the plays' own DDI Normal accuracy: at most {:.3} points apart",
+        s.rebuilt_off
+    );
+    row(
+        "counts",
+        "all",
+        "rebuilt accuracy off at most (points)",
+        format!("{:.4}", s.rebuilt_off),
+    );
+    let _ = writeln!(
+        out,
+        "plays with a usual by their result against it (cut {} points): {}",
+        ABOUT * 100.0,
+        SPLITS
+            .iter()
+            .zip(s.split_plays)
+            .map(|(n, c)| format!("{n} {c}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    for (n, c) in SPLITS.iter().zip(s.split_plays) {
+        row("split", n, "plays", c.to_string());
+    }
+    for (sp, split) in SPLITS.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "{split}: remarks a play (Rough / Even / Strong / On fire); plays told Rough, praised; median seconds to the first Rough; Even under 60% a hundred plays"
+        );
+        for (w, way) in WAYS.iter().enumerate() {
+            let Some(c) = s.said.get(&(w, sp)) else {
+                continue;
+            };
+            if !enough(c.plays) {
+                let _ = writeln!(out, "  {way}: fewer than {AT_LEAST_PLAYS} plays");
+                continue;
+            }
+            let n = c.plays as f64;
+            let per: Vec<String> = c
+                .forms
+                .iter()
+                .map(|f| format!("{:.2}", *f as f64 / n))
+                .collect();
+            let first = if enough(c.first_rough.len()) {
+                format!("{:.0} s", median(&c.first_rough))
+            } else {
+                "-".into()
+            };
+            let _ = writeln!(
+                out,
+                "  {way}: {} plays; {}; Rough {:.0}%, praised {:.0}%; first Rough {first}; Even under 60% {:.1}",
+                c.plays,
+                per.join(" / "),
+                100.0 * c.with_rough as f64 / n,
+                100.0 * c.with_praise as f64 / n,
+                100.0 * c.even_under_60 as f64 / n
+            );
+            let g = format!("{split}: {way}");
+            row("said", &g, "plays", c.plays.to_string());
+            for (f, name) in ["Rough", "Even", "Strong", "On fire"].iter().enumerate() {
+                row("said", &g, &format!("{name} a play"), per[f].clone());
+            }
+            row(
+                "said",
+                &g,
+                "plays told Rough (%)",
+                format!("{:.1}", 100.0 * c.with_rough as f64 / n),
+            );
+            row(
+                "said",
+                &g,
+                "plays praised (%)",
+                format!("{:.1}", 100.0 * c.with_praise as f64 / n),
+            );
+            row("said", &g, "median s to the first Rough", first);
+            row(
+                "said",
+                &g,
+                "Even under 60% a hundred plays",
+                format!("{:.1}", 100.0 * c.even_under_60 as f64 / n),
+            );
+        }
+    }
+    let _ = writeln!(
+        out,
+        "how a trend wanders: (trend - expected) / the expectation's spread at bar ends, by part with the five plays' usual (1.0: as the CPU's)"
+    );
+    for (b, (zs, plays)) in &s.wander {
+        if !enough(*plays) || zs.len() < 2 {
+            let _ = writeln!(out, "  {b}: fewer than {AT_LEAST_PLAYS} plays");
+            continue;
+        }
+        let mean = zs.iter().sum::<f64>() / zs.len() as f64;
+        let _ = writeln!(
+            out,
+            "  {b}: {plays} plays, {} bar ends: SD {:.2}, mean {:+.2}",
+            zs.len(),
+            sd(zs),
+            mean
+        );
+        row("wander", b, "plays", plays.to_string());
+        row("wander", b, "bar ends", zs.len().to_string());
+        row("wander", b, "SD", format!("{:.3}", sd(zs)));
+        row("wander", b, "mean", format!("{mean:.3}"));
+    }
+    (out, tsv)
+}
+
+#[test]
+#[ignore = "a study: counts what each evaluation rule would have said on a person's kept plays"]
+fn estimate_plays_remarks() {
+    let Some(plays) = std::env::var_os("DDI_ESTIMATE_PLAYS") else {
+        println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
+        return;
+    };
+    let mut songs = vec![bundled_songs()];
+    if let Some(dirs) = std::env::var_os("DDI_ESTIMATE_SONGS") {
+        songs.extend(std::env::split_paths(&dirs));
+    }
+    let (out, tsv) = remarks_report(&remarks_study(Path::new(&plays), &songs));
+    print!("{out}");
+    if let Some(path) = std::env::var_os("DDI_ESTIMATE_REMARKS_OUT") {
+        std::fs::write(path, tsv).unwrap();
+    }
+}
+
+/// Round E5a: a few CPU plays of one chart, kept in a folder of their
+/// own: the remarks' study takes them, rebuilds each one's judgments to
+/// its own accuracy, gives a usual from the third play on, has by part
+/// and the hybrid tell the weak plays after strong ones Rough, splits
+/// and counts every play once, and prints nothing that names a song.
+#[test]
+fn the_remarks_study_counts_cpu_plays() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-remarks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let charts = bundled_single();
+    let pick = |song: &str, difficulty: &str| {
+        charts
+            .iter()
+            .find(|(id, s, i)| id == song && s.charts[*i].difficulty.name() == difficulty)
+            .unwrap()
+    };
+    let (id, song, index) = pick("beatucada", "Medium");
+    let ddi = target_key();
+    let mut time = 1_700_000_000_000.0;
+    // Four plays at level 8, then two at level 3 (well under), then one
+    // quit (left out).
+    for (k, level) in [7, 7, 7, 7, 2, 2].into_iter().enumerate() {
+        time += 60_000.0;
+        keep_cpu_play(
+            &dir,
+            id,
+            song,
+            *index,
+            level,
+            k as u64 + 11,
+            &ddi,
+            PlayOptions::default(),
+            Ending::Finished,
+            false,
+            time,
+        );
+    }
+    keep_cpu_play(
+        &dir,
+        id,
+        song,
+        *index,
+        7,
+        99,
+        &ddi,
+        PlayOptions::default(),
+        Ending::Quit,
+        false,
+        time + 60_000.0,
+    );
+    let s = remarks_study(&dir, &[bundled_songs()]);
+    assert_eq!((s.files, s.taken, s.with_usual), (7, 6, 4));
+    assert_eq!(s.left_out["quit"], 1);
+    assert_eq!(s.earlier["0"] + s.earlier["1"], 2);
+    // The rebuilt judgments give each play's own DDI Normal accuracy.
+    assert!(s.rebuilt_off < 0.01, "{}", s.rebuilt_off);
+    // The two at level 3 are well under the level-8 usual (a level-8
+    // play may be too: the CPU strays); none is well over it.
+    assert_eq!(s.split_plays[0], 4);
+    assert!(
+        s.split_plays[1] >= 2 && s.split_plays[3] == 0,
+        "{:?}",
+        s.split_plays
+    );
+    assert_eq!(s.split_plays[1] + s.split_plays[2], 4);
+    let split = |w: usize, sp: usize| s.said.get(&(w, sp)).cloned().unwrap_or_default();
+    // By part and the hybrid tell the weak plays Rough; a play about its
+    // usual hears no Rough from them.
+    for w in [2, 3] {
+        assert!(split(w, 1).with_rough >= 2, "{}", WAYS[w]);
+        assert_eq!(split(w, 2).with_rough, 0, "{}", WAYS[w]);
+    }
+    // The hybrid praises at least where by part does, and says the same
+    // Rough remarks.
+    for sp in 0..4 {
+        assert!(split(3, sp).with_praise >= split(2, sp).with_praise);
+        assert_eq!(split(3, sp).forms[0], split(2, sp).forms[0]);
+    }
+    // Split by split, the plays add up to all.
+    for (w, way) in WAYS.iter().enumerate() {
+        let parts: usize = (1..4).map(|sp| split(w, sp).plays).sum();
+        assert_eq!(parts, split(w, 0).plays, "{way}");
+        let forms: usize = (1..4)
+            .map(|sp| split(w, sp).forms.iter().sum::<usize>())
+            .sum();
+        assert_eq!(forms, split(w, 0).forms.iter().sum::<usize>(), "{way}");
+    }
+    // Every rule counted every play with a usual.
+    for w in 0..WAYS.len() {
+        assert_eq!(s.said[&(w, 0)].plays, 4, "{}", WAYS[w]);
+    }
+    assert!(s.wander.values().map(|(_, n)| n).sum::<usize>() == 4);
+    let (out, tsv) = remarks_report(&s);
+    for name in [
+        "eatucada",
+        "Medium",
+        "assets",
+        "songs",
+        &dir.to_string_lossy(),
+    ] {
+        assert!(!out.contains(name) && !tsv.contains(name), "{name}");
+    }
+    assert!(out.contains("hybrid, shrunk"));
+    // Made again: the same.
+    let again = remarks_study(&dir, &[bundled_songs()]);
+    assert_eq!(remarks_report(&again).1, tsv);
+    let _ = std::fs::remove_dir_all(&dir);
 }
