@@ -377,6 +377,46 @@ fn the_shells_find_the_usual_and_the_expectation_before_a_play() {
     expected::forget();
 }
 
+/// A chart the estimator never reads (review 8, L1), Beatucada's
+/// dance-double chart here, is never asked for (`expected::may_read`):
+/// with a usual on it, its play falls back as outside the domain, not as
+/// "no expectation yet", whatever is kept of its digest.
+#[test]
+fn a_chart_the_estimator_never_reads_falls_back_as_outside() {
+    use ddi_ui::state::expected;
+    use ddi_ui::state::history::{History, PlaySummary};
+    const DOUBLE: usize = 2;
+    let song = bundled("beatucada");
+    assert!(!expected::may_read(&song, DOUBLE));
+    let settings = choosing(AnnouncerRemarks::Hybrid);
+    // Two finished plays of the kind (autoplayed, kept as the player's
+    // own here): a usual.
+    let mut history = History::default();
+    for i in 0..2 {
+        let p = play(DOUBLE, &settings, true, &[], |_| {});
+        let mut summary: PlaySummary =
+            serde_json::from_str(p.entry.summary.as_deref().unwrap()).unwrap();
+        assert!(!summary.worked.as_ref().unwrap().failed);
+        summary.autoplay = false;
+        history.add(format!("{:015}-{i:04}", 2_000 + i), summary);
+    }
+    let found = Remarks::before(&history, true, &song, DOUBLE, &settings);
+    assert!(
+        matches!(&found.expectation, Some(Err(Fallback::Outside(_)))),
+        "{found:?}"
+    );
+    assert_eq!(found.model, None);
+    // Kept with that reason.
+    let p = play(DOUBLE, &settings, false, &[], |c| c.remarks = found);
+    assert_eq!(
+        kept_rule(&p),
+        Some((
+            ddi_voice_director::EVALUATION.to_string(),
+            Some("outside the domain".into())
+        ))
+    );
+}
+
 /// The default kept exactly as before (round E5b's first law): the kept
 /// play of version 1's form (its record's keys sorted by the export)
 /// reads with no remarks and writes back the same JSON; a play under
