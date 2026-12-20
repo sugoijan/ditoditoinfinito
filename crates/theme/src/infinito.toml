@@ -159,6 +159,19 @@ display = "Dosis, Iosevka Term, system-ui, sans-serif"
 "Graph.Bar" = "#ffe55a"
 "Graph.Point" = "#8ef2ff"
 "Graph.Axis" = "#3a3542"
+# A note's place in the beat, in the chart editor's plates and on the
+# results' offsets and By beat panels: 4th red, 8th blue, 12th purple,
+# 16th yellow, 24th pink, 32nd orange, 48th cyan, 64th green, the rest
+# gray.
+"Editor.Quant.4" = "#eb404d"
+"Editor.Quant.8" = "#4073f2"
+"Editor.Quant.12" = "#ad4de6"
+"Editor.Quant.16" = "#f2d133"
+"Editor.Quant.24" = "#f273bf"
+"Editor.Quant.32" = "#f29933"
+"Editor.Quant.48" = "#4dd9e6"
+"Editor.Quant.64" = "#59cc66"
+"Editor.Quant.192" = "#9999a6"
 # The chart editor's audio view: the spectrogram's ramp from the ground
 # (quiet) up through violet, magenta, the accent and gold to near white
 # (the song's loudest), and the waveform's cool blue with its RMS.

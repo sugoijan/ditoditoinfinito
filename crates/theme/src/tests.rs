@@ -463,6 +463,14 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     for n in ["Delay", "Award", "Count", "Pause", "Slide"] {
         assert!(theme.metric(&format!("Standing.{n}")).is_some(), "{n}");
     }
+    // The results' offsets of a play kept before its notes' places in
+    // the beat were (the walk's plays know theirs, and color by them).
+    assert!(theme.color("Graph.Point").is_some());
+    // The colors of a note's place in the beat (the editor's plates and
+    // the results' offsets; the walk's plays have the commonest alone).
+    for n in ["4", "8", "12", "16", "24", "32", "48", "64", "192"] {
+        assert!(theme.color(&format!("Editor.Quant.{n}")).is_some(), "{n}");
+    }
     let used = theme.used();
     let keys = theme.keys();
     let unused: Vec<&String> = keys.difference(&used).collect();
