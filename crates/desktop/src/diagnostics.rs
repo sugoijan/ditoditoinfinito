@@ -13,15 +13,22 @@ use ddi_platform::diagnostics::{AudioFacts, Facts, Graphics, Shell};
 /// shell last saw them.
 static SEEN: Mutex<(Option<Graphics>, Option<f64>)> = Mutex::new((None, None));
 
-/// The window's graphics backend, once its device is made.
-pub fn set_graphics(backend: wgpu::Backend) {
-    let graphics = match backend {
+/// What draws the game, by the window's graphics backend `backend`
+/// (Diagnostics' fact and the usage report's word,
+/// `crate::online::set_gpu`).
+pub fn graphics_of(backend: wgpu::Backend) -> Graphics {
+    match backend {
         wgpu::Backend::Metal => Graphics::Metal,
         wgpu::Backend::Vulkan => Graphics::Vulkan,
         wgpu::Backend::Dx12 => Graphics::Dx12,
         wgpu::Backend::Gl => Graphics::Gl,
         _ => Graphics::Other,
-    };
+    }
+}
+
+/// The window's graphics backend, once its device is made.
+pub fn set_graphics(backend: wgpu::Backend) {
+    let graphics = graphics_of(backend);
     if let Ok(mut seen) = SEEN.lock() {
         seen.0 = Some(graphics);
     }

@@ -202,11 +202,12 @@ thread_local! {
 
 /// The window's graphics backend, as the usage report names it.
 pub fn set_gpu(backend: wgpu::Backend) {
-    let gpu = match backend {
-        wgpu::Backend::Metal => "metal",
-        wgpu::Backend::Vulkan => "vulkan",
-        wgpu::Backend::Dx12 => "dx12",
-        wgpu::Backend::Gl => "gl",
+    use ddi_platform::diagnostics::Graphics;
+    let gpu = match crate::diagnostics::graphics_of(backend) {
+        Graphics::Metal => "metal",
+        Graphics::Vulkan => "vulkan",
+        Graphics::Dx12 => "dx12",
+        Graphics::Gl => "gl",
         _ => "other",
     };
     if let Ok(mut g) = GPU.lock() {
