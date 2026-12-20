@@ -30,6 +30,9 @@ const READY_MS: u32 = 25_000;
 
 struct Running {
     worker: Worker,
+    /// Which start this worker is ([`State::started`]): a start's timer
+    /// fails its own worker alone, never one started after it.
+    generation: u32,
     ready: bool,
     _on_message: Closure<dyn FnMut(MessageEvent)>,
     _on_error: Closure<dyn FnMut(Event)>,
@@ -51,6 +54,8 @@ struct State {
     asked: HashMap<u32, ChartDigest>,
     queued: Vec<Object>,
     next: u32,
+    /// Workers started this session.
+    started: u32,
     /// Charts made, and the worker's time making them, ms.
     made: u32,
     ms: f64,
@@ -129,16 +134,26 @@ async fn start() -> Result<(), String> {
     worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
     crate::web::wasm_worker::post_start(&worker, &glue, &wasm, &module)
         .map_err(|e| js_err("starting the rating worker", e))?;
-    STATE.with_borrow_mut(|s| {
+    let generation = STATE.with_borrow_mut(|s| {
+        s.started = s.started.wrapping_add(1);
         s.worker = Some(Running {
             worker,
+            generation: s.started,
             ready: false,
             _on_message: on_message,
             _on_error: on_error,
-        })
+        });
+        s.started
     });
-    gloo::timers::callback::Timeout::new(READY_MS, || {
-        if STATE.with_borrow(|s| s.worker.as_ref().is_some_and(|w| !w.ready)) {
+    // This worker's, if it is still the one running and not ready: one
+    // ended idle and another started since keeps its own time (review 8).
+    gloo::timers::callback::Timeout::new(READY_MS, move || {
+        let late = STATE.with_borrow(|s| {
+            s.worker
+                .as_ref()
+                .is_some_and(|w| w.generation == generation && !w.ready)
+        });
+        if late {
             lost("the rating worker did not start in time");
         }
     })
