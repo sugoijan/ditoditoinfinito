@@ -56,8 +56,8 @@
 //! (its text never made smaller): on Stage the judgments, the combo, life,
 //! the grade; on the Standings the earlier stages' points, the first
 //! stage's first; on Stats when they went out, then the chart; Combined
-//! the judgments, the combo, life, the grade, the stage's place
-//! ([`columns`]). The tabs' buttons narrow to fit, their words whole.
+//! the attacks' three, the judgments, the combo, life, the grade, the
+//! stage's place ([`columns`]). The tabs' buttons narrow to fit, their words whole.
 //!
 //! The room is read, never changed: what a line shows is
 //! [`crate::state::room::StageTable`]. The screen keeps the room's

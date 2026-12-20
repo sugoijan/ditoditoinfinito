@@ -140,10 +140,15 @@ const THEME_NAMED: &[&str] = &[
     "ResultsClip",
     "PanelSet0",
     "Extra",
-    // A multiplayer stage's results: its tabs and its standings.
+    // A multiplayer stage's results: its tabs and its tables (Stage and
+    // Stats since round RT).
+    "Tab.Stage",
     "Tab.Standings",
+    "Tab.Stats",
     "Tab.Graphs",
+    "Panel.Stage",
     "Panel.Standings",
+    "Panel.Stats",
 ];
 
 /// The actors whose places the debug view gives.
