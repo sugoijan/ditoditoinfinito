@@ -60,7 +60,8 @@ impl Kind {
         }
     }
 
-    fn derivation(self, source: usize) -> Derivation {
+    /// A version of this kind made from the song's chart `source`.
+    pub fn derivation(self, source: usize) -> Derivation {
         match self {
             Kind::WithoutOnigiri => Derivation::WithoutOnigiri { source },
             Kind::WithoutCenter => Derivation::WithoutCenter { source },
@@ -78,6 +79,11 @@ impl Kind {
             Kind::FromPumpSingle => "from-pump-single",
             Kind::FromFiveKeys => "from-five-keys",
         }
+    }
+
+    /// The kind whose [`Kind::key`] is `key`, if any.
+    pub fn from_key(key: &str) -> Option<Kind> {
+        KINDS.into_iter().find(|k| k.key() == key)
     }
 }
 
@@ -349,6 +355,20 @@ mod tests {
     use super::*;
     use crate::formats::danoni::{self, Dos, DosFlags};
     use crate::{Glyph, NoteKind};
+
+    /// Each kind is read back from its key, and makes a version of its
+    /// own kind; no other key reads.
+    #[test]
+    fn every_kind_reads_back_from_its_key() {
+        for kind in KINDS {
+            assert_eq!(Kind::from_key(kind.key()), Some(kind));
+            let d = kind.derivation(3);
+            assert_eq!((d.kind(), d.source()), (kind, 3));
+        }
+        for key in ["", "sideways", "Without-Center", "without-center:1"] {
+            assert_eq!(Kind::from_key(key), None, "{key:?}");
+        }
+    }
 
     fn make_song(mode: &str, notes: &str) -> Song {
         let text = format!(

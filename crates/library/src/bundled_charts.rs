@@ -189,20 +189,7 @@ fn derivation(column: &str) -> Option<Option<Derivation>> {
     }
     let (key, source) = column.split_once(':')?;
     let source = source.parse().ok()?;
-    let kind = [
-        Kind::WithoutOnigiri,
-        Kind::WithoutCenter,
-        Kind::FromPumpSingle,
-        Kind::FromFiveKeys,
-    ]
-    .into_iter()
-    .find(|k| k.key() == key)?;
-    Some(Some(match kind {
-        Kind::WithoutOnigiri => Derivation::WithoutOnigiri { source },
-        Kind::WithoutCenter => Derivation::WithoutCenter { source },
-        Kind::FromPumpSingle => Derivation::FromPumpSingle { source },
-        Kind::FromFiveKeys => Derivation::FromFiveKeys { source },
-    }))
+    Some(Some(Kind::from_key(key)?.derivation(source)))
 }
 
 #[cfg(test)]
