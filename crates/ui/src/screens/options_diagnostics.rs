@@ -284,12 +284,12 @@ mod tests {
         let audio = ddi_platform::DeviceFingerprint::new(
             ddi_platform::devices::desktop_audio_id(
                 "CoreAudio",
-                "Jan Example's AirPods",
+                "Ada Example's AirPods",
                 48_000,
                 165,
             ),
             ddi_platform::DeviceFacts::Audio {
-                name: Some("Jan Example's AirPods".into()),
+                name: Some("Ada Example's AirPods".into()),
                 rate: 48_000,
                 latency_ms: 165,
                 link: None,
@@ -297,12 +297,12 @@ mod tests {
         );
         let display = ddi_platform::DeviceFingerprint::new(
             ddi_platform::devices::desktop_display_id(
-                Some("Jan Example's Studio Display"),
+                Some("Ada Example's Studio Display"),
                 2560,
                 1440,
                 2.0,
             ),
-            "Jan Example's Studio Display",
+            "Ada Example's Studio Display",
         );
         Settings::set_profile_offset(&mut s.audio_profiles, &audio, 0.012);
         Settings::set_profile_offset(&mut s.display_profiles, &display, -0.0035);
@@ -319,7 +319,7 @@ mod tests {
         ddi_l10n::set_language("en");
         let (s, in_use) = personal();
         let pads = [
-            pad("Jan Example's Pad (Vendor: 045e Product: 0b13)", true),
+            pad("Ada Example's Pad (Vendor: 045e Product: 0b13)", true),
             pad("Dance pad", false),
         ];
         let r = report(&s, &pads, desktop(), &in_use);
@@ -376,8 +376,8 @@ mod tests {
         storage::install(std::rc::Rc::new(MemoryStore::default()));
         ddi_l10n::set_language("en");
         let (mut s, in_use) = personal();
-        s.noteskin = Some("folder:/Users/janexample/Songs/Skin".into());
-        let pads = [pad("Jan Example's Pad (Vendor: 045e Product: 0b13)", true)];
+        s.noteskin = Some("folder:/Users/adaexample/Songs/Skin".into());
+        let pads = [pad("Ada Example's Pad (Vendor: 045e Product: 0b13)", true)];
         let r = report(&s, &pads, desktop(), &in_use);
         let shown: Vec<String> = shown(&r).into_iter().map(String::from).collect();
         for text in [copy_text(&r), shown.join("\n")] {
