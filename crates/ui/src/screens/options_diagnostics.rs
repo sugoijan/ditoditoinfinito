@@ -22,7 +22,7 @@ use ddi_l10n::msg::options as m;
 use ddi_platform::diagnostics::{Facts, Shell};
 
 use super::calibration::InUse;
-use super::data::Platform;
+use super::data::{Platform, trim_number};
 use crate::state::settings::Settings;
 
 /// The dialog's name among the layers.
@@ -143,20 +143,9 @@ fn word(v: &Option<String>) -> Option<String> {
         .then(|| v.to_string())
 }
 
-/// `v` with at most `places` decimals, its trailing zeros dropped.
-fn number(v: f64, places: usize) -> String {
-    let s = format!("{v:.places$}");
-    let s = if s.contains('.') {
-        s.trim_end_matches('0').trim_end_matches('.').to_string()
-    } else {
-        s
-    };
-    if s == "-0" { "0".into() } else { s }
-}
-
 /// An offset in milliseconds with its sign ("+12", "-3.5", "0").
 fn signed(ms: f64) -> String {
-    let s = number(ms, 1);
+    let s = trim_number(ms, 1);
     if s == "0" || s.starts_with('-') {
         s
     } else {
@@ -191,12 +180,12 @@ fn lines(r: &Report) -> Vec<Line> {
     out.extend(
         a.output_latency_ms
             .filter(|l| l.is_finite() && *l >= 0.0)
-            .map(|l| Line::Latency(number(l, 1))),
+            .map(|l| Line::Latency(trim_number(l, 1))),
     );
     out.extend(
         f.refresh_hz
             .filter(|hz| hz.is_finite() && *hz > 0.0)
-            .map(|hz| Line::Refresh(number(hz, 2))),
+            .map(|hz| Line::Refresh(trim_number(hz, 2))),
     );
     if r.audio_offset_ms.is_finite() {
         out.push(Line::AudioOffset(signed(r.audio_offset_ms)));
@@ -439,9 +428,9 @@ mod tests {
 
     #[test]
     fn numbers_are_written_plainly() {
-        assert_eq!(number(59.94, 2), "59.94");
-        assert_eq!(number(120.0, 2), "120");
-        assert_eq!(number(10.70, 1), "10.7");
+        assert_eq!(trim_number(59.94, 2), "59.94");
+        assert_eq!(trim_number(120.0, 2), "120");
+        assert_eq!(trim_number(10.70, 1), "10.7");
         assert_eq!(signed(12.0), "+12");
         assert_eq!(signed(-3.5), "-3.5");
         assert_eq!(signed(0.0), "0");
