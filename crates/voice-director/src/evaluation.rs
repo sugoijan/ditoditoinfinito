@@ -34,10 +34,20 @@
 //! [`EVALUATION`]. A bar is four beats; the caller says which bar a
 //! judgment falls in (the bar of the time it was judged, so that bars
 //! come in order).
+//!
+//! **Against an expectation by part** (round E4, [`by_part`], every
+//! number PROPOSED, nothing in the game reads it): the same trend, its
+//! band read against what is expected of the player at each bar, with
+//! bands as wide as the trend's spread there ([`Watch::against`]). The
+//! hysteresis, "settled" and the stretches are the same.
+
+mod by_part;
 
 use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
+
+pub use by_part::{Against, BY_PART, ByPart, Edges, Expectation, ExpectedAt, PartExpected};
 
 /// The rule's name, for the record (PROPOSED, round S4a).
 pub const EVALUATION: &str = "evaluation-bands-v0";
@@ -213,6 +223,12 @@ struct Bar {
 #[derive(Clone, Debug)]
 pub struct Watch {
     rule: Evaluation,
+    /// What the trend's band is read against (round E4): the rule's fixed
+    /// bands unless made [`Watch::against`] something else.
+    against: Against,
+    /// What was expected at the last bar ended, where it is read against
+    /// an expectation.
+    expected: Option<ExpectedAt>,
     /// The bar judgments are coming in.
     open: Option<Bar>,
     /// The last bar closed: a judgment of it or one before, come late (an
@@ -241,9 +257,18 @@ pub struct Watch {
 }
 
 impl Watch {
+    /// Against `rule`'s fixed bands (the game's).
     pub fn new(rule: &Evaluation) -> Watch {
+        Watch::against(rule, Against::Fixed(rule.bands.clone()))
+    }
+
+    /// `rule`'s bars and hold, the trend's band read against `against`
+    /// (round E4, the study's).
+    pub fn against(rule: &Evaluation, against: Against) -> Watch {
         Watch {
             rule: rule.clone(),
+            against,
+            expected: None,
             open: None,
             closed: None,
             ended: VecDeque::with_capacity(rule.bars as usize + 1),
@@ -299,7 +324,9 @@ impl Watch {
         }
         self.count += 1;
         let trend = self.trend().unwrap_or(0.0);
-        let band = self.rule.bands.of(trend);
+        let first = self.ended.front().map_or(ended.bar, |b| b.bar);
+        let (band, expected) = self.against.band(first, ended.bar, trend);
+        self.expected = expected;
         self.band = Some(band);
         self.settle(band);
         if let Some(form) = self.settled() {
@@ -390,12 +417,28 @@ impl Watch {
     pub fn bars_ended(&self) -> u32 {
         self.count
     }
+
+    /// What the trend's band is read against.
+    pub fn read_against(&self) -> &Against {
+        &self.against
+    }
+
+    /// What was expected of the trend at the last bar ended, where it is
+    /// read against an expectation (round E4).
+    pub fn expected(&self) -> Option<ExpectedAt> {
+        self.expected
+    }
 }
 
 /// The evaluation of a whole play: each bar with judgments as it ended
 /// (the last at the last judgment's time), `judged` in the order judged.
 pub fn evaluate(rule: &Evaluation, judged: &[Judged]) -> Vec<Point> {
-    let mut w = Watch::new(rule);
+    evaluate_against(rule, &Against::Fixed(rule.bands.clone()), judged)
+}
+
+/// [`evaluate`] with the trend's band read against `against` (round E4).
+pub fn evaluate_against(rule: &Evaluation, against: &Against, judged: &[Judged]) -> Vec<Point> {
+    let mut w = Watch::against(rule, against.clone());
     let mut out: Vec<Point> = judged.iter().filter_map(|j| w.judged(j)).collect();
     if let Some(last) = judged.last() {
         out.extend(w.close_before(i64::MAX, last.at));
@@ -763,6 +806,102 @@ mod tests {
         w.close_before(i64::MAX, 9.0);
         assert_eq!((w.form(), w.band()), (Some(Form::Even), Some(Form::Rough)));
         assert_eq!(w.settled(), None);
+    }
+
+    /// Round E4: a chart with an easy first half and a hard second half,
+    /// played as expected of the player bar by bar. Read against one
+    /// number for the whole song (S5c's bands: flat, k = 0) the easy half
+    /// is On fire and the hard half Rough; against the shape it is Even
+    /// throughout. Against the fixed bands the watch is the game's.
+    #[test]
+    fn a_steady_player_on_an_uneven_chart_is_even_against_the_shape() {
+        let rule = Evaluation::default();
+        let mut shares = steady(0.93, 12);
+        shares.extend(steady(0.67, 12));
+        let judged = bars(&shares, 20);
+        // The shape: the same shares expected, most 1000 a bar; the
+        // spread 2 points on the easy half, 6 on the hard.
+        let parts: Vec<PartExpected> = shares
+            .iter()
+            .enumerate()
+            .map(|(b, s)| PartExpected {
+                points: s.unwrap() * 1000.0,
+                most: 1000.0,
+                spread: if b < 12 { 0.02 } else { 0.06 },
+            })
+            .collect();
+        let usual = 0.80;
+        let by_part = Against::ByPart {
+            rule: ByPart::default(),
+            expectation: Expectation {
+                usual,
+                parts: parts.clone(),
+            },
+        };
+        let points = evaluate_against(&rule, &by_part, &judged);
+        let f = forms(&points);
+        assert!(f[1..].iter().all(|&x| x == Some(Form::Even)), "{f:?}");
+        let one_number = Against::ByPart {
+            rule: ByPart {
+                k: 0.0,
+                ..ByPart::default()
+            },
+            expectation: Expectation::flat(usual),
+        };
+        let f = forms(&evaluate_against(&rule, &one_number, &judged));
+        assert_eq!(f[5], Some(Form::OnFire));
+        assert_eq!(f.last(), Some(&Some(Form::Rough)));
+        // The watch says what it expected: at the last bar the window is
+        // the hard half's, 67% against a whole song of 80%: the usual less
+        // 13 points.
+        let mut w = Watch::against(&rule, by_part.clone());
+        for j in &judged {
+            w.judged(j);
+        }
+        w.close_before(i64::MAX, 99.0);
+        let at = w.expected().unwrap();
+        assert!(
+            (at.expected - 0.67).abs() < 1e-9 && at.spread == 0.06,
+            "{at:?}"
+        );
+        assert_eq!(w.read_against(), &by_part);
+        // The fixed bands made explicit are the plain watch, bar for bar.
+        let fixed = Against::Fixed(rule.bands.clone());
+        assert_eq!(
+            evaluate_against(&rule, &fixed, &judged),
+            evaluate(&rule, &judged)
+        );
+        assert_eq!(Watch::new(&rule).expected(), None);
+        // Made again: the same.
+        assert_eq!(points, evaluate_against(&rule, &by_part, &judged));
+    }
+
+    /// A noisy stretch: the trend 4 points under what is expected for
+    /// bars on end is Rough against one number (3 points) and Even where
+    /// the spread there is 4 points (Rough from 6 under).
+    #[test]
+    fn a_wide_spread_keeps_a_small_dip_even() {
+        let rule = Evaluation::default();
+        let shares = steady(0.71, 12);
+        let judged = bars(&shares, 20);
+        let shape = |spread: f64| Against::ByPart {
+            rule: ByPart::default(),
+            expectation: Expectation {
+                usual: 0.75,
+                parts: vec![
+                    PartExpected {
+                        points: 750.0,
+                        most: 1000.0,
+                        spread,
+                    };
+                    12
+                ],
+            },
+        };
+        let f = forms(&evaluate_against(&rule, &shape(0.0), &judged));
+        assert!(f[1..].iter().all(|&x| x == Some(Form::Rough)), "{f:?}");
+        let f = forms(&evaluate_against(&rule, &shape(0.04), &judged));
+        assert!(f[1..].iter().all(|&x| x == Some(Form::Even)), "{f:?}");
     }
 
     #[test]

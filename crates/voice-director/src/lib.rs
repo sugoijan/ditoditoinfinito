@@ -25,7 +25,8 @@
 //! play's remarks may begin ([`opens`], round S2d). So is the announcer
 //! log's form ([`log`]), what a kept play's director saw and said. So is
 //! the hidden evaluation against fixed bands ([`evaluate`], [`Form`],
-//! round S4a), which nothing in the game calls yet.
+//! round S4a), and against an expectation by part ([`Against`], round
+//! E4, the study's alone).
 
 mod comeback;
 mod evaluation;
@@ -39,8 +40,9 @@ mod words;
 
 pub use comeback::{Comebacks, Gauge, Watch, comebacks};
 pub use evaluation::{
-    Bands, EVALUATION, Evaluation, Form, Judged, Point as EvaluationPoint, Stretches,
-    Watch as EvaluationWatch, evaluate,
+    Against, BY_PART, Bands, ByPart, EVALUATION, Edges, Evaluation, Expectation, ExpectedAt, Form,
+    Judged, PartExpected, Point as EvaluationPoint, Stretches, Watch as EvaluationWatch, evaluate,
+    evaluate_against,
 };
 pub use plays::{Branch, Edge, Phase, PlayType, plays};
 pub use rules::{
