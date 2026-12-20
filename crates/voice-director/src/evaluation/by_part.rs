@@ -23,6 +23,13 @@
 //!
 //! The core takes numbers alone: whatever makes them (the estimator's
 //! expected points by part, a player's history) is the caller's.
+//!
+//! **The hybrid** (round E5a, [`HYBRID`], [`Against::Hybrid`], every
+//! choice PROPOSED, nothing in the game reads it): the rule by part
+//! decides Rough and its own praise; where it says Even, the fixed
+//! bands' praise still applies (a steady good play keeps its "Strong"),
+//! and the fixed bands' Rough never does (a hard stretch played as
+//! expected stays Even). With no usual, the fixed bands, as by part.
 
 use serde::{Deserialize, Serialize};
 
@@ -222,15 +229,42 @@ impl Expectation {
     }
 }
 
+/// The hybrid's name, for the record (PROPOSED, round E5a,
+/// [`Against::Hybrid`]).
+pub const HYBRID: &str = "evaluation-hybrid-v0";
+
+/// The hybrid's band (PROPOSED, round E5a): the band by part `by_part`
+/// decides Rough and its own praise; where it says Even, the fixed
+/// bands' praise `fixed` still applies (Strong or On fire), never the
+/// fixed bands' Rough.
+pub fn hybrid(by_part: Form, fixed: Form) -> Form {
+    match (by_part, fixed) {
+        (Form::Even, Form::Strong | Form::OnFire) => fixed,
+        _ => by_part,
+    }
+}
+
 /// What the trend's band is read against: the fixed bands
-/// (`evaluation-bands-v0`, what the game reads), or an expectation by
-/// part ([`BY_PART`], round E4, the study's alone).
+/// (`evaluation-bands-v0`, what the game reads), an expectation by part
+/// ([`BY_PART`], round E4, the study's alone), or the two together
+/// ([`HYBRID`], round E5a, the study's alone).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Against {
     Fixed(Bands),
     ByPart {
         rule: ByPart,
+        expectation: Expectation,
+    },
+    /// The expectation by part, with the fixed bands' praise kept where
+    /// it says Even ([`hybrid`]). A variant of its own rather than a flag
+    /// of [`ByPart`]: it reads the fixed bands too, which `ByPart` does
+    /// not carry, and it is a rule of its own for the record
+    /// ([`Against::name`]), while the two rules before it stay as they
+    /// were, written and read alike.
+    Hybrid {
+        rule: ByPart,
+        bands: Bands,
         expectation: Expectation,
     },
 }
@@ -255,6 +289,20 @@ impl Against {
         }
     }
 
+    /// The hybrid ([`HYBRID`]) of `rule` and `bands` against
+    /// `expectation` where there is one; else the fixed `bands`, as
+    /// [`Against::expecting`].
+    pub fn hybrid(bands: &Bands, rule: &ByPart, expectation: Option<Expectation>) -> Against {
+        match Against::expecting(bands, rule, expectation) {
+            Against::ByPart { rule, expectation } => Against::Hybrid {
+                rule,
+                bands: bands.clone(),
+                expectation,
+            },
+            fixed => fixed,
+        }
+    }
+
     /// The band of the trend `share` over bars `first` to `last`, and
     /// what was expected there where it is read against an expectation.
     pub fn band(&self, first: i64, last: i64, share: f64) -> (Form, Option<ExpectedAt>) {
@@ -264,6 +312,15 @@ impl Against {
                 let at = expectation.at(first, last);
                 (rule.of(at.expected, at.spread, share), Some(at))
             }
+            Against::Hybrid {
+                rule,
+                bands,
+                expectation,
+            } => {
+                let at = expectation.at(first, last);
+                let by_part = rule.of(at.expected, at.spread, share);
+                (hybrid(by_part, bands.of(share)), Some(at))
+            }
         }
     }
 
@@ -272,6 +329,7 @@ impl Against {
         match self {
             Against::Fixed(_) => super::EVALUATION,
             Against::ByPart { .. } => BY_PART,
+            Against::Hybrid { .. } => HYBRID,
         }
     }
 }
@@ -424,5 +482,53 @@ mod tests {
         let (form, at) = by.band(0, 7, 0.93);
         assert_eq!(form, Form::Strong);
         assert_eq!(at.map(|a| a.expected), Some(0.91));
+    }
+
+    /// Round E5a: by part's Rough and praise stand; its Even takes the
+    /// fixed bands' praise, never their Rough.
+    #[test]
+    fn the_hybrid_keeps_by_part_but_where_it_says_even() {
+        use Form::*;
+        for by_part in Form::ALL {
+            for fixed in Form::ALL {
+                let want = match (by_part, fixed) {
+                    (Even, Strong) => Strong,
+                    (Even, OnFire) => OnFire,
+                    _ => by_part,
+                };
+                assert_eq!(hybrid(by_part, fixed), want, "{by_part:?} {fixed:?}");
+            }
+        }
+    }
+
+    /// Round E5a: the hybrid against an expectation, and the fixed bands
+    /// where there is none.
+    #[test]
+    fn the_hybrid_against_an_expectation_or_the_fixed_bands() {
+        let bands = Bands::default();
+        let rule = ByPart::default();
+        assert_eq!(Against::hybrid(&bands, &rule, None), Against::default());
+        assert_eq!(
+            Against::hybrid(&bands, &rule, Some(Expectation::flat(f64::NAN))),
+            Against::default()
+        );
+        let at = |usual: f64, share: f64| {
+            let against = Against::hybrid(&bands, &rule, Some(Expectation::flat(usual)));
+            assert_eq!(against.name(), HYBRID);
+            let (form, expected) = against.band(0, 7, share);
+            assert_eq!(expected.map(|e| e.expected), Some(usual));
+            let by_part = Against::expecting(&bands, &rule, Some(Expectation::flat(usual)));
+            (form, by_part.band(0, 7, share).0, bands.of(share))
+        };
+        // Playing as usual at 91%: by part Even, the fixed bands' Strong.
+        assert_eq!(at(0.91, 0.91), (Form::Strong, Form::Even, Form::Strong));
+        // 4 points under a usual of 90%: Rough, whatever the fixed say.
+        assert_eq!(at(0.90, 0.86), (Form::Rough, Form::Rough, Form::Even));
+        // Under 60% where 57% is usual: Even, never the fixed Rough.
+        assert_eq!(at(0.57, 0.55), (Form::Even, Form::Even, Form::Rough));
+        // Over a usual of 70% by 10 points: by part's own praise.
+        assert_eq!(at(0.70, 0.80), (Form::Strong, Form::Strong, Form::Even));
+        // 98% and up: On fire in all three.
+        assert_eq!(at(0.99, 0.985), (Form::OnFire, Form::OnFire, Form::OnFire));
     }
 }

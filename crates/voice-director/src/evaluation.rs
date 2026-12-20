@@ -39,7 +39,9 @@
 //! number PROPOSED, nothing in the game reads it): the same trend, its
 //! band read against what is expected of the player at each bar, with
 //! bands as wide as the trend's spread there ([`Watch::against`]). The
-//! hysteresis, "settled" and the stretches are the same.
+//! hysteresis, "settled" and the stretches are the same. **The hybrid**
+//! (round E5a, [`by_part::hybrid`], PROPOSED, nothing in the game reads
+//! it either): by part, but where it says Even the fixed bands' praise.
 
 mod by_part;
 
@@ -48,7 +50,8 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize};
 
 pub use by_part::{
-    Against, BY_PART, ByPart, Edges, Expectation, ExpectedAt, MOST_EXPECTED, PartExpected,
+    Against, BY_PART, ByPart, Edges, Expectation, ExpectedAt, HYBRID, MOST_EXPECTED, PartExpected,
+    hybrid,
 };
 
 /// The rule's name, for the record (PROPOSED, round S4a).
@@ -876,6 +879,52 @@ mod tests {
         assert_eq!(Watch::new(&rule).expected(), None);
         // Made again: the same.
         assert_eq!(points, evaluate_against(&rule, &by_part, &judged));
+    }
+
+    /// Round E5a: the same steady player read by the hybrid keeps the
+    /// fixed bands' Strong on the easy half (where by part says Even) and
+    /// is Even on the hard half; a collapse there is Rough, as by part.
+    #[test]
+    fn the_hybrid_keeps_a_steady_good_stretch_s_praise() {
+        let rule = Evaluation::default();
+        let mut shares = steady(0.93, 12);
+        shares.extend(steady(0.67, 12));
+        let parts: Vec<PartExpected> = shares
+            .iter()
+            .enumerate()
+            .map(|(b, s)| PartExpected {
+                points: s.unwrap() * 1000.0,
+                most: 1000.0,
+                spread: if b < 12 { 0.02 } else { 0.06 },
+            })
+            .collect();
+        let expectation = Expectation { usual: 0.80, parts };
+        let hybrid = Against::hybrid(&rule.bands, &ByPart::default(), Some(expectation.clone()));
+        let f = forms(&evaluate_against(&rule, &hybrid, &bars(&shares, 20)));
+        assert!(f[1..12].iter().all(|&x| x == Some(Form::Strong)), "{f:?}");
+        assert!(f[21..].iter().all(|&x| x == Some(Form::Even)), "{f:?}");
+        // Four bars of a collapse at 45% in the hard half: Rough, then
+        // Even again as the window leaves it.
+        let mut fallen = shares.clone();
+        fallen.splice(16..20, [Some(0.45); 4]);
+        fallen.extend(steady(0.67, 12));
+        let mut parts = expectation.parts.clone();
+        parts.extend(vec![parts[23]; 12]);
+        let against = Against::hybrid(
+            &rule.bands,
+            &ByPart::default(),
+            Some(Expectation { usual: 0.80, parts }),
+        );
+        let f = forms(&evaluate_against(&rule, &against, &bars(&fallen, 20)));
+        assert!(f[17..24].contains(&Some(Form::Rough)), "{f:?}");
+        assert_eq!(f.last(), Some(&Some(Form::Even)), "{f:?}");
+        let mut w = Watch::against(&rule, against.clone());
+        for j in &bars(&fallen, 20) {
+            w.judged(j);
+        }
+        w.close_before(i64::MAX, 99.0);
+        assert!(w.expected().is_some());
+        assert_eq!(w.read_against().name(), HYBRID);
     }
 
     /// A noisy stretch: the trend 4 points under what is expected for
