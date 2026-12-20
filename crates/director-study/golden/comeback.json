@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "gameplay comeback"
+    
   ],
   "moments": [
     {
@@ -151,8 +151,9 @@
         "at": 39.0,
         "line": "gameplay comeback",
         "take": 0,
-        "voiced_end": 40.0,
-        "sound_end": 40.6
+        "file": "Clank/en/gameplay comeback/back-from-the-brink.mp3",
+        "voiced_end": 40.02,
+        "sound_end": 40.75
       }
     ],
     "trace": [
@@ -296,14 +297,14 @@
             "step": "said",
             "at": 39.0,
             "take": 0,
-            "voiced_end": 40.0,
-            "sound_end": 40.6,
+            "voiced_end": 40.02,
+            "sound_end": 40.75,
             "sound": 1
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 39.00 (take 1): its voice to 40.00, its sound to 40.60."
+          "Said at 39.00 (take 1): its voice to 40.02, its sound to 40.75."
         ],
         "state": {
           "at": 39.0,
@@ -425,8 +426,8 @@
           "class": "event",
           "sense": "praise",
           "start": 39.0,
-          "voiced_end": 40.0,
-          "sound_end": 40.6
+          "voiced_end": 40.02,
+          "sound_end": 40.75
         },
         "waiting": [
           
@@ -444,7 +445,7 @@
         ]
       },
       {
-        "at": 40.0,
+        "at": 40.02,
         "speaking": {
           "entry": 3,
           "kind": "comeback",
@@ -452,8 +453,8 @@
           "class": "event",
           "sense": "praise",
           "start": 39.0,
-          "voiced_end": 40.0,
-          "sound_end": 40.6
+          "voiced_end": 40.02,
+          "sound_end": 40.75
         },
         "waiting": [
           
@@ -471,7 +472,7 @@
         ]
       },
       {
-        "at": 40.6,
+        "at": 40.75,
         "speaking": null,
         "waiting": [
           

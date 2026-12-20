@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "gameplay retort"
+    
   ],
   "moments": [
     {
@@ -67,8 +67,9 @@
         "at": 21.6,
         "line": "gameplay retort",
         "take": 0,
-        "voiced_end": 22.6,
-        "sound_end": 23.200000000000003
+        "file": "Clank/en/gameplay retort/ah-i-jinxed-it.mp3",
+        "voiced_end": 22.76,
+        "sound_end": 23.533
       }
     ],
     "trace": [
@@ -136,15 +137,15 @@
             "step": "said",
             "at": 21.6,
             "take": 0,
-            "voiced_end": 22.6,
-            "sound_end": 23.200000000000003,
+            "voiced_end": 22.76,
+            "sound_end": 23.533,
             "sound": 1
           }
         ],
         "fate": "said",
         "words": [
           "Raised by the director: a mistake landed while #0 milestone (praise) was being said or just after.",
-          "Said at 21.60 (take 1): its voice to 22.60, its sound to 23.20."
+          "Said at 21.60 (take 1): its voice to 22.76, its sound to 23.53."
         ],
         "state": {
           "at": 21.6,
@@ -208,8 +209,8 @@
             "class": "event",
             "sense": "neutral",
             "start": 21.6,
-            "voiced_end": 22.6,
-            "sound_end": 23.200000000000003
+            "voiced_end": 22.76,
+            "sound_end": 23.533
           },
           "waiting": [
             
@@ -261,8 +262,8 @@
             "class": "event",
             "sense": "neutral",
             "start": 21.6,
-            "voiced_end": 22.6,
-            "sound_end": 23.200000000000003
+            "voiced_end": 22.76,
+            "sound_end": 23.533
           },
           "waiting": [
             
@@ -345,8 +346,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 21.6,
-          "voiced_end": 22.6,
-          "sound_end": 23.200000000000003
+          "voiced_end": 22.76,
+          "sound_end": 23.533
         },
         "waiting": [
           
@@ -364,7 +365,7 @@
         ]
       },
       {
-        "at": 22.6,
+        "at": 22.76,
         "speaking": {
           "entry": 1,
           "kind": "retort",
@@ -372,8 +373,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 21.6,
-          "voiced_end": 22.6,
-          "sound_end": 23.200000000000003
+          "voiced_end": 22.76,
+          "sound_end": 23.533
         },
         "waiting": [
           
@@ -391,7 +392,7 @@
         ]
       },
       {
-        "at": 23.200000000000003,
+        "at": 23.533,
         "speaking": null,
         "waiting": [
           

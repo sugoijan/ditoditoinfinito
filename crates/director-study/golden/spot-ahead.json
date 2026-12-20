@@ -1,7 +1,6 @@
 {
   "assumed": [
-    "gameplay spot ahead",
-    "gameplay spot clean"
+    
   ],
   "moments": [
     {
@@ -65,8 +64,9 @@
         "at": 16.88,
         "line": "gameplay spot ahead",
         "take": 0,
-        "voiced_end": 17.88,
-        "sound_end": 18.48
+        "file": "Clank/en/gameplay spot ahead/that-part-s-next.mp3",
+        "voiced_end": 18.11,
+        "sound_end": 18.761
       },
       {
         "do": "start",
@@ -75,8 +75,9 @@
         "at": 26.0,
         "line": "gameplay spot clean",
         "take": 0,
-        "voiced_end": 27.0,
-        "sound_end": 27.6
+        "file": "Clank/en/gameplay spot clean/clean-through-that-tricky-part.mp3",
+        "voiced_end": 27.73,
+        "sound_end": 28.456
       }
     ],
     "trace": [
@@ -133,28 +134,28 @@
         "class": "event",
         "sense": "neutral",
         "line": "gameplay spot ahead",
-        "until": 19.0,
+        "until": 18.77,
         "subject": null,
         "steps": [
           {
             "step": "waited",
             "at": 16.0,
             "behind": 0,
-            "until": 19.0
+            "until": 18.77
           },
           {
             "step": "said",
             "at": 16.88,
             "take": 0,
-            "voiced_end": 17.88,
-            "sound_end": 18.48,
+            "voiced_end": 18.11,
+            "sound_end": 18.761,
             "sound": 1
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 16.00, #0 milestone (Remark) was speaking: a new Event waits for its voiced end, still worth saying until 19.00.",
-          "Said at 16.88 (take 1): its voice to 17.88, its sound to 18.48."
+          "At 16.00, #0 milestone (Remark) was speaking: a new Event waits for its voiced end, still worth saying until 18.77.",
+          "Said at 16.88 (take 1): its voice to 18.11, its sound to 18.76."
         ],
         "state": {
           "at": 16.0,
@@ -200,14 +201,14 @@
             "step": "said",
             "at": 26.0,
             "take": 0,
-            "voiced_end": 27.0,
-            "sound_end": 27.6,
+            "voiced_end": 27.73,
+            "sound_end": 28.456,
             "sound": 2
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 26.00 (take 1): its voice to 27.00, its sound to 27.60."
+          "Said at 26.00 (take 1): its voice to 27.73, its sound to 28.46."
         ],
         "state": {
           "at": 26.0,
@@ -246,13 +247,13 @@
             "reason": {
               "why": "no_time",
               "by": 38.0,
-              "voiced": 1.0
+              "voiced": 1.19
             }
           }
         ],
         "fate": "dropped",
         "words": [
-          "Dropped at 37.50: its voice (1.00 s) could no longer end by 38.00, where it must have ended (O7: the warning before a trouble spot ends before the spot)."
+          "Dropped at 37.50: its voice (1.19 s) could no longer end by 38.00, where it must have ended (O7: the warning before a trouble spot ends before the spot)."
         ],
         "state": {
           "at": 37.5,
@@ -319,7 +320,7 @@
             "entry": 1,
             "kind": "spot_ahead",
             "class": "event",
-            "until": 19.0
+            "until": 18.77
           }
         ],
         "cooldowns": [
@@ -343,8 +344,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 16.88,
-          "voiced_end": 17.88,
-          "sound_end": 18.48
+          "voiced_end": 18.11,
+          "sound_end": 18.761
         },
         "waiting": [
           
@@ -362,7 +363,7 @@
         ]
       },
       {
-        "at": 17.88,
+        "at": 18.11,
         "speaking": {
           "entry": 1,
           "kind": "spot_ahead",
@@ -370,8 +371,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 16.88,
-          "voiced_end": 17.88,
-          "sound_end": 18.48
+          "voiced_end": 18.11,
+          "sound_end": 18.761
         },
         "waiting": [
           
@@ -389,7 +390,7 @@
         ]
       },
       {
-        "at": 18.48,
+        "at": 18.761,
         "speaking": null,
         "waiting": [
           
@@ -415,8 +416,8 @@
           "class": "event",
           "sense": "praise",
           "start": 26.0,
-          "voiced_end": 27.0,
-          "sound_end": 27.6
+          "voiced_end": 27.73,
+          "sound_end": 28.456
         },
         "waiting": [
           
@@ -434,7 +435,7 @@
         ]
       },
       {
-        "at": 27.0,
+        "at": 27.73,
         "speaking": {
           "entry": 2,
           "kind": "spot_clean",
@@ -442,8 +443,8 @@
           "class": "event",
           "sense": "praise",
           "start": 26.0,
-          "voiced_end": 27.0,
-          "sound_end": 27.6
+          "voiced_end": 27.73,
+          "sound_end": 28.456
         },
         "waiting": [
           
@@ -461,7 +462,7 @@
         ]
       },
       {
-        "at": 27.6,
+        "at": 28.456,
         "speaking": null,
         "waiting": [
           

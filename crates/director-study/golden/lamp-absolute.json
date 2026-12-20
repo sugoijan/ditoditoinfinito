@@ -209,33 +209,33 @@
         "sound": 2,
         "entry": 2,
         "at": 36.0,
-        "line": "evaluation aaaa",
+        "line": "evaluation grade absolute",
         "take": 0,
-        "file": "Clank/en/evaluation aaaa/masterful.mp3",
-        "voiced_end": 36.95,
-        "sound_end": 37.646
+        "file": "Clank/en/evaluation grade absolute/absolute-dito-every-step-perfect.mp3",
+        "voiced_end": 38.61,
+        "sound_end": 39.265
       },
       {
         "do": "start",
         "sound": 3,
         "entry": 3,
-        "at": 36.95,
+        "at": 38.61,
         "line": "evaluation new record",
         "take": 0,
         "file": "Clank/en/evaluation new record/a-new-record.mp3",
-        "voiced_end": 37.940000000000005,
-        "sound_end": 38.7
+        "voiced_end": 39.6,
+        "sound_end": 40.36
       },
       {
         "do": "start",
         "sound": 4,
         "entry": 4,
-        "at": 37.940000000000005,
+        "at": 39.6,
         "line": "evaluation cheer",
         "take": 0,
         "file": "Clank/en/evaluation cheer/bravo.mp3",
-        "voiced_end": 38.67,
-        "sound_end": 39.324000000000005
+        "voiced_end": 40.33,
+        "sound_end": 40.984
       }
     ],
     "trace": [
@@ -335,29 +335,23 @@
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
-        "line": "evaluation aaaa",
+        "line": "evaluation grade absolute",
         "until": null,
         "subject": null,
         "place": "results",
         "steps": [
           {
-            "step": "fell_back",
-            "wanted": "evaluation grade absolute",
-            "said": "evaluation aaaa"
-          },
-          {
             "step": "said",
             "at": 36.0,
             "take": 0,
-            "voiced_end": 36.95,
-            "sound_end": 37.646,
+            "voiced_end": 38.61,
+            "sound_end": 39.265,
             "sound": 2
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"evaluation grade absolute\"; its fallback \"evaluation aaaa\" is said instead.",
-          "Said at 36.00 (take 1): its voice to 36.95, its sound to 37.65."
+          "Said at 36.00 (take 1): its voice to 38.61, its sound to 39.27."
         ],
         "state": {
           "at": 36.0,
@@ -399,29 +393,29 @@
           },
           {
             "step": "said",
-            "at": 36.95,
+            "at": 38.61,
             "take": 0,
-            "voiced_end": 37.940000000000005,
-            "sound_end": 38.7,
+            "voiced_end": 39.6,
+            "sound_end": 40.36,
             "sound": 3
           }
         ],
         "fate": "waited_then_said",
         "words": [
           "At 36.00, #2 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 36.95 (take 1): its voice to 37.94, its sound to 38.70."
+          "Said at 38.61 (take 1): its voice to 39.60, its sound to 40.36."
         ],
         "state": {
           "at": 36.0,
           "speaking": {
             "entry": 2,
             "kind": "grade",
-            "line": "evaluation aaaa",
+            "line": "evaluation grade absolute",
             "class": "outcome",
             "sense": "neutral",
             "start": 36.0,
-            "voiced_end": 36.95,
-            "sound_end": 37.646
+            "voiced_end": 38.61,
+            "sound_end": 39.265
           },
           "waiting": [
             
@@ -460,29 +454,29 @@
           },
           {
             "step": "said",
-            "at": 37.940000000000005,
+            "at": 39.6,
             "take": 0,
-            "voiced_end": 38.67,
-            "sound_end": 39.324000000000005,
+            "voiced_end": 40.33,
+            "sound_end": 40.984,
             "sound": 4
           }
         ],
         "fate": "waited_then_said",
         "words": [
           "At 36.00, #2 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 37.94 (take 1): its voice to 38.67, its sound to 39.32."
+          "Said at 39.60 (take 1): its voice to 40.33, its sound to 40.98."
         ],
         "state": {
           "at": 36.0,
           "speaking": {
             "entry": 2,
             "kind": "grade",
-            "line": "evaluation aaaa",
+            "line": "evaluation grade absolute",
             "class": "outcome",
             "sense": "neutral",
             "start": 36.0,
-            "voiced_end": 36.95,
-            "sound_end": 37.646
+            "voiced_end": 38.61,
+            "sound_end": 39.265
           },
           "waiting": [
             {
@@ -656,12 +650,12 @@
         "speaking": {
           "entry": 2,
           "kind": "grade",
-          "line": "evaluation aaaa",
+          "line": "evaluation grade absolute",
           "class": "outcome",
           "sense": "neutral",
           "start": 36.0,
-          "voiced_end": 36.95,
-          "sound_end": 37.646
+          "voiced_end": 38.61,
+          "sound_end": 39.265
         },
         "waiting": [
           {
@@ -690,16 +684,16 @@
         ]
       },
       {
-        "at": 36.95,
+        "at": 38.61,
         "speaking": {
           "entry": 3,
           "kind": "new_record",
           "line": "evaluation new record",
           "class": "outcome",
           "sense": "praise",
-          "start": 36.95,
-          "voiced_end": 37.940000000000005,
-          "sound_end": 38.7
+          "start": 38.61,
+          "voiced_end": 39.6,
+          "sound_end": 40.36
         },
         "waiting": [
           {
@@ -722,16 +716,16 @@
         ]
       },
       {
-        "at": 37.940000000000005,
+        "at": 39.6,
         "speaking": {
           "entry": 4,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 37.940000000000005,
-          "voiced_end": 38.67,
-          "sound_end": 39.324000000000005
+          "start": 39.6,
+          "voiced_end": 40.33,
+          "sound_end": 40.984
         },
         "waiting": [
           
@@ -749,16 +743,16 @@
         ]
       },
       {
-        "at": 38.67,
+        "at": 40.33,
         "speaking": {
           "entry": 4,
           "kind": "cheer",
           "line": "evaluation cheer",
           "class": "outcome",
           "sense": "praise",
-          "start": 37.940000000000005,
-          "voiced_end": 38.67,
-          "sound_end": 39.324000000000005
+          "start": 39.6,
+          "voiced_end": 40.33,
+          "sound_end": 40.984
         },
         "waiting": [
           
@@ -776,7 +770,7 @@
         ]
       },
       {
-        "at": 39.324000000000005,
+        "at": 40.984,
         "speaking": null,
         "waiting": [
           

@@ -73,11 +73,11 @@
         "sound": 2,
         "entry": 1,
         "at": 61.2,
-        "line": "gameplay combo stopped",
+        "line": "gameplay retort",
         "take": 0,
-        "file": "Clank/en/gameplay combo stopped/combo-broken.mp3",
-        "voiced_end": 62.330000000000005,
-        "sound_end": 63.002
+        "file": "Clank/en/gameplay retort/ah-i-jinxed-it.mp3",
+        "voiced_end": 62.36,
+        "sound_end": 63.133
       }
     ],
     "trace": [
@@ -107,14 +107,14 @@
             "by": 1,
             "fade": 0.06,
             "shape": "linear",
-            "rule": "table",
+            "rule": "retort",
             "next": 61.2
           }
         ],
         "fate": "said_then_cut",
         "words": [
           "Said at 60.00 (take 1): its voice to 61.38, its sound to 62.06.",
-          "Cut at 61.20 by #1 combo_broken: the table cuts a Remark line for a new Urgent; faded over 60 ms (linear); the next line starts at 61.200, over the fade's last 60 ms."
+          "Cut at 61.20 by #1 retort: the retort cuts the praise it answers (O4: cuts); faded over 60 ms (linear); the next line starts at 61.200, over the fade's last 60 ms."
         ],
         "state": {
           "at": 60.0,
@@ -138,27 +138,32 @@
       {
         "id": 1,
         "at": 61.2,
-        "kind": "combo_broken",
-        "moment": 1,
+        "kind": "retort",
+        "moment": null,
         "source": 2,
-        "class": "urgent",
-        "sense": "bad_news",
-        "line": "gameplay combo stopped",
-        "until": 61.800000000000004,
+        "class": "event",
+        "sense": "neutral",
+        "line": "gameplay retort",
+        "until": 61.78,
         "subject": 2,
         "steps": [
+          {
+            "step": "raised",
+            "answering": 0
+          },
           {
             "step": "said",
             "at": 61.2,
             "take": 0,
-            "voiced_end": 62.330000000000005,
-            "sound_end": 63.002,
+            "voiced_end": 62.36,
+            "sound_end": 63.133,
             "sound": 2
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 61.20 (take 1): its voice to 62.33, its sound to 63.00."
+          "Raised by the director: a mistake landed while #0 milestone (praise) was being said or just after.",
+          "Said at 61.20 (take 1): its voice to 62.36, its sound to 63.13."
         ],
         "state": {
           "at": 61.2,
@@ -191,6 +196,64 @@
       {
         "id": 2,
         "at": 61.2,
+        "kind": "combo_broken",
+        "moment": 1,
+        "source": 2,
+        "class": "urgent",
+        "sense": "bad_news",
+        "line": null,
+        "until": null,
+        "subject": 2,
+        "steps": [
+          {
+            "step": "dropped",
+            "at": 61.2,
+            "reason": {
+              "why": "told_by",
+              "by": 1
+            }
+          }
+        ],
+        "fate": "told",
+        "words": [
+          "Told by #1 retort: one mistake is told once."
+        ],
+        "state": {
+          "at": 61.2,
+          "speaking": {
+            "entry": 1,
+            "kind": "retort",
+            "line": "gameplay retort",
+            "class": "event",
+            "sense": "neutral",
+            "start": 61.2,
+            "voiced_end": 62.36,
+            "sound_end": 63.133
+          },
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 1,
+            "limit": 2,
+            "last": 61.2
+          },
+          "fading": [
+            {
+              "entry": 0,
+              "line": "gameplay 100 combo",
+              "from": 61.2,
+              "until": 61.260000000000005
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 61.2,
         "kind": "mistake",
         "moment": 2,
         "source": 2,
@@ -201,39 +264,40 @@
         "subject": 2,
         "steps": [
           {
-            "step": "noted",
-            "at": 61.2
+            "step": "dropped",
+            "at": 61.2,
+            "reason": {
+              "why": "told_by",
+              "by": 1
+            }
           }
         ],
-        "fate": "noted",
+        "fate": "told",
         "words": [
-          "Noted at 61.20, never said itself: a mistake's marker, which may draw the retort."
+          "Told by #1 retort: one mistake is told once."
         ],
         "state": {
           "at": 61.2,
           "speaking": {
             "entry": 1,
-            "kind": "combo_broken",
-            "line": "gameplay combo stopped",
-            "class": "urgent",
-            "sense": "bad_news",
+            "kind": "retort",
+            "line": "gameplay retort",
+            "class": "event",
+            "sense": "neutral",
             "start": 61.2,
-            "voiced_end": 62.330000000000005,
-            "sound_end": 63.002
+            "voiced_end": 62.36,
+            "sound_end": 63.133
           },
           "waiting": [
             
           ],
           "cooldowns": [
-            {
-              "family": "combo_broken",
-              "until": 63.2
-            }
+            
           ],
           "retort": {
-            "used": 0,
+            "used": 1,
             "limit": 2,
-            "last": null
+            "last": 61.2
           },
           "fading": [
             {
@@ -278,27 +342,24 @@
         "at": 61.2,
         "speaking": {
           "entry": 1,
-          "kind": "combo_broken",
-          "line": "gameplay combo stopped",
-          "class": "urgent",
-          "sense": "bad_news",
+          "kind": "retort",
+          "line": "gameplay retort",
+          "class": "event",
+          "sense": "neutral",
           "start": 61.2,
-          "voiced_end": 62.330000000000005,
-          "sound_end": 63.002
+          "voiced_end": 62.36,
+          "sound_end": 63.133
         },
         "waiting": [
           
         ],
         "cooldowns": [
-          {
-            "family": "combo_broken",
-            "until": 63.2
-          }
+          
         ],
         "retort": {
-          "used": 0,
+          "used": 1,
           "limit": 2,
-          "last": null
+          "last": 61.2
         },
         "fading": [
           {
@@ -310,51 +371,45 @@
         ]
       },
       {
-        "at": 62.330000000000005,
+        "at": 62.36,
         "speaking": {
           "entry": 1,
-          "kind": "combo_broken",
-          "line": "gameplay combo stopped",
-          "class": "urgent",
-          "sense": "bad_news",
+          "kind": "retort",
+          "line": "gameplay retort",
+          "class": "event",
+          "sense": "neutral",
           "start": 61.2,
-          "voiced_end": 62.330000000000005,
-          "sound_end": 63.002
+          "voiced_end": 62.36,
+          "sound_end": 63.133
         },
         "waiting": [
           
         ],
         "cooldowns": [
-          {
-            "family": "combo_broken",
-            "until": 63.2
-          }
+          
         ],
         "retort": {
-          "used": 0,
+          "used": 1,
           "limit": 2,
-          "last": null
+          "last": 61.2
         },
         "fading": [
           
         ]
       },
       {
-        "at": 63.002,
+        "at": 63.133,
         "speaking": null,
         "waiting": [
           
         ],
         "cooldowns": [
-          {
-            "family": "combo_broken",
-            "until": 63.2
-          }
+          
         ],
         "retort": {
-          "used": 0,
+          "used": 1,
           "limit": 2,
-          "last": null
+          "last": 61.2
         },
         "fading": [
           

@@ -1,9 +1,6 @@
 {
   "assumed": [
-    "select music comment chasing",
-    "select music comment favorite",
-    "select music comment stretch",
-    "select music comment comfortable"
+    
   ],
   "moments": [
     {
@@ -82,8 +79,9 @@
         "at": 10.0,
         "line": "select music comment chasing",
         "take": 0,
-        "voiced_end": 11.0,
-        "sound_end": 11.6
+        "file": "Clank/en/select music comment chasing/back-to-chase-it-again.mp3",
+        "voiced_end": 11.46,
+        "sound_end": 12.142
       },
       {
         "do": "start",
@@ -92,8 +90,9 @@
         "at": 15.0,
         "line": "select music comment favorite",
         "take": 0,
-        "voiced_end": 16.0,
-        "sound_end": 16.6
+        "file": "Clank/en/select music comment favorite/ah-a-favorite.mp3",
+        "voiced_end": 16.36,
+        "sound_end": 17.064
       },
       {
         "do": "start",
@@ -102,8 +101,9 @@
         "at": 20.0,
         "line": "select music comment stretch",
         "take": 0,
-        "voiced_end": 21.0,
-        "sound_end": 21.6
+        "file": "Clank/en/select music comment stretch/reaching-higher-today.mp3",
+        "voiced_end": 21.32,
+        "sound_end": 22.011
       },
       {
         "do": "start",
@@ -112,8 +112,9 @@
         "at": 25.0,
         "line": "select music comment comfortable",
         "take": 0,
-        "voiced_end": 26.0,
-        "sound_end": 26.6
+        "file": "Clank/en/select music comment comfortable/right-in-your-comfort-zone.mp3",
+        "voiced_end": 26.65,
+        "sound_end": 27.351
       }
     ],
     "trace": [
@@ -221,14 +222,14 @@
             "step": "said",
             "at": 10.0,
             "take": 0,
-            "voiced_end": 11.0,
-            "sound_end": 11.6,
+            "voiced_end": 11.46,
+            "sound_end": 12.142,
             "sound": 2
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 10.00 (take 1): its voice to 11.00, its sound to 11.60."
+          "Said at 10.00 (take 1): its voice to 11.46, its sound to 12.14."
         ],
         "state": {
           "at": 10.0,
@@ -265,14 +266,14 @@
             "step": "said",
             "at": 15.0,
             "take": 0,
-            "voiced_end": 16.0,
-            "sound_end": 16.6,
+            "voiced_end": 16.36,
+            "sound_end": 17.064,
             "sound": 3
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 15.00 (take 1): its voice to 16.00, its sound to 16.60."
+          "Said at 15.00 (take 1): its voice to 16.36, its sound to 17.06."
         ],
         "state": {
           "at": 15.0,
@@ -309,14 +310,14 @@
             "step": "said",
             "at": 20.0,
             "take": 0,
-            "voiced_end": 21.0,
-            "sound_end": 21.6,
+            "voiced_end": 21.32,
+            "sound_end": 22.011,
             "sound": 4
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 20.00 (take 1): its voice to 21.00, its sound to 21.60."
+          "Said at 20.00 (take 1): its voice to 21.32, its sound to 22.01."
         ],
         "state": {
           "at": 20.0,
@@ -353,14 +354,14 @@
             "step": "said",
             "at": 25.0,
             "take": 0,
-            "voiced_end": 26.0,
-            "sound_end": 26.6,
+            "voiced_end": 26.65,
+            "sound_end": 27.351,
             "sound": 5
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 25.00 (take 1): its voice to 26.00, its sound to 26.60."
+          "Said at 25.00 (take 1): its voice to 26.65, its sound to 27.35."
         ],
         "state": {
           "at": 25.0,
@@ -536,8 +537,8 @@
           "class": "event",
           "sense": "praise",
           "start": 10.0,
-          "voiced_end": 11.0,
-          "sound_end": 11.6
+          "voiced_end": 11.46,
+          "sound_end": 12.142
         },
         "waiting": [
           
@@ -555,7 +556,7 @@
         ]
       },
       {
-        "at": 11.0,
+        "at": 11.46,
         "speaking": {
           "entry": 2,
           "kind": "comment_chasing",
@@ -563,8 +564,8 @@
           "class": "event",
           "sense": "praise",
           "start": 10.0,
-          "voiced_end": 11.0,
-          "sound_end": 11.6
+          "voiced_end": 11.46,
+          "sound_end": 12.142
         },
         "waiting": [
           
@@ -582,7 +583,7 @@
         ]
       },
       {
-        "at": 11.6,
+        "at": 12.142,
         "speaking": null,
         "waiting": [
           
@@ -608,8 +609,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 15.0,
-          "voiced_end": 16.0,
-          "sound_end": 16.6
+          "voiced_end": 16.36,
+          "sound_end": 17.064
         },
         "waiting": [
           
@@ -627,7 +628,7 @@
         ]
       },
       {
-        "at": 16.0,
+        "at": 16.36,
         "speaking": {
           "entry": 3,
           "kind": "comment_favorite",
@@ -635,8 +636,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 15.0,
-          "voiced_end": 16.0,
-          "sound_end": 16.6
+          "voiced_end": 16.36,
+          "sound_end": 17.064
         },
         "waiting": [
           
@@ -654,7 +655,7 @@
         ]
       },
       {
-        "at": 16.6,
+        "at": 17.064,
         "speaking": null,
         "waiting": [
           
@@ -680,8 +681,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 20.0,
-          "voiced_end": 21.0,
-          "sound_end": 21.6
+          "voiced_end": 21.32,
+          "sound_end": 22.011
         },
         "waiting": [
           
@@ -699,7 +700,7 @@
         ]
       },
       {
-        "at": 21.0,
+        "at": 21.32,
         "speaking": {
           "entry": 4,
           "kind": "comment_stretch",
@@ -707,8 +708,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 20.0,
-          "voiced_end": 21.0,
-          "sound_end": 21.6
+          "voiced_end": 21.32,
+          "sound_end": 22.011
         },
         "waiting": [
           
@@ -726,7 +727,7 @@
         ]
       },
       {
-        "at": 21.6,
+        "at": 22.011,
         "speaking": null,
         "waiting": [
           
@@ -752,8 +753,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 25.0,
-          "voiced_end": 26.0,
-          "sound_end": 26.6
+          "voiced_end": 26.65,
+          "sound_end": 27.351
         },
         "waiting": [
           
@@ -771,7 +772,7 @@
         ]
       },
       {
-        "at": 26.0,
+        "at": 26.65,
         "speaking": {
           "entry": 5,
           "kind": "comment_comfortable",
@@ -779,8 +780,8 @@
           "class": "event",
           "sense": "neutral",
           "start": 25.0,
-          "voiced_end": 26.0,
-          "sound_end": 26.6
+          "voiced_end": 26.65,
+          "sound_end": 27.351
         },
         "waiting": [
           
@@ -798,7 +799,7 @@
         ]
       },
       {
-        "at": 26.6,
+        "at": 27.351,
         "speaking": null,
         "waiting": [
           

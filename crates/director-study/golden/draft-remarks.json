@@ -99,22 +99,22 @@
         "sound": 0,
         "entry": 1,
         "at": 12.0,
-        "line": "gameplay comment good",
+        "line": "gameplay remark even",
         "take": 0,
-        "file": "Clank/en/gameplay comment good/good-keep-going.mp3",
-        "voiced_end": 13.26,
-        "sound_end": 13.933
+        "file": "Clank/en/gameplay remark even/right-on-track.mp3",
+        "voiced_end": 12.96,
+        "sound_end": 13.724
       },
       {
         "do": "start",
         "sound": 1,
         "entry": 2,
         "at": 22.0,
-        "line": "gameplay comment hot",
+        "line": "gameplay remark strong",
         "take": 0,
-        "file": "Clank/en/gameplay comment hot/brilliant.mp3",
-        "voiced_end": 22.68,
-        "sound_end": 23.384
+        "file": "Clank/en/gameplay remark strong/looking-sharp.mp3",
+        "voiced_end": 22.92,
+        "sound_end": 23.672
       },
       {
         "do": "start",
@@ -132,11 +132,11 @@
         "sound": 3,
         "entry": 3,
         "at": 32.47,
-        "line": "gameplay comment hot",
-        "take": 1,
-        "file": "Clank/en/gameplay comment hot/keep-it-up.mp3",
-        "voiced_end": 33.23,
-        "sound_end": 33.985
+        "line": "gameplay remark on fire",
+        "take": 0,
+        "file": "Clank/en/gameplay remark on fire/incredible-accuracy.mp3",
+        "voiced_end": 34.089999999999996,
+        "sound_end": 34.769
       },
       {
         "do": "start",
@@ -154,11 +154,11 @@
         "sound": 5,
         "entry": 7,
         "at": 52.47,
-        "line": "gameplay comment good",
+        "line": "gameplay remark even",
         "take": 1,
-        "file": "Clank/en/gameplay comment good/keep-it-steady.mp3",
-        "voiced_end": 53.5,
-        "sound_end": 54.168
+        "file": "Clank/en/gameplay remark even/steady-as-you-go.mp3",
+        "voiced_end": 53.79,
+        "sound_end": 54.481
       }
     ],
     "trace": [
@@ -210,28 +210,22 @@
         "source": 1,
         "class": "remark",
         "sense": "neutral",
-        "line": "gameplay comment good",
+        "line": "gameplay remark even",
         "until": 14.0,
         "subject": null,
         "steps": [
           {
-            "step": "fell_back",
-            "wanted": "gameplay remark even",
-            "said": "gameplay comment good"
-          },
-          {
             "step": "said",
             "at": 12.0,
             "take": 0,
-            "voiced_end": 13.26,
-            "sound_end": 13.933,
+            "voiced_end": 12.96,
+            "sound_end": 13.724,
             "sound": 0
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"gameplay remark even\"; its fallback \"gameplay comment good\" is said instead.",
-          "Said at 12.00 (take 1): its voice to 13.26, its sound to 13.93."
+          "Said at 12.00 (take 1): its voice to 12.96, its sound to 13.72."
         ],
         "state": {
           "at": 12.0,
@@ -260,15 +254,10 @@
         "source": 2,
         "class": "remark",
         "sense": "praise",
-        "line": "gameplay comment hot",
+        "line": "gameplay remark strong",
         "until": 24.0,
         "subject": null,
         "steps": [
-          {
-            "step": "fell_back",
-            "wanted": "gameplay remark strong",
-            "said": "gameplay comment hot"
-          },
           {
             "step": "held",
             "at": 18.0,
@@ -284,16 +273,15 @@
             "step": "said",
             "at": 22.0,
             "take": 0,
-            "voiced_end": 22.68,
-            "sound_end": 23.384,
+            "voiced_end": 22.92,
+            "sound_end": 23.672,
             "sound": 1
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"gameplay remark strong\"; its fallback \"gameplay comment hot\" is said instead.",
           "At 18.00 held back: the last remark, #1 remark_even, started at 12.00 in another state (the spacing between remarks); looked at again at 22.00.",
-          "Said at 22.00 (take 1): its voice to 22.68, its sound to 23.38."
+          "Said at 22.00 (take 1): its voice to 22.92, its sound to 23.67."
         ],
         "state": {
           "at": 18.0,
@@ -322,15 +310,10 @@
         "source": 3,
         "class": "remark",
         "sense": "praise",
-        "line": "gameplay comment hot",
+        "line": "gameplay remark on fire",
         "until": 34.47,
         "subject": null,
         "steps": [
-          {
-            "step": "fell_back",
-            "wanted": "gameplay remark on fire",
-            "said": "gameplay comment hot"
-          },
           {
             "step": "held",
             "at": 25.0,
@@ -355,18 +338,17 @@
           {
             "step": "said",
             "at": 32.47,
-            "take": 1,
-            "voiced_end": 33.23,
-            "sound_end": 33.985,
+            "take": 0,
+            "voiced_end": 34.089999999999996,
+            "sound_end": 34.769,
             "sound": 3
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"gameplay remark on fire\"; its fallback \"gameplay comment hot\" is said instead.",
           "At 25.00 held back: the last remark, #2 remark_strong, started at 22.00 in another state (the spacing between remarks); looked at again at 32.00.",
           "At 26.00 held back: the last line said, #5 milestone, ended its voice at 27.47 (the spacing's space after any line); looked at again at 32.47.",
-          "Said at 32.47 (take 2): its voice to 33.23, its sound to 33.98."
+          "Said at 32.47 (take 1): its voice to 34.09, its sound to 34.77."
         ],
         "state": {
           "at": 25.0,
@@ -547,15 +529,10 @@
         "source": 6,
         "class": "remark",
         "sense": "neutral",
-        "line": "gameplay comment good",
+        "line": "gameplay remark even",
         "until": 54.47,
         "subject": null,
         "steps": [
-          {
-            "step": "fell_back",
-            "wanted": "gameplay remark even",
-            "said": "gameplay comment good"
-          },
           {
             "step": "held",
             "at": 52.0,
@@ -571,16 +548,15 @@
             "step": "said",
             "at": 52.47,
             "take": 1,
-            "voiced_end": 53.5,
-            "sound_end": 54.168,
+            "voiced_end": 53.79,
+            "sound_end": 54.481,
             "sound": 5
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"gameplay remark even\"; its fallback \"gameplay comment good\" is said instead.",
           "At 52.00 held back: the last remark, #6 remark_rough, started at 42.47 in another state (the spacing between remarks); looked at again at 52.47.",
-          "Said at 52.47 (take 2): its voice to 53.50, its sound to 54.17."
+          "Said at 52.47 (take 2): its voice to 53.79, its sound to 54.48."
         ],
         "state": {
           "at": 52.0,
@@ -626,12 +602,12 @@
         "speaking": {
           "entry": 1,
           "kind": "remark_even",
-          "line": "gameplay comment good",
+          "line": "gameplay remark even",
           "class": "remark",
           "sense": "neutral",
           "start": 12.0,
-          "voiced_end": 13.26,
-          "sound_end": 13.933
+          "voiced_end": 12.96,
+          "sound_end": 13.724
         },
         "waiting": [
           
@@ -649,16 +625,16 @@
         ]
       },
       {
-        "at": 13.26,
+        "at": 12.96,
         "speaking": {
           "entry": 1,
           "kind": "remark_even",
-          "line": "gameplay comment good",
+          "line": "gameplay remark even",
           "class": "remark",
           "sense": "neutral",
           "start": 12.0,
-          "voiced_end": 13.26,
-          "sound_end": 13.933
+          "voiced_end": 12.96,
+          "sound_end": 13.724
         },
         "waiting": [
           
@@ -676,7 +652,7 @@
         ]
       },
       {
-        "at": 13.933,
+        "at": 13.724,
         "speaking": null,
         "waiting": [
           
@@ -722,12 +698,12 @@
         "speaking": {
           "entry": 2,
           "kind": "remark_strong",
-          "line": "gameplay comment hot",
+          "line": "gameplay remark strong",
           "class": "remark",
           "sense": "praise",
           "start": 22.0,
-          "voiced_end": 22.68,
-          "sound_end": 23.384
+          "voiced_end": 22.92,
+          "sound_end": 23.672
         },
         "waiting": [
           
@@ -745,16 +721,16 @@
         ]
       },
       {
-        "at": 22.68,
+        "at": 22.92,
         "speaking": {
           "entry": 2,
           "kind": "remark_strong",
-          "line": "gameplay comment hot",
+          "line": "gameplay remark strong",
           "class": "remark",
           "sense": "praise",
           "start": 22.0,
-          "voiced_end": 22.68,
-          "sound_end": 23.384
+          "voiced_end": 22.92,
+          "sound_end": 23.672
         },
         "waiting": [
           
@@ -772,7 +748,7 @@
         ]
       },
       {
-        "at": 23.384,
+        "at": 23.672,
         "speaking": null,
         "waiting": [
           
@@ -908,12 +884,12 @@
         "speaking": {
           "entry": 3,
           "kind": "remark_on_fire",
-          "line": "gameplay comment hot",
+          "line": "gameplay remark on fire",
           "class": "remark",
           "sense": "praise",
           "start": 32.47,
-          "voiced_end": 33.23,
-          "sound_end": 33.985
+          "voiced_end": 34.089999999999996,
+          "sound_end": 34.769
         },
         "waiting": [
           
@@ -931,16 +907,16 @@
         ]
       },
       {
-        "at": 33.23,
+        "at": 34.089999999999996,
         "speaking": {
           "entry": 3,
           "kind": "remark_on_fire",
-          "line": "gameplay comment hot",
+          "line": "gameplay remark on fire",
           "class": "remark",
           "sense": "praise",
           "start": 32.47,
-          "voiced_end": 33.23,
-          "sound_end": 33.985
+          "voiced_end": 34.089999999999996,
+          "sound_end": 34.769
         },
         "waiting": [
           
@@ -958,7 +934,7 @@
         ]
       },
       {
-        "at": 33.985,
+        "at": 34.769,
         "speaking": null,
         "waiting": [
           
@@ -1100,12 +1076,12 @@
         "speaking": {
           "entry": 7,
           "kind": "remark_even",
-          "line": "gameplay comment good",
+          "line": "gameplay remark even",
           "class": "remark",
           "sense": "neutral",
           "start": 52.47,
-          "voiced_end": 53.5,
-          "sound_end": 54.168
+          "voiced_end": 53.79,
+          "sound_end": 54.481
         },
         "waiting": [
           
@@ -1123,16 +1099,16 @@
         ]
       },
       {
-        "at": 53.5,
+        "at": 53.79,
         "speaking": {
           "entry": 7,
           "kind": "remark_even",
-          "line": "gameplay comment good",
+          "line": "gameplay remark even",
           "class": "remark",
           "sense": "neutral",
           "start": 52.47,
-          "voiced_end": 53.5,
-          "sound_end": 54.168
+          "voiced_end": 53.79,
+          "sound_end": 54.481
         },
         "waiting": [
           
@@ -1150,7 +1126,7 @@
         ]
       },
       {
-        "at": 54.168,
+        "at": 54.481,
         "speaking": null,
         "waiting": [
           

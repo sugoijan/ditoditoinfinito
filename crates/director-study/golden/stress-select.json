@@ -80,11 +80,11 @@
         "sound": 3,
         "entry": 2,
         "at": 1.9100000000000001,
-        "line": "select music comment general",
+        "line": "select music comment chasing",
         "take": 0,
-        "file": "Clank/en/select music comment general/good-choice.mp3",
-        "voiced_end": 2.79,
-        "sound_end": 3.451
+        "file": "Clank/en/select music comment chasing/back-to-chase-it-again.mp3",
+        "voiced_end": 3.37,
+        "sound_end": 4.052
       },
       {
         "do": "start",
@@ -102,11 +102,11 @@
         "sound": 5,
         "entry": 4,
         "at": 5.1899999999999995,
-        "line": "select music comment general",
-        "take": 1,
-        "file": "Clank/en/select music comment general/let-s-do-it.mp3",
-        "voiced_end": 6.069999999999999,
-        "sound_end": 6.757
+        "line": "select music comment stretch",
+        "take": 0,
+        "file": "Clank/en/select music comment stretch/reaching-higher-today.mp3",
+        "voiced_end": 6.51,
+        "sound_end": 7.201
       }
     ],
     "trace": [
@@ -225,15 +225,10 @@
         "source": 2,
         "class": "event",
         "sense": "praise",
-        "line": "select music comment general",
+        "line": "select music comment chasing",
         "until": 2.9,
         "subject": null,
         "steps": [
-          {
-            "step": "fell_back",
-            "wanted": "select music comment chasing",
-            "said": "select music comment general"
-          },
           {
             "step": "waited",
             "at": 1.4,
@@ -244,16 +239,15 @@
             "step": "said",
             "at": 1.9100000000000001,
             "take": 0,
-            "voiced_end": 2.79,
-            "sound_end": 3.451,
+            "voiced_end": 3.37,
+            "sound_end": 4.052,
             "sound": 3
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "The pack has no \"select music comment chasing\"; its fallback \"select music comment general\" is said instead.",
           "At 1.40, #1 comment_hard (Event) was speaking: a new Event waits for its voiced end, still worth saying until 2.90.",
-          "Said at 1.91 (take 1): its voice to 2.79, its sound to 3.45."
+          "Said at 1.91 (take 1): its voice to 3.37, its sound to 4.05."
         ],
         "state": {
           "at": 1.4,
@@ -310,7 +304,16 @@
         ],
         "state": {
           "at": 4.0,
-          "speaking": null,
+          "speaking": {
+            "entry": 2,
+            "kind": "comment_chasing",
+            "line": "select music comment chasing",
+            "class": "event",
+            "sense": "praise",
+            "start": 1.9100000000000001,
+            "voiced_end": 3.37,
+            "sound_end": 4.052
+          },
           "waiting": [
             
           ],
@@ -335,15 +338,10 @@
         "source": 4,
         "class": "event",
         "sense": "neutral",
-        "line": "select music comment general",
+        "line": "select music comment stretch",
         "until": 5.8,
         "subject": null,
         "steps": [
-          {
-            "step": "fell_back",
-            "wanted": "select music comment stretch",
-            "said": "select music comment general"
-          },
           {
             "step": "waited",
             "at": 4.3,
@@ -353,17 +351,16 @@
           {
             "step": "said",
             "at": 5.1899999999999995,
-            "take": 1,
-            "voiced_end": 6.069999999999999,
-            "sound_end": 6.757,
+            "take": 0,
+            "voiced_end": 6.51,
+            "sound_end": 7.201,
             "sound": 5
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "The pack has no \"select music comment stretch\"; its fallback \"select music comment general\" is said instead.",
           "At 4.30, #3 comment_repeat (Event) was speaking: a new Event waits for its voiced end, still worth saying until 5.80.",
-          "Said at 5.19 (take 2): its voice to 6.07, its sound to 6.76."
+          "Said at 5.19 (take 1): its voice to 6.51, its sound to 7.20."
         ],
         "state": {
           "at": 4.3,
@@ -491,12 +488,12 @@
         "speaking": {
           "entry": 2,
           "kind": "comment_chasing",
-          "line": "select music comment general",
+          "line": "select music comment chasing",
           "class": "event",
           "sense": "praise",
           "start": 1.9100000000000001,
-          "voiced_end": 2.79,
-          "sound_end": 3.451
+          "voiced_end": 3.37,
+          "sound_end": 4.052
         },
         "waiting": [
           
@@ -514,35 +511,17 @@
         ]
       },
       {
-        "at": 2.79,
+        "at": 3.37,
         "speaking": {
           "entry": 2,
           "kind": "comment_chasing",
-          "line": "select music comment general",
+          "line": "select music comment chasing",
           "class": "event",
           "sense": "praise",
           "start": 1.9100000000000001,
-          "voiced_end": 2.79,
-          "sound_end": 3.451
+          "voiced_end": 3.37,
+          "sound_end": 4.052
         },
-        "waiting": [
-          
-        ],
-        "cooldowns": [
-          
-        ],
-        "retort": {
-          "used": 0,
-          "limit": 2,
-          "last": null
-        },
-        "fading": [
-          
-        ]
-      },
-      {
-        "at": 3.451,
-        "speaking": null,
         "waiting": [
           
         ],
@@ -622,12 +601,12 @@
         "speaking": {
           "entry": 4,
           "kind": "comment_stretch",
-          "line": "select music comment general",
+          "line": "select music comment stretch",
           "class": "event",
           "sense": "neutral",
           "start": 5.1899999999999995,
-          "voiced_end": 6.069999999999999,
-          "sound_end": 6.757
+          "voiced_end": 6.51,
+          "sound_end": 7.201
         },
         "waiting": [
           
@@ -645,16 +624,16 @@
         ]
       },
       {
-        "at": 6.069999999999999,
+        "at": 6.51,
         "speaking": {
           "entry": 4,
           "kind": "comment_stretch",
-          "line": "select music comment general",
+          "line": "select music comment stretch",
           "class": "event",
           "sense": "neutral",
           "start": 5.1899999999999995,
-          "voiced_end": 6.069999999999999,
-          "sound_end": 6.757
+          "voiced_end": 6.51,
+          "sound_end": 7.201
         },
         "waiting": [
           
@@ -672,7 +651,7 @@
         ]
       },
       {
-        "at": 6.757,
+        "at": 7.201,
         "speaking": null,
         "waiting": [
           

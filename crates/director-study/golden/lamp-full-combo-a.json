@@ -1,7 +1,6 @@
 {
   "assumed": [
-    "gameplay lamp full combo",
-    "evaluation near next"
+    
   ],
   "moments": [
     {
@@ -170,29 +169,31 @@
         "at": 30.0,
         "line": "gameplay lamp full combo",
         "take": 0,
-        "voiced_end": 31.1,
-        "sound_end": 31.776
+        "file": "Clank/en/gameplay lamp full combo/a-full-combo-nicely-kept.mp3",
+        "voiced_end": 32.04,
+        "sound_end": 32.691
       },
       {
         "do": "start",
         "sound": 2,
         "entry": 2,
         "at": 34.10940705599453,
-        "line": "evaluation b",
+        "line": "evaluation grade a",
         "take": 0,
-        "file": "Clank/en/evaluation b/good-effort.mp3",
-        "voiced_end": 34.90940705599453,
-        "sound_end": 35.57240705599453
+        "file": "Clank/en/evaluation grade a/a-sharp-timing-out-there.mp3",
+        "voiced_end": 35.84940705599453,
+        "sound_end": 36.53840705599453
       },
       {
         "do": "start",
         "sound": 3,
         "entry": 3,
-        "at": 34.90940705599453,
+        "at": 35.84940705599453,
         "line": "evaluation near next",
         "take": 0,
-        "voiced_end": 36.61940705599453,
-        "sound_end": 37.28640705599453
+        "file": "Clank/en/evaluation near next/just-a-hair-short-of-the-next-one.mp3",
+        "voiced_end": 37.73940705599453,
+        "sound_end": 38.43540705599453
       }
     ],
     "trace": [
@@ -256,14 +257,14 @@
             "step": "said",
             "at": 30.0,
             "take": 0,
-            "voiced_end": 31.1,
-            "sound_end": 31.776,
+            "voiced_end": 32.04,
+            "sound_end": 32.691,
             "sound": 1
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 30.00 (take 1): its voice to 31.10, its sound to 31.78."
+          "Said at 30.00 (take 1): its voice to 32.04, its sound to 32.69."
         ],
         "state": {
           "at": 30.0,
@@ -292,29 +293,23 @@
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
-        "line": "evaluation b",
+        "line": "evaluation grade a",
         "until": null,
         "subject": null,
         "place": "results",
         "steps": [
           {
-            "step": "fell_back",
-            "wanted": "evaluation grade a",
-            "said": "evaluation b"
-          },
-          {
             "step": "said",
             "at": 34.10940705599453,
             "take": 0,
-            "voiced_end": 34.90940705599453,
-            "sound_end": 35.57240705599453,
+            "voiced_end": 35.84940705599453,
+            "sound_end": 36.53840705599453,
             "sound": 2
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"evaluation grade a\"; its fallback \"evaluation b\" is said instead.",
-          "Said at 34.11 (take 1): its voice to 34.91, its sound to 35.57."
+          "Said at 34.11 (take 1): its voice to 35.85, its sound to 36.54."
         ],
         "state": {
           "at": 34.10940705599453,
@@ -356,29 +351,29 @@
           },
           {
             "step": "said",
-            "at": 34.90940705599453,
+            "at": 35.84940705599453,
             "take": 0,
-            "voiced_end": 36.61940705599453,
-            "sound_end": 37.28640705599453,
+            "voiced_end": 37.73940705599453,
+            "sound_end": 38.43540705599453,
             "sound": 3
           }
         ],
         "fate": "waited_then_said",
         "words": [
           "At 34.11, #2 grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 34.91 (take 1): its voice to 36.62, its sound to 37.29."
+          "Said at 35.85 (take 1): its voice to 37.74, its sound to 38.44."
         ],
         "state": {
           "at": 34.10940705599453,
           "speaking": {
             "entry": 2,
             "kind": "grade",
-            "line": "evaluation b",
+            "line": "evaluation grade a",
             "class": "outcome",
             "sense": "neutral",
             "start": 34.10940705599453,
-            "voiced_end": 34.90940705599453,
-            "sound_end": 35.57240705599453
+            "voiced_end": 35.84940705599453,
+            "sound_end": 36.53840705599453
           },
           "waiting": [
             
@@ -479,8 +474,8 @@
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 31.1,
-          "sound_end": 31.776
+          "voiced_end": 32.04,
+          "sound_end": 32.691
         },
         "waiting": [
           
@@ -498,7 +493,7 @@
         ]
       },
       {
-        "at": 31.1,
+        "at": 32.04,
         "speaking": {
           "entry": 1,
           "kind": "end_lamp",
@@ -506,8 +501,8 @@
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 31.1,
-          "sound_end": 31.776
+          "voiced_end": 32.04,
+          "sound_end": 32.691
         },
         "waiting": [
           
@@ -525,7 +520,7 @@
         ]
       },
       {
-        "at": 31.776,
+        "at": 32.691,
         "speaking": null,
         "waiting": [
           
@@ -547,12 +542,12 @@
         "speaking": {
           "entry": 2,
           "kind": "grade",
-          "line": "evaluation b",
+          "line": "evaluation grade a",
           "class": "outcome",
           "sense": "neutral",
           "start": 34.10940705599453,
-          "voiced_end": 34.90940705599453,
-          "sound_end": 35.57240705599453
+          "voiced_end": 35.84940705599453,
+          "sound_end": 36.53840705599453
         },
         "waiting": [
           {
@@ -575,16 +570,16 @@
         ]
       },
       {
-        "at": 34.90940705599453,
+        "at": 35.84940705599453,
         "speaking": {
           "entry": 3,
           "kind": "near_next",
           "line": "evaluation near next",
           "class": "outcome",
           "sense": "praise",
-          "start": 34.90940705599453,
-          "voiced_end": 36.61940705599453,
-          "sound_end": 37.28640705599453
+          "start": 35.84940705599453,
+          "voiced_end": 37.73940705599453,
+          "sound_end": 38.43540705599453
         },
         "waiting": [
           
@@ -602,16 +597,16 @@
         ]
       },
       {
-        "at": 36.61940705599453,
+        "at": 37.73940705599453,
         "speaking": {
           "entry": 3,
           "kind": "near_next",
           "line": "evaluation near next",
           "class": "outcome",
           "sense": "praise",
-          "start": 34.90940705599453,
-          "voiced_end": 36.61940705599453,
-          "sound_end": 37.28640705599453
+          "start": 35.84940705599453,
+          "voiced_end": 37.73940705599453,
+          "sound_end": 38.43540705599453
         },
         "waiting": [
           
@@ -629,7 +624,7 @@
         ]
       },
       {
-        "at": 37.28640705599453,
+        "at": 38.43540705599453,
         "speaking": null,
         "waiting": [
           

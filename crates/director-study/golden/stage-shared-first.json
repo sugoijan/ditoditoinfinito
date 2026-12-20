@@ -1,7 +1,6 @@
 {
   "assumed": [
-    "battle stage first shared",
-    "battle match first shared"
+    
   ],
   "moments": [
     {
@@ -214,31 +213,33 @@
         "sound": 3,
         "entry": 3,
         "at": 34.10940705599453,
-        "line": "evaluation b",
+        "line": "evaluation grade a",
         "take": 0,
-        "file": "Clank/en/evaluation b/good-effort.mp3",
-        "voiced_end": 34.90940705599453,
-        "sound_end": 35.57240705599453
+        "file": "Clank/en/evaluation grade a/a-sharp-timing-out-there.mp3",
+        "voiced_end": 35.84940705599453,
+        "sound_end": 36.53840705599453
       },
       {
         "do": "start",
         "sound": 4,
         "entry": 4,
-        "at": 34.90940705599453,
+        "at": 35.84940705599453,
         "line": "battle stage first shared",
         "take": 0,
-        "voiced_end": 35.90940705599453,
-        "sound_end": 36.50940705599453
+        "file": "Clank/en/battle stage first shared/first-place-shared.mp3",
+        "voiced_end": 37.20940705599453,
+        "sound_end": 37.91340705599453
       },
       {
         "do": "start",
         "sound": 5,
         "entry": 5,
-        "at": 35.90940705599453,
+        "at": 37.20940705599453,
         "line": "battle match first shared",
         "take": 0,
-        "voiced_end": 36.90940705599453,
-        "sound_end": 37.50940705599453
+        "file": "Clank/en/battle match first shared/a-shared-match-win.mp3",
+        "voiced_end": 38.519407055994535,
+        "sound_end": 39.220407055994535
       }
     ],
     "trace": [
@@ -382,28 +383,22 @@
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
-        "line": "evaluation b",
+        "line": "evaluation grade a",
         "until": null,
         "subject": null,
         "steps": [
           {
-            "step": "fell_back",
-            "wanted": "evaluation grade a",
-            "said": "evaluation b"
-          },
-          {
             "step": "said",
             "at": 34.10940705599453,
             "take": 0,
-            "voiced_end": 34.90940705599453,
-            "sound_end": 35.57240705599453,
+            "voiced_end": 35.84940705599453,
+            "sound_end": 36.53840705599453,
             "sound": 3
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"evaluation grade a\"; its fallback \"evaluation b\" is said instead.",
-          "Said at 34.11 (take 1): its voice to 34.91, its sound to 35.57."
+          "Said at 34.11 (take 1): its voice to 35.85, its sound to 36.54."
         ],
         "state": {
           "at": 34.10940705599453,
@@ -444,29 +439,29 @@
           },
           {
             "step": "said",
-            "at": 34.90940705599453,
+            "at": 35.84940705599453,
             "take": 0,
-            "voiced_end": 35.90940705599453,
-            "sound_end": 36.50940705599453,
+            "voiced_end": 37.20940705599453,
+            "sound_end": 37.91340705599453,
             "sound": 4
           }
         ],
         "fate": "waited_then_said",
         "words": [
           "At 34.41, #3 stage_grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 34.91 (take 1): its voice to 35.91, its sound to 36.51."
+          "Said at 35.85 (take 1): its voice to 37.21, its sound to 37.91."
         ],
         "state": {
           "at": 34.40940705599453,
           "speaking": {
             "entry": 3,
             "kind": "stage_grade",
-            "line": "evaluation b",
+            "line": "evaluation grade a",
             "class": "outcome",
             "sense": "neutral",
             "start": 34.10940705599453,
-            "voiced_end": 34.90940705599453,
-            "sound_end": 35.57240705599453
+            "voiced_end": 35.84940705599453,
+            "sound_end": 36.53840705599453
           },
           "waiting": [
             
@@ -499,37 +494,42 @@
           {
             "step": "waited",
             "at": 35.45940705599453,
-            "behind": 4,
+            "behind": 3,
             "until": null
           },
           {
             "step": "said",
-            "at": 35.90940705599453,
+            "at": 37.20940705599453,
             "take": 0,
-            "voiced_end": 36.90940705599453,
-            "sound_end": 37.50940705599453,
+            "voiced_end": 38.519407055994535,
+            "sound_end": 39.220407055994535,
             "sound": 5
           }
         ],
         "fate": "waited_then_said",
         "words": [
-          "At 35.46, #4 stage_first_shared (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
-          "Said at 35.91 (take 1): its voice to 36.91, its sound to 37.51."
+          "At 35.46, #3 stage_grade (Outcome) was speaking: a new Outcome waits for its voiced end, with no limit.",
+          "Said at 37.21 (take 1): its voice to 38.52, its sound to 39.22."
         ],
         "state": {
           "at": 35.45940705599453,
           "speaking": {
-            "entry": 4,
-            "kind": "stage_first_shared",
-            "line": "battle stage first shared",
+            "entry": 3,
+            "kind": "stage_grade",
+            "line": "evaluation grade a",
             "class": "outcome",
-            "sense": "praise",
-            "start": 34.90940705599453,
-            "voiced_end": 35.90940705599453,
-            "sound_end": 36.50940705599453
+            "sense": "neutral",
+            "start": 34.10940705599453,
+            "voiced_end": 35.84940705599453,
+            "sound_end": 36.53840705599453
           },
           "waiting": [
-            
+            {
+              "entry": 4,
+              "kind": "stage_first_shared",
+              "class": "outcome",
+              "until": null
+            }
           ],
           "cooldowns": [
             
@@ -767,12 +767,12 @@
         "speaking": {
           "entry": 3,
           "kind": "stage_grade",
-          "line": "evaluation b",
+          "line": "evaluation grade a",
           "class": "outcome",
           "sense": "neutral",
           "start": 34.10940705599453,
-          "voiced_end": 34.90940705599453,
-          "sound_end": 35.57240705599453
+          "voiced_end": 35.84940705599453,
+          "sound_end": 36.53840705599453
         },
         "waiting": [
           
@@ -794,12 +794,12 @@
         "speaking": {
           "entry": 3,
           "kind": "stage_grade",
-          "line": "evaluation b",
+          "line": "evaluation grade a",
           "class": "outcome",
           "sense": "neutral",
           "start": 34.10940705599453,
-          "voiced_end": 34.90940705599453,
-          "sound_end": 35.57240705599453
+          "voiced_end": 35.84940705599453,
+          "sound_end": 36.53840705599453
         },
         "waiting": [
           {
@@ -822,19 +822,30 @@
         ]
       },
       {
-        "at": 34.90940705599453,
+        "at": 35.45940705599453,
         "speaking": {
-          "entry": 4,
-          "kind": "stage_first_shared",
-          "line": "battle stage first shared",
+          "entry": 3,
+          "kind": "stage_grade",
+          "line": "evaluation grade a",
           "class": "outcome",
-          "sense": "praise",
-          "start": 34.90940705599453,
-          "voiced_end": 35.90940705599453,
-          "sound_end": 36.50940705599453
+          "sense": "neutral",
+          "start": 34.10940705599453,
+          "voiced_end": 35.84940705599453,
+          "sound_end": 36.53840705599453
         },
         "waiting": [
-          
+          {
+            "entry": 4,
+            "kind": "stage_first_shared",
+            "class": "outcome",
+            "until": null
+          },
+          {
+            "entry": 5,
+            "kind": "match_first_shared",
+            "class": "outcome",
+            "until": null
+          }
         ],
         "cooldowns": [
           
@@ -849,16 +860,16 @@
         ]
       },
       {
-        "at": 35.45940705599453,
+        "at": 35.84940705599453,
         "speaking": {
           "entry": 4,
           "kind": "stage_first_shared",
           "line": "battle stage first shared",
           "class": "outcome",
           "sense": "praise",
-          "start": 34.90940705599453,
-          "voiced_end": 35.90940705599453,
-          "sound_end": 36.50940705599453
+          "start": 35.84940705599453,
+          "voiced_end": 37.20940705599453,
+          "sound_end": 37.91340705599453
         },
         "waiting": [
           {
@@ -881,16 +892,16 @@
         ]
       },
       {
-        "at": 35.90940705599453,
+        "at": 37.20940705599453,
         "speaking": {
           "entry": 5,
           "kind": "match_first_shared",
           "line": "battle match first shared",
           "class": "outcome",
           "sense": "praise",
-          "start": 35.90940705599453,
-          "voiced_end": 36.90940705599453,
-          "sound_end": 37.50940705599453
+          "start": 37.20940705599453,
+          "voiced_end": 38.519407055994535,
+          "sound_end": 39.220407055994535
         },
         "waiting": [
           
@@ -908,16 +919,16 @@
         ]
       },
       {
-        "at": 36.90940705599453,
+        "at": 38.519407055994535,
         "speaking": {
           "entry": 5,
           "kind": "match_first_shared",
           "line": "battle match first shared",
           "class": "outcome",
           "sense": "praise",
-          "start": 35.90940705599453,
-          "voiced_end": 36.90940705599453,
-          "sound_end": 37.50940705599453
+          "start": 37.20940705599453,
+          "voiced_end": 38.519407055994535,
+          "sound_end": 39.220407055994535
         },
         "waiting": [
           
@@ -935,7 +946,7 @@
         ]
       },
       {
-        "at": 37.50940705599453,
+        "at": 39.220407055994535,
         "speaking": null,
         "waiting": [
           

@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "gameplay lamp amazing full combo"
+    
   ],
   "moments": [
     {
@@ -134,8 +134,9 @@
         "at": 30.0,
         "line": "gameplay lamp amazing full combo",
         "take": 0,
-        "voiced_end": 31.65,
-        "sound_end": 32.325
+        "file": "Clank/en/gameplay lamp amazing full combo/amazing-full-combo-every-step.mp3",
+        "voiced_end": 32.28,
+        "sound_end": 33.056
       },
       {
         "do": "fade",
@@ -150,11 +151,11 @@
         "sound": 3,
         "entry": 3,
         "at": 31.7,
-        "line": "evaluation aaa",
+        "line": "evaluation grade sss",
         "take": 0,
-        "file": "Clank/en/evaluation aaa/brilliant-performance.mp3",
-        "voiced_end": 33.08,
-        "sound_end": 33.738
+        "file": "Clank/en/evaluation grade sss/triple-s-incredible.mp3",
+        "voiced_end": 33.53,
+        "sound_end": 34.208
       }
     ],
     "trace": [
@@ -218,14 +219,24 @@
             "step": "said",
             "at": 30.0,
             "take": 0,
-            "voiced_end": 31.65,
-            "sound_end": 32.325,
+            "voiced_end": 32.28,
+            "sound_end": 33.056,
             "sound": 1
+          },
+          {
+            "step": "cut",
+            "at": 31.7,
+            "by": 2,
+            "fade": 0.06,
+            "shape": "linear",
+            "rule": "skip",
+            "next": 31.7
           }
         ],
-        "fate": "said",
+        "fate": "said_then_cut",
         "words": [
-          "Said at 30.00 (take 1): its voice to 31.65, its sound to 32.33."
+          "Said at 30.00 (take 1): its voice to 32.28, its sound to 33.06.",
+          "Cut at 31.70 by #2 skip: a press skipped the results' reveal (D3); faded over 60 ms (linear)."
         ],
         "state": {
           "at": 30.0,
@@ -277,8 +288,8 @@
             "class": "outcome",
             "sense": "praise",
             "start": 30.0,
-            "voiced_end": 31.65,
-            "sound_end": 32.325
+            "voiced_end": 32.28,
+            "sound_end": 33.056
           },
           "waiting": [
             
@@ -304,29 +315,23 @@
         "source": 4,
         "class": "outcome",
         "sense": "neutral",
-        "line": "evaluation aaa",
+        "line": "evaluation grade sss",
         "until": null,
         "subject": null,
         "place": "results",
         "steps": [
           {
-            "step": "fell_back",
-            "wanted": "evaluation grade sss",
-            "said": "evaluation aaa"
-          },
-          {
             "step": "said",
             "at": 31.7,
             "take": 0,
-            "voiced_end": 33.08,
-            "sound_end": 33.738,
+            "voiced_end": 33.53,
+            "sound_end": 34.208,
             "sound": 3
           }
         ],
         "fate": "said",
         "words": [
-          "The pack has no \"evaluation grade sss\"; its fallback \"evaluation aaa\" is said instead.",
-          "Said at 31.70 (take 1): its voice to 33.08, its sound to 33.74."
+          "Said at 31.70 (take 1): its voice to 33.53, its sound to 34.21."
         ],
         "state": {
           "at": 31.7,
@@ -383,12 +388,12 @@
           "speaking": {
             "entry": 3,
             "kind": "grade",
-            "line": "evaluation aaa",
+            "line": "evaluation grade sss",
             "class": "outcome",
             "sense": "neutral",
             "start": 31.7,
-            "voiced_end": 33.08,
-            "sound_end": 33.738
+            "voiced_end": 33.53,
+            "sound_end": 34.208
           },
           "waiting": [
             
@@ -442,12 +447,12 @@
           "speaking": {
             "entry": 3,
             "kind": "grade",
-            "line": "evaluation aaa",
+            "line": "evaluation grade sss",
             "class": "outcome",
             "sense": "neutral",
             "start": 31.7,
-            "voiced_end": 33.08,
-            "sound_end": 33.738
+            "voiced_end": 33.53,
+            "sound_end": 34.208
           },
           "waiting": [
             
@@ -553,35 +558,8 @@
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 31.65,
-          "sound_end": 32.325
-        },
-        "waiting": [
-          
-        ],
-        "cooldowns": [
-          
-        ],
-        "retort": {
-          "used": 0,
-          "limit": 2,
-          "last": null
-        },
-        "fading": [
-          
-        ]
-      },
-      {
-        "at": 31.65,
-        "speaking": {
-          "entry": 1,
-          "kind": "end_lamp",
-          "line": "gameplay lamp amazing full combo",
-          "class": "outcome",
-          "sense": "praise",
-          "start": 30.0,
-          "voiced_end": 31.65,
-          "sound_end": 32.325
+          "voiced_end": 32.28,
+          "sound_end": 33.056
         },
         "waiting": [
           
@@ -603,12 +581,12 @@
         "speaking": {
           "entry": 3,
           "kind": "grade",
-          "line": "evaluation aaa",
+          "line": "evaluation grade sss",
           "class": "outcome",
           "sense": "neutral",
           "start": 31.7,
-          "voiced_end": 33.08,
-          "sound_end": 33.738
+          "voiced_end": 33.53,
+          "sound_end": 34.208
         },
         "waiting": [
           
@@ -631,16 +609,16 @@
         ]
       },
       {
-        "at": 33.08,
+        "at": 33.53,
         "speaking": {
           "entry": 3,
           "kind": "grade",
-          "line": "evaluation aaa",
+          "line": "evaluation grade sss",
           "class": "outcome",
           "sense": "neutral",
           "start": 31.7,
-          "voiced_end": 33.08,
-          "sound_end": 33.738
+          "voiced_end": 33.53,
+          "sound_end": 34.208
         },
         "waiting": [
           
@@ -658,7 +636,7 @@
         ]
       },
       {
-        "at": 33.738,
+        "at": 34.208,
         "speaking": null,
         "waiting": [
           
