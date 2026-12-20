@@ -1331,14 +1331,11 @@ fn the_results_buttons_say_what_happens_next() {
 /// on a results screen whose panels show the offsets and By beat; the
 /// rows checked.
 pub(super) fn beat_colors_agree(h: &Harness) -> usize {
+    use super::test_kit::inside;
     use ddi_actor::Actor;
-    let inside = |owner: &str, part: &str| -> Option<Actor> {
-        let o = h.ui.actor(owner)?;
-        crate::hit::actor_at(o, &crate::hit::find(o, part)?).cloned()
-    };
     let color = |a: &Actor| a.current().diffuse();
     let count = |i: usize| -> u32 {
-        match inside("Panel.Beats", &format!("BeatCount{i}")).map(|a| a.kind) {
+        match inside(h, "Panel.Beats", &format!("BeatCount{i}")).map(|a| &a.kind) {
             Some(ddi_actor::Kind::Text(t)) => t.text().parse().expect("a count"),
             _ => panic!("row {i} has no count"),
         }
@@ -1351,8 +1348,8 @@ pub(super) fn beat_colors_agree(h: &Harness) -> usize {
         .collect();
     let mut rows = 0;
     let mut seen = Vec::new();
-    while let Some(mark) = inside("Panel.Beats", &format!("BeatMark{rows}")) {
-        let c = color(&mark);
+    while let Some(mark) = inside(h, "Panel.Beats", &format!("BeatMark{rows}")) {
+        let c = color(mark);
         assert!(!seen.contains(&c), "row {rows}: a color another row has");
         seen.push(c);
         let shown = points.iter().find(|(i, _)| *i == rows).map(|(_, a)| *a);

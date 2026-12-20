@@ -4,6 +4,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use ddi_actor::Actor;
+
 use super::data::SongEntry;
 use super::room::{RoomCall, RoomShell};
 use super::{DESIGN, Env};
@@ -34,6 +36,21 @@ pub(crate) fn top(h: &Harness) -> String {
 /// Whether an actor of `name` is drawn.
 pub(crate) fn there(h: &Harness, name: &str) -> bool {
     h.ui.actor(name).is_some()
+}
+
+/// The actor named `part` inside the one named `owner`.
+pub(crate) fn inside<'a>(h: &'a Harness, owner: &str, part: &str) -> Option<&'a Actor> {
+    let owner = h.ui.actor(owner)?;
+    let path = crate::hit::find(owner, part)?;
+    crate::hit::actor_at(owner, &path)
+}
+
+/// What the text `part` of `owner` says ("" where there is none).
+pub(crate) fn said(h: &Harness, owner: &str, part: &str) -> String {
+    match inside(h, owner, part).map(|a| &a.kind) {
+        Some(ddi_actor::Kind::Text(t)) => t.text().to_string(),
+        _ => String::new(),
+    }
 }
 
 /// What the room's test shell was asked: the stages' prompts it opened.

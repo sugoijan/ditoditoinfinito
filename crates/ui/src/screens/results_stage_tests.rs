@@ -12,7 +12,7 @@ use ddi_room::{Finish, Finisher, OpponentSpec, ParticipantId, RunDetail};
 
 use super::data::{ChartEntry, Difficulty, ResultsKind, SongEntry};
 use super::results::{ResultsActions, ResultsScreen, Tab};
-use super::test_kit::{env, harness, there};
+use super::test_kit::{env, harness, inside, said, there};
 use super::{DESIGN, Env, sample};
 use crate::hit;
 use crate::nav::MenuAction;
@@ -143,18 +143,57 @@ fn results(env: &Env, room: &SharedRoom, order: &StageOrder) -> ResultsScreen {
         .with_room(room.clone(), order.stage)
 }
 
-/// The actor named `part` inside the one named `owner`.
-fn inside<'a>(h: &'a Harness, owner: &str, part: &str) -> Option<&'a Actor> {
-    let owner = h.ui.actor(owner)?;
-    let path = hit::find(owner, part)?;
-    hit::actor_at(owner, &path)
+/// A middle stage of a three-stage practice against three CPUs, with or
+/// without attacks: before it the player third, in it first.
+fn middle_stage(attacks: bool) -> (SharedRoom, StageOrder) {
+    let room = practice_with(3, 3, attacks);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    (room, order)
 }
 
-/// What the text `part` of `owner` says ("" where there is none).
-fn said(h: &Harness, owner: &str, part: &str) -> String {
-    match inside(h, owner, part).map(|a| &a.kind) {
-        Some(Kind::Text(t)) => t.text().to_string(),
-        _ => String::new(),
+/// `data`'s grade a B, revealed on a ladder of four.
+fn reveal_b(data: &mut super::data::ResultsData) {
+    data.grade = "B".into();
+    data.reveal = Some(super::data::GradeReveal {
+        ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+        earned: 2,
+        shares: vec![0.0, 0.5, 0.8, 1.0],
+        score: None,
+        stats: Vec::new(),
+    });
+}
+
+/// A stage's results over `room` with `actions`, its grade revealed
+/// where `revealed` ([`reveal_b`]).
+fn stage_screen(
+    env: &Env,
+    room: &SharedRoom,
+    order: &StageOrder,
+    revealed: bool,
+    actions: ResultsActions,
+) -> ResultsScreen {
+    let mut data = sample::results();
+    data.kind = ResultsKind::Stage;
+    if revealed {
+        reveal_b(&mut data);
+    }
+    ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage)
+}
+
+/// Actions that log, as words in `log`, the grade landing and each of the
+/// announcer's standing cues.
+fn logged(log: &Rc<RefCell<Vec<String>>>) -> ResultsActions {
+    use super::results::StandingCue;
+    let (landed, told) = (log.clone(), log.clone());
+    ResultsActions {
+        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| {
+            landed.borrow_mut().push("landed".into())
+        }) as super::results::ActionFn),
+        standing: Some(Rc::new(move |cue: StandingCue, _| {
+            told.borrow_mut().push(format!("{cue:?}"))
+        })),
+        ..ResultsActions::default()
     }
 }
 
@@ -1253,9 +1292,7 @@ fn a_press_skips_the_reorder_to_its_end() {
     combined(true);
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut h = harness();
     h.push(results(&env, &room, &order));
     // (A press in the screen's first moments is let go: mashed at the
@@ -1280,14 +1317,7 @@ fn a_press_skips_the_reorder_to_its_end() {
     let revealed = || {
         let mut data = sample::results();
         data.kind = ResultsKind::Stage;
-        data.grade = "B".into();
-        data.reveal = Some(super::data::GradeReveal {
-            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-            earned: 2,
-            shares: vec![0.0, 0.5, 0.8, 1.0],
-            score: None,
-            stats: Vec::new(),
-        });
+        reveal_b(&mut data);
         data
     };
     let mut h = harness();
@@ -1334,14 +1364,7 @@ fn a_modifier_alone_does_not_skip_the_reveal() {
         ..ResultsActions::default()
     };
     let mut data = sample::results();
-    data.grade = "B".into();
-    data.reveal = Some(super::data::GradeReveal {
-        ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-        earned: 2,
-        shares: vec![0.0, 0.5, 0.8, 1.0],
-        score: None,
-        stats: Vec::new(),
-    });
+    reveal_b(&mut data);
     let mut h = harness();
     h.push(ResultsScreen::new(env.clone(), data, actions));
     h.run(1.0);
@@ -1369,9 +1392,7 @@ fn a_modifier_alone_does_not_skip_the_reveal() {
 fn a_reorder_whose_table_goes_still_ends() {
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut h = harness();
     h.push(results(&env, &room, &order));
     h.run(0.8);
@@ -1398,9 +1419,7 @@ fn reduced_motion_shows_the_standings_at_rest() {
     super::results::forget_tab();
     let env = env();
     env.follow_motion(crate::state::settings::ReducedMotion::On, false);
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut h = harness();
     h.push(results(&env, &room, &order));
     h.run(0.02);
@@ -1420,20 +1439,11 @@ fn reduced_motion_shows_the_standings_at_rest() {
 #[test]
 fn reduced_motion_waits_for_the_grade_as_motion_does() {
     super::results::forget_tab();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let revealed = || {
         let mut data = sample::results();
         data.kind = ResultsKind::Stage;
-        data.grade = "B".into();
-        data.reveal = Some(super::data::GradeReveal {
-            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-            earned: 2,
-            shares: vec![0.0, 0.5, 0.8, 1.0],
-            score: None,
-            stats: Vec::new(),
-        });
+        reveal_b(&mut data);
         data
     };
     // Each frame's (told, the standings' state), at 60 a second.
@@ -1485,9 +1495,7 @@ fn reduced_motion_waits_for_the_grade_as_motion_does() {
 fn a_watched_stages_standings_move_at_once() {
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut data = sample::results();
     data.kind = ResultsKind::Stage;
     data.reveal = Some(super::data::GradeReveal {
@@ -1516,9 +1524,7 @@ fn a_watched_stages_standings_move_at_once() {
 fn the_pop_up_shows_the_same_moves() {
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut h = harness();
     h.push(results(&env, &room, &order));
     h.run(AT_REST);
@@ -1583,30 +1589,16 @@ fn the_standings_tell_the_announcer_as_they_move() {
     use super::results::{Standing, StandingCue};
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
     // Before: the player third. The stage: the player first.
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let told: Rc<RefCell<Vec<(StandingCue, Standing)>>> = Rc::default();
     let screen = |env: &Env, watched: bool, revealed: bool| {
         let log = told.clone();
-        let mut data = sample::results();
-        data.kind = ResultsKind::Stage;
-        if revealed {
-            data.grade = "B".into();
-            data.reveal = Some(super::data::GradeReveal {
-                ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-                earned: 2,
-                shares: vec![0.0, 0.5, 0.8, 1.0],
-                score: None,
-                stats: Vec::new(),
-            });
-        }
         let actions = ResultsActions {
             standing: Some(Rc::new(move |cue, st| log.borrow_mut().push((cue, st)))),
             ..ResultsActions::default()
         };
-        let s = ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage);
+        let s = stage_screen(env, &room, &order, revealed, actions);
         if watched { s.watched() } else { s }
     };
     let want = Standing {
@@ -1697,31 +1689,8 @@ fn timeline_on(
     watched: bool,
     press: Option<usize>,
 ) -> (Vec<(usize, String)>, Tab) {
-    use super::results::StandingCue;
     let log: Rc<RefCell<Vec<String>>> = Rc::default();
-    let mut data = sample::results();
-    data.kind = ResultsKind::Stage;
-    if revealed {
-        data.grade = "B".into();
-        data.reveal = Some(super::data::GradeReveal {
-            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-            earned: 2,
-            shares: vec![0.0, 0.5, 0.8, 1.0],
-            score: None,
-            stats: Vec::new(),
-        });
-    }
-    let (landed, told) = (log.clone(), log.clone());
-    let actions = ResultsActions {
-        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| {
-            landed.borrow_mut().push("landed".into())
-        }) as super::results::ActionFn),
-        standing: Some(Rc::new(move |cue: StandingCue, _| {
-            told.borrow_mut().push(format!("{cue:?}"))
-        })),
-        ..ResultsActions::default()
-    };
-    let s = ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage);
+    let s = stage_screen(env, room, order, revealed, logged(&log));
     let mut h = harness();
     h.push(if watched { s.watched() } else { s });
     let mut out = Vec::new();
@@ -1750,14 +1719,7 @@ fn timeline_on(
 #[test]
 fn the_reveal_and_the_announcer_keep_their_times() {
     super::results::forget_tab();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
-    let calm = || {
-        let e = env();
-        e.follow_motion(crate::state::settings::ReducedMotion::On, false);
-        e
-    };
+    let (room, order) = middle_stage(false);
     /// A case: its name, its world, revealed, watched, the frame a key is
     /// pressed at, and what happens when.
     type Case<'a> = (&'a str, Env, bool, bool, Option<usize>, &'a [(usize, &'a str)]);
@@ -1793,7 +1755,7 @@ fn the_reveal_and_the_announcer_keep_their_times() {
         ),
         (
             "calm",
-            calm(),
+            env_calm(),
             false,
             false,
             None,
@@ -1801,7 +1763,7 @@ fn the_reveal_and_the_announcer_keep_their_times() {
         ),
         (
             "calm revealed",
-            calm(),
+            env_calm(),
             true,
             false,
             None,
@@ -1849,9 +1811,7 @@ fn the_reveal_and_the_announcer_keep_their_times() {
     // Review 7: opened on Stats (a room with attacks has it) or on
     // Graphs, the tab chosen at an earlier stage's results, the same
     // times: the reorder and its lines run whichever tab shows.
-    let room_a = practice_with(3, 3, true);
-    play(&room_a, &[&[1], &[2], &[0], &[3]], &descending);
-    let order_a = play(&room_a, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room_a, order_a) = middle_stage(true);
     for (chosen, room, order) in [
         (Tab::Stats, &room_a, &order_a),
         (Tab::Graphs, &room, &order),
@@ -1888,32 +1848,9 @@ fn split_timeline(
     press: Option<(usize, &str)>,
     frames: usize,
 ) -> (Harness, Vec<(usize, String)>) {
-    use super::results::StandingCue;
     let log: Rc<RefCell<Vec<String>>> = Rc::default();
-    let mut data = sample::results();
-    data.kind = ResultsKind::Stage;
-    if revealed {
-        data.grade = "B".into();
-        data.reveal = Some(super::data::GradeReveal {
-            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-            earned: 2,
-            shares: vec![0.0, 0.5, 0.8, 1.0],
-            score: None,
-            stats: Vec::new(),
-        });
-    }
-    let (landed, told) = (log.clone(), log.clone());
-    let actions = ResultsActions {
-        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| {
-            landed.borrow_mut().push("landed".into())
-        }) as super::results::ActionFn),
-        standing: Some(Rc::new(move |cue: StandingCue, _| {
-            told.borrow_mut().push(format!("{cue:?}"))
-        })),
-        ..ResultsActions::default()
-    };
     let mut h = harness();
-    h.push(ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage));
+    h.push(stage_screen(env, room, order, revealed, logged(&log)));
     let mut out = Vec::new();
     let mut tab = None;
     for frame in 0..frames {
@@ -1956,9 +1893,7 @@ fn frame_of(log: &[(usize, String)], what: &str) -> Option<usize> {
 fn a_split_stage_shows_the_stage_then_moves_to_the_standings() {
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let (h, log) = split_timeline(&env, &room, &order, false, None, 30);
     assert_eq!(frame_of(&log, "Stage"), Some(0), "{log:?}");
     let v = view(&env);
@@ -2030,9 +1965,7 @@ fn a_split_stage_shows_the_stage_then_moves_to_the_standings() {
 fn a_stats_tab_shown_first_says_the_places() {
     super::results::forget_tab();
     let env = env();
-    let room = practice_with(3, 3, true);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(true);
     // The grade still being revealed (it lands at frame 240).
     super::results::choose_tab(Tab::Stats);
     let (h, log) = split_timeline(&env, &room, &order, true, None, 60);
@@ -2072,9 +2005,7 @@ fn env_calm() -> Env {
 fn a_press_on_a_tab_stops_the_move() {
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     // Left on the first tab: stays, stopped; the reorder at its end.
     super::results::forget_tab();
     let (_h, log) = split_timeline(&env, &room, &order, false, Some((60, "ArrowLeft")), 200);
@@ -2091,9 +2022,7 @@ fn a_press_on_a_tab_stops_the_move() {
     assert_eq!(frame_of(&log, "Standings"), Some(60), "{log:?}");
     assert_eq!(view(&env).auto, "stopped");
     // A tap on Stats.
-    let room_a = practice_with(3, 3, true);
-    play(&room_a, &[&[1], &[2], &[0], &[3]], &descending);
-    let order_a = play(&room_a, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room_a, order_a) = middle_stage(true);
     super::results::forget_tab();
     let (_h, log) = split_timeline(&env, &room_a, &order_a, false, Some((60, "Tab.Stats")), 200);
     assert_eq!(frame_of(&log, "Stats"), Some(60), "{log:?}");
@@ -2131,9 +2060,7 @@ fn a_press_on_a_tab_stops_the_move() {
 fn reduced_motion_a_press_shows_the_standings_at_once() {
     super::results::forget_tab();
     let calm = env_calm();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     // (Landed at 0, or at 240 revealed; the change due at 81, or 321.)
     for (revealed, at) in [(false, 60), (true, 300)] {
         super::results::forget_tab();
@@ -2220,9 +2147,7 @@ fn a_one_stage_match_has_the_stage_alone_with_its_winners() {
 fn a_watched_split_stage_moves_to_the_standings() {
     super::results::forget_tab();
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut h = harness();
     h.push(results(&env, &room, &order).watched());
     h.run(0.2);
@@ -2392,9 +2317,7 @@ fn the_stage_results_setting_chooses_split_or_combined() {
         super::options_model::World::default(),
     );
     let env = env();
-    let room = practice_with(3, 3, true);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(true);
     for (i, want) in [(1, StageResults::Combined), (0, StageResults::Split)] {
         model.change("stage_results", i);
         model.settings.save();
@@ -2422,14 +2345,8 @@ fn the_stage_results_setting_chooses_split_or_combined() {
 /// without attacks; a match of one stage; a first stage; a last stage
 /// with a tie and someone out (the match's result on top).
 fn pin_stages() -> Vec<(&'static str, SharedRoom, StageOrder)> {
-    let middle = |attacks| {
-        let room = practice_with(3, 3, attacks);
-        play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-        let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
-        (room, order)
-    };
-    let (plain, plain_order) = middle(false);
-    let (attacks, attacks_order) = middle(true);
+    let (plain, plain_order) = middle_stage(false);
+    let (attacks, attacks_order) = middle_stage(true);
     let one = practice(1, 3);
     let one_order = play(&one, &[&[1], &[0], &[2], &[3]], &descending);
     let first = practice(2, 3);
@@ -2496,20 +2413,7 @@ fn a_stage_s_debug_view_stays_byte_for_byte() {
                     combined(!split);
                     super::results::choose_tab(open);
                     let env = if calm { env_calm() } else { env() };
-                    let mut data = sample::results();
-                    data.kind = ResultsKind::Stage;
-                    if revealed {
-                        data.grade = "B".into();
-                        data.reveal = Some(super::data::GradeReveal {
-                            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
-                            earned: 2,
-                            shares: vec![0.0, 0.5, 0.8, 1.0],
-                            score: None,
-                            stats: Vec::new(),
-                        });
-                    }
-                    let s = ResultsScreen::new(env.clone(), data, ResultsActions::default())
-                        .with_room(room.clone(), order.stage);
+                    let s = stage_screen(&env, &room, &order, revealed, ResultsActions::default());
                     let mut h = if phone {
                         Harness::new(super::COMPACT, [390.0, 844.0], 1.0, TextMode::Own)
                     } else {
@@ -2573,9 +2477,7 @@ fn a_stage_s_results_build_their_table_once_a_drawn_frame() {
     super::results::forget_tab();
     combined(false);
     let env = env();
-    let room = practice(3, 3);
-    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
-    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let (room, order) = middle_stage(false);
     let mut h = harness();
     h.push(results(&env, &room, &order));
     h.run(0.1);
