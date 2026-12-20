@@ -43,6 +43,8 @@ mod fake_room;
 #[cfg(target_arch = "wasm32")]
 mod fake_seat;
 #[cfg(target_arch = "wasm32")]
+mod expected;
+#[cfg(target_arch = "wasm32")]
 mod field_preview;
 #[cfg(target_arch = "wasm32")]
 mod game_loop;

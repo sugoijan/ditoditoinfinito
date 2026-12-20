@@ -37,6 +37,7 @@ pub mod display_link;
 pub mod editor;
 pub mod editor_audio;
 pub mod editor_field;
+pub mod expected;
 pub mod field_preview;
 pub mod fonts;
 pub mod gpu;

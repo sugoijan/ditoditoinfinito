@@ -18,6 +18,14 @@
 //! `ddi_library::manifest::ChartEstimate::from_rating_json`, or `null`), or
 //! `{id, error}`. `ms` is the time it all took, `estimateMs` the
 //! estimates'.
+//!
+//! A chart's expectation by part (round E5b, the announcer's experimental
+//! remarks, `crates/web/src/expected.rs`): the page sends `{id, text,
+//! ext, expect, bounds}` (`expect` the chart's place, `bounds` its parts'
+//! times in µs, an array of numbers); the worker answers `{id, digest,
+//! levels, ms}`, `levels` ten arrays of `points, most, trend_sd` three by
+//! three (`ddi_rating::expected_parts`), or `{id, digest, outside, ms}`
+//! with the estimator's words where the chart is outside its domain.
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
@@ -44,6 +52,51 @@ fn main() {
                 .map(|a| a.iter().filter_map(|v| v.as_f64()).map(|v| v as usize).collect())
                 .unwrap_or_default()
         };
+        // A chart's expectation by part (round E5b).
+        if let Some(index) = get("expect").and_then(|v| v.as_f64()) {
+            let bounds: Vec<i64> = get("bounds")
+                .filter(|c| c.is_object())
+                .map(|c| Array::from(&c))
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_f64())
+                        .map(|v| v as i64)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let began = js_sys::Date::now();
+            let msg = Object::new();
+            set(&msg, "id", &id);
+            match ddi_chart::formats::sm::parse_simfile(&text, &ext.to_ascii_lowercase()) {
+                Ok(song) => {
+                    let index = index as usize;
+                    if index < song.charts.len() {
+                        let digest = song.chart_digest(index).to_string();
+                        set(&msg, "digest", &JsValue::from_str(&digest));
+                    }
+                    match ddi_rating::expected_parts(&song, index, &bounds) {
+                        Ok(e) => {
+                            let levels = Array::new();
+                            for level in &e.levels {
+                                let flat = Array::new();
+                                for p in level {
+                                    flat.push(&JsValue::from(p.points));
+                                    flat.push(&JsValue::from(p.most));
+                                    flat.push(&JsValue::from(p.trend_sd));
+                                }
+                                levels.push(&flat);
+                            }
+                            set(&msg, "levels", &levels);
+                        }
+                        Err(why) => set(&msg, "outside", &JsValue::from_str(&why)),
+                    }
+                }
+                Err(e) => set(&msg, "error", &JsValue::from_str(&e.to_string())),
+            }
+            set(&msg, "ms", &JsValue::from(js_sys::Date::now() - began));
+            let _ = reply.post_message(&msg);
+            return;
+        }
         let charts = places("charts");
         let estimates = places("estimates");
         let began = js_sys::Date::now();

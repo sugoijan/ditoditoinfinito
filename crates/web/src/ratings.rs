@@ -237,10 +237,12 @@ fn finish(id: u32, rated: Vec<Rated>) {
     }
 }
 
-async fn ensure_worker() -> Result<(), String> {
-    if STATE.with_borrow(|s| s.worker.is_some()) {
-        return Ok(());
-    }
+/// The rating worker's compiled module, its glue's and its file's
+/// addresses and its boot script's (compiled once a session): what
+/// [`ensure_worker`] starts, and the expectations' worker too
+/// (`crate::expected`, round E5b).
+pub(crate) async fn worker_parts() -> Result<(WebAssembly::Module, String, String, String), String>
+{
     let (glue, wasm) = crate::web::wasm_worker::urls("ddi-msd-worker", "msd-worker");
     let module = match STATE.with_borrow(|s| s.module.clone()) {
         Some(m) => m,
@@ -250,9 +252,6 @@ async fn ensure_worker() -> Result<(), String> {
             m
         }
     };
-    if STATE.with_borrow(|s| s.worker.is_some()) {
-        return Ok(());
-    }
     let boot = match STATE.with_borrow(|s| s.boot.clone()) {
         Some(b) => b,
         None => {
@@ -261,6 +260,17 @@ async fn ensure_worker() -> Result<(), String> {
             b
         }
     };
+    Ok((module, glue, wasm, boot))
+}
+
+async fn ensure_worker() -> Result<(), String> {
+    if STATE.with_borrow(|s| s.worker.is_some()) {
+        return Ok(());
+    }
+    let (module, glue, wasm, boot) = worker_parts().await?;
+    if STATE.with_borrow(|s| s.worker.is_some()) {
+        return Ok(());
+    }
     let worker = Worker::new(&boot).map_err(|e| js_err("starting the rating worker", e))?;
     let on_message = Closure::<dyn FnMut(MessageEvent)>::new(|event: MessageEvent| {
         heard(event.data());
