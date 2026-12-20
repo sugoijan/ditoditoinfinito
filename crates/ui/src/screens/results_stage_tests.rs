@@ -335,9 +335,10 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
     h.run(AT_REST);
     assert_eq!(view(&env).tab, Tab::Graphs);
     // The second stage moved the places: the local player first in it,
-    // up to second in the match; the standings opened on the Graphs move
-    // once they show (round SR), the lines in the match's order.
-    assert_eq!(view(&env).reorder, "before");
+    // up to second in the match; the standings' reorder played while the
+    // Graphs showed (review 7: whichever tab shows), the lines at rest in
+    // the match's order when they show.
+    assert_eq!(view(&env).reorder, "after");
     h.tap(PointerKind::Mouse, "Tab.Standings");
     h.run(AT_REST);
     assert_eq!(view(&env).reorder, "after");
@@ -1676,6 +1677,18 @@ fn timeline(
     watched: bool,
     press: Option<usize>,
 ) -> Vec<(usize, String)> {
+    timeline_on(env, room, order, revealed, watched, press).0
+}
+
+/// [`timeline`], and the tab shown at its end (review 7).
+fn timeline_on(
+    env: &Env,
+    room: &SharedRoom,
+    order: &StageOrder,
+    revealed: bool,
+    watched: bool,
+    press: Option<usize>,
+) -> (Vec<(usize, String)>, Tab) {
     use super::results::StandingCue;
     let log: Rc<RefCell<Vec<String>>> = Rc::default();
     let mut data = sample::results();
@@ -1719,7 +1732,7 @@ fn timeline(
             reorder = now;
         }
     }
-    out
+    (out, view(env).tab)
 }
 
 /// Round RT: the reveal's times and the announcer's, as they were before
@@ -1825,6 +1838,31 @@ fn the_reveal_and_the_announcer_keep_their_times() {
             assert_eq!(got, want, "{name}, split {split}");
         }
     }
+    // Review 7: opened on Stats (a room with attacks has it) or on
+    // Graphs, the tab chosen at an earlier stage's results, the same
+    // times: the reorder and its lines run whichever tab shows.
+    let room_a = practice_with(3, 3, true);
+    play(&room_a, &[&[1], &[2], &[0], &[3]], &descending);
+    let order_a = play(&room_a, &[&[0], &[3], &[2], &[1]], &descending);
+    for (chosen, room, order) in [
+        (Tab::Stats, &room_a, &order_a),
+        (Tab::Graphs, &room, &order),
+    ] {
+        for split in [true, false] {
+            combined(!split);
+            for (name, env, revealed, watched, press, want) in &want {
+                super::results::choose_tab(chosen);
+                let (got, tab) = timeline_on(env, room, order, *revealed, *watched, *press);
+                let want: Vec<(usize, String)> =
+                    want.iter().map(|(f, e)| (*f, e.to_string())).collect();
+                assert_eq!(got, want, "{name}, split {split}, on {chosen:?}");
+                if !*watched {
+                    assert_eq!(tab, chosen, "{name}, split {split}");
+                }
+            }
+        }
+    }
+    combined(false);
     super::results::forget_tab();
 }
 
@@ -1975,6 +2013,43 @@ fn a_split_stage_shows_the_stage_then_moves_to_the_standings() {
     super::results::forget_tab();
 }
 
+/// Review 7: results opened on Stats (the tab chosen at an earlier
+/// stage's) show each line's place in the stage once the room has
+/// confirmed it, the grade still being revealed; the reorder and the
+/// announcer's lines of it run as on any tab, and the room's results are
+/// seen by the same clock (its song select pops nothing up).
+#[test]
+fn a_stats_tab_shown_first_says_the_places() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice_with(3, 3, true);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    // The grade still being revealed (it lands at frame 240).
+    super::results::choose_tab(Tab::Stats);
+    let (h, log) = split_timeline(&env, &room, &order, true, None, 60);
+    assert_eq!(frame_of(&log, "Stats"), Some(0), "{log:?}");
+    assert_eq!(frame_of(&log, "landed"), None, "{log:?}");
+    let v = view(&env);
+    let k = v.rows.iter().position(|r| r.me).unwrap();
+    let line = format!("Stand{k}");
+    assert_eq!(said(&h, &line, "Place"), "1");
+    assert!(room.borrow().unseen_results().is_some(), "not seen yet");
+    // No grade revealed: at rest, the lines told at their times.
+    super::results::choose_tab(Tab::Stats);
+    let (h, log) = split_timeline(&env, &room, &order, false, None, 200);
+    assert_eq!(frame_of(&log, "Points"), Some(17), "{log:?}");
+    assert_eq!(frame_of(&log, "Rows"), Some(81), "{log:?}");
+    let v = view(&env);
+    assert_eq!(
+        (v.tab, v.auto.as_str(), v.reorder.as_str()),
+        (Tab::Stats, "off", "after")
+    );
+    assert_eq!(said(&h, &line, "Place"), "1");
+    assert_eq!(room.borrow().unseen_results(), None, "seen");
+    super::results::forget_tab();
+}
+
 fn env_calm() -> Env {
     let e = env();
     e.follow_motion(crate::state::settings::ReducedMotion::On, false);
@@ -2041,8 +2116,9 @@ fn a_press_on_a_tab_stops_the_move() {
 }
 
 /// A later stage's results open on the tab last chosen (Graphs: the
-/// reorder waits for a table); the match's last stage's on the
-/// Standings, whatever was chosen.
+/// reorder plays there unseen, review 7, the room's results seen by its
+/// clock); the match's last stage's on the Standings, whatever was
+/// chosen.
 #[test]
 fn a_later_stage_opens_the_tab_last_chosen_and_the_last_on_the_standings() {
     super::results::forget_tab();
@@ -2062,8 +2138,9 @@ fn a_later_stage_opens_the_tab_last_chosen_and_the_last_on_the_standings() {
     let v = view(&env);
     assert_eq!(
         (v.tab, v.reorder.as_str(), v.auto.as_str()),
-        (Tab::Graphs, "before", "off")
+        (Tab::Graphs, "after", "off")
     );
+    assert_eq!(room.borrow().unseen_results(), None, "seen on Graphs");
     let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
     let mut h = harness();
     h.push(results(&env, &room, &order));

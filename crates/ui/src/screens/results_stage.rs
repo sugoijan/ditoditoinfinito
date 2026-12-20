@@ -46,7 +46,11 @@
 //! stops that for this showing (and does what it says); any other press
 //! shows the end at once, the Standings at rest. The reveal's and the
 //! announcer's times are those before the round
-//! (`results_stage_tests::the_reveal_and_the_announcer_keep_their_times`).
+//! (`results_stage_tests::the_reveal_and_the_announcer_keep_their_times`),
+//! whichever tab shows (review 7, proposed): the reorder, the announcer's
+//! lines of it and the room's results seen run by the same clock on
+//! every tab, the tables showing where it is when looked at, Stats its
+//! places once the room has confirmed the stage.
 //!
 //! Left and Right (a keyboard's), the shoulders, a tap or the focus walk
 //! change the tab; the one chosen by a press is remembered for the
@@ -262,6 +266,12 @@ pub fn opening_tab() -> Tab {
     CHOSEN.get()
 }
 
+/// The tab chosen as a press on it would (tests).
+#[cfg(test)]
+pub fn choose_tab(tab: Tab) {
+    CHOSEN.set(tab);
+}
+
 /// Whether the results' tables are split (Settings → Battle, "Stage
 /// results").
 fn split_setting() -> bool {
@@ -360,8 +370,8 @@ pub(super) struct StageMode {
 /// Where a stage's standings' reorder is (round SR).
 #[derive(Clone, Debug, PartialEq)]
 enum Reorder {
-    /// The match as it stood before the stage: until the grade has landed,
-    /// the room has confirmed the stage and the standings show.
+    /// The match as it stood before the stage: until the grade has landed
+    /// and the room has confirmed the stage.
     Before,
     /// Sliding from the order `from`, since the screen's age `at`: the
     /// whole reorder (`full`), or the rows alone, moved again once at rest
@@ -2121,6 +2131,13 @@ impl ResultsScreen {
         let (top, pad) = (44.0, 14.0);
         let mut content = Vec::new();
         let (from, moment) = sm.moment(self.age);
+        // Stats' places stand once the room has confirmed the stage
+        // (review 7): its lines never move.
+        let moment = if layout == Layout::Stats {
+            Moment::AFTER
+        } else {
+            moment
+        };
         // Under the first tab the chat's trouble; under Stats the player's
         // own battle (round RT: moved there from under the standings).
         let lines = match layout {
@@ -2278,8 +2295,8 @@ impl ResultsScreen {
     }
 
     /// The standings' reorder moves on (round SR): it begins once the
-    /// grade has landed (at once where nothing was revealed), the room has
-    /// confirmed the stage and the standings show; at the end at once where
+    /// grade has landed (at once where nothing was revealed) and the room
+    /// has confirmed the stage, whichever tab shows (review 7); at the end at once where
     /// a press skipped, under reduced motion (once the grade has landed, at
     /// the same moment as with motion), or once over. At rest, a
     /// change of the room's order slides the rows again, nothing else.
@@ -2292,23 +2309,22 @@ impl ResultsScreen {
         };
         let table = |sm: &StageMode| sm.room.borrow().stage_table(sm.stage);
         let next = match &sm.reorder {
-            // (Round RT: on the Stage tab as on the Standings, the view
-            // moving to the Standings for the slide.)
-            Reorder::Before if landed && matches!(sm.tab, Tab::Stage | Tab::Standings) => {
-                match table(sm).filter(|t| t.confirmed) {
-                    Some(t) if sm.skipped || reduced => Some(Reorder::After { drawn: ids(&t) }),
-                    Some(t) => Some(Reorder::Moving {
-                        at: age,
-                        from: t
-                            .order_before()
-                            .into_iter()
-                            .map(|k| t.rows[k].participant)
-                            .collect(),
-                        full: true,
-                    }),
-                    None => None,
-                }
-            }
+            // (Review 7: whichever tab shows, the tables showing where it
+            // is when looked at; round RT's view moving from the Stage tab
+            // to the Standings for the slide.)
+            Reorder::Before if landed => match table(sm).filter(|t| t.confirmed) {
+                Some(t) if sm.skipped || reduced => Some(Reorder::After { drawn: ids(&t) }),
+                Some(t) => Some(Reorder::Moving {
+                    at: age,
+                    from: t
+                        .order_before()
+                        .into_iter()
+                        .map(|k| t.rows[k].participant)
+                        .collect(),
+                    full: true,
+                }),
+                None => None,
+            },
             // Over: at rest, whether or not the room still has its table
             // (a press after it is never taken as a skip).
             Reorder::Moving { .. } if sm.moment(age).1.done => Some(Reorder::After {
@@ -2381,7 +2397,10 @@ impl ResultsScreen {
             sm.tab = Tab::Standings;
             sm.first = 0;
         }
-        let moving = matches!(sm.reorder, Reorder::Moving { .. });
+        // (Drawn each frame where a table it moves shows: not the graphs,
+        // nor Stats, whose places stand once the stage is confirmed.)
+        let moving = matches!(sm.reorder, Reorder::Moving { .. })
+            && matches!(sm.tab, Tab::Stage | Tab::Standings);
         let stepped = next.is_some() || switched;
         if let Some(next) = next {
             sm.reorder = next;
@@ -2534,8 +2553,10 @@ impl ResultsScreen {
         let changed = sm.seen.replace(version) != Some(version);
         let (tab, stage) = (sm.tab, sm.stage);
         // The match's standings shown (round RT: a one-stage match's on its
-        // Stage tab).
+        // Stage tab), or their reorder come to its slide (or its end)
+        // whichever tab shows (review 7): seen by the same clock.
         let standings = tab == Tab::Standings
+            || sm.voiced.1
             || (tab == Tab::Stage
                 && room
                     .borrow()
