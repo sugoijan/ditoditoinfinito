@@ -1,0 +1,16 @@
+[package]
+name = "ddi-achievements"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "DitoDitoInfinito: the achievements' goals, who may earn them and the progress toward them"
+
+[dependencies]
+ddi-chart.workspace = true
+ddi-engine.workspace = true
+# The bundled charts' compiled-in list (`bundled_charts`): what tells an
+# original bundled chart from an edited or imported one.
+ddi-library.workspace = true

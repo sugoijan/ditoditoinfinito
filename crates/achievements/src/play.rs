@@ -1,0 +1,233 @@
+//! A Freeplay play as the goals read it, and what makes it count.
+
+use ddi_chart::ChartDigest;
+use ddi_chart::Difficulty as Label;
+use ddi_engine::rules::ddi::{self, DdiOptions, Lamp};
+use ddi_engine::{Appearance, PlayOptions, Results, RulesetKey, Turn};
+use ddi_library::bundled_charts;
+
+use crate::goals::{Boos, Goal, GoalId, Group, Rules, timing_at_least};
+
+/// How a play or a stage came about. Only [`Origin::Played`], a human's
+/// own play finished in the game, counts toward a goal; every other is
+/// left out, as is a play judged again later.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Origin {
+    /// Played by the player and finished (cleared, failed or a stage's
+    /// end): the only one that counts.
+    Played,
+    /// A kept play watched again.
+    Replay,
+    /// Played by the game itself.
+    Autoplay,
+    /// A kept play judged again (a newer judge, a re-read chart).
+    Rejudged,
+    /// The chart editor's playtest.
+    EditorTest,
+    /// A preview, a demo, a picture's staged play.
+    Preview,
+    /// A bot's or a CPU's play.
+    Bot,
+    /// Another player's play watched.
+    Watched,
+    /// A simulation or a study.
+    Simulated,
+    /// A play brought in from another profile or another game's history.
+    Imported,
+}
+
+/// What the notes looked like as they came: the play's appearance as it
+/// was played ([`Results::appearance`]), whatever the settings say later.
+/// The lane covers changed during play are not an appearance.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Look {
+    Visible,
+    Hidden,
+    Sudden,
+    HiddenSudden,
+    Stealth,
+}
+
+impl From<Appearance> for Look {
+    fn from(a: Appearance) -> Look {
+        match a {
+            Appearance::Visible => Look::Visible,
+            Appearance::Hidden => Look::Hidden,
+            Appearance::Sudden => Look::Sudden,
+            Appearance::HiddenSudden => Look::HiddenSudden,
+            Appearance::Stealth => Look::Stealth,
+        }
+    }
+}
+
+impl Look {
+    pub(crate) fn hidden(self, rules: &Rules) -> bool {
+        self == Look::Hidden || (rules.hidden_sudden_counts_both && self == Look::HiddenSudden)
+    }
+
+    pub(crate) fn sudden(self, rules: &Rules) -> bool {
+        self == Look::Sudden || (rules.hidden_sudden_counts_both && self == Look::HiddenSudden)
+    }
+}
+
+/// A finished Freeplay play, as the goals read it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FreeplayPlay {
+    pub origin: Origin,
+    /// The song's stable id (the library's).
+    pub song: String,
+    /// The digest of the chart as played ([`ddi_chart::Song::chart_digest`]).
+    pub chart: ChartDigest,
+    /// The ruleset played ([`RulesetKey::id`]).
+    pub ruleset: String,
+    /// DDI's options as played, under DDI's rules.
+    pub ddi: Option<DdiOptions>,
+    /// DDI's lamp, under DDI's rules ([`Results::ddi`]).
+    pub ddi_lamp: Option<Lamp>,
+    /// Cleared under its own ruleset: neither failed nor quit.
+    pub cleared: bool,
+    /// [`Results::assist`].
+    pub assisted: bool,
+    pub max_combo: u32,
+    /// Holds and rolls kept to their end, and let go.
+    pub holds_kept: u32,
+    pub holds_dropped: u32,
+    /// The turn played.
+    pub turn: Turn,
+    /// Reverse scrolling as played.
+    pub reverse: bool,
+    pub look: Look,
+}
+
+impl FreeplayPlay {
+    /// The play a finished Freeplay play's results make: its song's id,
+    /// the digest of the chart played, its ruleset and options as played.
+    pub fn of(
+        origin: Origin,
+        song: &str,
+        chart: ChartDigest,
+        ruleset: &RulesetKey,
+        results: &Results,
+        options: &PlayOptions,
+    ) -> FreeplayPlay {
+        FreeplayPlay {
+            origin,
+            song: song.to_owned(),
+            chart,
+            ruleset: ruleset.id.clone(),
+            ddi: ruleset.ddi.filter(|_| ruleset.id == ddi::ID),
+            ddi_lamp: results.ddi.as_ref().map(|d| d.lamp),
+            cleared: !results.failed && !results.quit,
+            assisted: results.assist,
+            max_combo: results.max_combo,
+            holds_kept: results.tally.held,
+            holds_dropped: results.tally.let_go,
+            turn: results.transform.turn,
+            reverse: options.scroll.reverse,
+            look: results.appearance.into(),
+        }
+    }
+
+    /// The bundled chart this play's chart is an original of, if any:
+    /// found in the compiled-in list under the play's song id with the
+    /// digest played. An edited chart, a bundled chart under another
+    /// song's id and an imported song are not.
+    pub fn original(&self, rules: &Rules) -> Option<&'static bundled_charts::BundledChart> {
+        bundled_charts::find(&self.song, self.chart)
+            .filter(|c| rules.generated_versions_are_original || c.derivation.is_none())
+    }
+}
+
+/// Why a play or a stage does not earn a goal.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Miss {
+    /// Not a human's own finished play ([`Origin`]).
+    NotEligible,
+    /// The goal is a Battle one, or a Freeplay one.
+    OtherMode,
+    NotCleared,
+    Assisted,
+    NotOriginalBundled,
+    /// Neither Hard nor Challenge.
+    Label,
+    NotDdi,
+    /// DDI's timing difficulty easier than the goal's least.
+    Timing,
+    /// Boos off where the goal asks for them on.
+    Boos,
+    /// Short of the goal's number, or not the goal's modifier or lamp.
+    Short,
+    /// Archived goals are not granted.
+    Archived,
+    /// Not a confirmed placement, a forfeit, or no opponent.
+    NoPlacement,
+    /// Out before the stage's end.
+    Out,
+    /// Attacks were off.
+    NoAttacks,
+    /// A shock stepped on.
+    ShockHit,
+    /// Not first, or first with another.
+    NotOutrightFirst,
+}
+
+/// Whether `play` earns `goal` by itself (a counting goal: whether it
+/// adds to it, [`crate::Progress`] counts).
+pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss> {
+    if goal.archived {
+        return Err(Miss::Archived);
+    }
+    if play.origin != Origin::Played {
+        return Err(Miss::NotEligible);
+    }
+    if goal.group == Group::Battle {
+        return Err(Miss::OtherMode);
+    }
+    if !play.cleared {
+        return Err(Miss::NotCleared);
+    }
+    if goal.unassisted && play.assisted {
+        return Err(Miss::Assisted);
+    }
+    let original = play.original(rules);
+    if goal.original_bundled && original.is_none() {
+        return Err(Miss::NotOriginalBundled);
+    }
+    if goal.ddi_only {
+        let Some(options) = play.ddi else {
+            return Err(Miss::NotDdi);
+        };
+        if let Some(least) = goal.min_timing
+            && !timing_at_least(options.difficulty, least)
+        {
+            return Err(Miss::Timing);
+        }
+        if goal.boos == Boos::On && !options.boos {
+            return Err(Miss::Boos);
+        }
+    }
+    let short = |ok: bool| if ok { Ok(()) } else { Err(Miss::Short) };
+    match goal.id {
+        GoalId::FreeplayClear
+        | GoalId::SongVariety
+        | GoalId::SameSongVariety
+        | GoalId::RulesetVariety
+        | GoalId::ChartVariety => Ok(()),
+        GoalId::MirrorClear => short(play.turn == Turn::Mirror),
+        GoalId::ReverseClear => short(play.reverse),
+        GoalId::HiddenSudden => short(play.look.hidden(rules) || play.look.sudden(rules)),
+        GoalId::StealthClear => short(play.look == Look::Stealth),
+        GoalId::ComboMilestone => short(play.max_combo >= goal.target),
+        GoalId::HoldStreak => short(play.holds_kept >= goal.target && play.holds_dropped == 0),
+        GoalId::HardClear => match original {
+            Some(c) if matches!(c.difficulty, Label::Hard | Label::Challenge) => Ok(()),
+            _ => Err(Miss::Label),
+        },
+        GoalId::DdiFullCombo => short(play.ddi_lamp.is_some_and(|l| l >= Lamp::FullCombo)),
+        GoalId::DdiAmazingFc => short(play.ddi_lamp.is_some_and(|l| l >= Lamp::AmazingFullCombo)),
+        GoalId::BattleFinish
+        | GoalId::BattleSurvive
+        | GoalId::BattleDodge
+        | GoalId::BattleFirst => Err(Miss::OtherMode),
+    }
+}

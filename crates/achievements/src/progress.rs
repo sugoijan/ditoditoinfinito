@@ -1,0 +1,133 @@
+//! A profile's progress: the goals earned and the clears the counting
+//! goals count, as plain data in and out. Recording the same play or
+//! stage twice changes nothing the second time; what is counted is
+//! distinct clears, never plays.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use ddi_chart::ChartDigest;
+
+use crate::goals::{GoalId, Rules};
+use crate::play::{self, FreeplayPlay, Look};
+use crate::stage::{self, Stage};
+
+/// One distinct Freeplay clear: what the counting goals read. Kept by
+/// what it was, not when, so a clear repeated is one fact.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ClearFact {
+    pub song: String,
+    pub chart: ChartDigest,
+    pub ruleset: String,
+    pub assisted: bool,
+    pub look: Look,
+}
+
+/// The goals earned and the evidence toward the counting ones.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Progress {
+    pub earned: BTreeSet<GoalId>,
+    pub clears: BTreeSet<ClearFact>,
+}
+
+impl Progress {
+    /// Records a finished Freeplay play; the goals it newly earns, in the
+    /// catalog's order.
+    pub fn record_play(&mut self, rules: &Rules, play: &FreeplayPlay) -> Vec<GoalId> {
+        if play.origin != play::Origin::Played || !play.cleared {
+            return Vec::new();
+        }
+        self.clears.insert(ClearFact {
+            song: play.song.clone(),
+            chart: play.chart,
+            ruleset: play.ruleset.clone(),
+            assisted: play.assisted,
+            look: play.look,
+        });
+        let mut new = Vec::new();
+        for goal in rules.goals() {
+            if self.earned.contains(&goal.id) || play::check(rules, goal, play).is_err() {
+                continue;
+            }
+            if self
+                .count(rules, goal.id)
+                .is_none_or(|(have, need)| have >= need)
+            {
+                self.earned.insert(goal.id);
+                new.push(goal.id);
+            }
+        }
+        new
+    }
+
+    /// Records a confirmed Battle stage; the goals it newly earns.
+    pub fn record_stage(&mut self, rules: &Rules, stage: &Stage) -> Vec<GoalId> {
+        let mut new = Vec::new();
+        for goal in rules.goals() {
+            if !self.earned.contains(&goal.id) && stage::check(goal, stage).is_ok() {
+                self.earned.insert(goal.id);
+                new.push(goal.id);
+            }
+        }
+        new
+    }
+
+    /// Grants the counting goals the kept clears now prove (a threshold
+    /// lowered, a condition eased); the goals newly earned. A goal of a
+    /// single play waits for a play that qualifies.
+    pub fn recheck(&mut self, rules: &Rules) -> Vec<GoalId> {
+        let mut new = Vec::new();
+        for goal in rules.goals() {
+            if goal.archived || self.earned.contains(&goal.id) {
+                continue;
+            }
+            if self
+                .count(rules, goal.id)
+                .is_some_and(|(have, need)| have >= need)
+            {
+                self.earned.insert(goal.id);
+                new.push(goal.id);
+            }
+        }
+        new
+    }
+
+    /// A counting goal's progress, `(have, need)`; `None` for a goal of a
+    /// single play or stage.
+    pub fn count(&self, rules: &Rules, id: GoalId) -> Option<(u32, u32)> {
+        let goal = rules.goal(id);
+        let clears = self
+            .clears
+            .iter()
+            .filter(|c| !(goal.unassisted && c.assisted));
+        let have = match id {
+            GoalId::SongVariety => distinct(clears.map(|c| &c.song)),
+            GoalId::ChartVariety => distinct(clears.map(|c| c.chart)),
+            GoalId::SameSongVariety => most(clears.map(|c| (&c.song, c.chart))),
+            GoalId::RulesetVariety => most(clears.map(|c| (c.chart, &c.ruleset))),
+            GoalId::HiddenSudden => {
+                let mut looks: BTreeMap<ChartDigest, (bool, bool)> = BTreeMap::new();
+                for c in clears {
+                    let seen = looks.entry(c.chart).or_default();
+                    seen.0 |= c.look.hidden(rules);
+                    seen.1 |= c.look.sudden(rules);
+                }
+                looks.values().filter(|&&(h, s)| h && s).count() as u32
+            }
+            _ => return None,
+        };
+        Some((have, goal.target))
+    }
+}
+
+fn distinct<T: Ord>(items: impl Iterator<Item = T>) -> u32 {
+    items.collect::<BTreeSet<_>>().len() as u32
+}
+
+/// The most distinct seconds any first has.
+fn most<K: Ord, V: Ord>(pairs: impl Iterator<Item = (K, V)>) -> u32 {
+    let mut by: BTreeMap<K, BTreeSet<V>> = BTreeMap::new();
+    for (k, v) in pairs {
+        by.entry(k).or_default().insert(v);
+    }
+    by.values().map(|v| v.len() as u32).max().unwrap_or(0)
+}

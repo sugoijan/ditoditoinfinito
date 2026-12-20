@@ -1,0 +1,25 @@
+//! The game's achievements as rules (plan `steam`, "Achievements"): the
+//! goals with their stable ids and thresholds ([`goals`]), who may earn
+//! them and with which play ([`play`], [`stage`]), and the progress toward
+//! them ([`progress`]), as plain data in and out.
+//!
+//! Pure: no I/O, no logging, no clock, nothing stored or shown. A goal's
+//! id is what stays; its name, description and picture are the screens'
+//! (there are none yet), and its threshold and conditions are data
+//! ([`Rules`]) so that they can change without a new id.
+//!
+//! Nothing calls this yet. A Freeplay play's hook would build a
+//! [`FreeplayPlay`] from the finished play ([`FreeplayPlay::of`]) and a
+//! Battle stage's a [`Stage`] once the stage's placements are confirmed,
+//! and hand each to the profile's [`Progress`]; what is newly earned comes
+//! back as goal ids.
+
+pub mod goals;
+pub mod play;
+pub mod progress;
+pub mod stage;
+
+pub use goals::{Boos, Goal, GoalId, Group, Rules};
+pub use play::{FreeplayPlay, Look, Miss, Origin};
+pub use progress::{ClearFact, Progress};
+pub use stage::{Seat, Stage};

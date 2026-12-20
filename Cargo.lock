@@ -891,6 +891,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ddi-achievements"
+version = "0.1.0"
+dependencies = [
+ "ddi-chart",
+ "ddi-engine",
+ "ddi-library",
+]
+
+[[package]]
 name = "ddi-actor"
 version = "0.1.0"
 dependencies = [

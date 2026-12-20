@@ -1,0 +1,1065 @@
+//! Each goal's qualifying and near-miss results, the exclusions, and the
+//! cases that decide a goal by one step (99 and 100 combo, a Boo, Easy
+//! and Normal timing, a turn and a cut, a tie for first).
+
+use ddi_achievements::play::check;
+use ddi_achievements::{
+    Boos, FreeplayPlay, GoalId, Look, Miss, Origin, Progress, Rules, Seat, Stage,
+};
+use ddi_chart::{ChartDigest, Difficulty as Label};
+use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty, Lamp};
+use ddi_engine::{
+    Appearance, Judgement, LaneCover, PlayOptions, Results, RulesetKey, ScoreView, Tally,
+    TimingCut, TransformOptions, Turn,
+};
+use ddi_library::bundled_charts::{self, BundledChart};
+
+/// An authored bundled chart of `label`.
+fn bundled(label: Label) -> &'static BundledChart {
+    bundled_charts::charts()
+        .iter()
+        .find(|c| c.difficulty == label && c.derivation.is_none() && c.layout == "dance-single")
+        .expect("a bundled chart of that label")
+}
+
+/// A generated version of a bundled chart.
+fn generated() -> &'static BundledChart {
+    bundled_charts::charts()
+        .iter()
+        .find(|c| c.derivation.is_some())
+        .expect("a generated version")
+}
+
+/// A cleared, unassisted DDI play at Normal timing, Boos off, of an
+/// authored bundled Medium chart: combo 50, two holds kept, visible.
+fn play() -> FreeplayPlay {
+    let c = bundled(Label::Medium);
+    FreeplayPlay {
+        origin: Origin::Played,
+        song: c.song.to_owned(),
+        chart: c.digest,
+        ruleset: ddi::ID.to_owned(),
+        ddi: Some(DdiOptions::default()),
+        ddi_lamp: Some(Lamp::Clear),
+        cleared: true,
+        assisted: false,
+        max_combo: 50,
+        holds_kept: 2,
+        holds_dropped: 0,
+        turn: Turn::Off,
+        reverse: false,
+        look: Look::Visible,
+    }
+}
+
+fn on(c: &BundledChart, mut p: FreeplayPlay) -> FreeplayPlay {
+    p.song = c.song.to_owned();
+    p.chart = c.digest;
+    p
+}
+
+fn imported(n: u128) -> FreeplayPlay {
+    FreeplayPlay {
+        song: format!("imported-{n}"),
+        chart: ChartDigest(n),
+        ..play()
+    }
+}
+
+fn earns(id: GoalId, p: &FreeplayPlay) -> Result<(), Miss> {
+    let rules = Rules::launch();
+    check(&rules, rules.goal(id), p)
+}
+
+fn earned_by(plays: &[FreeplayPlay]) -> Progress {
+    let rules = Rules::launch();
+    let mut progress = Progress::default();
+    for p in plays {
+        progress.record_play(&rules, p);
+    }
+    progress
+}
+
+fn has(progress: &Progress, id: GoalId) -> bool {
+    progress.earned.contains(&id)
+}
+
+/// Results of a finished play, for [`FreeplayPlay::of`].
+fn results(tally: Tally, max_combo: u32, failed: bool) -> Results {
+    Results {
+        tally,
+        max_combo,
+        score: ScoreView::default(),
+        grade: String::new(),
+        full_combo: Default::default(),
+        failed,
+        quit: false,
+        fast: 0,
+        slow: 0,
+        hits: 0,
+        late_edges: 0,
+        mean_delta: 0.0,
+        stddev_delta: 0.0,
+        transform: TransformOptions::default(),
+        lane_map: vec![0, 1, 2, 3],
+        seed: 0,
+        appearance: Appearance::Visible,
+        cover: LaneCover::default(),
+        scroll_action: Default::default(),
+        assist: false,
+        timeline: Vec::new(),
+        life: Vec::new(),
+        gauge_failed_at: None,
+        ended_at: None,
+        ddr: None,
+        ffr: None,
+        battle_mines: None,
+        ddi: Some(ddi::DdiResult {
+            lamp: Lamp::of(&tally, failed, 0),
+            sides: [[0; 2]; 6],
+        }),
+        steps: Vec::new(),
+        course: None,
+    }
+}
+
+fn ddi_key(options: DdiOptions) -> RulesetKey {
+    RulesetKey {
+        id: ddi::ID.to_owned(),
+        holds: Default::default(),
+        danoni: None,
+        stepmania: Default::default(),
+        ddi: Some(options),
+    }
+}
+
+fn tally(w1: u32, w2: u32, boo: u32) -> Tally {
+    let mut t = Tally::default();
+    t.taps[Judgement::W1.index()] = w1;
+    t.taps[Judgement::W2.index()] = w2;
+    t.boo = boo;
+    t
+}
+
+#[test]
+fn ids_are_stable_and_eighteen() {
+    let ids: Vec<&str> = GoalId::ALL.iter().map(|g| g.id()).collect();
+    assert_eq!(
+        ids,
+        [
+            "FREEPLAY_CLEAR",
+            "SONG_VARIETY",
+            "SAME_SONG_VARIETY",
+            "RULESET_VARIETY",
+            "CHART_VARIETY",
+            "MIRROR_CLEAR",
+            "REVERSE_CLEAR",
+            "HIDDEN_SUDDEN",
+            "STEALTH_CLEAR",
+            "COMBO_MILESTONE",
+            "HOLD_STREAK",
+            "HARD_CLEAR",
+            "DDI_FULL_COMBO",
+            "DDI_AMAZING_FC",
+            "BATTLE_FINISH",
+            "BATTLE_SURVIVE",
+            "BATTLE_DODGE",
+            "BATTLE_FIRST",
+        ]
+    );
+    for g in GoalId::ALL {
+        assert_eq!(GoalId::from_id(g.id()), Some(g));
+        assert_eq!(Rules::launch().goal(g).id, g);
+    }
+    assert_eq!(GoalId::from_id("SOMETHING_ELSE"), None);
+}
+
+#[test]
+fn only_a_human_s_own_finished_play_counts() {
+    for origin in [
+        Origin::Replay,
+        Origin::Autoplay,
+        Origin::Rejudged,
+        Origin::EditorTest,
+        Origin::Preview,
+        Origin::Bot,
+        Origin::Watched,
+        Origin::Simulated,
+        Origin::Imported,
+    ] {
+        let p = FreeplayPlay { origin, ..play() };
+        assert_eq!(
+            earns(GoalId::FreeplayClear, &p),
+            Err(Miss::NotEligible),
+            "{origin:?}"
+        );
+        assert!(earned_by(&[p]).earned.is_empty(), "{origin:?}");
+        let s = Stage { origin, ..stage() };
+        let mut progress = Progress::default();
+        assert!(
+            progress.record_stage(&Rules::launch(), &s).is_empty(),
+            "{origin:?}"
+        );
+    }
+    assert_eq!(earns(GoalId::FreeplayClear, &play()), Ok(()));
+}
+
+#[test]
+fn first_steps_needs_a_clear() {
+    let failed = FreeplayPlay {
+        cleared: false,
+        ..play()
+    };
+    assert_eq!(earns(GoalId::FreeplayClear, &failed), Err(Miss::NotCleared));
+    assert!(earned_by(&[failed]).clears.is_empty());
+    // An assisted clear counts for exploration.
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..play()
+    };
+    assert!(has(&earned_by(&[assisted]), GoalId::FreeplayClear));
+}
+
+#[test]
+fn a_quit_or_a_failure_is_no_clear() {
+    let key = ddi_key(DdiOptions::default());
+    let options = PlayOptions::default();
+    let digest = bundled(Label::Medium).digest;
+    let mut quit = results(tally(120, 0, 0), 120, false);
+    quit.quit = true;
+    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &quit, &options);
+    assert!(!p.cleared);
+    let failed = results(tally(120, 0, 0), 120, true);
+    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &failed, &options);
+    assert!(!p.cleared);
+    assert_eq!(p.ddi_lamp, Some(Lamp::Failed));
+}
+
+#[test]
+fn set_list_counts_three_distinct_songs() {
+    let two = earned_by(&[imported(1), imported(2), imported(2)]);
+    assert!(!has(&two, GoalId::SongVariety));
+    assert_eq!(
+        two.count(&Rules::launch(), GoalId::SongVariety),
+        Some((2, 3))
+    );
+    let three = earned_by(&[imported(1), imported(2), imported(3)]);
+    assert!(has(&three, GoalId::SongVariety));
+    // The same song played again is one song.
+    let repeated = earned_by(&[imported(1), imported(1), imported(1)]);
+    assert_eq!(
+        repeated.count(&Rules::launch(), GoalId::SongVariety),
+        Some((1, 3))
+    );
+}
+
+#[test]
+fn second_arrangement_needs_two_charts_of_one_song() {
+    let one = FreeplayPlay {
+        chart: ChartDigest(10),
+        ..imported(1)
+    };
+    let other = FreeplayPlay {
+        chart: ChartDigest(11),
+        ..imported(1)
+    };
+    assert!(has(
+        &earned_by(&[one.clone(), other]),
+        GoalId::SameSongVariety
+    ));
+    // Two songs' charts, or one chart twice, are not.
+    assert!(!has(
+        &earned_by(&[one.clone(), imported(2)]),
+        GoalId::SameSongVariety
+    ));
+    assert!(!has(
+        &earned_by(&[one.clone(), one]),
+        GoalId::SameSongVariety
+    ));
+}
+
+#[test]
+fn house_rules_needs_one_chart_under_two_rulesets() {
+    let ddi_play = imported(1);
+    let itg = FreeplayPlay {
+        ruleset: "itg".into(),
+        ddi: None,
+        ddi_lamp: None,
+        ..imported(1)
+    };
+    assert!(has(
+        &earned_by(&[ddi_play.clone(), itg.clone()]),
+        GoalId::RulesetVariety
+    ));
+    // Two timing difficulties are one ruleset.
+    let hard = FreeplayPlay {
+        ddi: Some(DdiOptions {
+            difficulty: Difficulty::Hard,
+            ..Default::default()
+        }),
+        ..imported(1)
+    };
+    assert!(!has(
+        &earned_by(&[ddi_play.clone(), hard]),
+        GoalId::RulesetVariety
+    ));
+    // Two rulesets on two charts are not one chart.
+    let itg_elsewhere = FreeplayPlay {
+        chart: ChartDigest(99),
+        ..itg
+    };
+    assert!(!has(
+        &earned_by(&[ddi_play, itg_elsewhere]),
+        GoalId::RulesetVariety
+    ));
+}
+
+#[test]
+fn deep_cuts_counts_ten_distinct_charts_and_a_lowered_threshold_is_rechecked() {
+    let nine: Vec<_> = (0..9).map(imported).collect();
+    let mut progress = earned_by(&nine);
+    // Repeating charts adds nothing.
+    let rules = Rules::launch();
+    for p in &nine {
+        assert!(progress.record_play(&rules, p).is_empty());
+    }
+    assert_eq!(progress.count(&rules, GoalId::ChartVariety), Some((9, 10)));
+    assert!(!has(&progress, GoalId::ChartVariety));
+    assert_eq!(
+        progress.record_play(&rules, &imported(9)),
+        [GoalId::ChartVariety]
+    );
+
+    // Lowered to eight: eight kept clears prove it without another play.
+    let mut eight = earned_by(&nine[..8]);
+    let mut lowered = Rules::launch();
+    lowered.goal_mut(GoalId::ChartVariety).target = 8;
+    assert!(eight.recheck(&rules).is_empty());
+    assert_eq!(eight.recheck(&lowered), [GoalId::ChartVariety]);
+    assert!(eight.recheck(&lowered).is_empty());
+}
+
+#[test]
+fn looking_glass_is_mirror_and_counts_assisted() {
+    let mirror = FreeplayPlay {
+        turn: Turn::Mirror,
+        ..play()
+    };
+    assert_eq!(earns(GoalId::MirrorClear, &mirror), Ok(()));
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..mirror.clone()
+    };
+    assert_eq!(earns(GoalId::MirrorClear, &assisted), Ok(()));
+    for turn in [Turn::Off, Turn::Left, Turn::Right, Turn::Shuffle] {
+        let p = FreeplayPlay { turn, ..play() };
+        assert_eq!(earns(GoalId::MirrorClear, &p), Err(Miss::Short), "{turn:?}");
+    }
+    let failed = FreeplayPlay {
+        cleared: false,
+        ..mirror
+    };
+    assert_eq!(earns(GoalId::MirrorClear, &failed), Err(Miss::NotCleared));
+}
+
+#[test]
+fn other_way_up_is_reverse_as_played() {
+    let key = ddi_key(DdiOptions::default());
+    let mut options = PlayOptions::default();
+    options.scroll.reverse = true;
+    let r = results(tally(50, 0, 0), 50, false);
+    let p = FreeplayPlay::of(Origin::Played, "s", ChartDigest(1), &key, &r, &options);
+    assert_eq!(earns(GoalId::ReverseClear, &p), Ok(()));
+    assert_eq!(earns(GoalId::ReverseClear, &play()), Err(Miss::Short));
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..p
+    };
+    assert_eq!(earns(GoalId::ReverseClear, &assisted), Ok(()));
+}
+
+#[test]
+fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
+    let hidden = FreeplayPlay {
+        look: Look::Hidden,
+        ..play()
+    };
+    let sudden = FreeplayPlay {
+        look: Look::Sudden,
+        ..play()
+    };
+    assert!(has(
+        &earned_by(&[hidden.clone(), sudden.clone()]),
+        GoalId::HiddenSudden
+    ));
+    assert!(!has(
+        &earned_by(std::slice::from_ref(&hidden)),
+        GoalId::HiddenSudden
+    ));
+    // On two charts.
+    let sudden_elsewhere = on(bundled(Label::Hard), sudden.clone());
+    assert!(!has(
+        &earned_by(&[hidden.clone(), sudden_elsewhere]),
+        GoalId::HiddenSudden
+    ));
+    // One of them assisted.
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..sudden
+    };
+    assert_eq!(earns(GoalId::HiddenSudden, &assisted), Err(Miss::Assisted));
+    assert!(!has(
+        &earned_by(&[hidden.clone(), assisted]),
+        GoalId::HiddenSudden
+    ));
+    // Both at once is each (a rule of its own).
+    let both = FreeplayPlay {
+        look: Look::HiddenSudden,
+        ..play()
+    };
+    assert!(has(
+        &earned_by(std::slice::from_ref(&both)),
+        GoalId::HiddenSudden
+    ));
+    let mut strict = Rules::launch();
+    strict.hidden_sudden_counts_both = false;
+    let mut progress = Progress::default();
+    assert!(
+        !progress
+            .record_play(&strict, &both)
+            .contains(&GoalId::HiddenSudden)
+    );
+    assert_eq!(
+        check(&strict, strict.goal(GoalId::HiddenSudden), &both),
+        Err(Miss::Short)
+    );
+    // Stealth is neither.
+    let stealth = FreeplayPlay {
+        look: Look::Stealth,
+        ..play()
+    };
+    assert_eq!(earns(GoalId::HiddenSudden, &stealth), Err(Miss::Short));
+}
+
+#[test]
+fn the_look_is_the_play_s_own_appearance() {
+    let key = ddi_key(DdiOptions::default());
+    let mut r = results(tally(50, 0, 0), 50, false);
+    r.appearance = Appearance::Stealth;
+    // The settings say something else now: the play's results decide.
+    let options = PlayOptions {
+        appearance: Appearance::Visible,
+        ..PlayOptions::default()
+    };
+    let c = bundled(Label::Beginner);
+    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options);
+    assert_eq!(p.look, Look::Stealth);
+    assert_eq!(earns(GoalId::StealthClear, &p), Ok(()));
+}
+
+#[test]
+fn by_heart_is_stealth_on_an_original_bundled_chart_combo_break_allowed() {
+    // A Beginner chart with a combo break: still By Heart.
+    let p = FreeplayPlay {
+        look: Look::Stealth,
+        ddi_lamp: Some(Lamp::Clear),
+        max_combo: 12,
+        ..on(bundled(Label::Beginner), play())
+    };
+    assert_eq!(earns(GoalId::StealthClear, &p), Ok(()));
+    let imported = FreeplayPlay {
+        look: Look::Stealth,
+        ..imported(1)
+    };
+    assert_eq!(
+        earns(GoalId::StealthClear, &imported),
+        Err(Miss::NotOriginalBundled)
+    );
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..p.clone()
+    };
+    assert_eq!(earns(GoalId::StealthClear, &assisted), Err(Miss::Assisted));
+    let hidden = FreeplayPlay {
+        look: Look::Hidden,
+        ..p
+    };
+    assert_eq!(earns(GoalId::StealthClear, &hidden), Err(Miss::Short));
+}
+
+#[test]
+fn on_a_roll_is_a_combo_of_100_not_99_and_a_boo_leaves_the_combo() {
+    let key = ddi_key(DdiOptions::default());
+    let options = PlayOptions::default();
+    let c = bundled(Label::Medium);
+    let at = |combo: u32, boo: u32| {
+        let r = results(tally(combo, 0, boo), combo, false);
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
+    };
+    assert_eq!(earns(GoalId::ComboMilestone, &at(99, 0)), Err(Miss::Short));
+    assert_eq!(earns(GoalId::ComboMilestone, &at(100, 0)), Ok(()));
+    // A Boo breaks DDI's full combo but not the running combo.
+    let boo = at(100, 1);
+    assert_eq!(earns(GoalId::ComboMilestone, &boo), Ok(()));
+    assert_eq!(boo.ddi_lamp, Some(Lamp::BreakFlag));
+    assert_eq!(earns(GoalId::DdiFullCombo, &boo), Err(Miss::Short));
+    assert_eq!(earns(GoalId::DdiFullCombo, &at(100, 0)), Ok(()));
+    // Not in a failed play, nor assisted.
+    let failed = FreeplayPlay {
+        cleared: false,
+        ..at(150, 0)
+    };
+    assert_eq!(
+        earns(GoalId::ComboMilestone, &failed),
+        Err(Miss::NotCleared)
+    );
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..at(150, 0)
+    };
+    assert_eq!(
+        earns(GoalId::ComboMilestone, &assisted),
+        Err(Miss::Assisted)
+    );
+}
+
+#[test]
+fn a_turn_is_no_assistance_and_a_cut_is() {
+    let key = ddi_key(DdiOptions::default());
+    let options = PlayOptions::default();
+    let c = bundled(Label::Medium);
+    let with = |transform: TransformOptions| {
+        let mut r = results(tally(120, 0, 0), 120, false);
+        r.transform = transform;
+        r.assist = transform.is_assist();
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
+    };
+    let turned = with(TransformOptions {
+        turn: Turn::Left,
+        ..Default::default()
+    });
+    assert_eq!(earns(GoalId::ComboMilestone, &turned), Ok(()));
+    assert_eq!(earns(GoalId::DdiFullCombo, &turned), Ok(()));
+    let cut = with(TransformOptions {
+        cut: TimingCut::Quarters,
+        ..Default::default()
+    });
+    assert!(cut.assisted);
+    assert_eq!(earns(GoalId::ComboMilestone, &cut), Err(Miss::Assisted));
+    assert_eq!(earns(GoalId::FreeplayClear, &cut), Ok(()));
+    let no_holds = with(TransformOptions {
+        no_holds: true,
+        ..Default::default()
+    });
+    assert_eq!(earns(GoalId::HoldStreak, &no_holds), Err(Miss::Assisted));
+}
+
+#[test]
+fn hold_on_is_ten_holds_kept_none_dropped() {
+    let p = |kept, dropped| FreeplayPlay {
+        holds_kept: kept,
+        holds_dropped: dropped,
+        ..play()
+    };
+    assert_eq!(earns(GoalId::HoldStreak, &p(10, 0)), Ok(()));
+    assert_eq!(earns(GoalId::HoldStreak, &p(9, 0)), Err(Miss::Short));
+    assert_eq!(earns(GoalId::HoldStreak, &p(30, 1)), Err(Miss::Short));
+    let key = ddi_key(DdiOptions::default());
+    let mut t = tally(40, 0, 0);
+    t.held = 10;
+    let r = results(t, 40, false);
+    let from = FreeplayPlay::of(
+        Origin::Played,
+        "s",
+        ChartDigest(1),
+        &key,
+        &r,
+        &PlayOptions::default(),
+    );
+    assert_eq!(earns(GoalId::HoldStreak, &from), Ok(()));
+}
+
+#[test]
+fn up_a_level_is_an_original_hard_or_challenge_chart() {
+    assert_eq!(
+        earns(GoalId::HardClear, &on(bundled(Label::Hard), play())),
+        Ok(())
+    );
+    assert_eq!(
+        earns(GoalId::HardClear, &on(bundled(Label::Challenge), play())),
+        Ok(())
+    );
+    assert_eq!(
+        earns(GoalId::HardClear, &on(bundled(Label::Medium), play())),
+        Err(Miss::Label)
+    );
+    // An edit of it (another digest), the same chart under another song's
+    // id (an import of the same title), and an imported song are not.
+    let hard = bundled(Label::Hard);
+    let edited = FreeplayPlay {
+        chart: ChartDigest(hard.digest.0 ^ 1),
+        ..on(hard, play())
+    };
+    assert_eq!(
+        earns(GoalId::HardClear, &edited),
+        Err(Miss::NotOriginalBundled)
+    );
+    let copied = FreeplayPlay {
+        song: format!("{}-copy", hard.song),
+        ..on(hard, play())
+    };
+    assert_eq!(
+        earns(GoalId::HardClear, &copied),
+        Err(Miss::NotOriginalBundled)
+    );
+    let mut hard_import = imported(5);
+    hard_import.song = "Some Hard Song".into();
+    assert_eq!(
+        earns(GoalId::HardClear, &hard_import),
+        Err(Miss::NotOriginalBundled)
+    );
+    let assisted = FreeplayPlay {
+        assisted: true,
+        ..on(hard, play())
+    };
+    assert_eq!(earns(GoalId::HardClear, &assisted), Err(Miss::Assisted));
+    // Any ruleset's clear.
+    let itg = FreeplayPlay {
+        ruleset: "itg".into(),
+        ddi: None,
+        ddi_lamp: None,
+        ..on(hard, play())
+    };
+    assert_eq!(earns(GoalId::HardClear, &itg), Ok(()));
+}
+
+#[test]
+fn a_generated_version_is_not_an_original() {
+    let g = generated();
+    let p = FreeplayPlay {
+        ddi_lamp: Some(Lamp::AmazingFullCombo),
+        ..on(g, play())
+    };
+    assert_eq!(
+        earns(GoalId::DdiFullCombo, &p),
+        Err(Miss::NotOriginalBundled)
+    );
+    let mut rules = Rules::launch();
+    rules.generated_versions_are_original = true;
+    assert!(p.original(&rules).is_some());
+    assert_eq!(check(&rules, rules.goal(GoalId::DdiFullCombo), &p), Ok(()));
+}
+
+#[test]
+fn in_one_piece_is_ddi_s_full_combo_or_better_on_an_original() {
+    let at = |lamp| FreeplayPlay {
+        ddi_lamp: Some(lamp),
+        ..play()
+    };
+    for lamp in [
+        Lamp::FullCombo,
+        Lamp::GreatFlag,
+        Lamp::GloriousFullCombo,
+        Lamp::AmazingFullCombo,
+        Lamp::AbsoluteDito,
+    ] {
+        assert_eq!(earns(GoalId::DdiFullCombo, &at(lamp)), Ok(()), "{lamp:?}");
+    }
+    for lamp in [Lamp::Clear, Lamp::BreakFlag] {
+        assert_eq!(
+            earns(GoalId::DdiFullCombo, &at(lamp)),
+            Err(Miss::Short),
+            "{lamp:?}"
+        );
+    }
+    // Another ruleset's full combo is not DDI's.
+    let itg = FreeplayPlay {
+        ruleset: "itg".into(),
+        ddi: None,
+        ddi_lamp: None,
+        max_combo: 300,
+        ..play()
+    };
+    assert_eq!(earns(GoalId::DdiFullCombo, &itg), Err(Miss::NotDdi));
+    let imported = FreeplayPlay {
+        ddi_lamp: Some(Lamp::AbsoluteDito),
+        ..imported(3)
+    };
+    assert_eq!(
+        earns(GoalId::DdiFullCombo, &imported),
+        Err(Miss::NotOriginalBundled)
+    );
+    // Any timing difficulty.
+    let easy = FreeplayPlay {
+        ddi: Some(DdiOptions {
+            difficulty: Difficulty::Easy,
+            ..Default::default()
+        }),
+        ..at(Lamp::FullCombo)
+    };
+    assert_eq!(earns(GoalId::DdiFullCombo, &easy), Ok(()));
+}
+
+#[test]
+fn right_on_cue_is_amazing_at_normal_timing_or_harder_beginner_charts_too() {
+    let at = |lamp, difficulty| FreeplayPlay {
+        ddi_lamp: Some(lamp),
+        ddi: Some(DdiOptions {
+            difficulty,
+            ..Default::default()
+        }),
+        ..on(bundled(Label::Beginner), play())
+    };
+    assert_eq!(
+        earns(
+            GoalId::DdiAmazingFc,
+            &at(Lamp::AmazingFullCombo, Difficulty::Normal)
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        earns(
+            GoalId::DdiAmazingFc,
+            &at(Lamp::AmazingFullCombo, Difficulty::Hard)
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        earns(
+            GoalId::DdiAmazingFc,
+            &at(Lamp::AbsoluteDito, Difficulty::Normal)
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        earns(
+            GoalId::DdiAmazingFc,
+            &at(Lamp::AmazingFullCombo, Difficulty::Easy)
+        ),
+        Err(Miss::Timing)
+    );
+    assert_eq!(
+        earns(
+            GoalId::DdiAmazingFc,
+            &at(Lamp::GloriousFlag, Difficulty::Normal)
+        ),
+        Err(Miss::Short)
+    );
+    // An Amazing Full Combo earns In One Piece too; a Full Combo alone
+    // never earns Right on Cue.
+    let mut progress = Progress::default();
+    let earned = progress.record_play(
+        &Rules::launch(),
+        &at(Lamp::AmazingFullCombo, Difficulty::Normal),
+    );
+    assert!(earned.contains(&GoalId::DdiFullCombo) && earned.contains(&GoalId::DdiAmazingFc));
+    let mut fc_only = Progress::default();
+    let earned = fc_only.record_play(&Rules::launch(), &at(Lamp::FullCombo, Difficulty::Hard));
+    assert!(earned.contains(&GoalId::DdiFullCombo) && !earned.contains(&GoalId::DdiAmazingFc));
+}
+
+#[test]
+fn boos_either_way_until_a_goal_asks_for_them_on() {
+    let boos = |on| FreeplayPlay {
+        ddi_lamp: Some(Lamp::AmazingFullCombo),
+        ddi: Some(DdiOptions {
+            boos: on,
+            ..Default::default()
+        }),
+        ..play()
+    };
+    for on in [false, true] {
+        assert_eq!(earns(GoalId::DdiFullCombo, &boos(on)), Ok(()));
+        assert_eq!(earns(GoalId::DdiAmazingFc, &boos(on)), Ok(()));
+    }
+    // Asked for on: the setting decides, never a count of zero Boos.
+    let mut rules = Rules::launch();
+    rules.goal_mut(GoalId::DdiFullCombo).boos = Boos::On;
+    rules.goal_mut(GoalId::DdiAmazingFc).boos = Boos::On;
+    for id in [GoalId::DdiFullCombo, GoalId::DdiAmazingFc] {
+        assert_eq!(check(&rules, rules.goal(id), &boos(false)), Err(Miss::Boos));
+        assert_eq!(check(&rules, rules.goal(id), &boos(true)), Ok(()));
+    }
+    // General goals still take either.
+    assert_eq!(
+        check(&rules, rules.goal(GoalId::FreeplayClear), &boos(false)),
+        Ok(())
+    );
+}
+
+#[test]
+fn an_earned_goal_is_kept_and_never_granted_twice() {
+    let rules = Rules::launch();
+    let mut progress = Progress::default();
+    let first = FreeplayPlay {
+        ddi_lamp: Some(Lamp::FullCombo),
+        ..play()
+    };
+    assert!(
+        progress
+            .record_play(&rules, &first)
+            .contains(&GoalId::DdiFullCombo)
+    );
+    let before = progress.clone();
+    assert!(progress.record_play(&rules, &first).is_empty());
+    assert_eq!(progress, before);
+    // A stricter rule later keeps what was earned.
+    let mut stricter = Rules::launch();
+    stricter.goal_mut(GoalId::DdiFullCombo).boos = Boos::On;
+    assert!(progress.recheck(&stricter).is_empty());
+    assert!(has(&progress, GoalId::DdiFullCombo));
+}
+
+#[test]
+fn an_archived_goal_is_not_granted() {
+    let mut rules = Rules::launch();
+    rules.goal_mut(GoalId::FreeplayClear).archived = true;
+    rules.goal_mut(GoalId::SongVariety).archived = true;
+    rules.goal_mut(GoalId::BattleFinish).archived = true;
+    let mut progress = Progress::default();
+    for n in 0..3 {
+        let new = progress.record_play(&rules, &imported(n));
+        assert!(!new.contains(&GoalId::FreeplayClear) && !new.contains(&GoalId::SongVariety));
+    }
+    assert!(progress.recheck(&rules).is_empty());
+    assert!(
+        progress
+            .record_stage(&rules, &stage())
+            .iter()
+            .all(|&g| g != GoalId::BattleFinish)
+    );
+}
+
+fn opponent(place: u32) -> Seat {
+    Seat {
+        place: Some(place),
+        ..Seat::default()
+    }
+}
+
+/// A confirmed stage with attacks on, the player first of two, alive,
+/// one shock avoided and none hit, unassisted.
+fn stage() -> Stage {
+    Stage {
+        origin: Origin::Played,
+        confirmed: true,
+        attacks: true,
+        own: Seat {
+            place: Some(1),
+            shocks_avoided: 1,
+            ..Seat::default()
+        },
+        others: vec![opponent(2)],
+    }
+}
+
+fn stage_earns(id: GoalId, s: &Stage) -> Result<(), Miss> {
+    ddi_achievements::stage::check(Rules::launch().goal(id), s)
+}
+
+#[test]
+fn a_stage_earns_the_four_battle_goals_and_no_freeplay_one() {
+    let mut progress = Progress::default();
+    let new = progress.record_stage(&Rules::launch(), &stage());
+    assert_eq!(
+        new,
+        [
+            GoalId::BattleFinish,
+            GoalId::BattleSurvive,
+            GoalId::BattleDodge,
+            GoalId::BattleFirst
+        ]
+    );
+    // Confirmed again: nothing new.
+    assert!(progress.record_stage(&Rules::launch(), &stage()).is_empty());
+    assert_eq!(
+        stage_earns(GoalId::FreeplayClear, &stage()),
+        Err(Miss::OtherMode)
+    );
+    assert_eq!(earns(GoalId::BattleFinish, &play()), Err(Miss::OtherMode));
+}
+
+#[test]
+fn in_the_ring_needs_a_confirmed_placement_against_an_opponent() {
+    assert_eq!(stage_earns(GoalId::BattleFinish, &stage()), Ok(()));
+    // A CPU is an opponent; an assisted player still finishes.
+    let cpu_last = Stage {
+        own: Seat {
+            place: Some(2),
+            out: true,
+            assisted: true,
+            ..Seat::default()
+        },
+        others: vec![opponent(1)],
+        ..stage()
+    };
+    assert_eq!(stage_earns(GoalId::BattleFinish, &cpu_last), Ok(()));
+    let unconfirmed = Stage {
+        confirmed: false,
+        ..stage()
+    };
+    let forfeit = Stage {
+        own: Seat {
+            forfeit: true,
+            ..stage().own
+        },
+        ..stage()
+    };
+    let alone = Stage {
+        others: vec![],
+        ..stage()
+    };
+    let all_left = Stage {
+        others: vec![Seat {
+            forfeit: true,
+            ..opponent(2)
+        }],
+        ..stage()
+    };
+    let no_place = Stage {
+        own: Seat {
+            place: None,
+            ..stage().own
+        },
+        ..stage()
+    };
+    for s in [unconfirmed, forfeit, alone, all_left, no_place] {
+        assert_eq!(
+            stage_earns(GoalId::BattleFinish, &s),
+            Err(Miss::NoPlacement),
+            "{s:?}"
+        );
+    }
+}
+
+#[test]
+fn still_standing_is_alive_at_the_end_with_attacks_on() {
+    assert_eq!(stage_earns(GoalId::BattleSurvive, &stage()), Ok(()));
+    let out = Stage {
+        own: Seat {
+            out: true,
+            ..stage().own
+        },
+        ..stage()
+    };
+    assert_eq!(stage_earns(GoalId::BattleSurvive, &out), Err(Miss::Out));
+    let calm = Stage {
+        attacks: false,
+        ..stage()
+    };
+    assert_eq!(
+        stage_earns(GoalId::BattleSurvive, &calm),
+        Err(Miss::NoAttacks)
+    );
+    let assisted = Stage {
+        own: Seat {
+            assisted: true,
+            ..stage().own
+        },
+        ..stage()
+    };
+    assert_eq!(
+        stage_earns(GoalId::BattleSurvive, &assisted),
+        Err(Miss::Assisted)
+    );
+}
+
+#[test]
+fn light_on_your_feet_is_one_shock_avoided_and_none_hit() {
+    assert_eq!(stage_earns(GoalId::BattleDodge, &stage()), Ok(()));
+    let none = Stage {
+        own: Seat {
+            shocks_avoided: 0,
+            ..stage().own
+        },
+        ..stage()
+    };
+    assert_eq!(stage_earns(GoalId::BattleDodge, &none), Err(Miss::Short));
+    let one_hit = Stage {
+        own: Seat {
+            shocks_hit: 1,
+            shocks_avoided: 9,
+            ..stage().own
+        },
+        ..stage()
+    };
+    assert_eq!(
+        stage_earns(GoalId::BattleDodge, &one_hit),
+        Err(Miss::ShockHit)
+    );
+    let out = Stage {
+        own: Seat {
+            out: true,
+            ..stage().own
+        },
+        ..stage()
+    };
+    assert_eq!(stage_earns(GoalId::BattleDodge, &out), Err(Miss::Out));
+    // An opponent's dodging is not the player's.
+    let theirs = Stage {
+        own: Seat {
+            place: Some(2),
+            shocks_hit: 2,
+            ..Seat::default()
+        },
+        others: vec![Seat {
+            place: Some(1),
+            shocks_avoided: 5,
+            ..Seat::default()
+        }],
+        ..stage()
+    };
+    let mut progress = Progress::default();
+    assert_eq!(
+        progress.record_stage(&Rules::launch(), &theirs),
+        [GoalId::BattleFinish, GoalId::BattleSurvive]
+    );
+}
+
+#[test]
+fn last_one_dancing_is_outright_first_and_a_tie_is_not() {
+    assert_eq!(stage_earns(GoalId::BattleFirst, &stage()), Ok(()));
+    let tied = Stage {
+        others: vec![opponent(1), opponent(3)],
+        ..stage()
+    };
+    assert_eq!(
+        stage_earns(GoalId::BattleFirst, &tied),
+        Err(Miss::NotOutrightFirst)
+    );
+    let second = Stage {
+        own: Seat {
+            place: Some(2),
+            ..stage().own
+        },
+        others: vec![opponent(1)],
+        ..stage()
+    };
+    assert_eq!(
+        stage_earns(GoalId::BattleFirst, &second),
+        Err(Miss::NotOutrightFirst)
+    );
+    // First beside someone who forfeited is outright first.
+    let left = Stage {
+        others: vec![
+            Seat {
+                forfeit: true,
+                ..opponent(1)
+            },
+            opponent(2),
+        ],
+        ..stage()
+    };
+    assert_eq!(stage_earns(GoalId::BattleFirst, &left), Ok(()));
+    let assisted = Stage {
+        own: Seat {
+            assisted: true,
+            ..stage().own
+        },
+        ..stage()
+    };
+    assert_eq!(
+        stage_earns(GoalId::BattleFirst, &assisted),
+        Err(Miss::Assisted)
+    );
+}
