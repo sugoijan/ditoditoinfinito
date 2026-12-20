@@ -455,9 +455,11 @@ impl Load {
             let decoded = match (read, bytes) {
                 (Read::Decode { id, take }, Some(bytes)) => {
                     // Kept from an earlier play where its bytes are the
-                    // same, whatever asked for it, else decoded and kept
-                    // (round EA, B7; round SC).
-                    match SOUNDS.with_borrow_mut(|s| s.get(&id, RATE)) {
+                    // same, whatever asked for it (an imported pack's its
+                    // own: review 7), else decoded and kept (round EA, B7;
+                    // round SC).
+                    let owner = cache::owner(&self.key);
+                    match SOUNDS.with_borrow_mut(|s| s.get(owner, &id, RATE)) {
                         Some((buffer, tail)) => Ok((buffer, tail, take)),
                         None => self
                             .decoder
@@ -469,7 +471,7 @@ impl Load {
                                     * buffer.number_of_channels() as usize
                                     * std::mem::size_of::<f32>();
                                 SOUNDS.with_borrow_mut(|s| {
-                                    s.put(id, RATE, buffer.clone(), tail, size)
+                                    s.put(owner, id, RATE, buffer.clone(), tail, size)
                                 });
                                 (buffer, tail, take)
                             })

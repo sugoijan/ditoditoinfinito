@@ -5,15 +5,20 @@
 //! `AudioBuffer`), its size in bytes the shell's to say.
 //!
 //! - A sound is found by what it was decoded from and at what rate,
-//!   nothing else: its take ([`TakeId`]: the file's path in its pack and
+//!   nothing else: whose file it is ([`owner`]: none for the bundled
+//!   announcers', an imported or a song folder's announcer's own key for
+//!   its, review 7), its take ([`TakeId`]: the file's path in its pack and
 //!   its bytes' hash) and the rate in Hz. A shell's decode and its tail
 //!   depend on nothing more (desktop's on the bytes, the path's extension
 //!   and the rate; the web's on the bytes and the rate), so a change of
 //!   the announcer, its pack's files, the player's choices for it, the
 //!   announcer's level or the game's language drops nothing: whatever
-//!   the next voice asks for and is kept is not decoded again. Two
-//!   packs' files of one path are one sound where their bytes are the
-//!   same and two where they differ; a replay's stored take and a play's
+//!   the next voice asks for and is kept is not decoded again. The
+//!   bundled announcers' files of one path are one sound where their
+//!   bytes are the same and two where they differ; an imported pack's
+//!   are its own, so its file never stands for another pack's of the same
+//!   path and hash (the hash is no defense against a file made to match
+//!   one), identical files of two imported packs decoded once each; a replay's stored take and a play's
 //!   drawn one share a sound only where their bytes are the same; a file
 //!   changed in place is decoded again. A sound kept at another rate is
 //!   not found, and goes by the same order as every other.
@@ -30,6 +35,14 @@
 
 use super::TakeId;
 
+/// Whose files the sounds of the announcer `key` are, as the store tells
+/// them apart (review 7): none for a bundled announcer's (the game's own
+/// files, shared by every bundled one), the key itself for an imported
+/// or a song folder's announcer's.
+pub fn owner(key: &str) -> Option<&str> {
+    (!ddi_library::announcer::is_bundled(key)).then_some(key)
+}
+
 /// The bytes of decoded sound kept at most (proposed): 64 MiB, about
 /// three minutes of 48 kHz stereo at 32 bits a sample. The bundled
 /// announcer's sounds for a play are about 30 MiB (81 sounds, desktop's
@@ -38,6 +51,8 @@ use super::TakeId;
 pub const BOUND: usize = 64 << 20;
 
 struct Entry<S> {
+    /// Whose file it was decoded from ([`owner`]).
+    owner: Option<String>,
     take: TakeId,
     /// The rate it was decoded at, in Hz.
     rate: u32,
@@ -117,17 +132,17 @@ impl<S: Clone> Sounds<S> {
         self.entries.append(&mut wanted);
     }
 
-    fn find(&self, take: &TakeId, rate: u32) -> Option<usize> {
+    fn find(&self, owner: Option<&str>, take: &TakeId, rate: u32) -> Option<usize> {
         self.entries
             .iter()
-            .position(|e| e.rate == rate && e.take == *take)
+            .position(|e| e.rate == rate && e.take == *take && e.owner.as_deref() == owner)
     }
 
-    /// The sound of `take` (a file's path and its bytes' hash,
-    /// [`TakeId::of`]) decoded at `rate` Hz, and its tail, where it is
-    /// kept (then the most recently used).
-    pub fn get(&mut self, take: &TakeId, rate: u32) -> Option<(S, f64)> {
-        let at = self.find(take, rate)?;
+    /// The sound of `owner`'s ([`owner`]) `take` (a file's path and its
+    /// bytes' hash, [`TakeId::of`]) decoded at `rate` Hz, and its tail,
+    /// where it is kept (then the most recently used).
+    pub fn get(&mut self, owner: Option<&str>, take: &TakeId, rate: u32) -> Option<(S, f64)> {
+        let at = self.find(owner, take, rate)?;
         let e = self.entries.remove(at);
         let found = (e.sound.clone(), e.tail);
         self.entries.push(e);
@@ -135,12 +150,20 @@ impl<S: Clone> Sounds<S> {
     }
 
     /// `sound` (`size` bytes decoded, with its `tail`) decoded from
-    /// `take` at `rate` Hz: kept as the most recently used, the least
-    /// recently used dropped while more than the bound is kept. One
+    /// `owner`'s `take` at `rate` Hz: kept as the most recently used, the
+    /// least recently used dropped while more than the bound is kept. One
     /// larger than the bound is not kept.
-    pub fn put(&mut self, take: TakeId, rate: u32, sound: S, tail: f64, size: usize) {
+    pub fn put(
+        &mut self,
+        owner: Option<&str>,
+        take: TakeId,
+        rate: u32,
+        sound: S,
+        tail: f64,
+        size: usize,
+    ) {
         self.decoded += 1;
-        if let Some(at) = self.find(&take, rate) {
+        if let Some(at) = self.find(owner, &take, rate) {
             let e = self.entries.remove(at);
             self.bytes -= e.size;
         }
@@ -153,6 +176,7 @@ impl<S: Clone> Sounds<S> {
         }
         self.bytes += size;
         self.entries.push(Entry {
+            owner: owner.map(String::from),
             take,
             rate,
             sound,
@@ -168,23 +192,33 @@ mod tests {
 
     const RATE: u32 = 48_000;
 
-    /// What a play decodes at `rate`: each sound asked for, decoded where
-    /// it is not kept. Counts the decodes.
-    fn play_at(s: &mut Sounds<u32>, rate: u32, files: &[(&str, &[u8])]) -> Vec<u32> {
+    /// What a play of `owner`'s files decodes at `rate`: each sound
+    /// asked for, decoded where it is not kept. Counts the decodes.
+    fn play_of(
+        s: &mut Sounds<u32>,
+        owner: Option<&str>,
+        rate: u32,
+        files: &[(&str, &[u8])],
+    ) -> Vec<u32> {
         files
             .iter()
             .map(|&(path, bytes)| {
                 let take = TakeId::of(path, bytes);
-                match s.get(&take, rate) {
+                match s.get(owner, &take, rate) {
                     Some((sound, _)) => sound,
                     None => {
                         let sound = bytes.len() as u32;
-                        s.put(take, rate, sound, 0.1, 100);
+                        s.put(owner, take, rate, sound, 0.1, 100);
                         sound
                     }
                 }
             })
             .collect()
+    }
+
+    /// [`play_of`] the bundled announcers' files.
+    fn play_at(s: &mut Sounds<u32>, rate: u32, files: &[(&str, &[u8])]) -> Vec<u32> {
+        play_of(s, None, rate, files)
     }
 
     /// [`play_at`] 48 kHz.
@@ -272,6 +306,29 @@ mod tests {
         }
     }
 
+    /// Review 7: an imported pack's sound is its own. A file of the same
+    /// path and bytes (or one made to hash as another's) asked for by
+    /// another pack, imported or bundled, is decoded for it, never the
+    /// one kept; the bundled announcers' own files are one sound, whichever
+    /// asks.
+    #[test]
+    fn one_pack_s_sound_never_stands_for_another_s() {
+        let mut s = Sounds::new(BOUND);
+        let file: [(&str, &[u8]); 1] = [("en/ready/1.mp3", b"ready")];
+        for owner in [Some("song-folder:one"), Some("imported:two"), None] {
+            play_of(&mut s, owner, RATE, &file);
+        }
+        assert_eq!((s.decoded(), s.len()), (3, 3));
+        for owner in [Some("song-folder:one"), Some("imported:two"), None] {
+            play_of(&mut s, owner, RATE, &file);
+        }
+        assert_eq!(s.decoded(), 3, "each found again by its owner");
+        assert_eq!(owner("song-folder:one"), Some("song-folder:one"));
+        let bundled = ddi_library::announcer::bundled_key("Clank");
+        assert_eq!(owner(&bundled), None);
+        assert_eq!(owner(ddi_library::announcer::BUILT_IN), None);
+    }
+
     /// The same take at two rates is two sounds kept side by side, each
     /// found at its own rate alone.
     #[test]
@@ -283,12 +340,12 @@ mod tests {
         play_at(&mut s, 48_000, &[("a", b"1")]);
         play_at(&mut s, 44_100, &[("a", b"1")]);
         assert_eq!(s.decoded(), 2);
-        assert!(s.get(&TakeId::of("a", b"1"), 96_000).is_none());
+        assert!(s.get(None, &TakeId::of("a", b"1"), 96_000).is_none());
         // Another rate's sound goes by the same order: here the oldest.
         let mut s = Sounds::new(200);
         play_at(&mut s, 44_100, &[("a", b"1")]);
         play(&mut s, &[("a", b"1"), ("b", b"2")]);
-        assert!(s.get(&TakeId::of("a", b"1"), 44_100).is_none());
+        assert!(s.get(None, &TakeId::of("a", b"1"), 44_100).is_none());
         assert_eq!(kept(&s), ["a", "b"]);
     }
 
@@ -366,8 +423,8 @@ mod tests {
         assert_eq!(s.decoded(), 4);
         play(&mut s, &[("b", b"2")]);
         assert_eq!(s.decoded(), 5);
-        s.put(TakeId::of("huge", b"5"), RATE, 9, 0.0, 301);
-        assert!(s.get(&TakeId::of("huge", b"5"), RATE).is_none());
+        s.put(None, TakeId::of("huge", b"5"), RATE, 9, 0.0, 301);
+        assert!(s.get(None, &TakeId::of("huge", b"5"), RATE).is_none());
         assert_eq!(s.bytes(), 300);
     }
 

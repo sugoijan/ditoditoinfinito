@@ -255,8 +255,10 @@ impl VoiceLoad {
                     |file: &ddi_library::path::RelPath| reader.read(&a.name_in_reader(file)).ok();
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
                 // The sounds kept from earlier plays, found by their take
-                // and the rate alone (round EA, B7; round SC).
+                // and the rate (round EA, B7; round SC), an imported pack's
+                // its own (review 7).
                 let sounds: &Mutex<Sounds<Sound>> = test_sounds.as_deref().unwrap_or(&SOUNDS);
+                let owner = cache::owner(&key);
                 let plan = Plan::make(&takes, &key, &kept, of, |draw| match bags.lock() {
                     Ok(mut bags) => {
                         draw(&mut bags);
@@ -294,7 +296,7 @@ impl VoiceLoad {
                                 // Kept from an earlier play where its bytes
                                 // are the same, else decoded and kept.
                                 if let Some(kept) =
-                                    sounds.lock().ok().and_then(|mut s| s.get(&id, rate))
+                                    sounds.lock().ok().and_then(|mut s| s.get(owner, &id, rate))
                                 {
                                     return Ok(kept);
                                 }
@@ -307,7 +309,7 @@ impl VoiceLoad {
                                 .map_err(|_| "not decoded")?;
                                 let tail = tail(&s);
                                 if let Ok(mut kept) = sounds.lock() {
-                                    kept.put(id, rate, s.clone(), tail, size(&s));
+                                    kept.put(owner, id, rate, s.clone(), tail, size(&s));
                                 }
                                 Ok((s, tail))
                             })
@@ -670,10 +672,12 @@ mod tests {
     }
 
     /// Two announcers in a song folder with a file of the same path each
-    /// (round SC): where its bytes are the same it is one sound, decoded
-    /// once; where they differ, two.
+    /// (round SC): where their bytes differ, two sounds; where they are
+    /// the same, two as well since review 7 (an imported pack's sound is
+    /// its own: one pack's file never stands for another's), each decoded
+    /// once.
     #[test]
-    fn two_announcers_files_of_one_path_are_one_sound_only_where_their_bytes_are() {
+    fn two_announcers_files_of_one_path_are_two_sounds_whatever_their_bytes() {
         let clank = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers/Clank/en");
         let first = |line: &str| sounds(&clank.join(line))[0].clone();
         let (ready, cleared, failed) = (
@@ -707,8 +711,14 @@ mod tests {
         assert_eq!(kept_takes(&kept).1, 2);
         assert_eq!(play_voice(&keys[1], folders.clone()), 2);
         let (takes, decoded) = kept_takes(&kept);
-        assert_eq!(decoded, 3, "the same file's sound decoded once");
-        assert_eq!(takes.len(), 3, "{takes:?}");
+        assert_eq!(decoded, 4, "the same file's sound decoded once a pack");
+        // (Three takes: the same file's is one take, kept for each pack.)
+        assert_eq!((takes.len(), kept.lock().unwrap().len()), (3, 4));
+        // Each pack's again: decoded none.
+        for key in &keys {
+            assert_eq!(play_voice(key, folders.clone()), 2);
+        }
+        assert_eq!(kept_takes(&kept).1, 4);
         let _ = std::fs::remove_dir_all(&root);
     }
 
