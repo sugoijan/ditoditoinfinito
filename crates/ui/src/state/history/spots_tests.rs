@@ -791,4 +791,31 @@ fn the_ratings_parts_are_the_spots_parts() {
         }
     }
     assert!(charts >= 20, "{charts} charts");
+    // The same slack, and the same answer at the edges: no bounds, one,
+    // before the first, long past the last, a time a part's bound rounds
+    // to either way.
+    assert_eq!(ddi_rating::PLACE_SLACK.to_bits(), PLACE_SLACK.to_bits());
+    let edges: [&[i64]; 4] = [
+        &[],
+        &[1_000_000],
+        &[0, 1_000_000, 1_000_000, 2_000_000],
+        &[-500, 7],
+    ];
+    for b in edges {
+        for t in [
+            -1e9,
+            -5.0,
+            -1e-3,
+            -0.000_999_5,
+            0.0,
+            0.998_999_5,
+            0.999,
+            1.0,
+            1.999,
+            2.5,
+            1e9,
+        ] {
+            assert_eq!(ddi_rating::part_of(b, t), part_of(b, t), "{b:?}: {t}");
+        }
+    }
 }
