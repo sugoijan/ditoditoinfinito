@@ -50,7 +50,8 @@ pub struct FreeplayPlay {
     pub ddi: Option<DdiOptions>,
     /// DDI's lamp, under DDI's rules ([`Results::ddi`]).
     pub ddi_lamp: Option<Lamp>,
-    /// Cleared under its own ruleset: neither failed nor quit.
+    /// Cleared: neither failed nor quit, and its life never ran out
+    /// (`life_ran_out`), whatever its fail type made of that.
     pub cleared: bool,
     /// [`Results::assist`].
     pub assisted: bool,
@@ -97,7 +98,7 @@ impl FreeplayPlay {
             ruleset: ruleset.id.clone(),
             ddi: ruleset.ddi.filter(|_| ruleset.id == ddi::ID),
             ddi_lamp: results.ddi.as_ref().map(|d| d.lamp),
-            cleared: !results.failed && !results.quit,
+            cleared: !results.failed && !results.quit && !life_ran_out(ruleset, results),
             assisted: results.assist,
             max_combo: results.max_combo,
             holds_kept: tally.held,
@@ -118,6 +119,17 @@ impl FreeplayPlay {
         bundled_charts::find(&self.song, self.chart)
             .filter(|c| rules.generated_versions_are_original || c.derivation.is_none())
     }
+}
+
+/// Whether the play's life ran out at some point
+/// ([`Results::gauge_failed_at`]): a play under Fail: Off, or under Fail
+/// at end whose bar came back by the end, goes on and is not failed, yet
+/// it is no clear for a goal. Under Dancing☆Onigiri the gauge's word
+/// "failed" means life under the gauge's border (most start under it),
+/// not life run out, and the play is checked at its end: left to the
+/// play's own word, an open question.
+fn life_ran_out(ruleset: &RulesetKey, results: &Results) -> bool {
+    results.gauge_failed_at.is_some() && ruleset.id != "danoni"
 }
 
 /// Why a play or a stage does not earn a goal.

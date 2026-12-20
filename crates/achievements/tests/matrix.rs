@@ -1162,42 +1162,97 @@ fn a_slowed_play_earns_no_skill_goal() {
     }
 }
 
-/// A StepMania ruleset's play under Fail: Off whose life bar emptied,
-/// every arrow missed and the play gone on to the end: the engine's own
-/// word is "not failed", so today it counts as cleared and earns Up a
-/// Level. Whether it should is an open question: where the rule changes,
-/// `cleared` in `FreeplayPlay::of` reads `Results::gauge_failed_at` too
-/// and `TODAY_CLEARED` below turns false.
-#[test]
-fn a_life_bar_emptied_under_fail_off_is_a_clear_today() {
-    const TODAY_CLEARED: bool = true;
-    use ddi_engine::rules::{FailType, presets};
+/// The play of a StepMania ruleset (ITG) with the fail type `fail` whose
+/// results are `r` as [`FreeplayPlay::of`] makes it.
+fn itg_play(fail: ddi_engine::rules::FailType, r: &Results) -> FreeplayPlay {
+    use ddi_engine::rules::presets;
     let c = bundled(Label::Hard);
     let mut key = presets::itg().key();
-    key.stepmania.fail = FailType::Off;
-    let mut t = Tally::default();
-    t.taps[Judgement::Miss.index()] = 300;
-    let mut r = results(t, 0, false);
-    r.ddi = None;
-    r.gauge_failed_at = Some(12.0);
-    let options = PlayOptions::default();
-    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0);
+    key.stepmania.fail = fail;
+    let p = FreeplayPlay::of(
+        Origin::Played,
+        c.song,
+        c.digest,
+        &key,
+        r,
+        &PlayOptions::default(),
+        0,
+    );
     assert_eq!(p.ruleset, "itg");
-    assert_eq!(p.cleared, TODAY_CLEARED);
-    let today = |ok: Result<(), Miss>| {
-        if TODAY_CLEARED {
-            ok
-        } else {
-            Err(Miss::NotCleared)
+    p
+}
+
+/// Results of a StepMania ruleset's play not failed: `misses` arrows
+/// missed of 300, and `emptied`, when its life bar emptied, if it did.
+fn not_failed(misses: u32, emptied: Option<f32>) -> Results {
+    let mut t = Tally::default();
+    t.taps[Judgement::Miss.index()] = misses;
+    t.taps[Judgement::W1.index()] = 300 - misses;
+    let mut r = results(t, 300 - misses, false);
+    r.ddi = None;
+    r.gauge_failed_at = emptied;
+    r
+}
+
+/// A play whose life ran out is no clear, whatever its fail type made of
+/// it: under Fail: Off (every arrow missed, played on to the end) and
+/// under Fail at end (the bar emptied and came back by the end, which the
+/// ruleset passes), the engine's word is "not failed", yet neither earns
+/// a goal that asks for a clear.
+#[test]
+fn a_play_whose_life_ran_out_is_no_clear() {
+    use ddi_engine::rules::FailType;
+    for (fail, r) in [
+        (FailType::Off, not_failed(300, Some(12.0))),
+        (FailType::EndOfSong, not_failed(8, Some(2.2))),
+    ] {
+        let p = itg_play(fail, &r);
+        assert!(!p.cleared, "{fail:?}");
+        for id in [
+            GoalId::FreeplayClear,
+            GoalId::HardClear,
+            GoalId::ComboMilestone,
+        ] {
+            assert_eq!(earns(id, &p), Err(Miss::NotCleared), "{fail:?} {id:?}");
         }
-    };
-    assert_eq!(earns(GoalId::HardClear, &p), today(Ok(())));
-    assert_eq!(earns(GoalId::FreeplayClear, &p), today(Ok(())));
-    // Not a combo: the skill goal that counts one is short either way.
-    let short = if TODAY_CLEARED {
-        Miss::Short
-    } else {
-        Miss::NotCleared
-    };
-    assert_eq!(earns(GoalId::ComboMilestone, &p), Err(short));
+        assert!(earned_by(&[p]).clears.is_empty(), "{fail:?}");
+    }
+}
+
+/// Its neighbors: under Fail: Off or Fail at end a play whose life never
+/// ran out is a clear as any other.
+#[test]
+fn a_play_under_fail_off_whose_life_never_ran_out_is_a_clear() {
+    use ddi_engine::rules::FailType;
+    for fail in [FailType::Off, FailType::EndOfSong, FailType::Immediate] {
+        let p = itg_play(fail, &not_failed(8, None));
+        assert!(p.cleared, "{fail:?}");
+        assert_eq!(earns(GoalId::HardClear, &p), Ok(()), "{fail:?}");
+        assert_eq!(earns(GoalId::FreeplayClear, &p), Ok(()), "{fail:?}");
+    }
+}
+
+/// Dancing☆Onigiri's gauges with a border say "failed" while life is under
+/// the border (most start under it), not when it runs out: the play is
+/// checked at its end. Such a play ended over its border is cleared, as
+/// before. Open question: whether a life that reached nothing on the way
+/// should count there too.
+#[test]
+fn a_danoni_play_ended_over_its_border_is_a_clear_as_before() {
+    use ddi_engine::rules::presets;
+    let c = bundled(Label::Hard);
+    let key = presets::danoni().key();
+    assert_eq!(key.id, "danoni");
+    let r = not_failed(8, Some(0.0));
+    let p = FreeplayPlay::of(
+        Origin::Played,
+        c.song,
+        c.digest,
+        &key,
+        &r,
+        &PlayOptions::default(),
+        0,
+    );
+    assert!(p.cleared);
+    assert_eq!(earns(GoalId::FreeplayClear, &p), Ok(()));
 }
