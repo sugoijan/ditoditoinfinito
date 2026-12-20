@@ -795,6 +795,9 @@ fn points(f: &Feat) -> i64 {
     f.fixed + TAP_POINTS[usize::from(MISS)] * i64::from(f.misses)
 }
 
+/// Every simfile under `dir` (one a folder, `.ssc` before `.sm` before
+/// `.dwi`), never through a symlinked folder (review 7, as the estimate
+/// study's walk).
 fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -804,7 +807,10 @@ fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
     entries.sort();
     for p in entries {
         if p.is_dir() {
-            simfiles(&p, out);
+            // A link to a folder is not walked into.
+            if std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
+                simfiles(&p, out);
+            }
         } else if let Some(ext) = p.extension() {
             let ext = ext.to_string_lossy().to_ascii_lowercase();
             if ["ssc", "sm", "dwi"].contains(&ext.as_str()) {
@@ -1721,6 +1727,26 @@ fn the_combo_parts_are_what_they_say() {
         today.score(&halves),
         ddi::DdiScoreView::of(20_000 - 10, 20_050, 0).score
     );
+}
+
+/// A symlinked folder is not walked into, as the estimate study's walk
+/// (review 7: a link to an ancestor would never end; one to a sibling
+/// would count its songs twice); a folder's own simfile is found once.
+#[cfg(unix)]
+#[test]
+fn the_walk_of_song_folders_follows_no_link() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/scratch")
+        .join(format!("combo-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("x")).unwrap();
+    std::fs::write(root.join("x/song.sm"), "#TITLE:x;").unwrap();
+    std::os::unix::fs::symlink(root.join("x"), root.join("y")).unwrap();
+    std::os::unix::fs::symlink(&root, root.join("x/up")).unwrap();
+    let mut files = Vec::new();
+    simfiles(&root, &mut files);
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(files, [root.join("x/song.sm")]);
 }
 
 #[test]
