@@ -13,35 +13,17 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every bundled song's id and the song as `xtask gen-songs` reads it (its
-/// simfile chosen as for imported songs, read through
-/// `ddi_library::scan::parse_simfile`), by id.
+/// Every bundled song's id and the song as `xtask gen-songs` reads it
+/// (`bundled_charts::songs`), by id.
 fn bundled_songs() -> Vec<(String, Song)> {
+    let songs = bundled_charts::songs(&root()).unwrap();
     let dir = root().join("assets/songs");
-    let mut dirs: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
-    dirs.sort();
-    assert!(!dirs.is_empty(), "no bundled songs under {}", dir.display());
-    dirs.into_iter()
-        .map(|d| {
-            let id = d.file_name().unwrap().to_string_lossy().to_string();
-            let names: Vec<String> = std::fs::read_dir(&d)
-                .unwrap()
-                .flatten()
-                .map(|e| e.file_name().to_string_lossy().to_string())
-                .collect();
-            let (chart, _) = ddi_library::pack::pick_chart(names.iter().map(String::as_str))
-                .unwrap_or_else(|| panic!("{id}: no simfile"));
-            let ext = chart.rsplit('.').next().unwrap();
-            let text = std::fs::read_to_string(d.join(chart)).unwrap();
-            let song = ddi_library::scan::parse_simfile(&text, ext).unwrap();
-            (id, song)
-        })
-        .collect()
+    assert!(
+        !songs.is_empty(),
+        "no bundled songs under {}",
+        dir.display()
+    );
+    songs
 }
 
 #[test]

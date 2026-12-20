@@ -13,8 +13,6 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use ddi_library::bundled_charts;
 use ddi_library::manifest::{EntryMeta, Manifest, summarize};
-// The library's reading: generated versions appended, as the shells list them.
-use ddi_library::scan::parse_simfile;
 use serde::Deserialize;
 
 use crate::repo_root;
@@ -77,32 +75,16 @@ pub(crate) struct LicenseEntry {
 }
 
 pub(crate) fn scan(root: &Path) -> Result<Vec<(String, Provenance, String)>> {
-    let dir = root.join("assets/songs");
     let mut out = Vec::new();
-    if !dir.is_dir() {
-        return Ok(out);
-    }
-    let mut entries: Vec<_> = fs::read_dir(&dir)?.filter_map(|e| e.ok()).collect();
-    entries.sort_by_key(|e| e.file_name());
-    for entry in entries {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let id = entry.file_name().to_string_lossy().to_string();
+    for (id, path) in bundled_charts::folders(root)? {
         let prov_path = path.join("PROVENANCE.toml");
         let prov: Provenance = toml::from_str(
             &fs::read_to_string(&prov_path)
                 .with_context(|| format!("reading {}", prov_path.display()))?,
         )
         .with_context(|| format!("parsing {}", prov_path.display()))?;
-        let names: Vec<String> = fs::read_dir(&path)?
-            .filter_map(|e| e.ok())
-            .map(|e| e.file_name().to_string_lossy().to_string())
-            .collect();
         // Same choice as for imported songs (.ssc over .sm over .dwi).
-        let chart = ddi_library::pack::pick_chart(names.iter().map(String::as_str))
-            .map(|(name, _)| name.to_string())
+        let chart = bundled_charts::simfile(&path)?
             .ok_or_else(|| anyhow::anyhow!("{id}: no .ssc/.sm/.dwi chart file"))?;
         if !RelPath::new(&prov.music)
             .to_path(&path)
@@ -177,12 +159,7 @@ pub(crate) fn gen_songs(check: bool) -> Result<()> {
     let mut parsed = Vec::new();
     for (id, p, chart) in &songs {
         let song_dir = root.join("assets/songs").join(id);
-        let chart_path = RelPath::new(chart)
-            .to_path(&song_dir)
-            .context("chart path leaves song")?;
-        let text = fs::read_to_string(chart_path)?;
-        let ext = chart.rsplit('.').next().unwrap_or("sm");
-        let song = parse_simfile(&text, ext).map_err(|e| anyhow::anyhow!("{id}/{chart}: {e}"))?;
+        let song = bundled_charts::read_song(id, &song_dir, chart).map_err(anyhow::Error::msg)?;
         let files: Vec<String> = fs::read_dir(&song_dir)?
             .filter_map(|e| e.ok())
             .map(|e| format!("{id}/{}", e.file_name().to_string_lossy()))

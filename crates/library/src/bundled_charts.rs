@@ -14,11 +14,18 @@
 //!
 //! `crates/library/tests/bundled_charts.rs` fails when the list differs
 //! from a fresh reading of the bundled songs.
+//!
+//! The bundled songs are read as `xtask gen-songs` reads them ([`songs`];
+//! [`folders`], [`simfile`] and [`read_song`] step by step) by the
+//! generator, the list's test and the estimates' pin alike.
 
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use ddi_chart::simplify::{Derivation, Kind};
 use ddi_chart::{ChartDigest, Difficulty, Song};
+
+use crate::path::RelPath;
 
 /// The list's path from the repository's root, where `xtask gen-songs`
 /// writes it.
@@ -87,6 +94,63 @@ pub fn find(song: &str, digest: ChartDigest) -> Option<&'static BundledChart> {
 /// bundled chart under another song's id.
 pub fn is_original(song: &str, digest: ChartDigest) -> bool {
     find(song, digest).is_some()
+}
+
+/// The bundled songs' folders (`assets/songs/` under the repository's
+/// `root`): each one's id (its name) and its path, by id; none where there
+/// is no such folder.
+pub fn folders(root: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
+    let dir = root.join("assets/songs");
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut entries: Vec<_> = std::fs::read_dir(&dir)?.filter_map(|e| e.ok()).collect();
+    entries.sort_by_key(|e| e.file_name());
+    Ok(entries
+        .into_iter()
+        .map(|e| (e.file_name().to_string_lossy().to_string(), e.path()))
+        .filter(|(_, path)| path.is_dir())
+        .collect())
+}
+
+/// The simfile a bundled song's folder `dir` is read from, chosen among
+/// its files as an imported song's is (`.ssc` over `.sm` over `.dwi`,
+/// [`crate::pack::pick_chart`]); none where it has none.
+pub fn simfile(dir: &Path) -> std::io::Result<Option<String>> {
+    let names: Vec<String> = std::fs::read_dir(dir)?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    Ok(crate::pack::pick_chart(names.iter().map(String::as_str)).map(|(name, _)| name.to_string()))
+}
+
+/// The bundled song `id` from its folder `dir`'s `simfile`: its text as
+/// UTF-8, read as the library reads a simfile
+/// ([`crate::scan::parse_simfile`], by its extension; generated versions
+/// appended).
+pub fn read_song(id: &str, dir: &Path, simfile: &str) -> Result<Song, String> {
+    let path = RelPath::new(simfile)
+        .to_path(dir)
+        .ok_or("chart path leaves song")?;
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let ext = simfile.rsplit('.').next().unwrap_or("sm");
+    crate::scan::parse_simfile(&text, ext).map_err(|e| format!("{id}/{simfile}: {e}"))
+}
+
+/// Every bundled song's id and the song, by id, as `xtask gen-songs`
+/// reads them ([`folders`], [`simfile`], [`read_song`]).
+pub fn songs(root: &Path) -> Result<Vec<(String, Song)>, String> {
+    folders(root)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(id, dir)| {
+            let simfile = simfile(&dir)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| format!("{id}: no .ssc/.sm/.dwi chart file"))?;
+            let song = read_song(&id, &dir, &simfile)?;
+            Ok((id, song))
+        })
+        .collect()
 }
 
 /// The list's text for `songs` (each song's id and the song as the library

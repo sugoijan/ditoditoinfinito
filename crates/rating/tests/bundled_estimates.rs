@@ -27,35 +27,6 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
 }
 
-/// The song folders' simfiles (`.ssc` before `.sm`), in order.
-fn simfiles() -> Vec<(String, PathBuf)> {
-    let songs = root().join("../../assets/songs");
-    let mut dirs: Vec<PathBuf> = std::fs::read_dir(&songs)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
-    dirs.sort();
-    dirs.into_iter()
-        .filter_map(|d| {
-            let mut files: Vec<PathBuf> = std::fs::read_dir(&d)
-                .unwrap()
-                .flatten()
-                .map(|e| e.path())
-                .collect();
-            files.sort();
-            let f = ["ssc", "sm"].into_iter().find_map(|ext| {
-                files
-                    .iter()
-                    .find(|p| p.extension().is_some_and(|e| e == ext))
-                    .cloned()
-            })?;
-            Some((d.file_name()?.to_string_lossy().to_string(), f))
-        })
-        .collect()
-}
-
 /// What song select shows of an estimate, and its spokes.
 fn shown(e: &Result<ddi_rating::Estimate, String>) -> (String, String) {
     let Ok(e) = e else {
@@ -114,10 +85,9 @@ fn failed(
 fn lines() -> (Vec<Line>, Vec<String>) {
     let mut out = Vec::new();
     let mut failures = Vec::new();
-    for (id, path) in simfiles() {
-        let ext = path.extension().unwrap().to_str().unwrap().to_string();
-        let text = ddi_library::pack::decode_text(&std::fs::read(&path).unwrap());
-        let song = ddi_library::scan::parse_simfile(&text, &ext).unwrap();
+    // The bundled songs as `xtask gen-songs` reads them.
+    let songs = ddi_library::bundled_charts::songs(&root().join("../..")).unwrap();
+    for (id, song) in songs {
         for (i, c) in song.charts.iter().enumerate() {
             if c.layout != "dance-single" || c.derivation.is_some() {
                 continue;
