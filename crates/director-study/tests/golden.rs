@@ -691,4 +691,14 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
         );
         assert!(v["assumed"].as_array().unwrap().is_empty(), "{id}: Clank's own");
     }
+    // Review 8: after the last one standing settled the stage, the mark
+    // is dropped as cleared would be.
+    let v = run("stage-mark-after-last-standing", None);
+    let t = trace(&v);
+    let standing = t.iter().find(|e| e.0 == "last_one_standing").unwrap();
+    assert_eq!(standing.1, "said");
+    let mark = t.iter().find(|e| e.0 == "end_mark").unwrap();
+    assert_eq!(mark.1, "dropped", "{t:?}");
+    assert!(t.iter().all(|e| e.0 != "cleared"));
+    assert!(v["assumed"].as_array().unwrap().is_empty(), "Clank's own");
 }

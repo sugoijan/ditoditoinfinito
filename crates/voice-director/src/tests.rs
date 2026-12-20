@@ -2322,6 +2322,82 @@ fn a_mark_is_an_end_line_of_the_stage_falling_back_to_cleared() {
     }
 }
 
+/// A mark is dropped where cleared, whose place it takes, is: after a
+/// line that settled the stage for the player (the last one standing),
+/// and where a step's line falls due while it would speak; so is its
+/// fallback, cleared, in a pack without the mark's line.
+#[test]
+fn a_mark_is_dropped_where_cleared_would_be() {
+    let mut p = pack(false);
+    p.lines.push(line("battle last one standing", 2.0, 1.4));
+    p.lines.push(line("battle mark knockout", 1.8, 1.2));
+    p.fallbacks.insert(
+        "battle mark knockout".into(),
+        vec!["gameplay cleared".into()],
+    );
+    let mark = Moment {
+        line: Some("battle mark knockout".into()),
+        ..m(30.0, "end_mark")
+    };
+    let settled = |end: &Moment| vec![m(20.0, "last_one_standing"), end.clone()];
+    let due = |end: &Moment| {
+        vec![
+            Moment {
+                until: Some(30.5),
+                ..m(29.0, "step_due")
+            },
+            end.clone(),
+        ]
+    };
+    for (what, p) in [
+        ("its line", p.clone()),
+        ("cleared in its place", {
+            let mut q = p.clone();
+            q.lines.retain(|l| l.id != "battle mark knockout");
+            q
+        }),
+    ] {
+        for end in [m(30.0, "cleared"), mark.clone()] {
+            let r = run(&Rules::default(), &p, Place::Stage, &settled(&end));
+            assert_eq!(r.trace[0].fate, Fate::Said, "{what}");
+            assert!(
+                matches!(
+                    r.trace[1].steps.last(),
+                    Some(Step::Dropped {
+                        reason: Reason::OutcomeTold { .. },
+                        ..
+                    })
+                ),
+                "{what}, {}: {:?}",
+                end.kind,
+                r.trace[1]
+            );
+            let r = run(&Rules::default(), &p, Place::Stage, &due(&end));
+            assert!(
+                matches!(
+                    r.trace[1].steps.last(),
+                    Some(Step::Dropped {
+                        reason: Reason::DueOver { .. },
+                        ..
+                    })
+                ),
+                "{what}, {}: {:?}",
+                end.kind,
+                r.trace[1]
+            );
+        }
+    }
+    // Neither: said.
+    let r = run(
+        &Rules::default(),
+        &p,
+        Place::Stage,
+        std::slice::from_ref(&mark),
+    );
+    assert_eq!(r.trace[0].line.as_deref(), Some("battle mark knockout"));
+    assert_eq!(r.trace[0].fate, Fate::Said);
+}
+
 /// A frame that raises nothing may skip [`Director::advance`] where
 /// [`Director::changes_by`] says nothing comes due: stepping a busy
 /// timeline a sixtieth of a second at a time, advance never changes

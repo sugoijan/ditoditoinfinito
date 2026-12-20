@@ -249,14 +249,16 @@ pub enum Tag {
     /// the play's own outcome ([`Tag::PlayOutcome`]) is not said after it
     /// (today's `battle-voice-v2`, kept by round S2a).
     Settles,
-    /// The play's own outcome (cleared, failed): not said in a stage once
-    /// a line tagged [`Tag::Settles`] has started there.
+    /// The play's own outcome (cleared, failed, and a stage's mark said
+    /// in cleared's place): not said in a stage once a line tagged
+    /// [`Tag::Settles`] has started there.
     PlayOutcome,
     /// A battle line known to be due at a time ahead (a step decided
     /// before its boundary; the moment's [`crate::Moment::until`]): noted,
     /// never said itself; until then a stage's play lines (a milestone, a
-    /// broken combo, the play's end lines) that would still speak at it
-    /// are dropped (today's `battle-voice-v1`, kept by round S2a).
+    /// broken combo, the play's end lines, a mark among them as the play's
+    /// own outcome) that would still speak at it are dropped (today's
+    /// `battle-voice-v1`, kept by round S2a).
     Due,
     /// A remark (round S2d): the periodic comments today, the evaluation
     /// later (step 4), never a milestone. Spaced by [`Rules::spacing`]:
@@ -1251,9 +1253,11 @@ fn kinds() -> Vec<Kind> {
         // plain Clear, or Absolute Dito, which says cleared there too), in
         // place of cleared; its line given by the moment (`battle mark
         // …`). The marks are a design of their own (plan section 2.23).
+        // Dropped where cleared would be (review 8): after a line that
+        // settled the stage, and where a step's line falls due.
         Kind::new("end_mark", Battle, Outcome, Praise)
             .origin(Draft)
-            .tags(&[Tag::End]),
+            .tags(&[Tag::End, Tag::PlayOutcome]),
         // A battle stage's results (decided 2026-12-16), each in a queue
         // as the results' own lines are: the grade's line as the grade
         // lands (its line given by the moment, the results' grade lines);

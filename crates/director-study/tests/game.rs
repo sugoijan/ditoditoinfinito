@@ -55,6 +55,9 @@ const SCENARIOS: &[&str] = &[
     "stage-mark-two",
     "stage-mark-under-lamp",
     "stage-mark-no-line",
+    // Dropped where cleared would be (review 8): after the last one
+    // standing settled the stage.
+    "stage-mark-after-last-standing",
     // Step 3's retort (round S3b): it cuts the milestone and tells the
     // break.
     "draft-retort",

@@ -2111,13 +2111,27 @@ fn the_levels_rules_serialize_as_pinned() {
         ),
     ];
     let quiet = untagged(&serde_json::to_string(rules().kind("remarks_quiet").unwrap()).unwrap());
-    for (level, now, b1, b3, (len, hash), before) in pins {
+    // Review 8: the mark tagged as the play's own outcome, 15 bytes more,
+    // nothing else.
+    let review8 = [
+        (Level::None, (14389, "99191edd02577467b9e9bdc15bcbb993")),
+        (Level::Sparse, (14448, "3db99fa369ab30a371ec4a876fa56d3d")),
+        (Level::Noisy, (14388, "4b121f17b506aa319212efc7e3594339")),
+    ];
+    for ((level, now, b1, b3, (len, hash), before), (_, pin)) in pins.into_iter().zip(review8) {
         let json = serde_json::to_string(rules_at(level)).unwrap();
         let h = TakeId::of("", json.as_bytes()).hash;
         assert_eq!(
             (json.len(), format!("{h:032x}")),
-            (now.0, now.1.to_string()),
+            (pin.0, pin.1.to_string()),
             "{level:?}"
+        );
+        let json = without_mark_outcome(&json);
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (now.0, now.1.to_string()),
+            "{level:?} before review 8's mark tag"
         );
         let json = untagged(&json);
         let h = TakeId::of("", json.as_bytes()).hash;
@@ -2246,6 +2260,15 @@ fn untagged(json: &str) -> String {
         .replace(r#","routine""#, "")
 }
 
+/// Serialized rules as they were before review 8 tagged a stage's mark
+/// as the play's own outcome (dropped where cleared is).
+fn without_mark_outcome(json: &str) -> String {
+    let at = json.find(r#""id":"end_mark""#).expect("the mark's kind");
+    let (head, tail) = json.split_at(at);
+    let tail = tail.replacen(r#""tags":["end","play_outcome"]"#, r#""tags":["end"]"#, 1);
+    format!("{head}{tail}")
+}
+
 /// Serialized rules as they were before round EA's restart tag (B5).
 fn without_restart_tag(json: &str) -> String {
     json.replacen(
@@ -2292,10 +2315,17 @@ fn with_study_switches(json: &str) -> String {
 /// Rough's remark tagged `once_a_stretch`, 17 bytes more, nothing else;
 /// round S9B: the spots' clean lines tagged `done`, 32 bytes more, nothing
 /// else; round FD: the marker `remarks_quiet`, 116 bytes more, nothing
-/// else).
+/// else; review 8: the mark `end_mark` tagged `play_outcome`, 15 bytes
+/// more, nothing else).
 #[test]
 fn the_rules_serialize_as_pinned() {
     let json = serde_json::to_string(rules()).unwrap();
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14369, "884811d23e7558d0a1a16230f8d1fd7e".to_string())
+    );
+    let json = without_mark_outcome(&json);
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),

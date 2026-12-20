@@ -859,7 +859,9 @@ impl<'a> Director<'a> {
     }
 
     /// A battle line due ([`Tag::Due`]) while a stage's play line of
-    /// `kind` would speak, said with `line` from `start`.
+    /// `kind` would speak, said with `line` from `start`: a line of the
+    /// play's group, or the play's own outcome ([`Tag::PlayOutcome`]: a
+    /// mark, a battle line, in cleared's place).
     fn due_over(
         &self,
         kind: &Kind,
@@ -868,7 +870,8 @@ impl<'a> Director<'a> {
         facts: &Facts,
         lines: &dyn Lines,
     ) -> Option<f64> {
-        if self.place != Place::Stage || kind.group != Group::Play || self.dues.is_empty() {
+        let play = kind.group == Group::Play || kind.has(Tag::PlayOutcome);
+        if self.place != Place::Stage || !play || self.dues.is_empty() {
             return None;
         }
         let end = start + self.next_voiced(line, facts, lines);

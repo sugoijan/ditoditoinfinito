@@ -410,6 +410,11 @@
     "draft": false
   },
   {
+    "id": "stage-mark-after-last-standing",
+    "title": "A stage's end: no mark after the last one standing",
+    "draft": false
+  },
+  {
     "id": "stage-last-one-standing",
     "title": "A stage's end: the last one standing",
     "draft": false

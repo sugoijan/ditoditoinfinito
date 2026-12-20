@@ -1,0 +1,57 @@
+{
+  "id": "stage-mark-after-last-standing",
+  "title": "A stage's end: no mark after the last one standing",
+  "place": "stage",
+  "from": 20.0,
+  "to": 40.0,
+  "about": "A battle stage's end where a line settled the stage first (review 8): against one opponent, the player's attack knocks them out at 22, so the last one standing is said then, and the play earns the knockout. At the play's end the mark, said in cleared's place, is dropped where cleared would be: the stage's outcome for the player was already told. On the results as in stage-last-one-standing: the grade's line, first in the stage, then the lead in the match.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "battle",
+      "at": 22.0,
+      "event": "last_one_standing"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "place": "stage",
+      "facts": {
+        "lamp": "clear",
+        "marks": [
+          "knockout"
+        ]
+      },
+      "standing": {
+        "place": 1,
+        "before": 2,
+        "after": 1,
+        "confirmed": 0.4
+      }
+    }
+  ]
+}

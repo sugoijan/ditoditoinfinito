@@ -413,3 +413,54 @@ fn a_winner_played_on_after_the_gauge_emptied_ends_on_a_plain_clear() {
     assert_eq!(marks::earned(&f), []);
     assert_eq!(ends_said(&s), [CLEARED]);
 }
+
+/// A mark is dropped where cleared would be (review 8, M1): against one
+/// CPU (seed 7, one star, Hard), the player's attack knocks it out, so
+/// the stage is settled during the song by the last one standing, which
+/// a voice that has its take says; at the end the knockout is earned
+/// and asked for, and neither it nor cleared is said after that line.
+#[test]
+fn a_mark_is_not_said_after_the_last_one_standing_settled_the_stage() {
+    const STANDING: &str = "battle last one standing";
+    let song = bundled("beatucada");
+    let mut room = room_seeded(1, 1, 1, 7);
+    let rules = MatchRules {
+        battle: ddi_room::BattlePreset::GAUGE_ATTACKS_V0.into(),
+        ..room.rules().clone()
+    };
+    room.save_rules(rules).unwrap();
+    let mut now = 0;
+    let order = begin_at(&song, &mut room, &mut now, HARD);
+    let cap = ddi_log::testing::capture("ddi::announcer=debug");
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
+    assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::AbsoluteDito));
+    let f = facts(&s);
+    assert_eq!(marks::earned(&f)[0], BattleMark::Knockout, "{f:?}");
+    assert_eq!(said_by(&s), [STANDING]);
+    assert_eq!(ends_said(&s), Vec::<String>::new());
+    // Asked for, and dropped by the director as cleared is.
+    let earned = marks::earned(&f);
+    assert_eq!(
+        records(&cap),
+        [(marks::names(&earned), "knockout".to_string())]
+    );
+    let trace = s.announcer_trace();
+    let mark = trace
+        .entries()
+        .find(|e| e.kind == KNOCKOUT)
+        .expect("the mark raised");
+    assert_eq!(mark.fate, crate::announcer::trace::Fate::Dropped);
+    assert!(
+        mark.steps.iter().any(|st| matches!(
+            st,
+            crate::announcer::trace::Step::Dropped {
+                reason: ddi_voice_director::Reason::OutcomeTold { .. },
+                ..
+            }
+        )),
+        "{:?}",
+        mark.steps
+    );
+    drop(cap);
+}
