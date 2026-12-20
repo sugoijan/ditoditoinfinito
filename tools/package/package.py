@@ -7,7 +7,9 @@ licenses.
 `dist` makes it, then the system's archive in an output directory: a
 signed (ad hoc) `.app` in a zip and a `.dmg` on macOS, a tarball with a
 desktop entry and its icon on Linux, a zip on Windows. CI's release
-workflow and local runs use the same commands."""
+workflow and local runs use the same commands. A Linux package records
+the newest glibc its executables need in `PACKAGE.json` and the log;
+`--max-glibc X.Y` refuses one that needs a newer one."""
 import argparse
 import hashlib
 import json
@@ -91,10 +93,98 @@ def native_dependencies(binary, target):
     return re.sub(r'\s+\(0x[0-9a-f]+\)', '', out.replace(str(binary), binary.name))
 
 
-def folder(app, output, without_video_helper=False):
+# A needed symbol's glibc version as `readelf --dyn-syms --wide` lists
+# it: `UND memcpy@GLIBC_2.14 (3)` (undefined, so the system's glibc must
+# have it; older readelfs write no `(3)`).
+GLIBC_SYMBOL = re.compile(r'\sUND\s+([^\s@]+)@+GLIBC_(\d+(?:\.\d+)+)\b')
+
+
+def glibc_version(text):
+    """`2.39` as (2, 39), or None for what is not a version."""
+    try:
+        version = tuple(int(part) for part in text.split('.'))
+    except ValueError:
+        return None
+    return version if len(version) >= 2 else None
+
+
+def glibc_limit(text):
+    """`--max-glibc`'s value: `2.35` as (2, 35)."""
+    version = glibc_version(text)
+    if version is None:
+        raise argparse.ArgumentTypeError(f'{text!r} is not a glibc version such as 2.35')
+    return version
+
+
+def version_text(version):
+    return '.'.join(str(part) for part in version)
+
+
+def glibc_needs(listing):
+    """The glibc versions the symbols in `readelf --dyn-syms --wide`'s
+    `listing` need, each with its symbols (`name@GLIBC_x.y`, sorted);
+    empty where none is versioned (GLIBC_PRIVATE is no release)."""
+    needs = {}
+    for symbol, number in GLIBC_SYMBOL.findall(listing):
+        needs.setdefault(glibc_version(number), set()).add(f'{symbol}@GLIBC_{number}')
+    return {version: sorted(symbols) for version, symbols in needs.items()}
+
+
+def read_glibc_needs(binary, tool='readelf'):
+    """`binary`'s glibc needs ([`glibc_needs`]), or the reason they could
+    not be read (the tool missing or failing): (needs, None) or (None, why)."""
+    try:
+        listing = subprocess.run([tool, '--dyn-syms', '--wide', str(binary)], check=True,
+                                 capture_output=True, text=True).stdout
+    except FileNotFoundError:
+        return None, f'{tool} not found'
+    except subprocess.CalledProcessError as failure:
+        return None, f'{tool} failed with status {failure.returncode}'
+    return glibc_needs(listing), None
+
+
+def glibc_report(binaries, max_glibc=None, tool='readelf'):
+    """What `PACKAGE.json` records of the glibc a Linux package needs
+    (`binaries`: each packaged executable's path in the package to its
+    file): the highest version each needs (`None` where it needs no
+    versioned symbol) and the highest of all, or why that was not
+    measured; said on stderr too. Report only, unless `max_glibc` (a
+    version tuple) is given: then a binary needing more is refused, with
+    the symbols over it, and so is a package that could not be measured."""
+    limit = version_text(max_glibc) if max_glibc else None
+    measured = {}
+    over = []
+    for name, binary in binaries.items():
+        needs, why = read_glibc_needs(binary, tool)
+        if needs is None:
+            print(f'glibc: not measured ({why}); PACKAGE.json records no version', file=sys.stderr)
+            if limit:
+                raise ValueError(f'--max-glibc {limit} cannot be checked: {why}')
+            return {'highest': None, 'binaries': None, 'unmeasured': why}
+        highest = max(needs, default=None)
+        measured[name] = version_text(highest) if highest else None
+        print(f'glibc: {name} needs '
+              + (f'GLIBC_{measured[name]}' if highest else 'no versioned glibc symbol'), file=sys.stderr)
+        if max_glibc:
+            symbols = [symbol for version in sorted(needs) if version > max_glibc for symbol in needs[version]]
+            if symbols:
+                over.append(f'{name} ({", ".join(symbols)})')
+    found = [glibc_version(version) for version in measured.values() if version]
+    highest = version_text(max(found)) if found else None
+    print(f'glibc: the package needs GLIBC_{highest} or newer' if highest
+          else 'glibc: the package needs no versioned glibc symbol', file=sys.stderr)
+    if over:
+        raise ValueError(f'The package needs glibc {highest}, newer than --max-glibc {limit}: '
+                         + '; '.join(over))
+    return {'highest': highest, 'binaries': measured}
+
+
+def folder(app, output, without_video_helper=False, max_glibc=None):
     """The relocatable folder at `output` (a fresh directory) for the
     executable `app`, as built by Cargo (assets and the helper staged
-    beside it by crates/desktop/build.rs)."""
+    beside it by crates/desktop/build.rs). On Linux, the glibc its
+    executables need is recorded ([`glibc_report`]), and refused above
+    `max_glibc` where that is given."""
     app = app.resolve(strict=True)
     output = output.resolve()
     env = dict(os.environ)
@@ -164,13 +254,21 @@ def folder(app, output, without_video_helper=False):
         shutil.copytree(ROOT / 'LICENSES', output / 'LICENSES')
         for name in ['CREDITS.md', 'THIRD_PARTY_RUST.md']:
             shutil.copy2(ROOT / 'credits' / name, output / name)
+        glibc = None
+        if 'linux' in target:
+            packaged = {app.name: output / app.name}
+            if (output / 'video' / HELPER).is_file():
+                packaged[f'video/{HELPER}'] = output / 'video' / HELPER
+            glibc = glibc_report(packaged, max_glibc)
+        elif max_glibc:
+            print('glibc: --max-glibc applies to Linux packages only', file=sys.stderr)
         readme = [f'Run ./{app.name}' if not windows else f'Run {app.name}',
                   'Keep assets/, LICENSES/' + (' and video/' if (output / 'video').exists() else '')
                   + ' beside the executable.']
         package_info = {'schema': 'ddi-desktop-distribution/1', 'version': version(), 'target': target,
                         'iconVariant': icon_variant,
                         'appSha256': sha(app.read_bytes()), 'appNativeDependencies': app_dependencies,
-                        'videoHelper': (output / 'video').exists()}
+                        'videoHelper': (output / 'video').exists(), 'glibc': glibc}
         (output / 'PACKAGE.json').write_bytes(encoded(package_info))
         (output / 'README.txt').write_text('\n'.join(readme) + '\n')
     except BaseException:
@@ -311,12 +409,12 @@ def write_zip(source, archive, root_name):
                 out.write(path, name)
 
 
-def dist(app, out_dir, without_video_helper=False, check=True):
+def dist(app, out_dir, without_video_helper=False, check=True, max_glibc=None):
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='ddi-dist-') as work:
         work = Path(work)
-        plain = folder(app, work / 'folder', without_video_helper)
+        plain = folder(app, work / 'folder', without_video_helper, max_glibc)
         metadata = json.loads((plain / 'PACKAGE.json').read_bytes())
         target = metadata['target']
         made = []
@@ -390,12 +488,14 @@ def main():
             p.add_argument('--no-check', action='store_true', help="skip the packaged game's headless checks")
         p.add_argument('--without-video-helper', action='store_true',
                        help='package a video-enabled game without its helper (movies show their song background)')
+        p.add_argument('--max-glibc', type=glibc_limit, metavar='X.Y',
+                       help='refuse a Linux package whose executables need a newer glibc (by default the version is only recorded)')
     p = sub.add_parser('version', help="print the game's version (Cargo's)")
     args = parser.parse_args()
     if args.command == 'folder':
-        print(folder(args.app, args.output, args.without_video_helper))
+        print(folder(args.app, args.output, args.without_video_helper, args.max_glibc))
     elif args.command == 'dist':
-        dist(args.app, args.output_dir, args.without_video_helper, not args.no_check)
+        dist(args.app, args.output_dir, args.without_video_helper, not args.no_check, args.max_glibc)
     else:
         print(version())
 

@@ -1,8 +1,11 @@
 """The packaging script's own checks, run where nothing but the script and
 the workspace's Cargo.toml is present (no other tool, no build):
 `python3 -m unittest discover -s tools/package -p 'test_*.py'`."""
+import argparse
+from contextlib import redirect_stderr
 import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
@@ -71,6 +74,135 @@ class Alone(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         package.check_app(game, None)
+
+
+# `readelf --dyn-syms --wide` as GNU binutils writes it for an x86_64
+# executable: needed (UND) symbols of several glibc versions, a defined
+# one, other libraries' versions and GLIBC_PRIVATE, which are no glibc
+# release.
+LISTING = """
+Symbol table '.dynsym' contains 9 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcpy@GLIBC_2.14 (2)
+     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_start_main@GLIBC_2.34 (3)
+     3: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __isoc23_strtol@GLIBC_2.38 (4)
+     4: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND pthread_create@GLIBC_2.34 (3)
+     5: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND free@GLIBC_2.2.5 (5)
+     6: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND _Unwind_Resume@GCC_3.0 (6)
+     7: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_dlopen_mode@GLIBC_PRIVATE (7)
+     8: 0000000000001040    42 FUNC    GLOBAL DEFAULT   14 ddi_entry@@GLIBC_9.9
+     9: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__
+"""
+
+# The same table where no needed symbol is versioned (a static or a
+# musl executable).
+UNVERSIONED = """
+Symbol table '.dynsym' contains 2 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcpy
+"""
+
+
+@unittest.skipIf(sys.platform == 'win32', 'a shell script stands for readelf')
+class Glibc(unittest.TestCase):
+    """The glibc a Linux package needs, read from canned readelf output (no
+    Linux run): a shell script stands for readelf and prints the file it is
+    given, which stands for the executable."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.package = load(alone(self.root))
+        self.readelf = self.script('readelf', '[ "$1 $2" = "--dyn-syms --wide" ] || exit 9\ncat "$3"')
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def script(self, name, body):
+        path = self.root / name
+        path.write_text(f'#!/bin/sh\n{body}\n')
+        path.chmod(0o755)
+        return str(path)
+
+    def binary(self, name, listing):
+        path = self.root / name
+        path.write_text(listing)
+        return path
+
+    def report(self, binaries, limit=None, tool=None):
+        with redirect_stderr(io.StringIO()) as log:
+            value = self.package.glibc_report(binaries, limit, tool or self.readelf)
+        return value, log.getvalue()
+
+    def test_the_needed_versions_are_read_with_their_symbols(self):
+        needs = self.package.glibc_needs(LISTING)
+        self.assertEqual(sorted(needs), [(2, 2, 5), (2, 14), (2, 34), (2, 38)])
+        self.assertEqual(needs[(2, 34)], ['__libc_start_main@GLIBC_2.34', 'pthread_create@GLIBC_2.34'])
+        self.assertEqual(needs[(2, 38)], ['__isoc23_strtol@GLIBC_2.38'])
+        self.assertEqual(self.package.glibc_needs(UNVERSIONED), {})
+        # An older readelf writes no version index after the name.
+        self.assertEqual(self.package.glibc_needs('  1: 0 0 FUNC GLOBAL DEFAULT UND memcpy@GLIBC_2.14\n'),
+                         {(2, 14): ['memcpy@GLIBC_2.14']})
+
+    def test_the_highest_version_is_recorded_and_logged(self):
+        value, log = self.report({'ddi': self.binary('ddi', LISTING),
+                                  'video/ddi-video-helper': self.binary('helper', LISTING.replace('2.38', '2.17'))})
+        self.assertEqual(value, {'highest': '2.38', 'binaries': {'ddi': '2.38', 'video/ddi-video-helper': '2.34'}})
+        self.assertIn('glibc: ddi needs GLIBC_2.38', log)
+        self.assertIn('glibc: video/ddi-video-helper needs GLIBC_2.34', log)
+        self.assertIn('glibc: the package needs GLIBC_2.38 or newer', log)
+        # As PACKAGE.json writes it.
+        self.assertIn('"highest": "2.38"', self.package.encoded({'glibc': value}).decode())
+
+    def test_an_executable_needing_no_versioned_symbol(self):
+        value, log = self.report({'ddi': self.binary('ddi', UNVERSIONED)})
+        self.assertEqual(value, {'highest': None, 'binaries': {'ddi': None}})
+        self.assertIn('glibc: ddi needs no versioned glibc symbol', log)
+        # A limit is held by what needs nothing.
+        self.assertEqual(self.report({'ddi': self.binary('ddi', UNVERSIONED)}, (2, 17))[0]['highest'], None)
+
+    def test_a_missing_or_failing_readelf_leaves_it_unmeasured(self):
+        ddi = {'ddi': self.binary('ddi', LISTING)}
+        missing = str(self.root / 'no-readelf-here')
+        value, log = self.report(ddi, tool=missing)
+        self.assertEqual(value, {'highest': None, 'binaries': None, 'unmeasured': f'{missing} not found'})
+        self.assertIn('glibc: not measured', log)
+        failing = self.script('broken-readelf', 'exit 1')
+        value, _ = self.report(ddi, tool=failing)
+        self.assertEqual(value['unmeasured'], f'{failing} failed with status 1')
+        # A limit that cannot be checked refuses the package.
+        with self.assertRaisesRegex(ValueError, 'cannot be checked'):
+            self.report(ddi, (2, 39), missing)
+
+    def test_the_limit_met_passes(self):
+        ddi = {'ddi': self.binary('ddi', LISTING)}
+        for limit in [(2, 38), (2, 39), (3, 0)]:
+            self.assertEqual(self.report(ddi, limit)[0]['highest'], '2.38')
+
+    def test_the_limit_exceeded_names_the_symbols_over_it(self):
+        binaries = {'ddi': self.binary('ddi', LISTING),
+                    'video/ddi-video-helper': self.binary('helper', LISTING.replace('2.38', '2.17'))}
+        with self.assertRaises(ValueError) as refused:
+            self.report(binaries, (2, 33))
+        message = str(refused.exception)
+        self.assertIn('needs glibc 2.38, newer than --max-glibc 2.33', message)
+        self.assertIn('ddi (__libc_start_main@GLIBC_2.34, pthread_create@GLIBC_2.34, __isoc23_strtol@GLIBC_2.38)',
+                      message)
+        self.assertIn('video/ddi-video-helper (__libc_start_main@GLIBC_2.34, pthread_create@GLIBC_2.34)', message)
+        self.assertNotIn('memcpy', message)
+        with self.assertRaises(ValueError) as refused:
+            self.report(binaries, (2, 34))
+        self.assertNotIn('video/ddi-video-helper', str(refused.exception))
+        self.assertIn('ddi (__isoc23_strtol@GLIBC_2.38)', str(refused.exception))
+
+    def test_the_limit_option_reads_versions(self):
+        self.assertEqual(self.package.glibc_limit('2.35'), (2, 35))
+        self.assertEqual(self.package.glibc_limit('2.2.5'), (2, 2, 5))
+        for bad in ['2', '2.', 'x.y', '', 'GLIBC_2.35']:
+            with self.assertRaises(argparse.ArgumentTypeError):
+                self.package.glibc_limit(bad)
 
 
 if __name__ == '__main__':
