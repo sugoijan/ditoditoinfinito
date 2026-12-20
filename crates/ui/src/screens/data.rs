@@ -565,7 +565,12 @@ impl SongEntry {
 /// never "-0").
 pub fn trim_number(v: f64, decimals: usize) -> String {
     let s = format!("{v:.decimals$}");
-    let s = s.trim_end_matches('0').trim_end_matches('.');
+    // A whole number's own zeros stay ("120" with no decimals).
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &s
+    };
     if s == "-0" {
         "0".to_string()
     } else {
@@ -1422,6 +1427,27 @@ mod tests {
         }
         assert!(Difficulty::ALL.is_sorted());
         assert_eq!(Difficulty::from_name("hard"), None);
+    }
+
+    /// At most so many decimals, their trailing zeros dropped, never a
+    /// whole number's own, never "-0".
+    #[test]
+    fn a_number_keeps_its_whole_part_and_drops_trailing_decimal_zeros() {
+        let cases = [
+            (120.0, 0, "120"),
+            (100.0, 0, "100"),
+            (120.4, 0, "120"),
+            (120.0, 2, "120"),
+            (2.5, 2, "2.5"),
+            (3.0, 1, "3"),
+            (59.94, 2, "59.94"),
+            (-0.04, 1, "0"),
+            (-0.4, 0, "0"),
+            (-12.5, 1, "-12.5"),
+        ];
+        for (v, decimals, written) in cases {
+            assert_eq!(trim_number(v, decimals), written, "{v} {decimals}");
+        }
     }
 
     #[test]
