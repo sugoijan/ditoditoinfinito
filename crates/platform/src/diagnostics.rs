@@ -1,6 +1,6 @@
 //! What a shell knows of the game's build and of this device for a bug
 //! report (Settings → General → Troubleshooting's diagnostics; plan
-//! `steam`, "Early Access feedback"): facts in fixed fields, worded by
+//! `steam`): facts in fixed fields, worded by
 //! the UI. Nothing here is a name, a path or an id: the audio output and
 //! the display are their settings (a rate, a latency, a channel count, a
 //! refresh rate), never their names, and the system is its name and

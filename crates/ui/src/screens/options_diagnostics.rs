@@ -1,5 +1,5 @@
-//! Settings → General → Troubleshooting's Diagnostics (plan `steam`,
-//! "Early Access feedback": a local preview and Copy): what a bug report
+//! Settings → General → Troubleshooting's Diagnostics (plan `steam`:
+//! a local preview and Copy): what a bug report
 //! needs to know of the game's build and of this device, from a fixed
 //! list of fields and nothing else, shown in the player's language and
 //! copied in English, the same facts in the same order. Nothing is sent
