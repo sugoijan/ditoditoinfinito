@@ -1142,6 +1142,18 @@ impl GameCanvas {
                 if let SongSource::Song { id, .. } = &ctx.props().source {
                     crate::history::chart_loaded(id, &song.song);
                 }
+                // The chart's expectation by part, made in a worker behind
+                // the prompt where the experimental remarks ask for it
+                // (round E5b): a play that has an outlook, of a chart the
+                // estimator may read, asked once a session.
+                if let SongSource::Song { chart, .. } = &ctx.props().source
+                    && ddi_ui::state::expected::wanted(&self.settings)
+                    && self.purpose(ctx).has_outlook()
+                    && ddi_ui::state::expected::may_read(&song.song, *chart)
+                    && ddi_ui::state::expected::ask(song.song.chart_digest(*chart))
+                {
+                    crate::expected::make(&song.song, *chart);
+                }
                 // A replay's chart is the one played (by its content).
                 if let (Some(r), SongSource::Song { chart, .. }) =
                     (self.kept(), &ctx.props().source)
@@ -2642,6 +2654,14 @@ impl GameCanvas {
                 &self.settings,
                 ddi_ui::state::favorites::is_favorite(id),
             ));
+            // What the announcer's remarks are read against (round E5b).
+            config.session.remarks = ddi_session::announcer::evaluation::Remarks::before(
+                &plays.history(),
+                plays.loaded(),
+                &song.song,
+                *chart,
+                &self.settings,
+            );
         }
         // The results' line waits for their grade where they reveal it
         // (round AN): a song's play finished, a room's stage's too (round

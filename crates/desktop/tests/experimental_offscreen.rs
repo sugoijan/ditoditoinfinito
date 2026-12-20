@@ -2,9 +2,9 @@
 //! drawn offscreen on this machine's GPU as the desktop window draws it
 //! (`--screen experimental`), wide and at a phone's sizes, in English and
 //! Japanese: the warning first, a switch turned on (marked in gold, its
-//! Reset on), and the end of the page with Reset all and Forget this
-//! screen; then Options' Interface at Advanced listing it under
-//! Troubleshooting. Skipped where there is no GPU adapter (CI).
+//! Reset on), the announcer's remarks chosen against the usual, and the
+//! end of the page with Reset all and Forget this screen; then Options'
+//! Interface at Advanced listing it under Troubleshooting. Skipped where there is no GPU adapter (CI).
 //! `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures
 //! (`experimental-<lang>-<w>x<h>-<part>.png`).
 
@@ -51,6 +51,27 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
             let items = env.state.borrow().page_items.clone();
             assert!(items.contains(&"button:turn:rooms.rules_first".to_string()), "{items:?}");
             assert_eq!(items.last().map(String::as_str), Some("button:forget"));
+            // The announcer's remarks (round E5b): "Against your usual"
+            // chosen, marked, its Reset on.
+            let hybrid = items
+                .iter()
+                .position(|i| i == "button:choice:announcer.remarks:hybrid")
+                .expect("the remarks' choice");
+            for _ in 0..=hybrid {
+                if env.state.borrow().page_focus == hybrid as i32 {
+                    break;
+                }
+                common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
+            }
+            assert_eq!(env.state.borrow().page_focus, hybrid as i32);
+            common::ui::key_step(&mut ui, "Enter", "Enter");
+            common::ui::frames(&mut ui, 0.5);
+            assert_eq!(
+                Settings::load().announcer_remarks,
+                ddi_ui::state::settings::AnnouncerRemarks::Hybrid
+            );
+            let pixels = gpu.draw_offscreen(&mut ui, size, format);
+            common::shot(&name("remarks"), &pixels, size);
             // Desktop's cache size: its choices and Clear now, in view.
             let clear = items.iter().position(|i| i == "button:clear-cache").expect("Clear now");
             assert!(items.contains(&"button:size:cache.cap:4".to_string()), "{items:?}");

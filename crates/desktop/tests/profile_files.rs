@@ -65,6 +65,7 @@ fn keep_a_play(dir: PathBuf) {
         judge_version: JUDGE_VERSION,
         origin: None,
         announcer: None,
+        remarks: None,
     };
     let (entry, _) = new_entry(play_id(record.time, 7), &record, &log, &results).unwrap();
     let (done, wait) = std::sync::mpsc::channel();

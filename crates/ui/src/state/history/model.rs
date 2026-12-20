@@ -592,6 +592,70 @@ impl KeyStats {
     }
 }
 
+/// Round E5b (PROPOSED, the coordinator's addendum to the round): the
+/// experimental remarks' usual is the median of the chart's last so many
+/// finished plays of the kind ...
+pub const USUAL_PLAYS: usize = 5;
+
+/// What a play's experimental remarks read as the player's usual on its
+/// chart ([`usual_before`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Usual {
+    /// The median DDI accuracy (a share of the most points) of the last
+    /// [`USUAL_PLAYS`] finished plays of the kind; none from fewer than
+    /// [`EXPECTED_PLAYS`].
+    pub usual: Option<f64>,
+    /// The finished plays of the kind there were (all, not only the last).
+    pub finished: usize,
+}
+
+/// The usual of a play of `key`'s chart at music rate `rate` and turn
+/// `turn` (round E5b, PROPOSED): from `history`'s summaries, the plays
+/// that count (not autoplayed, not quit) of the same chart, rules (as
+/// bests are kept: the difficulty and Boos), assist, rate and turn,
+/// finished (a fail stops early), as each is judged now; the median DDI
+/// accuracy of the newest [`USUAL_PLAYS`] of them, from
+/// [`EXPECTED_PLAYS`]. A summary kept before its options were is left
+/// out (its rate and turn are not known). One pass over the summaries,
+/// as [`PlayerModel::before`] makes.
+pub fn usual_before(
+    history: &History,
+    key: &BestKey,
+    rate: f64,
+    turn: ddi_engine::transform::Turn,
+) -> Usual {
+    let mut finished: Vec<(f64, f64)> = Vec::new();
+    for (_, s) in history.iter() {
+        if !s.counts() || s.chart.digest != key.digest {
+            continue;
+        }
+        let Some(o) = s.options.as_ref() else {
+            continue;
+        };
+        if o.clock.rate != rate || o.transform.turn != turn {
+            continue;
+        }
+        for (k, _, w) in s.keyed() {
+            if k != *key || w.failed {
+                continue;
+            }
+            if let Some(d) = w.score.ddi.as_ref() {
+                finished.push((s.time, d.accuracy as f64 / 10_000.0));
+            }
+        }
+    }
+    finished.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let n = finished.len();
+    let mut last: Vec<f64> = finished[n.saturating_sub(USUAL_PLAYS)..]
+        .iter()
+        .map(|(_, a)| *a)
+        .collect();
+    Usual {
+        usual: (last.len() >= EXPECTED_PLAYS).then(|| median(&mut last)),
+        finished: n,
+    }
+}
+
 /// A player model as song select made it, with the charts' levels it was
 /// made with ([`kept`]).
 #[derive(Debug, Default)]

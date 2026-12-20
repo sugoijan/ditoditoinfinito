@@ -23,7 +23,10 @@
 use ddi_engine::judge::{JudgeEvent, JudgeEventKind, JudgedNote};
 use ddi_engine::player::Player;
 use ddi_library::announcer::{Line, Remark};
-use ddi_voice_director::{Evaluation, EvaluationWatch, Form, Judged};
+pub use ddi_ui::state::settings::AnnouncerRemarks;
+use ddi_voice_director::{
+    Against, Bands, ByPart, Evaluation, EvaluationWatch, Expectation, Form, Judged, PartExpected,
+};
 
 /// The evaluation of a play as it goes, and what the director was last
 /// told of it.
@@ -46,6 +49,15 @@ impl Evaluating {
     pub fn new() -> Evaluating {
         Evaluating {
             watch: EvaluationWatch::new(&Evaluation::default()),
+            told_unsettled: false,
+        }
+    }
+
+    /// Read against `against` (round E5b: the experimental remarks; a
+    /// fixed `against` is [`Evaluating::new`]'s).
+    pub fn against(against: Against) -> Evaluating {
+        Evaluating {
+            watch: EvaluationWatch::against(&Evaluation::default(), against),
             told_unsettled: false,
         }
     }
@@ -153,4 +165,283 @@ pub fn points_of(player: &Player, ev: &JudgeEvent) -> (i64, i64) {
 /// The bar (four beats) song second `t` falls in.
 pub fn bar_at(player: &Player, t: f64) -> i64 {
     (player.timing().beat_at(t) / 4.0).floor() as i64
+}
+
+/// Why a play's remarks read today's bands where another rule was chosen
+/// (round E5b; each said in the log, `ddi::announcer`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fallback {
+    /// Not a Freeplay play of a person's own: a replay, autoplay, a room's
+    /// stage or CPU practice, the solo CPU, calibration, the chart
+    /// editor's playtest, the studio's scenes.
+    NotFreeplay,
+    /// Not under DDI (no evaluation runs).
+    NotDdi,
+    /// The announcer says no remarks (its lines None).
+    Silent,
+    /// Played at another rate, turned, or with notes removed: the
+    /// estimator reads the chart at 1x as written.
+    Options,
+    /// No usual: fewer than two finished plays of the kind (the history
+    /// not read counts none).
+    NoUsual { finished: usize },
+    /// The expectation was not made when the play began.
+    NotReady,
+    /// Its making failed: why.
+    Failed(String),
+    /// The estimator does not read the chart: why.
+    Outside(String),
+}
+
+impl Fallback {
+    /// Its name in the log and the debug state.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Fallback::NotFreeplay => "not freeplay",
+            Fallback::NotDdi => "not ddi",
+            Fallback::Silent => "no remarks said",
+            Fallback::Options => "rate or notes changed",
+            Fallback::NoUsual { .. } => "no usual",
+            Fallback::NotReady => "no expectation yet",
+            Fallback::Failed(_) => "expectation failed",
+            Fallback::Outside(_) => "outside the domain",
+        }
+    }
+}
+
+/// What a play's remarks may be read against, handed by the shell as the
+/// play begins (round E5b, `SessionConfig::remarks`): the player's choice
+/// and, for a play with an outlook under a choice other than today's,
+/// the chart's expectation at the player's usual or why there is none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Remarks {
+    /// The experimental settings' `announcer.remarks`.
+    pub chosen: AnnouncerRemarks,
+    /// What the shell found for this play (none: it did not look, today's
+    /// being chosen or the play having no outlook).
+    pub expectation: Option<Result<Expectation, Fallback>>,
+    /// The expectation's readout (`lane-parts-v0`) where there is one.
+    pub model: Option<&'static str>,
+}
+
+/// The rule a play's remarks are read against, decided once as it begins
+/// ([`Remarks::decide`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Decided {
+    pub against: Against,
+    pub chosen: AnnouncerRemarks,
+    /// Why today's bands where another rule was chosen; none where the
+    /// rule in force is the one chosen.
+    pub fallback: Option<Fallback>,
+    pub model: Option<&'static str>,
+}
+
+impl Default for Decided {
+    fn default() -> Decided {
+        Decided {
+            against: Against::default(),
+            chosen: AnnouncerRemarks::Fixed,
+            fallback: None,
+            model: None,
+        }
+    }
+}
+
+impl Decided {
+    /// The rule in force's name (`evaluation-bands-v0`,
+    /// `evaluation-hybrid-v0`, `evaluation-by-part-v0`).
+    pub fn rule(&self) -> &'static str {
+        self.against.name()
+    }
+
+    /// The usual read against, where a rule by part is in force.
+    pub fn usual(&self) -> Option<f64> {
+        match &self.against {
+            Against::Fixed(_) => None,
+            Against::ByPart { expectation, .. } | Against::Hybrid { expectation, .. } => {
+                Some(expectation.usual)
+            }
+        }
+    }
+
+    /// What a kept play keeps of it (round E5b): none where today's is
+    /// chosen, so that such a play is kept exactly as before.
+    pub fn kept(&self) -> Option<ddi_ui::state::history::KeptRemarks> {
+        (!self.chosen.is_fixed()).then(|| ddi_ui::state::history::KeptRemarks {
+            rule: self.rule().to_string(),
+            chosen: self.chosen.name().to_string(),
+            fallback: self.fallback.as_ref().map(|f| f.name().to_string()),
+            usual: self.usual(),
+            model: self.model.map(str::to_string),
+        })
+    }
+}
+
+impl Remarks {
+    /// The rule for a play that is `freeplay` (a person's own, with an
+    /// outlook), under DDI where `ddi`, its remarks said where `said`
+    /// (the lines not None), at 1x with the chart as written where
+    /// `as_written`.
+    pub fn decide(&self, freeplay: bool, ddi: bool, said: bool, as_written: bool) -> Decided {
+        let fixed = |fallback: Option<Fallback>| Decided {
+            chosen: self.chosen,
+            fallback,
+            ..Decided::default()
+        };
+        if self.chosen.is_fixed() {
+            return fixed(None);
+        }
+        let why = if !freeplay {
+            Fallback::NotFreeplay
+        } else if !ddi {
+            Fallback::NotDdi
+        } else if !said {
+            Fallback::Silent
+        } else if !as_written {
+            Fallback::Options
+        } else {
+            match &self.expectation {
+                None => Fallback::NotReady,
+                Some(Err(why)) => why.clone(),
+                Some(Ok(expectation)) => {
+                    let bands = Bands::default();
+                    let rule = ByPart::default();
+                    let e = Some(expectation.clone());
+                    return Decided {
+                        against: match self.chosen {
+                            AnnouncerRemarks::ByPart => Against::expecting(&bands, &rule, e),
+                            _ => Against::hybrid(&bands, &rule, e),
+                        },
+                        chosen: self.chosen,
+                        fallback: None,
+                        model: self.model,
+                    };
+                }
+            }
+        };
+        fixed(Some(why))
+    }
+
+    /// What `settings` choose for a play of `song`'s chart `chart` that
+    /// has an outlook, `history` `loaded` or not (both shells, as the play
+    /// begins, beside [`super::Outlook::before`]): under a choice other
+    /// than today's, the player's usual on the chart
+    /// ([`ddi_ui::state::history::model::usual_before`]) and the chart's
+    /// expectation made before the play ([`ddi_ui::state::expected`]),
+    /// read at that usual; else why there is none. Never makes anything.
+    pub fn before(
+        history: &ddi_ui::state::history::History,
+        loaded: bool,
+        song: &ddi_chart::Song,
+        chart: usize,
+        settings: &ddi_ui::state::settings::Settings,
+    ) -> Remarks {
+        use ddi_ui::state::expected::{self, Known};
+        use ddi_ui::state::history::{History, model};
+        let chosen = settings.announcer_remarks;
+        let mut out = Remarks {
+            chosen,
+            ..Remarks::default()
+        };
+        if chosen.is_fixed() {
+            return out;
+        }
+        let options = settings.play_options(None);
+        let turn = options.transform.turn;
+        if options.clock.rate != 1.0 || options.transform != Default::default() {
+            out.expectation = Some(Err(Fallback::Options));
+            return out;
+        }
+        let usual = History::key_of_play(song, chart, settings)
+            .filter(|_| loaded)
+            .map(|key| model::usual_before(history, &key, options.clock.rate, turn))
+            .unwrap_or_default();
+        let Some(u) = usual.usual else {
+            out.expectation = Some(Err(Fallback::NoUsual {
+                finished: usual.finished,
+            }));
+            return out;
+        };
+        let digest = song.chart_digest(chart);
+        out.expectation = Some(match expected::known(digest) {
+            None | Some(Known::Pending) => Err(Fallback::NotReady),
+            Some(Known::Failed(why)) => Err(Fallback::Failed(why)),
+            Some(Known::Outside(why)) => Err(Fallback::Outside(why)),
+            Some(Known::Ready(levels)) => {
+                out.model = Some(expected::EXPECTED_PARTS);
+                expectation_at(&levels, u)
+                    .ok_or_else(|| Fallback::Outside("no level has a most".into()))
+            }
+        });
+        out
+    }
+}
+
+/// What is expected at each bar of a player whose usual on the chart is
+/// `usual` (a share), from the estimator's ten levels by part: read
+/// between two levels ([`ddi_ui::state::expected::parts_at_usual`], the
+/// director study's arithmetic), the spread made a share. None where no
+/// level has a most.
+pub fn expectation_at(levels: &ddi_ui::state::expected::Levels, usual: f64) -> Option<Expectation> {
+    let parts = ddi_ui::state::expected::parts_at_usual(levels, usual)?
+        .into_iter()
+        .map(|p| PartExpected {
+            points: p.points,
+            most: p.most,
+            spread: p.trend_sd / 100.0,
+        })
+        .collect();
+    Some(Expectation { usual, parts })
+}
+
+/// The rule decided for a play, in the log (round E5b): the rule in
+/// force and why (chosen, or which fallback), the usual and the
+/// readout's name where by part. Numbers and names alone: no song, no
+/// path, nothing of the person but the usual.
+pub fn log_decided(decided: &Decided, remarks: &Remarks) {
+    let finished = match &decided.fallback {
+        Some(Fallback::NoUsual { finished }) => Some(*finished),
+        _ => None,
+    };
+    let outside = match &decided.fallback {
+        Some(Fallback::Outside(why)) => crate::said::other(why).to_string(),
+        _ => "none".into(),
+    };
+    let parts = match &remarks.expectation {
+        Some(Ok(e)) => e.parts.len(),
+        _ => 0,
+    };
+    ddi_log::debug!(
+        target: "ddi::announcer",
+        rule = decided.rule(),
+        chosen = decided.chosen.name(),
+        fallback = decided.fallback.as_ref().map_or("none", Fallback::name),
+        finished = ?finished,
+        outside = %outside,
+        usual = ?decided.usual(),
+        model = decided.model.unwrap_or("none"),
+        parts,
+        "the remarks are read against a rule"
+    );
+}
+
+/// A remark of `line` raised under a rule by part, in the log (round
+/// E5b): the trend it settled on, what was expected over its window and
+/// the spread there. Nothing under today's bands, whose log is as before.
+pub fn log_remark(e: &Evaluating, line: Line, t: f64) {
+    let w = e.watch();
+    if matches!(w.read_against(), Against::Fixed(_)) {
+        return;
+    }
+    let at = w.expected();
+    ddi_log::debug!(
+        target: "ddi::announcer",
+        at = t,
+        line = %crate::said::line(&line.folder()),
+        rule = w.read_against().name(),
+        trend = ?w.trend(),
+        expected = ?at.map(|a| a.expected),
+        spread = ?at.map(|a| a.spread),
+        "a remark read against the usual"
+    );
 }

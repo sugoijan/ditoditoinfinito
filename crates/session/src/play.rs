@@ -186,6 +186,13 @@ pub struct SessionConfig {
     /// record, and what the player model says of it (`None`: nothing to
     /// tell them from; never for autoplay or a replay).
     pub outlook: Option<Outlook>,
+    /// What the announcer's remarks may be read against (round E5b, the
+    /// experimental settings' `announcer.remarks`): the player's choice,
+    /// and for a play with an outlook the chart's expectation at their
+    /// usual or why there is none, found by the shell as the play begins
+    /// ([`crate::announcer::evaluation::Remarks::before`]). Today's bands
+    /// wherever the session finds the play is not one it applies to.
+    pub remarks: crate::announcer::evaluation::Remarks,
     /// A quick restart's play (decision 79): the announcer opens it with
     /// `gameplay restart`.
     pub restart: bool,
@@ -264,6 +271,10 @@ impl SessionConfig {
             voice_volume: settings.voice_volume(),
             announcer_lines: settings.lines(),
             outlook: None,
+            remarks: crate::announcer::evaluation::Remarks {
+                chosen: settings.announcer_remarks,
+                ..Default::default()
+            },
             restart: false,
             staging: None,
             opponents: None,
@@ -800,6 +811,9 @@ pub struct PlayFacts {
     /// `announcer-revamp`, section 2.22): none where it spoke with no
     /// voice a play's own made (the announcer off).
     pub announcer: Option<crate::announcer::AnnouncerLog>,
+    /// What its announcer's remarks were read against, where another
+    /// rule than today's was chosen (round E5b): none under today's.
+    pub remarks: Option<ddi_ui::state::history::KeptRemarks>,
 }
 
 pub enum SessionEvent {
@@ -916,6 +930,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// is due.
     pub fn set_voice(&mut self, voice: SharedVoice<A::Buffer>) {
         self.announcer.set_voice(voice);
+    }
+
+    /// What the announcer's remarks are read against, decided as the
+    /// play began (round E5b).
+    pub fn announcer_remarks(&self) -> &crate::announcer::evaluation::Decided {
+        self.announcer.remarks()
     }
 
     /// What the announcer's lines come of, in a word
@@ -2601,6 +2621,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             latency_max: self.latency.map_or(0.0, |l| l.2),
             sample_rate: self.audio.sample_rate(),
             announcer: self.announcer_log(),
+            remarks: self.announcer.remarks().kept(),
         }
     }
 
@@ -3274,12 +3295,28 @@ fn announcer_for<B>(
     } else {
         announcer
     };
+    // What the remarks are read against (round E5b, the experimental
+    // settings' choice), decided once here: by part only in a Freeplay
+    // play of a person's own (it has an outlook: never a replay or
+    // autoplay; no scene, playtest or solo CPU) under DDI, its remarks
+    // said, at 1x as written; else today's bands to its end.
+    let options = player.options();
+    let decided = config.remarks.decide(
+        own && outlook.is_some()
+            && staging.is_none()
+            && config.start.is_none()
+            && config.cpu.is_none(),
+        player.ruleset().is_ddi(),
+        config.announcer_level() != ddi_voice_director::Level::None,
+        options.clock.rate == 1.0 && options.transform == Default::default(),
+    );
+    crate::announcer::evaluation::log_decided(&decided, &config.remarks);
     // The hidden evaluation's remarks in place of the life's hot and good
     // comments (round S4b, O14, O15): a play of one's own under DDI.
     let announcer = if own && player.ruleset().is_ddi() {
-        announcer.with_evaluation()
+        announcer.with_evaluation_decided(decided)
     } else {
-        announcer
+        announcer.with_remarks_decided(decided)
     };
     let announcer = announcer.with_ahead(ahead);
     // The chart's trouble spots (round S6b, C3): a play of one's own its

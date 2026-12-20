@@ -1857,6 +1857,14 @@ fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
 ) -> Value {
     let a = s.announcer_trace();
     let said = a.said_in_order();
+    let r = s.announcer_remarks();
+    let remarks = json!({
+        "rule": r.rule(),
+        "chosen": r.chosen.name(),
+        "fallback": r.fallback.as_ref().map(|f| f.name()),
+        "usual": r.usual(),
+        "model": r.model,
+    });
     json!({
         "spoken": said.iter().map(|l| &l.line).collect::<Vec<_>>(),
         "at": said.iter().map(|l| l.start).collect::<Vec<_>>(),
@@ -1875,6 +1883,10 @@ fn announcer_debug<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
         "dropped": a.dropped(),
         "trace": a.entries().collect::<Vec<_>>(),
         "speaking": a.now_speaking(),
+        // What the remarks are read against (round E5b): the rule in
+        // force, the choice, why today's where another was chosen, the
+        // usual and the readout.
+        "remarks": remarks,
     })
 }
 

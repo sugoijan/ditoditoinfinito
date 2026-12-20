@@ -127,5 +127,6 @@ pub fn play_record(p: &Played, results: &Results, facts: &PlayFacts) -> Option<P
         judge_version: ddi_engine::JUDGE_VERSION,
         origin: None,
         announcer: facts.announcer.as_ref().map(AnnouncerLog::to_text),
+        remarks: facts.remarks.clone(),
     })
 }

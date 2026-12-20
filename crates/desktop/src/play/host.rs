@@ -1575,6 +1575,18 @@ impl Host {
                     {
                         told(&r.request.song, &loaded.song);
                     }
+                    // The chart's expectation by part, made on a thread
+                    // behind the prompt where the experimental remarks ask
+                    // for it (round E5b): a play that has an outlook, of a
+                    // chart the estimator may read, asked once a session.
+                    if r.request.edited.is_none()
+                        && ddi_ui::state::expected::wanted(&r.settings())
+                        && r.request.purpose().has_outlook()
+                        && ddi_ui::state::expected::may_read(&loaded.song, r.request.chart)
+                        && ddi_ui::state::expected::ask(loaded.song.chart_digest(r.request.chart))
+                    {
+                        crate::expected::make(&loaded.song, r.request.chart);
+                    }
                     // The announcer's sounds, decoded behind the prompt.
                     // None of the lines (plan `announcer-revamp`, 2.24):
                     // none, as Off, and the sounds kept from earlier plays
@@ -2161,6 +2173,25 @@ impl Host {
                     )
                 },
             ));
+            // What the announcer's remarks are read against (round E5b).
+            // No store of plays: no usual.
+            let none = ddi_ui::state::history::History::default();
+            request.remarks = Some(match self.plays.as_ref() {
+                Some(p) => ddi_session::announcer::evaluation::Remarks::before(
+                    &p.history(),
+                    p.loaded(),
+                    &loaded.song,
+                    request.chart,
+                    settings,
+                ),
+                None => ddi_session::announcer::evaluation::Remarks::before(
+                    &none,
+                    false,
+                    &loaded.song,
+                    request.chart,
+                    settings,
+                ),
+            });
         }
         // Everything the play waits for is in.
         r.story.loaded(host_ms());

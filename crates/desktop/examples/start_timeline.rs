@@ -209,6 +209,7 @@ fn make_plays(n: usize) {
             judge_version: JUDGE_VERSION,
             origin: None,
             announcer: None,
+            remarks: None,
         };
         let (entry, _) = new_entry(play_id(record.time, i as u32), &record, &log, &results)
             .expect("a play's entry");

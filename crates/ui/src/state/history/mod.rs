@@ -237,6 +237,47 @@ pub struct PlayRecord {
         skip_serializing_if = "Option::is_none"
     )]
     pub announcer: Option<String>,
+    /// What its announcer's remarks were read against, where the
+    /// experimental settings' `announcer.remarks` was not today's (round
+    /// E5b, [`KeptRemarks`]): left out otherwise, so that a play under
+    /// today's is written exactly as before and an older reader passes it
+    /// over; one that does not read is none. Never in the summary; a
+    /// replay says its announcer log's lines whatever it holds.
+    #[serde(
+        default,
+        deserialize_with = "lenient_remarks",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remarks: Option<KeptRemarks>,
+}
+
+/// What a kept play's announcer remarks were read against (round E5b,
+/// every name PROPOSED; [`PlayRecord::remarks`]), so that the plays an
+/// experiment told can be counted apart.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KeptRemarks {
+    /// The rule in force (`evaluation-bands-v0`, `evaluation-hybrid-v0`,
+    /// `evaluation-by-part-v0`).
+    pub rule: String,
+    /// What was chosen (`hybrid`, `by_part`).
+    pub chosen: String,
+    /// Why today's bands where the rule chosen was not in force.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<String>,
+    /// The usual read against (a share of the most points).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usual: Option<f64>,
+    /// The expectation's readout (`lane-parts-v0`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+/// A record's remarks that do not read (a later version's, a damaged
+/// record) are none.
+fn lenient_remarks<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<KeptRemarks>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).ok())
 }
 
 fn first_judge() -> u32 {

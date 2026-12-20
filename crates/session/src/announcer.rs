@@ -2033,6 +2033,9 @@ pub struct Announcer<B> {
     /// ([`Announcer::with_evaluation`]), fed each frame's judgments
     /// ([`Announcer::judged`]).
     pub(crate) evaluation: Option<evaluation::Evaluating>,
+    /// What the remarks are read against, decided as the play began
+    /// (round E5b; today's bands by default).
+    remarks: evaluation::Decided,
     /// The takes the voice chose for the starts to come.
     taken: Vec<(Line, usize)>,
     /// The director's sounds and the shell's, the last started.
@@ -2146,6 +2149,7 @@ impl<B> Announcer<B> {
             taken: Vec::new(),
             sounds: VecDeque::with_capacity(SOUNDS),
             evaluation: None,
+            remarks: evaluation::Decided::default(),
             synced: 0,
             unsettled: Vec::new(),
             #[cfg(test)]
@@ -2259,6 +2263,30 @@ impl<B> Announcer<B> {
     pub fn with_evaluation(mut self) -> Announcer<B> {
         self.evaluation = Some(evaluation::Evaluating::new());
         self
+    }
+
+    /// The hidden evaluation's remarks read as `decided` (round E5b: the
+    /// experimental remarks; today's fixed bands where it says so, exactly
+    /// as [`Announcer::with_evaluation`]).
+    pub fn with_evaluation_decided(mut self, decided: evaluation::Decided) -> Announcer<B> {
+        self.evaluation = Some(match decided.against {
+            ddi_voice_director::Against::Fixed(_) => evaluation::Evaluating::new(),
+            ref against => evaluation::Evaluating::against(against.clone()),
+        });
+        self.remarks = decided;
+        self
+    }
+
+    /// What its remarks would have been read against, for a play with no
+    /// evaluation (its record and the debug state say it).
+    pub fn with_remarks_decided(mut self, decided: evaluation::Decided) -> Announcer<B> {
+        self.remarks = decided;
+        self
+    }
+
+    /// What the remarks are read against, as decided when the play began.
+    pub fn remarks(&self) -> &evaluation::Decided {
+        &self.remarks
     }
 
     /// The chart's trouble spots `trouble` (round S6b, C3), on
@@ -3927,6 +3955,13 @@ impl<B> Announcer<B> {
         // A comment the level leaves out: never raised (plan section 2.24).
         if !self.raises(line) {
             return None;
+        }
+        // Read against the usual (round E5b): the trend, what was
+        // expected and its spread, in the log.
+        if line == life
+            && let Some(e) = self.evaluation.as_ref()
+        {
+            evaluation::log_remark(e, line, t);
         }
         batch.push(Raised {
             facts: now,

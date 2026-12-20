@@ -142,6 +142,7 @@ fn keep_plays(plays: &Rc<Plays>, of: &[(usize, f64, &str)]) {
             judge_version: JUDGE_VERSION,
             origin: None,
             announcer: None,
+            remarks: None,
         };
         let id = play_id(record.time, 0xab + i as u32);
         plays

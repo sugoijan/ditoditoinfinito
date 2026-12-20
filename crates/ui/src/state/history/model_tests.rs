@@ -424,3 +424,50 @@ fn player_model_pass() {
         before.plays
     );
 }
+
+/// The experimental remarks' usual (round E5b, proposed): the median of
+/// the last five finished plays of the chart at the same rules, assist,
+/// rate and turn, from two; a fail, another rate or turn, an assisted
+/// play and a summary kept without its options not among them.
+#[test]
+fn the_remarks_usual_is_the_median_of_the_last_five_finished_of_the_kind() {
+    use ddi_engine::transform::Turn;
+    let with = |mut s: PlaySummary, rate: f64, turn: Turn| {
+        let mut o = PlayOptions::default();
+        o.clock.rate = rate;
+        o.transform.turn = turn;
+        s.options = Some(o);
+        s
+    };
+    let plain = |days: f64, percent: f64| with(ddi(1, days, percent, false, false), 1.0, Turn::Off);
+    let usual =
+        |plays: Vec<PlaySummary>| usual_before(&history(plays), &key(1, false), 1.0, Turn::Off);
+    assert_eq!(usual(vec![]), Usual::default());
+    // One: none, one counted.
+    assert_eq!(
+        usual(vec![plain(9.0, 90.0)]),
+        Usual {
+            usual: None,
+            finished: 1
+        }
+    );
+    // Two: their median.
+    let u = usual(vec![plain(9.0, 90.0), plain(8.0, 80.0)]);
+    assert_eq!(u.finished, 2);
+    assert!((u.usual.unwrap() - 0.85).abs() < 1e-9, "{u:?}");
+    // Seven: the newest five's median (80, 81, 82, 83, 84 -> 82), the
+    // others' (10, 20) left out; a fail, another rate, a mirror, an
+    // assisted play and one kept without options not counted.
+    let mut plays: Vec<PlaySummary> = vec![plain(20.0, 10.0), plain(19.0, 20.0)];
+    for (i, p) in [80.0, 81.0, 82.0, 83.0, 84.0].into_iter().enumerate() {
+        plays.push(plain(10.0 - i as f64, p));
+    }
+    plays.push(with(ddi(1, 1.0, 40.0, true, false), 1.0, Turn::Off));
+    plays.push(with(ddi(1, 1.0, 99.0, false, false), 1.5, Turn::Off));
+    plays.push(with(ddi(1, 1.0, 99.0, false, false), 1.0, Turn::Mirror));
+    plays.push(with(ddi(1, 1.0, 99.0, false, true), 1.0, Turn::Off));
+    plays.push(ddi(1, 1.0, 99.0, false, false));
+    let u = usual(plays);
+    assert_eq!(u.finished, 7);
+    assert!((u.usual.unwrap() - 0.82).abs() < 1e-9, "{u:?}");
+}

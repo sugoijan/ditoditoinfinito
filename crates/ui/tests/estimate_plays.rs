@@ -878,6 +878,7 @@ fn keep_cpu_play(
         judge_version: JUDGE_VERSION,
         origin: None,
         announcer: None,
+        remarks: None,
     };
     let (entry, _) = new_entry(play_id(time, seed as u32), &record, &log, &results).unwrap();
     // `ddi_desktop::plays::FilePlayStore::append`'s two files.
@@ -1139,6 +1140,7 @@ fn the_study_places_cpu_plays_by_their_level() {
         judge_version: JUDGE_VERSION,
         origin: None,
         announcer: None,
+        remarks: None,
     };
     let (entry, _) = new_entry(play_id(record.time, 9), &record, &log, &results).unwrap();
     let summary = entry.summary.clone().unwrap();

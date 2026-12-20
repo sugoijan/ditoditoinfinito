@@ -84,6 +84,9 @@ pub struct Request {
     /// the chart before it, for the announcer's first clear and new record
     /// and the evaluation's expectation (set as the play begins).
     pub outlook: Option<ddi_session::announcer::Outlook>,
+    /// What the announcer's remarks are read against (round E5b; set as
+    /// the play begins, beside the outlook).
+    pub remarks: Option<ddi_session::announcer::evaluation::Remarks>,
     /// A quick restart's play (the announcer opens it with `gameplay
     /// restart`; set as it begins again).
     pub restart: bool,
@@ -158,6 +161,7 @@ impl Request {
             start: None,
             countdown: false,
             outlook: None,
+            remarks: None,
             restart: false,
             scene: None,
             staging: None,
@@ -233,6 +237,9 @@ impl Request {
         config.seed = seed;
         config.start = self.start;
         config.outlook = self.outlook;
+        if let Some(r) = &self.remarks {
+            config.remarks = r.clone();
+        }
         config.restart = self.restart;
         config.staging = self.staging.clone();
         config.song_id = Some(self.song.clone());

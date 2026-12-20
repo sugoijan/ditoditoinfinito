@@ -115,6 +115,7 @@ pub(super) fn record(
         judge_version: JUDGE_VERSION,
         origin: None,
         announcer: None,
+        remarks: None,
     }
 }
 
