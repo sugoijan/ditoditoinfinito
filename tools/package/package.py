@@ -9,7 +9,10 @@ signed (ad hoc) `.app` in a zip and a `.dmg` on macOS, a tarball with a
 desktop entry and its icon on Linux, a zip on Windows. CI's release
 workflow and local runs use the same commands. A Linux package records
 the newest glibc its executables need in `PACKAGE.json` and the log;
-`--max-glibc X.Y` refuses one that needs a newer one."""
+`--max-glibc X.Y` refuses one that needs a newer one. On macOS,
+`dist --hardened-runtime` signs the app and its helper ad hoc with the
+hardened runtime and `macos/ddi.entitlements` instead (off by default: the
+default package is signed as before; no Developer ID, no notarization)."""
 import argparse
 import hashlib
 import json
@@ -34,6 +37,8 @@ ARCHIVE = 'DitoDitoInfinito'
 BUNDLE_ID = 'dev.sugoijan.ditoditoinfinito'
 EXE = 'ddi'
 HELPER = 'ddi-video-helper'
+# What a hardened-runtime signature grants the game (`--hardened-runtime`).
+ENTITLEMENTS = HERE / 'macos/ddi.entitlements'
 
 
 def run(command, env, capture=False, cwd=ROOT):
@@ -365,12 +370,23 @@ def desktop_entry(destination):
     destination.write_text('\n'.join(lines) + '\n')
 
 
-def macos_app(source, app):
+def signing(hardened):
+    """What codesign is told beside the ad hoc identity: nothing by
+    default; with `hardened`, the hardened runtime and, for the game,
+    [`ENTITLEMENTS`] (the helper takes none)."""
+    if not hardened:
+        return [], []
+    runtime = ['--options', 'runtime']
+    return runtime, runtime + ['--entitlements', str(ENTITLEMENTS)]
+
+
+def macos_app(source, app, hardened=False):
     """The `.app` from the folder at `source`: the game in Contents/MacOS,
     the video helper in Contents/Helpers/video, everything else (assets,
     the helper's notices and sources, licenses) in
     Contents/Resources, where crates/desktop/src/paths.rs looks; then
-    signed ad hoc, inside out."""
+    signed ad hoc, inside out (with the hardened runtime where `hardened`,
+    [`signing`])."""
     contents = app / 'Contents'
     (contents / 'MacOS').mkdir(parents=True)
     resources = contents / 'Resources'
@@ -409,10 +425,11 @@ def macos_app(source, app):
     subprocess.run(['/usr/bin/xattr', '-cr', str(app)], check=True)
     for path, mode in modes.items():
         path.chmod(stat.S_IMODE(mode))
+    helper_flags, app_flags = signing(hardened)
     if helper.exists():
         subprocess.run(['codesign', '--force', '--sign', '-', '--identifier', BUNDLE_ID + '.video-helper',
-                        str(helper)], check=True)
-    subprocess.run(['codesign', '--force', '--sign', '-', str(app)], check=True)
+                        *helper_flags, str(helper)], check=True)
+    subprocess.run(['codesign', '--force', '--sign', '-', *app_flags, str(app)], check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(app)], check=True)
     return app
 
@@ -441,7 +458,7 @@ def write_zip(source, archive, root_name):
                 out.write(path, name)
 
 
-def dist(app, out_dir, without_video_helper=False, check=True, max_glibc=None):
+def dist(app, out_dir, without_video_helper=False, check=True, max_glibc=None, hardened=False):
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='ddi-dist-') as work:
@@ -449,11 +466,13 @@ def dist(app, out_dir, without_video_helper=False, check=True, max_glibc=None):
         plain = folder(app, work / 'folder', without_video_helper, max_glibc)
         metadata = json.loads((plain / 'PACKAGE.json').read_bytes())
         target = metadata['target']
+        if hardened and 'apple-darwin' not in target:
+            raise ValueError('--hardened-runtime applies to macOS packages only')
         made = []
         if 'apple-darwin' in target:
             staging = work / 'dmg'
             staging.mkdir()
-            bundle = macos_app(plain, staging / f'{NAME}.app')
+            bundle = macos_app(plain, staging / f'{NAME}.app', hardened)
             if check:
                 check_app(bundle / 'Contents/MacOS' / EXE, bundle / 'Contents/Helpers/video' / HELPER)
             zipped = out_dir / archive_name(target, 'zip')
@@ -518,6 +537,9 @@ def main():
         else:
             p.add_argument('--output-dir', required=True, type=Path, help='where the archives go')
             p.add_argument('--no-check', action='store_true', help="skip the packaged game's headless checks")
+            p.add_argument('--hardened-runtime', action='store_true',
+                           help='macOS: sign the app and its helper ad hoc with the hardened runtime and '
+                                'tools/package/macos/ddi.entitlements (off by default; not notarized)')
         p.add_argument('--without-video-helper', action='store_true',
                        help='package a video-enabled game without its helper (movies show their song background)')
         p.add_argument('--max-glibc', type=glibc_limit, metavar='X.Y',
@@ -527,7 +549,8 @@ def main():
     if args.command == 'folder':
         print(folder(args.app, args.output, args.without_video_helper, args.max_glibc))
     elif args.command == 'dist':
-        dist(args.app, args.output_dir, args.without_video_helper, not args.no_check, args.max_glibc)
+        dist(args.app, args.output_dir, args.without_video_helper, not args.no_check, args.max_glibc,
+             args.hardened_runtime)
     else:
         print(version())
 

@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 sys.dont_write_bytecode = True
@@ -246,6 +247,78 @@ class Glibc(unittest.TestCase):
         for bad in ['2', '2.', 'x.y', '', 'GLIBC_2.35']:
             with self.assertRaises(argparse.ArgumentTypeError):
                 self.package.glibc_limit(bad)
+
+
+
+class MacSigning(unittest.TestCase):
+    """How the `.app` is signed (`macos_app`), with codesign, xattr and the
+    icon's and languages' builds stood in for: the commands it would run,
+    recorded. By default exactly the commands it always ran; with the
+    hardened runtime, those with `--options runtime` and the game's
+    entitlements."""
+
+    def signed(self, hardened, helper=True):
+        package = load(HERE / 'package.py')
+        ran = []
+        # The module's own subprocess, replaced for this module alone.
+        package.subprocess = types.SimpleNamespace(run=lambda command, **_: ran.append(command))
+        package.macos_icon = lambda destination, variant='release': Path(destination).write_bytes(b'')
+        package.languages = lambda: {'languages': ['en', 'ja']}
+        package.minimum_macos = lambda executables: '11.0'
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, 'folder')
+            (source / 'assets').mkdir(parents=True)
+            (source / 'ddi').write_bytes(b'game')
+            (source / 'PACKAGE.json').write_text('{"iconVariant": "release"}')
+            if helper:
+                (source / 'video').mkdir()
+                (source / 'video/ddi-video-helper').write_bytes(b'helper')
+            app = Path(directory, 'Dito Dito Infinito.app')
+            package.macos_app(source, app, hardened) if hardened is not None else package.macos_app(source, app)
+            return [[c.replace(str(app), '<app>') for c in command] for command in ran
+                    if command[0] == 'codesign'], package
+
+    def test_by_default_it_is_signed_as_it_always_was(self):
+        helper = '<app>/Contents/Helpers/video/ddi-video-helper'
+        before = [
+            ['codesign', '--force', '--sign', '-', '--identifier', 'dev.sugoijan.ditoditoinfinito.video-helper', helper],
+            ['codesign', '--force', '--sign', '-', '<app>'],
+            ['codesign', '--verify', '--deep', '--strict', '--verbose=2', '<app>'],
+        ]
+        for hardened in [None, False]:
+            self.assertEqual(self.signed(hardened)[0], before)
+        self.assertEqual(self.signed(None, helper=False)[0], before[1:])
+
+    def test_the_hardened_runtime_signs_with_the_game_s_entitlements(self):
+        ran, package = self.signed(True)
+        helper = '<app>/Contents/Helpers/video/ddi-video-helper'
+        self.assertEqual(ran, [
+            ['codesign', '--force', '--sign', '-', '--identifier', 'dev.sugoijan.ditoditoinfinito.video-helper',
+             '--options', 'runtime', helper],
+            ['codesign', '--force', '--sign', '-', '--options', 'runtime', '--entitlements',
+             str(package.ENTITLEMENTS), '<app>'],
+            ['codesign', '--verify', '--deep', '--strict', '--verbose=2', '<app>'],
+        ])
+
+    def test_the_entitlements_are_a_property_list_of_the_fewest(self):
+        import plistlib
+        with (HERE / 'macos/ddi.entitlements').open('rb') as file:
+            entitlements = plistlib.load(file)
+        # What the game was found to need under the hardened runtime: none
+        # of the exceptions (no JIT, no unsigned memory, no other team's
+        # libraries, no DYLD variables, no microphone or camera).
+        self.assertEqual(entitlements, {})
+
+    def test_a_package_for_another_system_refuses_the_flag(self):
+        package = load(HERE / 'package.py')
+        with tempfile.TemporaryDirectory() as directory:
+            def folder(app, output, *_):
+                output.mkdir(parents=True)
+                (output / 'PACKAGE.json').write_text('{"target": "x86_64-unknown-linux-gnu"}')
+                return output
+            package.folder = folder
+            with self.assertRaisesRegex(ValueError, 'macOS packages only'):
+                package.dist(Path(directory, 'ddi'), Path(directory, 'out'), hardened=True)
 
 
 if __name__ == '__main__':

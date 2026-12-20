@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What the game is granted beside the hardened runtime's defaults when
+     package.py signs it with its hardened-runtime option (macOS): nothing,
+     the fewest it was found to run with. A later need adds its one key
+     here with the reason (a platform's library signed by another team
+     would need com.apple.security.cs.disable-library-validation). -->
+<plist version="1.0">
+<dict/>
+</plist>
