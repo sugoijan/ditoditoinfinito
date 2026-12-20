@@ -115,13 +115,21 @@ fn the_draft_cases_come_out_as_the_draft_says() {
             })
             .collect()
     };
-    // 2.4: the break cuts the milestone (no retort line in the pack).
+    // 2.4: the miss cuts the milestone, by the retort now the pack has
+    // its line (2.9), which tells the break.
     let f = fates(&golden("draft-combo-end"));
-    assert!(
-        f.contains(&("milestone".into(), "said_then_cut".into())),
-        "{f:?}"
+    assert_eq!(
+        f,
+        [
+            ("milestone".into(), "said_then_cut".into()),
+            ("retort".into(), "said".into()),
+            ("combo_broken".into(), "told".into()),
+            ("mistake".into(), "told".into()),
+        ]
     );
-    assert!(f.contains(&("combo_broken".into(), "said".into())), "{f:?}");
+    let v = golden("draft-combo-end");
+    assert_eq!(v["run"]["trace"][0]["steps"][1]["rule"], "retort");
+    assert_eq!(v["run"]["trace"][1]["steps"][1]["at"], 61.2);
     // 2.9: the retort cuts the praise and tells the break.
     let f = fates(&golden("draft-retort"));
     assert!(f.contains(&("retort".into(), "said".into())), "{f:?}");
@@ -288,7 +296,7 @@ fn the_results_decisions_come_out_as_decided() {
     assert_eq!(
         kinds("lamp-skip"),
         [
-            p("end_lamp", "said"),
+            p("end_lamp", "said_then_cut"),
             p("skip", "noted"),
             p("grade", "said"),
             p("new_record", "dropped"),
@@ -571,9 +579,11 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
         );
     }
     // The points 0.3 s and the rows 1.35 s after the grade landed and the
-    // room confirmed, the later: confirmed 6 s in, at 37.3 and 38.35.
+    // room confirmed, the later: confirmed 6 s in, at 37.3 and 38.35; the
+    // rows' line waits for the place's voice, to 38.89.
     let t = trace(&run("stage-confirmed-late", None));
-    assert_eq!((t[2].3, t[3].3), (Some(37.3), Some(38.35)));
+    assert_eq!((t[2].3, t[3].3), (Some(37.3), Some(38.89)));
+    assert_eq!(t[3].1, "waited_then_said");
     // Fourth: placed, in the stage and the match (the pack has the new
     // lines now, so today's not won, their fallback, is not taken).
     let v = run("stage-no-lines", None);
