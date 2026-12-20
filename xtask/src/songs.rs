@@ -1,8 +1,9 @@
 //! `gen-songs`: scan `assets/songs/<id>/` and emit `target/songs/index.json`,
 //! the manifest the app fetches at runtime, and the bundled charts' list
-//! compiled into the game (`ddi_library::bundled_charts`, committed). Each song directory must contain
-//! a simfile (`.ssc`, `.sm` or `.dwi`, preferred in that order, as for imported
-//! songs) and a `PROVENANCE.toml` naming the audio file.
+//! compiled into the game (`ddi_library::bundled_charts`, committed). Each
+//! song directory must contain a simfile (`.ssc`, `.sm` or `.dwi`, preferred
+//! in that order, as for imported songs) and a `PROVENANCE.toml` naming the
+//! audio file.
 
 use ddi_library::path::RelPath;
 
