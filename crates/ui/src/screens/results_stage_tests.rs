@@ -2465,11 +2465,12 @@ fn a_stage_s_debug_view_stays_byte_for_byte() {
             ("watched", false, false, true),
         ];
         for (case, calm, revealed, watched) in cases {
-            let mut opens: Vec<(Tab, Option<(usize, &str)>, bool)> =
-                [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
-                    .into_iter()
-                    .map(|t| (t, None, false))
-                    .collect();
+            /// The tab opened on, a press at a frame, on a phone.
+            type Open<'a> = (Tab, Option<(usize, &'a str)>, bool);
+            let mut opens: Vec<Open> = [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
+                .into_iter()
+                .map(|t| (t, None, false))
+                .collect();
             for press in [
                 (50, "ArrowRight"),
                 (100, "ArrowLeft"),
