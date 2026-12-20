@@ -1537,12 +1537,10 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
             left(&mut s, "no DDI judgment");
             continue;
         };
-        let levels = parts.entry(digest).or_insert_with(|| {
-            let bounds = ddi_battle_plan::checkpoints(song, index, &ddi_room::attacks::ATTACKS);
-            ddi_rating::expected_parts(song, index, &bounds)
-                .ok()
-                .map(|p| p.levels)
-        });
+        // The game's own: the estimator over the spots' parts.
+        let levels = parts
+            .entry(digest)
+            .or_insert_with(|| ddi_ui::state::expected::make(song, index).ok());
         if levels.is_none() {
             left(&mut s, "no expectation by part");
             continue;
