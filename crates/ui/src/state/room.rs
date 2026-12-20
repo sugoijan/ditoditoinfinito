@@ -6230,6 +6230,8 @@ impl RoomClient {
     /// and how they performed, the match's totals after it, and the
     /// match's result where it was its last.
     pub fn stage_table(&self, stage: StageId) -> Option<StageTable> {
+        #[cfg(test)]
+        TABLES_ASKED.set(TABLES_ASKED.get() + 1);
         let (m, index, completed) = self.match_of(stage)?;
         let st = &m.stages[index];
         let play = st.play.as_ref()?;
@@ -7230,6 +7232,19 @@ impl RoomClient {
         };
         self.jobs.push(job);
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the times [`RoomClient::stage_table`] was asked, to count
+    /// the tables a screen builds.
+    static TABLES_ASKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Tests: the times [`RoomClient::stage_table`] was asked on this thread.
+#[cfg(test)]
+pub(crate) fn stage_tables_asked() -> usize {
+    TABLES_ASKED.get()
 }
 
 #[cfg(test)]

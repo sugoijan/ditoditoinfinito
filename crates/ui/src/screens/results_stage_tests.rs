@@ -2409,3 +2409,188 @@ fn the_stage_results_setting_chooses_split_or_combined() {
     }
     super::results::forget_tab();
 }
+
+/// The stages the debug state's pin walks: a middle stage, with and
+/// without attacks; a match of one stage; a first stage; a last stage
+/// with a tie and someone out (the match's result on top).
+fn pin_stages() -> Vec<(&'static str, SharedRoom, StageOrder)> {
+    let middle = |attacks| {
+        let room = practice_with(3, 3, attacks);
+        play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+        let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+        (room, order)
+    };
+    let (plain, plain_order) = middle(false);
+    let (attacks, attacks_order) = middle(true);
+    let one = practice(1, 3);
+    let one_order = play(&one, &[&[1], &[0], &[2], &[3]], &descending);
+    let first = practice(2, 3);
+    let first_order = play(&first, &[&[1], &[0], &[2], &[3]], &descending);
+    let last = practice_with(2, 3, true);
+    play(&last, &[&[0], &[1], &[2], &[3]], &descending);
+    let last_order = play(&last, &[&[1, 2], &[0], &[3]], &|i| {
+        if i == 3 {
+            out(descending(i), 40_000)
+        } else {
+            descending(i)
+        }
+    });
+    vec![
+        ("middle", plain, plain_order),
+        ("attacks", attacks, attacks_order),
+        ("one", one, one_order),
+        ("first", first, first_order),
+        ("last", last, last_order),
+    ]
+}
+
+/// The debug state's view of a stage's results (`ThemeState::stage`, the
+/// web's debug state) as JSON, each time it changes frame by frame, with
+/// whether the room's results are still unseen, over the stages of
+/// [`pin_stages`]: Split and Combined, with and without a grade revealed,
+/// reduced motion, watched, opened on each tab, a key, a tap on a tab, a
+/// press and the pointer over a line, on a computer's screen and a
+/// phone's. Pinned byte for byte (its length and FNV-1a hash) from the
+/// code as it was before the view was computed in one place.
+#[test]
+fn a_stage_s_debug_view_stays_byte_for_byte() {
+    use ddi_platform::storage::{self, MemoryStore};
+    let mut dump = String::new();
+    let mut runs = 0;
+    for split in [true, false] {
+        let cases: [(&str, bool, bool, bool); 4] = [
+            ("plain", false, false, false),
+            ("revealed", false, true, false),
+            ("calm", true, false, false),
+            ("watched", false, false, true),
+        ];
+        for (case, calm, revealed, watched) in cases {
+            let mut opens: Vec<(Tab, Option<(usize, &str)>, bool)> =
+                [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
+                    .into_iter()
+                    .map(|t| (t, None, false))
+                    .collect();
+            for press in [
+                (50, "ArrowRight"),
+                (100, "ArrowLeft"),
+                (20, "tap:Tab.Standings"),
+                (30, "KeyQ"),
+                (60, "hover:Stand1"),
+                (300, "tap:Tab.Stats"),
+            ] {
+                opens.push((Tab::Stage, Some(press), false));
+            }
+            opens.push((Tab::Stage, None, true));
+            for (open, press, phone) in opens {
+                for (name, room, order) in pin_stages() {
+                    storage::install(Rc::new(MemoryStore::default()));
+                    combined(!split);
+                    super::results::choose_tab(open);
+                    let env = if calm { env_calm() } else { env() };
+                    let mut data = sample::results();
+                    data.kind = ResultsKind::Stage;
+                    if revealed {
+                        data.grade = "B".into();
+                        data.reveal = Some(super::data::GradeReveal {
+                            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+                            earned: 2,
+                            shares: vec![0.0, 0.5, 0.8, 1.0],
+                            score: None,
+                            stats: Vec::new(),
+                        });
+                    }
+                    let s = ResultsScreen::new(env.clone(), data, ResultsActions::default())
+                        .with_room(room.clone(), order.stage);
+                    let mut h = if phone {
+                        Harness::new(super::COMPACT, [390.0, 844.0], 1.0, TextMode::Own)
+                    } else {
+                        harness()
+                    };
+                    h.push(if watched { s.watched() } else { s });
+                    let run = format!("{name} {case} split {split} on {open:?} {press:?} {phone}");
+                    dump.push_str(&run);
+                    dump.push('\n');
+                    let mut last = String::new();
+                    for frame in 0..420 {
+                        if let Some((at, what)) = press
+                            && at == frame
+                        {
+                            if let Some(name) = what.strip_prefix("tap:") {
+                                if there(&h, name) {
+                                    h.tap(PointerKind::Mouse, name);
+                                }
+                            } else if let Some(name) = what.strip_prefix("hover:") {
+                                if there(&h, name) {
+                                    let at = h.centre(name);
+                                    h.hover(at);
+                                }
+                            } else {
+                                h.key(what, what);
+                            }
+                        }
+                        h.run(1.0 / 60.0);
+                        let now = format!(
+                            "{:?} {}",
+                            room_unseen(&room),
+                            serde_json::to_string(&env.state.borrow().stage).unwrap()
+                        );
+                        if now != last {
+                            dump.push_str(&format!("{frame} {now}\n"));
+                            last = now;
+                        }
+                    }
+                    runs += 1;
+                }
+            }
+        }
+    }
+    combined(false);
+    super::results::forget_tab();
+    let got = (
+        runs,
+        dump.len(),
+        ddi_library::pack::fnv1a64(dump.as_bytes()),
+    );
+    const PIN: (usize, usize, u64) = (440, 2006608, 3142687063678552183);
+    assert_eq!(got, PIN, "{}", &dump[..dump.len().min(4000)]);
+}
+
+/// The tables a stage's results build (`RoomClient::stage_table`): per
+/// drawn frame while the rows move on the Stage tab, per frame at rest,
+/// and per pointer move over the lines.
+#[test]
+fn a_stage_s_results_build_their_table_once_a_drawn_frame() {
+    use crate::state::room::stage_tables_asked;
+    super::results::forget_tab();
+    combined(false);
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(0.1);
+    // Moving, on the Stage tab (the slide's move to the Standings comes at
+    // frame 81).
+    let before = stage_tables_asked();
+    for _ in 0..30 {
+        h.run(1.0 / 60.0);
+    }
+    let moving = stage_tables_asked() - before;
+    assert_eq!(view(&env).tab, Tab::Stage);
+    h.run(AT_REST);
+    let before = stage_tables_asked();
+    for _ in 0..30 {
+        h.run(1.0 / 60.0);
+    }
+    let rest = stage_tables_asked() - before;
+    let before = stage_tables_asked();
+    for k in 0..4 {
+        let at = h.centre(&format!("Stand{k}"));
+        h.hover(at);
+    }
+    let hovers = stage_tables_asked() - before;
+    // 30 frames moving, 30 at rest, 4 pointer moves.
+    assert_eq!((moving, rest, hovers), (90, 0, 20));
+    super::results::forget_tab();
+}
