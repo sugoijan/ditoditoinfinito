@@ -14,6 +14,16 @@ Through 3,200 source notes, a missing scalar or active spoke triggers a determin
 
 The fallback requires an extractable original dance-single chart with playable heads, positive duration, increasing head-row times, one note per lane per tick and judged times within −60 to 1,800 seconds. It approximates lifts as timed heads. The preparation press and release interactions on lift-heavy charts have limited validation. If the integration cannot resolve a finite result, the original estimate remains available. Charts above 3,200 notes keep their original qualification rules.
 
+## Expected points by part
+
+`ddi_rating::expected_parts(&song, chart_index, &bounds)` reads the song-select fallback's lane integration by part (plan `ddi-estimator`; proposed, and nothing in the game reads it yet). For each balanced CPU level from 1 to 10 it gives each part's expected DDI points and the most those judgments could give (`PartPoints { points, most }`, in points: 50 a perfect head or hold unit, -120 a miss, -50 a mine). An expectation over a run of parts, such as the announcer evaluation's trend over its last eight bars, is the sum of their points over the sum of their most. Over the whole chart that gives back the fallback's own Accuracy curve (`lane_accuracy`) at every level.
+
+`bounds` are the parts' ends in song microseconds. The trouble spots' four-beat parts are the battle plan's checkpoints under the attack rules (`ddi_battle_plan::checkpoints`). `ddi_rating::part_of` places a time as the trouble spots place a judgment (`ddi-ui`'s `the_ratings_parts_are_the_spots_parts` holds the two together). A head goes at its note's time, a hold's or roll's units earned at its end and a mine's cost at the mine. The most of a hold's units goes with its head where the head is missed, as the evaluation counts it. A hold let go early is still put at its end.
+
+It answers the charts the fallback answers: original dance-single charts the estimator can read, through 3,200 source notes (`PARTS_MOST_NOTES`), under DDI Normal Practice at 1× with Boos off, lifts read as timed heads. Anything else, or an integration that does not resolve at all ten levels, is an error, never a partial answer. A part with no head and no hold end has no most. Its points are then a mine's expected cost or zero.
+
+Against the teacher's CPU plays at fresh seeds (1,024 to 4,096 a level on 59 bundled and synthetic charts, read over the evaluation's eight-part windows at levels whose whole-song accuracy is 60 to 99%), the readout was 0.34 points RMSE from the plays' part sums and 0.63 from their simulated trend by bar. `tests/teacher_parts.rs` checks three bundled charts against 400 plays a level. `tests/bundled_parts.tsv` pins every bundled Single chart (`DDI_RATING_PARTS_PIN=write cargo test -p ddi-rating --test bundled_parts` writes it again). Natively all ten levels take 2 to 36 ms on the bundled charts.
+
 ## Original estimate
 
 Omit `--song-select` to inspect the original network and its per-skill qualification rules.
