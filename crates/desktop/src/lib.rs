@@ -45,6 +45,7 @@ pub mod input;
 pub mod instance;
 pub mod keyboard;
 pub mod keys;
+pub mod launch;
 pub mod library;
 pub mod logging;
 pub mod online;
@@ -418,6 +419,10 @@ pub fn start_beside(
 pub fn prepare(args: &[String]) -> Option<Prepared> {
     let args = args.to_vec();
     let a = args::Args(&args);
+    // How the game was launched, first: the profile whose settings and
+    // history the run opens, and the platform's services (`launch`:
+    // standalone, none).
+    launch::start(&args);
     #[cfg(windows)]
     if !args.is_empty() {
         attach_console();

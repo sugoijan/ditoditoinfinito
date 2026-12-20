@@ -27,9 +27,10 @@ pub enum Profile {
     Standalone,
 }
 
-/// The run's profile.
+/// The run's profile: its launch's, resolved before the settings are
+/// read ([`crate::launch`]).
 pub fn current() -> Profile {
-    Profile::Standalone
+    crate::launch::current().profile()
 }
 
 /// A profile's own file or folder.

@@ -185,6 +185,7 @@ pub mod ogg_opus;
 #[cfg(feature = "opus")]
 pub mod opus;
 pub mod profile;
+pub mod services;
 pub mod steady;
 pub mod storage;
 pub mod video;
