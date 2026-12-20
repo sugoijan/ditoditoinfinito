@@ -1,12 +1,16 @@
 //! What the page's wasm workers (the Opus decoder, `opus`; the SVG
-//! drawing, `svg`) start alike: their files' names as index.html gives
+//! drawing, `svg`; the rating worker, `crate::ratings` and
+//! `crate::expected`) start alike: their files' names as index.html gives
 //! them, the worker's own script, which loads wasm-bindgen's glue and
 //! starts the module the page sends, and that module fetched and
-//! compiled.
+//! compiled; and, for the rating worker's two users, the worker started
+//! and hooked ([`spawn`]) and kept until dropped ([`Running`]).
 
 use js_sys::{Object, Reflect, Uint8Array, WebAssembly};
+use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
+use web_sys::{Event, MessageEvent, Worker};
 
 use super::js_err;
 
@@ -98,4 +102,63 @@ pub(crate) fn error_detail(event: &web_sys::Event) -> String {
         .and_then(|m| m.as_string())
         .filter(|m| !m.is_empty())
         .unwrap_or_else(|| "it could not be loaded or stopped".into())
+}
+
+/// A worker [`spawn`]ed: unhooked and ended when dropped.
+pub(crate) struct Running {
+    pub(crate) worker: Worker,
+    /// It said it is ready (its module started).
+    pub(crate) ready: bool,
+    _on_message: Closure<dyn FnMut(MessageEvent)>,
+    _on_error: Closure<dyn FnMut(Event)>,
+}
+
+impl Running {
+    /// It said it is ready: `queued` sent, in order; whether each was
+    /// (none after the first refused).
+    pub(crate) fn now_ready(&mut self, queued: &[Object]) -> bool {
+        self.ready = true;
+        queued.iter().all(|m| self.worker.post_message(m).is_ok())
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.worker.set_onmessage(None);
+        self.worker.set_onerror(None);
+        self.worker.terminate();
+    }
+}
+
+/// A worker started on `boot` (its [`boot_url`]) with `glue` and
+/// `module` ([`post_start`]), not ready yet: each message's data to
+/// `on_data`, its `error` event (kept from the page's console) to
+/// `on_error`. `what` names it in errors (`starting <what>`).
+pub(crate) fn spawn(
+    boot: &str,
+    glue: &str,
+    wasm: &str,
+    module: &WebAssembly::Module,
+    what: &str,
+    mut on_data: impl FnMut(JsValue) + 'static,
+    mut on_error: impl FnMut(&Event) + 'static,
+) -> Result<Running, String> {
+    let starting = format!("starting {what}");
+    let worker = Worker::new(boot).map_err(|e| js_err(&starting, e))?;
+    let on_message = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
+        on_data(event.data());
+    });
+    let on_error = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
+        event.prevent_default();
+        on_error(&event);
+    });
+    worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
+    worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
+    post_start(&worker, glue, wasm, module).map_err(|e| js_err(&starting, e))?;
+    Ok(Running {
+        worker,
+        ready: false,
+        _on_message: on_message,
+        _on_error: on_error,
+    })
 }

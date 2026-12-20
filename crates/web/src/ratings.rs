@@ -15,11 +15,9 @@ use std::cell::RefCell;
 
 use ddi_ui::state::ratings::{self, Job, Rated};
 use js_sys::{Array, Object, Reflect, WebAssembly};
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
-use web_sys::{Event, MessageEvent, Worker};
 
-use crate::web::js_err;
+use crate::web::wasm_worker::Running;
 
 /// How often a song is looked for while none is being rated, ms.
 const TICK_MS: u32 = 400;
@@ -29,21 +27,6 @@ const IDLE_MS: f64 = 10_000.0;
 
 /// How long the worker may take to say it is ready, ms.
 const READY_MS: u32 = 25_000;
-
-struct Running {
-    worker: Worker,
-    ready: bool,
-    _on_message: Closure<dyn FnMut(MessageEvent)>,
-    _on_error: Closure<dyn FnMut(Event)>,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.worker.set_onmessage(None);
-        self.worker.set_onerror(None);
-        self.worker.terminate();
-    }
-}
 
 #[derive(Default)]
 struct State {
@@ -271,27 +254,19 @@ async fn ensure_worker() -> Result<(), String> {
     if STATE.with_borrow(|s| s.worker.is_some()) {
         return Ok(());
     }
-    let worker = Worker::new(&boot).map_err(|e| js_err("starting the rating worker", e))?;
-    let on_message = Closure::<dyn FnMut(MessageEvent)>::new(|event: MessageEvent| {
-        heard(event.data());
-    });
-    let on_error = Closure::<dyn FnMut(Event)>::new(|event: Event| {
-        event.prevent_default();
-        let detail = crate::web::wasm_worker::error_detail(&event);
-        lost(&format!("the rating worker failed: {detail}"));
-    });
-    worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-    worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-    crate::web::wasm_worker::post_start(&worker, &glue, &wasm, &module)
-        .map_err(|e| js_err("starting the rating worker", e))?;
-    STATE.with_borrow_mut(|s| {
-        s.worker = Some(Running {
-            worker,
-            ready: false,
-            _on_message: on_message,
-            _on_error: on_error,
-        })
-    });
+    let running = crate::web::wasm_worker::spawn(
+        &boot,
+        &glue,
+        &wasm,
+        &module,
+        "the rating worker",
+        heard,
+        |event| {
+            let detail = crate::web::wasm_worker::error_detail(event);
+            lost(&format!("the rating worker failed: {detail}"));
+        },
+    )?;
+    STATE.with_borrow_mut(|s| s.worker = Some(running));
     gloo::timers::callback::Timeout::new(READY_MS, || {
         if STATE.with_borrow(|s| s.worker.as_ref().is_some_and(|w| !w.ready)) {
             lost("the rating worker did not start in time");
@@ -320,17 +295,9 @@ fn heard(data: JsValue) {
     if get("ready").is_some_and(|v| v.is_truthy()) {
         let lost_message = STATE.with_borrow_mut(|s| {
             let queued = s.queued.take();
-            match (&mut s.worker, queued) {
-                (Some(w), Some(msg)) => {
-                    w.ready = true;
-                    w.worker.post_message(&msg).is_err()
-                }
-                (Some(w), None) => {
-                    w.ready = true;
-                    false
-                }
-                _ => false,
-            }
+            s.worker
+                .as_mut()
+                .is_some_and(|w| !w.now_ready(queued.as_slice()))
         });
         if lost_message {
             lost("the rating worker took no song");

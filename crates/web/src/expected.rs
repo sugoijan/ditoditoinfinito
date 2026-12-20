@@ -20,11 +20,9 @@ use std::collections::HashMap;
 use ddi_chart::{ChartDigest, Song};
 use ddi_ui::state::expected::{self, Levels, Missing, PartPoints};
 use js_sys::{Array, Object, Reflect};
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
-use web_sys::{Event, MessageEvent, Worker};
 
-use crate::web::js_err;
+use crate::web::wasm_worker::Running;
 
 /// How long the worker stays once nothing waits, ms.
 const IDLE_MS: u32 = 10_000;
@@ -32,26 +30,11 @@ const IDLE_MS: u32 = 10_000;
 /// How long the worker may take to say it is ready, ms.
 const READY_MS: u32 = 25_000;
 
-struct Running {
-    worker: Worker,
-    /// Which start this worker is ([`State::started`]): a start's timer
-    /// fails its own worker alone, never one started after it.
-    generation: u32,
-    ready: bool,
-    _on_message: Closure<dyn FnMut(MessageEvent)>,
-    _on_error: Closure<dyn FnMut(Event)>,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.worker.set_onmessage(None);
-        self.worker.set_onerror(None);
-        self.worker.terminate();
-    }
-}
-
 #[derive(Default)]
 struct State {
+    /// The worker running: always the last started ([`State::started`]
+    /// counts it), so a start's timer fails its own worker alone, never
+    /// one started after it.
     worker: Option<Running>,
     starting: bool,
     /// Sent or waiting to be: each chart's digest by its message's id.
@@ -69,8 +52,8 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::default();
 }
 
-/// Chart `chart` of `song` is to be read by part (`expected::ask` said
-/// so): written and sent to the worker.
+/// Chart `chart` of `song` is to be read by part (`expected::to_make`
+/// said so): written and sent to the worker.
 pub(crate) fn make(song: &Song, chart: usize) {
     let digest = song.chart_digest(chart);
     let bounds = expected::bounds(song, chart);
@@ -122,36 +105,25 @@ pub(crate) fn make(song: &Song, chart: usize) {
 
 async fn start() -> Result<(), String> {
     let (module, glue, wasm, boot) = crate::ratings::worker_parts().await?;
-    let worker = Worker::new(&boot).map_err(|e| js_err("starting the rating worker", e))?;
-    let on_message = Closure::<dyn FnMut(MessageEvent)>::new(|event: MessageEvent| {
-        heard(event.data());
-    });
-    let on_error = Closure::<dyn FnMut(Event)>::new(|event: Event| {
-        event.prevent_default();
-        lost("the rating worker failed");
-    });
-    worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-    worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-    crate::web::wasm_worker::post_start(&worker, &glue, &wasm, &module)
-        .map_err(|e| js_err("starting the rating worker", e))?;
+    let running = crate::web::wasm_worker::spawn(
+        &boot,
+        &glue,
+        &wasm,
+        &module,
+        "the rating worker",
+        heard,
+        |_| lost("the rating worker failed"),
+    )?;
     let generation = STATE.with_borrow_mut(|s| {
         s.started = s.started.wrapping_add(1);
-        s.worker = Some(Running {
-            worker,
-            generation: s.started,
-            ready: false,
-            _on_message: on_message,
-            _on_error: on_error,
-        });
+        s.worker = Some(running);
         s.started
     });
     // This worker's, if it is still the one running and not ready: one
     // ended idle and another started since keeps its own time (review 8).
     gloo::timers::callback::Timeout::new(READY_MS, move || {
         let late = STATE.with_borrow(|s| {
-            s.worker
-                .as_ref()
-                .is_some_and(|w| w.generation == generation && !w.ready)
+            s.started == generation && s.worker.as_ref().is_some_and(|w| !w.ready)
         });
         if late {
             lost("the rating worker did not start in time");
@@ -212,13 +184,7 @@ fn heard(data: JsValue) {
     if get("ready").is_some_and(|v| v.is_truthy()) {
         let failed = STATE.with_borrow_mut(|s| {
             let queued = std::mem::take(&mut s.queued);
-            match &mut s.worker {
-                Some(w) => {
-                    w.ready = true;
-                    !queued.iter().all(|m| w.worker.post_message(m).is_ok())
-                }
-                None => false,
-            }
+            s.worker.as_mut().is_some_and(|w| !w.now_ready(&queued))
         });
         if failed {
             lost("the rating worker took no chart");
