@@ -1617,3 +1617,159 @@ fn the_standings_tell_the_announcer_as_they_move() {
     h.run(AT_REST);
     assert!(told.borrow().is_empty(), "{:?}", told.borrow());
 }
+
+/// What a stage's results tell and show, frame by frame at 60 a second
+/// for ten seconds (round RT pins it before the tabs split): the frame
+/// the shell is told the grade landed, each of the announcer's standing
+/// cues, and each change of the standings' reorder; a press of Q at
+/// `press` (a frame) where given.
+fn timeline(
+    env: &Env,
+    room: &SharedRoom,
+    order: &StageOrder,
+    revealed: bool,
+    watched: bool,
+    press: Option<usize>,
+) -> Vec<(usize, String)> {
+    use super::results::StandingCue;
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let mut data = sample::results();
+    data.kind = ResultsKind::Stage;
+    if revealed {
+        data.grade = "B".into();
+        data.reveal = Some(super::data::GradeReveal {
+            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+            earned: 2,
+            shares: vec![0.0, 0.5, 0.8, 1.0],
+            score: None,
+            stats: Vec::new(),
+        });
+    }
+    let (landed, told) = (log.clone(), log.clone());
+    let actions = ResultsActions {
+        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| {
+            landed.borrow_mut().push("landed".into())
+        }) as super::results::ActionFn),
+        standing: Some(Rc::new(move |cue: StandingCue, _| {
+            told.borrow_mut().push(format!("{cue:?}"))
+        })),
+        ..ResultsActions::default()
+    };
+    let s = ResultsScreen::new(env.clone(), data, actions).with_room(room.clone(), order.stage);
+    let mut h = harness();
+    h.push(if watched { s.watched() } else { s });
+    let mut out = Vec::new();
+    let mut reorder = String::new();
+    for frame in 0..600 {
+        if press == Some(frame) {
+            h.key("KeyQ", "q");
+        }
+        h.run(1.0 / 60.0);
+        for e in log.borrow_mut().drain(..) {
+            out.push((frame, e));
+        }
+        let now = view(env).reorder;
+        if now != reorder {
+            out.push((frame, format!("reorder {now}")));
+            reorder = now;
+        }
+    }
+    out
+}
+
+/// Round RT: the reveal's times and the announcer's, as they were before
+/// the results' tabs split (pinned 2026-12-20 from the code then): the
+/// frames each comes on, with and without a grade revealed, with and
+/// without motion, watched, and with a press during the slide.
+#[test]
+fn the_reveal_and_the_announcer_keep_their_times() {
+    super::results::forget_tab();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let calm = || {
+        let e = env();
+        e.follow_motion(crate::state::settings::ReducedMotion::On, false);
+        e
+    };
+    let want: [(&str, Env, bool, bool, Option<usize>, &[(usize, &str)]); 6] = [
+        (
+            "plain",
+            env(),
+            false,
+            false,
+            None,
+            &[
+                (0, "landed"),
+                (0, "reorder moving"),
+                (17, "Points"),
+                (81, "Rows"),
+                (129, "reorder after"),
+            ],
+        ),
+        (
+            "revealed",
+            env(),
+            true,
+            false,
+            None,
+            &[
+                (0, "reorder before"),
+                (240, "landed"),
+                (240, "reorder moving"),
+                (258, "Points"),
+                (321, "Rows"),
+                (369, "reorder after"),
+            ],
+        ),
+        (
+            "calm",
+            calm(),
+            false,
+            false,
+            None,
+            &[(0, "landed"), (0, "AtOnce"), (0, "reorder after")],
+        ),
+        (
+            "calm revealed",
+            calm(),
+            true,
+            false,
+            None,
+            &[
+                (0, "reorder before"),
+                (240, "landed"),
+                (240, "AtOnce"),
+                (240, "reorder after"),
+            ],
+        ),
+        (
+            "watched",
+            env(),
+            false,
+            true,
+            None,
+            &[(0, "landed"), (0, "reorder moving"), (129, "reorder after")],
+        ),
+        (
+            "pressed",
+            env(),
+            false,
+            false,
+            Some(70),
+            &[
+                (0, "landed"),
+                (0, "reorder moving"),
+                (17, "Points"),
+                (70, "Pressed"),
+                (70, "reorder after"),
+            ],
+        ),
+    ];
+    for (name, env, revealed, watched, press, want) in want {
+        let got = timeline(&env, &room, &order, revealed, watched, press);
+        let want: Vec<(usize, String)> = want.iter().map(|(f, e)| (*f, e.to_string())).collect();
+        assert_eq!(got, want, "{name}");
+    }
+    super::results::forget_tab();
+}
