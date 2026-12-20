@@ -264,18 +264,17 @@ pub fn color(look: &dyn Look, name: &str) -> Rgba {
 pub fn quant_color(look: &dyn Look, q: ddi_chart::Quantization) -> Rgba {
     use ddi_chart::Quantization;
     let (name, default) = match q {
-        Quantization::N4 => ("4", [0.92, 0.25, 0.3, 1.0]),
-        Quantization::N8 => ("8", [0.25, 0.45, 0.95, 1.0]),
-        Quantization::N12 => ("12", [0.68, 0.3, 0.9, 1.0]),
-        Quantization::N16 => ("16", [0.95, 0.82, 0.2, 1.0]),
-        Quantization::N24 => ("24", [0.95, 0.45, 0.75, 1.0]),
-        Quantization::N32 => ("32", [0.95, 0.6, 0.2, 1.0]),
-        Quantization::N48 => ("48", [0.3, 0.85, 0.9, 1.0]),
-        Quantization::N64 => ("64", [0.35, 0.8, 0.4, 1.0]),
-        Quantization::N192 => ("192", [0.6, 0.6, 0.65, 1.0]),
+        Quantization::N4 => ("Editor.Quant.4", [0.92, 0.25, 0.3, 1.0]),
+        Quantization::N8 => ("Editor.Quant.8", [0.25, 0.45, 0.95, 1.0]),
+        Quantization::N12 => ("Editor.Quant.12", [0.68, 0.3, 0.9, 1.0]),
+        Quantization::N16 => ("Editor.Quant.16", [0.95, 0.82, 0.2, 1.0]),
+        Quantization::N24 => ("Editor.Quant.24", [0.95, 0.45, 0.75, 1.0]),
+        Quantization::N32 => ("Editor.Quant.32", [0.95, 0.6, 0.2, 1.0]),
+        Quantization::N48 => ("Editor.Quant.48", [0.3, 0.85, 0.9, 1.0]),
+        Quantization::N64 => ("Editor.Quant.64", [0.35, 0.8, 0.4, 1.0]),
+        Quantization::N192 => ("Editor.Quant.192", [0.6, 0.6, 0.65, 1.0]),
     };
-    look.color(&format!("Editor.Quant.{name}"))
-        .unwrap_or(default)
+    look.color(name).unwrap_or(default)
 }
 
 /// The results' By beat row "Other" (several rarer places together) and
@@ -795,6 +794,61 @@ mod tests {
             &Spec::new([100.0, 48.0], ""),
         );
         assert!(other.children().iter().any(|c| c.name == "Banner"));
+    }
+}
+
+#[cfg(test)]
+mod quant_color_tests {
+    use super::*;
+    use ddi_chart::Quantization;
+    use std::cell::RefCell;
+
+    /// A look answering none of the colors it is asked for, which it notes.
+    #[derive(Default)]
+    struct Asked(RefCell<Vec<String>>);
+
+    impl Look for Asked {
+        fn color(&self, name: &str) -> Option<Rgba> {
+            self.0.borrow_mut().push(name.to_string());
+            None
+        }
+    }
+
+    /// Each place in the beat asks the look for `Editor.Quant.<n>`, else
+    /// has the palette's own color.
+    #[test]
+    fn a_place_s_color_is_asked_by_its_name() {
+        let all = [
+            Quantization::N4,
+            Quantization::N8,
+            Quantization::N12,
+            Quantization::N16,
+            Quantization::N24,
+            Quantization::N32,
+            Quantization::N48,
+            Quantization::N64,
+            Quantization::N192,
+        ];
+        let look = Asked::default();
+        let colors: Vec<Rgba> = all.iter().map(|q| quant_color(&look, *q)).collect();
+        assert_eq!(
+            *look.0.borrow(),
+            [4, 8, 12, 16, 24, 32, 48, 64, 192].map(|n| format!("Editor.Quant.{n}"))
+        );
+        assert_eq!(
+            colors,
+            [
+                [0.92, 0.25, 0.3, 1.0],
+                [0.25, 0.45, 0.95, 1.0],
+                [0.68, 0.3, 0.9, 1.0],
+                [0.95, 0.82, 0.2, 1.0],
+                [0.95, 0.45, 0.75, 1.0],
+                [0.95, 0.6, 0.2, 1.0],
+                [0.3, 0.85, 0.9, 1.0],
+                [0.35, 0.8, 0.4, 1.0],
+                [0.6, 0.6, 0.65, 1.0],
+            ]
+        );
     }
 }
 
