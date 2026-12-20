@@ -97,6 +97,8 @@ pub struct FreeplayPlay {
     /// Reverse scrolling as played.
     pub reverse: bool,
     pub look: Look,
+    /// The music rate played (song seconds a second: 1.0 the song's own).
+    pub rate: f64,
 }
 
 impl FreeplayPlay {
@@ -125,6 +127,7 @@ impl FreeplayPlay {
             turn: results.transform.turn,
             reverse: options.scroll.reverse,
             look: results.appearance.into(),
+            rate: options.clock.rate,
         }
     }
 
@@ -155,6 +158,9 @@ pub enum Miss {
     Timing,
     /// Boos off where the goal asks for them on.
     Boos,
+    /// Played below the song's own music rate where the goal asks for
+    /// it or faster.
+    Slowed,
     /// Short of the goal's number, or not the goal's modifier or lamp.
     Short,
     /// Archived goals are not granted.
@@ -188,6 +194,10 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
     }
     if goal.unassisted && play.assisted {
         return Err(Miss::Assisted);
+    }
+    // NaN is no rate: any doubt is no.
+    if goal.full_rate && play.rate.partial_cmp(&1.0).is_none_or(|o| o.is_lt()) {
+        return Err(Miss::Slowed);
     }
     let original = play.original(rules);
     if goal.original_bundled && original.is_none() {

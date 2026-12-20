@@ -49,6 +49,7 @@ fn play() -> FreeplayPlay {
         turn: Turn::Off,
         reverse: false,
         look: Look::Visible,
+        rate: 1.0,
     }
 }
 
@@ -1062,4 +1063,60 @@ fn last_one_dancing_is_outright_first_and_a_tie_is_not() {
         stage_earns(GoalId::BattleFirst, &assisted),
         Err(Miss::Assisted)
     );
+}
+
+/// A play at a music rate below 1.0 earns no skill goal (the catalog's
+/// Freeplay skill goals: On a Roll, Hold On, Up a Level, In One Piece,
+/// Right on Cue); at 1.0 or faster it does. Every other goal counts a
+/// slowed clear.
+#[test]
+fn a_slowed_play_earns_no_skill_goal() {
+    let rules = Rules::launch();
+    let skill: Vec<GoalId> = rules
+        .goals()
+        .iter()
+        .filter(|g| g.full_rate)
+        .map(|g| g.id)
+        .collect();
+    assert_eq!(
+        skill,
+        [
+            GoalId::ComboMilestone,
+            GoalId::HoldStreak,
+            GoalId::HardClear,
+            GoalId::DdiFullCombo,
+            GoalId::DdiAmazingFc,
+        ]
+    );
+    let key = ddi_key(DdiOptions::default());
+    let c = bundled(Label::Hard);
+    let at = |rate: f64| {
+        let mut options = PlayOptions::default();
+        options.clock.rate = rate;
+        let mut t = tally(150, 0, 0);
+        t.held = 12;
+        let r = results(t, 150, false);
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
+    };
+    for rate in [0.5, 0.95, 0.99, f64::NAN] {
+        let p = at(rate);
+        for id in &skill {
+            assert_eq!(earns(*id, &p), Err(Miss::Slowed), "{id:?} at {rate}");
+        }
+        for id in [GoalId::FreeplayClear, GoalId::ChartVariety] {
+            assert_eq!(earns(id, &p), Ok(()), "{id:?} at {rate}");
+        }
+        let stealth = FreeplayPlay {
+            look: Look::Stealth,
+            ..at(rate)
+        };
+        assert_eq!(earns(GoalId::StealthClear, &stealth), Ok(()), "{rate}");
+    }
+    for rate in [1.0, 1.5] {
+        let p = at(rate);
+        assert_eq!(p.rate, rate);
+        for id in &skill {
+            assert_eq!(earns(*id, &p), Ok(()), "{id:?} at {rate}");
+        }
+    }
 }

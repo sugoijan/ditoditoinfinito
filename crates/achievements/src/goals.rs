@@ -132,6 +132,9 @@ pub struct Goal {
     pub min_timing: Option<Difficulty>,
     /// What the goal asks of DDI's Boos setting.
     pub boos: Boos,
+    /// Only a play at the song's own music rate or faster counts (1.0 or
+    /// more): the skill goals.
+    pub full_rate: bool,
     /// Archived: no longer granted, kept for whoever earned it.
     pub archived: bool,
 }
@@ -161,6 +164,7 @@ const fn goal(id: GoalId, group: Group, target: u32) -> Goal {
         ddi_only: false,
         min_timing: None,
         boos: Boos::Either,
+        full_rate: false,
         archived: false,
     }
 }
@@ -175,15 +179,22 @@ const fn bundled(mut g: Goal) -> Goal {
     g
 }
 
+/// A skill goal: unassisted, and at the song's own rate or faster.
+const fn skill(mut g: Goal) -> Goal {
+    g.unassisted = true;
+    g.full_rate = true;
+    g
+}
+
 impl Rules {
     /// The starting set: eighteen goals.
     pub const fn launch() -> Rules {
         use GoalId::*;
         use Group::*;
-        let mut amazing = unassisted(bundled(goal(DdiAmazingFc, Skill, 1)));
+        let mut amazing = skill(bundled(goal(DdiAmazingFc, Skill, 1)));
         amazing.ddi_only = true;
         amazing.min_timing = Some(Difficulty::Normal);
-        let mut full_combo = unassisted(bundled(goal(DdiFullCombo, Skill, 1)));
+        let mut full_combo = skill(bundled(goal(DdiFullCombo, Skill, 1)));
         full_combo.ddi_only = true;
         Rules {
             goals: [
@@ -196,9 +207,9 @@ impl Rules {
                 goal(ReverseClear, Modifiers, 1),
                 unassisted(goal(HiddenSudden, Modifiers, 1)),
                 unassisted(bundled(goal(StealthClear, Modifiers, 1))),
-                unassisted(goal(ComboMilestone, Skill, 100)),
-                unassisted(goal(HoldStreak, Skill, 10)),
-                unassisted(bundled(goal(HardClear, Skill, 1))),
+                skill(goal(ComboMilestone, Skill, 100)),
+                skill(goal(HoldStreak, Skill, 10)),
+                skill(bundled(goal(HardClear, Skill, 1))),
                 full_combo,
                 amazing,
                 goal(BattleFinish, Battle, 1),
