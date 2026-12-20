@@ -46,6 +46,7 @@ fn play() -> FreeplayPlay {
         max_combo: 50,
         holds_kept: 2,
         holds_dropped: 0,
+        holds_missed: 0,
         turn: Turn::Off,
         reverse: false,
         look: Look::Visible,
@@ -228,10 +229,10 @@ fn a_quit_or_a_failure_is_no_clear() {
     let digest = bundled(Label::Medium).digest;
     let mut quit = results(tally(120, 0, 0), 120, false);
     quit.quit = true;
-    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &quit, &options);
+    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &quit, &options, 0);
     assert!(!p.cleared);
     let failed = results(tally(120, 0, 0), 120, true);
-    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &failed, &options);
+    let p = FreeplayPlay::of(Origin::Played, "s", digest, &key, &failed, &options, 0);
     assert!(!p.cleared);
     assert_eq!(p.ddi_lamp, Some(Lamp::Failed));
 }
@@ -369,7 +370,7 @@ fn other_way_up_is_reverse_as_played() {
     let mut options = PlayOptions::default();
     options.scroll.reverse = true;
     let r = results(tally(50, 0, 0), 50, false);
-    let p = FreeplayPlay::of(Origin::Played, "s", ChartDigest(1), &key, &r, &options);
+    let p = FreeplayPlay::of(Origin::Played, "s", ChartDigest(1), &key, &r, &options, 0);
     assert_eq!(earns(GoalId::ReverseClear, &p), Ok(()));
     assert_eq!(earns(GoalId::ReverseClear, &play()), Err(Miss::Short));
     let assisted = FreeplayPlay {
@@ -453,7 +454,7 @@ fn the_look_is_the_play_s_own_appearance() {
         ..PlayOptions::default()
     };
     let c = bundled(Label::Beginner);
-    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options);
+    let p = FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0);
     assert_eq!(p.look, Look::Stealth);
     assert_eq!(earns(GoalId::StealthClear, &p), Ok(()));
 }
@@ -495,7 +496,7 @@ fn on_a_roll_is_a_combo_of_100_not_99_and_a_boo_leaves_the_combo() {
     let c = bundled(Label::Medium);
     let at = |combo: u32, boo: u32| {
         let r = results(tally(combo, 0, boo), combo, false);
-        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0)
     };
     assert_eq!(earns(GoalId::ComboMilestone, &at(99, 0)), Err(Miss::Short));
     assert_eq!(earns(GoalId::ComboMilestone, &at(100, 0)), Ok(()));
@@ -533,7 +534,7 @@ fn a_turn_is_no_assistance_and_a_cut_is() {
         let mut r = results(tally(120, 0, 0), 120, false);
         r.transform = transform;
         r.assist = transform.is_assist();
-        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 0)
     };
     let turned = with(TransformOptions {
         turn: Turn::Left,
@@ -557,27 +558,69 @@ fn a_turn_is_no_assistance_and_a_cut_is() {
 
 #[test]
 fn hold_on_is_ten_holds_kept_none_dropped() {
-    let p = |kept, dropped| FreeplayPlay {
+    let p = |kept, dropped, missed| FreeplayPlay {
         holds_kept: kept,
         holds_dropped: dropped,
+        holds_missed: missed,
         ..play()
     };
-    assert_eq!(earns(GoalId::HoldStreak, &p(10, 0)), Ok(()));
-    assert_eq!(earns(GoalId::HoldStreak, &p(9, 0)), Err(Miss::Short));
-    assert_eq!(earns(GoalId::HoldStreak, &p(30, 1)), Err(Miss::Short));
+    assert_eq!(earns(GoalId::HoldStreak, &p(10, 0, 0)), Ok(()));
+    assert_eq!(earns(GoalId::HoldStreak, &p(9, 0, 0)), Err(Miss::Short));
+    assert_eq!(earns(GoalId::HoldStreak, &p(30, 1, 0)), Err(Miss::Short));
+    // A hold whose head was missed was not held.
+    assert_eq!(earns(GoalId::HoldStreak, &p(30, 0, 1)), Err(Miss::Short));
     let key = ddi_key(DdiOptions::default());
     let mut t = tally(40, 0, 0);
     t.held = 10;
     let r = results(t, 40, false);
-    let from = FreeplayPlay::of(
+    let from = |holds| {
+        FreeplayPlay::of(
+            Origin::Played,
+            "s",
+            ChartDigest(1),
+            &key,
+            &r,
+            &PlayOptions::default(),
+            holds,
+        )
+    };
+    assert_eq!(earns(GoalId::HoldStreak, &from(10)), Ok(()));
+    // Twenty holds in the chart, ten kept and the heads of the others
+    // missed (under DDI and the StepMania rulesets a missed head leaves a
+    // Miss alone, never a hold let go), the play still cleared.
+    let mut t = tally(100, 0, 0);
+    t.taps[Judgement::Miss.index()] = 10;
+    t.held = 10;
+    let r = results(t, 60, false);
+    let missed = FreeplayPlay::of(
         Origin::Played,
         "s",
         ChartDigest(1),
         &key,
         &r,
         &PlayOptions::default(),
+        20,
     );
-    assert_eq!(earns(GoalId::HoldStreak, &from), Ok(()));
+    assert!(missed.cleared);
+    assert_eq!(
+        (missed.holds_kept, missed.holds_dropped, missed.holds_missed),
+        (10, 0, 10)
+    );
+    assert_eq!(earns(GoalId::HoldStreak, &missed), Err(Miss::Short));
+    // Let go rather than missed: dropped.
+    t.let_go = 10;
+    let r = results(t, 60, false);
+    let let_go = FreeplayPlay::of(
+        Origin::Played,
+        "s",
+        ChartDigest(1),
+        &key,
+        &r,
+        &PlayOptions::default(),
+        20,
+    );
+    assert_eq!((let_go.holds_dropped, let_go.holds_missed), (10, 0));
+    assert_eq!(earns(GoalId::HoldStreak, &let_go), Err(Miss::Short));
 }
 
 #[test]
@@ -1096,7 +1139,7 @@ fn a_slowed_play_earns_no_skill_goal() {
         let mut t = tally(150, 0, 0);
         t.held = 12;
         let r = results(t, 150, false);
-        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options)
+        FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 12)
     };
     for rate in [0.5, 0.95, 0.99, f64::NAN] {
         let p = at(rate);

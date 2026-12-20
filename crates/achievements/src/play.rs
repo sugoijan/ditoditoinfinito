@@ -92,6 +92,10 @@ pub struct FreeplayPlay {
     /// Holds and rolls kept to their end, and let go.
     pub holds_kept: u32,
     pub holds_dropped: u32,
+    /// Holds and rolls whose head was missed: neither kept nor let go
+    /// (under DDI and the StepMania rulesets a missed head leaves its
+    /// Miss alone). Not held.
+    pub holds_missed: u32,
     /// The turn played.
     pub turn: Turn,
     /// Reverse scrolling as played.
@@ -103,7 +107,10 @@ pub struct FreeplayPlay {
 
 impl FreeplayPlay {
     /// The play a finished Freeplay play's results make: its song's id,
-    /// the digest of the chart played, its ruleset and options as played.
+    /// the digest of the chart played, its ruleset and options as played,
+    /// and `holds`, the holds and rolls of the chart as it was played
+    /// (after its turn and cut): those neither kept nor let go had their
+    /// head missed.
     pub fn of(
         origin: Origin,
         song: &str,
@@ -111,7 +118,9 @@ impl FreeplayPlay {
         ruleset: &RulesetKey,
         results: &Results,
         options: &PlayOptions,
+        holds: u32,
     ) -> FreeplayPlay {
+        let tally = &results.tally;
         FreeplayPlay {
             origin,
             song: song.to_owned(),
@@ -122,8 +131,9 @@ impl FreeplayPlay {
             cleared: !results.failed && !results.quit,
             assisted: results.assist,
             max_combo: results.max_combo,
-            holds_kept: results.tally.held,
-            holds_dropped: results.tally.let_go,
+            holds_kept: tally.held,
+            holds_dropped: tally.let_go,
+            holds_missed: holds.saturating_sub(tally.held.saturating_add(tally.let_go)),
             turn: results.transform.turn,
             reverse: options.scroll.reverse,
             look: results.appearance.into(),
@@ -228,7 +238,9 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
         GoalId::HiddenSudden => short(play.look.hidden(rules) || play.look.sudden(rules)),
         GoalId::StealthClear => short(play.look == Look::Stealth),
         GoalId::ComboMilestone => short(play.max_combo >= goal.target),
-        GoalId::HoldStreak => short(play.holds_kept >= goal.target && play.holds_dropped == 0),
+        GoalId::HoldStreak => short(
+            play.holds_kept >= goal.target && play.holds_dropped == 0 && play.holds_missed == 0,
+        ),
         GoalId::HardClear => match original {
             Some(c) if matches!(c.difficulty, Label::Hard | Label::Challenge) => Ok(()),
             _ => Err(Miss::Label),
