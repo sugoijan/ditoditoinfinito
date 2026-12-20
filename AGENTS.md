@@ -70,6 +70,13 @@ are labels only.
   announcer director's core, `crates/director-study/` its scenarios and
   their golden traces (tests only); `crates/icon/` the brand icon's
   compositor.
+- `crates/achievements/` the achievements' goals, who may earn them and
+  progress toward them, pure (nothing calls it yet);
+  `crates/services-abi/` the versioned C table between the game and a
+  platform services adapter, `crates/services-host/` the desktop's host
+  that loads one from the package's folder alone (not linked into the
+  game yet), and `crates/services-fake-adapter/` the fake adapter its
+  tests load (never packaged).
 - `xtask/` generators and build steps; `tools/` some bundled assets'
   recipes and build tools, `tools/package/` the desktop's packaging; `video/` the software
   video decoder (FFmpeg, never linked into the game). The Dancing☆Onigiri
