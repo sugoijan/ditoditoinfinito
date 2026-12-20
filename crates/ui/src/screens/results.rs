@@ -2255,7 +2255,7 @@ impl ResultsScreen {
         // Revealing, or a stage's standings moving (round SR), or its
         // view's move to them still due (review 7: under reduced motion
         // they are at rest by then).
-        if self.reveal.is_none() && !self.stage_moving() && !self.stage_auto_due() {
+        if self.reveal.is_none() && !self.stage_busy() {
             return None;
         }
         match input {
@@ -2338,7 +2338,7 @@ impl Screen for ResultsScreen {
     /// Waiting on the player once its grade has landed and its standings
     /// are at rest (round PA2): Settings' pictures are drawn ahead then.
     fn waiting(&self) -> Waiting {
-        if self.landed && !self.stage_moving() && !self.stage_auto_due() {
+        if self.landed && !self.stage_busy() {
             Waiting::OnPlayer
         } else {
             Waiting::NotYet
@@ -2352,8 +2352,7 @@ impl Screen for ResultsScreen {
     fn animating(&self) -> bool {
         self.age < SETTLE
             || self.reveal.is_some()
-            || self.stage_moving()
-            || self.stage_auto_due()
+            || self.stage_busy()
             || self.say_at.is_some_and(|_| !self.landed)
             || self.live.animating(&self.env)
     }

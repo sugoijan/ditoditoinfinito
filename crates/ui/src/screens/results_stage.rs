@@ -148,6 +148,9 @@ pub enum Tab {
 }
 
 impl Tab {
+    /// Every tab, in the order they show.
+    const ALL: [Tab; 4] = [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs];
+
     /// Its button's name.
     fn button(self) -> &'static str {
         match self {
@@ -179,9 +182,7 @@ impl Tab {
 
     /// The tab whose button is named `name`.
     fn of_button(name: &str) -> Option<Tab> {
-        [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
-            .into_iter()
-            .find(|t| t.button() == name)
+        Tab::ALL.into_iter().find(|t| t.button() == name)
     }
 }
 
@@ -1896,6 +1897,14 @@ pub(crate) fn standings_at(
 }
 
 impl StageMode {
+    /// The view's move to the Standings made (round RT): by itself, at
+    /// the slide's start, or at once by a press.
+    fn move_to_standings(&mut self) {
+        self.auto = Auto::Done;
+        self.tab = Tab::Standings;
+        self.first = 0;
+    }
+
     /// The order the standings slide from and how far their reorder has
     /// come at the screen's age `age`.
     fn moment(&self, age: f32) -> (Option<&[ParticipantId]>, Moment) {
@@ -2459,9 +2468,7 @@ impl ResultsScreen {
             switched = true;
         }
         if switched {
-            sm.auto = Auto::Done;
-            sm.tab = Tab::Standings;
-            sm.first = 0;
+            sm.move_to_standings();
         }
         // (Drawn each frame where a table it moves shows: not the graphs,
         // nor Stats, whose places stand once the stage is confirmed.)
@@ -2517,9 +2524,7 @@ impl ResultsScreen {
                 target: Some(t),
                 gesture: crate::Gesture::Press,
                 ..
-            } => [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
-                .iter()
-                .any(|tab| t.within(tab.button())),
+            } => Tab::ALL.iter().any(|tab| t.within(tab.button())),
             _ => false,
         };
         if tab {
@@ -2535,6 +2540,13 @@ impl ResultsScreen {
         self.stage
             .as_ref()
             .is_some_and(|sm| matches!(sm.reorder, Reorder::Moving { .. }))
+    }
+
+    /// Whether the standings are not at rest: moving, or the view's move
+    /// to them on its clock ([`Self::stage_moving`],
+    /// [`Self::stage_auto_due`]).
+    pub(super) fn stage_busy(&self) -> bool {
+        self.stage_moving() || self.stage_auto_due()
     }
 
     /// The standings at their end at once (round SR): a press that
@@ -2561,9 +2573,7 @@ impl ResultsScreen {
             if !matches!(sm.auto, Auto::Pending(Some(_))) {
                 return false;
             }
-            sm.auto = Auto::Done;
-            sm.tab = Tab::Standings;
-            sm.first = 0;
+            sm.move_to_standings();
             self.stage_draw(root);
             self.stage_publish();
             return true;
@@ -2587,9 +2597,7 @@ impl ResultsScreen {
         // Its end at once: the view on the Standings, where it was moving
         // to (round RT; a press on a tab stopped it before this).
         if matches!(sm.auto, Auto::Pending(_)) {
-            sm.auto = Auto::Done;
-            sm.tab = Tab::Standings;
-            sm.first = 0;
+            sm.move_to_standings();
         }
         self.stage_draw(root);
         self.stage_publish();
