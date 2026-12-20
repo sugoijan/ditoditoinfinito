@@ -474,6 +474,9 @@ pub enum TrendRule {
     /// one number for the whole song (the shape left out) and fixed bands
     /// of 3, 2 and 5 points (no spread), [`v0_rule`].
     V0,
+    /// Round E5a's hybrid (`evaluation-hybrid-v0`): the expectation by
+    /// part, the fixed bands' praise kept where it says Even.
+    Hybrid,
 }
 
 /// Round S5c's rule as a variant of the core's ([`TrendRule::V0`]): the
@@ -501,18 +504,24 @@ pub struct TrendAgainst {
 impl TrendAgainst {
     /// The core's reading of it.
     pub fn against(&self) -> ddi_voice_director::Against {
-        use ddi_voice_director::{Against, ByPart, Expectation};
+        use ddi_voice_director::{Against, Bands, ByPart, Expectation};
+        let expectation = || Expectation {
+            usual: self.usual,
+            parts: self.parts.clone(),
+        };
         match self.rule {
             TrendRule::ByPart => Against::ByPart {
                 rule: ByPart::default(),
-                expectation: Expectation {
-                    usual: self.usual,
-                    parts: self.parts.clone(),
-                },
+                expectation: expectation(),
             },
             TrendRule::V0 => Against::ByPart {
                 rule: v0_rule(),
                 expectation: Expectation::flat(self.usual),
+            },
+            TrendRule::Hybrid => Against::Hybrid {
+                rule: ByPart::default(),
+                bands: Bands::default(),
+                expectation: expectation(),
             },
         }
     }

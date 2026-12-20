@@ -398,5 +398,10 @@
     "id": "trend-by-part",
     "title": "Round E4: the same against an expectation by part",
     "draft": true
+  },
+  {
+    "id": "trend-hybrid",
+    "title": "Round E5a: the same against the hybrid of the two",
+    "draft": true
   }
 ]

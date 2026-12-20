@@ -209,6 +209,51 @@ fn a_trend_against_an_expectation_by_part_comes_out_as_proposed() {
     assert!(by_part[2].2 < 68.0, "{by_part:?}");
 }
 
+/// Round E5a (proposed): the same bars read by the hybrid keep the fixed
+/// bands' praise on the easy part, where by part says Even, and tell the
+/// collapse when by part does.
+#[test]
+fn a_trend_against_the_hybrid_comes_out_as_proposed() {
+    let dir = dir();
+    let remarks = |id: &str| -> Vec<(String, String, f64)> {
+        let v: serde_json::Value =
+            serde_json::from_str(&read(&dir.join(format!("golden/{id}.json")))).unwrap();
+        v["run"]["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"].as_str().unwrap().starts_with("remark_"))
+            .map(|e| {
+                (
+                    e["kind"].as_str().unwrap().into(),
+                    e["fate"].as_str().unwrap().into(),
+                    e["at"].as_f64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let hybrid = remarks("trend-hybrid");
+    let kinds: Vec<(&str, &str)> = hybrid
+        .iter()
+        .map(|(k, f, _)| (k.as_str(), f.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("remark_strong", "said"),
+            ("remark_even", "said"),
+            ("remark_rough", "said"),
+            ("remark_even", "said"),
+        ]
+    );
+    let by_part = remarks("trend-by-part");
+    let fixed = remarks("trend-fixed");
+    // The praise is the fixed bands', at their time; Rough by part's.
+    assert_eq!(hybrid[0], fixed[0]);
+    assert_eq!(hybrid[2], by_part[1]);
+    assert!(hybrid[2].2 < fixed[2].2, "{hybrid:?} {fixed:?}");
+}
+
 /// The maintainer's decisions of 2026-12-15 on the results' lines, with
 /// his follow-ups of 2026-12-16 (the lamp's line alone, Absolute Dito's
 /// end cleared), as the golden traces show them under the defaults (plan
