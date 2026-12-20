@@ -302,7 +302,8 @@ struct Study {
     groups: BTreeMap<&'static str, (Errors, f64, usize)>,
 }
 
-/// Every simfile under `dir` (one a folder, `.ssc` before `.sm`).
+/// Every simfile under `dir` (one a folder, `.ssc` before `.sm`), never
+/// through a symlinked folder (review 7).
 fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -317,7 +318,8 @@ fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
     if let Some(p) = pick {
         out.push(p.clone());
     }
-    for p in entries.iter().filter(|p| p.is_dir()) {
+    let folder = |p: &&PathBuf| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
+    for p in entries.iter().filter(folder) {
         simfiles(p, out);
     }
 }
@@ -897,6 +899,49 @@ fn bundled_single() -> Vec<(String, Song, usize)> {
     out
 }
 
+/// Review 7: a symlinked folder is not walked into (a link to an ancestor
+/// would never end; one to a sibling would count its songs twice).
+#[cfg(unix)]
+#[test]
+fn the_walk_of_song_folders_follows_no_link() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("x")).unwrap();
+    std::fs::write(root.join("x/song.sm"), "#TITLE:x;").unwrap();
+    std::os::unix::fs::symlink(root.join("x"), root.join("y")).unwrap();
+    std::os::unix::fs::symlink(&root, root.join("x/up")).unwrap();
+    let mut files = Vec::new();
+    simfiles(&root, &mut files);
+    assert_eq!(files, [root.join("x/song.sm")]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Whether `dir` may take made-up plays: a folder not there yet, or an
+/// empty one (review 7: never beside a person's own plays).
+fn empty_or_new(dir: &Path) -> bool {
+    match std::fs::read_dir(dir) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Review 7: made-up plays go only to a folder not there yet or empty.
+#[test]
+fn made_up_plays_go_to_an_empty_folder_alone() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-make-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(empty_or_new(&root.join("new")));
+    std::fs::create_dir_all(root.join("empty")).unwrap();
+    assert!(empty_or_new(&root.join("empty")));
+    std::fs::create_dir_all(root.join("plays")).unwrap();
+    std::fs::write(root.join("plays/a.json"), "{}").unwrap();
+    assert!(!empty_or_new(&root.join("plays")));
+    assert!(!empty_or_new(&root.join("plays/a.json")), "a file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 #[ignore = "keeps made-up CPU plays to try the study on"]
 fn estimate_plays_make() {
@@ -904,6 +949,11 @@ fn estimate_plays_make() {
         println!("DDI_ESTIMATE_MAKE names no plays folder: nothing kept");
         return;
     };
+    assert!(
+        empty_or_new(Path::new(&dir)),
+        "DDI_ESTIMATE_MAKE names a folder that is not empty: made-up plays \
+         go to a new or empty one, never beside kept plays"
+    );
     let levels: Vec<usize> = std::env::var("DDI_ESTIMATE_MAKE_LEVELS")
         .unwrap_or_else(|_| "3,8".into())
         .split(',')
