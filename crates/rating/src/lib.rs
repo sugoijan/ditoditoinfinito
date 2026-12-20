@@ -20,8 +20,8 @@ use serde::Serialize;
 use std::array;
 
 pub use parts::{
-    EXPECTED_PARTS, ExpectedParts, PARTS_MOST_NOTES, PLACE_SLACK, PartPoints, TREND_PARTS,
-    expected_parts, part_of,
+    EXPECTED_PARTS, ExpectedParts, PARTS_MOST_NOTES, PLACE_SLACK, PartPoints, Placed, TREND_PARTS,
+    expected_parts, part_of, parts_at_usual, placed, whole,
 };
 
 pub const ESTIMATOR: &str = "single-pass-rating-v1";

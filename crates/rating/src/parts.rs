@@ -145,6 +145,87 @@ fn expected_parts_over(
     })
 }
 
+/// Where a player's usual on a chart stands among the ten levels
+/// ([`placed`]): the two levels read (from 0, level 1) and the weight of
+/// the second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    pub lower: usize,
+    pub upper: usize,
+    pub weight: f64,
+}
+
+/// A level's whole song: its points over its most; none where it has no
+/// most.
+pub fn whole(parts: &[PartPoints]) -> Option<f64> {
+    let (p, m) = parts
+        .iter()
+        .fold((0.0, 0.0), |(p, m), x| (p + x.points, m + x.most));
+    (m > 0.0).then(|| p / m)
+}
+
+/// Where `usual` (a share of the most points) stands among `levels`'
+/// whole songs (round E4, moved here from the director study in round
+/// E5b so that the game can read it; PROPOSED): between the first two
+/// neighboring levels whose whole songs it falls between, weighted by
+/// where; else at the level whose whole song is nearest. None where no
+/// level has a most or the usual is not a number.
+pub fn placed(levels: &[Vec<PartPoints>; 10], usual: f64) -> Option<Placed> {
+    if !usual.is_finite() {
+        return None;
+    }
+    let wholes: Vec<Option<f64>> = levels.iter().map(|l| whole(l)).collect();
+    for l in 0..levels.len() - 1 {
+        let (Some(a), Some(b)) = (wholes[l], wholes[l + 1]) else {
+            continue;
+        };
+        let (lo, hi) = (a.min(b), a.max(b));
+        if (lo..=hi).contains(&usual) {
+            let weight = if hi > lo { (usual - a) / (b - a) } else { 0.0 };
+            return Some(Placed {
+                lower: l,
+                upper: l + 1,
+                weight,
+            });
+        }
+    }
+    let nearest = wholes
+        .iter()
+        .enumerate()
+        .filter_map(|(l, w)| w.map(|w| (l, (w - usual).abs())))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?
+        .0;
+    Some(Placed {
+        lower: nearest,
+        upper: nearest,
+        weight: 0.0,
+    })
+}
+
+/// The parts expected of a player whose usual on the chart is `usual` (a
+/// share), from `levels` ([`ExpectedParts::levels`]): each part's points,
+/// most and trend spread (points of accuracy, as [`PartPoints`] has it)
+/// read between the two levels [`placed`] finds, by its weight (round E4,
+/// the director study's `expect::expectation`, moved here in round E5b;
+/// PROPOSED). Interpolated rather than the nearest level so that the
+/// shape and its spread move smoothly with the usual. None as [`placed`].
+pub fn parts_at_usual(levels: &[Vec<PartPoints>; 10], usual: f64) -> Option<Vec<PartPoints>> {
+    let at = placed(levels, usual)?;
+    let (a, b) = (&levels[at.lower], &levels[at.upper]);
+    let w = at.weight;
+    let mix = |x: f64, y: f64| (1.0 - w) * x + w * y;
+    Some(
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| PartPoints {
+                points: mix(x.points, y.points),
+                most: mix(x.most, y.most),
+                trend_sd: mix(x.trend_sd, y.trend_sd),
+            })
+            .collect(),
+    )
+}
+
 /// Each part's trend spread at one level ([`PartPoints::trend_sd`]).
 fn trend_sd(at: &technical::PartsAt, trend_parts: usize) -> Vec<f64> {
     let n = at.parts.len();
@@ -360,6 +441,57 @@ mod tests {
         ))
         .unwrap();
         assert!(expected_parts(&long, 0, &[]).is_err());
+    }
+
+    /// Ten made-up levels, each two points better than the last, an easy
+    /// first half (ten points over) and a hard second half (round E4's,
+    /// moved with [`parts_at_usual`]).
+    fn made_up_levels() -> [Vec<PartPoints>; 10] {
+        std::array::from_fn(|l| {
+            let w = 0.70 + 0.02 * l as f64;
+            [w + 0.1, w + 0.1, w - 0.1, w - 0.1]
+                .iter()
+                .map(|s| PartPoints {
+                    points: s * 500.0,
+                    most: 500.0,
+                    trend_sd: 8.0 - 0.5 * l as f64,
+                })
+                .collect()
+        })
+    }
+
+    /// A usual between two levels reads both, by where it falls; the
+    /// spread stays in points of accuracy.
+    #[test]
+    fn a_usual_between_two_levels_reads_both() {
+        let levels = made_up_levels();
+        let at = placed(&levels, 0.775).unwrap();
+        assert_eq!((at.lower, at.upper), (3, 4));
+        assert!((at.weight - 0.75).abs() < 1e-9);
+        let parts = parts_at_usual(&levels, 0.775).unwrap();
+        assert_eq!(parts.len(), 4);
+        assert!((whole(&parts).unwrap() - 0.775).abs() < 1e-9);
+        assert!((parts[0].points / parts[0].most - 0.875).abs() < 1e-9);
+        assert!((parts[0].trend_sd - 6.125).abs() < 1e-9);
+        assert!((parts[3].points / parts[3].most - 0.675).abs() < 1e-9);
+    }
+
+    /// Past the levels the nearer end is read whole; on a level, that
+    /// level; no number or no most, none.
+    #[test]
+    fn a_usual_past_the_levels_reads_the_nearer_end() {
+        let levels = made_up_levels();
+        let low = placed(&levels, 0.40).unwrap();
+        assert_eq!((low.lower, low.upper, low.weight), (0, 0, 0.0));
+        let high = placed(&levels, 0.99).unwrap();
+        assert_eq!((high.lower, high.upper, high.weight), (9, 9, 0.0));
+        assert_eq!(parts_at_usual(&levels, 0.99).unwrap(), levels[9]);
+        let on = parts_at_usual(&levels, 0.74).unwrap();
+        assert!((on[0].trend_sd - 7.0).abs() < 1e-9);
+        assert_eq!(placed(&levels, f64::NAN), None);
+        let empty: [Vec<PartPoints>; 10] = std::array::from_fn(|_| Vec::new());
+        assert_eq!(parts_at_usual(&empty, 0.8), None);
+        assert_eq!(whole(&[]), None);
     }
 
     /// A time is placed as the trouble spots place a judgment: 1 ms of

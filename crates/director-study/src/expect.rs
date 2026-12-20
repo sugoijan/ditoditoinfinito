@@ -4,8 +4,9 @@
 //! plan `announcer-revamp`, section 2.6; every choice PROPOSED). The
 //! director's core takes the numbers alone
 //! ([`ddi_voice_director::Expectation`]) and does not know the estimator;
-//! this is the study's piece between the two. Nothing in the game calls
-//! it.
+//! this is the study's piece between the two. Since round E5b the
+//! interpolation is the estimator's ([`ddi_rating::parts_at_usual`]), which
+//! the game's experimental remarks read too.
 //!
 //! - **The height** is the usual (a share of the most points).
 //! - **The shape** is the estimator's at the CPU level a player of that
@@ -23,76 +24,24 @@
 use ddi_rating::PartPoints;
 use ddi_voice_director::{Expectation, PartExpected};
 
-/// Where a usual stands among the levels: the two levels read (from 0,
-/// level 1) and the weight of the second.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Placed {
-    pub lower: usize,
-    pub upper: usize,
-    pub weight: f64,
-}
-
-/// A level's whole song: its points over its most; none where it has no
-/// most.
-pub fn whole(parts: &[PartPoints]) -> Option<f64> {
-    let (p, m) = parts
-        .iter()
-        .fold((0.0, 0.0), |(p, m), x| (p + x.points, m + x.most));
-    (m > 0.0).then(|| p / m)
-}
-
-/// Where `usual` (a share) stands among `levels`' whole songs: between
-/// the first two neighboring levels whose whole songs it falls between,
-/// weighted by where; else at the level whose whole song is nearest.
-/// None where no level has a most or the usual is not a number.
-pub fn placed(levels: &[Vec<PartPoints>; 10], usual: f64) -> Option<Placed> {
-    if !usual.is_finite() {
-        return None;
-    }
-    let wholes: Vec<Option<f64>> = levels.iter().map(|l| whole(l)).collect();
-    for l in 0..levels.len() - 1 {
-        let (Some(a), Some(b)) = (wholes[l], wholes[l + 1]) else {
-            continue;
-        };
-        let (lo, hi) = (a.min(b), a.max(b));
-        if (lo..=hi).contains(&usual) {
-            let weight = if hi > lo { (usual - a) / (b - a) } else { 0.0 };
-            return Some(Placed {
-                lower: l,
-                upper: l + 1,
-                weight,
-            });
-        }
-    }
-    let nearest = wholes
-        .iter()
-        .enumerate()
-        .filter_map(|(l, w)| w.map(|w| (l, (w - usual).abs())))
-        .min_by(|a, b| a.1.total_cmp(&b.1))?
-        .0;
-    Some(Placed {
-        lower: nearest,
-        upper: nearest,
-        weight: 0.0,
-    })
-}
+/// Where a usual stands among the levels, and a level's whole song: the
+/// estimator's own since round E5b ([`ddi_rating::placed`], moved there
+/// so that the game reads the same), named here as the study always did.
+pub use ddi_rating::{Placed, placed, whole};
 
 /// What is expected at each bar of a player whose usual on the chart is
 /// `usual` (a share), from the estimator's expected points by part at
-/// the ten levels: the parts are the bars, from bar 0. None as
-/// [`placed`].
+/// the ten levels: the parts are the bars, from bar 0, each one's points,
+/// most and spread read between two levels
+/// ([`ddi_rating::parts_at_usual`], the arithmetic moved there in round
+/// E5b, unchanged), the spread made a share. None as [`placed`].
 pub fn expectation(levels: &[Vec<PartPoints>; 10], usual: f64) -> Option<Expectation> {
-    let at = placed(levels, usual)?;
-    let (a, b) = (&levels[at.lower], &levels[at.upper]);
-    let w = at.weight;
-    let mix = |x: f64, y: f64| (1.0 - w) * x + w * y;
-    let parts = a
-        .iter()
-        .zip(b)
-        .map(|(x, y)| PartExpected {
-            points: mix(x.points, y.points),
-            most: mix(x.most, y.most),
-            spread: mix(x.trend_sd, y.trend_sd) / 100.0,
+    let parts = ddi_rating::parts_at_usual(levels, usual)?
+        .into_iter()
+        .map(|p| PartExpected {
+            points: p.points,
+            most: p.most,
+            spread: p.trend_sd / 100.0,
         })
         .collect();
     Some(Expectation { usual, parts })
