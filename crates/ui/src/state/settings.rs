@@ -306,6 +306,18 @@ pub struct Settings {
         deserialize_with = "ddi_engine::lenient"
     )]
     pub announcer_lines: AnnouncerLines,
+    /// What the announcer's remarks on how a play is going are read
+    /// against (round E5b, an experiment: the experimental settings'
+    /// `announcer.remarks`; every name PROPOSED): today's fixed bands by
+    /// default, else the play's usual on the chart by part
+    /// ([`AnnouncerRemarks`]). Absent, and never written, at today's; a
+    /// word this build does not know reads as today's, and a build from
+    /// before it does not know the field.
+    #[serde(
+        skip_serializing_if = "AnnouncerRemarks::is_fixed",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub announcer_remarks: AnnouncerRemarks,
     /// The announcer's volume as a share of the music's (a gain, 0..=1;
     /// all of it by default, so muting the music mutes the voice).
     pub announcer_volume: f32,
@@ -891,6 +903,54 @@ pub fn give_hidden(rules_first: Option<bool>, watch_link: Option<bool>) {
     give(Switch::WatchLink, watch_link);
 }
 
+/// What the announcer's remarks on how a play is going are read against
+/// (round E5b, the experimental settings' `announcer.remarks`; names and
+/// words PROPOSED): plan `announcer-revamp`, section 2.6, and plan
+/// `ddi-estimator`, 3c to 3e. Under DDI, in a Freeplay play of a person's
+/// own alone, on a chart the estimator reads by part, with a usual; any
+/// other play reads today's bands whatever is chosen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnnouncerRemarks {
+    /// Today's fixed bands (`evaluation-bands-v0`).
+    #[default]
+    Fixed,
+    /// Against the usual by part, the fixed bands' praise kept where it
+    /// says even (`evaluation-hybrid-v0`): "Against your usual".
+    Hybrid,
+    /// Against the usual by part alone (`evaluation-by-part-v0`):
+    /// "Against your usual, strict".
+    ByPart,
+}
+
+impl AnnouncerRemarks {
+    /// Every choice, today's first.
+    pub const ALL: [AnnouncerRemarks; 3] = [
+        AnnouncerRemarks::Fixed,
+        AnnouncerRemarks::Hybrid,
+        AnnouncerRemarks::ByPart,
+    ];
+
+    /// Today's, which is never stored.
+    pub fn is_fixed(&self) -> bool {
+        *self == AnnouncerRemarks::Fixed
+    }
+
+    /// As stored (and as the experimental settings name its choice).
+    pub fn name(self) -> &'static str {
+        match self {
+            AnnouncerRemarks::Fixed => "fixed",
+            AnnouncerRemarks::Hybrid => "hybrid",
+            AnnouncerRemarks::ByPart => "by_part",
+        }
+    }
+
+    /// The choice stored as `name`, if any.
+    pub fn from_name(name: &str) -> Option<AnnouncerRemarks> {
+        AnnouncerRemarks::ALL.into_iter().find(|r| r.name() == name)
+    }
+}
+
 /// The pointer offered under Options → Interface. Stored by these names;
 /// shown as "Infinito cursor" ([`CursorStyle::PointerTip`], the default
 /// since 2026-11-17), "Infinito arrow" (the default before) and "System".
@@ -1282,6 +1342,7 @@ impl Default for Settings {
             mine_sound: true,
             announcer: Some(BUILT_IN_ANNOUNCER.into()),
             announcer_lines: AnnouncerLines::Normal,
+            announcer_remarks: AnnouncerRemarks::Fixed,
             announcer_volume: 1.0,
             announcer_params: BTreeMap::new(),
             announcer_moved: true,

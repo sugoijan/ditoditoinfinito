@@ -16,7 +16,7 @@
 //! ([`in_options`]).
 
 use crate::screens::data::Platform;
-use crate::state::settings::{self, LogLevel, Settings};
+use crate::state::settings::{self, AnnouncerRemarks, LogLevel, Settings};
 
 /// An entry of `experimental.toml` (its comment says what each field is).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +69,12 @@ pub enum Kind {
     },
     /// A log level ([`LogLevel`]), by name.
     Level { default: &'static str },
+    /// One of `options`, each its id (as stored) and its label (as shown),
+    /// in the order shown; `default` an id (round E5b).
+    Choice {
+        default: &'static str,
+        options: &'static [(&'static str, &'static str)],
+    },
 }
 
 /// An entry's value.
@@ -77,6 +83,8 @@ pub enum Value {
     Switch(bool),
     Gigabytes(u32),
     Level(LogLevel),
+    /// A choice's option, by its id.
+    Choice(&'static str),
 }
 
 include!(concat!(env!("OUT_DIR"), "/experimental.rs"));
@@ -96,6 +104,7 @@ impl Entry {
             Kind::Switch { default } => Value::Switch(default),
             Kind::Gigabytes { default, .. } => Value::Gigabytes(default),
             Kind::Level { default } => Value::Level(LogLevel::from_name(default).unwrap_or_default()),
+            Kind::Choice { default, .. } => Value::Choice(default),
         }
     }
 }
@@ -247,12 +256,53 @@ impl LevelSetting {
     }
 }
 
+/// Which setting a named choice is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChoiceSetting {
+    /// What the announcer's remarks are read against
+    /// ([`Settings::announcer_remarks`], round E5b).
+    AnnouncerRemarks,
+}
+
+/// The setting choice `key` is bound to (`None`: no such choice in code).
+pub fn choice(key: &str) -> Option<ChoiceSetting> {
+    Some(match key {
+        "announcer.remarks" => ChoiceSetting::AnnouncerRemarks,
+        _ => return None,
+    })
+}
+
+impl ChoiceSetting {
+    /// As stored: its option's id.
+    pub fn stored(self, s: &Settings) -> &'static str {
+        match self {
+            ChoiceSetting::AnnouncerRemarks => s.announcer_remarks.name(),
+        }
+    }
+
+    /// Set to the option `id` (one it does not know does nothing).
+    pub fn set(self, s: &mut Settings, id: &str) {
+        match self {
+            ChoiceSetting::AnnouncerRemarks => {
+                if let Some(r) = AnnouncerRemarks::from_name(id) {
+                    s.announcer_remarks = r;
+                }
+            }
+        }
+    }
+}
+
 /// Entry `e`'s value in effect.
 pub fn value(s: &Settings, e: &Entry) -> Value {
     match e.kind {
         Kind::Switch { .. } => Value::Switch(switch(e.key).is_some_and(|w| w.value(s))),
         Kind::Gigabytes { .. } => Value::Gigabytes(size(e.key).map_or(0, |z| z.stored(s))),
         Kind::Level { .. } => Value::Level(level(e.key).map_or_else(LogLevel::default, |l| l.stored(s))),
+        Kind::Choice { default, options } => {
+            let stored = choice(e.key).map_or(default, |c| c.stored(s));
+            // The table's own id, so that the value is the table's.
+            Value::Choice(options.iter().find(|(id, _)| *id == stored).map_or(default, |(id, _)| id))
+        }
     }
 }
 
@@ -284,6 +334,11 @@ pub fn set(s: &mut Settings, key: &str, value: Value) {
         Value::Level(l) => {
             if let Some(z) = level(key) {
                 z.set(s, l);
+            }
+        }
+        Value::Choice(id) => {
+            if let Some(c) = choice(key) {
+                c.set(s, id);
             }
         }
     }
@@ -342,6 +397,11 @@ mod tests {
                     let z = level(e.key).unwrap_or_else(|| panic!("{} bound in code", e.key));
                     assert_eq!(z.stored(&defaults).name(), default, "{}", e.key);
                     Value::Level(LogLevel::Trace)
+                }
+                Kind::Choice { default, options } => {
+                    let c = choice(e.key).unwrap_or_else(|| panic!("{} bound in code", e.key));
+                    assert_eq!(c.stored(&defaults), default, "{}", e.key);
+                    Value::Choice(options.iter().find(|(id, _)| *id != default).unwrap().0)
                 }
             };
             assert_eq!(value(&defaults, e), e.default(), "{}", e.key);
@@ -479,6 +539,40 @@ mod tests {
         s.cache_cap_gb = 0;
         assert_eq!(s.cache_cap_bytes(), 1_000_000_000, "the floor");
         reset_all(&mut s);
+        assert_eq!(s, Settings::default());
+    }
+
+    /// Round E5b: the announcer's remarks, a choice of three on both
+    /// platforms, each option the setting's own, stored only where it is
+    /// not today's, and an unknown word read as today's.
+    #[test]
+    fn the_announcer_s_remarks_are_a_choice_of_three() {
+        let e = entry("announcer.remarks").unwrap();
+        assert!(e.web && e.desktop && !e.play);
+        let Kind::Choice { default, options } = e.kind else {
+            panic!("a choice");
+        };
+        assert_eq!(default, "fixed");
+        let ids: Vec<&str> = options.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids, AnnouncerRemarks::ALL.map(AnnouncerRemarks::name));
+        let mut s = Settings::default();
+        assert_eq!(value(&s, e), Value::Choice("fixed"));
+        assert!(!serde_json::to_string(&s).unwrap().contains("announcer_remarks"));
+        for r in AnnouncerRemarks::ALL {
+            set(&mut s, e.key, Value::Choice(r.name()));
+            assert_eq!(s.announcer_remarks, r);
+            assert_eq!(value(&s, e), Value::Choice(r.name()));
+            assert_eq!(changed_count(&s, Platform::Web), usize::from(!r.is_fixed()));
+            let text = serde_json::to_string(&s).unwrap();
+            assert_eq!(text.contains("\"announcer_remarks\""), !r.is_fixed(), "{text}");
+            let back: Settings = serde_json::from_str(&text).unwrap();
+            assert_eq!(back.announcer_remarks, r);
+        }
+        set(&mut s, e.key, Value::Choice("nonsense"));
+        assert_eq!(s.announcer_remarks, AnnouncerRemarks::ByPart, "an unknown id does nothing");
+        let odd: Settings = serde_json::from_str(r#"{"announcer_remarks": "later"}"#).unwrap();
+        assert_eq!(odd.announcer_remarks, AnnouncerRemarks::Fixed);
+        reset(&mut s, e.key);
         assert_eq!(s, Settings::default());
     }
 

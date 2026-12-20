@@ -130,6 +130,8 @@ pub enum Press {
     Turn(String, bool),
     /// The size `key` set to so many gigabytes.
     Size(String, u32),
+    /// The choice `key` set to its option of this id.
+    Choice(String, &'static str),
     /// The cache folder emptied of what is not in use.
     ClearCache,
     /// The switch `key` back to its default.
@@ -161,6 +163,13 @@ pub fn press(id: &str, settings: &Settings) -> Option<Press> {
         };
         return Some(Press::Level(key.into(), LogLevel::from_name(name)?));
     }
+    if let Some((key, option)) = id.strip_prefix("choice:").and_then(|r| r.rsplit_once(':')) {
+        let Kind::Choice { options, .. } = exp::entry(key)?.kind else {
+            return None;
+        };
+        let (option, _) = options.iter().find(|(o, _)| *o == option)?;
+        return Some(Press::Choice(key.into(), option));
+    }
     if let Some(action) = id.strip_prefix("act:") {
         exp::ENTRIES
             .iter()
@@ -185,6 +194,7 @@ pub fn apply(press: &Press, s: &mut Settings) {
         Press::Turn(key, on) => exp::set(s, key, Value::Switch(*on)),
         Press::Size(key, gb) => exp::set(s, key, Value::Gigabytes(*gb)),
         Press::Level(key, l) => exp::set(s, key, Value::Level(*l)),
+        Press::Choice(key, id) => exp::set(s, key, Value::Choice(id)),
         // The shell's ([`CacheHost::clear`], [`LogHost::act`]).
         Press::ClearCache | Press::Act(_) => {}
         Press::Reset(key) => exp::reset(s, key),
@@ -243,6 +253,7 @@ pub fn doc_with(
             Kind::Switch { .. } => entry(&mut b, s, e, platform),
             Kind::Gigabytes { default, choices } => size(&mut b, s, e, default, choices, cache),
             Kind::Level { .. } => level(&mut b, s, e, log),
+            Kind::Choice { default, options } => choice(&mut b, s, e, default, options),
         }
         // What the run's logging writes, under the file's switch.
         if e.key == "log.file"
@@ -359,6 +370,47 @@ fn level(b: &mut Vec<Block>, s: &Settings, e: &Entry, log: Option<&LogView>) {
                 String::from(UiText::data(l.name())),
             );
             if *l == now { a.primary() } else { a }
+        })
+        .collect();
+    row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(now == default));
+    b.push(Block::Actions(row));
+}
+
+/// Choice entry `e`'s blocks (round E5b): its option against its default
+/// (worded as a size's: the option's label, then its default's), its
+/// options with Reset, the one chosen drawn as the primary button.
+fn choice(
+    b: &mut Vec<Block>,
+    s: &Settings,
+    e: &Entry,
+    default: &'static str,
+    options: &'static [(&'static str, &'static str)],
+) {
+    let Value::Choice(now) = exp::value(s, e) else {
+        return;
+    };
+    let label = |id: &'static str| -> &'static str {
+        options.iter().find(|(o, _)| *o == id).map_or(id, |(_, l)| *l)
+    };
+    b.push(Block::Subheading(UiText::data(e.name).into()));
+    b.push(Block::Mono(e.key.into()));
+    b.push(Block::Text(UiText::data(e.line).into()));
+    if e.play {
+        b.push(Block::Note(pm::experimental_plays().into()));
+    }
+    b.push(if now == default {
+        Block::Muted(pm::experimental_size_default(UiText::data(label(now))).into())
+    } else {
+        Block::Note(
+            pm::experimental_size_changed(UiText::data(label(now)), UiText::data(label(default)))
+                .into(),
+        )
+    });
+    let mut row: Vec<Action> = options
+        .iter()
+        .map(|(id, l)| {
+            let a = Action::new(format!("choice:{}:{id}", e.key), String::from(UiText::data(*l)));
+            if *id == now { a.primary() } else { a }
         })
         .collect();
     row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(now == default));
@@ -817,6 +869,57 @@ mod tests {
         let p = press("reset:rooms.rules_first", &s).unwrap();
         store(&mut |s| apply(&p, s));
         assert!(!Settings::load().multiplayer_rules_first);
+    }
+
+    /// Round E5b: the announcer's remarks, a choice of three, its
+    /// default's label said as by default, each option a button (the one
+    /// chosen primary), a press kept and marked as changed in gold, Reset
+    /// back to today's; an option the entry does not have is no press.
+    #[test]
+    fn a_choice_is_chosen_kept_marked_and_reset() {
+        storage::install(Rc::new(MemoryStore::default()));
+        settings::forget_all_given();
+        let store = stored();
+        for platform in [Platform::Web, Platform::Desktop] {
+            let d = doc(&current(&store), platform, None, None);
+            let t = texts(&d);
+            let by_default: String = pm::experimental_size_default(UiText::data("Today's")).into();
+            assert!(t.contains(&by_default), "{t:?}");
+            let b = buttons(&d);
+            for id in ["fixed", "hybrid", "by_part"] {
+                assert!(b.contains(&(format!("choice:announcer.remarks:{id}"), false)));
+            }
+            assert!(b.contains(&("reset:announcer.remarks".into(), true)));
+        }
+        assert_eq!(press("choice:announcer.remarks:later", &current(&store)), None);
+        assert_eq!(press("choice:log.level:hybrid", &current(&store)), None);
+        let p = press("choice:announcer.remarks:hybrid", &current(&store)).unwrap();
+        assert_eq!(p, Press::Choice("announcer.remarks".into(), "hybrid"));
+        store(&mut |s| apply(&p, s));
+        let s = Settings::load();
+        assert_eq!(s.announcer_remarks, settings::AnnouncerRemarks::Hybrid);
+        let d = doc(&s, Platform::Web, None, None);
+        let changed: String = pm::experimental_size_changed(
+            UiText::data("Against your usual"),
+            UiText::data("Today's"),
+        )
+        .into();
+        assert!(texts(&d).contains(&changed));
+        assert!(d.blocks.iter().any(|b| matches!(b, Block::Note(t) if *t == changed)));
+        let primary = d.blocks.iter().any(|b| match b {
+            Block::Actions(a) => a
+                .iter()
+                .any(|a| a.id == "choice:announcer.remarks:hybrid" && a.primary),
+            _ => false,
+        });
+        assert!(primary);
+        assert!(buttons(&d).contains(&("reset:announcer.remarks".into(), false)));
+        assert_eq!(exp::changed_count(&s, Platform::Desktop), 1);
+        let p = press("reset:announcer.remarks", &s).unwrap();
+        store(&mut |s| apply(&p, s));
+        let s = Settings::load();
+        assert!(s.announcer_remarks.is_fixed());
+        assert_eq!(exp::changed_count(&s, Platform::Desktop), 0);
     }
 
     /// A value the page's address gave is shown as the page's alone, the

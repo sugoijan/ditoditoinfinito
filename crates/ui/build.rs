@@ -27,12 +27,22 @@ struct Entry {
     default: toml::Value,
     #[serde(default)]
     choices: Vec<u32>,
+    /// A named choice's options, in the order shown (`kind = "choice"`).
+    #[serde(default)]
+    options: Vec<Named>,
     platforms: Vec<String>,
     desktop: String,
     web: String,
     play: bool,
     #[serde(default)]
     actions: Vec<Action>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Named {
+    id: String,
+    label: String,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +69,30 @@ fn main() {
     for e in &file.entry {
         assert!(keys.insert(e.key.clone()), "{SOURCE}: {} twice", e.key);
         let kind = match (e.kind.as_str(), &e.default) {
+            ("choice", toml::Value::String(default)) => {
+                assert!(e.choices.is_empty(), "{SOURCE}: {}: a choice's are its options", e.key);
+                assert!(
+                    e.options.len() >= 2 && e.options.iter().any(|o| &o.id == default),
+                    "{SOURCE}: {}: two options at least, the default among them",
+                    e.key
+                );
+                let mut ids = std::collections::HashSet::new();
+                assert!(
+                    e.options.iter().all(|o| ids.insert(&o.id) && !o.label.is_empty()),
+                    "{SOURCE}: {}: options unique and labeled",
+                    e.key
+                );
+                let options: Vec<String> = e
+                    .options
+                    .iter()
+                    .map(|o| format!("({:?}, {:?})", o.id, o.label))
+                    .collect();
+                format!(
+                    "Kind::Choice {{ default: {:?}, options: &[{}] }}",
+                    default,
+                    options.join(", ")
+                )
+            }
             ("switch", toml::Value::Boolean(on)) => {
                 assert!(e.choices.is_empty(), "{SOURCE}: {}: a switch has no choices", e.key);
                 format!("Kind::Switch {{ default: {on} }}")
@@ -82,6 +116,11 @@ fn main() {
             }
             (kind, default) => panic!("{SOURCE}: {}: kind {kind} with default {default}", e.key),
         };
+        assert!(
+            e.options.is_empty() || e.kind == "choice",
+            "{SOURCE}: {}: options are a choice's",
+            e.key
+        );
         let platforms = e.platforms.iter().chain(e.actions.iter().flat_map(|a| &a.platforms));
         for p in platforms {
             assert!(

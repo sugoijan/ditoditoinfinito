@@ -14,11 +14,13 @@
 #   name      what it is, a few words
 #   line      what it does, one or two plain sentences
 #   kind      "switch" (on or off), "gigabytes" (a size, one of
-#             `choices`), or "level" (a log level: error, warn, info,
-#             debug or trace)
+#             `choices`), "level" (a log level: error, warn, info,
+#             debug or trace), or "choice" (one of `options`)
 #   default   its value in a fresh profile (a switch's true or false, a
-#             size's number of gigabytes, a level's name)
+#             size's number of gigabytes, a level's name, a choice's id)
 #   choices   a size's choices, rising, in gigabytes (none for a switch)
+#   options   a choice's options in the order shown, each `{ id, label }`
+#             (the id as stored, the label as shown)
 #   platforms where it exists: "web", "desktop"
 #   desktop   how desktop's command line sets it (stored), or ""
 #   web       how the web's address sets it (for the page alone), or ""
@@ -68,6 +70,23 @@ default = false
 platforms = ["web", "desktop"]
 desktop = "--sharing on|off"
 web = "#/?share=1, #/?share=0"
+play = false
+
+[[entry]]
+key = "announcer.remarks"
+group = "ANNOUNCER"
+name = "Remarks against your usual"
+line = "The announcer's remarks on how the play is going compare it with how you usually do on this chart, part by part, rather than with the same marks for every chart. An experiment, in Freeplay alone: under DDI, at 1x with no turn or removed notes, on a four-panel chart you have finished at least twice so; elsewhere the remarks are today's. Against your usual still praises a strong stretch as today's do; strict praises only what beats your usual."
+kind = "choice"
+default = "fixed"
+options = [
+  { id = "fixed", label = "Today's" },
+  { id = "hybrid", label = "Against your usual" },
+  { id = "by_part", label = "Against your usual, strict" },
+]
+platforms = ["web", "desktop"]
+desktop = ""
+web = ""
 play = false
 
 [[entry]]
