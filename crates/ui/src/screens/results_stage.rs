@@ -1025,11 +1025,12 @@ fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool)
 }
 
 /// The stage's standings as the debug state has them (the combined
-/// table's: the room's pop-up's and the audience's).
+/// table's: the audience's, whose seat watched the stage and has no
+/// graphs).
 pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) -> StageView {
     let shown = Shown {
         tab,
-        watched: false,
+        watched: true,
         split: false,
         auto: Auto::Off,
         reorder: "after",

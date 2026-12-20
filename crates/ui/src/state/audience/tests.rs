@@ -1149,6 +1149,8 @@ fn the_audience_s_standings_are_the_members_table() {
         }
         let seat = stage_view_of(&PublicWho(carol.view().unwrap()), &ours, Tab::Standings, 724.0);
         assert_eq!(seat, member);
+        // A seat watched the stage: no graphs among its tabs.
+        assert!(seat.watched && !seat.tabs.contains(&Tab::Graphs), "{:?}", seat.tabs);
         ours
     };
     let first = play_stage(&clock, &server, [&mut alice, &mut bob], &mut [&mut carol], 1, "share001");
