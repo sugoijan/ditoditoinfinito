@@ -1,0 +1,165 @@
+//! The contract between the game and a platform services adapter: a
+//! dynamic library in the game's package that speaks for a platform
+//! (plan `steam`, "Package and adapter"). One C entry point,
+//! [`ENTRY`], returns a table of functions that says its version and
+//! size; nothing else crosses.
+//!
+//! The rules both sides keep:
+//!
+//! - Only fixed-width integers, `#[repr(C)]` structs of them, and
+//!   pointers with explicit lengths. No Rust type, no panic crosses: an
+//!   adapter written in Rust catches its panics (or aborts) inside each
+//!   function.
+//! - A pointer the game passes is valid for that call alone: the adapter
+//!   copies what it keeps. What the adapter writes goes into buffers the
+//!   game owns ([`Table::poll`]).
+//! - Requests are named by opaque ids the adapter gives ([`Table::submit`]);
+//!   0 is no request.
+//! - Every event carries the account generation it belongs to; the game
+//!   drops what belongs to an older one.
+//! - Versions: a table of another [`MAJOR`] is refused, and the game then
+//!   has no platform services at all (fail closed). A newer [`MINOR`] only
+//!   appends fields: [`Table::size`] says how far the adapter's table goes,
+//!   and the game reads no further than both know.
+
+/// The entry point's symbol, NUL-terminated: an [`Entry`].
+pub const ENTRY: &[u8] = b"ddi_services_entry\0";
+
+/// The contract's major version: a change that breaks either side.
+pub const MAJOR: u16 = 1;
+/// Its minor version: fields appended to [`Table`].
+pub const MINOR: u16 = 0;
+
+/// The adapter's file name in the package's folder, by system.
+pub const ADAPTER_FILE: &str = if cfg!(target_os = "macos") {
+    "libddi_services.dylib"
+} else if cfg!(windows) {
+    "ddi_services.dll"
+} else {
+    "libddi_services.so"
+};
+
+/// What the game says of itself to the entry point.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct HostInfo {
+    /// `size_of::<HostInfo>()` as the game knows it.
+    pub size: u32,
+    pub major: u16,
+    pub minor: u16,
+}
+
+impl HostInfo {
+    /// This contract's.
+    pub const fn current() -> HostInfo {
+        HostInfo {
+            size: size_of::<HostInfo>() as u32,
+            major: MAJOR,
+            minor: MINOR,
+        }
+    }
+}
+
+/// The entry point: the adapter's table for a game that says `host`, or
+/// null where it has none for it. The table lives as long as the library
+/// stays loaded.
+pub type Entry = unsafe extern "C" fn(host: *const HostInfo) -> *const Table;
+
+/// What [`Table::restart_check`] answers.
+pub mod restart {
+    /// Go on starting.
+    pub const CONTINUE: u32 = 0;
+    /// The platform starts the game again its own way: this process ends.
+    pub const RELAUNCHING: u32 = 1;
+}
+
+/// What [`Table::initialize`] answers.
+pub mod status {
+    pub const OK: i32 = 0;
+    /// The platform is not there or refused: no services.
+    pub const UNAVAILABLE: i32 = 1;
+}
+
+/// [`Table::capabilities`]' bits.
+pub mod capability {
+    /// Goals earned are kept by the platform.
+    pub const ACHIEVEMENTS: u64 = 1 << 0;
+    /// The platform's overlay over the game.
+    pub const OVERLAY: u64 = 1 << 1;
+    /// The platform's text entry for controllers.
+    pub const TEXT_ENTRY: u64 = 1 << 2;
+    /// The platform vouches for the player to the game's server.
+    pub const ONLINE_IDENTITY: u64 = 1 << 3;
+}
+
+/// [`Request::kind`]s.
+pub mod request {
+    /// A goal earned: [`super::Request::data`] its stable id's bytes.
+    pub const UNLOCK: u32 = 1;
+    /// The text entry over a field: `data` four little-endian `f32`s
+    /// (x, y, width, height) and a byte, 1 for several lines.
+    pub const TEXT_ENTRY: u32 = 2;
+}
+
+/// [`Event::kind`]s.
+pub mod event {
+    /// The player's account: [`super::Event::account`] its id (0:
+    /// unknown), `generation` the account's generation.
+    pub const ACCOUNT: u32 = 1;
+    pub const OVERLAY_SHOWN: u32 = 2;
+    pub const OVERLAY_HIDDEN: u32 = 3;
+    /// A request done: `request` its id, `value` 1 taken, 0 refused.
+    pub const DONE: u32 = 4;
+}
+
+/// A request the game makes.
+#[repr(C)]
+#[derive(Copy, Clone, Debug)]
+pub struct Request {
+    pub kind: u32,
+    /// The account generation the game made it under.
+    pub generation: u32,
+    /// `len` bytes, valid during the call alone.
+    pub data: *const u8,
+    pub len: u32,
+}
+
+/// Something the adapter tells the game.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Event {
+    pub kind: u32,
+    /// The account generation it belongs to.
+    pub generation: u32,
+    pub request: u64,
+    pub account: u64,
+    pub value: i64,
+}
+
+/// The adapter's functions, major version 1. Later minor versions append
+/// fields after these.
+#[repr(C)]
+#[derive(Copy, Clone, Debug)]
+pub struct Table {
+    /// `size_of` the adapter's table.
+    pub size: u32,
+    pub major: u16,
+    pub minor: u16,
+    /// The first call, before the game takes its folder's lock: whether
+    /// the platform starts the game again its own way ([`restart`]).
+    pub restart_check: unsafe extern "C" fn() -> u32,
+    /// Starts the platform's services ([`status`]).
+    pub initialize: unsafe extern "C" fn() -> i32,
+    /// What the services can do now ([`capability`]).
+    pub capabilities: unsafe extern "C" fn() -> u64,
+    /// Takes a request: its id, 0 where refused.
+    pub submit: unsafe extern "C" fn(request: *const Request) -> u64,
+    /// Writes up to `max` events into `out`: how many.
+    pub poll: unsafe extern "C" fn(out: *mut Event, max: u32) -> u32,
+    /// Ends the services: pending work dropped. Nothing is called after.
+    pub shutdown: unsafe extern "C" fn(),
+}
+
+/// The size of a major version 1 table with no minor additions: the least
+/// a table the game reads may say.
+pub const TABLE_V1_SIZE: u32 = size_of::<Table>() as u32;

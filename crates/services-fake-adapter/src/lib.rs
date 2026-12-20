@@ -1,0 +1,194 @@
+//! A fake platform services adapter (`ddi_services_abi`'s contract), for
+//! the host's tests: no platform, no SDK, no account. What it does is
+//! chosen by `DDI_FAKE_ADAPTER` when its entry point is called:
+//!
+//! - `working` (or unset): this contract's table; once initialized, the
+//!   account 7 at generation 1 and its overlay shown; every request done
+//!   and taken at the next poll, under the generation it was made with.
+//! - `major`: a table of the next major version.
+//! - `short`: a table that says it is smaller than this version's.
+//! - `none`: no table.
+//! - `unavailable`: initializing fails.
+//! - `unknown`: initialized, the account never known.
+//! - `switch`: as `working`, but at the first poll after a request the
+//!   account changes (8, generation 2) before the request is done.
+//! - `relaunch`: the restart check asks for a relaunch.
+//!
+//! Never packaged: no package names it (`tests/never_packaged.rs`).
+
+use std::sync::Mutex;
+
+use ddi_services_abi as abi;
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Mode {
+    Working,
+    Major,
+    Short,
+    None,
+    Unavailable,
+    Unknown,
+    Switch,
+    Relaunch,
+}
+
+struct Fake {
+    mode: Mode,
+    queue: Vec<abi::Event>,
+    next: u64,
+    switched: bool,
+}
+
+static FAKE: Mutex<Fake> = Mutex::new(Fake {
+    mode: Mode::Working,
+    queue: Vec::new(),
+    next: 1,
+    switched: false,
+});
+
+fn fake() -> std::sync::MutexGuard<'static, Fake> {
+    FAKE.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+fn mode_asked() -> Mode {
+    match std::env::var("DDI_FAKE_ADAPTER")
+        .unwrap_or_default()
+        .as_str()
+    {
+        "major" => Mode::Major,
+        "short" => Mode::Short,
+        "none" => Mode::None,
+        "unavailable" => Mode::Unavailable,
+        "unknown" => Mode::Unknown,
+        "switch" => Mode::Switch,
+        "relaunch" => Mode::Relaunch,
+        _ => Mode::Working,
+    }
+}
+
+unsafe extern "C" fn restart_check() -> u32 {
+    if fake().mode == Mode::Relaunch {
+        abi::restart::RELAUNCHING
+    } else {
+        abi::restart::CONTINUE
+    }
+}
+
+unsafe extern "C" fn initialize() -> i32 {
+    let mut f = fake();
+    f.queue.clear();
+    f.switched = false;
+    let account = |account| abi::Event {
+        kind: abi::event::ACCOUNT,
+        generation: 1,
+        account,
+        ..abi::Event::default()
+    };
+    match f.mode {
+        Mode::Unavailable => return abi::status::UNAVAILABLE,
+        Mode::Unknown => f.queue.push(account(0)),
+        _ => {
+            f.queue.push(account(7));
+            f.queue.push(abi::Event {
+                kind: abi::event::OVERLAY_SHOWN,
+                generation: 1,
+                ..abi::Event::default()
+            });
+        }
+    }
+    abi::status::OK
+}
+
+unsafe extern "C" fn capabilities() -> u64 {
+    abi::capability::ACHIEVEMENTS
+        | abi::capability::OVERLAY
+        | abi::capability::TEXT_ENTRY
+        | abi::capability::ONLINE_IDENTITY
+}
+
+unsafe extern "C" fn submit(request: *const abi::Request) -> u64 {
+    if request.is_null() {
+        return 0;
+    }
+    // SAFETY: the host's request, valid for this call.
+    let request = unsafe { *request };
+    if request.len > 0 && request.data.is_null() {
+        return 0;
+    }
+    let mut f = fake();
+    let id = f.next;
+    f.next += 1;
+    if f.mode == Mode::Switch && !f.switched {
+        f.switched = true;
+        f.queue.push(abi::Event {
+            kind: abi::event::ACCOUNT,
+            generation: 2,
+            account: 8,
+            ..abi::Event::default()
+        });
+    }
+    f.queue.push(abi::Event {
+        kind: abi::event::DONE,
+        generation: request.generation,
+        request: id,
+        value: 1,
+        ..abi::Event::default()
+    });
+    id
+}
+
+unsafe extern "C" fn poll(out: *mut abi::Event, max: u32) -> u32 {
+    if out.is_null() {
+        return 0;
+    }
+    let mut f = fake();
+    let n = f.queue.len().min(max as usize);
+    for (i, e) in f.queue.drain(..n).enumerate() {
+        // SAFETY: the host's buffer holds `max` events.
+        unsafe { out.add(i).write(e) };
+    }
+    n as u32
+}
+
+unsafe extern "C" fn shutdown() {
+    let mut f = fake();
+    f.queue.clear();
+}
+
+const fn table(size: u32, major: u16) -> abi::Table {
+    abi::Table {
+        size,
+        major,
+        minor: abi::MINOR,
+        restart_check,
+        initialize,
+        capabilities,
+        submit,
+        poll,
+        shutdown,
+    }
+}
+
+static WORKING: abi::Table = table(abi::TABLE_V1_SIZE, abi::MAJOR);
+static NEXT_MAJOR: abi::Table = table(abi::TABLE_V1_SIZE, abi::MAJOR + 1);
+static SHORT: abi::Table = table(8, abi::MAJOR);
+
+/// The contract's entry point.
+///
+/// # Safety
+///
+/// `host` is null or valid for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ddi_services_entry(host: *const abi::HostInfo) -> *const abi::Table {
+    if host.is_null() {
+        return std::ptr::null();
+    }
+    let mode = mode_asked();
+    fake().mode = mode;
+    match mode {
+        Mode::None => std::ptr::null(),
+        Mode::Major => &NEXT_MAJOR,
+        Mode::Short => &SHORT,
+        _ => &WORKING,
+    }
+}

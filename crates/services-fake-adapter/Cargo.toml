@@ -1,0 +1,23 @@
+[package]
+name = "ddi-services-fake-adapter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "A fake platform services adapter for the host's tests: no platform, no SDK, no account. Never packaged."
+publish = false
+
+# The library the host loads (cdylib), and the tests' own link to it.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ddi-services-abi = { path = "../services-abi" }
+
+# The host the adapter is loaded by (its tests live here, where Cargo
+# builds the adapter for them).
+[dev-dependencies]
+ddi-services-host = { path = "../services-host" }
+ddi-platform.workspace = true

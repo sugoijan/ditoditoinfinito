@@ -1,0 +1,262 @@
+//! The host (`ddi_services_host`) against the fake adapter Cargo builds
+//! for these tests, copied into a package's folder of their own: a
+//! missing adapter, one of another major version, one whose table is too
+//! small, one with no table, a working one, an account that changes
+//! under a request, and online capabilities that fail closed. Without a
+//! platform, an SDK or an account.
+//!
+//! The fake's behavior is chosen by `DDI_FAKE_ADAPTER` as its entry point
+//! is called: the tests here take turns ([`TURN`]).
+
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
+use ddi_services_host::{ADAPTER_FILE, Adapter, LoadError};
+
+/// One test at a time sets the fake's mode and loads it.
+static TURN: Mutex<()> = Mutex::new(());
+
+fn turn(mode: &str) -> MutexGuard<'static, ()> {
+    let guard = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    // SAFETY: the tests that read or write the environment hold `TURN`.
+    unsafe { std::env::set_var("DDI_FAKE_ADAPTER", mode) };
+    guard
+}
+
+/// The fake adapter library Cargo built for this test: beside the test's
+/// own build, in `build/ddi-services-fake-adapter/<hash>/out/` (or in
+/// `deps/` where Cargo keeps tests there), the newest.
+fn built() -> PathBuf {
+    let exe = std::env::current_exe().unwrap();
+    let file = format!(
+        "{}ddi_services_fake_adapter.{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_EXTENSION
+    );
+    let mut found: Vec<PathBuf> = Vec::new();
+    for dir in exe.ancestors().take(5) {
+        found.push(dir.join(&file));
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for e in entries.flatten() {
+                found.push(e.path().join("out").join(&file));
+            }
+        }
+    }
+    found
+        .into_iter()
+        .filter(|p| p.is_file())
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+        .unwrap_or_else(|| panic!("{file} built beside {}", exe.display()))
+}
+
+/// A package's folder of this test process's own with the fake adapter
+/// in it under the adapter's name.
+fn package() -> &'static Path {
+    static PACKAGE: OnceLock<PathBuf> = OnceLock::new();
+    PACKAGE.get_or_init(|| {
+        let dir = scratch("package");
+        std::fs::copy(built(), dir.join(ADAPTER_FILE)).unwrap();
+        dir
+    })
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("services-{}", std::process::id()))
+        .join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.canonicalize().unwrap()
+}
+
+fn field() -> TextField {
+    TextField {
+        x: 10.0,
+        y: 20.0,
+        width: 300.0,
+        height: 40.0,
+        multiline: false,
+    }
+}
+
+#[test]
+fn the_entry_point_is_the_contract_s() {
+    let name = std::ffi::CStr::from_bytes_with_nul(ddi_services_abi::ENTRY).unwrap();
+    assert_eq!(name.to_str().unwrap(), "ddi_services_entry");
+    let _: ddi_services_abi::Entry = ddi_services_fake_adapter::ddi_services_entry;
+}
+
+#[test]
+fn a_missing_adapter_is_none_and_nothing_else_is_searched() {
+    let _turn = turn("working");
+    let empty = scratch("empty");
+    // The adapter where a library search would find it: the environment's
+    // library paths and the working directory are never looked in.
+    let elsewhere = scratch("elsewhere");
+    std::fs::copy(built(), elsewhere.join(ADAPTER_FILE)).unwrap();
+    let path = std::env::var_os("PATH");
+    // SAFETY: under `TURN`.
+    unsafe {
+        std::env::set_var("DYLD_LIBRARY_PATH", &elsewhere);
+        std::env::set_var("LD_LIBRARY_PATH", &elsewhere);
+        std::env::set_var("PATH", &elsewhere);
+    }
+    let cwd = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&elsewhere).unwrap();
+    let loaded = Adapter::load(&empty);
+    let relative = Adapter::load(Path::new("."));
+    std::env::set_current_dir(cwd).unwrap();
+    // SAFETY: under `TURN`.
+    unsafe {
+        std::env::remove_var("DYLD_LIBRARY_PATH");
+        std::env::remove_var("LD_LIBRARY_PATH");
+        match path {
+            Some(p) => std::env::set_var("PATH", p),
+            None => std::env::remove_var("PATH"),
+        }
+    }
+    assert_eq!(loaded.err(), Some(LoadError::Missing));
+    assert_eq!(relative.err(), Some(LoadError::NotAbsolute));
+}
+
+#[test]
+fn a_link_out_of_the_package_and_a_relative_escape_are_refused() {
+    let _turn = turn("working");
+    let real = package();
+    #[cfg(unix)]
+    {
+        let linked = scratch("linked");
+        std::os::unix::fs::symlink(real.join(ADAPTER_FILE), linked.join(ADAPTER_FILE)).unwrap();
+        assert_eq!(Adapter::load(&linked).err(), Some(LoadError::Link));
+    }
+    let below = scratch("below");
+    let escape = below.join("..").join("package");
+    assert_eq!(Adapter::load(&escape).err(), Some(LoadError::Escapes));
+}
+
+#[test]
+fn another_major_version_or_a_short_table_or_none_is_refused() {
+    for (mode, refused) in [
+        ("major", LoadError::Major { major: 2 }),
+        ("short", LoadError::TooSmall { size: 8 }),
+        ("none", LoadError::NoTable),
+    ] {
+        let _turn = turn(mode);
+        assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");
+    }
+}
+
+#[test]
+fn a_working_adapter_offers_what_it_says_once_started() {
+    let _turn = turn("working");
+    let adapter = Adapter::load(package()).unwrap();
+    assert_eq!(adapter.version(), (1, 0));
+    assert!(!adapter.restart_check());
+    // Nothing before it starts.
+    assert_eq!(adapter.identity(), Identity::Unknown);
+    assert_eq!(adapter.capabilities(), Capabilities::NONE);
+    assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+    assert!(adapter.initialize());
+    assert_eq!(
+        adapter.identity(),
+        Identity::Known {
+            account: 7,
+            generation: 1
+        }
+    );
+    assert_eq!(
+        adapter.capabilities(),
+        Capabilities {
+            achievements: true,
+            overlay: true,
+            text_entry: true,
+            online_identity: true,
+        }
+    );
+    assert!(adapter.overlay_shown());
+    assert_eq!(
+        adapter.poll(),
+        [Event::AccountChanged { generation: 1 }, Event::OverlayShown]
+    );
+    assert!(adapter.unlock("FREEPLAY_CLEAR"));
+    assert!(adapter.request_text_entry(field()));
+    let done = adapter.done();
+    assert_eq!(done.len(), 2);
+    assert!(done.iter().all(|&(id, taken)| id != 0 && taken));
+    adapter.shutdown();
+    assert_eq!(adapter.capabilities(), Capabilities::NONE);
+    assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+}
+
+#[test]
+fn a_relaunch_asked_is_told() {
+    let _turn = turn("relaunch");
+    let adapter = Adapter::load(package()).unwrap();
+    assert!(adapter.restart_check());
+}
+
+#[test]
+fn what_an_older_account_asked_is_dropped() {
+    let _turn = turn("switch");
+    let adapter = Adapter::load(package()).unwrap();
+    assert!(adapter.initialize());
+    assert_eq!(
+        adapter.identity(),
+        Identity::Known {
+            account: 7,
+            generation: 1
+        }
+    );
+    // Asked under generation 1; the account changes before it is done.
+    assert!(adapter.unlock("SONG_VARIETY"));
+    assert!(
+        adapter.done().is_empty(),
+        "generation 1's request is dropped"
+    );
+    assert_eq!(
+        adapter.identity(),
+        Identity::Known {
+            account: 8,
+            generation: 2
+        }
+    );
+    assert!(
+        adapter
+            .poll()
+            .contains(&Event::AccountChanged { generation: 2 })
+    );
+    // Asked under generation 2: done.
+    assert!(adapter.unlock("SONG_VARIETY"));
+    assert_eq!(adapter.done().len(), 1);
+}
+
+#[test]
+fn online_capabilities_fail_closed() {
+    // Started, the player unknown: nothing tied to the player.
+    {
+        let _turn = turn("unknown");
+        let adapter = Adapter::load(package()).unwrap();
+        assert!(adapter.initialize());
+        assert_eq!(adapter.identity(), Identity::Unknown);
+        let c = adapter.capabilities();
+        assert!(!c.online_identity && !c.achievements);
+        assert!(c.overlay);
+        assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+    }
+    // Not started: nothing at all.
+    {
+        let _turn = turn("unavailable");
+        let adapter = Adapter::load(package()).unwrap();
+        assert!(!adapter.initialize());
+        assert_eq!(adapter.identity(), Identity::Unknown);
+        assert_eq!(adapter.capabilities(), Capabilities::NONE);
+        assert!(!adapter.request_text_entry(field()));
+    }
+    // Another major version: no adapter, so the game has none of its
+    // services, as with no adapter at all.
+    {
+        let _turn = turn("major");
+        assert!(Adapter::load(package()).is_err());
+    }
+}

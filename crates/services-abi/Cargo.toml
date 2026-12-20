@@ -1,0 +1,12 @@
+[package]
+name = "ddi-services-abi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "DitoDitoInfinito: the versioned C table between the game and a platform services adapter library"
+publish = false
+
+[dependencies]

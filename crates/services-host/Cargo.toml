@@ -1,0 +1,16 @@
+[package]
+name = "ddi-services-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "DitoDitoInfinito: the desktop's host for a platform services adapter library, loaded only from the package's folder"
+publish = false
+
+[dependencies]
+ddi-platform.workspace = true
+ddi-services-abi = { path = "../services-abi" }
+# Opens the adapter by its full path alone (ISC).
+libloading = "0.8.9"

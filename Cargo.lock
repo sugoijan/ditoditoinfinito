@@ -1230,6 +1230,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "ddi-services-abi"
+version = "0.1.0"
+
+[[package]]
+name = "ddi-services-fake-adapter"
+version = "0.1.0"
+dependencies = [
+ "ddi-platform",
+ "ddi-services-abi",
+ "ddi-services-host",
+]
+
+[[package]]
+name = "ddi-services-host"
+version = "0.1.0"
+dependencies = [
+ "ddi-platform",
+ "ddi-services-abi",
+ "libloading",
+]
+
+[[package]]
 name = "ddi-session"
 version = "0.1.0"
 dependencies = [
