@@ -16,7 +16,8 @@ use ddi_library::announcer::draft::{self, Draft, Note, PlayEnds, Script, Sound, 
 use ddi_library::announcer::examples::{self, Set};
 use ddi_library::announcer::kinds::{self, Class, Sense, SenseChange};
 use ddi_library::announcer::{
-    Battle, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken, past_1000,
+    Battle, BattleMark, Bundled, Comment, Grade, Lamp, Letter, Line, OUR_COMBOS, Remark, Spoken,
+    past_1000,
 };
 use ddi_platform::storage::{self, Area};
 
@@ -302,6 +303,12 @@ pub fn name(line: Line) -> UiText {
             Battle::MatchThird => m::line_battle_match_third(),
             Battle::MatchPlaced => m::line_battle_match_placed(),
         },
+        Line::Mark(mark) => match mark {
+            BattleMark::Knockout => m::line_battle_mark_knockout(),
+            BattleMark::ClimbedBack => m::line_battle_mark_climbed_back(),
+            BattleMark::EveryShockDodged => m::line_battle_mark_every_shock_dodged(),
+            BattleMark::NeverInTrouble => m::line_battle_mark_never_in_trouble(),
+        },
     }
 }
 
@@ -414,6 +421,12 @@ pub fn when(line: Line) -> UiText {
             Battle::MatchSecond => m::when_battle_match_second(),
             Battle::MatchThird => m::when_battle_match_third(),
             Battle::MatchPlaced => m::when_battle_match_placed(),
+        },
+        Line::Mark(mark) => match mark {
+            BattleMark::Knockout => m::when_battle_mark_knockout(),
+            BattleMark::ClimbedBack => m::when_battle_mark_climbed_back(),
+            BattleMark::EveryShockDodged => m::when_battle_mark_every_shock_dodged(),
+            BattleMark::NeverInTrouble => m::when_battle_mark_never_in_trouble(),
         },
     }
 }
@@ -2141,11 +2154,26 @@ mod tests {
             without(Line::Battle(Battle::StageBegin), &ready).to_string(),
             m::missing_instead(name(Line::Ready)).to_string()
         );
+        // A stage's marks (round MK2) after them, in the same section, no
+        // scene either; unrecorded, cleared in their place.
+        let mut cleared = Draft::default();
+        cleared.add("gameplay cleared.wav", 1, MP3);
+        for mark in BattleMark::ALL {
+            let line = Line::Mark(mark);
+            assert!(zones(&page).contains(&line.folder()), "{mark:?}");
+            assert!(!hearable(line), "{mark:?}");
+            assert!(!name(line).to_string().is_empty());
+            assert!(!when(line).to_string().is_empty());
+            assert_eq!(
+                without(line, &cleared).to_string(),
+                m::missing_instead(name(Line::Cleared)).to_string()
+            );
+        }
         // The picker lists them after the results', marked multiplayer.
         let p = picker(&d, 1).expect("a take");
         let last = p.items.last().unwrap();
-        assert_eq!(last.0, "battle match placed");
-        let label = m::picker_line_battle(name(Line::Battle(Battle::MatchPlaced)));
+        assert_eq!(last.0, "battle mark never in trouble");
+        let label = m::picker_line_battle(name(Line::Mark(BattleMark::NeverInTrouble)));
         assert_eq!(last.1, label.to_string());
     }
 
@@ -2773,7 +2801,9 @@ mod tests {
         }
         assert_eq!(
             (dump.len(), ddi_library::pack::fnv1a64(dump.as_bytes())),
-            (2456143, 9238726511845296415),
+            // (Round MK2's four marks added: without them, as before,
+            // 2456143 and 9238726511845296415.)
+            (2575098, 5281248330210778265),
             "{}",
             &dump[..dump.len().min(4000)]
         );

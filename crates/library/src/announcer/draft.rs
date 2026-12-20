@@ -811,10 +811,11 @@ impl Warning {
 /// combo's, which ends a play under StepMania's rulesets (review 5). Not
 /// `failed`: a fail's results reveal no grade. A lamp's line falls back
 /// further, to the results' full combo ([`Draft::said_as_a_play_ends`]).
+/// A battle stage's mark too, said in cleared's place (section 2.23).
 pub fn ends_a_play(line: Line) -> bool {
     matches!(
         line,
-        Line::Lamp(_) | Line::Cleared | Line::FullCombo | Line::FullComboW(_)
+        Line::Lamp(_) | Line::Mark(_) | Line::Cleared | Line::FullCombo | Line::FullComboW(_)
     )
 }
 

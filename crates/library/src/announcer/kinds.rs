@@ -59,6 +59,9 @@ pub fn kind(line: Line) -> &'static str {
             Comment::Comfortable => "comment_comfortable",
         },
         Line::Battle(e) => battle_kind(e),
+        // A battle stage's mark (plan section 2.23): the core's end line
+        // of a stage, its line given by the moment.
+        Line::Mark(_) => "end_mark",
     }
 }
 

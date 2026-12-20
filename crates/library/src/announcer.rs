@@ -139,6 +139,56 @@ impl Lamp {
     }
 }
 
+/// A battle stage's mark, as its line names it (`battle mark …`, ours;
+/// plan `announcer-revamp`, section 2.23, the first set decided
+/// 2026-12-20, its names working names): a feat of the player's own in a
+/// stage, said at the play's end in place of `gameplay cleared` where no
+/// lamp above a plain Clear is told (the highest the play earned alone).
+/// In their order, highest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum BattleMark {
+    /// An attack the player sent was still on its recipient when that
+    /// recipient went out.
+    Knockout,
+    /// Under "Charts: Adaptive": a step down, later a step up, and the
+    /// play ends at or above the chart it started on.
+    ClimbedBack,
+    /// Shocks reached the player's field and they stepped on none.
+    EveryShockDodged,
+    /// Their life never went under half in a stage where an attack
+    /// reached their field.
+    NeverInTrouble,
+}
+
+impl BattleMark {
+    /// Every mark, highest first.
+    pub const ALL: [BattleMark; 4] = [
+        BattleMark::Knockout,
+        BattleMark::ClimbedBack,
+        BattleMark::EveryShockDodged,
+        BattleMark::NeverInTrouble,
+    ];
+
+    /// The mark named by `word`, its [`BattleMark::name`] with
+    /// underscores (`every_shock_dodged`, as the study's scenarios write
+    /// it).
+    pub fn of_word(word: &str) -> Option<BattleMark> {
+        BattleMark::ALL
+            .into_iter()
+            .find(|m| m.name().replace(' ', "_") == word)
+    }
+
+    /// Its name in its line's folder (`battle mark knockout`).
+    pub fn name(self) -> &'static str {
+        match self {
+            BattleMark::Knockout => "knockout",
+            BattleMark::ClimbedBack => "climbed back",
+            BattleMark::EveryShockDodged => "every shock dodged",
+            BattleMark::NeverInTrouble => "never in trouble",
+        }
+    }
+}
+
 /// How the play is going as the hidden evaluation rates it, as its
 /// remark's line names it (`gameplay remark …`, ours; plan
 /// `announcer-revamp`, section 2.6, step 4): said under DDI in a play of
@@ -597,6 +647,10 @@ pub enum Line {
     SelectMusic(Comment),
     /// `battle <event>` (ours): a multiplayer battle's event.
     Battle(Battle),
+    /// `battle mark <mark>` (ours): a battle stage's mark, said at the
+    /// play's end in place of `gameplay cleared` (plan
+    /// `announcer-revamp`, section 2.23).
+    Mark(BattleMark),
 }
 
 /// Where a line is spoken.
@@ -676,6 +730,7 @@ impl Line {
         all.extend([Line::Cheer, Line::SelectMusicIntro]);
         all.extend(Comment::ALL.map(Line::SelectMusic));
         all.extend(Battle::ALL.map(Line::Battle));
+        all.extend(BattleMark::ALL.map(Line::Mark));
         all
     }
 
@@ -716,6 +771,7 @@ impl Line {
             Line::SelectMusicIntro => "select music intro",
             Line::SelectMusic(c) => return format!("select music comment {}", c.name()),
             Line::Battle(b) => return format!("battle {}", b.name()),
+            Line::Mark(m) => return format!("battle mark {}", m.name()),
         };
         fixed.to_string()
     }
@@ -750,7 +806,7 @@ impl Line {
             | Line::Grade(_)
             | Line::Cheer => Spoken::Results,
             Line::SelectMusicIntro | Line::SelectMusic(_) => Spoken::Menu,
-            Line::Battle(_) => Spoken::Battle,
+            Line::Battle(_) | Line::Mark(_) => Spoken::Battle,
             _ => Spoken::Play,
         }
     }
@@ -773,7 +829,8 @@ impl Line {
             | Line::Lamp(_)
             | Line::Letter(_)
             | Line::NearNext
-            | Line::Battle(_) => Origin::Ours,
+            | Line::Battle(_)
+            | Line::Mark(_) => Origin::Ours,
             Line::SelectMusic(c) if !c.stepmanias() => Origin::Ours,
             Line::Combo(n) if !stepmanias_combo(n) => Origin::Ours,
             Line::Grade(Grade::Aaaaa | Grade::F) => Origin::Etterna,
@@ -805,7 +862,8 @@ impl Line {
     /// each is asked with StepMania's comment for its chart after it
     /// ([`Asked`]). The trouble spots' (step 6, proposed in round S6b):
     /// spot clean first on spot clean, spot clean and spot ahead on
-    /// nothing.
+    /// nothing. A battle stage's mark (section 2.23) on cleared, whose
+    /// place it takes.
     pub fn chain(self) -> Vec<Line> {
         let mut chain = vec![self];
         match self {
@@ -834,7 +892,7 @@ impl Line {
             Line::Battle(Battle::MatchSecond | Battle::MatchThird | Battle::MatchPlaced) => {
                 chain.push(Line::Battle(Battle::MatchNotWon))
             }
-            Line::Lamp(Lamp::BreakFlag) => chain.push(Line::Cleared),
+            Line::Lamp(Lamp::BreakFlag) | Line::Mark(_) => chain.push(Line::Cleared),
             Line::Lamp(l) => {
                 let (below, w) = match l {
                     Lamp::GreatFlag => (Some(Lamp::FullCombo), 3),

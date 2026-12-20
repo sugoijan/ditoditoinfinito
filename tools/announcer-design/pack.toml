@@ -623,6 +623,41 @@ texts = [
   "That's the match. Good effort!",
 ]
 
+# A stage's marks (since 2026-12-20): said at the end of the player's own
+# play in place of cleared, the highest earned alone. Drafts, round MK2.
+
+[[line]]
+folder = "battle mark knockout"
+texts = [
+  "Knockout!",
+  "Your attack sealed it. Knockout!",
+  "They went down under your attack!",
+]
+
+[[line]]
+folder = "battle mark climbed back"
+texts = [
+  "Climbed back!",
+  "Down a chart, and back up again!",
+  "You fought your way back up!",
+]
+
+[[line]]
+folder = "battle mark every shock dodged"
+texts = [
+  "Every shock dodged!",
+  "You dodged every shock!",
+  "Not one shock caught you!",
+]
+
+[[line]]
+folder = "battle mark never in trouble"
+texts = [
+  "Never in trouble!",
+  "Never in trouble, even under attack!",
+  "Attacks came, and you stayed safe!",
+]
+
 [[line]]
 folder = "gameplay comeback"
 texts = [

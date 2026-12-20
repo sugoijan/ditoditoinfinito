@@ -240,6 +240,24 @@
     "The match is over. Well played!",
     "Match done. Great effort!",
 ]
+# A stage's marks (plan section 2.23, round MK2): said at the end of the
+# player's play in place of cleared, the highest earned alone.
+"battle mark knockout" = [
+    "Knockout!",
+    "Your attack sealed it. Knockout!",
+]
+"battle mark climbed back" = [
+    "Climbed back!",
+    "Down a chart, and back up again!",
+]
+"battle mark every shock dodged" = [
+    "Every shock dodged!",
+    "Not one shock caught you!",
+]
+"battle mark never in trouble" = [
+    "Never in trouble!",
+    "Attacks came, and you stayed safe!",
+]
 
 # The comeback (the announcer revamp's step 3): placeholders, to be
 # rewritten with the line.
@@ -532,6 +550,22 @@
 "battle match placed" = [
     "対戦終了。おつかれさま！",
     "対戦はここまで。よく頑張った！",
+]
+"battle mark knockout" = [
+    "ノックアウト！",
+    "きみの攻撃中に、相手がアウト！",
+]
+"battle mark climbed back" = [
+    "はい上がった！",
+    "一度下がって、また上がってきた！",
+]
+"battle mark every shock dodged" = [
+    "ショックを全部よけた！",
+    "ショックはひとつも踏まなかった！",
+]
+"battle mark never in trouble" = [
+    "一度もピンチにならなかった！",
+    "攻撃を受けても、ずっと余裕！",
 ]
 "gameplay comeback" = [
     "あぶなかったけど、立て直した！",

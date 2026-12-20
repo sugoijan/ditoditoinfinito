@@ -10,7 +10,7 @@
 name = "ガキンさん"
 author = "すごいジャン"
 language = "Japanese"
-made = "2026-12-18"
+made = "2026-12-20"
 made_with = "Kokoro-82M (hexgrad, Apache-2.0), voice jm_kumo"
 
 [kokoro]
@@ -57,6 +57,14 @@ holders = ["テレビ西日本 (TV Nishinippon)"]
 "battle life critical/abunai-mo-ato-ga-nai.mp3" = "危ない、もう後がない！"
 "battle life critical/raifu-ga-abunai.mp3" = "ライフが危ない！"
 "battle life critical/tae-te-ochinai-de.mp3" = "耐えて！落ちないで！"
+"battle mark climbed back/haiagata.mp3" = "はい上がった！"
+"battle mark climbed back/ichido-sagate-mata-agate-kyita.mp3" = "一度下がって、また上がってきた！"
+"battle mark every shock dodged/shoku-o-zembu-joketa.mp3" = "ショックを全部よけた！"
+"battle mark every shock dodged/shoku-wa-hitotsu-mo-fuma-nakata.mp3" = "ショックはひとつも踏まなかった！"
+"battle mark knockout/kyimyi-no-kogekyi-chu-ni-aite-ga-auto.mp3" = "きみの攻撃中に、相手がアウト！"
+"battle mark knockout/nokuauto.mp3" = "ノックアウト！"
+"battle mark never in trouble/ichido-mo-pyinchi-ni-nara-nakata.mp3" = "一度もピンチにならなかった！"
+"battle mark never in trouble/kogekyi-o-ukete-mo-zuto-joju.mp3" = "攻撃を受けても、ずっと余裕！"
 "battle match begin/ijoijo-taisen-kaishi.mp3" = "いよいよ対戦開始！"
 "battle match begin/sa-taisen-da.mp3" = "さあ、対戦だ！"
 "battle match begin/taisen-sutato.mp3" = "対戦スタート！"

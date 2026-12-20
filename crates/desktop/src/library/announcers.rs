@@ -496,8 +496,8 @@ mod tests {
             // round S9), step 5's comments of song select (round S5b),
             // and step 6's spot clean and spot clean first (round S6b)
             // and spot ahead (one of the main lines since round R5D,
-            // proposed).
-            assert_eq!(kept.lines.len(), 110, "{lang}");
+            // proposed), and a stage's four marks (round MK2).
+            assert_eq!(kept.lines.len(), 114, "{lang}");
             let step_2 = announcer::Lamp::ALL
                 .map(announcer::Line::Lamp)
                 .into_iter()
@@ -523,6 +523,7 @@ mod tests {
             for line in announcer::Battle::ALL
                 .map(announcer::Line::Battle)
                 .into_iter()
+                .chain(announcer::BattleMark::ALL.map(announcer::Line::Mark))
                 .chain(step_2)
             {
                 assert_eq!(

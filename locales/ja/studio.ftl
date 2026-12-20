@@ -271,6 +271,11 @@ studio-line-battle-match-second = 対戦：2位
 studio-line-battle-match-third = 対戦：3位
 studio-line-battle-match-placed = 対戦：4位以下
 
+studio-line-battle-mark-knockout = マーク：ノックアウト
+studio-line-battle-mark-climbed-back = マーク：はい上がり
+studio-line-battle-mark-every-shock-dodged = マーク：ショック全回避
+studio-line-battle-mark-never-in-trouble = マーク：ピンチ知らず
+
 studio-when-ready = 曲が始まるときに再生します。
 studio-when-here-we-go = 最初のノーツの直前に再生し、その0.5秒前に言い終わります。
 studio-when-restart = 曲をすぐにリスタートしたときに再生します（Rを長押し、または2回押し）。
@@ -375,6 +380,10 @@ studio-when-battle-match-first-shared = 対戦の最後のステージのリザ�
 studio-when-battle-match-second = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦で2位なら再生します。
 studio-when-battle-match-third = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦で3位なら再生します。
 studio-when-battle-match-placed = 対戦の最後のステージのリザルトで、順位が動くときに、プレイヤーが対戦で4位以下なら再生します。
+studio-when-battle-mark-knockout = ステージでのプレイの終わりに「クリア」を再生するとき（ランプのないクリア、またはABSOLUTE DITO）、その代わりに再生します。プレイヤーが送った攻撃がまだ続いている間に、その相手がアウトになったときです。いちばん上のマークです。
+studio-when-battle-mark-climbed-back = 上のマークと同じく、それより上のマークがないときに再生します。適応譜面で、プレイヤーが一度ステップダウンし、そのあとステップアップして、始めた譜面と同じか、より難しい譜面で終わったときです。
+studio-when-battle-mark-every-shock-dodged = 上のマークと同じく、それより上のマークがないときに再生します。プレイヤーのフィールドにショックが届き、ひとつも踏まなかったときです。
+studio-when-battle-mark-never-in-trouble = 上のマークと同じく、それより上のマークがないときに再生します。プレイヤーのフィールドに攻撃が届き、ライフが一度も半分を下回らなかったときです。
 
 studio-line-folder = フォルダー：{ $folder }
 

@@ -623,6 +623,43 @@ fn the_battle_lines_have_their_own_folders_and_category() {
     assert_eq!(found.announcers[0].lines.len(), 3);
 }
 
+/// A battle stage's marks (plan `announcer-revamp`, section 2.23, the
+/// first set decided 2026-12-20): a folder each, `battle mark …`, in their
+/// order, highest first, heard only in a stage, each falling back on
+/// cleared, whose place it takes at the play's end; named in the study's
+/// scenarios by their names with underscores.
+#[test]
+fn the_marks_have_their_own_folders_and_fall_back_on_cleared() {
+    let folders: Vec<String> = BattleMark::ALL
+        .iter()
+        .map(|&m| Line::Mark(m).folder())
+        .collect();
+    assert_eq!(
+        folders,
+        [
+            "battle mark knockout",
+            "battle mark climbed back",
+            "battle mark every shock dodged",
+            "battle mark never in trouble",
+        ]
+    );
+    for m in BattleMark::ALL {
+        let line = Line::Mark(m);
+        assert_eq!(Line::parse(&line.folder()), Some(line), "{m:?}");
+        assert_eq!(line.spoken(), Spoken::Battle, "{m:?}");
+        assert_eq!(line.origin(), Origin::Ours, "{m:?}");
+        assert_eq!(line.chain(), [line, Line::Cleared], "{m:?}");
+        assert!(Line::all().contains(&line), "{m:?}");
+        assert_eq!(
+            BattleMark::of_word(&m.name().replace(' ', "_")),
+            Some(m),
+            "{m:?}"
+        );
+    }
+    assert_eq!(BattleMark::of_word("every shock dodged"), None);
+    assert_eq!(Line::parse("battle mark last one standing"), None);
+}
+
 #[test]
 fn a_missing_battle_line_falls_back_on_the_play_line_of_its_moment() {
     let b = Line::Battle;

@@ -531,6 +531,14 @@ studio-line-battle-match-second = Match: second
 studio-line-battle-match-third = Match: third
 studio-line-battle-match-placed = Match: fourth or lower
 
+# A battle stage's marks: feats of the player's own in a stage, one of
+# which is said at the end of their play in place of Cleared. "Shock":
+# what an attack puts in a player's field, to step around.
+studio-line-battle-mark-knockout = Mark: knockout
+studio-line-battle-mark-climbed-back = Mark: climbed back
+studio-line-battle-mark-every-shock-dodged = Mark: every shock dodged
+studio-line-battle-mark-never-in-trouble = Mark: never in trouble
+
 ## When each line is said: a sentence under the line's name, wrapped.
 
 studio-when-ready = As a song starts.
@@ -678,6 +686,15 @@ studio-when-battle-match-first-shared = On the results of a match's last stage, 
 studio-when-battle-match-second = On the results of a match's last stage, as the standings move: the player is second in the match.
 studio-when-battle-match-third = On the results of a match's last stage, as the standings move: the player is third in the match.
 studio-when-battle-match-placed = On the results of a match's last stage, as the standings move: the player is fourth or lower in the match.
+
+# The marks (studio-line-battle-mark-*), in their order, highest first:
+# only the highest the play earned is said. ABSOLUTE DITO: the top lamp,
+# in capitals, never translated. "Charts: Adaptive": a match's rule, by
+# its name in Settings.
+studio-when-battle-mark-knockout = At the end of the player's play in a stage where Cleared would be said (a plain clear, or ABSOLUTE DITO), in its place: an attack they sent was still on its way or under way when the one it was sent to went out. The highest mark.
+studio-when-battle-mark-climbed-back = As the marks above, where none higher was earned: under "Charts: Adaptive", the player stepped down, later stepped up, and ended on a chart as hard as the one they started on, or harder.
+studio-when-battle-mark-every-shock-dodged = As the marks above, where none higher was earned: shocks reached the player's field and they stepped on none of them.
+studio-when-battle-mark-never-in-trouble = As the marks above, where none higher was earned: an attack reached the player's field and their life never went under half.
 
 ## A line's zone, under its name and when it is said.
 

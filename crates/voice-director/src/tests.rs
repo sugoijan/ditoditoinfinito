@@ -69,6 +69,7 @@ fn fallbacks() -> BTreeMap<String, Vec<String>> {
         ("gameplay lamp glorious flag", flag.collect()),
         ("evaluation grade sss", vec!["evaluation aaa"]),
         ("battle stage second", vec!["battle stage not won"]),
+        ("battle mark every shock dodged", vec![cleared]),
     ] {
         f.insert(
             line.to_string(),

@@ -1719,10 +1719,10 @@ fn a_stepmania_pack_speaks_through_each_kind_of_play() {
 /// The game's fallbacks are one table, the library's chains
 /// (`Line::chain`): the director's draft (`ddi_voice_director::
 /// draft_fallbacks`, which the study reads) names only the lines that have
-/// none there (round EA, B2): the marks, which the library does not know,
-/// and step 5's comments (round S5b), which fall back on the chart's own
-/// comment by StepMania's rule (`Asked`) and which the draft, with no
-/// chart, stands in for with general.
+/// none there (round EA, B2): step 5's comments (round S5b), which fall
+/// back on the chart's own comment by StepMania's rule (`Asked`) and which
+/// the draft, with no chart, stands in for with general. (The marks left
+/// it in round MK2, once the library knew them.)
 #[test]
 fn the_draft_s_fallbacks_are_only_for_lines_without_a_chain() {
     let drafted: Vec<String> = ddi_voice_director::draft_fallbacks()

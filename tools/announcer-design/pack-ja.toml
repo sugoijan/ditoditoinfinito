@@ -553,3 +553,21 @@ texts = ["対戦三位！", "総合三位。よく戦った！"]
 [[line]]
 folder = "battle match placed"
 texts = ["対戦終了。よく戦った！", "対戦はここまで。おつかれさま！"]
+
+# A stage's marks (since 2026-12-20): drafts, round MK2.
+
+[[line]]
+folder = "battle mark knockout"
+texts = ["ノックアウト！", "きみの攻撃中に、相手がアウト！"]
+
+[[line]]
+folder = "battle mark climbed back"
+texts = ["はい上がった！", "一度下がって、また上がってきた！"]
+
+[[line]]
+folder = "battle mark every shock dodged"
+texts = ["ショックを全部よけた！", "ショックはひとつも踏まなかった！"]
+
+[[line]]
+folder = "battle mark never in trouble"
+texts = ["一度もピンチにならなかった！", "攻撃を受けても、ずっと余裕！"]

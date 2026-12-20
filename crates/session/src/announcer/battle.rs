@@ -170,11 +170,12 @@ pub fn end_line(line: Line) -> bool {
 /// line on the results (DDI's letters and what they fall back on, a
 /// fail's `evaluation e`; plan `announcer-revamp`, section 2.21), and
 /// since step 3 the retort, against the player's own combo lines (round
-/// S3b). The rest of a play's lines are left out of a stage.
+/// S3b), and since round MK2 a stage's marks, in cleared's place (plan
+/// section 2.23). The rest of a play's lines are left out of a stage.
 pub fn stage_speaks(line: Line) -> bool {
     use ddi_library::announcer::{Grade, Lamp, Letter};
     match line {
-        Line::Battle(_) | Line::HereWeGo | Line::Quit | Line::Retort => true,
+        Line::Battle(_) | Line::Mark(_) | Line::HereWeGo | Line::Quit | Line::Retort => true,
         Line::Lamp(_) | Line::Letter(_) | Line::Grade(Grade::E) => true,
         l if l.is_combo() || end_line(l) => true,
         _ => Event::ALL
@@ -332,6 +333,8 @@ mod tests {
                     // Step 3's retort, against the player's own combo
                     // lines (round S3b).
                     | Line::Retort
+                    // A stage's marks, in cleared's place (round MK2).
+                    | Line::Mark(_)
             );
             assert_eq!(kept, expected, "{line:?}");
         }

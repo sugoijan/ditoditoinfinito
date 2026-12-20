@@ -855,7 +855,8 @@ impl Rules {
 /// `ddi_library::announcer::Line::chain` says, the one table of them,
 /// which a pack's builder gives beside these (round EA, B2: the lamps',
 /// the letters', the places', the remarks' and spot clean first's left
-/// this copy of it).
+/// this copy of it; the marks', `battle mark …`, in round MK2, once the
+/// game knew them: each on cleared).
 pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
     [
         // Song select's comments of the player model (step 5): in the
@@ -878,10 +879,6 @@ pub fn draft_fallbacks() -> BTreeMap<String, Vec<String>> {
             "select music comment comfortable",
             &["select music comment general"],
         ),
-        // A battle stage's mark (decided 2026-12-16, the marks a design of
-        // their own), said at the play's end in place of cleared: where a
-        // pack has no line for it, cleared.
-        ("battle mark every shock dodged", &["gameplay cleared"]),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect()))
