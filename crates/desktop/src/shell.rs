@@ -889,8 +889,10 @@ impl Shell {
         self.play.display = display_fingerprint(&window);
         self.play.refresh_hint = refresh_rate(&window);
         self.pacer.set_refresh_hint(self.play.refresh_hint);
+        crate::diagnostics::set_refresh(self.play.refresh_hint);
         self.play.graphics = format!("{:?}", adapter.get_info().backend);
         crate::online::set_gpu(adapter.get_info().backend);
+        crate::diagnostics::set_graphics(adapter.get_info().backend);
         {
             // The log's line of the graphics (a device's model, never a
             // person's).
@@ -2137,6 +2139,7 @@ impl Shell {
             if let Some(s) = self.window() {
                 self.play.refresh_hint = refresh_rate(&s.window);
                 self.pacer.set_refresh_hint(self.play.refresh_hint);
+                crate::diagnostics::set_refresh(self.play.refresh_hint);
             }
             // Calibration's page says the delays of these (round SF), and
             // Settings, where it is open, marks their cards.

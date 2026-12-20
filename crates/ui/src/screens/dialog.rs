@@ -627,7 +627,12 @@ impl Screen for DetailsDialog {
         }
         let buttons = self.buttons(&d);
         c.extend(button_rows(&env, &buttons, buttons.len(), [x, y, w, h], 180.0));
-        self.env.state.borrow_mut().page_items = buttons.iter().map(|(n, _, _)| n.to_string()).collect();
+        {
+            let mut st = self.env.state.borrow_mut();
+            st.page_items = buttons.iter().map(|(n, _, _)| n.to_string()).collect();
+            st.details = d.paragraphs.iter().map(|p| p.text.clone()).collect();
+            st.details_copy = d.copy_text.clone();
+        }
         fitted_dialog(c, screen, h, scale)
     }
 

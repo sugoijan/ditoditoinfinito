@@ -689,6 +689,15 @@ fn pick() -> usize {
 }
 
 impl OptionsPlatform for Desktop {
+    /// The build, the system, the window's backend and refresh rate, and
+    /// the sound output's settings (`crate::diagnostics`).
+    fn diagnostics(&self) -> ddi_platform::diagnostics::Facts {
+        match &self.0.sound {
+            Some(sound) => crate::diagnostics::facts(Some(&sound.borrow().audio)),
+            None => crate::diagnostics::facts(None),
+        }
+    }
+
     fn sample(&self, play: bool, volume: f32, _cx: &mut Cx) -> bool {
         let (Some(sound), Some(song)) = (&self.0.sound, sample_song()) else {
             return false;

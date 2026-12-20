@@ -660,6 +660,12 @@ impl GameLoop {
         perf::frame_start(time_ms);
         self.fit_canvas();
         let second = self.view.tick(time_ms);
+        // Settings' Diagnostics: the refresh rate as the play measures it.
+        if second.is_some()
+            && let Some(hz) = self.view.fps.refresh_estimate()
+        {
+            crate::diagnostics::note_refresh(crate::web::display::snap_refresh_rate(hz));
+        }
         // As a movie that costs frames would: not while it is paused.
         if self.slow
             && !self.view.movies.paused()

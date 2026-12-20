@@ -3003,6 +3003,10 @@ fn publish_now(h: &Host) {
         set(&o, "scroll", st.scroll.into());
         set(&o, "notice", st.notice.as_str().into());
         set(&o, "pageItems", strings(&st.page_items));
+        // A Details dialog's paragraphs as drawn and what its Copy copies
+        // (Settings' Diagnostics, a controller's Details).
+        set(&o, "details", strings(&st.details));
+        set(&o, "detailsCopy", st.details_copy.as_str().into());
         // The start prompt (plan `start-prompt`).
         set(
             &o,

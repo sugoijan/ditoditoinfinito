@@ -32,6 +32,7 @@ pub mod chat;
 pub mod chooser_music;
 pub mod clock;
 pub mod devices;
+pub mod diagnostics;
 pub mod display_link;
 pub mod editor;
 pub mod editor_audio;

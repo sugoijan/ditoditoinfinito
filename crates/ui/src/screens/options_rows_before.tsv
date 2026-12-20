@@ -134,6 +134,7 @@ full-Web-ddi	Advanced	share.about	Advanced	What a share is		0	None	-	in General
 full-Web-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	5eb35f961d7ec762	in General
 full-Web-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	2b9f6a3d52a13b25	in General
 full-Web-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Web-ddi	Advanced	diagnostics	Advanced	Diagnostics	Open	0	None	-	in General
 full-Web-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
 full-Web-ddi	Basic	speed
 full-Web-ddi	Basic	reverse
@@ -355,6 +356,7 @@ full-Web-itg	Advanced	share.about	Advanced	What a share is		0	None	-	in General
 full-Web-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	cb6d724c4a3b6f31	in General
 full-Web-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	ce1ddd560672fc9e	in General
 full-Web-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Web-itg	Advanced	diagnostics	Advanced	Diagnostics	Open	0	None	-	in General
 full-Web-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
 full-Web-itg	Basic	speed
 full-Web-itg	Basic	reverse
@@ -569,6 +571,7 @@ full-Desktop-ddi	Advanced	share.about	Advanced	What a share is		0	None	-	in Gene
 full-Desktop-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	5eb35f961d7ec762	in General
 full-Desktop-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	2b9f6a3d52a13b25	in General
 full-Desktop-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Desktop-ddi	Advanced	diagnostics	Advanced	Diagnostics	Open	0	None	-	in General
 full-Desktop-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
 full-Desktop-ddi	Basic	speed
 full-Desktop-ddi	Basic	reverse
@@ -789,6 +792,7 @@ full-Desktop-itg	Advanced	share.about	Advanced	What a share is		0	None	-	in Gene
 full-Desktop-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	cb6d724c4a3b6f31	in General
 full-Desktop-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	ce1ddd560672fc9e	in General
 full-Desktop-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+full-Desktop-itg	Advanced	diagnostics	Advanced	Diagnostics	Open	0	None	-	in General
 full-Desktop-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in General
 full-Desktop-itg	Basic	speed
 full-Desktop-itg	Basic	reverse
@@ -985,6 +989,7 @@ new-Web	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
 new-Web	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	61dba5fd583c1761	in General
 new-Web	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	6b3db170891b042c	in General
 new-Web	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+new-Web	Advanced	diagnostics	Advanced	Diagnostics	Open	0	None	-	in General
 new-Web	Basic	speed
 new-Web	Basic	reverse
 new-Web	Basic	cut
@@ -1175,6 +1180,7 @@ new-Desktop	Advanced	terms	Basic	Terms of use	Read	0	None	-	in General
 new-Desktop	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	61dba5fd583c1761	in General
 new-Desktop	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	6b3db170891b042c	in General
 new-Desktop	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in General
+new-Desktop	Advanced	diagnostics	Advanced	Diagnostics	Open	0	None	-	in General
 new-Desktop	Basic	speed
 new-Desktop	Basic	reverse
 new-Desktop	Basic	cut

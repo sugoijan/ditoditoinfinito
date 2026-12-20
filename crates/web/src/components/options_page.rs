@@ -598,6 +598,12 @@ fn stop_sample(shared: &Rc<Shared>) {
 struct Web(Rc<Shared>);
 
 impl OptionsPlatform for Web {
+    /// The build, the system and browser, the backend, and the sound and
+    /// refresh rate as the last play measured them (`crate::diagnostics`).
+    fn diagnostics(&self) -> ddi_platform::diagnostics::Facts {
+        crate::diagnostics::facts()
+    }
+
     fn sample(&self, play: bool, _volume: f32, cx: &mut Cx) -> bool {
         let shared = &self.0;
         if !play {

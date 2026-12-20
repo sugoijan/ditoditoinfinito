@@ -29,6 +29,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::options as m;
 
 use super::data::{OptionDef, OptionSection, Platform};
+use super::options_diagnostics::DIAGNOSTICS;
 use super::options_levels::{EXPERIMENTAL, SHOW_ADVANCED};
 
 /// What a group holds, in its order.
@@ -489,6 +490,8 @@ pub const TREE: &[Branch] = &[
                     Row("graphics"),
                     Row("debug"),
                     Row("demo"),
+                    // Where the diagnostics' row shows: one line to move.
+                    Row(DIAGNOSTICS),
                     Row(EXPERIMENTAL),
                 ],
             },

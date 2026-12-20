@@ -143,6 +143,8 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("graphics", Advanced),
     ("debug", Advanced),
     ("demo", Advanced),
+    // What a bug report needs, to look at and copy: Advanced alone.
+    (super::options_diagnostics::DIAGNOSTICS, Advanced),
     // The experimental settings' screen (stage 4): listed once opened,
     // its switches counted among Interface's changes at Basic.
     (EXPERIMENTAL, Advanced),

@@ -126,6 +126,16 @@ impl OptionsPlatform for Fake {
     fn check_twitch(&self) {
         self.log.borrow_mut().push("check twitch".into());
     }
+    fn diagnostics(&self) -> ddi_platform::diagnostics::Facts {
+        self.log.borrow_mut().push("diagnostics".into());
+        ddi_platform::diagnostics::Facts {
+            shell: ddi_platform::diagnostics::Shell::Desktop,
+            version: "0.1.0".into(),
+            system: Some("macOS 26.1".into()),
+            graphics: Some(ddi_platform::diagnostics::Graphics::Metal),
+            ..Default::default()
+        }
+    }
 }
 
 thread_local! {
@@ -5116,8 +5126,9 @@ fn the_find_field_folds_its_names_once() {
     // its fade, their group's name and words (606 before). Round S10:
     // Announcer lines, its name and its four values (616 before). Round
     // RT: Stage results, its name, description and two values (621
+    // before). Troubleshooting's Diagnostics row: five texts more (626
     // before).
-    assert_eq!((first, keys), ((626, 4), vec![1, 1, 1]));
+    assert_eq!((first, keys), ((631, 4), vec![1, 1, 1]));
 }
 
 /// Settings' cards lay their bands out once an arrow less (the state's
@@ -5854,4 +5865,54 @@ fn no_heading_lies_under_a_card() {
         r.h.run(0.05);
     }
     assert!(sections.iter().any(|s| s == "Sound"), "{sections:?}");
+}
+
+/// Troubleshooting's Diagnostics: its row opens the preview of what the
+/// platform says; Close copies nothing; Copy asks the shell to copy the
+/// lines as shown (English here), once, and the preview stays.
+#[test]
+fn diagnostics_are_shown_and_copied_only_on_copy() {
+    use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
+    ddi_l10n::set_language("en");
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row(DIAGNOSTICS);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    assert!(r.logged("diagnostics"));
+    let texts = r.h.texts();
+    for line in [
+        "System: macOS 26.1",
+        "Graphics: Metal",
+        "Standard controllers: 1",
+    ] {
+        assert!(texts.iter().any(|t| t == line), "{line} in {texts:?}");
+    }
+    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(_)));
+    assert_eq!(copies(&r), 0, "nothing copied by opening it");
+    r.h.tap(PointerKind::Mouse, "Close");
+    r.h.run(0.3);
+    assert_ne!(r.top(), DIAGNOSTICS_DIALOG);
+    assert_eq!(copies(&r), 0, "nothing copied by closing it");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    r.h.tap(PointerKind::Mouse, "Copy");
+    r.h.run(0.3);
+    let (shown, copy) = {
+        let st = r.state.borrow();
+        (st.details[1..].join("\n"), st.details_copy.clone())
+    };
+    assert_eq!(shown, copy, "the preview is what is copied");
+    assert!(
+        copy.starts_with("Version: 0.1.0\nBuild: desktop\nSystem: macOS 26.1\n"),
+        "{copy}"
+    );
+    assert_eq!(
+        r.h.requested(|q| matches!(q, UiRequest::CopyText(t) if *t == copy)),
+        1
+    );
+    assert_eq!(copies(&r), 1);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG, "the preview stays after Copy");
 }

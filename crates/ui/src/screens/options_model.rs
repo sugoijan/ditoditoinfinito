@@ -540,6 +540,9 @@ pub enum Act {
     ShareToken,
     /// Open the shares dialog (the shell reads the listing into it).
     ListShares,
+    /// Troubleshooting's Diagnostics: its dialog, from what the platform
+    /// says ([`super::options_shell::OptionsPlatform::diagnostics`]).
+    Diagnostics,
     /// Open the privacy note's page (`credits::privacy_url`; in the
     /// press, the browser opening a tab only from one).
     Privacy,
@@ -2243,6 +2246,13 @@ impl OptionsModel {
                     m::debug_description(),
                 ),
                 demo,
+                actions(
+                    super::options_diagnostics::DIAGNOSTICS,
+                    m::diagnostics(),
+                    [common::open()],
+                    "",
+                    m::diagnostics_description(),
+                ),
         ];
         // The experimental settings' screen, once it was opened or while
         // anything on it is changed (plan `ui-levels`, stage 4).
@@ -3574,6 +3584,7 @@ impl OptionsModel {
             ("sample", _) => Act::Sample,
             ("demo", b) => Act::Demo { gl: b == 1 },
             (EXPERIMENTAL, _) => Act::Experimental,
+            (super::options_diagnostics::DIAGNOSTICS, _) => Act::Diagnostics,
             ("noteskin.remove", _) => match self.settings.noteskin.clone() {
                 Some(k) => Act::Confirm(Reset::Noteskin(k)),
                 None => Act::Nothing,

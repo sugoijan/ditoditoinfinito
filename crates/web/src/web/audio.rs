@@ -464,6 +464,18 @@ impl WebAudio {
         )
     }
 
+    /// The output's settings for Settings' Diagnostics: its rate, the
+    /// channels its destination takes, and the two latencies together,
+    /// unbucketed (never anything that names the device).
+    pub(crate) fn diagnostics(&self) -> ddi_platform::diagnostics::AudioFacts {
+        let latency = (self.output_latency() + self.base_latency()) * 1000.0;
+        ddi_platform::diagnostics::AudioFacts {
+            rate_hz: Some(self.ctx.sample_rate().round() as u32),
+            channels: Some(self.ctx.destination().channel_count()),
+            output_latency_ms: (latency > 0.0).then_some(latency),
+        }
+    }
+
     /// `(contextTime, performanceTime)` from `getOutputTimestamp()`, as
     /// [`read_audio_clock`] left them with `now_ctx` and `now_perf`, or
     /// `None` if unsupported, implausible, or the context is not running (a

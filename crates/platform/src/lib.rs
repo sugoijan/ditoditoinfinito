@@ -175,6 +175,7 @@ pub struct DeviceProfile {
 #[cfg(feature = "decode")]
 pub mod decode;
 pub mod devices;
+pub mod diagnostics;
 pub use devices::{AudioLink, DeviceFacts};
 #[cfg(feature = "decode-all")]
 pub mod decode_all;

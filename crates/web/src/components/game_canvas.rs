@@ -1606,6 +1606,9 @@ impl GameCanvas {
                 }
                 // Probe the devices now that the context is running.
                 let refresh = self.refresh_hz();
+                // Settings' Diagnostics: the output's settings, never its
+                // name.
+                crate::diagnostics::note_audio(audio.diagnostics());
                 let profile = DeviceProfile {
                     audio: audio.fingerprint(),
                     display: crate::web::display::fingerprint(refresh),

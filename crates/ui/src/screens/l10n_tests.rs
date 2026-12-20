@@ -3516,6 +3516,41 @@ fn walk() -> BTreeSet<String> {
                 shown(&mut h, &mut found);
             }
         }
+        // Troubleshooting's Diagnostics, on each shell, everything known
+        // and nothing, its Copy pressed too.
+        {
+            use super::options_diagnostics::{Report, dialog};
+            use ddi_platform::diagnostics::{AudioFacts, Facts, Graphics, Shell};
+            let full = |shell| Facts {
+                shell,
+                version: "0.1.0".into(),
+                profile: Some("desktop".into()),
+                system: Some("macOS 26.1".into()),
+                architecture: Some("aarch64".into()),
+                browser: Some("Firefox 146".into()),
+                graphics: Some(Graphics::Metal),
+                audio: AudioFacts {
+                    rate_hz: Some(48_000),
+                    channels: Some(2),
+                    output_latency_ms: Some(10.7),
+                },
+                refresh_hz: Some(120.0),
+            };
+            for facts in [full(Shell::Desktop), full(Shell::Web), Facts::default()] {
+                let report = Report {
+                    facts,
+                    audio_offset_ms: 12.0,
+                    visual_offset_ms: -3.0,
+                    gamepads: 1,
+                    other_pads: 1,
+                };
+                let mut h = harness();
+                h.push(dialog(env.clone(), report));
+                shown(&mut h, &mut found);
+                h.tap(crate::PointerKind::Mouse, "Copy");
+                shown(&mut h, &mut found);
+            }
+        }
     }
     // Options' rows on each shell, every value of each, and the
     // confirmations.

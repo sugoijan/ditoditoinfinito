@@ -95,6 +95,7 @@ pub mod numbers;
 pub mod online;
 pub mod online_home;
 pub mod options;
+pub mod options_diagnostics;
 pub mod options_dialogs;
 pub mod options_levels;
 pub mod options_battle;
@@ -315,6 +316,10 @@ pub struct ThemeState {
     /// A page: those of its `page_items` shown off (a result's Play or
     /// Add to room while a search runs), which a press does nothing to.
     pub page_off: Vec<String>,
+    /// A Details dialog over Settings (`dialog::DetailsDialog`): its
+    /// paragraphs as drawn, then what its Copy copies, for tests.
+    pub details: Vec<String>,
+    pub details_copy: String,
     /// Song select: plays start autoplayed.
     pub autoplay: bool,
     pub page_focus: i32,

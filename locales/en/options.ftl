@@ -972,6 +972,82 @@ options-demo-play = Play
 options-demo-webgl2 = On WebGL2
 options-demo-description = Diagnostics: a bundled song played by itself (WebGL2 forces the fallback renderer).
 
+# A row under Troubleshooting, at the Advanced level alone: its button
+# ("Open") shows a dialog with what a bug report needs to know of the
+# game's build and this device, and Copy. Nothing is sent or saved.
+options-diagnostics = Diagnostics
+options-diagnostics-description = The game's version and this device's settings for a bug report, shown before you copy them. Nothing is sent and nothing is saved.
+
+# The dialog's title.
+options-diagnostics-title = Diagnostics
+# Under the title, wrapped over the dialog's width (about 70 letters a line).
+options-diagnostics-note = Copy puts these lines on the clipboard, in English, for you to paste into a report. Nothing is sent. No names, folders or device identifiers are included.
+# The dialog's button copying the lines, and its label once it did.
+options-diagnostics-copy = Copy
+options-diagnostics-copied = Copied
+
+# The dialog's lines, one fact each: a label, then its value after a
+# colon. The copied text is English whatever the language; these show
+# the same facts in the player's language. Values are data (numbers,
+# names of systems and of graphics backends).
+# Variables:
+#   $version (String) - the game's version ("0.1.0")
+options-diagnostics-version = Version: { $version }
+# Which build of the game runs: the web's or the desktop app's.
+# Variables:
+#   $platform (String) - web or desktop
+options-diagnostics-build = Build: { $platform ->
+    [web] web
+   *[desktop] desktop
+}
+# Variables:
+#   $profile (String) - how the desktop app was built ("release", "debug"; a word of the build's, not translated)
+options-diagnostics-profile = Build profile: { $profile }
+# Variables:
+#   $system (String) - the operating system and its version as the system reports them ("macOS 26.1")
+options-diagnostics-system = System: { $system }
+# Variables:
+#   $architecture (String) - the processor's architecture ("aarch64", "x86_64")
+options-diagnostics-architecture = Architecture: { $architecture }
+# Variables:
+#   $browser (String) - the browser and its version ("Firefox 146")
+options-diagnostics-browser = Browser: { $browser }
+# Variables:
+#   $graphics (String) - what draws the game ("Metal", "WebGPU", "WebGL 2")
+options-diagnostics-graphics = Graphics: { $graphics }
+# The sound output's sample rate.
+# Variables:
+#   $hz (String) - hertz, a whole number ("48000")
+options-diagnostics-rate = Sample rate: { $hz } Hz
+# The sound output's channels (2 for stereo).
+# Variables:
+#   $count (String) - the number ("2")
+options-diagnostics-channels = Output channels: { $count }
+# How long the sound takes from the game to the speakers or headphones.
+# Variables:
+#   $ms (String) - milliseconds ("11", "10.7")
+options-diagnostics-latency = Output latency: { $ms } ms
+# The display's refresh rate.
+# Variables:
+#   $hz (String) - hertz ("120")
+options-diagnostics-refresh = Refresh rate: { $hz } Hz
+# The audio offset in effect on the sound output in use.
+# Variables:
+#   $ms (String) - milliseconds with a sign ("+12", "-3", "0")
+options-diagnostics-audio-offset = Audio offset: { $ms } ms
+# The visual offset in effect on the display in use.
+# Variables:
+#   $ms (String) - milliseconds with a sign ("+12", "-3", "0")
+options-diagnostics-visual-offset = Visual offset: { $ms } ms
+# Controllers connected now with the standard layout of buttons.
+# Variables:
+#   $count (String) - the number ("1")
+options-diagnostics-gamepads = Standard controllers: { $count }
+# Controllers connected now without the standard layout (most dance pads).
+# Variables:
+#   $count (String) - the number ("1")
+options-diagnostics-other-pads = Other controllers: { $count }
+
 # Opens the experimental settings screen (switches for testing the game),
 # listed here once that screen was opened on this device or something on
 # it is changed; its button is "Open".

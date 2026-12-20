@@ -473,6 +473,30 @@ options-demo = オートプレイのデモ
 options-demo-play = 再生
 options-demo-webgl2 = WebGL2で
 options-demo-description = 診断用：同梱の曲を自動で再生します（WebGL2では代替の描画方式を使います）。
+options-diagnostics = 診断情報
+options-diagnostics-description = 不具合の報告のために、ゲームのバージョンとこのデバイスの設定を表示し、確認してからコピーできます。送信も保存もしません。
+options-diagnostics-title = 診断情報
+options-diagnostics-note = 「コピー」を押すと、これらの行を英語でクリップボードに入れます。報告に貼り付けて使えます。送信はしません。名前、フォルダー、デバイスの識別子は含みません。
+options-diagnostics-copy = コピー
+options-diagnostics-copied = コピーしました
+options-diagnostics-version = バージョン：{ $version }
+options-diagnostics-build = ビルド：{ $platform ->
+    [web] Web版
+   *[desktop] デスクトップ版
+}
+options-diagnostics-profile = ビルドプロファイル：{ $profile }
+options-diagnostics-system = システム：{ $system }
+options-diagnostics-architecture = アーキテクチャ：{ $architecture }
+options-diagnostics-browser = ブラウザー：{ $browser }
+options-diagnostics-graphics = グラフィックス：{ $graphics }
+options-diagnostics-rate = サンプリング周波数：{ $hz } Hz
+options-diagnostics-channels = 出力チャンネル数：{ $count }
+options-diagnostics-latency = 出力遅延：{ $ms } ms
+options-diagnostics-refresh = リフレッシュレート：{ $hz } Hz
+options-diagnostics-audio-offset = 音声オフセット：{ $ms } ms
+options-diagnostics-visual-offset = 表示オフセット：{ $ms } ms
+options-diagnostics-gamepads = 標準のボタン配置のコントローラー：{ $count }
+options-diagnostics-other-pads = その他のコントローラー：{ $count }
 options-experimental = 実験的な設定
 options-experimental-changed = { $count ->
    *[other] { $count }件変更

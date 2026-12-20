@@ -1,0 +1,213 @@
+//! What a shell knows of the game's build and of this device for a bug
+//! report (Settings → General → Troubleshooting's diagnostics; plan
+//! `steam`, "Early Access feedback"): facts in fixed fields, worded by
+//! the UI. Nothing here is a name, a path or an id: the audio output and
+//! the display are their settings (a rate, a latency, a channel count, a
+//! refresh rate), never their names, and the system is its name and
+//! version as the platform reports them. A field the shell does not know
+//! is `None`, left out of the report rather than guessed.
+
+/// Which shell the game runs in.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Shell {
+    #[default]
+    Web,
+    Desktop,
+}
+
+/// What draws the game.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Graphics {
+    WebGpu,
+    WebGl2,
+    Metal,
+    Vulkan,
+    Dx12,
+    Gl,
+    /// A backend of no other name here.
+    Other,
+}
+
+impl Graphics {
+    /// Its name as its makers write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Graphics::WebGpu => "WebGPU",
+            Graphics::WebGl2 => "WebGL 2",
+            Graphics::Metal => "Metal",
+            Graphics::Vulkan => "Vulkan",
+            Graphics::Dx12 => "Direct3D 12",
+            Graphics::Gl => "OpenGL",
+            Graphics::Other => "other",
+        }
+    }
+}
+
+/// The sound output's settings, as the shell opened it (never its name).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AudioFacts {
+    /// Sample rate, Hz.
+    pub rate_hz: Option<u32>,
+    /// Output channels.
+    pub channels: Option<u32>,
+    /// Output latency as the shell reckons it, milliseconds.
+    pub output_latency_ms: Option<f64>,
+}
+
+/// What a shell tells the diagnostics.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facts {
+    pub shell: Shell,
+    /// The game's version (`CARGO_PKG_VERSION`).
+    pub version: String,
+    /// The build's profile (desktop's `debug`, `desktop`, `release`).
+    pub profile: Option<String>,
+    /// The operating system and its version, as the platform reports them
+    /// ("macOS 26.1", the web's "macOS" alone: browsers freeze theirs).
+    pub system: Option<String>,
+    /// The processor's architecture (`aarch64`, `x86_64`).
+    pub architecture: Option<String>,
+    /// The browser and its major version (the web's: "Firefox 146").
+    pub browser: Option<String>,
+    pub graphics: Option<Graphics>,
+    pub audio: AudioFacts,
+    /// The display's refresh rate, Hz, where the shell knows it (the
+    /// system's on desktop; on the web, as a play measured it).
+    pub refresh_hz: Option<f64>,
+}
+
+/// The system's name in a browser's User-Agent, by its family alone (the
+/// versions browsers write there are frozen): `None` where it says none
+/// known. `touch_points` tells an iPad asking for desktop pages from a
+/// Mac.
+pub fn web_system(user_agent: &str, touch_points: u32) -> Option<&'static str> {
+    let has = |s: &str| user_agent.contains(s);
+    Some(if has("iPhone") || has("iPod") {
+        "iOS"
+    } else if has("iPad") || (has("Macintosh") && touch_points > 1) {
+        "iPadOS"
+    } else if has("Android") {
+        "Android"
+    } else if has("CrOS") {
+        "ChromeOS"
+    } else if has("Windows") {
+        "Windows"
+    } else if has("Macintosh") || has("Mac OS X") {
+        "macOS"
+    } else if has("Linux") || has("X11") {
+        "Linux"
+    } else {
+        return None;
+    })
+}
+
+/// The browser in a User-Agent and its major version ("Firefox 146"),
+/// `None` where it is none of the browsers named here.
+pub fn web_browser(user_agent: &str) -> Option<String> {
+    // The most particular first: Edge and Opera say Chrome too, Chrome
+    // says Safari, every iOS browser is Safari's engine under its own
+    // word.
+    const BROWSERS: [(&str, &str); 8] = [
+        ("Edg/", "Edge"),
+        ("EdgiOS/", "Edge"),
+        ("OPR/", "Opera"),
+        ("FxiOS/", "Firefox"),
+        ("Firefox/", "Firefox"),
+        ("CriOS/", "Chrome"),
+        ("Chrome/", "Chrome"),
+        ("Version/", "Safari"),
+    ];
+    BROWSERS.iter().find_map(|(token, name)| {
+        let at = user_agent.find(token)? + token.len();
+        let major: String = user_agent[at..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        if *token == "Version/" && !user_agent.contains("Safari/") {
+            return None;
+        }
+        (!major.is_empty() && major.len() <= 4).then(|| format!("{name} {major}"))
+    })
+}
+
+/// Linux's distribution from `/etc/os-release`'s text: its `NAME` and
+/// `VERSION_ID` ("Ubuntu 24.04"), `None` without a name.
+pub fn os_release(text: &str) -> Option<String> {
+    let value = |key: &str| {
+        text.lines().find_map(|l| {
+            let v = l.strip_prefix(key)?.strip_prefix('=')?;
+            let v = v.trim().trim_matches('"').trim_matches('\'').trim();
+            (!v.is_empty()).then(|| v.to_string())
+        })
+    };
+    let name = value("NAME")?;
+    // A line of system data, never more than a line's worth.
+    if name.len() > 64 || name.chars().any(char::is_control) {
+        return None;
+    }
+    Some(match value("VERSION_ID").filter(|v| v.len() <= 32) {
+        Some(version) => format!("{name} {version}"),
+        None => name,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_browser_is_named_by_its_own_word_and_major_version() {
+        let cases = [
+            (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0",
+                Some("Firefox 146"),
+                Some("macOS"),
+            ),
+            (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+                Some("Chrome 141"),
+                Some("Windows"),
+            ),
+            (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+                Some("Edge 141"),
+                Some("Windows"),
+            ),
+            (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+                Some("Safari 26"),
+                Some("macOS"),
+            ),
+            (
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1",
+                Some("Chrome 141"),
+                Some("iOS"),
+            ),
+            (
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.0.0 Safari/537.36",
+                Some("Chrome 141"),
+                Some("Linux"),
+            ),
+            ("Something else", None, None),
+        ];
+        for (ua, browser, system) in cases {
+            assert_eq!(web_browser(ua).as_deref(), browser, "{ua}");
+            assert_eq!(web_system(ua, 0), system, "{ua}");
+        }
+        assert_eq!(
+            web_system("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5),
+            Some("iPadOS")
+        );
+    }
+
+    #[test]
+    fn os_release_gives_the_name_and_version_alone() {
+        let text = "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nHOME_URL=\"https://example.invalid/\"\n";
+        assert_eq!(os_release(text).as_deref(), Some("Ubuntu 24.04"));
+        assert_eq!(
+            os_release("NAME=Arch Linux\nBUILD_ID=rolling\n").as_deref(),
+            Some("Arch Linux")
+        );
+        assert_eq!(os_release("ID=x\n"), None);
+    }
+}

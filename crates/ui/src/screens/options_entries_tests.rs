@@ -19,7 +19,8 @@
 //! for the settings' new field (`stage_results`), its blocks' counts the
 //! same, their digests anew (the lines not compared with those before),
 //! then for Battle → Stage results' row and its two word tiles, every
-//! other line the same;
+//! other line the same; then for General → Troubleshooting's Diagnostics
+//! row (a button, no chooser, no card), every other line the same;
 //! write it again only on purpose, for a change that changes what a row opens:
 //! `DDI_WRITE_OPTIONS_ENTRIES=<dir> cargo test -p ddi-ui --lib
 //! options_entries_tests` (the record and the lines in `<dir>`).

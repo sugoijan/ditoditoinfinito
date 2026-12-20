@@ -125,6 +125,16 @@ pub trait OptionsPlatform {
     /// once. Where it asks first (a plugin switched on), the rows stay as
     /// they were meanwhile, and its answer sends them through the feed.
     fn section_row(&self, _call: &OptionsCall, _cx: &mut Cx) {}
+    /// What Troubleshooting's Diagnostics says of the build and this
+    /// device, read as its dialog opens: facts, never a name, a path or
+    /// an id (`ddi_platform::diagnostics`). The default knows nothing of
+    /// the device.
+    fn diagnostics(&self) -> ddi_platform::diagnostics::Facts {
+        ddi_platform::diagnostics::Facts {
+            version: env!("CARGO_PKG_VERSION").into(),
+            ..Default::default()
+        }
+    }
     /// Opens share `id` in the game (its song select, over the options);
     /// `false` where the platform cannot, and the link opens instead.
     fn open_share(&self, _id: &str, _cx: &mut Cx) -> bool {
@@ -623,6 +633,21 @@ fn call_with(
             );
         }
         Act::Export => platform.export(),
+        Act::Diagnostics => {
+            let report = {
+                let m = model.borrow();
+                super::options_diagnostics::report(
+                    &m.settings,
+                    &m.world.connected,
+                    platform.diagnostics(),
+                    &super::calibration::in_use(),
+                )
+            };
+            cx.overlay(
+                super::options_diagnostics::dialog(env.clone(), report),
+                true,
+            );
+        }
         Act::Privacy => cx.request(crate::UiRequest::OpenUrl(super::credits::privacy_url())),
         Act::Terms => cx.request(crate::UiRequest::OpenUrl(super::credits::terms_url())),
         Act::Rejudge => {
