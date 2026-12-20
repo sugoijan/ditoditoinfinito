@@ -2,7 +2,8 @@
 //! (plan `ddi-estimator`; round E3, proposed, nothing reads it yet): at
 //! each balanced CPU level, each part's expected DDI points and the most
 //! it could give, so that an expectation over any run of parts (the
-//! announcer evaluation's trend over its last eight bars) is their sum.
+//! announcer evaluation's trend over its last eight bars) is their sum,
+//! and how far one play's trend there strays from it.
 use crate::{features, technical};
 use ddi_chart::{ChartDigest, Song};
 use serde::Serialize;
@@ -13,6 +14,10 @@ pub const EXPECTED_PARTS: &str = "lane-parts-v0";
 /// The most source notes the readout answers: the song-select fallback's
 /// own limit ([`crate::estimate_for_song_select`] integrates through it).
 pub const PARTS_MOST_NOTES: usize = 3200;
+
+/// The parts with a most the trend's spread reads (the evaluation's
+/// trend reads its last eight bars).
+pub const TREND_PARTS: usize = 8;
 
 /// The slack the trouble spots place a judgment with (song seconds): a
 /// time is read 1 ms later before it is put in its part, so that a note
@@ -29,6 +34,11 @@ pub struct PartPoints {
     /// Zero where the part has no head and no hold's end: then its
     /// points are a mine's expected cost or zero.
     pub most: f64,
+    /// The standard deviation from play to play, in points of accuracy
+    /// (percent), of the trend whose window ends at this part: the last
+    /// [`TREND_PARTS`] parts with a most up to it and the parts between
+    /// ([`expected_parts`]). Zero where no part up to it has a most.
+    pub trend_sd: f64,
 }
 
 /// A chart's expected points and most by part ([`expected_parts`]).
@@ -56,6 +66,7 @@ pub fn part_of(bounds: &[i64], seconds: f64) -> usize {
 
 /// Chart `index` of `song`, read by the parts `bounds` makes: the
 /// expected DDI points and most of each part at each balanced CPU level,
+/// and the spread of the trend over [`TREND_PARTS`] parts ending there,
 /// under DDI Normal Practice at 1× with Boos off, from the song-select
 /// fallback's lane integration (balanced skills, its cross quadrature
 /// over timing lean and play form).
@@ -71,6 +82,15 @@ pub fn part_of(bounds: &[i64], seconds: f64) -> usize {
 /// evaluation counts it, else to its end. Summed over every part, points
 /// over most give the fallback's whole-song accuracy at that level.
 ///
+/// The trend's spread (`trend_sd`) reads the window the evaluation's
+/// trend reads, [`TREND_PARTS`] parts with a most (its eight bars), with
+/// any part between the one before them and the part it ends at (a
+/// mines-only part's cost counts). Its variance is the quadrature's: at
+/// each of its nodes (a timing lean and play form, which a play draws
+/// once and which move every note together) the notes' variances as if
+/// they were independent, plus how far the nodes' expectations spread;
+/// over the window's expected most. Nothing in it is fitted.
+///
 /// It answers what the fallback answers: an original dance-single chart
 /// the estimator can read (playable heads, a positive duration,
 /// increasing head times, one note a lane a tick, judged times within
@@ -79,6 +99,16 @@ pub fn part_of(bounds: &[i64], seconds: f64) -> usize {
 /// resolves at all ten levels. Anything else is an error: never some
 /// levels or parts alone.
 pub fn expected_parts(song: &Song, index: usize, bounds: &[i64]) -> Result<ExpectedParts, String> {
+    expected_parts_over(song, index, bounds, TREND_PARTS)
+}
+
+/// [`expected_parts`] with the trend's spread over `trend_parts` parts.
+fn expected_parts_over(
+    song: &Song,
+    index: usize,
+    bounds: &[i64],
+    trend_parts: usize,
+) -> Result<ExpectedParts, String> {
     if bounds.windows(2).any(|w| w[1] < w[0]) {
         return Err("part bounds must not decrease".into());
     }
@@ -87,23 +117,75 @@ pub fn expected_parts(song: &Song, index: usize, bounds: &[i64]) -> Result<Expec
         return Err("expected parts answer up to 3,200 source notes".into());
     }
     let levels = technical::by_part(&chart, bounds.len().max(1), |t| part_of(bounds, t))
+        .map(|levels| {
+            levels.map(|at| {
+                let spread = trend_sd(&at, trend_parts);
+                at.parts
+                    .iter()
+                    .zip(spread)
+                    .map(|(&[points, most], trend_sd)| PartPoints {
+                        points,
+                        most,
+                        trend_sd,
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
         .filter(|levels| {
             levels
                 .iter()
                 .flatten()
-                .all(|p| p[0].is_finite() && p[1].is_finite())
+                .all(|p| p.points.is_finite() && p.most.is_finite() && p.trend_sd.is_finite())
         })
         .ok_or("the lane integration did not resolve this chart")?;
     Ok(ExpectedParts {
         model: EXPECTED_PARTS,
         chart_digest: song.chart_digest(index),
-        levels: levels.map(|parts| {
-            parts
-                .into_iter()
-                .map(|[points, most]| PartPoints { points, most })
-                .collect()
-        }),
+        levels,
     })
+}
+
+/// Each part's trend spread at one level ([`PartPoints::trend_sd`]).
+fn trend_sd(at: &technical::PartsAt, trend_parts: usize) -> Vec<f64> {
+    let n = at.parts.len();
+    // Running sums from the first part: the most, and each node's points and variance.
+    let mut most = vec![0.; n + 1];
+    let mut nodes = vec![vec![[0.; 2]; n + 1]; at.nodes.len()];
+    for p in 0..n {
+        most[p + 1] = most[p] + at.parts[p][1];
+        for (sums, (_, parts)) in nodes.iter_mut().zip(&at.nodes) {
+            sums[p + 1] = [sums[p][0] + parts[p][0], sums[p][1] + parts[p][1]];
+        }
+    }
+    let mut with_most = Vec::new();
+    (0..n)
+        .map(|p| {
+            if at.parts[p][1] > 0. {
+                with_most.push(p);
+            }
+            let k = with_most.len();
+            if k == 0 {
+                return 0.;
+            }
+            let from = if k > trend_parts {
+                with_most[k - trend_parts - 1] + 1
+            } else {
+                0
+            };
+            let window_most = most[p + 1] - most[from];
+            let sums: Vec<[f64; 2]> = nodes
+                .iter()
+                .map(|s| [s[p + 1][0] - s[from][0], s[p + 1][1] - s[from][1]])
+                .collect();
+            let weights = at.nodes.iter().map(|(w, _)| *w);
+            let mean: f64 = weights.clone().zip(&sums).map(|(w, s)| w * s[0]).sum();
+            let variance: f64 = weights
+                .zip(&sums)
+                .map(|(w, s)| w * (s[1] + (s[0] - mean).powi(2)))
+                .sum();
+            100. * variance.max(0.).sqrt() / window_most
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -209,7 +291,7 @@ mod tests {
             }
             assert_eq!(parts[24].most, 0.);
             assert!(parts[24].points < 0.);
-            assert_eq!(parts[25], PartPoints::default());
+            assert_eq!((parts[25].points, parts[25].most), (0., 0.));
         }
         let first = accuracy(&e.levels[0]);
         let last = accuracy(&e.levels[9]);
@@ -227,7 +309,7 @@ mod tests {
             e.levels
                 .iter()
                 .flatten()
-                .flat_map(|p| [p.points.to_bits(), p.most.to_bits()])
+                .flat_map(|p| [p.points, p.most, p.trend_sd].map(f64::to_bits))
                 .collect()
         };
         assert_eq!(bits(&a), bits(&b));
@@ -235,6 +317,29 @@ mod tests {
             serde_json::to_string(&a).unwrap(),
             serde_json::to_string(&b).unwrap()
         );
+    }
+
+    /// The trend's spread: none before the first part with a most, then
+    /// some; over the mixed chart's even measures one part's trend strays
+    /// more than eight parts', eight's more than the whole song's; a part
+    /// after the last with a most keeps the window that ends there.
+    #[test]
+    fn the_trend_spread_narrows_as_its_window_grows() {
+        let song = mixed();
+        let mut bounds = vec![-1_000_000];
+        bounds.extend(every_four_beats(150., 100.));
+        let mean = |w: usize, level: usize| {
+            let e = expected_parts_over(&song, 0, &bounds, w).unwrap();
+            let parts = &e.levels[level];
+            assert_eq!(parts[0].trend_sd, 0.);
+            assert!(parts[1..].iter().all(|p| p.trend_sd > 0.), "{parts:?}");
+            assert_eq!(parts[26].trend_sd, parts[25].trend_sd);
+            parts[1..25].iter().map(|p| p.trend_sd).sum::<f64>() / 24.
+        };
+        for level in [0, 4, 9] {
+            let (one, eight, all) = (mean(1, level), mean(8, level), mean(100, level));
+            assert!(one > eight && eight > all, "{level}: {one} {eight} {all}");
+        }
     }
 
     /// Outside its domain it answers nothing: another layout, a missing

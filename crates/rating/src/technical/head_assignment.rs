@@ -119,7 +119,7 @@ pub(super) fn apply_pure(
                 let units = q * if h == ev.head { worth[h].0 } else { worth[h].1 };
                 out.hold_units += units;
                 if let Some(n) = &mut out.by_note {
-                    n.landed(h, q, loss, units);
+                    n.landed(h, q, loss, units, ddi::TAP_POINTS[tier], h == ev.head);
                 }
             }
         };
