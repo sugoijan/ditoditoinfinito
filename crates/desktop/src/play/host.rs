@@ -1580,9 +1580,13 @@ impl Host {
                     // for it (round E5b): a play that has an outlook, not
                     // autoplayed, of a chart the estimator may read, asked
                     // once a session.
-                    if crate::expected::wanted(&r.request, &r.settings(), &loaded.song)
-                        && ddi_ui::state::expected::ask(loaded.song.chart_digest(r.request.chart))
-                    {
+                    if ddi_ui::state::expected::to_make(
+                        &r.settings(),
+                        r.request.purpose().has_outlook(),
+                        r.request.auto,
+                        &loaded.song,
+                        r.request.chart,
+                    ) {
                         crate::expected::make(&loaded.song, r.request.chart);
                     }
                     // The announcer's sounds, decoded behind the prompt.
@@ -2174,22 +2178,16 @@ impl Host {
             // What the announcer's remarks are read against (round E5b).
             // No store of plays: no usual.
             let none = ddi_ui::state::history::History::default();
-            request.remarks = Some(match self.plays.as_ref() {
-                Some(p) => ddi_session::announcer::evaluation::Remarks::before(
-                    &p.history(),
-                    p.loaded(),
-                    &loaded.song,
-                    request.chart,
-                    settings,
-                ),
-                None => ddi_session::announcer::evaluation::Remarks::before(
-                    &none,
-                    false,
-                    &loaded.song,
-                    request.chart,
-                    settings,
-                ),
-            });
+            let plays = self.plays.as_ref().map(|p| (p.history(), p.loaded()));
+            let (history, loaded_plays) =
+                plays.as_ref().map_or((&none, false), |(h, l)| (&**h, *l));
+            request.remarks = Some(ddi_session::announcer::evaluation::Remarks::before(
+                history,
+                loaded_plays,
+                &loaded.song,
+                request.chart,
+                settings,
+            ));
         }
         // Everything the play waits for is in.
         r.story.loaded(host_ms());

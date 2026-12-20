@@ -11,7 +11,7 @@
 //!
 //! A play reads it once, as it begins ([`known`]): pending, failed or
 //! outside the estimator's domain, that play reads today's bands from its
-//! start to its end. The shells ask ([`ask`]), make it where they make the
+//! start to its end. The shells ask ([`to_make`]), make it where they make the
 //! ratings, and put the answer back ([`put`]).
 
 use std::collections::{HashMap, VecDeque};
@@ -59,6 +59,22 @@ struct Kept {
     order: VecDeque<Key>,
 }
 
+impl Kept {
+    /// `key` is `known` now, kept in its place among those asked (the
+    /// last if new), the oldest let go past [`KEPT`].
+    fn remember(&mut self, key: Key, known: Known) {
+        if !self.known.contains_key(&key) {
+            self.order.push_back(key);
+        }
+        self.known.insert(key, known);
+        while self.order.len() > KEPT {
+            if let Some(old) = self.order.pop_front() {
+                self.known.remove(&old);
+            }
+        }
+    }
+}
+
 static KEPT_NOW: LazyLock<Mutex<Kept>> = LazyLock::new(Mutex::default);
 
 fn with<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
@@ -77,6 +93,30 @@ pub fn known(digest: ChartDigest) -> Option<Known> {
     with(|k| k.known.get(&(digest, EXPECTED_PARTS)).cloned())
 }
 
+/// Whether a play about to start should have its chart's expectation
+/// made now (both shells, as its chart is read behind the prompt): the
+/// choice asks for it ([`wanted`]), the play has an outlook (its
+/// purpose's `has_outlook`: a play that is kept, so never a playtest,
+/// a replay, a calibration test, a scene, the solo CPU or a stage) and
+/// is not autoplayed (an autoplay never reads it, review 8), the
+/// estimator may read the chart ([`may_read`]), and it was not asked
+/// for already this session ([`ask`], which marks it pending: the
+/// caller makes it).
+pub fn to_make(
+    settings: &Settings,
+    has_outlook: bool,
+    auto: bool,
+    song: &Song,
+    chart: usize,
+) -> bool {
+    reads(settings, has_outlook, auto, song, chart) && ask(song.chart_digest(chart))
+}
+
+/// [`to_make`] but for [`ask`]: whether such a play would read it.
+fn reads(settings: &Settings, has_outlook: bool, auto: bool, song: &Song, chart: usize) -> bool {
+    !auto && wanted(settings) && has_outlook && may_read(song, chart)
+}
+
 /// Chart `digest`'s expectation is to be made: true where the caller
 /// should make it now (never asked, or its last making failed), marked
 /// pending; false where it is pending, made or outside the domain.
@@ -89,40 +129,19 @@ pub fn ask(digest: ChartDigest) -> bool {
         ) {
             return false;
         }
-        if !k.known.contains_key(&key) {
-            k.order.push_back(key);
-        }
-        k.known.insert(key, Known::Pending);
-        while k.order.len() > KEPT {
-            if let Some(old) = k.order.pop_front() {
-                k.known.remove(&old);
-            }
-        }
+        k.remember(key, Known::Pending);
         true
     })
 }
 
 /// Chart `digest`'s expectation made (`Ok`), or why there is none.
 pub fn put(digest: ChartDigest, made: Result<Levels, Missing>) {
-    let key = (digest, EXPECTED_PARTS);
-    with(|k| {
-        if !k.known.contains_key(&key) {
-            k.order.push_back(key);
-        }
-        k.known.insert(
-            key,
-            match made {
-                Ok(levels) => Known::Ready(Arc::new(levels)),
-                Err(Missing::Outside(why)) => Known::Outside(why),
-                Err(Missing::Failed(why)) => Known::Failed(why),
-            },
-        );
-        while k.order.len() > KEPT {
-            if let Some(old) = k.order.pop_front() {
-                k.known.remove(&old);
-            }
-        }
-    })
+    let known = match made {
+        Ok(levels) => Known::Ready(Arc::new(levels)),
+        Err(Missing::Outside(why)) => Known::Outside(why),
+        Err(Missing::Failed(why)) => Known::Failed(why),
+    };
+    with(|k| k.remember((digest, EXPECTED_PARTS), known));
 }
 
 /// Forgets everything (tests).
@@ -201,6 +220,25 @@ mod tests {
         }
         assert_eq!(known(d), None, "let go");
         forget();
+    }
+
+    /// A play of a person's own of a chart the estimator reads would read
+    /// it under a choice other than today's; an autoplay (review 8),
+    /// today's choice, a play with no outlook, or a dance-double chart
+    /// would not.
+    #[test]
+    fn only_a_play_with_an_outlook_not_autoplayed_reads_it() {
+        use crate::state::settings::AnnouncerRemarks;
+        let song = beatucada();
+        let hybrid = Settings {
+            announcer_remarks: AnnouncerRemarks::Hybrid,
+            ..Settings::default()
+        };
+        assert!(reads(&hybrid, true, false, &song, 0));
+        assert!(!reads(&hybrid, true, true, &song, 0));
+        assert!(!reads(&Settings::default(), true, false, &song, 0));
+        assert!(!reads(&hybrid, false, false, &song, 0));
+        assert!(!reads(&hybrid, true, false, &song, 2), "dance-double");
     }
 
     /// Only the choice away from today's, with remarks said, asks.

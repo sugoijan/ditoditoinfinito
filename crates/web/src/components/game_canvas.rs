@@ -1148,11 +1148,13 @@ impl GameCanvas {
                 // (an autoplay never reads it, review 8), of a chart the
                 // estimator may read, asked once a session.
                 if let SongSource::Song { chart, .. } = &ctx.props().source
-                    && !ctx.props().auto
-                    && ddi_ui::state::expected::wanted(&self.settings)
-                    && self.purpose(ctx).has_outlook()
-                    && ddi_ui::state::expected::may_read(&song.song, *chart)
-                    && ddi_ui::state::expected::ask(song.song.chart_digest(*chart))
+                    && ddi_ui::state::expected::to_make(
+                        &self.settings,
+                        self.purpose(ctx).has_outlook(),
+                        ctx.props().auto,
+                        &song.song,
+                        *chart,
+                    )
                 {
                     crate::expected::make(&song.song, *chart);
                 }
