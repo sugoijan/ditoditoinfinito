@@ -595,26 +595,23 @@ impl Col {
     }
 
     /// Its width in a table of `layout`: the Stats tab's wider, its
-    /// numbers the table's own.
+    /// numbers the table's own; with the three attack columns beside
+    /// them, life and the judgments' strip a little narrower, for the
+    /// names' room.
     fn width_in(self, layout: Layout, attacks: bool) -> f32 {
         match (layout, self) {
             (Layout::Stats, Col::Sent | Col::Taken | Col::Shocks) => 64.0,
-            (_, Col::Chart) => 160.0,
-            (_, Col::Out) => 104.0,
-            (_, Col::Earlier(_)) => 40.0,
             (Layout::Match, Col::Total) => 58.0,
-            _ => self.width_with(attacks),
+            (_, Col::Life) if attacks => 70.0,
+            (_, Col::Judgments) if attacks => 72.0,
+            _ => self.width(),
         }
     }
 
-    /// Its width; with the three attack columns beside them, life and
-    /// the judgments' strip a little narrower, for the names' room.
-    fn width_with(self, attacks: bool) -> f32 {
-        match self {
-            Col::Life if attacks => 70.0,
-            Col::Judgments if attacks => 72.0,
-            _ => self.width(),
-        }
+    /// Its room in a table of `layout`: its width, and a gap before the
+    /// score (the drops and the drawing both go by it).
+    fn span_in(self, layout: Layout, attacks: bool) -> f32 {
+        self.width_in(layout, attacks) + if self == Col::Score { 12.0 } else { 0.0 }
     }
 
     fn width(self) -> f32 {
@@ -732,9 +729,7 @@ fn columns_in(layout: Layout, w: f32, table: &StageTable, rows: &[StageRowView])
         LEAD + NAME_MIN
             + cols
                 .iter()
-                .map(|c| {
-                    c.width_in(layout, table.attacks) + if *c == Col::Score { 12.0 } else { 0.0 }
-                })
+                .map(|c| c.span_in(layout, table.attacks))
                 .sum::<f32>()
     };
     for d in drops {
@@ -1460,7 +1455,7 @@ pub(crate) fn standings_at(
     let mut end = x + w;
     for col in cols.iter().rev() {
         ends.push((*col, end));
-        end -= width(*col) + if *col == Col::Score { 12.0 } else { 0.0 };
+        end -= col.span_in(layout, table.attacks);
     }
     let end_of = |col: Col| ends.iter().find(|(c, _)| *c == col).map(|(_, e)| *e);
     let name_x = x + LEAD;
@@ -2839,4 +2834,59 @@ fn standing_of(t: &crate::state::room::StageTable, me: ParticipantId) -> Option<
         after_shared: others().any(|r| r.rank == Some(after)),
         final_stage: t.result.is_some(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each column's width in each table's layout, with and without
+    /// attacks (what the drops and the drawing both read).
+    #[test]
+    fn the_columns_keep_their_widths() {
+        let cols = [
+            Col::Award,
+            Col::Total,
+            Col::Place,
+            Col::Score,
+            Col::Grade,
+            Col::Life,
+            Col::Combo,
+            Col::Judgments,
+            Col::Sent,
+            Col::Taken,
+            Col::Shocks,
+            Col::Chart,
+            Col::Out,
+            Col::Earlier(1),
+        ];
+        let mut got = Vec::new();
+        for layout in [
+            Layout::Combined,
+            Layout::Stage,
+            Layout::Match,
+            Layout::Stats,
+        ] {
+            for attacks in [false, true] {
+                let w: Vec<String> = cols
+                    .iter()
+                    .map(|c| c.width_in(layout, attacks).to_string())
+                    .collect();
+                got.push(format!("{layout:?} {attacks}: {}", w.join(" ")));
+            }
+        }
+        assert_eq!(
+            got,
+            [
+                "Combined false: 54 50 52 82 52 80 52 96 34 40 46 160 104 40",
+                "Combined true: 54 50 52 82 52 70 52 72 34 40 46 160 104 40",
+                "Stage false: 54 50 52 82 52 80 52 96 34 40 46 160 104 40",
+                "Stage true: 54 50 52 82 52 70 52 72 34 40 46 160 104 40",
+                "Match false: 54 58 52 82 52 80 52 96 34 40 46 160 104 40",
+                "Match true: 54 58 52 82 52 70 52 72 34 40 46 160 104 40",
+                "Stats false: 54 50 52 82 52 80 52 96 64 64 64 160 104 40",
+                "Stats true: 54 50 52 82 52 70 52 72 64 64 64 160 104 40",
+            ]
+        );
+    }
 }
