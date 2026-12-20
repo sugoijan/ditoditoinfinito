@@ -436,10 +436,37 @@ fn play_voiced_waiting(
     voice: Option<crate::announcer::SharedVoice<f64>>,
     waits: bool,
 ) -> (PlaySession<FakeAudio, FakeInputs>, Vec<String>) {
+    let mut s = stage_played(song, settings, order, auto, &[], voice, |c| {
+        c.results_line_waits = waits
+    });
+    let o = s.take_stage_outcome().expect("its outcome");
+    room.report_stage(o.stage, o.ranking, o.confirmed_early)
+        .unwrap();
+    let said = said_by(&s);
+    (s, said)
+}
+
+/// The stage of `order` played under `settings` (autoplayed where
+/// `auto`) to its end, `keys` queued, with the announcer's `voice` where
+/// there is one, its config's own changes made by `with`: the session at
+/// its end, its outcome not taken.
+fn stage_played(
+    song: &Song,
+    settings: &Settings,
+    order: &StageOrder,
+    auto: bool,
+    keys: &[(f64, &str, bool)],
+    voice: Option<crate::announcer::SharedVoice<f64>>,
+    with: impl FnOnce(&mut SessionConfig),
+) -> PlaySession<FakeAudio, FakeInputs> {
     let clock: Clock = Rc::new(RefCell::new(0.0));
+    let mut inputs = FakeInputs::new(&clock);
+    for &(at, code, pressed) in keys {
+        inputs.key(at, code, pressed);
+    }
     let mut config = SessionConfig::from_settings(settings, auto, None);
     config.opponents = Some(order.setup.clone());
-    config.results_line_waits = waits;
+    with(&mut config);
     if !settings.stepmania.is_default() {
         config.stage_rules = Some(rules_of(settings, order, song));
     }
@@ -450,23 +477,14 @@ fn play_voiced_waiting(
         config,
         FakeAudio::new(&clock, 0.0),
         110.0,
-        FakeInputs::new(&clock),
+        inputs,
     )
     .unwrap();
     if let Some(v) = voice {
         s.set_voice(v);
     }
     run(&mut s, &clock, 60.0, 300.0).expect("the stage ends");
-    let o = s.take_stage_outcome().expect("its outcome");
-    room.report_stage(o.stage, o.ranking, o.confirmed_early)
-        .unwrap();
-    let said = s
-        .announcer_trace()
-        .spoken()
-        .iter()
-        .map(|(f, _)| f.clone())
-        .collect();
-    (s, said)
+    s
 }
 
 /// The folders said so far.

@@ -146,6 +146,25 @@ fn the_draft_cases_come_out_as_the_draft_says() {
     assert_eq!(f[0], ("intro".into(), "said_then_cut".into()));
 }
 
+/// Golden `id`'s remarks: each one's kind, fate and time.
+fn remarks_of(id: &str) -> Vec<(String, String, f64)> {
+    let v: serde_json::Value =
+        serde_json::from_str(&read(&dir().join(format!("golden/{id}.json")))).unwrap();
+    v["run"]["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"].as_str().unwrap().starts_with("remark_"))
+        .map(|e| {
+            (
+                e["kind"].as_str().unwrap().into(),
+                e["fate"].as_str().unwrap().into(),
+                e["at"].as_f64().unwrap(),
+            )
+        })
+        .collect()
+}
+
 /// Round E4 (proposed): the core's evaluation run by the study over the
 /// same bars of an uneven chart played as expected but for a collapse,
 /// against the fixed bands, against one number for the whole song
@@ -154,26 +173,8 @@ fn the_draft_cases_come_out_as_the_draft_says() {
 /// the play is even but for the collapse.
 #[test]
 fn a_trend_against_an_expectation_by_part_comes_out_as_proposed() {
-    let dir = dir();
-    let said = |id: &str| -> Vec<(String, String, f64)> {
-        let v: serde_json::Value =
-            serde_json::from_str(&read(&dir.join(format!("golden/{id}.json")))).unwrap();
-        v["run"]["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|e| e["kind"].as_str().unwrap().starts_with("remark_"))
-            .map(|e| {
-                (
-                    e["kind"].as_str().unwrap().into(),
-                    e["fate"].as_str().unwrap().into(),
-                    e["at"].as_f64().unwrap(),
-                )
-            })
-            .collect()
-    };
     let told = |id: &str| -> Vec<(String, String)> {
-        said(id).into_iter().map(|(k, f, _)| (k, f)).collect()
+        remarks_of(id).into_iter().map(|(k, f, _)| (k, f)).collect()
     };
     let pair = |k: &str, f: &str| (k.to_string(), f.to_string());
     assert_eq!(
@@ -204,7 +205,7 @@ fn a_trend_against_an_expectation_by_part_comes_out_as_proposed() {
     );
     // By part, Rough is the collapse's (bars 20 to 23, 44 to 52 s), and
     // over once the play is as expected again.
-    let by_part = said("trend-by-part");
+    let by_part = remarks_of("trend-by-part");
     assert!((50.0..=54.0).contains(&by_part[1].2), "{by_part:?}");
     assert!(by_part[2].2 < 68.0, "{by_part:?}");
 }
@@ -214,25 +215,7 @@ fn a_trend_against_an_expectation_by_part_comes_out_as_proposed() {
 /// collapse when by part does.
 #[test]
 fn a_trend_against_the_hybrid_comes_out_as_proposed() {
-    let dir = dir();
-    let remarks = |id: &str| -> Vec<(String, String, f64)> {
-        let v: serde_json::Value =
-            serde_json::from_str(&read(&dir.join(format!("golden/{id}.json")))).unwrap();
-        v["run"]["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|e| e["kind"].as_str().unwrap().starts_with("remark_"))
-            .map(|e| {
-                (
-                    e["kind"].as_str().unwrap().into(),
-                    e["fate"].as_str().unwrap().into(),
-                    e["at"].as_f64().unwrap(),
-                )
-            })
-            .collect()
-    };
-    let hybrid = remarks("trend-hybrid");
+    let hybrid = remarks_of("trend-hybrid");
     let kinds: Vec<(&str, &str)> = hybrid
         .iter()
         .map(|(k, f, _)| (k.as_str(), f.as_str()))
@@ -246,8 +229,8 @@ fn a_trend_against_the_hybrid_comes_out_as_proposed() {
             ("remark_even", "said"),
         ]
     );
-    let by_part = remarks("trend-by-part");
-    let fixed = remarks("trend-fixed");
+    let by_part = remarks_of("trend-by-part");
+    let fixed = remarks_of("trend-fixed");
     // The praise is the fixed bands', at their time; Rough by part's.
     assert_eq!(hybrid[0], fixed[0]);
     assert_eq!(hybrid[2], by_part[1]);

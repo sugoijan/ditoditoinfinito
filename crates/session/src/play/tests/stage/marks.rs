@@ -53,28 +53,10 @@ fn voiced(
     keys: &[(f64, &str, bool)],
     voice: crate::announcer::SharedVoice<f64>,
 ) -> PlaySession<FakeAudio, FakeInputs> {
-    let clock: Clock = Rc::new(RefCell::new(0.0));
     let settings = Settings::default();
-    let mut inputs = FakeInputs::new(&clock);
-    for &(at, code, pressed) in keys {
-        inputs.key(at, code, pressed);
-    }
-    let mut config = SessionConfig::from_settings(&settings, true, None);
-    config.opponents = Some(order.setup.clone());
-    config.auto_bias = bias;
-    let mut s = PlaySession::start(
-        song,
-        order.chart.index,
-        &settings,
-        config,
-        FakeAudio::new(&clock, 0.0),
-        110.0,
-        inputs,
-    )
-    .unwrap();
-    s.set_voice(voice);
-    run(&mut s, &clock, 60.0, 300.0).expect("the stage ends");
-    s
+    stage_played(song, &settings, order, true, keys, Some(voice), |c| {
+        c.auto_bias = bias
+    })
 }
 
 /// The debug records of the marks at the play's end: the marks earned
