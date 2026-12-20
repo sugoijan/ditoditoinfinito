@@ -56,6 +56,7 @@
 //!   access to the package's folder.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::path::{Component, Path, PathBuf};
 
 use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
@@ -318,8 +319,27 @@ struct State {
     pending: Vec<(u64, u32)>,
     /// Requests done under the current generation: `(id, taken)`.
     done: Vec<(u64, bool)>,
-    events: Vec<Event>,
+    /// What the game has not polled yet, the newest [`EVENTS_MOST`].
+    events: VecDeque<Event>,
+    /// Events dropped, oldest first, past [`EVENTS_MOST`].
+    dropped: u64,
 }
+
+impl State {
+    /// Keeps `e` for the game's next poll, dropping the oldest past
+    /// [`EVENTS_MOST`] (a game that asks every frame and never polls,
+    /// an adapter that repeats itself).
+    fn tell(&mut self, e: Event) {
+        if self.events.len() >= EVENTS_MOST {
+            self.events.pop_front();
+            self.dropped += 1;
+        }
+        self.events.push_back(e);
+    }
+}
+
+/// The most events kept for the game's next [`Services::poll`].
+pub const EVENTS_MOST: usize = 256;
 
 /// The most events read from the adapter in one [`Services::poll`].
 const POLL_MOST: usize = 64;
@@ -479,6 +499,11 @@ impl Adapter {
         std::mem::take(&mut self.state.borrow_mut().done)
     }
 
+    /// Events dropped so far, past [`EVENTS_MOST`] kept for the game.
+    pub fn events_dropped(&self) -> u64 {
+        self.state.borrow().dropped
+    }
+
     /// Reads the adapter's events, a bounded number.
     fn pump(&self) {
         if !self.state.borrow().initialized {
@@ -506,16 +531,16 @@ impl Adapter {
                         let generation = state.generation;
                         state.pending.retain(|&(_, g)| g == generation);
                         state.done.clear();
-                        state.events.push(Event::AccountChanged { generation });
+                        state.tell(Event::AccountChanged { generation });
                     }
                 }
                 abi::event::OVERLAY_SHOWN => {
                     state.overlay = true;
-                    state.events.push(Event::OverlayShown);
+                    state.tell(Event::OverlayShown);
                 }
                 abi::event::OVERLAY_HIDDEN => {
                     state.overlay = false;
-                    state.events.push(Event::OverlayHidden);
+                    state.tell(Event::OverlayHidden);
                 }
                 abi::event::DONE => {
                     let generation = state.generation;
@@ -618,7 +643,7 @@ impl Services for Adapter {
 
     fn poll(&self) -> Vec<Event> {
         self.pump();
-        std::mem::take(&mut self.state.borrow_mut().events)
+        std::mem::take(&mut self.state.borrow_mut().events).into()
     }
 }
 

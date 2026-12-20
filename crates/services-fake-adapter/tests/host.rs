@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
-use ddi_services_host::{ADAPTER_FILE, Adapter, LoadError};
+use ddi_services_host::{ADAPTER_FILE, Adapter, EVENTS_MOST, LoadError};
 
 /// One test at a time sets the fake's mode and loads it.
 static TURN: Mutex<()> = Mutex::new(());
@@ -252,6 +252,30 @@ fn a_working_adapter_offers_what_it_says_once_started() {
     adapter.shutdown();
     assert_eq!(adapter.capabilities(), Capabilities::NONE);
     assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+}
+
+/// An adapter that tells more than the game reads: the host keeps the
+/// newest [`EVENTS_MOST`] events, drops the oldest and counts them.
+#[test]
+fn the_events_kept_are_bounded() {
+    let _turn = turn("flood");
+    let adapter = Adapter::load(package()).unwrap();
+    assert!(adapter.initialize());
+    // Asked every frame and never polled: each ask reads a buffer full.
+    for _ in 0..100 {
+        let _ = adapter.capabilities();
+    }
+    // And the poll's own read: 101 buffers of `POLL_MOST` events.
+    let told = 101 * 64;
+    let events = adapter.poll();
+    assert_eq!(events.len(), EVENTS_MOST);
+    assert_eq!(adapter.events_dropped(), (told - EVENTS_MOST) as u64);
+    // The newest kept: the last the adapter told was the overlay hidden.
+    assert_eq!(events.last(), Some(&Event::OverlayHidden));
+    assert!(!adapter.overlay_shown());
+    // Kept from then on: what that ask and this poll read, nothing older.
+    assert_eq!(adapter.poll().len(), 2 * 64);
+    assert_eq!(adapter.events_dropped(), (told - EVENTS_MOST) as u64);
 }
 
 #[test]

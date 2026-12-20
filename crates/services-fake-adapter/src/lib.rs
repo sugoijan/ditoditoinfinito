@@ -16,6 +16,8 @@
 //! - `null-poll`: this contract's table with `poll` null, as an adapter
 //!   in C that leaves a function it does not implement would write it.
 //! - `misaligned`: a table's address that is not aligned for one.
+//! - `flood`: as `working`, and every poll fills the host's buffer with
+//!   the overlay shown and hidden, over and over.
 //!
 //! Never packaged: no package names it (`tests/never_packaged.rs`).
 
@@ -35,6 +37,7 @@ enum Mode {
     Relaunch,
     NullPoll,
     Misaligned,
+    Flood,
 }
 
 struct Fake {
@@ -69,6 +72,7 @@ fn mode_asked() -> Mode {
         "relaunch" => Mode::Relaunch,
         "null-poll" => Mode::NullPoll,
         "misaligned" => Mode::Misaligned,
+        "flood" => Mode::Flood,
         _ => Mode::Working,
     }
 }
@@ -149,6 +153,20 @@ unsafe extern "C" fn poll(out: *mut abi::Event, max: u32) -> u32 {
         return 0;
     }
     let mut f = fake();
+    if f.mode == Mode::Flood {
+        while f.queue.len() < max as usize {
+            let kind = if f.queue.len().is_multiple_of(2) {
+                abi::event::OVERLAY_SHOWN
+            } else {
+                abi::event::OVERLAY_HIDDEN
+            };
+            f.queue.push(abi::Event {
+                kind,
+                generation: 1,
+                ..abi::Event::default()
+            });
+        }
+    }
     let n = f.queue.len().min(max as usize);
     for (i, e) in f.queue.drain(..n).enumerate() {
         // SAFETY: the host's buffer holds `max` events.
