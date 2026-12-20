@@ -655,4 +655,40 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
     let v = run("stage-mark", None);
     assert_eq!(trace(&v)[0].0, "end_mark");
     assert!(kinds(&v).iter().all(|(k, _)| k != "cleared"));
+    // Round MK2's marks, Clank's own takes: each in cleared's place, the
+    // higher of two, cleared where the pack lacks the highest's line
+    // (never a lower mark), none under a lamp above Clear.
+    for (id, kind, said) in [
+        ("stage-mark-knockout", "end_mark", "battle mark knockout"),
+        (
+            "stage-mark-climbed-back",
+            "end_mark",
+            "battle mark climbed back",
+        ),
+        (
+            "stage-mark-never-in-trouble",
+            "end_mark",
+            "battle mark never in trouble",
+        ),
+        (
+            "stage-mark-two",
+            "end_mark",
+            "battle mark every shock dodged",
+        ),
+        (
+            "stage-mark-under-lamp",
+            "end_lamp",
+            "gameplay lamp full combo",
+        ),
+        ("stage-mark-no-line", "end_mark", "gameplay cleared"),
+    ] {
+        let v = run(id, None);
+        let end = &trace(&v)[0];
+        assert_eq!(
+            (end.0.as_str(), end.1.as_str(), end.2.as_deref(), end.3),
+            (kind, "said", Some(said), Some(30.0)),
+            "{id}"
+        );
+        assert!(v["assumed"].as_array().unwrap().is_empty(), "{id}: Clank's own");
+    }
 }

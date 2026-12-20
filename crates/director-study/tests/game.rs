@@ -45,6 +45,16 @@ const SCENARIOS: &[&str] = &[
     "stage-confirmed-late",
     "stage-no-lines",
     "stage-last-one-standing",
+    // A stage's marks (round MK2): each in cleared's place, the higher of
+    // two, cleared where the pack lacks the highest's line, none under a
+    // lamp above Clear.
+    "stage-mark",
+    "stage-mark-knockout",
+    "stage-mark-climbed-back",
+    "stage-mark-never-in-trouble",
+    "stage-mark-two",
+    "stage-mark-under-lamp",
+    "stage-mark-no-line",
     // Step 3's retort (round S3b): it cuts the milestone and tells the
     // break.
     "draft-retort",

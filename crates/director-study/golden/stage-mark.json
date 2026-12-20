@@ -1,6 +1,6 @@
 {
   "assumed": [
-    "battle mark every shock dodged"
+    
   ],
   "moments": [
     {
@@ -228,8 +228,9 @@
         "at": 30.0,
         "line": "battle mark every shock dodged",
         "take": 0,
-        "voiced_end": 31.0,
-        "sound_end": 31.6
+        "file": "Clank/en/battle mark every shock dodged/every-shock-dodged.mp3",
+        "voiced_end": 31.32,
+        "sound_end": 32.038
       },
       {
         "do": "start",
@@ -470,14 +471,14 @@
             "step": "said",
             "at": 30.0,
             "take": 0,
-            "voiced_end": 31.0,
-            "sound_end": 31.6,
+            "voiced_end": 31.32,
+            "sound_end": 32.038,
             "sound": 4
           }
         ],
         "fate": "said",
         "words": [
-          "Said at 30.00 (take 1): its voice to 31.00, its sound to 31.60."
+          "Said at 30.00 (take 1): its voice to 31.32, its sound to 32.04."
         ],
         "state": {
           "at": 30.0,
@@ -967,8 +968,8 @@
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 31.0,
-          "sound_end": 31.6
+          "voiced_end": 31.32,
+          "sound_end": 32.038
         },
         "waiting": [
           
@@ -986,7 +987,7 @@
         ]
       },
       {
-        "at": 31.0,
+        "at": 31.32,
         "speaking": {
           "entry": 4,
           "kind": "end_mark",
@@ -994,8 +995,8 @@
           "class": "outcome",
           "sense": "praise",
           "start": 30.0,
-          "voiced_end": 31.0,
-          "sound_end": 31.6
+          "voiced_end": 31.32,
+          "sound_end": 32.038
         },
         "waiting": [
           
@@ -1013,7 +1014,7 @@
         ]
       },
       {
-        "at": 31.6,
+        "at": 32.038,
         "speaking": null,
         "waiting": [
           

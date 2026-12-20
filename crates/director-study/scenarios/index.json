@@ -380,6 +380,36 @@
     "draft": false
   },
   {
+    "id": "stage-mark-knockout",
+    "title": "A stage's end: the knockout mark in place of cleared",
+    "draft": false
+  },
+  {
+    "id": "stage-mark-climbed-back",
+    "title": "A stage's end: the climbed back mark in place of cleared",
+    "draft": false
+  },
+  {
+    "id": "stage-mark-never-in-trouble",
+    "title": "A stage's end: the never in trouble mark in place of cleared",
+    "draft": false
+  },
+  {
+    "id": "stage-mark-two",
+    "title": "A stage's end: two marks earned, the higher said",
+    "draft": false
+  },
+  {
+    "id": "stage-mark-under-lamp",
+    "title": "A stage's end: a lamp above Clear, no mark",
+    "draft": false
+  },
+  {
+    "id": "stage-mark-no-line",
+    "title": "A stage's end: a pack without the mark's line says cleared",
+    "draft": false
+  },
+  {
     "id": "stage-last-one-standing",
     "title": "A stage's end: the last one standing",
     "draft": false

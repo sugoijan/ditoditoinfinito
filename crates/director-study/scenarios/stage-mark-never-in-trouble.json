@@ -1,0 +1,77 @@
+{
+  "id": "stage-mark-never-in-trouble",
+  "title": "A stage's end: the never in trouble mark in place of cleared",
+  "place": "stage",
+  "from": 28.0,
+  "to": 40.0,
+  "about": "A battle stage's end (round MK2; plan section 2.23, the first set of marks decided 2026-12-20): at the play's end, where a plain Clear or ABSOLUTE DITO would say cleared, the highest mark the play earned in its place (knockout, climbed back, every shock dodged, never in trouble, in that order), Clank's own takes; a pack without that mark's line says cleared, never a lower mark; a lamp above Clear says its line and no mark. On the results as in stage-mark: the grade's line, fourth in the stage, then down in the match. An ABSOLUTE DITO (whose end line is cleared) in a stage where an attack reached the field and the life never went under half: at 30 the never in trouble line.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "battle",
+      "at": 18.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "B",
+      "place": "stage",
+      "facts": {
+        "lamp": "absolute_dito",
+        "marks": [
+          "never_in_trouble"
+        ]
+      },
+      "standing": {
+        "place": 4,
+        "before": 2,
+        "after": 3,
+        "confirmed": 0.4
+      }
+    }
+  ],
+  "assumes": [
+    {
+      "id": "battle stage placed",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    },
+    {
+      "id": "battle standings down",
+      "takes": [
+        {
+          "length": 1.6,
+          "voiced": 1.0
+        }
+      ]
+    }
+  ]
+}

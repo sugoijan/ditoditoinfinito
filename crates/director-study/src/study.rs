@@ -5,7 +5,7 @@
 //! later steps of the build order).
 
 use crate::reveal::{How, Shown, Skip};
-use ddi_library::announcer::{Battle, Lamp, Line, kinds};
+use ddi_library::announcer::{Battle, BattleMark, Lamp, Line, kinds};
 use ddi_voice_director::Facts as Told;
 use ddi_voice_director::{Class, Gauge, Moment, Pack, PackLine, Place, Rules, Sense};
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,10 @@ pub struct Scenario {
     /// to the pack for this scenario alone, and said so on the page.
     #[serde(default)]
     pub assumes: Vec<PackLine>,
+    /// Lines the scenario's pack lacks (round MK2: a pack without a
+    /// mark's line): taken out of the pack for this scenario alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lacks: Vec<String>,
     /// What the scenario's pack says of lines it has (a class, its takes
     /// not praise), to show O16 and O3: applied to the pack for this
     /// scenario alone.
@@ -257,7 +261,11 @@ pub struct Facts {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub near_next: bool,
     /// A battle stage's marks (decided 2026-12-16, a design of their own:
-    /// plan section 2.23), the highest first: `every_shock_dodged`...
+    /// plan section 2.23; the first set decided 2026-12-20), by their
+    /// words: `knockout`, `climbed_back`, `every_shock_dodged`,
+    /// `never_in_trouble`. The highest is said, in that order
+    /// (`ddi_library::announcer::BattleMark::ALL`), whatever their order
+    /// here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<String>,
 }
@@ -389,7 +397,12 @@ pub fn says_of(facts: &Facts, grade: Option<&str>) -> Vec<Say> {
 /// In a battle stage (`stage`), the play's highest mark in place of
 /// cleared where it has one (decided 2026-12-16).
 pub fn end_of(facts: &Facts, stage: bool) -> Vec<(&'static str, Option<String>)> {
-    let plain = || match facts.marks.first() {
+    let rank = |m: &&String| {
+        BattleMark::of_word(m)
+            .and_then(|b| BattleMark::ALL.iter().position(|&x| x == b))
+            .unwrap_or(usize::MAX)
+    };
+    let plain = || match facts.marks.iter().min_by_key(rank) {
         Some(m) if stage => ("end_mark", Some(mark_line(m))),
         _ => ("cleared", None),
     };
@@ -1066,6 +1079,7 @@ pub fn gauge(s: &Scenario, rules: &Rules) -> Option<GaugeView> {
 /// ids.
 pub fn with_assumed(s: &Scenario, pack: &Pack) -> (Pack, Vec<String>) {
     let mut pack = pack.clone();
+    pack.lines.retain(|l| !s.lacks.contains(&l.id));
     let mut added = Vec::new();
     for l in &s.assumes {
         if !pack.lines.iter().any(|p| p.id == l.id) {

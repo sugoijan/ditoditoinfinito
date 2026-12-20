@@ -132,6 +132,86 @@
       ]
     },
     {
+      "id": "battle mark climbed back",
+      "takes": [
+        {
+          "file": "Clank/en/battle mark climbed back/climbed-back.mp3",
+          "length": 1.62,
+          "voiced": 0.88
+        },
+        {
+          "file": "Clank/en/battle mark climbed back/down-a-chart-and-back-up-again.mp3",
+          "length": 2.691,
+          "voiced": 2.02
+        },
+        {
+          "file": "Clank/en/battle mark climbed back/you-fought-your-way-back-up.mp3",
+          "length": 2.22,
+          "voiced": 1.46
+        }
+      ]
+    },
+    {
+      "id": "battle mark every shock dodged",
+      "takes": [
+        {
+          "file": "Clank/en/battle mark every shock dodged/every-shock-dodged.mp3",
+          "length": 2.038,
+          "voiced": 1.32
+        },
+        {
+          "file": "Clank/en/battle mark every shock dodged/not-one-shock-caught-you.mp3",
+          "length": 2.116,
+          "voiced": 1.45
+        },
+        {
+          "file": "Clank/en/battle mark every shock dodged/you-dodged-every-shock.mp3",
+          "length": 2.247,
+          "voiced": 1.5
+        }
+      ]
+    },
+    {
+      "id": "battle mark knockout",
+      "takes": [
+        {
+          "file": "Clank/en/battle mark knockout/knockout.mp3",
+          "length": 1.411,
+          "voiced": 0.74
+        },
+        {
+          "file": "Clank/en/battle mark knockout/they-went-down-under-your-attack.mp3",
+          "length": 2.456,
+          "voiced": 1.69
+        },
+        {
+          "file": "Clank/en/battle mark knockout/your-attack-sealed-it-knockout.mp3",
+          "length": 2.795,
+          "voiced": 2.04
+        }
+      ]
+    },
+    {
+      "id": "battle mark never in trouble",
+      "takes": [
+        {
+          "file": "Clank/en/battle mark never in trouble/attacks-came-and-you-stayed-safe.mp3",
+          "length": 2.795,
+          "voiced": 2.06
+        },
+        {
+          "file": "Clank/en/battle mark never in trouble/never-in-trouble-even-under-attack.mp3",
+          "length": 3.082,
+          "voiced": 2.33
+        },
+        {
+          "file": "Clank/en/battle mark never in trouble/never-in-trouble.mp3",
+          "length": 1.776,
+          "voiced": 1.08
+        }
+      ]
+    },
+    {
       "id": "battle match begin",
       "takes": [
         {
@@ -2111,7 +2191,16 @@
     "battle life critical": [
       "gameplay comment danger"
     ],
+    "battle mark climbed back": [
+      "gameplay cleared"
+    ],
     "battle mark every shock dodged": [
+      "gameplay cleared"
+    ],
+    "battle mark knockout": [
+      "gameplay cleared"
+    ],
+    "battle mark never in trouble": [
       "gameplay cleared"
     ],
     "battle match begin": [
