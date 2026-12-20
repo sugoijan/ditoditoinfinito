@@ -191,10 +191,7 @@ impl Expectation {
     /// The shape's whole song: its points over its most; none where it
     /// has no most.
     pub fn whole(&self) -> Option<f64> {
-        let (p, m) = self
-            .parts
-            .iter()
-            .fold((0.0, 0.0), |(p, m), x| (p + x.points, m + x.most));
+        let (p, m) = sums(&self.parts);
         (m > 0.0).then(|| p / m)
     }
 
@@ -217,9 +214,7 @@ impl Expectation {
             return flat;
         };
         let (a, b) = (self.index(first.min(last)), self.index(last));
-        let (p, m) = self.parts[a..=b]
-            .iter()
-            .fold((0.0, 0.0), |(p, m), x| (p + x.points, m + x.most));
+        let (p, m) = sums(&self.parts[a..=b]);
         let spread = self.parts[b].spread;
         if m <= 0.0 {
             return ExpectedAt { spread, ..flat };
@@ -229,6 +224,13 @@ impl Expectation {
             spread,
         }
     }
+}
+
+/// `parts`' points and most, each summed.
+fn sums(parts: &[PartExpected]) -> (f64, f64) {
+    parts
+        .iter()
+        .fold((0.0, 0.0), |(p, m), x| (p + x.points, m + x.most))
 }
 
 /// The hybrid's name, for the record (PROPOSED, round E5a,
@@ -312,18 +314,17 @@ impl Against {
     pub fn band(&self, first: i64, last: i64, share: f64) -> (Form, Option<ExpectedAt>) {
         match self {
             Against::Fixed(b) => (b.of(share), None),
-            Against::ByPart { rule, expectation } => {
-                let at = expectation.at(first, last);
-                (rule.of(at.expected, at.spread, share), Some(at))
-            }
-            Against::Hybrid {
-                rule,
-                bands,
-                expectation,
+            Against::ByPart { rule, expectation }
+            | Against::Hybrid {
+                rule, expectation, ..
             } => {
                 let at = expectation.at(first, last);
                 let by_part = rule.of(at.expected, at.spread, share);
-                (hybrid(by_part, bands.of(share)), Some(at))
+                let form = match self {
+                    Against::Hybrid { bands, .. } => hybrid(by_part, bands.of(share)),
+                    _ => by_part,
+                };
+                (form, Some(at))
             }
         }
     }

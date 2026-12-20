@@ -52,8 +52,7 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize};
 
 pub use by_part::{
-    Against, BY_PART, ByPart, Edges, Expectation, ExpectedAt, HYBRID, MOST_EXPECTED, PartExpected,
-    hybrid,
+    Against, BY_PART, ByPart, Expectation, ExpectedAt, HYBRID, MOST_EXPECTED, PartExpected,
 };
 
 /// The rule's name, for the record (PROPOSED, round S4a).
