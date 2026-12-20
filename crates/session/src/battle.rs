@@ -3019,7 +3019,7 @@ impl Battle {
     /// their stream has not said either. A forfeit or a dropped
     /// connection is not going out.
     fn out_us_of(&self, p: ParticipantId) -> Option<i64> {
-        let micros = |t: f64| (t * 1e6).round() as i64;
+        use attacks::micros;
         if let Some(s) = cpu_in(&self.seats, p) {
             return s.out_at().map(micros);
         }
