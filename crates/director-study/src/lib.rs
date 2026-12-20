@@ -14,6 +14,7 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod expect;
+pub mod heard;
 pub mod packs;
 pub mod reveal;
 pub mod study;
