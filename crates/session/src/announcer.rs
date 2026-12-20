@@ -2030,7 +2030,7 @@ pub struct Announcer<B> {
     director: Director<'static>,
     /// The hidden evaluation (round S4b, step 4): under DDI, in a play of
     /// one's own, its remarks in place of the life's hot and good comments
-    /// ([`Announcer::with_evaluation`]), fed each frame's judgments
+    /// ([`Announcer::with_evaluation_decided`]), fed each frame's judgments
     /// ([`Announcer::judged`]).
     pub(crate) evaluation: Option<evaluation::Evaluating>,
     /// What the remarks are read against, decided as the play began
@@ -2259,20 +2259,11 @@ impl<B> Announcer<B> {
     }
 
     /// The hidden evaluation's remarks in place of the life's hot and
-    /// good comments (round S4b, O14): a play of one's own under DDI.
-    pub fn with_evaluation(mut self) -> Announcer<B> {
-        self.evaluation = Some(evaluation::Evaluating::new());
-        self
-    }
-
-    /// The hidden evaluation's remarks read as `decided` (round E5b: the
-    /// experimental remarks; today's fixed bands where it says so, exactly
-    /// as [`Announcer::with_evaluation`]).
+    /// good comments (round S4b, O14): a play of one's own under DDI,
+    /// read as `decided` (round E5b: the experimental remarks; today's
+    /// fixed bands where it says so).
     pub fn with_evaluation_decided(mut self, decided: evaluation::Decided) -> Announcer<B> {
-        self.evaluation = Some(match decided.against {
-            ddi_voice_director::Against::Fixed(_) => evaluation::Evaluating::new(),
-            ref against => evaluation::Evaluating::against(against.clone()),
-        });
+        self.evaluation = Some(evaluation::Evaluating::against(decided.against.clone()));
         self.remarks = decided;
         self
     }

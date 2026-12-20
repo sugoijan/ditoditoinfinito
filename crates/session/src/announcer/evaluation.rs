@@ -45,16 +45,13 @@ impl Default for Evaluating {
 }
 
 impl Evaluating {
-    /// Under the core's evaluation (`evaluation-bands-v0`).
+    /// Under the core's evaluation (`evaluation-bands-v0`): today's fixed
+    /// bands.
     pub fn new() -> Evaluating {
-        Evaluating {
-            watch: EvaluationWatch::new(&Evaluation::default()),
-            told_unsettled: false,
-        }
+        Evaluating::against(Against::default())
     }
 
-    /// Read against `against` (round E5b: the experimental remarks; a
-    /// fixed `against` is [`Evaluating::new`]'s).
+    /// Read against `against` (round E5b: the experimental remarks).
     pub fn against(against: Against) -> Evaluating {
         Evaluating {
             watch: EvaluationWatch::against(&Evaluation::default(), against),
