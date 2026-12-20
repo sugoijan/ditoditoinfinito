@@ -1,7 +1,8 @@
 //! The host (`ddi_services_host`) against the fake adapter Cargo builds
 //! for these tests, copied into a package's folder of their own: a
 //! missing adapter, one of another major version, one whose table is too
-//! small, one with no table, a working one, an account that changes
+//! small, one with no table, one with a null function or a misaligned
+//! table, a working one, an account that changes
 //! under a request, and online capabilities that fail closed. Without a
 //! platform, an SDK or an account.
 //!
@@ -141,6 +142,20 @@ fn another_major_version_or_a_short_table_or_none_is_refused() {
         ("major", LoadError::Major { major: 2 }),
         ("short", LoadError::TooSmall { size: 8 }),
         ("none", LoadError::NoTable),
+    ] {
+        let _turn = turn(mode);
+        assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");
+    }
+}
+
+/// A table with a null function is refused before anything of it is
+/// called, naming the function; so is a table at an address not aligned
+/// for one, before it is read.
+#[test]
+fn a_null_entry_or_a_misaligned_table_is_refused() {
+    for (mode, refused) in [
+        ("null-poll", LoadError::NullEntry { entry: "poll" }),
+        ("misaligned", LoadError::Misaligned),
     ] {
         let _turn = turn(mode);
         assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");

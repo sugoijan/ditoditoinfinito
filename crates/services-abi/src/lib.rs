@@ -21,6 +21,8 @@
 //!   has no platform services at all (fail closed). A newer [`MINOR`] only
 //!   appends fields: [`Table::size`] says how far the adapter's table goes,
 //!   and the game reads no further than both know.
+//! - The table's address is aligned for [`Table`], and every function
+//!   of the version is given (none null): the game refuses any other.
 
 /// The entry point's symbol, NUL-terminated: an [`Entry`].
 pub const ENTRY: &[u8] = b"ddi_services_entry\0";
@@ -138,6 +140,11 @@ pub struct Event {
 
 /// The adapter's functions, major version 1. Later minor versions append
 /// fields after these.
+///
+/// Every function of the version is given: the game refuses a table
+/// with a null one before it calls anything. Each is an `Option` so
+/// that a null one is a value the game can see (`None` is the null
+/// pointer: the layout is C's, one function pointer each).
 #[repr(C)]
 #[derive(Copy, Clone, Debug)]
 pub struct Table {
@@ -147,19 +154,24 @@ pub struct Table {
     pub minor: u16,
     /// The first call, before the game takes its folder's lock: whether
     /// the platform starts the game again its own way ([`restart`]).
-    pub restart_check: unsafe extern "C" fn() -> u32,
+    pub restart_check: Option<unsafe extern "C" fn() -> u32>,
     /// Starts the platform's services ([`status`]).
-    pub initialize: unsafe extern "C" fn() -> i32,
+    pub initialize: Option<unsafe extern "C" fn() -> i32>,
     /// What the services can do now ([`capability`]).
-    pub capabilities: unsafe extern "C" fn() -> u64,
+    pub capabilities: Option<unsafe extern "C" fn() -> u64>,
     /// Takes a request: its id, 0 where refused.
-    pub submit: unsafe extern "C" fn(request: *const Request) -> u64,
+    pub submit: Option<unsafe extern "C" fn(request: *const Request) -> u64>,
     /// Writes up to `max` events into `out`: how many.
-    pub poll: unsafe extern "C" fn(out: *mut Event, max: u32) -> u32,
+    pub poll: Option<unsafe extern "C" fn(out: *mut Event, max: u32) -> u32>,
     /// Ends the services: pending work dropped. Nothing is called after.
-    pub shutdown: unsafe extern "C" fn(),
+    pub shutdown: Option<unsafe extern "C" fn()>,
 }
 
 /// The size of a major version 1 table with no minor additions: the least
 /// a table the game reads may say.
 pub const TABLE_V1_SIZE: u32 = size_of::<Table>() as u32;
+
+// The header and six function pointers, each `Option` of one the size of
+// a pointer: the layout a C adapter writes.
+const _: () = assert!(size_of::<Table>() == 8 + 6 * size_of::<usize>());
+const _: () = assert!(align_of::<Table>() == align_of::<usize>());

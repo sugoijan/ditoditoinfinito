@@ -13,6 +13,9 @@
 //! - `switch`: as `working`, but at the first poll after a request the
 //!   account changes (8, generation 2) before the request is done.
 //! - `relaunch`: the restart check asks for a relaunch.
+//! - `null-poll`: this contract's table with `poll` null, as an adapter
+//!   in C that leaves a function it does not implement would write it.
+//! - `misaligned`: a table's address that is not aligned for one.
 //!
 //! Never packaged: no package names it (`tests/never_packaged.rs`).
 
@@ -30,6 +33,8 @@ enum Mode {
     Unknown,
     Switch,
     Relaunch,
+    NullPoll,
+    Misaligned,
 }
 
 struct Fake {
@@ -62,6 +67,8 @@ fn mode_asked() -> Mode {
         "unknown" => Mode::Unknown,
         "switch" => Mode::Switch,
         "relaunch" => Mode::Relaunch,
+        "null-poll" => Mode::NullPoll,
+        "misaligned" => Mode::Misaligned,
         _ => Mode::Working,
     }
 }
@@ -160,18 +167,25 @@ const fn table(size: u32, major: u16) -> abi::Table {
         size,
         major,
         minor: abi::MINOR,
-        restart_check,
-        initialize,
-        capabilities,
-        submit,
-        poll,
-        shutdown,
+        restart_check: Some(restart_check),
+        initialize: Some(initialize),
+        capabilities: Some(capabilities),
+        submit: Some(submit),
+        poll: Some(poll),
+        shutdown: Some(shutdown),
     }
 }
 
 static WORKING: abi::Table = table(abi::TABLE_V1_SIZE, abi::MAJOR);
 static NEXT_MAJOR: abi::Table = table(abi::TABLE_V1_SIZE, abi::MAJOR + 1);
 static SHORT: abi::Table = table(8, abi::MAJOR);
+static NULL_POLL: abi::Table = abi::Table {
+    poll: None,
+    ..table(abi::TABLE_V1_SIZE, abi::MAJOR)
+};
+/// Room for a table and more, aligned as a table is: `misaligned`'s
+/// address is inside it, off by four bytes.
+static ROOM: [usize; 16] = [0; 16];
 
 /// The contract's entry point.
 ///
@@ -189,6 +203,8 @@ pub unsafe extern "C" fn ddi_services_entry(host: *const abi::HostInfo) -> *cons
         Mode::None => std::ptr::null(),
         Mode::Major => &NEXT_MAJOR,
         Mode::Short => &SHORT,
+        Mode::NullPoll => &NULL_POLL,
+        Mode::Misaligned => ROOM.as_ptr().cast::<u8>().wrapping_add(4).cast(),
         _ => &WORKING,
     }
 }

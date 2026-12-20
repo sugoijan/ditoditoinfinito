@@ -49,6 +49,10 @@ pub enum LoadError {
     TooSmall { size: u32 },
     /// Its table is of another major version.
     Major { major: u16 },
+    /// Its table's address is not aligned for a table.
+    Misaligned,
+    /// A function of this version is null in its table: which one.
+    NullEntry { entry: &'static str },
 }
 
 /// Where the adapter of the package in `package` is, if it is there and
@@ -135,9 +139,53 @@ struct State {
 /// The most events read from the adapter in one [`Services::poll`].
 const POLL_MOST: usize = 64;
 
+/// A table's functions, every one given ([`Functions::of`] refuses a
+/// table with a null one).
+#[derive(Copy, Clone)]
+struct Functions {
+    restart_check: unsafe extern "C" fn() -> u32,
+    initialize: unsafe extern "C" fn() -> i32,
+    capabilities: unsafe extern "C" fn() -> u64,
+    submit: unsafe extern "C" fn(request: *const abi::Request) -> u64,
+    poll: unsafe extern "C" fn(out: *mut abi::Event, max: u32) -> u32,
+    shutdown: unsafe extern "C" fn(),
+}
+
+impl Functions {
+    /// The table's functions, or the first that is null, by name.
+    fn of(table: &abi::Table) -> Result<Functions, LoadError> {
+        fn given<F>(f: Option<F>, entry: &'static str) -> Result<F, LoadError> {
+            f.ok_or(LoadError::NullEntry { entry })
+        }
+        Ok(Functions {
+            restart_check: given(table.restart_check, "restart_check")?,
+            initialize: given(table.initialize, "initialize")?,
+            capabilities: given(table.capabilities, "capabilities")?,
+            submit: given(table.submit, "submit")?,
+            poll: given(table.poll, "poll")?,
+            shutdown: given(table.shutdown, "shutdown")?,
+        })
+    }
+}
+
+/// What every table begins with, whatever its version: what is read of
+/// it before its size says how much more there is.
+#[repr(C)]
+#[derive(Copy, Clone)]
+struct Header {
+    size: u32,
+    major: u16,
+    minor: u16,
+}
+
 /// A loaded adapter.
 pub struct Adapter {
-    table: abi::Table,
+    /// The table's version, `(major, minor)`.
+    version: (u16, u16),
+    /// Its functions, none null. Each is called only while `_library`
+    /// is loaded: fields drop in their order, the library last, and
+    /// [`Adapter`]'s `Drop` (shutdown) runs before any of them.
+    functions: Functions,
     state: RefCell<State>,
     /// Kept loaded while the table is used: dropped last.
     _library: Library,
@@ -145,34 +193,51 @@ pub struct Adapter {
 
 impl Adapter {
     /// The adapter of the package in `package` ([`locate`]), its table
-    /// checked: this major version, at least its size.
+    /// checked before any of its functions is called: aligned, this
+    /// major version, at least its size, none of its functions null.
     pub fn load(package: &Path) -> Result<Adapter, LoadError> {
         let path = locate(package)?;
         let library = open(&path)?;
-        // SAFETY: the symbol is the contract's entry point, of its type.
+        // SAFETY: `ENTRY` is NUL-terminated, and the symbol is read as
+        // the type the contract gives it (`Entry`). An adapter that
+        // exports something else under that name breaks the contract
+        // in a way no check here can see: the adapter is trusted as far
+        // as the package that ships it is.
         let entry: abi::Entry = unsafe { library.get::<abi::Entry>(abi::ENTRY) }
             .map(|s| *s)
             .map_err(|_| LoadError::NoEntry)?;
         let host = abi::HostInfo::current();
-        // SAFETY: the entry takes a pointer valid for the call.
+        // SAFETY: the contract's entry point; `host` lives through the
+        // call, and the contract lets the adapter keep no pointer to it.
         let table = unsafe { entry(&host) };
         if table.is_null() {
             return Err(LoadError::NoTable);
         }
-        // SAFETY: a table begins with its size and version, whatever its
-        // size; the rest is read only once the size says it is there.
-        let (size, major) = unsafe { ((*table).size, (*table).major) };
-        if major != abi::MAJOR {
-            return Err(LoadError::Major { major });
+        if !table.is_aligned() {
+            return Err(LoadError::Misaligned);
         }
-        if size < abi::TABLE_V1_SIZE {
-            return Err(LoadError::TooSmall { size });
+        // SAFETY: non-null and aligned for a table (so for its header,
+        // whose alignment is no greater), and by the contract the
+        // entry's table lives while the library is loaded, which
+        // `library` keeps it. Only the header is read: every table
+        // begins with it, whatever its size.
+        let header = unsafe { table.cast::<Header>().read() };
+        if header.major != abi::MAJOR {
+            return Err(LoadError::Major {
+                major: header.major,
+            });
         }
-        // SAFETY: as large as this version's table, living while the
-        // library is loaded, which the adapter keeps.
-        let table = unsafe { *table };
+        if header.size < abi::TABLE_V1_SIZE {
+            return Err(LoadError::TooSmall { size: header.size });
+        }
+        // SAFETY: as above, and at least this version's table long, as
+        // the table says of itself. Every bit pattern is a `Table`: each
+        // function is an `Option`, null being `None`.
+        let table = unsafe { table.read() };
+        let functions = Functions::of(&table)?;
         Ok(Adapter {
-            table,
+            version: (header.major, header.minor),
+            functions,
             state: RefCell::new(State::default()),
             _library: library,
         })
@@ -180,14 +245,15 @@ impl Adapter {
 
     /// The adapter's version, `(major, minor)`.
     pub fn version(&self) -> (u16, u16) {
-        (self.table.major, self.table.minor)
+        self.version
     }
 
     /// Whether the platform starts the game again its own way (this
     /// process then ends): the first call.
     pub fn restart_check(&self) -> bool {
-        // SAFETY: the table's function, its library loaded.
-        unsafe { (self.table.restart_check)() == abi::restart::RELAUNCHING }
+        // SAFETY: a function of the table, not null (`Functions::of`),
+        // its library loaded while `self` lives; it takes nothing.
+        unsafe { (self.functions.restart_check)() == abi::restart::RELAUNCHING }
     }
 
     /// Starts the platform's services: whether they started. Without
@@ -195,8 +261,9 @@ impl Adapter {
     pub fn initialize(&self) -> bool {
         let mut state = self.state.borrow_mut();
         if !state.initialized && !state.shut {
-            // SAFETY: the table's function, its library loaded.
-            state.initialized = unsafe { (self.table.initialize)() } == abi::status::OK;
+            // SAFETY: a function of the table, not null, its library
+            // loaded while `self` lives; it takes nothing.
+            state.initialized = unsafe { (self.functions.initialize)() } == abi::status::OK;
         }
         state.initialized
     }
@@ -205,8 +272,11 @@ impl Adapter {
     pub fn shutdown(&self) {
         let mut state = self.state.borrow_mut();
         if state.initialized && !state.shut {
-            // SAFETY: the table's function, its library loaded.
-            unsafe { (self.table.shutdown)() };
+            // SAFETY: a function of the table, not null, its library
+            // loaded while `self` lives (`Drop` calls this before the
+            // library goes); it takes nothing, and nothing is called
+            // after it (`shut`).
+            unsafe { (self.functions.shutdown)() };
         }
         state.shut = true;
         state.initialized = false;
@@ -227,9 +297,12 @@ impl Adapter {
             return;
         }
         let mut buffer = [abi::Event::default(); POLL_MOST];
-        // SAFETY: the table's function, its library loaded, writing at
-        // most `POLL_MOST` events into the buffer.
-        let n = unsafe { (self.table.poll)(buffer.as_mut_ptr(), POLL_MOST as u32) };
+        // SAFETY: a function of the table, not null, its library loaded
+        // while `self` lives; `buffer` is ours, `POLL_MOST` events long,
+        // and the contract lets the adapter write at most `max` of them
+        // during the call. What it says it wrote is capped below, and
+        // every bit pattern is an `Event` (integers only).
+        let n = unsafe { (self.functions.poll)(buffer.as_mut_ptr(), POLL_MOST as u32) };
         let n = (n as usize).min(POLL_MOST);
         let mut state = self.state.borrow_mut();
         for e in &buffer[..n] {
@@ -280,9 +353,11 @@ impl Adapter {
             data: data.as_ptr(),
             len: data.len() as u32,
         };
-        // SAFETY: the table's function, its library loaded; the request
-        // and its bytes valid for the call.
-        let id = unsafe { (self.table.submit)(&request) };
+        // SAFETY: a function of the table, not null, its library loaded
+        // while `self` lives; `request` and the `data.len()` bytes it
+        // points at live through the call, and the contract lets the
+        // adapter keep no pointer to them.
+        let id = unsafe { (self.functions.submit)(&request) };
         if id == 0 {
             return false;
         }
@@ -319,8 +394,9 @@ impl Services for Adapter {
         if !state.initialized {
             return Capabilities::NONE;
         }
-        // SAFETY: the table's function, its library loaded.
-        let bits = unsafe { (self.table.capabilities)() };
+        // SAFETY: a function of the table, not null, its library loaded
+        // while `self` lives; it takes nothing.
+        let bits = unsafe { (self.functions.capabilities)() };
         let has = |bit: u64| bits & bit != 0;
         let known = state.account.is_some();
         Capabilities {
