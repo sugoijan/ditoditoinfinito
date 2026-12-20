@@ -123,9 +123,9 @@ fn a_missing_adapter_is_none_and_nothing_else_is_searched() {
 #[test]
 fn a_link_out_of_the_package_and_a_relative_escape_are_refused() {
     let _turn = turn("working");
-    let real = package();
     #[cfg(unix)]
     {
+        let real = package();
         let linked = scratch("linked");
         std::os::unix::fs::symlink(real.join(ADAPTER_FILE), linked.join(ADAPTER_FILE)).unwrap();
         assert_eq!(Adapter::load(&linked).err(), Some(LoadError::Link));
