@@ -110,13 +110,14 @@ pub fn write<'a>(songs: impl IntoIterator<Item = (&'a str, &'a Song)>) -> Result
             rows.push((
                 id,
                 index,
-                format!(
-                    "{id}\t{index}\t{}\t{}\t{}\t{}\t{}",
+                line(
+                    id,
+                    index,
                     song.chart_digest(index),
-                    chart.layout,
-                    chart.difficulty.name(),
+                    &chart.layout,
+                    chart.difficulty,
                     chart.meter,
-                    generated(chart.derivation.as_ref()),
+                    chart.derivation.as_ref(),
                 ),
             ));
         }
@@ -128,6 +129,23 @@ pub fn write<'a>(songs: impl IntoIterator<Item = (&'a str, &'a Song)>) -> Result
         text.push('\n');
     }
     Ok(text)
+}
+
+/// One chart's line, without its end.
+fn line(
+    song: &str,
+    index: usize,
+    digest: ChartDigest,
+    layout: &str,
+    difficulty: Difficulty,
+    meter: u32,
+    derivation: Option<&Derivation>,
+) -> String {
+    format!(
+        "{song}\t{index}\t{digest}\t{layout}\t{}\t{meter}\t{}",
+        difficulty.name(),
+        generated(derivation),
+    )
 }
 
 /// The `generated` column: the kind of version and its source's index.
@@ -206,16 +224,16 @@ mod tests {
         assert!(!charts.is_empty());
         let mut text = format!("{NOTE}\n{HEADER}\n");
         for c in charts {
-            text.push_str(&format!(
-                "{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            text.push_str(&line(
                 c.song,
                 c.index,
                 c.digest,
                 c.layout,
-                c.difficulty.name(),
+                c.difficulty,
                 c.meter,
-                generated(c.derivation.as_ref()),
+                c.derivation.as_ref(),
             ));
+            text.push('\n');
         }
         assert_eq!(text, TSV);
     }
