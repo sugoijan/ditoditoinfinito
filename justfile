@@ -81,7 +81,7 @@ test:
     @# The credits' data the Credits screen's tests read: one written by an
     @# older generator fails them.
     @cargo run -q -p xtask -- gen-credits
-    @cargo test -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-desktop -p ddi -p ddi-web -p ddi-msd -p ddi-rating -p ddi-chat -p xtask --features ddi-icon/raster,ddi-platform/decode,ddi-library/nfkd,ddi-noteskin/raster
+    @cargo test -p ddi-icon -p ddi-chart -p ddi-engine -p ddi-character -p ddi-hand-pose -p ddi-hand-plan -p ddi-render -p ddi-platform -p ddi-library -p ddi-actor -p ddi-ui -p ddi-theme -p ddi-noteskin -p ddi-lua -p ddi-log -p ddi-session -p ddi-shell -p ddi-room -p ddi-battle-plan -p ddi-voice-director -p ddi-director-study -p ddi-share-protocol -p ddi-source-protocol -p ddi-source-host -p ddi-source-sdk -p ddi-source-test-plugins -p ddi-l10n -p ddi-desktop -p ddi -p ddi-web -p ddi-msd -p ddi-rating -p ddi-chat -p ddi-achievements -p ddi-services-abi -p ddi-services-host -p ddi-services-fake-adapter -p xtask --features ddi-icon/raster,ddi-platform/decode,ddi-library/nfkd,ddi-noteskin/raster
 
 # Regenerate the SEO fragments and sitemap from site/seo/metadata.toml
 # (trunk also runs this automatically as a pre_build hook)
