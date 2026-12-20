@@ -1027,12 +1027,37 @@ fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool)
 /// The stage's standings as the debug state has them (the combined
 /// table's: the room's pop-up's and the audience's).
 pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) -> StageView {
-    view_in(r, table, tab, w, false)
+    let shown = Shown {
+        tab,
+        watched: false,
+        split: false,
+        auto: Auto::Off,
+        reorder: "after",
+    };
+    view_in(r, table, w, shown)
 }
 
-/// [`view_of`], the tables `split` or not (round RT).
-fn view_in(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32, split: bool) -> StageView {
-    let cols = &columns(w, table.attacks);
+/// What the results' screen says of a stage's table beyond the table
+/// itself ([`view_in`]): the tab shown, whether the stage was watched,
+/// the tables split (round RT), the view's move and the reorder's step.
+struct Shown {
+    tab: Tab,
+    watched: bool,
+    split: bool,
+    auto: Auto,
+    reorder: &'static str,
+}
+
+/// [`view_of`] as `shown`: each field computed once, the columns the
+/// shown tab's table's (the combined table's for the graphs).
+fn view_in(r: &dyn TableWho, table: &StageTable, w: f32, shown: Shown) -> StageView {
+    let Shown {
+        tab,
+        watched,
+        split,
+        auto,
+        reorder,
+    } = shown;
     let percent = shows_percent(table);
     let name = |id| name_of(r, id).0;
     let result = table.result.as_deref().unwrap_or_default();
@@ -1041,9 +1066,10 @@ fn view_in(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32, split: bool) 
         .iter()
         .map(|row| row_view(r, table, row, percent))
         .collect();
-    let tables = tabs_of(Some(table), true, split)
-        .into_iter()
-        .filter_map(|tab| {
+    let tabs = tabs_of(Some(table), watched, split);
+    let tables: Vec<TableView> = tabs
+        .iter()
+        .filter_map(|&tab| {
             let layout = layout_of(tab, split)?;
             Some(TableView {
                 tab,
@@ -1058,16 +1084,23 @@ fn view_in(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32, split: bool) 
             })
         })
         .collect();
+    let columns = match tables.iter().find(|t| t.tab == tab) {
+        Some(t) => t.columns.clone(),
+        None => columns(w, table.attacks)
+            .into_iter()
+            .map(Col::name)
+            .collect(),
+    };
     StageView {
         tab,
-        tabs: tabs_of(Some(table), false, split),
+        tabs,
         tables,
         split,
-        auto: Auto::Off.name().into(),
+        auto: auto.name().into(),
         number: table.number,
         of: table.of,
         confirmed: table.confirmed,
-        columns: cols.iter().map(|c| c.name()).collect(),
+        columns,
         rows,
         summary: summary_lines(r, table),
         winners: result
@@ -1079,14 +1112,14 @@ fn view_in(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32, split: bool) 
             .iter()
             .map(|(id, rank, total)| (name(*id), *rank, points_text(*total).into()))
             .collect(),
-        watched: false,
+        watched,
         stage_winners: stage_winners(r, table),
         order_before: table
             .order_before()
             .into_iter()
             .map(|k| table.rows[k].participant.0)
             .collect(),
-        reorder: "after".into(),
+        reorder: reorder.into(),
     }
 }
 
@@ -2682,15 +2715,14 @@ impl ResultsScreen {
                 w if w > 0.0 => w,
                 _ => self.places().1[2] - 28.0,
             };
-            let mut view = view_in(&*r, &table, sm.tab, w, sm.split);
-            view.watched = sm.watched;
-            view.auto = sm.auto.name().into();
-            view.tabs = tabs_of(Some(&table), sm.watched, sm.split);
-            if let Some(t) = view.tables.iter().find(|t| t.tab == sm.tab) {
-                view.columns = t.columns.clone();
-            }
-            view.reorder = sm.reorder.name().into();
-            Some(view)
+            let shown = Shown {
+                tab: sm.tab,
+                watched: sm.watched,
+                split: sm.split,
+                auto: sm.auto,
+                reorder: sm.reorder.name(),
+            };
+            Some(view_in(&*r, &table, w, shown))
         });
         self.env.state.borrow_mut().stage = view;
     }
