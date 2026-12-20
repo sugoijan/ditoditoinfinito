@@ -1,0 +1,60 @@
+{
+  "id": "stage-knockout-of-two-no-line",
+  "title": "A stage of two won by a knockout, the pack without the knockout's line: last one standing",
+  "place": "stage",
+  "from": 20.0,
+  "to": 40.0,
+  "about": "As stage-knockout-of-two (review 8's follow-up, proposed), the pack without the knockout mark's line: the last one standing is said at 22 in its place, the line it falls back on (never cleared, the mark's own fallback at the play's end), and settles the stage; at the play's end the mark falls back on cleared, dropped where cleared would be.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "battle",
+      "at": 22.0,
+      "event": "knockout_standing"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "place": "stage",
+      "facts": {
+        "lamp": "clear",
+        "marks": [
+          "knockout"
+        ]
+      },
+      "standing": {
+        "place": 1,
+        "before": 2,
+        "after": 1,
+        "confirmed": 0.4
+      }
+    }
+  ],
+  "lacks": [
+    "battle mark knockout"
+  ]
+}

@@ -2398,6 +2398,92 @@ fn a_mark_is_dropped_where_cleared_would_be() {
     assert_eq!(r.trace[0].fate, Fate::Said);
 }
 
+/// A stage of two won during the play by the player's knockout (review
+/// 8's follow-up, proposed): the knockout mark's line in place of last
+/// one standing, falling back on it, then on stage won, never on the
+/// mark's own fallback (cleared); it settles the stage as last one
+/// standing does, so the play's end says nothing more for it.
+#[test]
+fn a_knockout_in_a_stage_of_two_is_said_in_place_of_last_one_standing() {
+    let mut p = pack(false);
+    for (id, length) in [
+        ("battle mark knockout", 1.8),
+        ("battle last one standing", 2.0),
+        ("battle stage won", 1.6),
+    ] {
+        p.lines.push(line(id, length, length - 0.6));
+    }
+    p.fallbacks.insert(
+        "battle mark knockout".into(),
+        vec!["gameplay cleared".into()],
+    );
+    p.fallbacks.insert(
+        "battle last one standing".into(),
+        vec!["battle stage won".into()],
+    );
+    let moments = [
+        m(20.0, "knockout_standing"),
+        Moment {
+            line: Some("battle mark knockout".into()),
+            ..m(30.0, "end_mark")
+        },
+        m(30.0, "cleared"),
+    ];
+    let without = |lacking: &[&str]| {
+        let mut q = p.clone();
+        q.lines.retain(|l| !lacking.contains(&l.id.as_str()));
+        q
+    };
+    for (lacking, said) in [
+        (&[][..], Some("battle mark knockout")),
+        (
+            &["battle mark knockout"][..],
+            Some("battle last one standing"),
+        ),
+        (
+            &["battle mark knockout", "battle last one standing"][..],
+            Some("battle stage won"),
+        ),
+    ] {
+        let r = run(&Rules::default(), &without(lacking), Place::Stage, &moments);
+        assert_eq!(r.trace[0].line.as_deref(), said, "{lacking:?}");
+        assert_eq!(r.trace[0].fate, Fate::Said, "{lacking:?}");
+        for end in &r.trace[1..] {
+            assert!(
+                matches!(
+                    end.steps.last(),
+                    Some(Step::Dropped {
+                        reason: Reason::OutcomeTold { .. },
+                        ..
+                    })
+                ),
+                "{lacking:?}: {end:?}"
+            );
+        }
+    }
+    // None of the three: nothing said for it (never cleared in its
+    // place), nothing settled, and the play's end says its mark.
+    let r = run(
+        &Rules::default(),
+        &without(&[
+            "battle mark knockout",
+            "battle last one standing",
+            "battle stage won",
+        ]),
+        Place::Stage,
+        &moments[..2],
+    );
+    assert_eq!(r.trace[0].fate, Fate::Dropped);
+    assert!(
+        matches!(r.trace[0].steps.last(), Some(Step::Dropped { reason: Reason::NoLine { tried }, .. })
+            if tried == &["battle mark knockout", "battle last one standing", "battle stage won"]),
+        "{:?}",
+        r.trace[0]
+    );
+    assert_eq!(r.trace[1].line.as_deref(), Some("gameplay cleared"));
+    assert_eq!(r.trace[1].fate, Fate::Said);
+}
+
 /// A frame that raises nothing may skip [`Director::advance`] where
 /// [`Director::changes_by`] says nothing comes due: stepping a busy
 /// timeline a sixtieth of a second at a time, advance never changes

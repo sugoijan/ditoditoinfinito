@@ -415,6 +415,16 @@
     "draft": false
   },
   {
+    "id": "stage-knockout-of-two",
+    "title": "A stage of two won by a knockout: the knockout's line in place of last one standing",
+    "draft": false
+  },
+  {
+    "id": "stage-knockout-of-two-no-line",
+    "title": "A stage of two won by a knockout, the pack without the knockout's line: last one standing",
+    "draft": false
+  },
+  {
     "id": "stage-last-one-standing",
     "title": "A stage's end: the last one standing",
     "draft": false

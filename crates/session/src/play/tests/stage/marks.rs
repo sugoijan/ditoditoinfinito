@@ -486,53 +486,137 @@ fn a_winner_played_on_after_the_gauge_emptied_ends_on_a_plain_clear() {
     assert_eq!(ends_said(&s), [CLEARED]);
 }
 
-/// A mark is dropped where cleared would be (review 8, M1): against one
-/// CPU (seed 7, one star, Hard), the player's attack knocks it out, so
-/// the stage is settled during the song by the last one standing, which
-/// a voice that has its take says; at the end the knockout is earned
-/// and asked for, and neither it nor cleared is said after that line.
-#[test]
-fn a_mark_is_not_said_after_the_last_one_standing_settled_the_stage() {
-    const STANDING: &str = "battle last one standing";
-    let song = bundled("beatucada");
-    let mut room = room_seeded(1, 1, 1, 7);
-    let rules = MatchRules {
-        battle: ddi_room::BattlePreset::GAUGE_ATTACKS_V0.into(),
-        ..room.rules().clone()
-    };
-    room.save_rules(rules).unwrap();
+const STANDING: &str = "battle last one standing";
+
+/// A practice stage of `cpus` CPUs at `level`, attacks on, on Hard.
+fn on_hard(song: &Song, cpus: u16, level: u8) -> StageOrder {
+    let mut room = attacks_room(cpus, level);
     let mut now = 0;
-    let order = begin_at(&song, &mut room, &mut now, HARD);
+    begin_at(song, &mut room, &mut now, HARD)
+}
+
+/// The steps of the director's trace entries asking for `line`, in order.
+fn entries_of(
+    s: &PlaySession<FakeAudio, FakeInputs>,
+    line: &str,
+) -> Vec<crate::announcer::trace::Entry> {
+    s.announcer_trace()
+        .entries()
+        .filter(|e| e.kind == line)
+        .cloned()
+        .collect()
+}
+
+/// Whether trace entry `e` was dropped because a line had told the
+/// stage's outcome for the player.
+fn outcome_told(e: &crate::announcer::trace::Entry) -> bool {
+    e.fate == crate::announcer::trace::Fate::Dropped
+        && e.steps.iter().any(|st| {
+            matches!(
+                st,
+                crate::announcer::trace::Step::Dropped {
+                    reason: ddi_voice_director::Reason::OutcomeTold { .. },
+                    ..
+                }
+            )
+        })
+}
+
+/// A stage of two won by a knockout (review 8's follow-up, proposed; the
+/// maintainer: "Knockout!" on a one against one): one CPU (seed 7, one
+/// star, Hard), the player's attack active on it as it goes out, so the
+/// stage is decided during the song with the player its winner alone.
+/// The knockout mark's line is said then, in place of the last one
+/// standing, and settles the stage as that does: at the end the mark is
+/// asked for and dropped, as cleared would be, and nothing more is said.
+/// A pack without the knockout's line says the last one standing there,
+/// as before.
+#[test]
+fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
+    let song = bundled("beatucada");
+    let order = on_hard(&song, 1, 1);
     let cap = ddi_log::testing::capture("ddi::announcer=debug");
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::AbsoluteDito));
+    let b = s.battle().unwrap();
+    assert!(b.won() && b.won_by_knockout());
     let f = facts(&s);
-    assert_eq!(marks::earned(&f)[0], BattleMark::Knockout, "{f:?}");
-    assert_eq!(said_by(&s), [STANDING]);
-    assert_eq!(ends_said(&s), Vec::<String>::new());
-    // Asked for, and dropped by the director as cleared is.
     let earned = marks::earned(&f);
+    assert_eq!(earned[0], BattleMark::Knockout, "{f:?}");
+    assert_eq!(said_by(&s), [KNOCKOUT]);
+    // The stage's outcome: told by the knockout's line, the end's mark
+    // asked for and dropped.
+    let asked = entries_of(&s, KNOCKOUT);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    assert_eq!(asked[0].fate, crate::announcer::trace::Fate::Said);
+    assert_eq!(asked[0].line.as_deref(), Some(KNOCKOUT));
+    assert!(outcome_told(&asked[1]), "{:?}", asked[1]);
     assert_eq!(
         records(&cap),
         [(marks::names(&earned), "knockout".to_string())]
     );
-    let trace = s.announcer_trace();
-    let mark = trace
-        .entries()
-        .find(|e| e.kind == KNOCKOUT)
-        .expect("the mark raised");
-    assert_eq!(mark.fate, crate::announcer::trace::Fate::Dropped);
-    assert!(
-        mark.steps.iter().any(|st| matches!(
-            st,
-            crate::announcer::trace::Step::Dropped {
-                reason: ddi_voice_director::Reason::OutcomeTold { .. },
-                ..
-            }
-        )),
-        "{:?}",
-        mark.steps
+    // What the stage's status line keeps: the last one standing, said
+    // with the knockout's line.
+    let told: Vec<_> = s
+        .battle_told()
+        .iter()
+        .filter(|t| t.event == ddi_library::announcer::Battle::LastOneStanding)
+        .map(|t| t.said)
+        .collect();
+    assert_eq!(
+        told,
+        [Some(ddi_library::announcer::Line::Mark(
+            BattleMark::Knockout
+        ))]
     );
+    // A pack without the knockout's line: the last one standing, its
+    // fallback, and still nothing at the end (the mark falls back on
+    // cleared, dropped).
+    let folders: Vec<&str> = [STANDING, CLEARED]
+        .into_iter()
+        .chain(MARKS)
+        .filter(|f| *f != KNOCKOUT)
+        .collect();
+    let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
+    assert_eq!(said_by(&s), [STANDING]);
+    let asked = entries_of(&s, KNOCKOUT);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    assert_eq!(asked[0].line.as_deref(), Some(STANDING));
+    assert!(outcome_told(&asked[1]), "{:?}", asked[1]);
     drop(cap);
+}
+
+/// A stage of three or more: the last one standing is said, though the
+/// player's attack knocked the last one out, and the mark is dropped at
+/// the end (review 8): seven one-star CPUs on Hard, as the first test's.
+#[test]
+fn a_stage_of_more_than_two_says_the_last_one_standing_and_drops_the_mark() {
+    let song = bundled("beatucada");
+    let order = on_hard(&song, 7, 1);
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
+    let b = s.battle().unwrap();
+    assert!(b.won() && !b.won_by_knockout());
+    assert_eq!(marks::earned(&facts(&s))[0], BattleMark::Knockout);
+    assert_eq!(said_by(&s), [STANDING]);
+    let asked = entries_of(&s, KNOCKOUT);
+    assert_eq!(asked.len(), 1, "the end's mark alone: {asked:?}");
+    assert!(outcome_told(&asked[0]), "{:?}", asked[0]);
+}
+
+/// A stage of two whose other went out with no attack of the player's
+/// active on them (one CPU of the lowest level, out before any attack):
+/// the last one standing, as before, and no mark at the end.
+#[test]
+fn a_stage_of_two_won_with_no_attack_active_says_the_last_one_standing() {
+    let song = bundled("beatucada");
+    let order = on_hard(&song, 1, 0);
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
+    let b = s.battle().unwrap();
+    assert!(b.won() && !b.won_by_knockout());
+    assert!(!marks::knockout(&facts(&s).sent), "{:?}", facts(&s));
+    assert_eq!(said_by(&s), [STANDING]);
+    assert!(entries_of(&s, KNOCKOUT).iter().all(outcome_told));
 }

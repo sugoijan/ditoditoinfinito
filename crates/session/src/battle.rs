@@ -466,6 +466,9 @@ pub struct Battle {
     /// and when the stage was decided, as this device ran it.
     last_standing_at: Option<f64>,
     settled_at: Option<f64>,
+    /// The stage, of two competitors at its start, was won during the
+    /// play by the local player's knockout ([`Battle::won_by_knockout`]).
+    knockout_won: bool,
     /// The commitments since they were last taken, worded for a log.
     log: Vec<String>,
     /// The local player's attack moments since they were last taken
@@ -999,6 +1002,7 @@ impl Battle {
             settling: None,
             last_standing_at: None,
             settled_at: None,
+            knockout_won: false,
             log: Vec::new(),
             attack_moments: Vec::new(),
             seen: Vec::new(),
@@ -1398,8 +1402,13 @@ impl Battle {
                 .is_some_and(|g| g.len() > 1 && g.iter().any(|f| f.participant == me));
         // Won alone during the play: the last one standing (plan
         // `announcer-revamp`, section 2.21, in place of stage won since
-        // step 2, its chain falling back on it).
+        // step 2, its chain falling back on it). In a stage of two won by
+        // the player's knockout, by the knockout mark's own rule as this
+        // device knows it now, the knockout's line is said in its place
+        // ([`Battle::won_by_knockout`]).
         if won {
+            let two = ranking.iter().map(Vec::len).sum::<usize>() == 2;
+            self.knockout_won = two && marks::knockout(&self.sent());
             self.events.push(Event::LastOneStanding);
         } else if shared {
             self.events.retain(|e| *e != Event::Eliminated);
@@ -2325,6 +2334,18 @@ impl Battle {
         })
     }
 
+    /// The stage, of exactly two competitors at its start (the local
+    /// player and one other, a person or a CPU), was decided during the
+    /// play with the local player its winner alone, and the other's going
+    /// out was a knockout of theirs (an attack they sent active on them as
+    /// they went out: [`marks::knockout`], read from what this device knew
+    /// as the stage was decided, never guessed). Its last one standing
+    /// says the knockout mark's line in its place (proposed after review
+    /// 8; the maintainer, 2026-12-20: "Knockout!" on a one against one).
+    pub fn won_by_knockout(&self) -> bool {
+        self.knockout_won
+    }
+
     /// The attack ledger, where the battle has attacks.
     pub fn attacks(&self) -> Option<&attacks::AttackRunner> {
         self.attacks.as_ref()
@@ -2944,20 +2965,7 @@ impl Battle {
     /// room's as its news came online) and when each recipient went out
     /// where this device knows it ([`Battle::out_us_of`]).
     pub fn mark_facts(&self, human: &Player) -> marks::Facts {
-        let me = self.setup.me;
-        let sent = self.attack_read().map_or_else(Vec::new, |read| {
-            read.attacks()
-                .iter()
-                .filter(|x| x.sender == me)
-                .filter_map(|x| {
-                    Some(marks::Sent {
-                        committed_us: read.checkpoint_us(x)?,
-                        clear_us: x.clear_us,
-                        out_us: self.out_us_of(x.recipient),
-                    })
-                })
-                .collect()
-        });
+        let sent = self.sent();
         let climb = (!self.rungs.is_empty()).then(|| marks::Climb {
             start: self.rung_height(self.my_start),
             steps: human
@@ -3007,6 +3015,26 @@ impl Battle {
             shocks,
             lowest_life,
         }
+    }
+
+    /// The attacks the local player sent as this device has them now,
+    /// each with when its recipient went out where it knows that: what
+    /// the knockout reads ([`Battle::mark_facts`], [`Battle::won_by_knockout`]).
+    fn sent(&self) -> Vec<marks::Sent> {
+        let me = self.setup.me;
+        self.attack_read().map_or_else(Vec::new, |read| {
+            read.attacks()
+                .iter()
+                .filter(|x| x.sender == me)
+                .filter_map(|x| {
+                    Some(marks::Sent {
+                        committed_us: read.checkpoint_us(x)?,
+                        clear_us: x.clear_us,
+                        out_us: self.out_us_of(x.recipient),
+                    })
+                })
+                .collect()
+        })
     }
 
     /// When competitor `p` went out of the stage (their gauge first

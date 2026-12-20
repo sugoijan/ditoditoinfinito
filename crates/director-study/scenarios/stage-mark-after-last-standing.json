@@ -4,7 +4,7 @@
   "place": "stage",
   "from": 20.0,
   "to": 40.0,
-  "about": "A battle stage's end where a line settled the stage first (review 8): against one opponent, the player's attack knocks them out at 22, so the last one standing is said then, and the play earns the knockout. At the play's end the mark, said in cleared's place, is dropped where cleared would be: the stage's outcome for the player was already told. On the results as in stage-last-one-standing: the grade's line, first in the stage, then the lead in the match.",
+  "about": "A battle stage's end where a line settled the stage first (review 8), in a stage of three: of the two opponents, the last goes out at 22 with the player's attack active on them, so the last one standing is said then (in a stage of more than two the knockout's line is never said in its place: stage-knockout-of-two), and the play earns the knockout. At the play's end the mark, said in cleared's place, is dropped where cleared would be: the stage's outcome for the player was already told. On the results as in stage-last-one-standing: the grade's line, first in the stage, then the lead in the match.",
   "happenings": [
     {
       "what": "battle",

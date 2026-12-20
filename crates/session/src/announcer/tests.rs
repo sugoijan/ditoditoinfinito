@@ -2118,13 +2118,29 @@ fn the_levels_rules_serialize_as_pinned() {
         (Level::Sparse, (14448, "3db99fa369ab30a371ec4a876fa56d3d")),
         (Level::Noisy, (14388, "4b121f17b506aa319212efc7e3594339")),
     ];
-    for ((level, now, b1, b3, (len, hash), before), (_, pin)) in pins.into_iter().zip(review8) {
+    // Review 8's follow-up: the kind `knockout_standing`, 197 bytes more,
+    // nothing else.
+    let knockout = [
+        (Level::None, (14586, "6c32ca5bcd5bc5f7511484d15b810c0a")),
+        (Level::Sparse, (14645, "87723731580e033eff85fcac5be39508")),
+        (Level::Noisy, (14585, "8ac9655f0bd9fb87bd7f0fcc15f23b5c")),
+    ];
+    for (((level, now, b1, b3, (len, hash), before), (_, pin)), (_, ko)) in
+        pins.into_iter().zip(review8).zip(knockout)
+    {
         let json = serde_json::to_string(rules_at(level)).unwrap();
         let h = TakeId::of("", json.as_bytes()).hash;
         assert_eq!(
             (json.len(), format!("{h:032x}")),
-            (pin.0, pin.1.to_string()),
+            (ko.0, ko.1.to_string()),
             "{level:?}"
+        );
+        let json = without_knockout_standing(&json, rules_at(level));
+        let h = TakeId::of("", json.as_bytes()).hash;
+        assert_eq!(
+            (json.len(), format!("{h:032x}")),
+            (pin.0, pin.1.to_string()),
+            "{level:?} before review 8's follow-up"
         );
         let json = without_mark_outcome(&json);
         let h = TakeId::of("", json.as_bytes()).hash;
@@ -2260,6 +2276,16 @@ fn untagged(json: &str) -> String {
         .replace(r#","routine""#, "")
 }
 
+/// Serialized rules as they were before review 8's follow-up gave a stage
+/// of two won by a knockout its kind, `knockout_standing` (proposed), and
+/// nothing else: `rules`' kind of that id taken out.
+fn without_knockout_standing(json: &str, rules: &ddi_voice_director::Rules) -> String {
+    let kind = serde_json::to_string(rules.kind("knockout_standing").expect("its kind")).unwrap();
+    let out = json.replacen(&format!(",{kind}"), "", 1);
+    assert_eq!(out.len() + kind.len() + 1, json.len(), "taken out once");
+    out
+}
+
 /// Serialized rules as they were before review 8 tagged a stage's mark
 /// as the play's own outcome (dropped where cleared is).
 fn without_mark_outcome(json: &str) -> String {
@@ -2316,10 +2342,17 @@ fn with_study_switches(json: &str) -> String {
 /// round S9B: the spots' clean lines tagged `done`, 32 bytes more, nothing
 /// else; round FD: the marker `remarks_quiet`, 116 bytes more, nothing
 /// else; review 8: the mark `end_mark` tagged `play_outcome`, 15 bytes
-/// more, nothing else).
+/// more, nothing else; review 8's follow-up: the kind
+/// `knockout_standing`, 197 bytes more, nothing else).
 #[test]
 fn the_rules_serialize_as_pinned() {
     let json = serde_json::to_string(rules()).unwrap();
+    let hash = TakeId::of("", json.as_bytes()).hash;
+    assert_eq!(
+        (json.len(), format!("{hash:032x}")),
+        (14566, "f8b6bba433143ef293e9579522b24d29".to_string())
+    );
+    let json = without_knockout_standing(&json, rules());
     let hash = TakeId::of("", json.as_bytes()).hash;
     assert_eq!(
         (json.len(), format!("{hash:032x}")),

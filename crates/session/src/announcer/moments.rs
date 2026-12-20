@@ -56,6 +56,20 @@ pub fn at_place(line: Line, at: f64, place: Place) -> Raised {
     }
 }
 
+/// The last one standing of a stage of two won by the player's knockout
+/// at `at` (`crate::battle::Battle::won_by_knockout`; proposed after
+/// review 8): the core's `knockout_standing`, asking for the knockout
+/// mark's line in place of `battle last one standing`, which it falls
+/// back on (and that on `battle stage won`); it settles the stage as the
+/// last one standing does. `until` as [`until`]'s.
+pub fn knockout_standing(at: f64, until: Option<f64>) -> Raised {
+    use ddi_library::announcer::BattleMark;
+    Raised {
+        kind: "knockout_standing".into(),
+        ..self::until(Line::Mark(BattleMark::Knockout), at, until)
+    }
+}
+
 /// A battle line due at `due` (a step decided ahead of its boundary):
 /// noted, the stage's play lines kept from speaking over it.
 pub fn step_due(at: f64, due: f64) -> Raised {

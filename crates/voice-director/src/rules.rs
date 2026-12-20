@@ -536,6 +536,11 @@ pub struct Kind {
     /// Its line; none for a marker never said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<String>,
+    /// The line it is said in place of (review 8's follow-up, proposed):
+    /// where the pack lacks the moment's line, that line and its own
+    /// fallbacks are said, never the fallbacks of the moment's line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_place_of: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<Tag>,
 }
@@ -575,6 +580,7 @@ impl Kind {
             family: None,
             worth: None,
             line: None,
+            in_place_of: None,
             tags: Vec::new(),
         }
     }
@@ -902,6 +908,7 @@ impl Kind {
             family: None,
             worth: None,
             line: None,
+            in_place_of: None,
             tags: Vec::new(),
         }
     }
@@ -931,6 +938,13 @@ impl Kind {
     fn line(self, line: &str) -> Kind {
         Kind {
             line: Some(line.to_string()),
+            ..self
+        }
+    }
+
+    fn in_place_of(self, line: &str) -> Kind {
+        Kind {
+            in_place_of: Some(line.to_string()),
             ..self
         }
     }
@@ -1246,6 +1260,19 @@ fn kinds() -> Vec<Kind> {
             .origin(Draft)
             .order(40)
             .line("battle last one standing")
+            .tags(&[Tag::Settles]),
+        // A stage of two won during the play by the player's knockout (an
+        // attack of theirs active on the other as they went out): the
+        // knockout mark's line in place of last one standing (proposed
+        // after review 8; the maintainer, 2026-12-20: "Knockout!" on a
+        // one against one), falling back on it and on stage won, and
+        // settling the stage as it does: nothing more is said for the
+        // stage at the play's end.
+        Kind::new("knockout_standing", Battle, Outcome, Praise)
+            .origin(Draft)
+            .order(40)
+            .line("battle mark knockout")
+            .in_place_of("battle last one standing")
             .tags(&[Tag::Settles]),
         // Decided 2026-12-16: a battle stage's mark (a feat shown beside
         // the lamp: every shock received dodged...), the highest the play

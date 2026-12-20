@@ -4091,12 +4091,16 @@ impl<B> Announcer<B> {
     /// by the director as one frame (by class, then order: plan section
     /// 2.3; a line waits behind another as long as it is worth saying,
     /// cuts it, or is dropped, as the class table says). Each one's
-    /// entry (`None`: nothing speaks).
+    /// entry (`None`: nothing speaks). `knockout`: the stage, of two,
+    /// was won by the player's knockout (`crate::battle::Battle::won_by_knockout`):
+    /// its last one standing asks for the knockout mark's line in its
+    /// place ([`moments::knockout_standing`]).
     pub fn tell<A: AudioBackend<Buffer = B>>(
         &mut self,
         audio: &mut A,
         now: f64,
         events: &[(Battle, Option<f64>)],
+        knockout: bool,
     ) -> Vec<Option<usize>> {
         if !self.speaking() || self.stage.is_none() || events.is_empty() {
             return vec![None; events.len()];
@@ -4104,7 +4108,10 @@ impl<B> Announcer<B> {
         let t = now + LEAD;
         let batch: Vec<Raised> = events
             .iter()
-            .map(|&(e, by)| moments::until(Line::Battle(e), t, by))
+            .map(|&(e, by)| match e {
+                Battle::LastOneStanding if knockout => moments::knockout_standing(t, by),
+                e => moments::until(Line::Battle(e), t, by),
+            })
             .collect();
         let first = self.decide(audio, t, &batch);
         (0..events.len()).map(|i| self.entry_of(first, i)).collect()
@@ -4134,7 +4141,7 @@ impl<B> Announcer<B> {
         now: f64,
         by: Option<f64>,
     ) -> Option<Line> {
-        let id = self.tell(audio, now, &[(event, by)])[0];
+        let id = self.tell(audio, now, &[(event, by)], false)[0];
         self.said_or_waiting(id)
     }
 

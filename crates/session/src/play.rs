@@ -2320,7 +2320,10 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 (*event, by)
             })
             .collect();
-        let entries = self.announcer.tell(&mut *self.audio, now, &events);
+        let knockout = self.battle.as_ref().is_some_and(|b| b.won_by_knockout());
+        let entries = self
+            .announcer
+            .tell(&mut *self.audio, now, &events, knockout);
         for ((event, attack), id) in due.into_iter().zip(entries) {
             let said = self.announcer.said_or_waiting(id);
             let at = match attack {
@@ -2455,7 +2458,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             } else {
                 Event::StepDown
             };
-            let id = self.announcer.tell(&mut *self.audio, now, &[(event, None)])[0];
+            let id = self
+                .announcer
+                .tell(&mut *self.audio, now, &[(event, None)], false)[0];
             let said = self.announcer.said_or_waiting(id);
             self.told.push(Told {
                 event,

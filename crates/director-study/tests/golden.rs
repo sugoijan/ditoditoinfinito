@@ -684,4 +684,29 @@ fn the_decisions_of_2026_12_16_come_out_as_decided() {
     assert_eq!(mark.1, "dropped", "{t:?}");
     assert!(t.iter().all(|e| e.0 != "cleared"));
     assert!(v["assumed"].as_array().unwrap().is_empty(), "Clank's own");
+    // Review 8's follow-up: a stage of two won by a knockout says the
+    // knockout's line in place of last one standing (where the pack lacks
+    // it, last one standing, never cleared), settling the stage: the mark
+    // at the end is dropped.
+    for (id, said) in [
+        ("stage-knockout-of-two", "battle mark knockout"),
+        ("stage-knockout-of-two-no-line", "battle last one standing"),
+    ] {
+        let v = run(id, None);
+        let t = trace(&v);
+        let knockout = t.iter().find(|e| e.0 == "knockout_standing").unwrap();
+        assert_eq!(
+            (knockout.1.as_str(), knockout.2.as_deref(), knockout.3),
+            ("said", Some(said), Some(22.0)),
+            "{id}: {t:?}"
+        );
+        assert!(t.iter().all(|e| e.0 != "last_one_standing"), "{id}");
+        let mark = t.iter().find(|e| e.0 == "end_mark").unwrap();
+        assert_eq!(mark.1, "dropped", "{id}: {t:?}");
+        assert!(t.iter().all(|e| e.0 != "cleared"), "{id}");
+        assert!(
+            v["assumed"].as_array().unwrap().is_empty(),
+            "{id}: Clank's own"
+        );
+    }
 }

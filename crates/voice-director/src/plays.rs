@@ -391,6 +391,12 @@ fn battle_branches() -> Vec<Branch> {
             true,
         ),
         branch(
+            DANCING,
+            "knockout_standing",
+            "in a stage of two, the other goes out to the player's attack before the song ends: the knockout mark's line in place of last one standing (proposed after review 8)",
+            true,
+        ),
+        branch(
             &["decided"],
             "stage_not_won",
             "the stage is decided: another won",

@@ -1,0 +1,57 @@
+{
+  "id": "stage-knockout-of-two",
+  "title": "A stage of two won by a knockout: the knockout's line in place of last one standing",
+  "place": "stage",
+  "from": 20.0,
+  "to": 40.0,
+  "about": "A stage of two (the player and one opponent) won during the play by a knockout (review 8's follow-up, proposed): the opponent goes out at 22 with the player's attack active on them, so the stage is decided then with the player its winner alone, and the knockout mark's line is said in place of the last one standing; it settles the stage as that line does. At the play's end the mark, said in cleared's place, is dropped where cleared would be. A pack without the knockout's line says the last one standing there: stage-knockout-of-two-no-line. On the results as in stage-last-one-standing: the grade's line, first in the stage, then the lead in the match.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "battle",
+      "at": 22.0,
+      "event": "knockout_standing"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "place": "stage",
+      "facts": {
+        "lamp": "clear",
+        "marks": [
+          "knockout"
+        ]
+      },
+      "standing": {
+        "place": 1,
+        "before": 2,
+        "after": 1,
+        "confirmed": 0.4
+      }
+    }
+  ]
+}

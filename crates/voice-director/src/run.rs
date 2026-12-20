@@ -883,9 +883,23 @@ impl<'a> Director<'a> {
     }
 
     /// The line a moment's line resolves to in the pack: else why not.
-    fn resolve(&self, line: &str, facts: &Facts, lines: &dyn Lines) -> Result<String, Reason> {
+    /// `instead`: the line it is said in place of ([`Kind::in_place_of`]),
+    /// whose fallbacks are tried after it in place of the line's own.
+    fn resolve(
+        &self,
+        line: &str,
+        instead: Option<&str>,
+        facts: &Facts,
+        lines: &dyn Lines,
+    ) -> Result<String, Reason> {
         let mut tried = vec![line.to_string()];
-        tried.extend(lines.fallbacks(line));
+        match instead {
+            Some(other) => {
+                tried.push(other.to_string());
+                tried.extend(lines.fallbacks(other));
+            }
+            None => tried.extend(lines.fallbacks(line)),
+        }
         let mut decoding = false;
         for l in &tried {
             match lines.has(l, facts) {
@@ -1060,7 +1074,10 @@ impl<'a> Director<'a> {
         let line = kind.line.as_deref()?;
         // Praise for something done (round S9B): never answered.
         let done = self.rules.kind(&n.kind).is_some_and(|k| k.has(Tag::Done));
-        if !allowed || n.sense != Sense::Praise || done || self.resolve(line, facts, lines).is_err()
+        if !allowed
+            || n.sense != Sense::Praise
+            || done
+            || self.resolve(line, None, facts, lines).is_err()
         {
             return None;
         }
@@ -1080,7 +1097,7 @@ impl<'a> Director<'a> {
         let Some(line) = kind
             .line
             .clone()
-            .and_then(|l| self.resolve(&l, facts, lines).ok())
+            .and_then(|l| self.resolve(&l, None, facts, lines).ok())
         else {
             return;
         };
@@ -1238,7 +1255,7 @@ impl<'a> Director<'a> {
             self.trace[id].fate = Fate::Noted;
             return;
         };
-        let line = match self.resolve(&wanted, &m.facts, lines) {
+        let line = match self.resolve(&wanted, kind.in_place_of.as_deref(), &m.facts, lines) {
             Ok(line) => line,
             Err(reason) => {
                 // Round S4b: the evaluation's remark with no line still
