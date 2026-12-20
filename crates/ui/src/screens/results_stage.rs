@@ -676,7 +676,14 @@ fn columns_in(layout: Layout, w: f32, table: &StageTable, rows: &[StageRowView])
     let (mut cols, drops) = match layout {
         Layout::Combined => return columns(w, table.attacks),
         Layout::Stage => (
-            vec![Col::Award, Col::Score, Col::Grade, Col::Life, Col::Combo, Col::Judgments],
+            vec![
+                Col::Award,
+                Col::Score,
+                Col::Grade,
+                Col::Life,
+                Col::Combo,
+                Col::Judgments,
+            ],
             vec![Col::Judgments, Col::Combo, Col::Life, Col::Grade],
         ),
         Layout::Match => {
@@ -703,7 +710,9 @@ fn columns_in(layout: Layout, w: f32, table: &StageTable, rows: &[StageRowView])
         LEAD + NAME_MIN
             + cols
                 .iter()
-                .map(|c| c.width_in(layout, table.attacks) + if *c == Col::Score { 12.0 } else { 0.0 })
+                .map(|c| {
+                    c.width_in(layout, table.attacks) + if *c == Col::Score { 12.0 } else { 0.0 }
+                })
                 .sum::<f32>()
     };
     for d in drops {
@@ -1490,7 +1499,13 @@ pub(crate) fn standings_at(
     let window_to = keeping(rows.len(), first, shown, me_at.map(|k| to_slot[k]));
     let window_from = keeping(rows.len(), first, shown, me_at.map(|k| from_slot[k]));
     let lines: Vec<(usize, f32, f32)> = (0..rows.len())
-        .map(|k| (k, line_in(&window_from, from_slot[k]), line_in(&window_to, to_slot[k])))
+        .map(|k| {
+            (
+                k,
+                line_in(&window_from, from_slot[k]),
+                line_in(&window_to, to_slot[k]),
+            )
+        })
         .collect();
     let at = |&(_, a, b): &(usize, f32, f32)| line_at(a, b, moment.slide);
     let seen: Vec<(usize, f32, f32)> = lines
@@ -1674,7 +1689,13 @@ pub(crate) fn standings_at(
         for (k, points) in row.stages.iter().enumerate() {
             if let Some(points) = points {
                 let n = u16::try_from(k + 1).unwrap_or(u16::MAX);
-                number(&mut c, &format!("Earlier{}", k + 1), points, Col::Earlier(n), "Muted");
+                number(
+                    &mut c,
+                    &format!("Earlier{}", k + 1),
+                    points,
+                    Col::Earlier(n),
+                    "Muted",
+                );
             }
         }
         if let (Some(end), Some(text)) = (end_of(Col::Chart), row.stepped.as_ref()) {
@@ -2037,8 +2058,12 @@ impl ResultsScreen {
         };
         let env = &self.env;
         let tabs = self.stage_tab_list();
-        let labels: Vec<(Tab, String)> = tabs.iter().map(|t| (*t, String::from(t.label()))).collect();
-        let texts: Vec<f32> = labels.iter().map(|(_, l)| look::mono_width(l, 13.0)).collect();
+        let labels: Vec<(Tab, String)> =
+            tabs.iter().map(|t| (*t, String::from(t.label()))).collect();
+        let texts: Vec<f32> = labels
+            .iter()
+            .map(|(_, l)| look::mono_width(l, 13.0))
+            .collect();
         let gaps = 8.0 * labels.len().saturating_sub(1) as f32;
         let natural: f32 = texts.iter().map(|t| (t + 32.0).max(104.0)).sum::<f32>() + gaps;
         // Where they do not fit: the room shared out, each at least its
@@ -2206,7 +2231,11 @@ impl ResultsScreen {
         if matches!(sm.auto, Auto::Pending(_)) {
             sm.auto = Auto::Stopped;
         }
-        let tabs = tabs_of(sm.room.borrow().stage_table(sm.stage).as_ref(), sm.watched, sm.split);
+        let tabs = tabs_of(
+            sm.room.borrow().stage_table(sm.stage).as_ref(),
+            sm.watched,
+            sm.split,
+        );
         if sm.tab == tab || !tabs.contains(&tab) {
             return;
         }
@@ -2332,9 +2361,13 @@ impl ResultsScreen {
         let mut switched = false;
         if sm.auto == Auto::Pending(None) {
             match (&sm.reorder, &next) {
-                (Reorder::Before, Some(Reorder::Moving { at, .. })) => sm.auto = Auto::Pending(Some(*at)),
+                (Reorder::Before, Some(Reorder::Moving { at, .. })) => {
+                    sm.auto = Auto::Pending(Some(*at))
+                }
                 (Reorder::Before, Some(Reorder::After { .. })) if sm.skipped => switched = true,
-                (Reorder::Before, Some(Reorder::After { .. })) => sm.auto = Auto::Pending(Some(age)),
+                (Reorder::Before, Some(Reorder::After { .. })) => {
+                    sm.auto = Auto::Pending(Some(age))
+                }
                 _ => {}
             }
         }
@@ -2386,7 +2419,9 @@ impl ResultsScreen {
         let on_tab = |name: &str| Tab::of_button(name).is_some();
         let tab = match input {
             Input::Menu {
-                action, repeat: false, ..
+                action,
+                repeat: false,
+                ..
             } => match action {
                 MenuAction::Previous | MenuAction::Next => true,
                 MenuAction::Left | MenuAction::Right => cx.menu_from_keyboard(),
@@ -2501,7 +2536,11 @@ impl ResultsScreen {
         // The match's standings shown (round RT: a one-stage match's on its
         // Stage tab).
         let standings = tab == Tab::Standings
-            || (tab == Tab::Stage && room.borrow().stage_table(stage).is_some_and(|t| one_stage(&t)));
+            || (tab == Tab::Stage
+                && room
+                    .borrow()
+                    .stage_table(stage)
+                    .is_some_and(|t| one_stage(&t)));
         if standings && {
             let r = room.borrow();
             r.unseen_results().is_some() && r.stage_confirmed(stage)

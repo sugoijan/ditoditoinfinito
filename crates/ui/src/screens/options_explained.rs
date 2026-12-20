@@ -34,7 +34,7 @@
 //!
 //! Words alone (a diagram would only repeat the sentence): Charts with
 //! their own speed, Rules for each chart, Background videos, the
-//! announcer, Language, Graphics.
+//! announcer, Language, Graphics, Stage results.
 
 use std::rc::Rc;
 
@@ -371,6 +371,15 @@ const ROWS: &[Row] = &[
         // The player's attack going where the policy sends it, as a
         // stage draws it (round PX-K).
         draws: Draws::Scene(Liveness::Focused),
+    },
+    Row {
+        key: "stage_results",
+        size: WORDS,
+        says: Says::Each(&[
+            m::explain_stage_results_split,
+            m::explain_stage_results_combined,
+        ]),
+        draws: Draws::Nothing,
     },
     Row {
         key: "speed_source",

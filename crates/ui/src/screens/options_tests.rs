@@ -5114,8 +5114,10 @@ fn the_find_field_folds_its_names_once() {
     // made once more for the index. Round PC: a controller's card is
     // named (its short name), one text more. Round SE: Song ending and
     // its fade, their group's name and words (606 before). Round S10:
-    // Announcer lines, its name and its four values (616 before).
-    assert_eq!((first, keys), ((621, 4), vec![1, 1, 1]));
+    // Announcer lines, its name and its four values (616 before). Round
+    // RT: Stage results, its name, description and two values (621
+    // before).
+    assert_eq!((first, keys), ((626, 4), vec![1, 1, 1]));
 }
 
 /// Settings' cards lay their bands out once an arrow less (the state's

@@ -105,6 +105,9 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("field_place", Advanced),
     ("show_deltas", Advanced),
     ("opponent_fields", Advanced),
+    // Round RT: how a Battle stage's results lay out (proposed Advanced:
+    // Split, the default, suits a newcomer).
+    ("stage_results", Advanced),
     ("twitch_chat", Basic),
     ("chat_style", Advanced),
     ("chat_names", Advanced),
@@ -739,7 +742,7 @@ pub(crate) mod tests {
             last_seen: 0.0,
         });
         assert!(!advanced_in_effect(&basic_only), "calibration is Basic's");
-        let changed: [fn(&mut Settings); 15] = [
+        let changed: [fn(&mut Settings); 16] = [
             |s| s.transform.turn = ddi_engine::Turn::Mirror,
             |s| s.ruleset = "itg".into(),
             |s| s.audio_offset = 0.01,
@@ -754,6 +757,7 @@ pub(crate) mod tests {
             |s| s.mine_sound = false,
             |s| s.field_place = ddi_engine::FieldPlace::Left,
             |s| s.opponent_fields = crate::state::settings::OpponentFields::UpToEight,
+            |s| s.stage_results = crate::state::settings::StageResults::Combined,
             |s| {
                 s.twitch_chat = ddi_chat::Level::Messages;
                 s.chat_names = true;

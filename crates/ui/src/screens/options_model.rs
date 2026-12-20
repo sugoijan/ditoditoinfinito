@@ -32,7 +32,7 @@ use crate::state::bind::Bound;
 use crate::state::settings::{
     AnnouncerLines, BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, CursorStyle, FIELD_FILTERS, GeneratedBackground,
     ChartRatings, Graphics, INFINITO, OpponentFields, RoomAhead, PadBindings, Palette, ParamValue, ReducedMotion, START_COUNTDOWNS,
-    JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, VideoMode, slider_to_volume,
+    JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, StageResults, VideoMode, slider_to_volume,
     volume_to_slider,
 };
 use ddi_l10n::UiText;
@@ -2061,6 +2061,14 @@ impl OptionsModel {
                     pos(&OPPONENT_FIELDS, s.opponent_fields),
                     m::opponent_fields_description(),
                 ),
+                // Round RT: a Battle stage's results split or combined.
+                choice(
+                    "stage_results",
+                    m::stage_results(),
+                    labels(&STAGE_RESULTS),
+                    pos(&STAGE_RESULTS, s.stage_results),
+                    m::stage_results_description(),
+                ),
                 choice(
                     "twitch_chat",
                     m::twitch_chat(),
@@ -3392,6 +3400,7 @@ impl OptionsModel {
             "dancing_hand" => s.dancing_hand = on,
             "dancing_hand_multiplayer" => s.dancing_hand_multiplayer = on,
             "opponent_fields" => s.opponent_fields = at(&OPPONENT_FIELDS, i),
+            "stage_results" => s.stage_results = at(&STAGE_RESULTS, i),
             "touch_controls" => s.touch_controls = at(&TOUCH_STYLES, i),
             "touch_hand" => s.touch_hand = at(&TOUCH_HANDS, i),
             "touch_size" => s.touch_size = at(&TOUCH_SIZES, i),
@@ -4800,6 +4809,10 @@ const TOUCH_SIZES: [Labeled<crate::touch_controls::Size>; 3] = [
 const OPPONENT_FIELDS: [Labeled<OpponentFields>; 2] = [
     (OpponentFields::AsManyAsFit, m::opponent_fields_all),
     (OpponentFields::UpToEight, m::opponent_fields_eight),
+];
+const STAGE_RESULTS: [Labeled<StageResults>; 2] = [
+    (StageResults::Split, m::stage_results_split),
+    (StageResults::Combined, m::stage_results_combined),
 ];
 const ROOM_AHEAD: [Labeled<RoomAhead>; 3] = [
     (RoomAhead::Everything, m::room_ahead_everything),

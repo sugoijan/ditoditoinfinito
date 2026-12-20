@@ -30,7 +30,9 @@
 //! and Announcer lines' row after it at both levels, nothing else of it
 //! touched;
 //! on 2026-12-20 (round RT) every effect's digest anew for the settings'
-//! new field (`stage_results`), each line otherwise the same;
+//! new field (`stage_results`), each line otherwise the same, then Battle
+//! → Stage results' row added after Dancing hand in Battle at Advanced,
+//! nothing else of it touched;
 //! write it again only on purpose, for a change that adds,
 //! removes or renames a row or changes its level: `DDI_WRITE_OPTIONS_ROWS=<file> cargo test -p
 //! ddi-ui --lib options_rows_tests`.

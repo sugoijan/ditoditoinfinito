@@ -1737,7 +1737,10 @@ fn the_reveal_and_the_announcer_keep_their_times() {
         e.follow_motion(crate::state::settings::ReducedMotion::On, false);
         e
     };
-    let want: [(&str, Env, bool, bool, Option<usize>, &[(usize, &str)]); 6] = [
+    /// A case: its name, its world, revealed, watched, the frame a key is
+    /// pressed at, and what happens when.
+    type Case<'a> = (&'a str, Env, bool, bool, Option<usize>, &'a [(usize, &'a str)]);
+    let want: [Case; 6] = [
         (
             "plain",
             env(),
@@ -1915,7 +1918,10 @@ fn a_split_stage_shows_the_stage_then_moves_to_the_standings() {
     let v = view(&env);
     assert!(v.split && v.auto == "pending", "{v:?}");
     assert_eq!(v.tabs, [Tab::Stage, Tab::Standings, Tab::Graphs]);
-    assert_eq!(v.columns, ["award", "score", "grade", "life", "combo", "judgments"]);
+    assert_eq!(
+        v.columns,
+        ["award", "score", "grade", "life", "combo", "judgments"]
+    );
     // The stage's order: the player first in it, third in the match.
     let stage = v.tables.iter().find(|t| t.tab == Tab::Stage).unwrap();
     let me = v.rows.iter().find(|r| r.me).unwrap();
@@ -1943,10 +1949,17 @@ fn a_split_stage_shows_the_stage_then_moves_to_the_standings() {
     let texts = h.texts();
     assert!(texts.iter().any(|t| t == "Stage 2 standings"), "{texts:?}");
     let standings = v.tables.iter().find(|t| t.tab == Tab::Standings).unwrap();
-    assert_eq!(standings.order, v.rows.iter().map(|r| r.id).collect::<Vec<_>>());
+    assert_eq!(
+        standings.order,
+        v.rows.iter().map(|r| r.id).collect::<Vec<_>>()
+    );
     // With a grade revealed: as the line too.
     let (_h, log) = split_timeline(&env, &room, &order, true, None, 400);
-    assert_eq!(frame_of(&log, "Standings"), frame_of(&log, "Rows"), "{log:?}");
+    assert_eq!(
+        frame_of(&log, "Standings"),
+        frame_of(&log, "Rows"),
+        "{log:?}"
+    );
     assert_eq!(frame_of(&log, "Standings"), Some(321));
     // Reduced motion: when the slide would have begun.
     for (revealed, at) in [(false, 81), (true, 321)] {
@@ -1985,7 +1998,10 @@ fn a_press_on_a_tab_stops_the_move() {
     assert_eq!(frame_of(&log, "Pressed"), Some(60), "{log:?}");
     assert_eq!(frame_of(&log, "Standings"), None, "{log:?}");
     let v = view(&env);
-    assert_eq!((v.tab, v.auto.as_str(), v.reorder.as_str()), (Tab::Stage, "stopped", "after"));
+    assert_eq!(
+        (v.tab, v.auto.as_str(), v.reorder.as_str()),
+        (Tab::Stage, "stopped", "after")
+    );
     // Right: to the Standings, at rest.
     super::results::forget_tab();
     let (_h, log) = split_timeline(&env, &room, &order, false, Some((60, "ArrowRight")), 200);
@@ -2017,7 +2033,10 @@ fn a_press_on_a_tab_stops_the_move() {
     h.push(results(&env, &room, &order));
     h.run(0.05);
     let v = view(&env);
-    assert_eq!((v.tab, v.auto.as_str(), v.reorder.as_str()), (Tab::Standings, "off", "moving"));
+    assert_eq!(
+        (v.tab, v.auto.as_str(), v.reorder.as_str()),
+        (Tab::Standings, "off", "moving")
+    );
     super::results::forget_tab();
 }
 
@@ -2041,7 +2060,10 @@ fn a_later_stage_opens_the_tab_last_chosen_and_the_last_on_the_standings() {
     h.push(results(&env, &room, &order));
     h.run(AT_REST);
     let v = view(&env);
-    assert_eq!((v.tab, v.reorder.as_str(), v.auto.as_str()), (Tab::Graphs, "before", "off"));
+    assert_eq!(
+        (v.tab, v.reorder.as_str(), v.auto.as_str()),
+        (Tab::Graphs, "before", "off")
+    );
     let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
     let mut h = harness();
     h.push(results(&env, &room, &order));
@@ -2068,7 +2090,10 @@ fn a_one_stage_match_has_the_stage_alone_with_its_winners() {
     h.run(AT_REST);
     let v = view(&env);
     assert_eq!(v.tabs, [Tab::Stage, Tab::Graphs]);
-    assert_eq!((v.tab, v.auto.as_str(), v.reorder.as_str()), (Tab::Stage, "off", "after"));
+    assert_eq!(
+        (v.tab, v.auto.as_str(), v.reorder.as_str()),
+        (Tab::Stage, "off", "after")
+    );
     assert_eq!(v.winners.len(), 1);
     assert!(there(&h, "Panel.Stage"));
     assert!(inside(&h, "Panel.Stage", "Final.Heading").is_some());
@@ -2093,7 +2118,10 @@ fn a_watched_split_stage_moves_to_the_standings() {
     assert_eq!(v.tabs, [Tab::Stage, Tab::Standings]);
     assert_eq!((v.tab, v.auto.as_str()), (Tab::Stage, "pending"));
     h.run(AT_REST);
-    assert_eq!((view(&env).tab, view(&env).auto.as_str()), (Tab::Standings, "done"));
+    assert_eq!(
+        (view(&env).tab, view(&env).auto.as_str()),
+        (Tab::Standings, "done")
+    );
     super::results::forget_tab();
 }
 
@@ -2111,12 +2139,26 @@ fn a_phones_split_tables_drop_columns() {
         h.push(results(&env, &room, &order));
         h.run(AT_REST);
         let v = view(&env);
-        let cols = |tab: Tab| v.tables.iter().find(|t| t.tab == tab).unwrap().columns.clone();
+        let cols = |tab: Tab| {
+            v.tables
+                .iter()
+                .find(|t| t.tab == tab)
+                .unwrap()
+                .columns
+                .clone()
+        };
         assert_eq!(cols(Tab::Stage), ["award", "score", "grade"], "{size:?}");
-        assert_eq!(cols(Tab::Standings), ["stage1", "award", "total"], "{size:?}");
+        assert_eq!(
+            cols(Tab::Standings),
+            ["stage1", "award", "total"],
+            "{size:?}"
+        );
         assert_eq!(cols(Tab::Stats), ["sent", "taken", "shocks"], "{size:?}");
         // The four tabs side by side within the screen.
-        assert_eq!(v.tabs, [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]);
+        assert_eq!(
+            v.tabs,
+            [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
+        );
         let last = h.ui.bounds("Tab.Graphs").expect("the last tab");
         assert!(h.css([last[2], last[3]])[0] <= size[0] + 0.5, "{size:?}");
         for tab in ["Tab.Stage", "Tab.Standings", "Tab.Stats"] {
@@ -2125,10 +2167,56 @@ fn a_phones_split_tables_drop_columns() {
             let panel = h.ui.bounds(&format!("Panel.{}", &tab[4..])).expect(tab);
             let [x0, _] = h.css([panel[0], panel[1]]);
             let [x1, _] = h.css([panel[2], panel[3]]);
-            assert!(x0 >= 0.0 && x1 <= size[0] + 0.5, "{size:?} {tab}: {x0} {x1}");
+            assert!(
+                x0 >= 0.0 && x1 <= size[0] + 0.5,
+                "{size:?} {tab}: {x0} {x1}"
+            );
             for k in 0..4 {
                 assert!(there(&h, &format!("Stand{k}")), "{size:?} {tab} line {k}");
             }
+        }
+    }
+    super::results::forget_tab();
+}
+
+/// Settings → Battle, "Stage results" (round RT): settings stored before
+/// it read Split; its row stores Combined, and a stage's results then
+/// have the one table, named Standings, with the Stats tab and the lines
+/// moved to it; Split again, the two tables.
+#[test]
+fn the_stage_results_setting_chooses_split_or_combined() {
+    use crate::state::settings::{Settings, StageResults};
+    use ddi_platform::storage::{self, MemoryStore};
+    storage::install(Rc::new(MemoryStore::default()));
+    super::results::forget_tab();
+    let old: Settings = serde_json::from_str(r#"{"speed": 2.0}"#).unwrap();
+    assert_eq!(old.stage_results, StageResults::Split);
+    let mut model = super::options_model::OptionsModel::new(
+        Settings::default(),
+        super::options_model::World::default(),
+    );
+    let env = env();
+    let room = practice_with(3, 3, true);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    for (i, want) in [(1, StageResults::Combined), (0, StageResults::Split)] {
+        model.change("stage_results", i);
+        model.settings.save();
+        assert_eq!(Settings::load().stage_results, want);
+        let mut h = harness();
+        h.push(results(&env, &room, &order));
+        h.run(AT_REST);
+        let v = view(&env);
+        if want == StageResults::Combined {
+            assert_eq!(v.tabs, [Tab::Standings, Tab::Stats, Tab::Graphs]);
+            assert!(!v.split && v.auto == "off");
+            assert!(v.columns.contains(&"place".to_string()), "{:?}", v.columns);
+        } else {
+            assert_eq!(
+                v.tabs,
+                [Tab::Stage, Tab::Standings, Tab::Stats, Tab::Graphs]
+            );
+            assert!(v.split && v.auto == "done");
         }
     }
     super::results::forget_tab();

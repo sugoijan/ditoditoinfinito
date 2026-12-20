@@ -761,6 +761,15 @@ options-opponent-fields-all = As many as fit
 options-opponent-fields-eight = Up to eight
 options-opponent-fields-description = In a Battle stage, a small field for every opponent the screen has room for, or eight at most: those attacking you or attacked by you and your nearest rivals. Up to eight is lighter for the computer in a large room.
 
+# Round RT: how a Battle stage's results show it: Split, the stage's own
+# results and the match's standings on tabs of their own (the view moving
+# from the first to the second once everyone's results are in), or
+# Combined, one table with both. Split by default.
+options-stage-results = Stage results
+options-stage-results-split = Split
+options-stage-results-combined = Combined
+options-stage-results-description = After a Battle stage, how everyone played it and how the match stands: on two tabs, Stage then Standings, or together in one table.
+
 # Options → Multiplayer: how much of a room host's Twitch chat shows behind
 # the fields during a play on this device (Off, Emotes, Emotes and
 # messages; never more than the room's host allows). Off by default.
@@ -2350,6 +2359,9 @@ options-explain-center-all = Added at every difficulty.
 options-explain-ahead-everything = Every song on the room's list, without movies.
 options-explain-ahead-likely = The eight likely to come next, 128 MB at most.
 options-explain-ahead-off = Each song only once it is picked.
+# Stage results (round RT): Split, Combined.
+options-explain-stage-results-split = The stage on one tab, the match's standings on the next, which shows by itself once everyone's results are in.
+options-explain-stage-results-combined = One table: each player's stage and their place in the match side by side.
 # Twitch chat in rooms: Off, Emotes, Emotes and messages.
 options-explain-chat-off = No chat during a stage.
 options-explain-chat-emotes = The chat's emotes move behind the fields.

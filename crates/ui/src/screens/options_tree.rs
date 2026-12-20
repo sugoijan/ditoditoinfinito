@@ -387,7 +387,11 @@ pub const TREE: &[Branch] = &[
         groups: &[
             Group {
                 name: m::group_stage,
-                entries: &[Row("opponent_fields"), Row("dancing_hand_multiplayer")],
+                entries: &[
+                    Row("opponent_fields"),
+                    Row("dancing_hand_multiplayer"),
+                    Row("stage_results"),
+                ],
             },
             Group {
                 name: m::group_room_songs,
