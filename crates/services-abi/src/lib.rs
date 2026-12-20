@@ -23,6 +23,23 @@
 //!   and the game reads no further than both know.
 //! - The table's address is aligned for [`Table`], and every function
 //!   of the version is given (none null): the game refuses any other.
+//!
+//! Known limits of version 1, for the first real adapter to settle:
+//!
+//! - Text entry cannot carry its text: [`Event`] is integers only, so
+//!   [`request::TEXT_ENTRY`] can be taken but what the player typed has
+//!   no way back, and the host never tells the game
+//!   `ddi_platform::services::Event::TextEntered`. The text needs a
+//!   function of the table's own (a buffer the game owns, its length
+//!   given), appended in a minor version.
+//! - [`Event`] and [`Request`] say no size of their own, so no minor
+//!   version can append to them: [`Table::poll`]'s buffer steps by
+//!   `size_of::<Event>()` as this version has it. Anything more comes
+//!   through new functions of the table.
+//! - Which thread calls is not said. The host calls from one thread at
+//!   a time (it is not `Sync`), but it is `Send`, so it may be loaded on
+//!   one thread and used on another; an adapter that needs its first
+//!   thread for every call cannot count on it.
 
 /// The entry point's symbol, NUL-terminated: an [`Entry`].
 pub const ENTRY: &[u8] = b"ddi_services_entry\0";
