@@ -363,6 +363,96 @@ fn a_shock_still_pending_at_the_end_gives_no_every_shock_dodged() {
     assert_eq!(ends_said(&s), [NEVER]);
 }
 
+/// An Adaptive stage on Beatucada's Medium single, autoplayed, with one
+/// shock put 0.4 s past the last note of the chart the play ends on:
+/// inside the second after it ([`ddi_engine::player::END_MARGIN`]) in
+/// which the stage's end moment has come and its marks are read, while
+/// the play has not finished and still judges its shocks. Where
+/// `step_on`, its lane's key is pressed 30 ms before it. The session at
+/// its end, and the marks' records.
+fn shock_in_the_margin(
+    step_on: bool,
+) -> (PlaySession<FakeAudio, FakeInputs>, Vec<(String, String)>) {
+    let song = bundled("beatucada");
+    let order = adaptive(&song, 3, 8, single_medium(&song));
+    let cap = ddi_log::testing::capture("ddi::announcer=debug");
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    s.set_voice(voice_without(&[]));
+    let mut put = false;
+    loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        let heard = s.player.clock().heard_now(HostTime(now));
+        let last = s.player.judge().last_end_seconds().unwrap();
+        if !put && heard > last - 2.0 {
+            let tick = s
+                .player
+                .judge()
+                .notes()
+                .iter()
+                .filter(|n| n.judgeable)
+                .map(|n| n.note.tick)
+                .max()
+                .unwrap();
+            let mut at = tick;
+            while s.player.timing().seconds_at(at) < last + 0.4 {
+                at = ddi_chart::Tick(at.0 + 1);
+            }
+            let seconds = s.player.timing().seconds_at(at);
+            assert!(seconds < last + 0.5, "{seconds} {last}");
+            let shock = ddi_engine::battle::Hazard { tick: at, lane: 0 };
+            s.player.add_hazards(&[shock]).expect("put in");
+            if step_on {
+                let key = host_of(&s, seconds - 0.03);
+                s.inputs.key(key, "ArrowLeft", true);
+                s.inputs.key(key + 0.06, "ArrowLeft", false);
+            }
+            put = true;
+        }
+        let (_, event) = s.tick(HostTime(now));
+        if event.is_some() {
+            break;
+        }
+        assert!(now < 400.0, "the stage never ended");
+    }
+    assert!(s.player.finished() && !s.player.failed());
+    let records = records(&cap);
+    drop(cap);
+    (s, records)
+}
+
+/// A shock still to come inside the play's last second, as its marks are
+/// read (review 8, M2): it may yet be stepped on, so never in trouble is
+/// not given while it is pending, as every shock dodged is not. Dodged
+/// (judged avoided once the play finishes) or stepped on (a hit, the
+/// life lower), the end said cleared, not never in trouble. (The lamp the
+/// end told is read at the same moment, as before: Absolute Dito, though
+/// the hit breaks it by the play's finish.)
+#[test]
+fn never_in_trouble_waits_for_no_shock_still_to_come_in_the_play() {
+    use ddi_engine::battle::HazardState;
+    use ddi_engine::rules::ddi::Lamp;
+    for (step_on, state, at_finish) in [
+        (false, HazardState::Avoided, Lamp::AbsoluteDito),
+        (true, HazardState::Hit, Lamp::BreakFlag),
+    ] {
+        let (s, records) = shock_in_the_margin(step_on);
+        let mines = s.player.hazards().unwrap().mines();
+        assert_eq!(
+            mines.last().unwrap().state,
+            state,
+            "judged once the end was told"
+        );
+        assert_eq!(lamp(&s), Some(at_finish), "{state:?}");
+        assert_eq!(
+            records,
+            [("none".to_string(), "none".to_string())],
+            "{state:?}"
+        );
+        assert_eq!(ends_said(&s), [CLEARED], "{state:?}");
+    }
+}
+
 /// Beatucada's Medium single.
 fn single_medium(song: &Song) -> usize {
     song.charts

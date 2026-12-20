@@ -33,8 +33,18 @@
 //!   avoided, none still pending. Exact.
 //! - Never in trouble: the player's life never under
 //!   [`NEVER_IN_TROUBLE_LIFE`] over the whole play, in a stage where at
-//!   least one attack's shocks reached their field (went into their play).
-//!   Exact.
+//!   least one attack's shocks reached their field (went into their play),
+//!   and no shock still to come before the play's own end (review 8).
+//!
+//! The facts are read at the stage's end moment, which comes once every
+//! note is judged and the last one has ended, up to a second before the
+//! play finishes (`ddi_engine::player::END_MARGIN`): in that second a
+//! shock due before the play's own end may still be stepped on, so it
+//! counts as pending (every shock dodged and never in trouble are not
+//! given while one is); one due after it never lands, and blocks every
+//! shock dodged alone. A knockout whose recipient goes out in that
+//! second is not read: the mark is not given (never guessed). (Proposed,
+//! review 8: the marks keep their moment, the stage's end line.)
 
 use ddi_library::announcer::BattleMark;
 
@@ -72,6 +82,10 @@ pub struct Shocks {
     pub avoided: u32,
     /// Neither yet: still to come or inside their window.
     pub pending: u32,
+    /// Of those pending, the ones due before the play's own end (its
+    /// last note's end and a second, `ddi_engine::Player::end_time`),
+    /// while it has not finished: they may still be stepped on.
+    pub due: u32,
 }
 
 impl Shocks {
@@ -120,9 +134,9 @@ pub fn every_shock_dodged(shocks: Shocks) -> bool {
 }
 
 /// Life never under [`NEVER_IN_TROUBLE_LIFE`], where an attack reached
-/// the field.
+/// the field, and no shock still due in the play (it may yet cost life).
 pub fn never_in_trouble(shocks: Option<Shocks>, lowest_life: f32) -> bool {
-    shocks.is_some_and(|s| s.total() >= 1) && lowest_life >= NEVER_IN_TROUBLE_LIFE
+    shocks.is_some_and(|s| s.total() >= 1 && s.due == 0) && lowest_life >= NEVER_IN_TROUBLE_LIFE
 }
 
 /// The marks earned, highest first.
@@ -220,6 +234,7 @@ mod tests {
             hit,
             avoided,
             pending,
+            due: 0,
         };
         assert!(every_shock_dodged(s(0, 1, 0)));
         assert!(every_shock_dodged(s(0, 8, 0)));
@@ -237,6 +252,7 @@ mod tests {
             hit: 1,
             avoided: 3,
             pending: 0,
+            due: 0,
         });
         assert!(never_in_trouble(reached, 0.5));
         assert!(never_in_trouble(reached, 1.0));
@@ -244,13 +260,25 @@ mod tests {
         // No attack reached the field.
         assert!(!never_in_trouble(None, 1.0));
         assert!(!never_in_trouble(Some(Shocks::default()), 1.0));
-        // Shocks still to come count: they reached the field.
+        // Shocks still to come after the play's end count: they reached
+        // the field, and never land.
         let coming = Some(Shocks {
             hit: 0,
             avoided: 0,
             pending: 4,
+            due: 0,
         });
         assert!(never_in_trouble(coming, 0.9));
+        // One due before the play's end, as its marks are read: it may yet
+        // be stepped on (review 8).
+        let due = Shocks {
+            hit: 0,
+            avoided: 3,
+            pending: 1,
+            due: 1,
+        };
+        assert!(!never_in_trouble(Some(due), 0.9));
+        assert!(!every_shock_dodged(due));
     }
 
     /// The marks earned, highest first, in the decided order.
@@ -266,6 +294,7 @@ mod tests {
                 hit: 0,
                 avoided: 4,
                 pending: 0,
+                due: 0,
             }),
             lowest_life: 0.6,
         };
