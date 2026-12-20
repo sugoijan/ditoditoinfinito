@@ -552,16 +552,32 @@ pub struct Details {
     pub copy_text: String,
 }
 
+/// Where a [`DetailsDialog`]'s Copy is: what the shell said of it decides
+/// what the dialog says.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Copying {
+    /// Not pressed yet.
+    Idle,
+    /// Pressed: the shell has not said yet.
+    Asked,
+    /// The text is on the clipboard (`request::TEXT_COPIED`).
+    Copied,
+    /// The clipboard refused it (`request::COPY_REFUSED`).
+    Refused,
+}
+
 /// The Details of something over Settings (round DW: a controller's,
-/// `options_pad_details`, and a source plugin's, `options_plugins`): its
-/// name, its paragraphs, Close (chosen first), Open its page where it
-/// has one, and Copy (the shell copies, `UiRequest::CopyText`; the button
-/// then says so). Nothing is stored.
+/// `options_pad_details`, and a source plugin's, `options_plugins`; and
+/// Troubleshooting's Diagnostics, `options_diagnostics`): its name, its
+/// paragraphs, Close (chosen first), Open its page where it has one, and
+/// Copy (the shell copies, `UiRequest::CopyText`; once it says the text
+/// is on the clipboard the button says so, and where the clipboard
+/// refused it a sentence says that). Nothing is stored.
 pub struct DetailsDialog {
     env: Env,
     layer: &'static str,
     details: Box<dyn Fn() -> Details>,
-    copied: bool,
+    copying: Copying,
 }
 
 impl DetailsDialog {
@@ -572,8 +588,19 @@ impl DetailsDialog {
             env,
             layer,
             details: Box::new(details),
-            copied: false,
+            copying: Copying::Idle,
         }
+    }
+
+    /// What the dialog shows: `details` and, where the clipboard refused
+    /// the copy, a sentence saying so after them.
+    fn said(&self) -> Details {
+        let mut d = (self.details)();
+        if self.copying == Copying::Refused {
+            d.paragraphs
+                .push(Paragraph::new(common::copy_refused(), "Accent"));
+        }
+        d
     }
 
     fn buttons(&self, d: &Details) -> Vec<(&'static str, String, &'static str)> {
@@ -581,7 +608,8 @@ impl DetailsDialog {
         if let Some((label, _)) = &d.page {
             b.push(("Page", label.clone(), "Button"));
         }
-        b.push(("Copy", d.copy[usize::from(self.copied)].clone(), "Button"));
+        let copied = self.copying == Copying::Copied;
+        b.push(("Copy", d.copy[usize::from(copied)].clone(), "Button"));
         b
     }
 }
@@ -596,7 +624,7 @@ impl Screen for DetailsDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let d = (self.details)();
+        let d = self.said();
         let vp = cx.viewport().screen;
         let (screen, scale) = super::narrow_fit(&self.env, vp);
         let env = self.env.clone();
@@ -656,7 +684,7 @@ impl Screen for DetailsDialog {
                     }
                     "Copy" => {
                         cx.request(crate::UiRequest::CopyText((self.details)().copy_text));
-                        self.copied = true;
+                        self.copying = Copying::Asked;
                         *root = self.build(cx);
                         root.finish_tweening();
                         cx.focus("Copy");
@@ -670,6 +698,25 @@ impl Screen for DetailsDialog {
                 Handled::Yes
             }
             _ => Handled::No,
+        }
+    }
+
+    /// The shell's word on the copy asked: the button says Copied, or a
+    /// sentence says the clipboard refused it.
+    fn message(&mut self, m: &crate::Message, root: &mut Actor, cx: &mut Cx) {
+        if self.copying != Copying::Asked {
+            return;
+        }
+        self.copying = match m.name.as_str() {
+            crate::request::TEXT_COPIED => Copying::Copied,
+            crate::request::COPY_REFUSED => Copying::Refused,
+            _ => return,
+        };
+        let focused = cx.focused().map(str::to_string);
+        *root = self.build(cx);
+        root.finish_tweening();
+        if let Some(name) = focused {
+            cx.focus(name);
         }
     }
 }

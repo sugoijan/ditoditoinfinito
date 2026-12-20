@@ -541,6 +541,44 @@ pub(crate) fn broadcast_message_soon(host: Weak<RefCell<Host>>, message: Message
     });
 }
 
+/// Puts `text` on the clipboard (inside the gesture that asked, as
+/// browsers want), then tells the hosts' screens how it went once the
+/// browser says: `ddi_ui::request::TEXT_COPIED`, or `COPY_REFUSED` where
+/// the page has no clipboard (not a secure context) or the browser
+/// refuses it the write. The refusal is answered here, never left to the
+/// page's unhandled rejections.
+fn copy_text(text: String) {
+    let written = web_sys::window().and_then(|w| {
+        let nav = w.navigator();
+        let cb = js_sys::Reflect::get(&nav, &"clipboard".into()).ok()?;
+        let write = js_sys::Reflect::get(&cb, &"writeText".into())
+            .ok()?
+            .dyn_into::<js_sys::Function>()
+            .ok()?;
+        write
+            .call1(&cb, &text.into())
+            .ok()?
+            .dyn_into::<js_sys::Promise>()
+            .ok()
+    });
+    let tell = |copied: bool| {
+        let name = if copied {
+            ddi_ui::request::TEXT_COPIED
+        } else {
+            ddi_ui::request::COPY_REFUSED
+        };
+        for host in UP.with_borrow(|up| up.clone()) {
+            broadcast_soon(host, name);
+        }
+    };
+    match written {
+        Some(promise) => wasm_bindgen_futures::spawn_local(async move {
+            tell(wasm_bindgen_futures::JsFuture::from(promise).await.is_ok());
+        }),
+        None => tell(false),
+    }
+}
+
 /// Draws a frame soon (the UI changed outside its events: a message
 /// broadcast by the shell).
 pub(crate) fn wake(host: &Rc<RefCell<Host>>) {
@@ -1826,17 +1864,7 @@ impl Host {
                     self.cursor = css;
                     screen::set_shape(css);
                 }
-                UiRequest::CopyText(text) => {
-                    if let Some(w) = web_sys::window() {
-                        let nav = w.navigator();
-                        if let Ok(cb) = js_sys::Reflect::get(&nav, &"clipboard".into())
-                            && let Ok(f) = js_sys::Reflect::get(&cb, &"writeText".into())
-                            && let Ok(f) = f.dyn_into::<js_sys::Function>()
-                        {
-                            let _ = f.call1(&cb, &text.into());
-                        }
-                    }
-                }
+                UiRequest::CopyText(text) => copy_text(text),
                 // The textarea pastes by itself.
                 UiRequest::Paste => {}
                 // Where the options screen shows the field (the preview

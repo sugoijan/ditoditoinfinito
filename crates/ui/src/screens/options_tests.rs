@@ -5916,3 +5916,45 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
     assert_eq!(copies(&r), 1);
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG, "the preview stays after Copy");
 }
+
+/// What the dialog says of a Copy is the shell's word on it: nothing
+/// until the shell answers, then Copied, or a sentence that the
+/// clipboard refused the text, the button saying Copy again. An answer
+/// to no Copy of its own changes nothing.
+#[test]
+fn diagnostics_say_what_the_clipboard_did() {
+    use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
+    use crate::request::{COPY_REFUSED, TEXT_COPIED};
+    ddi_l10n::set_language("en");
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row(DIAGNOSTICS);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |r: &Rig, text: &str| r.h.texts().iter().any(|t| t == text);
+    let answer = |r: &mut Rig, name: &str| {
+        r.h.ui.broadcast(crate::Message::new(name));
+        r.h.run(0.1);
+    };
+    answer(&mut r, TEXT_COPIED);
+    assert!(!says(&r, "Copied"), "no Copy pressed yet");
+    r.h.tap(PointerKind::Mouse, "Copy");
+    r.h.run(0.1);
+    assert!(says(&r, "Copy") && !says(&r, "Copied"), "not yet said");
+    answer(&mut r, COPY_REFUSED);
+    assert!(says(&r, &refused), "{:?}", r.h.texts());
+    assert!(says(&r, "Copy") && !says(&r, "Copied"));
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    assert_eq!(r.h.ui.focused(), Some("Copy"));
+    // Pressed again, and this time the text is on the clipboard.
+    r.h.tap(PointerKind::Mouse, "Copy");
+    r.h.run(0.1);
+    answer(&mut r, TEXT_COPIED);
+    assert!(says(&r, "Copied"), "{:?}", r.h.texts());
+    assert!(!says(&r, &refused));
+    // A later answer to no Copy changes nothing.
+    answer(&mut r, COPY_REFUSED);
+    assert!(says(&r, "Copied") && !says(&r, &refused));
+}

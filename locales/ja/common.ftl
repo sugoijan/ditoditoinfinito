@@ -33,6 +33,8 @@ common-copy = コピー
 
 common-calibrate = 調整
 
+common-copy-refused = テキストをコピーできませんでした。
+
 common-style-dance-single = シングル
 common-style-dance-solo = ソロ
 common-style-dance-double = ダブル

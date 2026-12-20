@@ -59,6 +59,14 @@ common-copy = Copy
 # Goes to the timing tests (calibration), from a screen's footer.
 common-calibrate = Calibrate
 
+## What became of a request to the system, said in the dialog that made it.
+
+# Said under a dialog's text when its Copy was pressed and the system's
+# clipboard refused the text (a browser that does not let the page write
+# to it). A whole sentence; the dialog stays, and Copy can be pressed
+# again.
+common-copy-refused = The text could not be copied.
+
 ## Styles: the chart layouts as the screens name them (song select's style
 ## tabs, about 14 letters; a chart's line, "Hard 13 · Single"; the field
 ## preview's layout). StepMania's games keep their names (Pump, Techno).

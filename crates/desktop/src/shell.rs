@@ -1419,6 +1419,7 @@ impl Shell {
 
     fn run(&mut self, requests: Vec<UiRequest>) {
         let mut later = Vec::new();
+        let mut answers = Vec::new();
         for r in requests {
             let window = self.window().map(|s| s.window.clone());
             match r {
@@ -1475,7 +1476,14 @@ impl Shell {
                 // The web's alone (desktop needs a newer build).
                 UiRequest::Reload => {}
                 UiRequest::CopyText(text) => {
-                    let _ = crate::os::copy(&text);
+                    // What the screen says of it: Copied, or that the
+                    // clipboard refused it.
+                    let name = if crate::os::copy(&text).is_ok() {
+                        ddi_ui::request::TEXT_COPIED
+                    } else {
+                        ddi_ui::request::COPY_REFUSED
+                    };
+                    answers.push(Message::new(name));
                 }
                 UiRequest::Paste => {
                     if let Some(text) = crate::os::paste() {
@@ -1518,6 +1526,9 @@ impl Shell {
         }
         for e in later {
             self.send(e);
+        }
+        for m in answers {
+            self.ui.broadcast(m);
         }
     }
 

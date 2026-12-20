@@ -59,6 +59,15 @@ pub enum Cursor {
     Grabbing,
 }
 
+/// What a shell broadcasts once [`UiRequest::CopyText`]'s text is on the
+/// clipboard.
+pub const TEXT_COPIED: &str = "TextCopied";
+
+/// What a shell broadcasts where the clipboard refused
+/// [`UiRequest::CopyText`]'s text (a browser with no clipboard for the
+/// page, or one that does not let it write there).
+pub const COPY_REFUSED: &str = "CopyRefused";
+
 /// A request to the shell.
 #[derive(Clone, Debug, PartialEq)]
 pub enum UiRequest {
@@ -103,7 +112,9 @@ pub enum UiRequest {
     /// that need it move over.
     StartAudio,
     SetCursor(Cursor),
-    /// Put text on the clipboard.
+    /// Put text on the clipboard. The shell answers with a broadcast of
+    /// [`TEXT_COPIED`] once it is there, or of [`COPY_REFUSED`] where the
+    /// system's clipboard would not take it.
     CopyText(String),
     /// Read the clipboard and answer with [`crate::UiEvent::Paste`]
     /// (desktop: the web's textarea pastes by itself).

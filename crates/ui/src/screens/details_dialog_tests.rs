@@ -2,7 +2,8 @@
 //! a source plugin's, Settings → Songs) as laid out, recorded: every part
 //! each draws (its rect, its text, its color, so the gaps between
 //! paragraphs too) at the Basic and the Advanced level, in English and
-//! Japanese, wide and narrow, before and after Copy; as text through
+//! Japanese, wide and narrow, before and after Copy (the shell saying the
+//! text is on the clipboard); as text through
 //! [`crate::testing::rounded`], kept as a hash a case. Recorded before the
 //! two became one dialog (`dialog::DetailsDialog`), which draws them the
 //! same.
@@ -93,7 +94,9 @@ fn records() -> Vec<(String, String)> {
                     let level = if advanced { "advanced" } else { "basic" };
                     let case = format!("{name} {lang} {level} {}x{}", size[0], size[1]);
                     out.push((case.clone(), hash(&h)));
+                    // Copied: the shell says the text is on the clipboard.
                     h.tap(PointerKind::Mouse, "Copy");
+                    h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
                     h.run(1.0);
                     out.push((format!("{case} copied"), hash(&h)));
                 }
