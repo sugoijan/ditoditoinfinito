@@ -2068,14 +2068,27 @@ impl ResultsScreen {
         tabs_of(table.as_ref(), sm.watched, sm.split)
     }
 
-    /// The tabs' row from `[x, y]`, `w` wide at most: each tab's button,
-    /// narrower where they would not fit (their words never smaller).
-    fn stage_tabs(&self, [x, y, w]: [f32; 3], children: &mut Vec<Actor>) {
+    /// The stage's table as the room has it now (built once a drawn
+    /// frame, for the tabs and the panel).
+    fn stage_table_now(&self) -> Option<StageTable> {
+        let sm = self.stage.as_ref()?;
+        sm.room.borrow().stage_table(sm.stage)
+    }
+
+    /// The tabs' row from `[x, y]`, `w` wide at most, over `table`: each
+    /// tab's button, narrower where they would not fit (their words never
+    /// smaller).
+    fn stage_tabs(
+        &self,
+        [x, y, w]: [f32; 3],
+        table: Option<&StageTable>,
+        children: &mut Vec<Actor>,
+    ) {
         let Some(sm) = &self.stage else {
             return;
         };
         let env = &self.env;
-        let tabs = self.stage_tab_list();
+        let tabs = tabs_of(table, sm.watched, sm.split);
         let labels: Vec<(Tab, String)> =
             tabs.iter().map(|t| (*t, String::from(t.label()))).collect();
         let texts: Vec<f32> = labels
@@ -2122,8 +2135,15 @@ impl ResultsScreen {
     }
 
     /// The table of `tab` in a panel at `rect` (`fitted` false: a
-    /// phone's, as tall as its lines), and the panel's height.
-    fn table_panel(&self, tab: Tab, [x, y, w, h]: [f32; 4], fitted: bool) -> (Actor, f32) {
+    /// phone's, as tall as its lines), over `table`, and the panel's
+    /// height.
+    fn table_panel(
+        &self,
+        tab: Tab,
+        table: Option<&StageTable>,
+        [x, y, w, h]: [f32; 4],
+        fitted: bool,
+    ) -> (Actor, f32) {
         let name = tab.panel();
         let Some((sm, layout)) = self
             .stage
@@ -2133,7 +2153,7 @@ impl ResultsScreen {
             return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
         };
         let r = sm.room.borrow();
-        let Some(table) = r.stage_table(sm.stage) else {
+        let Some(table) = table else {
             return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
         };
         let (top, pad) = (44.0, 14.0);
@@ -2149,14 +2169,14 @@ impl ResultsScreen {
         // Under the first tab the chat's trouble; under Stats the player's
         // own battle (round RT: moved there from under the standings).
         let lines = match layout {
-            Layout::Stats => battle_lines(&*r, &table),
-            Layout::Combined | Layout::Stage => chat_lines(&table),
+            Layout::Stats => battle_lines(&*r, table),
+            Layout::Combined | Layout::Stage => chat_lines(table),
             Layout::Match => Vec::new(),
         };
         let drawn = standings_at(
             &self.env,
             &*r,
-            &table,
+            table,
             [pad, top, w - 2.0 * pad],
             fitted.then_some(h - top - 10.0),
             sm.pointed,
@@ -2199,11 +2219,12 @@ impl ResultsScreen {
     /// standings or the graphs.
     pub(super) fn stage_panels(&self, [x, y, w, h]: [f32; 4]) -> Actor {
         let mut children = Vec::new();
-        self.stage_tabs([x, y, w], &mut children);
+        let table = self.stage_table_now();
+        self.stage_tabs([x, y, w], table.as_ref(), &mut children);
         let rect = [x, y + TABS_H + TABS_GAP, w, h - TABS_H - TABS_GAP];
         match self.stage.as_ref().map(|sm| sm.tab) {
             Some(Tab::Graphs) => children.extend(self.graph_panels(rect)),
-            Some(tab) => children.push(self.table_panel(tab, rect, true).0),
+            Some(tab) => children.push(self.table_panel(tab, table.as_ref(), rect, true).0),
             None => {}
         }
         frame("Panels", children)
@@ -2218,7 +2239,8 @@ impl ResultsScreen {
         gap: f32,
     ) -> (Vec<Actor>, f32) {
         let mut children = Vec::new();
-        self.stage_tabs([x, y, w], &mut children);
+        let table = self.stage_table_now();
+        self.stage_tabs([x, y, w], table.as_ref(), &mut children);
         let mut py = y + TABS_H + TABS_GAP;
         match self.stage.as_ref().map(|sm| sm.tab) {
             Some(Tab::Graphs) => {
@@ -2228,7 +2250,7 @@ impl ResultsScreen {
                 }
             }
             Some(tab) => {
-                let (panel, h) = self.table_panel(tab, [x, py, w, 0.0], false);
+                let (panel, h) = self.table_panel(tab, table.as_ref(), [x, py, w, 0.0], false);
                 children.push(panel);
                 py += h + gap;
             }
