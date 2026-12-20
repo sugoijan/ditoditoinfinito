@@ -658,6 +658,10 @@ fn the_marks_have_their_own_folders_and_fall_back_on_cleared() {
     }
     assert_eq!(BattleMark::of_word("every shock dodged"), None);
     assert_eq!(Line::parse("battle mark last one standing"), None);
+    // Listed in the variants' order: a mark's rank is its number.
+    for (i, m) in BattleMark::ALL.into_iter().enumerate() {
+        assert_eq!(m as usize, i, "{m:?}");
+    }
 }
 
 #[test]
