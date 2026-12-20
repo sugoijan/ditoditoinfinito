@@ -734,7 +734,7 @@ fn bench_one_chart_s_spots() {
 /// [`the_ratings_parts_are_the_spots_parts`].
 fn stops_and_warps() -> Song {
     let measure = "1000\n0200\n0010\n0301\n";
-    let notes = vec![measure; 12].join(",\n");
+    let notes = [measure; 12].join(",\n");
     let ssc = format!(
         "#VERSION:0.83;#TITLE:Parts;#OFFSET:-0.1;#BPMS:0=120;#STOPS:8=1.5;#WARPS:20=4;\n#NOTEDATA:;#STEPSTYPE:dance-single;#DIFFICULTY:Hard;#METER:6;#NOTES:\n{notes};\n"
     );
