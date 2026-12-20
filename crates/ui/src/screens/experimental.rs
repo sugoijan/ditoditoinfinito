@@ -877,13 +877,21 @@ mod tests {
     /// back to today's; an option the entry does not have is no press.
     #[test]
     fn a_choice_is_chosen_kept_marked_and_reset() {
+        // An option's label, as the table writes it (data).
+        let label = |id: &str| -> UiText {
+            let e = exp::ENTRIES.iter().find(|e| e.key == "announcer.remarks").unwrap();
+            let exp::Kind::Choice { options, .. } = e.kind else {
+                panic!("a choice")
+            };
+            UiText::data(options.iter().find(|(o, _)| *o == id).unwrap().1)
+        };
         storage::install(Rc::new(MemoryStore::default()));
         settings::forget_all_given();
         let store = stored();
         for platform in [Platform::Web, Platform::Desktop] {
             let d = doc(&current(&store), platform, None, None);
             let t = texts(&d);
-            let by_default: String = pm::experimental_size_default(UiText::data("Today's")).into();
+            let by_default: String = pm::experimental_size_default(label("fixed")).into();
             assert!(t.contains(&by_default), "{t:?}");
             let b = buttons(&d);
             for id in ["fixed", "hybrid", "by_part"] {
@@ -899,11 +907,7 @@ mod tests {
         let s = Settings::load();
         assert_eq!(s.announcer_remarks, settings::AnnouncerRemarks::Hybrid);
         let d = doc(&s, Platform::Web, None, None);
-        let changed: String = pm::experimental_size_changed(
-            UiText::data("Against your usual"),
-            UiText::data("Today's"),
-        )
-        .into();
+        let changed: String = pm::experimental_size_changed(label("hybrid"), label("fixed")).into();
         assert!(texts(&d).contains(&changed));
         assert!(d.blocks.iter().any(|b| matches!(b, Block::Note(t) if *t == changed)));
         let primary = d.blocks.iter().any(|b| match b {
