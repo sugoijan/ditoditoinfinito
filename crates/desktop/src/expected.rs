@@ -3,8 +3,9 @@
 //! every choice PROPOSED): asked as a play's chart is read behind the start
 //! prompt where the choice is not today's, made on a thread of its own
 //! and put back by the chart's digest. A play reads what is there as it
-//! begins; a panic in the making is a failure, said in the log by the
-//! play that finds it.
+//! begins; a panic in the making, or no thread, is a failure, logged by
+//! its kind as it fails ([`failed`]) and named again by the play that
+//! falls back on it.
 
 use ddi_chart::Song;
 use ddi_ui::state::expected::{self, Missing};
@@ -32,15 +33,33 @@ pub fn make(song: &Song, chart: usize) {
     let spawned = std::thread::Builder::new()
         .name("ddi-expected".into())
         .spawn(move || {
-            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 expected::make(&song, chart)
-            }))
-            .unwrap_or_else(|_| Err(Missing::Failed("the estimator panicked".into())));
-            expected::put(digest, made);
+            })) {
+                Ok(made) => expected::put(digest, made),
+                Err(_) => failed(digest, "the estimator panicked", None),
+            }
         });
     if let Err(e) = spawned {
-        expected::put(digest, Err(Missing::Failed(format!("no thread: {e}"))));
+        failed(digest, "no thread", Some(&e));
     }
+}
+
+/// Chart `digest`'s expectation failed (`why`: its kind, fixed English
+/// words): one warning (the system's error by its words alone, no path),
+/// and the failure put back.
+fn failed(digest: ddi_chart::ChartDigest, why: &'static str, error: Option<&std::io::Error>) {
+    let error = error.map_or_else(
+        || "none".to_string(),
+        |e| ddi_session::said::io(e).to_string(),
+    );
+    ddi_log::warn!(
+        target: "ddi::announcer",
+        reason = why,
+        error = %error,
+        "the remarks' expectation failed"
+    );
+    expected::put(digest, Err(Missing::Failed(why.into())));
 }
 
 #[cfg(test)]

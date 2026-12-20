@@ -491,6 +491,20 @@ fn the_rule_and_each_remark_are_in_the_log() {
     assert_eq!(fell.len(), 1, "{fell:?}");
     assert_eq!(text(&fell[0], "fallback").as_deref(), Some("no usual"));
     assert_eq!(text(&fell[0], "finished").as_deref(), Some("Some(1)"));
+    assert_eq!(text(&fell[0], "failed").as_deref(), Some("none"));
+    // A failed expectation names its failure's kind (review 8).
+    let failed = lines(
+        AnnouncerRemarks::Hybrid,
+        Some(Err(Fallback::Failed("the rating worker failed".into()))),
+    );
+    assert_eq!(
+        text(&failed[0], "fallback").as_deref(),
+        Some("expectation failed")
+    );
+    assert_eq!(
+        text(&failed[0], "failed").as_deref(),
+        Some("the rating worker failed")
+    );
     let by_part = lines(AnnouncerRemarks::Hybrid, Some(Ok(expected_at(0.99))));
     assert_eq!(
         text(&by_part[0], "rule").as_deref(),

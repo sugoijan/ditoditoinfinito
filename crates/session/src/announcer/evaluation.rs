@@ -187,7 +187,9 @@ pub enum Fallback {
     NoUsual { finished: usize },
     /// The expectation was not made when the play began.
     NotReady,
-    /// Its making failed: why.
+    /// Its making failed: why, by its kind (the shells' fixed English
+    /// words: the worker lost, the thread panicked; no path, no title),
+    /// as logged where it failed.
     Failed(String),
     /// The estimator does not read the chart: why.
     Outside(String),
@@ -406,8 +408,8 @@ pub fn expectation_at(levels: &ddi_ui::state::expected::Levels, usual: f64) -> O
 }
 
 /// The rule decided for a play, in the log (round E5b): the rule in
-/// force and why (chosen, or which fallback), the usual and the
-/// readout's name where by part. Numbers and names alone: no song, no
+/// force and why (chosen, or which fallback, a failure by its kind), the
+/// usual and the readout's name where by part. Numbers and names alone: no song, no
 /// path, nothing of the person but the usual.
 pub fn log_decided(decided: &Decided, remarks: &Remarks) {
     let finished = match &decided.fallback {
@@ -417,6 +419,11 @@ pub fn log_decided(decided: &Decided, remarks: &Remarks) {
     let outside = match &decided.fallback {
         Some(Fallback::Outside(why)) => crate::said::other(why).to_string(),
         _ => "none".into(),
+    };
+    // A failure's kind, as the shell logged it where it failed (review 8).
+    let failed = match &decided.fallback {
+        Some(Fallback::Failed(why)) => why.as_str(),
+        _ => "none",
     };
     let parts = match &remarks.expectation {
         Some(Ok(e)) => e.parts.len(),
@@ -429,6 +436,7 @@ pub fn log_decided(decided: &Decided, remarks: &Remarks) {
         fallback = decided.fallback.as_ref().map_or("none", Fallback::name),
         finished = ?finished,
         outside = %outside,
+        failed = %failed,
         usual = ?decided.usual(),
         model = decided.model.unwrap_or("none"),
         parts,

@@ -8,7 +8,11 @@
 //! `crate::ratings::worker_parts`), and the ten levels put back by the
 //! chart's digest. The worker ends once nothing has waited for
 //! [`IDLE_MS`]. Nothing here runs on a play's frame: the write is at the
-//! chart's reading, and a play reads what is there as it begins.
+//! chart's reading, and a play reads what is there as it begins. A
+//! failure (the worker lost or never ready, an answer that does not
+//! read) is logged once by its kind, fixed English words (`ddi::announcer`,
+//! a warning; no address, no song), and named again by the play that falls
+//! back on it.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -72,10 +76,7 @@ pub(crate) fn make(song: &Song, chart: usize) {
     let bounds = expected::bounds(song, chart);
     let (text, written) = ddi_ui::state::ratings::rating_simfile(song, &[chart]);
     if written.first().map(|w| w.1) != Some(digest) {
-        expected::put(
-            digest,
-            Err(Missing::Failed("the chart was not written".into())),
-        );
+        failed(digest, "the chart was not written");
         return;
     }
     let msg = Object::new();
@@ -112,8 +113,8 @@ pub(crate) fn make(song: &Song, chart: usize) {
         wasm_bindgen_futures::spawn_local(async {
             let started = start().await;
             STATE.with_borrow_mut(|s| s.starting = false);
-            if let Err(e) = started {
-                lost(&e);
+            if started.is_err() {
+                lost("the rating worker could not start");
             }
         });
     }
@@ -127,8 +128,7 @@ async fn start() -> Result<(), String> {
     });
     let on_error = Closure::<dyn FnMut(Event)>::new(|event: Event| {
         event.prevent_default();
-        let detail = crate::web::wasm_worker::error_detail(&event);
-        lost(&format!("the rating worker failed: {detail}"));
+        lost("the rating worker failed");
     });
     worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
     worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
@@ -161,17 +161,37 @@ async fn start() -> Result<(), String> {
     Ok(())
 }
 
-/// The worker is gone, or never came: what it was asked failed (asked
-/// again with the next play's chart).
-fn lost(why: &str) {
+/// The worker is gone, or never came (`why`: its kind, fixed English
+/// words): one warning, and what it was asked failed (asked again with
+/// the next play's chart).
+fn lost(why: &'static str) {
     let asked: Vec<ChartDigest> = STATE.with_borrow_mut(|s| {
         s.worker = None;
         s.queued.clear();
         s.asked.drain().map(|(_, d)| d).collect()
     });
+    ddi_log::warn!(
+        target: "ddi::announcer",
+        reason = why,
+        charts = asked.len(),
+        "the remarks' expectation failed"
+    );
     for d in asked {
         expected::put(d, Err(Missing::Failed(why.to_string())));
     }
+}
+
+/// Chart `digest`'s expectation failed (`why`: its kind, fixed English
+/// words; the worker's own words, which may hold an address, never):
+/// one warning, and the failure put back.
+fn failed(digest: ChartDigest, why: &'static str) {
+    ddi_log::warn!(
+        target: "ddi::announcer",
+        reason = why,
+        charts = 1,
+        "the remarks' expectation failed"
+    );
+    expected::put(digest, Err(Missing::Failed(why.to_string())));
 }
 
 /// Ends the worker where nothing has been asked since.
@@ -205,8 +225,8 @@ fn heard(data: JsValue) {
         }
         return;
     }
-    if let Some(why) = get("failed").and_then(|f| f.as_string()) {
-        lost(&why);
+    if get("failed").and_then(|f| f.as_string()).is_some() {
+        lost("the rating worker could not start");
         return;
     }
     let Some(id) = get("id").and_then(|v| v.as_f64()).map(|v| v as u32) else {
@@ -224,24 +244,22 @@ fn heard(data: JsValue) {
     let read: Option<ChartDigest> = get("digest")
         .and_then(|d| d.as_string())
         .and_then(|d| d.parse().ok());
-    let made = if read != Some(digest) {
-        Err(Missing::Failed("the chart read back is another".into()))
+    if read != Some(digest) {
+        failed(digest, "the chart read back is another");
     } else if let Some(why) = get("outside").and_then(|v| v.as_string()) {
-        Err(Missing::Outside(why))
+        expected::put(digest, Err(Missing::Outside(why)));
     } else if let Some(levels) = get("levels")
         .filter(|v| v.is_object())
         .and_then(|v| levels_of(&Array::from(&v)))
     {
-        Ok(levels)
+        expected::put(digest, Ok(levels));
+    } else if get("error").is_some_and(|v| v.is_string()) {
+        // The estimator's error reading the chart: its words may name the
+        // chart's own text, so its kind alone.
+        failed(digest, "the chart did not read");
     } else {
-        Err(Missing::Failed(
-            get("error").and_then(|v| v.as_string()).map_or_else(
-                || "the worker's answer did not read".into(),
-                |e| format!("the chart did not read: {e}"),
-            ),
-        ))
-    };
-    expected::put(digest, made);
+        failed(digest, "the worker's answer did not read");
+    }
     if STATE.with_borrow(|s| s.asked.is_empty()) {
         idle_later();
     }
