@@ -1,0 +1,54 @@
+{
+  "id": "trend-fixed",
+  "title": "Round E4: an uneven chart against the fixed bands",
+  "place": "play",
+  "from": 0,
+  "to": 72,
+  "about": "A chart with an easy first ten bars (95% expected of this player) and a harder rest (71%), played as expected but for a collapse of four bars at 45%; the player's usual on it 78.5% (proposed numbers, scripted). Against the fixed bands, as the game reads them: Strong on the easy part, Even on the hard part, Rough in the collapse (the trend under 60%), Even again.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "trend",
+      "at": 4.0,
+      "every": 2.0,
+      "shares": [
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.45,
+        0.45,
+        0.45,
+        0.45,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73
+      ]
+    }
+  ],
+  "assumes": []
+}

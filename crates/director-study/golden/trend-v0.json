@@ -1,0 +1,910 @@
+{
+  "assumed": [
+    
+  ],
+  "moments": [
+    {
+      "at": 8.0,
+      "kind": "remark_on_fire",
+      "source": 1
+    },
+    {
+      "at": 28.0,
+      "kind": "remarks_wait",
+      "until": 28.0,
+      "source": 1
+    },
+    {
+      "at": 30.0,
+      "kind": "remarks_wait",
+      "source": 1
+    },
+    {
+      "at": 30.0,
+      "kind": "remark_strong",
+      "source": 1
+    },
+    {
+      "at": 34.0,
+      "kind": "remarks_wait",
+      "until": 34.0,
+      "source": 1
+    },
+    {
+      "at": 36.0,
+      "kind": "remarks_wait",
+      "source": 1
+    },
+    {
+      "at": 36.0,
+      "kind": "remark_even",
+      "source": 1
+    },
+    {
+      "at": 38.0,
+      "kind": "remarks_wait",
+      "until": 38.0,
+      "source": 1
+    },
+    {
+      "at": 40.0,
+      "kind": "remarks_wait",
+      "source": 1
+    },
+    {
+      "at": 40.0,
+      "kind": "remark_rough",
+      "subject": 4,
+      "source": 1
+    }
+  ],
+  "phases": [
+    {
+      "at": 0.0,
+      "region": "play",
+      "phase": "before"
+    },
+    {
+      "at": 4.0,
+      "region": "play",
+      "phase": "playing"
+    },
+    {
+      "at": 8.0,
+      "region": "evaluation",
+      "phase": "eval_on_fire"
+    },
+    {
+      "at": 30.0,
+      "region": "evaluation",
+      "phase": "eval_strong"
+    },
+    {
+      "at": 36.0,
+      "region": "evaluation",
+      "phase": "eval_even"
+    },
+    {
+      "at": 40.0,
+      "region": "evaluation",
+      "phase": "eval_rough"
+    }
+  ],
+  "run": {
+    "rules": "voice-director-v0",
+    "place": "play",
+    "commands": [
+      {
+        "do": "start",
+        "sound": 0,
+        "entry": 0,
+        "at": 8.0,
+        "line": "gameplay comment hot",
+        "take": 0,
+        "file": "Clank/en/gameplay comment hot/brilliant.mp3",
+        "voiced_end": 8.68,
+        "sound_end": 9.384
+      },
+      {
+        "do": "start",
+        "sound": 1,
+        "entry": 3,
+        "at": 30.0,
+        "line": "gameplay comment hot",
+        "take": 1,
+        "file": "Clank/en/gameplay comment hot/keep-it-up.mp3",
+        "voiced_end": 30.76,
+        "sound_end": 31.515
+      },
+      {
+        "do": "start",
+        "sound": 2,
+        "entry": 9,
+        "at": 40.0,
+        "line": "gameplay remark rough",
+        "take": 0,
+        "file": "Clank/en/gameplay remark rough/find-the-beat-again.mp3",
+        "voiced_end": 41.24,
+        "sound_end": 41.933
+      }
+    ],
+    "trace": [
+      {
+        "id": 0,
+        "at": 8.0,
+        "kind": "remark_on_fire",
+        "moment": 0,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay comment hot",
+        "until": 10.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "gameplay remark on fire",
+            "said": "gameplay comment hot"
+          },
+          {
+            "step": "said",
+            "at": 8.0,
+            "take": 0,
+            "voiced_end": 8.68,
+            "sound_end": 9.384,
+            "sound": 0
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "The pack has no \"gameplay remark on fire\"; its fallback \"gameplay comment hot\" is said instead.",
+          "Said at 8.00 (take 1): its voice to 8.68, its sound to 9.38."
+        ],
+        "state": {
+          "at": 8.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "at": 28.0,
+        "kind": "remarks_wait",
+        "moment": 1,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": 28.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 28.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 28.00: since 28.00 the evaluation's last bar does not agree with how it rates the play; its remarks wait until they agree."
+        ],
+        "state": {
+          "at": 28.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "at": 30.0,
+        "kind": "remarks_wait",
+        "moment": 2,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 30.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 30.00: the evaluation's last bar agrees with how it rates the play again; its remarks may be said."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "at": 30.0,
+        "kind": "remark_strong",
+        "moment": 3,
+        "source": 1,
+        "class": "remark",
+        "sense": "praise",
+        "line": "gameplay comment hot",
+        "until": 32.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "gameplay remark strong",
+            "said": "gameplay comment hot"
+          },
+          {
+            "step": "said",
+            "at": 30.0,
+            "take": 1,
+            "voiced_end": 30.76,
+            "sound_end": 31.515,
+            "sound": 1
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "The pack has no \"gameplay remark strong\"; its fallback \"gameplay comment hot\" is said instead.",
+          "Said at 30.00 (take 2): its voice to 30.76, its sound to 31.52."
+        ],
+        "state": {
+          "at": 30.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "at": 34.0,
+        "kind": "remarks_wait",
+        "moment": 4,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": 34.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 34.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 34.00: since 34.00 the evaluation's last bar does not agree with how it rates the play; its remarks wait until they agree."
+        ],
+        "state": {
+          "at": 34.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "at": 36.0,
+        "kind": "remarks_wait",
+        "moment": 5,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 36.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 36.00: the evaluation's last bar agrees with how it rates the play again; its remarks may be said."
+        ],
+        "state": {
+          "at": 36.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "at": 36.0,
+        "kind": "remark_even",
+        "moment": 6,
+        "source": 1,
+        "class": "remark",
+        "sense": "neutral",
+        "line": "gameplay comment good",
+        "until": 38.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "fell_back",
+            "wanted": "gameplay remark even",
+            "said": "gameplay comment good"
+          },
+          {
+            "step": "held",
+            "at": 36.0,
+            "why": {
+              "rule": "between",
+              "by": 3,
+              "at": 30.0,
+              "changed": true
+            },
+            "until": 40.0
+          },
+          {
+            "step": "held",
+            "at": 38.0,
+            "why": {
+              "rule": "unsettled",
+              "since": 38.0
+            },
+            "until": 1.7976931348623157e+308
+          },
+          {
+            "step": "dropped",
+            "at": 40.0,
+            "reason": {
+              "why": "replaced",
+              "by": 9
+            }
+          }
+        ],
+        "fate": "dropped",
+        "words": [
+          "The pack has no \"gameplay remark even\"; its fallback \"gameplay comment good\" is said instead.",
+          "At 36.00 held back: the last remark, #3 remark_strong, started at 30.00 in another state (the spacing between remarks); looked at again at 40.00.",
+          "At 38.00 held back: since 38.00 the evaluation's last bar has not agreed with how it rates the play, so it waits until they agree.",
+          "Dropped at 40.00: held back by the spacing, it gave its place to #9 remark_rough, the state then."
+        ],
+        "state": {
+          "at": 36.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ]
+        }
+      },
+      {
+        "id": 7,
+        "at": 38.0,
+        "kind": "remarks_wait",
+        "moment": 7,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": 38.0,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 38.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 38.00: since 38.00 the evaluation's last bar does not agree with how it rates the play; its remarks wait until they agree."
+        ],
+        "state": {
+          "at": 38.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ],
+          "held": {
+            "entry": 6,
+            "kind": "remark_even",
+            "class": "remark",
+            "until": 40.0
+          }
+        }
+      },
+      {
+        "id": 8,
+        "at": 40.0,
+        "kind": "remarks_wait",
+        "moment": 8,
+        "source": 1,
+        "class": "event",
+        "sense": "neutral",
+        "line": null,
+        "until": null,
+        "subject": null,
+        "steps": [
+          {
+            "step": "noted",
+            "at": 40.0
+          }
+        ],
+        "fate": "noted",
+        "words": [
+          "At 40.00: the evaluation's last bar agrees with how it rates the play again; its remarks may be said."
+        ],
+        "state": {
+          "at": 40.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ],
+          "held": {
+            "entry": 6,
+            "kind": "remark_even",
+            "class": "remark",
+            "until": 1.7976931348623157e+308
+          }
+        }
+      },
+      {
+        "id": 9,
+        "at": 40.0,
+        "kind": "remark_rough",
+        "moment": 9,
+        "source": 1,
+        "class": "remark",
+        "sense": "bad_news",
+        "line": "gameplay remark rough",
+        "until": 42.0,
+        "subject": 4,
+        "steps": [
+          {
+            "step": "said",
+            "at": 40.0,
+            "take": 0,
+            "voiced_end": 41.24,
+            "sound_end": 41.933,
+            "sound": 2
+          }
+        ],
+        "fate": "said",
+        "words": [
+          "Said at 40.00 (take 1): its voice to 41.24, its sound to 41.93."
+        ],
+        "state": {
+          "at": 40.0,
+          "speaking": null,
+          "waiting": [
+            
+          ],
+          "cooldowns": [
+            
+          ],
+          "retort": {
+            "used": 0,
+            "limit": 2,
+            "last": null
+          },
+          "fading": [
+            
+          ],
+          "held": {
+            "entry": 6,
+            "kind": "remark_even",
+            "class": "remark",
+            "until": 1.7976931348623157e+308
+          }
+        }
+      }
+    ],
+    "states": [
+      {
+        "at": 8.0,
+        "speaking": {
+          "entry": 0,
+          "kind": "remark_on_fire",
+          "line": "gameplay comment hot",
+          "class": "remark",
+          "sense": "praise",
+          "start": 8.0,
+          "voiced_end": 8.68,
+          "sound_end": 9.384
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 8.68,
+        "speaking": {
+          "entry": 0,
+          "kind": "remark_on_fire",
+          "line": "gameplay comment hot",
+          "class": "remark",
+          "sense": "praise",
+          "start": 8.0,
+          "voiced_end": 8.68,
+          "sound_end": 9.384
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 9.384,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 28.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.0,
+        "speaking": {
+          "entry": 3,
+          "kind": "remark_strong",
+          "line": "gameplay comment hot",
+          "class": "remark",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 30.76,
+          "sound_end": 31.515
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 30.76,
+        "speaking": {
+          "entry": 3,
+          "kind": "remark_strong",
+          "line": "gameplay comment hot",
+          "class": "remark",
+          "sense": "praise",
+          "start": 30.0,
+          "voiced_end": 30.76,
+          "sound_end": 31.515
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 31.515,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 34.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 36.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ],
+        "held": {
+          "entry": 6,
+          "kind": "remark_even",
+          "class": "remark",
+          "until": 40.0
+        }
+      },
+      {
+        "at": 38.0,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ],
+        "held": {
+          "entry": 6,
+          "kind": "remark_even",
+          "class": "remark",
+          "until": 1.7976931348623157e+308
+        }
+      },
+      {
+        "at": 40.0,
+        "speaking": {
+          "entry": 9,
+          "kind": "remark_rough",
+          "line": "gameplay remark rough",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 40.0,
+          "voiced_end": 41.24,
+          "sound_end": 41.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.24,
+        "speaking": {
+          "entry": 9,
+          "kind": "remark_rough",
+          "line": "gameplay remark rough",
+          "class": "remark",
+          "sense": "bad_news",
+          "start": 40.0,
+          "voiced_end": 41.24,
+          "sound_end": 41.933
+        },
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      },
+      {
+        "at": 41.933,
+        "speaking": null,
+        "waiting": [
+          
+        ],
+        "cooldowns": [
+          
+        ],
+        "retort": {
+          "used": 0,
+          "limit": 2,
+          "last": null
+        },
+        "fading": [
+          
+        ]
+      }
+    ]
+  }
+}

@@ -383,5 +383,20 @@
     "id": "stage-last-one-standing",
     "title": "A stage's end: the last one standing",
     "draft": false
+  },
+  {
+    "id": "trend-fixed",
+    "title": "Round E4: an uneven chart against the fixed bands",
+    "draft": true
+  },
+  {
+    "id": "trend-v0",
+    "title": "Round E4: the same against one number (round S5c's rule)",
+    "draft": true
+  },
+  {
+    "id": "trend-by-part",
+    "title": "Round E4: the same against an expectation by part",
+    "draft": true
   }
 ]

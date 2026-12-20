@@ -138,6 +138,69 @@ fn the_draft_cases_come_out_as_the_draft_says() {
     assert_eq!(f[0], ("intro".into(), "said_then_cut".into()));
 }
 
+/// Round E4 (proposed): the core's evaluation run by the study over the
+/// same bars of an uneven chart played as expected but for a collapse,
+/// against the fixed bands, against one number for the whole song
+/// (round S5c's rule) and against an expectation by part: one number
+/// praises the easy part and calls the whole hard part rough; by part
+/// the play is even but for the collapse.
+#[test]
+fn a_trend_against_an_expectation_by_part_comes_out_as_proposed() {
+    let dir = dir();
+    let said = |id: &str| -> Vec<(String, String, f64)> {
+        let v: serde_json::Value =
+            serde_json::from_str(&read(&dir.join(format!("golden/{id}.json")))).unwrap();
+        v["run"]["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"].as_str().unwrap().starts_with("remark_"))
+            .map(|e| {
+                (
+                    e["kind"].as_str().unwrap().into(),
+                    e["fate"].as_str().unwrap().into(),
+                    e["at"].as_f64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let told = |id: &str| -> Vec<(String, String)> {
+        said(id).into_iter().map(|(k, f, _)| (k, f)).collect()
+    };
+    let pair = |k: &str, f: &str| (k.to_string(), f.to_string());
+    assert_eq!(
+        told("trend-fixed"),
+        [
+            pair("remark_strong", "said"),
+            pair("remark_even", "said"),
+            pair("remark_rough", "said"),
+            pair("remark_even", "said"),
+        ]
+    );
+    assert_eq!(
+        told("trend-v0"),
+        [
+            pair("remark_on_fire", "said"),
+            pair("remark_strong", "said"),
+            pair("remark_even", "dropped"),
+            pair("remark_rough", "said"),
+        ]
+    );
+    assert_eq!(
+        told("trend-by-part"),
+        [
+            pair("remark_even", "said"),
+            pair("remark_rough", "said"),
+            pair("remark_even", "said"),
+        ]
+    );
+    // By part, Rough is the collapse's (bars 20 to 23, 44 to 52 s), and
+    // over once the play is as expected again.
+    let by_part = said("trend-by-part");
+    assert!((50.0..=54.0).contains(&by_part[1].2), "{by_part:?}");
+    assert!(by_part[2].2 < 68.0, "{by_part:?}");
+}
+
 /// The maintainer's decisions of 2026-12-15 on the results' lines, with
 /// his follow-ups of 2026-12-16 (the lamp's line alone, Absolute Dito's
 /// end cleared), as the golden traces show them under the defaults (plan

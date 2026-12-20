@@ -1,0 +1,220 @@
+{
+  "id": "trend-by-part",
+  "title": "Round E4: the same against an expectation by part",
+  "place": "play",
+  "from": 0,
+  "to": 72,
+  "about": "A chart with an easy first ten bars (95% expected of this player) and a harder rest (71%), played as expected but for a collapse of four bars at 45%; the player's usual on it 78.5% (proposed numbers, scripted). Against the expectation at each bar (evaluation-by-part-v0, proposed): the usual moved by the chart's shape, bands as wide as 1.5 times the trend's spread there (2.5 points on the easy part, 6.5 on the hard): Even while the player plays as expected, Rough for the collapse alone, Even again.",
+  "happenings": [
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "trend",
+      "at": 4.0,
+      "every": 2.0,
+      "shares": [
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.7,
+        0.45,
+        0.45,
+        0.45,
+        0.45,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73,
+        0.73
+      ],
+      "against": {
+        "usual": 0.785,
+        "parts": [
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 950.0,
+            "most": 1000.0,
+            "spread": 0.025
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          },
+          {
+            "points": 710.0,
+            "most": 1000.0,
+            "spread": 0.065
+          }
+        ],
+        "rule": "by_part"
+      }
+    }
+  ],
+  "assumes": []
+}

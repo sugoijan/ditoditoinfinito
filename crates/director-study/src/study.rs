@@ -174,6 +174,20 @@ pub enum Happening {
     /// its stretch; another begins a new one (round S9: Rough's remark
     /// is said once a stretch).
     Evaluation { at: f64, state: String },
+    /// The hidden evaluation run by the core (round E4, proposed): bars
+    /// of `every` seconds from `at`, each bar's accuracy in `shares`
+    /// (none: a bar of a break), read against `against` where given, else
+    /// the fixed bands (`evaluation-bands-v0`). Its settled form's remark
+    /// is raised as it changes (the game raises it again as the spacing
+    /// allows; the study once), Rough's with its stretch, and the wait
+    /// while the last bar disagrees with the form (`remarks_wait`).
+    Trend {
+        at: f64,
+        every: f64,
+        shares: Vec<Option<f64>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        against: Option<TrendAgainst>,
+    },
     /// A trouble spot ended clean (C3).
     SpotClean {
         at: f64,
@@ -433,6 +447,7 @@ impl Happening {
             | Happening::ResultsOpen { at, .. }
             | Happening::Comment { at, .. }
             | Happening::Evaluation { at, .. }
+            | Happening::Trend { at, .. }
             | Happening::SpotClean { at, .. }
             | Happening::SpotAhead { at, .. }
             | Happening::Life { at, .. }
@@ -444,6 +459,118 @@ impl Happening {
             | Happening::Select { at, .. } => *at,
         }
     }
+}
+
+/// Which rule a [`Happening::Trend`] is read against an expectation by
+/// (round E4, every number proposed).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrendRule {
+    /// The expectation by part, its bands as wide as the trend's spread
+    /// (`evaluation-by-part-v0`, the core's defaults).
+    #[default]
+    ByPart,
+    /// Round S5c's rule rebuilt for comparison (`evaluation-expected-v0`):
+    /// one number for the whole song (the shape left out) and fixed bands
+    /// of 3, 2 and 5 points (no spread), [`v0_rule`].
+    V0,
+}
+
+/// Round S5c's rule as a variant of the core's ([`TrendRule::V0`]): the
+/// bands' floors alone, no spread read.
+pub fn v0_rule() -> ddi_voice_director::ByPart {
+    ddi_voice_director::ByPart {
+        k: 0.0,
+        ..ddi_voice_director::ByPart::default()
+    }
+}
+
+/// What a [`Happening::Trend`]'s bars are read against (round E4).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TrendAgainst {
+    /// The player's own usual on the chart, a share of the most points.
+    pub usual: f64,
+    /// What is expected of each bar from bar 0 (its points, its most, the
+    /// trend's spread there as a share); none: flat.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<ddi_voice_director::PartExpected>,
+    #[serde(default)]
+    pub rule: TrendRule,
+}
+
+impl TrendAgainst {
+    /// The core's reading of it.
+    pub fn against(&self) -> ddi_voice_director::Against {
+        use ddi_voice_director::{Against, ByPart, Expectation};
+        match self.rule {
+            TrendRule::ByPart => Against::ByPart {
+                rule: ByPart::default(),
+                expectation: Expectation {
+                    usual: self.usual,
+                    parts: self.parts.clone(),
+                },
+            },
+            TrendRule::V0 => Against::ByPart {
+                rule: v0_rule(),
+                expectation: Expectation::flat(self.usual),
+            },
+        }
+    }
+}
+
+/// What the core's evaluation came to over a [`Happening::Trend`]'s bars.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Evaluated {
+    /// The form moved (its phase).
+    Form(f64, ddi_voice_director::Form),
+    /// The settled form changed: its remark.
+    Settled(f64, ddi_voice_director::Form),
+    /// The remarks wait (the last bar disagrees with the form), or no
+    /// longer.
+    Waits(f64, bool),
+}
+
+/// The core's evaluation of a trend's bars, `every` seconds from `at`,
+/// each bar's share of the most points, against `against` where given
+/// (else the fixed bands).
+pub fn evaluated(
+    at: f64,
+    every: f64,
+    shares: &[Option<f64>],
+    against: Option<&TrendAgainst>,
+) -> Vec<Evaluated> {
+    use ddi_voice_director::{Against, Evaluation, EvaluationWatch, Judged};
+    let rule = Evaluation::default();
+    let against = against.map_or_else(|| Against::Fixed(rule.bands.clone()), |a| a.against());
+    let mut w = EvaluationWatch::against(&rule, against);
+    let mut out = Vec::new();
+    let (mut form, mut settled, mut waits) = (None, None, false);
+    for (k, share) in shares.iter().enumerate() {
+        let start = at + k as f64 * every;
+        if let Some(share) = share {
+            w.judged(&Judged {
+                at: start,
+                bar: k as i64,
+                points: (share * 1000.0).round() as i64,
+                most: 1000,
+            });
+        }
+        let end = start + every;
+        w.close_before(k as i64 + 1, end);
+        if w.form() != form {
+            form = w.form();
+            out.extend(form.map(|f| Evaluated::Form(end, f)));
+        }
+        if w.unsettled() != waits {
+            waits = w.unsettled();
+            out.push(Evaluated::Waits(end, waits));
+        }
+        if w.settled().is_some() && w.settled() != settled {
+            out.extend(w.settled().map(|f| Evaluated::Settled(end, f)));
+        }
+        settled = w.settled().or(settled);
+    }
+    out
 }
 
 /// A combo whose break is told is longer than this (the game's `COMBO_BROKEN_AT`,
@@ -594,6 +721,32 @@ pub fn moments(s: &Scenario, rules: &Rules) -> Vec<Moment> {
                     subject: stretch.filter(|_| once),
                     ..moment(*at, &kind, i)
                 })
+            }
+            Happening::Trend {
+                at,
+                every,
+                shares,
+                against,
+            } => {
+                for e in evaluated(*at, *every, shares, against.as_ref()) {
+                    match e {
+                        Evaluated::Settled(t, f) => {
+                            let stretch = stretches.settled(f);
+                            let once = rules
+                                .kind(f.kind())
+                                .is_some_and(|k| k.has(ddi_voice_director::Tag::OnceAStretch));
+                            out.push(Moment {
+                                subject: once.then_some(stretch),
+                                ..moment(t, f.kind(), i)
+                            });
+                        }
+                        Evaluated::Waits(t, waits) => out.push(Moment {
+                            until: waits.then_some(t),
+                            ..moment(t, "remarks_wait", i)
+                        }),
+                        Evaluated::Form(..) => {}
+                    }
+                }
             }
             Happening::SpotClean { at, first } => {
                 let kind = if *first {
@@ -793,10 +946,12 @@ fn notes_of(s: &Scenario) -> Vec<f64> {
 /// expects the next count its pack has a sound for; the study's model
 /// raises the hundreds alone.
 fn spacing_markers(s: &Scenario, rules: &Rules) -> Vec<Moment> {
-    let remarks = s
-        .happenings
-        .iter()
-        .any(|h| matches!(h, Happening::Comment { .. } | Happening::Evaluation { .. }));
+    let remarks = s.happenings.iter().any(|h| {
+        matches!(
+            h,
+            Happening::Comment { .. } | Happening::Evaluation { .. } | Happening::Trend { .. }
+        )
+    });
     if s.place != Place::Play || !remarks {
         return Vec::new();
     }
@@ -1009,6 +1164,26 @@ pub fn phases(s: &Scenario) -> Vec<PhaseAt> {
                 region: "evaluation",
                 phase: format!("eval_{state}"),
             }),
+            Happening::Trend {
+                at,
+                every,
+                shares,
+                against,
+            } => {
+                for e in evaluated(*at, *every, shares, against.as_ref()) {
+                    if let Evaluated::Form(t, f) = e {
+                        push(
+                            &mut out,
+                            PhaseAt {
+                                at: t,
+                                region: "evaluation",
+                                phase: format!("eval_{}", &f.kind()["remark_".len()..]),
+                            },
+                        );
+                    }
+                }
+                None
+            }
             Happening::Landed { .. } => Some(PhaseAt {
                 at,
                 region: "results",
