@@ -321,7 +321,7 @@ pub(crate) fn load_voice(
 ) {
     // The sounds' lettings go as it begins: once they were let go again,
     // it keeps none of those it decodes (review 7).
-    let since = SOUNDS.with_borrow(Sounds::clears);
+    let begun = SOUNDS.with_borrow(Sounds::begin);
     wasm_bindgen_futures::spawn_local(async move {
         let mut key = key;
         let started = async {
@@ -364,10 +364,8 @@ pub(crate) fn load_voice(
             let (made, wanted) = (plan.made.clone(), &plan.wanted);
             loaded(&kept, of, wanted);
             // Its sounds still kept outlast what it decodes.
-            SOUNDS.with_borrow_mut(|s| {
-                let files = wanted.iter().flat_map(|(_, f)| f.iter());
-                s.wanted(files.map(|f| f.as_str()), RATE);
-            });
+            let asking = begun.asking(&key, RATE);
+            SOUNDS.with_borrow_mut(|s| asking.want(s, &plan));
             {
                 let mut v = voice.borrow_mut();
                 if let Some(made) = made {
@@ -383,14 +381,15 @@ pub(crate) fn load_voice(
             // (No offline decoder: this browser cannot decode sounds ahead.)
             let decoder = crate::web::audio::AudioDecoder::offline(RATE as f32)
                 .ok_or(("not decoded", key.clone()))?;
-            Ok::<_, (&'static str, String)>((key, takes.named(), source, decoder, plan.reading()))
+            let reading = plan.reading();
+            Ok::<_, (&'static str, String)>((key, asking, takes.named(), source, decoder, reading))
         }
         .await;
         match started {
-            Ok((key, named, source, decoder, reading)) => {
+            Ok((key, asking, named, source, decoder, reading)) => {
                 let load = Rc::new(Load {
                     key,
-                    since,
+                    asking,
                     of,
                     named,
                     voice,
@@ -429,8 +428,9 @@ fn menu_again(alive: &Rc<Cell<bool>>) {
 /// An announcer's sounds being read and decoded ([`load_voice`]).
 struct Load {
     key: String,
-    /// The sounds' lettings go as it began ([`Sounds::clears`]).
-    since: u64,
+    /// How it asks the sounds kept ([`cache::Asking`]: whose files, the
+    /// rate, the lettings go as it began).
+    asking: cache::Asking,
     of: For,
     /// Each sound's take is named ([`Takes::named`]).
     named: bool,
@@ -464,8 +464,7 @@ impl Load {
                     // same, whatever asked for it (an imported pack's its
                     // own: review 7), else decoded and kept (round EA, B7;
                     // round SC).
-                    let owner = cache::owner(&self.key);
-                    match SOUNDS.with_borrow_mut(|s| s.get(owner, &id, RATE)) {
+                    match SOUNDS.with_borrow_mut(|s| self.asking.get(s, &id)) {
                         Some((buffer, tail)) => Ok((buffer, tail, take)),
                         None => self
                             .decoder
@@ -477,9 +476,7 @@ impl Load {
                                     * buffer.number_of_channels() as usize
                                     * std::mem::size_of::<f32>();
                                 SOUNDS.with_borrow_mut(|s| {
-                                    if s.clears() == self.since {
-                                        s.put(owner, id, RATE, buffer.clone(), tail, size);
-                                    }
+                                    self.asking.keep(s, id, buffer.clone(), tail, size);
                                 });
                                 (buffer, tail, take)
                             })

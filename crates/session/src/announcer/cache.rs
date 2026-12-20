@@ -33,9 +33,15 @@
 //! - The shells let go of them all where they find no voice to load
 //!   ([`Sounds::clear`], proposed); a voice whose load began before keeps
 //!   none of those it decodes after (review 7: it notes
-//!   [`Sounds::clears`] as it begins), though it speaks them.
+//!   [`Sounds::clears`] as it begins, [`Sounds::begin`]), though it
+//!   speaks them.
+//!
+//! A voice's load asks the store through one [`Asking`] (whose files,
+//! the rate, the lettings go as it began): [`Asking::want`],
+//! [`Asking::get`], [`Asking::keep`].
 
 use super::TakeId;
+use super::kept::Plan;
 
 /// Whose files the sounds of the announcer `key` are, as the store tells
 /// them apart (review 7): none for a bundled announcer's (the game's own
@@ -51,6 +57,65 @@ pub fn owner(key: &str) -> Option<&str> {
 /// test; 80 on the web) and song select's about 12 MiB (32, the web's):
 /// one language's and most of another's fit.
 pub const BOUND: usize = 64 << 20;
+
+/// A voice's load as it began ([`Sounds::begin`]): the times the sounds
+/// had been let go then.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Begun {
+    since: u64,
+}
+
+impl Begun {
+    /// The load, its announcer `key` decided, asking for sounds decoded
+    /// at `rate` Hz.
+    pub fn asking(self, key: &str, rate: u32) -> Asking {
+        Asking {
+            owner: owner(key).map(String::from),
+            rate,
+            since: self.since,
+        }
+    }
+}
+
+/// One voice's load asking the store: whose files its sounds are
+/// ([`owner`]), the rate it decodes at and the lettings go as it began
+/// ([`Sounds::begin`]).
+#[derive(Clone, Debug)]
+pub struct Asking {
+    owner: Option<String>,
+    rate: u32,
+    since: u64,
+}
+
+impl Asking {
+    /// The sounds `plan` asks for made the most recently used before any
+    /// is read ([`Sounds::wanted`]).
+    pub fn want<S: Clone>(&self, sounds: &mut Sounds<S>, plan: &Plan) {
+        let files = plan.wanted.iter().flat_map(|(_, f)| f.iter());
+        sounds.wanted(files.map(|f| f.as_str()), self.rate);
+    }
+
+    /// The sound of `take` and its tail, where it is kept ([`Sounds::get`]).
+    pub fn get<S: Clone>(&self, sounds: &mut Sounds<S>, take: &TakeId) -> Option<(S, f64)> {
+        sounds.get(self.owner.as_deref(), take, self.rate)
+    }
+
+    /// `sound` decoded from `take` kept ([`Sounds::put`]), unless the
+    /// sounds were let go since the load began: then nothing is kept and
+    /// no decode counted (review 7).
+    pub fn keep<S: Clone>(
+        &self,
+        sounds: &mut Sounds<S>,
+        take: TakeId,
+        sound: S,
+        tail: f64,
+        size: usize,
+    ) {
+        if sounds.clears() == self.since {
+            sounds.put(self.owner.as_deref(), take, self.rate, sound, tail, size);
+        }
+    }
+}
 
 struct Entry<S> {
     /// Whose file it was decoded from ([`owner`]).
@@ -131,6 +196,12 @@ impl<S: Clone> Sounds<S> {
     /// announcer is turned off).
     pub fn clears(&self) -> u64 {
         self.clears
+    }
+
+    /// A voice's load beginning now: it keeps nothing it decodes once the
+    /// sounds were let go again ([`Begun::asking`], [`Asking::keep`]).
+    pub fn begin(&self) -> Begun {
+        Begun { since: self.clears }
     }
 
     /// A voice about to ask for the files at `paths` decoded at `rate` Hz
@@ -455,5 +526,59 @@ mod tests {
         assert_eq!((s.len(), s.bytes(), s.clears()), (0, 0, 1));
         play(&mut s, &files);
         assert_eq!((s.decoded(), s.len()), (4, 2));
+    }
+
+    /// A load asks as its owner at its rate ([`Asking`]); one begun
+    /// before the sounds were let go keeps none of those it decodes after
+    /// and counts no decode (review 7), while one begun after keeps them.
+    #[test]
+    fn a_load_begun_before_a_let_go_keeps_nothing() {
+        let mut s = Sounds::new(BOUND);
+        let (a, b) = (TakeId::of("a", b"1"), TakeId::of("b", b"2"));
+        let imported = s.begin().asking("song-folder:one", 44_100);
+        imported.keep(&mut s, a.clone(), 1, 0.1, 100);
+        assert_eq!(imported.get(&mut s, &a), Some((1, 0.1)));
+        assert!(s.get(None, &a, 44_100).is_none(), "its owner's alone");
+        assert!(
+            s.get(Some("song-folder:one"), &a, RATE).is_none(),
+            "its rate's alone"
+        );
+        assert_eq!(s.decoded(), 1);
+
+        let before = s.begin().asking(ddi_library::announcer::BUILT_IN, RATE);
+        s.clear();
+        before.keep(&mut s, b.clone(), 2, 0.2, 100);
+        assert_eq!((s.len(), s.decoded()), (0, 1), "nothing kept or counted");
+        assert!(before.get(&mut s, &b).is_none());
+
+        let after = s.begin().asking(ddi_library::announcer::BUILT_IN, RATE);
+        after.keep(&mut s, b.clone(), 2, 0.2, 100);
+        assert_eq!(after.get(&mut s, &b), Some((2, 0.2)));
+        assert_eq!((s.len(), s.decoded()), (1, 2));
+        before.keep(&mut s, a, 3, 0.3, 100);
+        assert_eq!(s.len(), 1, "still nothing from the earlier load");
+    }
+
+    /// [`Asking::want`] is [`Sounds::wanted`] of every file the plan asks
+    /// for, at the load's rate.
+    #[test]
+    fn a_load_wants_its_plan_s_files_at_its_rate() {
+        use ddi_library::announcer::Line;
+        let mut s = Sounds::new(BOUND);
+        play(&mut s, &[("a", b"1"), ("b", b"2"), ("c", b"3")]);
+        play_at(&mut s, 44_100, &[("a", b"1")]);
+        let plan = Plan {
+            made: None,
+            wanted: vec![
+                (Line::Ready, vec!["a".into()]),
+                (Line::HereWeGo, vec!["b".into(), "z".into()]),
+            ],
+            checks: Default::default(),
+        };
+        s.begin()
+            .asking(ddi_library::announcer::BUILT_IN, RATE)
+            .want(&mut s, &plan);
+        assert_eq!(kept(&s), ["c", "a", "a", "b"]);
+        assert_eq!(s.get(None, &TakeId::of("a", b"1"), 44_100), Some((1, 0.1)));
     }
 }

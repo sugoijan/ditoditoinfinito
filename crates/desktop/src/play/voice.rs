@@ -191,11 +191,11 @@ impl VoiceLoad {
         let test_sounds = TEST_SOUNDS.with_borrow(Clone::clone);
         // The sounds' lettings go as it begins: once they were let go
         // again, it keeps none of those it decodes (review 7).
-        let since = test_sounds
+        let begun = test_sounds
             .as_deref()
             .unwrap_or(&SOUNDS)
             .lock()
-            .map_or(0, |s| s.clears());
+            .map_or(Default::default(), |s| s.begin());
         // The player's choices for each announcer (its language), read
         // here: the game's language is this thread's.
         let params = ddi_ui::state::settings::Settings::cached()
@@ -265,7 +265,7 @@ impl VoiceLoad {
                 // and the rate (round EA, B7; round SC), an imported pack's
                 // its own (review 7).
                 let sounds: &Mutex<Sounds<Sound>> = test_sounds.as_deref().unwrap_or(&SOUNDS);
-                let owner = cache::owner(&key);
+                let asking = begun.asking(&key, rate);
                 let plan = Plan::make(&takes, &key, &kept, of, |draw| match bags.lock() {
                     Ok(mut bags) => {
                         draw(&mut bags);
@@ -281,8 +281,7 @@ impl VoiceLoad {
                 }
                 // Its sounds still kept outlast what it decodes.
                 if let Ok(mut s) = sounds.lock() {
-                    let files = plan.wanted.iter().flat_map(|(_, f)| f.iter());
-                    s.wanted(files.map(|f| f.as_str()), rate);
+                    asking.want(&mut s, &plan);
                 }
                 let _ = tx.send(Arrived::Turns(kept.bag_key()));
                 if !kept.marks.is_empty() {
@@ -303,7 +302,7 @@ impl VoiceLoad {
                                 // Kept from an earlier play where its bytes
                                 // are the same, else decoded and kept.
                                 if let Some(kept) =
-                                    sounds.lock().ok().and_then(|mut s| s.get(owner, &id, rate))
+                                    sounds.lock().ok().and_then(|mut s| asking.get(&mut s, &id))
                                 {
                                     return Ok(kept);
                                 }
@@ -315,10 +314,8 @@ impl VoiceLoad {
                                 )
                                 .map_err(|_| "not decoded")?;
                                 let tail = tail(&s);
-                                if let Ok(mut kept) = sounds.lock()
-                                    && kept.clears() == since
-                                {
-                                    kept.put(owner, id, rate, s.clone(), tail, size(&s));
+                                if let Ok(mut kept) = sounds.lock() {
+                                    asking.keep(&mut kept, id, s.clone(), tail, size(&s));
                                 }
                                 Ok((s, tail))
                             })
