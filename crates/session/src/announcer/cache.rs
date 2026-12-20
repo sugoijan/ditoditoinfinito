@@ -31,7 +31,9 @@
 //!   not ask for before any of its own. One larger than the bound is not
 //!   kept.
 //! - The shells let go of them all where they find no voice to load
-//!   ([`Sounds::clear`], proposed).
+//!   ([`Sounds::clear`], proposed); a voice whose load began before keeps
+//!   none of those it decodes after (review 7: it notes
+//!   [`Sounds::clears`] as it begins), though it speaks them.
 
 use super::TakeId;
 
@@ -68,6 +70,8 @@ pub struct Sounds<S> {
     bound: usize,
     /// Sounds decoded since it was made: those asked for and not found.
     decoded: usize,
+    /// The times they were let go ([`Sounds::clear`]).
+    clears: u64,
 }
 
 impl<S: Clone> Sounds<S> {
@@ -78,6 +82,7 @@ impl<S: Clone> Sounds<S> {
             bytes: 0,
             bound,
             decoded: 0,
+            clears: 0,
         }
     }
 
@@ -117,6 +122,15 @@ impl<S: Clone> Sounds<S> {
     pub fn clear(&mut self) {
         self.entries.clear();
         self.bytes = 0;
+        self.clears += 1;
+    }
+
+    /// The times the sounds were let go ([`Sounds::clear`]): a voice's
+    /// load notes it as it begins, and keeps nothing it decodes once it
+    /// changed (review 7: song select's voice still loading as the
+    /// announcer is turned off).
+    pub fn clears(&self) -> u64 {
+        self.clears
     }
 
     /// A voice about to ask for the files at `paths` decoded at `rate` Hz
@@ -429,15 +443,16 @@ mod tests {
     }
 
     /// Let go of (review 6, shells L1): nothing kept, every sound decoded
-    /// again.
+    /// again; each letting go counted (review 7).
     #[test]
     fn let_go_of_none_is_kept() {
         let mut s = Sounds::new(BOUND);
         let files: [(&str, &[u8]); 2] = [("a", b"1"), ("b", b"2")];
         play(&mut s, &files);
         assert!(s.len() == 2 && s.bytes() > 0);
+        assert_eq!(s.clears(), 0);
         s.clear();
-        assert_eq!((s.len(), s.bytes()), (0, 0));
+        assert_eq!((s.len(), s.bytes(), s.clears()), (0, 0, 1));
         play(&mut s, &files);
         assert_eq!((s.decoded(), s.len()), (4, 2));
     }

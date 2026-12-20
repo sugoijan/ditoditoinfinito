@@ -319,6 +319,9 @@ pub(crate) fn load_voice(
     voice: SharedVoice<AudioBuffer>,
     alive: Rc<Cell<bool>>,
 ) {
+    // The sounds' lettings go as it begins: once they were let go again,
+    // it keeps none of those it decodes (review 7).
+    let since = SOUNDS.with_borrow(Sounds::clears);
     wasm_bindgen_futures::spawn_local(async move {
         let mut key = key;
         let started = async {
@@ -387,6 +390,7 @@ pub(crate) fn load_voice(
             Ok((key, named, source, decoder, reading)) => {
                 let load = Rc::new(Load {
                     key,
+                    since,
                     of,
                     named,
                     voice,
@@ -425,6 +429,8 @@ fn menu_again(alive: &Rc<Cell<bool>>) {
 /// An announcer's sounds being read and decoded ([`load_voice`]).
 struct Load {
     key: String,
+    /// The sounds' lettings go as it began ([`Sounds::clears`]).
+    since: u64,
     of: For,
     /// Each sound's take is named ([`Takes::named`]).
     named: bool,
@@ -471,7 +477,9 @@ impl Load {
                                     * buffer.number_of_channels() as usize
                                     * std::mem::size_of::<f32>();
                                 SOUNDS.with_borrow_mut(|s| {
-                                    s.put(owner, id, RATE, buffer.clone(), tail, size)
+                                    if s.clears() == self.since {
+                                        s.put(owner, id, RATE, buffer.clone(), tail, size);
+                                    }
                                 });
                                 (buffer, tail, take)
                             })

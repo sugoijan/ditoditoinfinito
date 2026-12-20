@@ -189,6 +189,13 @@ impl VoiceLoad {
         let test_bags = TEST_BAGS.with_borrow(Clone::clone);
         let own_bags = test_bags.clone();
         let test_sounds = TEST_SOUNDS.with_borrow(Clone::clone);
+        // The sounds' lettings go as it begins: once they were let go
+        // again, it keeps none of those it decodes (review 7).
+        let since = test_sounds
+            .as_deref()
+            .unwrap_or(&SOUNDS)
+            .lock()
+            .map_or(0, |s| s.clears());
         // The player's choices for each announcer (its language), read
         // here: the game's language is this thread's.
         let params = ddi_ui::state::settings::Settings::cached()
@@ -308,7 +315,9 @@ impl VoiceLoad {
                                 )
                                 .map_err(|_| "not decoded")?;
                                 let tail = tail(&s);
-                                if let Ok(mut kept) = sounds.lock() {
+                                if let Ok(mut kept) = sounds.lock()
+                                    && kept.clears() == since
+                                {
                                     kept.put(owner, id, rate, s.clone(), tail, size(&s));
                                 }
                                 Ok((s, tail))

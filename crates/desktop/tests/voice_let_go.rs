@@ -12,7 +12,7 @@ use std::rc::Rc;
 use ddi_desktop::gpu;
 use ddi_desktop::play::Request;
 use ddi_desktop::play::host::{Device, Host};
-use ddi_desktop::play::voice::{VoiceLoad, kept_sounds};
+use ddi_desktop::play::voice::{VoiceLoad, hold_test_voices, kept_sounds, let_go_of_sounds};
 use ddi_library::announcer::Line;
 use ddi_platform::history::MemoryPlayStore;
 use ddi_platform::storage::{self, MemoryStore};
@@ -71,6 +71,31 @@ fn the_sounds_kept_are_let_go_where_no_voice_is_loaded() {
     );
     p.announce_menu(Line::SelectMusicIntro);
     assert_eq!(kept_sounds(), (0, 0), "song select at None");
+
+    // Review 7: a voice still loading as they are let go (song select's,
+    // the announcer turned off meanwhile) speaks its sounds, and keeps
+    // none of them for the game.
+    speak(AnnouncerLines::Normal);
+    hold_test_voices(true);
+    let mut load = VoiceLoad::start(
+        ddi_library::announcer::BUILT_IN.to_string(),
+        Vec::new(),
+        ddi_session::announcer::For::Menu,
+        ddi_session::announcer::kept::Takes::Run,
+        None,
+        48_000,
+        None,
+    );
+    let_go_of_sounds();
+    hold_test_voices(false);
+    let until = std::time::Instant::now() + common::rig::HUNG;
+    while !load.done() {
+        assert!(std::time::Instant::now() < until, "the voice never loaded");
+        load.poll();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(load.sounds() > 0, "its own sounds");
+    assert_eq!(kept_sounds(), (0, 0), "a voice begun before the letting go");
 
     // A play's prompt at None.
     let Some(adapter) = common::gpu::adapter_or_skip() else {
