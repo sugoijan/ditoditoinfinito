@@ -534,3 +534,146 @@ fn the_rule_and_each_remark_are_in_the_log() {
         assert!(!plain_line(r).contains("beatucada"), "{}", plain_line(r));
     }
 }
+
+/// What a decision gives the kept record, its log line and the web's
+/// debug state (`announcer_debug`'s `remarks`, built here as it builds
+/// it), field for field, for each way a play's remarks are decided:
+/// today's chosen, each fallback (with the expectation found or not), each
+/// rule by part.
+#[test]
+fn each_decision_keeps_logs_and_shows_the_same_fields() {
+    use ddi_log::testing::{capture, text};
+    let e = expected_at(0.9);
+    let n = e.parts.len().to_string();
+    let ok = || Some(Ok(e.clone()));
+    let bands = r#"{"rule":"evaluation-bands-v0","chosen":"hybrid","fallback":"#;
+    let shown = |fallback: &str| {
+        format!(
+            r#"{{"chosen":"hybrid","fallback":{fallback},"model":null,"rule":"evaluation-bands-v0","usual":null}}"#
+        )
+    };
+    // (chosen, found, freeplay, ddi, said, as written; the record's
+    // remarks, the debug state's, the log's model and parts)
+    let cases = [
+        (
+            AnnouncerRemarks::Fixed,
+            ok(),
+            [true; 4],
+            "null".to_string(),
+            r#"{"chosen":"fixed","fallback":null,"model":null,"rule":"evaluation-bands-v0","usual":null}"#.to_string(),
+            "none",
+            n.as_str(),
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            ok(),
+            [false, true, true, true],
+            format!(r#"{bands}"not freeplay"}}"#),
+            shown(r#""not freeplay""#),
+            "none",
+            n.as_str(),
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            ok(),
+            [true, false, true, true],
+            format!(r#"{bands}"not ddi"}}"#),
+            shown(r#""not ddi""#),
+            "none",
+            n.as_str(),
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            ok(),
+            [true, true, false, true],
+            format!(r#"{bands}"no remarks said"}}"#),
+            shown(r#""no remarks said""#),
+            "none",
+            n.as_str(),
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            ok(),
+            [true, true, true, false],
+            format!(r#"{bands}"rate or notes changed"}}"#),
+            shown(r#""rate or notes changed""#),
+            "none",
+            n.as_str(),
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            None,
+            [true; 4],
+            format!(r#"{bands}"no expectation yet"}}"#),
+            shown(r#""no expectation yet""#),
+            "none",
+            "0",
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            Some(Err(Fallback::NoUsual { finished: 1 })),
+            [true; 4],
+            format!(r#"{bands}"no usual"}}"#),
+            shown(r#""no usual""#),
+            "none",
+            "0",
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            Some(Err(Fallback::Failed("the worker failed".into()))),
+            [true; 4],
+            format!(r#"{bands}"expectation failed"}}"#),
+            shown(r#""expectation failed""#),
+            "none",
+            "0",
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            Some(Err(Fallback::Outside("too many notes".into()))),
+            [true; 4],
+            format!(r#"{bands}"outside the domain"}}"#),
+            shown(r#""outside the domain""#),
+            "none",
+            "0",
+        ),
+        (
+            AnnouncerRemarks::Hybrid,
+            ok(),
+            [true; 4],
+            r#"{"rule":"evaluation-hybrid-v0","chosen":"hybrid","usual":0.9,"model":"lane-parts-v0"}"#.to_string(),
+            r#"{"chosen":"hybrid","fallback":null,"model":"lane-parts-v0","rule":"evaluation-hybrid-v0","usual":0.9}"#.to_string(),
+            "lane-parts-v0",
+            n.as_str(),
+        ),
+        (
+            AnnouncerRemarks::ByPart,
+            ok(),
+            [true; 4],
+            r#"{"rule":"evaluation-by-part-v0","chosen":"by_part","usual":0.9,"model":"lane-parts-v0"}"#.to_string(),
+            r#"{"chosen":"by_part","fallback":null,"model":"lane-parts-v0","rule":"evaluation-by-part-v0","usual":0.9}"#.to_string(),
+            "lane-parts-v0",
+            n.as_str(),
+        ),
+    ];
+    for (chosen, found, [freeplay, ddi, said, as_written], kept, debug, model, parts) in cases {
+        let r = remarks(chosen, found);
+        let d = r.decide(freeplay, ddi, said, as_written);
+        let case = format!("{chosen:?} {:?}", d.fallback);
+        assert_eq!(serde_json::to_string(&d.kept()).unwrap(), kept, "{case}");
+        let shown = serde_json::json!({
+            "rule": d.rule(),
+            "chosen": d.chosen.name(),
+            "fallback": d.fallback.as_ref().map(|f| f.name()),
+            "usual": d.usual(),
+            "model": d.model,
+        });
+        assert_eq!(shown.to_string(), debug, "{case}");
+        let cap = capture("ddi::announcer=debug");
+        crate::announcer::evaluation::log_decided(&d, &r);
+        let records = cap.records();
+        assert_eq!(records.len(), 1, "{case}");
+        assert_eq!(records[0].message, "the remarks are read against a rule");
+        assert_eq!(text(&records[0], "model").as_deref(), Some(model), "{case}");
+        assert_eq!(text(&records[0], "parts").as_deref(), Some(parts), "{case}");
+    }
+}
