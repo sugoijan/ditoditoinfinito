@@ -2932,7 +2932,7 @@ fn the_audience_watches_seventy_three_players_through_the_session() {
     for (v, s) in views.iter().zip(&scripts) {
         assert_eq!((v.combo, v.out), (s.combo(), s.out()), "{}", v.name);
     }
-    // The ladder's numbers: 73 in the stage, those not out still in.
+    // Those out as their scripts went: of the 73, those not out still in.
     let outs = scripts.iter().filter(|s| s.out()).count();
     assert_eq!(outs, 12);
     assert_eq!(views.iter().filter(|v| !v.out).count(), N - outs);

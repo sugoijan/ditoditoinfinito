@@ -92,9 +92,9 @@ pub struct Shown {
     /// The seats whose stream is behind (a live stage's: their numbers
     /// held, their field marked quietly, dimmed, until it catches up).
     pub stale: Vec<usize>,
-    /// A large field's ladder ([`crate::rivals::Ladder`]) and its words
-    /// ("17 of 73 · 41 still in"), drawn in [`Fields::ladder`]'s place.
-    pub ladder: Option<(String, crate::rivals::Ladder)>,
+    /// A spectator's grid shown a page at a time: which page, worded
+    /// ("Page 1 of 3"), drawn in [`Fields::page_at`].
+    pub page: Option<String>,
     /// The local player's own field among the miniatures (they are out of
     /// the stage and follow a competitor large): its seat and the word it
     /// is marked with in place of [`Shown::out`] ("Left" where they left
@@ -419,11 +419,10 @@ pub struct Fields {
     /// stars go.
     pub name: f32,
     pub stars: Stars,
-    /// A large field's ladder ([`crate::rivals::Ladder`]): `[x, y, width,
-    /// height]` in the target's pixels, under the left side's slots; none
-    /// in a room of nine or fewer. Its strip of everyone's life only
-    /// where not everyone has a field ([`Fields::rotating`]).
-    pub ladder: Option<[f32; 4]>,
+    /// Where a watched grid in pages says which page ([`Shown::page`]):
+    /// `[x, y, width, height]` in the target's pixels, the status line's
+    /// right half; none where every field shows.
+    pub page_at: Option<[f32; 4]>,
     /// What each miniature carries at the lane ([`Carry`]).
     pub carry: Carry,
     /// A large field's grid: more than a room of nine's eight shown.
@@ -678,8 +677,9 @@ impl Side {
 /// bottoms (each from its own top), so that the two sides' rows stand
 /// level row for row whatever each side keeps clear of (the score and
 /// the attack warning at the right, the quit button and the volume at
-/// the left; the status line under the right side, the ladder under the
-/// left); a side's own rooms where the other has no slot (`counts`).
+/// the left; the status line under the right side, a large field's room
+/// under the left); a side's own rooms where the other has no slot
+/// (`counts`).
 fn paired(sides: &[Side; 2], counts: [usize; 2]) -> Vec<([Side; 2], Level)> {
     if counts[0] == 0 || counts[1] == 0 {
         return vec![(sides.clone(), Level::Top)];
@@ -755,8 +755,10 @@ fn part((share, least, most): (f32, f32, f32), of: f32) -> f32 {
 /// in the same grids with narrower gaps, carrying what reads at their
 /// lane ([`Carry`]), in seat order, never moving; else as many as fit at
 /// it (more than eight), or the eight slots a room of nine has, those
-/// that matter to the player shown in them (`crate::rivals`). The
-/// ladder's line under the left side's slots either way.
+/// that matter to the player shown in them (`crate::rivals`). A line's
+/// room kept under the left side's slots either way, where the ladder's
+/// words stood until the maintainer's feedback of 2026-12-20, so that
+/// the fields stand where they did.
 ///
 /// At most `most` opponents shown (Options' "Up to eight":
 /// [`ROOM_OPPONENTS`], the slots of a room of nine past it as before
@@ -776,7 +778,7 @@ pub fn arrange_up_to(
     // A large field (more opponents than a room of nine has): every one
     // where they fit at [`MINI_LANE_ALL`], else as many as do (never
     // fewer than a room of nine's slots), those that matter to the player
-    // in them (`crate::rivals`); the ladder under the left side's.
+    // in them (`crate::rivals`); a line's room under the left side's.
     let total = n;
     let large = total > ROOM_OPPONENTS;
     let (w, h) = (geo.width / ratio, geo.height / ratio);
@@ -804,8 +806,8 @@ pub fn arrange_up_to(
         let whole = [wing[0], edge, wing[1], bottom];
         let mut regions = rooms(whole, &keep, h);
         if large && side == 0 {
-            // The ladder's line under the slots, inside each room (clear
-            // of what the room is clear of).
+            // A line's room under the slots, inside each room (where the
+            // ladder stood: the fields keep their places).
             let below = STATUS + part(SLOT_GAP, raw[side]);
             regions.retain_mut(|r| {
                 r[3] -= below;
@@ -998,7 +1000,6 @@ pub fn arrange_up_to(
     };
     let mut slots = Vec::with_capacity(shown);
     let mut status = None;
-    let mut ladder = None;
     let mut seat = 0;
     for (s, grid) in grids.iter().enumerate() {
         let Some(g) = *grid else {
@@ -1014,10 +1015,6 @@ pub fn arrange_up_to(
         let x0 = if s == 0 { right - used } else { left };
         // (Under the slots, a room's gap below them.)
         let below = y0 + block + sides[s].gap / 2.0;
-        if s == 0 && large {
-            // Under the left side's slots, from its far edge to them.
-            ladder = Some([px(left), px(below), px(x0 + used - left), px(STATUS)]);
-        }
         if s == under && reserved {
             // From the slots' left to the side's far edge.
             let to = if s == 0 { x0 + used } else { right };
@@ -1061,7 +1058,7 @@ pub fn arrange_up_to(
         range: rows - MINI_RECEPTOR,
         name: name_size(lane, wide),
         stars: stars_at(lane, dense, wide),
-        ladder,
+        page_at: None,
         carry: Carry::at(lane, dense),
         dense,
         page: None,
@@ -1200,7 +1197,7 @@ const GRID_LANE_MIN: f32 = 4.0;
 /// with the gaps shrinking past two columns and carrying what reads at
 /// their lane ([`Carry`]); where they do not (a phone), pages of as many
 /// as fit at it ([`Fields::page`], in the room's order, never fewer than
-/// a room's eight), the ladder's strip beside the status line. `most`
+/// a room's eight), which page beside the status line. `most`
 /// at [`ROOM_OPPONENTS`] (Options' "Up to eight") keeps a watcher to
 /// pages of a room's eight at a room's sizes. `None` where not even one
 /// fits.
@@ -1354,7 +1351,7 @@ pub fn arrange_grid(
     let used = line_width(cols.min(shown)).max(320.0_f32.min(room[2] - room[0]));
     let sx = (w / 2.0 - used / 2.0).clamp(room[0], (room[2] - used).max(room[0]));
     let sy = px(y0 + block + 4.0);
-    let (status, ladder) = if paged {
+    let (status, page_at) = if paged {
         let half = used / 2.0;
         (
             [px(sx), sy, px(half - 8.0), px(STATUS)],
@@ -1372,7 +1369,7 @@ pub fn arrange_grid(
         range: rows - MINI_RECEPTOR,
         name: name_size(lane, slot),
         stars: stars_at(lane, dense, slot),
-        ladder,
+        page_at,
         carry: Carry::at(lane, dense),
         dense,
         page: paged.then_some(shown),
@@ -1504,8 +1501,7 @@ pub struct Choosing<'a> {
 /// frame); else in turns ([`rotate`]), those the stage keeps in view
 /// staying. `standings` are those shown but the player's own, and whom
 /// the slots gather around ([`crate::rivals::Standing`]), asked only where
-/// a choice reads them. The ladder for the whole field, where one shows,
-/// and a paged grid's page and pages.
+/// a choice reads them. A paged grid's page and pages, from 0.
 pub fn choose(
     fields: &mut Fields,
     choosing: &Choosing<'_>,
@@ -1514,8 +1510,8 @@ pub fn choose(
         Vec<crate::rivals::Standing>,
         Option<crate::rivals::Standing>,
     ),
-) -> (Option<crate::rivals::Ladder>, Option<(usize, usize)>) {
-    use crate::rivals::{Ladder, RIVALS_V0};
+) -> Option<(usize, usize)> {
+    use crate::rivals::RIVALS_V0;
     let c = choosing;
     let n = c.shown.len();
     // The pinned seats as positions among those shown.
@@ -1526,11 +1522,10 @@ pub fn choose(
         .collect();
     let chosen = if let Some(page_size) = fields.page.filter(|_| c.grid) {
         // A spectator's grid past a page: the page's fields in the room's
-        // order, the ladder for the whole field. Never by standing: life
-        // and scores move with every judgment, and a page ranked by them
-        // swapped its fields between places from frame to frame (the
-        // flicker of the feedback round I, `grid-pages-v1`).
-        let (standings, _) = standings();
+        // order. Never by standing: life and scores move with every
+        // judgment, and a page ranked by them swapped its fields between
+        // places from frame to frame (the flicker of the feedback round I,
+        // `grid-pages-v1`).
         let pages = n.div_ceil(page_size.max(1)).max(1);
         let page = c.page % pages;
         let from = page * page_size;
@@ -1538,30 +1533,24 @@ pub fn choose(
             slot.seat = if from + i < n { from + i } else { usize::MAX };
             slot.dim = 0.0;
         }
-        (
-            Some(Ladder::of(&standings, None)),
-            Some((page, pages)),
-        )
+        Some((page, pages))
     } else if n > ROOM_OPPONENTS && !c.grid && !fields.rotating {
         // A large field shown whole (the feedback round E1): each in its
-        // own place for the stage, the ladder's words for the whole
-        // field (the fields are its strip).
-        let (standings, me) = standings();
-        (fields.ladder.is_some().then(|| Ladder::of(&standings, me)), None)
+        // own place for the stage.
+        None
     } else if n > ROOM_OPPONENTS && !c.grid {
         // A large field: those that matter to the player now in the
-        // slots (around the competitor followed, for a spectator), the
-        // ladder for the whole field.
+        // slots (around the competitor followed, for a spectator).
         let (standings, me) = standings();
         rivals.follow(c.shown);
         rivals.update(fields.slots.len(), &standings, me, &pinned, c.time, RIVALS_V0);
         rivals.apply(fields, c.time, RIVALS_V0, c.reduced);
-        (fields.ladder.is_some().then(|| Ladder::of(&standings, me)), None)
+        None
     } else {
         // Too few slots: the opponents take turns in them, those the
         // stage keeps in view staying.
         rotate(fields, n, &pinned, c.time, ROTATION_V0, c.reduced);
-        (None, None)
+        None
     };
     // Positions to seats, in one place.
     for slot in &mut fields.slots {
@@ -1582,70 +1571,14 @@ pub(crate) fn pins(pinned: &[usize], n: usize, slots: usize) -> Vec<usize> {
     kept
 }
 
-/// The ladder's colors: everyone's life as a mark, the player's own in
-/// the color "Stage won" has, those out a faint stub.
-const LADDER_MARK: [f32; 4] = [0.62, 0.86, 0.78, 0.85];
-const LADDER_OUT: [f32; 4] = [0.80, 0.80, 0.86, 0.30];
-const LADDER_ME: [f32; 4] = WON;
-/// Its strip's height and its marks' widths, logical pixels.
-const LADDER_STRIP: f32 = 7.0;
-const LADDER_MARK_MOST: f32 = 4.0;
-
-/// A large field's ladder in `place` (`[x, y, width, height]`, the
-/// target's pixels): its words ("17 of 73 · 41 still in") at the left,
-/// then a thin strip of everyone's life as marks, best first, the
-/// player's own highlighted, so the whole field is felt without a field
-/// for everyone.
-pub fn draw_ladder(
-    list: &mut DrawList,
-    words: &str,
-    ladder: &crate::rivals::Ladder,
-    place: [f32; 4],
-    strip: bool,
-    ratio: f32,
-    measure: &mut dyn TextMeasure,
-) {
+/// A paged grid's words in `place` (`[x, y, width, height]`, the
+/// target's pixels): which page ("Page 1 of 3"), quiet, at its left.
+pub fn draw_page(list: &mut DrawList, words: &str, place: [f32; 4], ratio: f32, measure: &mut dyn TextMeasure) {
     let [x, y, w, h] = place;
     let mut st = TextStyle::new(ddi_l10n::font_stack(FACE), 12.0 * ratio);
     st.weight = 600;
-    let (t, m) = fitted(measure, words, &st, if strip { w * 0.6 } else { w });
-    let advance = m.advance;
+    let (t, _) = fitted(measure, words, &st, w);
     list.text(t, &st, x, y + (h - 12.0 * 1.2 * ratio) / 2.0, MUTED);
-    if !strip {
-        return;
-    }
-    let from = x + advance + 8.0 * ratio;
-    let room = (x + w - from).max(0.0);
-    let n = ladder.marks.len().max(1) as f32;
-    let step = (room / n).min(LADDER_MARK_MOST * ratio);
-    if step < 0.5 * ratio {
-        return;
-    }
-    let strip = LADDER_STRIP * ratio;
-    let bottom = y + (h + strip) / 2.0;
-    for (k, &(life, out, me)) in ladder.marks.iter().enumerate() {
-        let tall = if out {
-            1.5 * ratio
-        } else {
-            (life.clamp(0.0, 1.0) * strip).max(1.5 * ratio)
-        };
-        let color = if me {
-            LADDER_ME
-        } else if out {
-            LADDER_OUT
-        } else {
-            LADDER_MARK
-        };
-        let mx = from + k as f32 * step;
-        let mw = (step - 1.0 * ratio).max(0.75 * ratio);
-        // The player's own reaches over the strip, so it is found at once.
-        let (top, tall) = if me {
-            (bottom - strip - 2.0 * ratio, strip + 4.0 * ratio)
-        } else {
-            (bottom - tall, tall)
-        };
-        list.rect([mx, top, mx + mw, top + tall], color);
-    }
 }
 
 /// `s` cut to `room` pixels, an ellipsis at its end, and its metrics: as
@@ -1910,9 +1843,8 @@ pub fn draw_fields(
         c[3] *= alpha.clamp(0.0, 1.0);
         list.text(t, &st, x, sy, c);
     }
-    if let (Some((words, ladder)), Some(place)) = (&shown.ladder, fields.ladder) {
-        // Everyone shown: the fields are the strip; the words alone.
-        draw_ladder(list, words, ladder, place, fields.rotating, ratio, measure);
+    if let (Some(words), Some(place)) = (&shown.page, fields.page_at) {
+        draw_page(list, words, place, ratio, measure);
     }
     // Every name line's size and style, and the score's (a long score
     // on a narrow field shrinks its own).
@@ -2322,7 +2254,7 @@ pub(crate) mod tests {
             label_note: None,
             large: None,
             stale: Vec::new(),
-            ladder: None,
+            page: None,
             own: None,
             named: Vec::new(),
         }
@@ -3319,15 +3251,16 @@ pub(crate) mod tests {
 
     /// The feedback round E1: past a room of nine's eight, every opponent
     /// has a field of its own where they fit at a readable lane, in seat
-    /// order and never moving, the ladder's line under the left side's.
+    /// order and never moving; no words of a ladder under them (the
+    /// maintainer's feedback of 2026-12-20), nor a page's.
     #[test]
-    fn a_large_field_shows_everyone_where_they_fit_and_the_ladder_under_them() {
+    fn a_large_field_shows_everyone_where_they_fit() {
         for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
             for attacks in [false, true] {
                 let g = geo(w, h);
                 let k = keep(&g, 1.0, attacks);
                 let nine = arrange(8, &g, 4.0, false, 1.0, &k).unwrap();
-                assert!(nine.ladder.is_none(), "a room of nine has none");
+                assert!(nine.page_at.is_none(), "a room of nine has no page");
                 assert!(!nine.dense);
                 let mut last = f32::MAX;
                 for n in [9, 12, 16, 24, 36, 48, 72] {
@@ -3342,17 +3275,7 @@ pub(crate) mod tests {
                     sound(&f, &g, &k, false, &what);
                     // The first half on the left.
                     assert_eq!(f.slots.iter().filter(|s| s.left).count(), n.div_ceil(2));
-                    let [lx, ly, lw, lh] = f.ladder.expect("the ladder");
-                    let left: Vec<_> = f.slots.iter().filter(|s| s.left).collect();
-                    let bottom = left.iter().map(|s| s.rect[1] + s.rect[3]).fold(0.0, f32::max);
-                    assert!(ly >= bottom && ly + lh <= h, "{what}: {ly} {bottom}");
-                    let right_edge =
-                        left.iter().map(|s| s.rect[0] + s.rect[2]).fold(0.0, f32::max);
-                    assert!(lx >= 0.0 && lx + lw <= right_edge + 0.5 && lw > 100.0);
-                    for k in &k {
-                        let apart = lx + lw <= k[0] || lx >= k[2] || ly + lh <= k[1] || ly >= k[3];
-                        assert!(apart, "{what}: the ladder over {k:?}");
-                    }
+                    assert!(f.page_at.is_none(), "{what}: a player's view has no page");
                 }
             }
         }
@@ -3365,7 +3288,7 @@ pub(crate) mod tests {
             assert_eq!(f.slots.len(), 8, "{n}");
             assert!(f.rotating && !f.dense && f.carry == Carry::ALL);
             assert!(f.lane >= nine.lane - 4.0, "{} {}", f.lane, nine.lane);
-            assert!(f.ladder.is_some());
+            assert!(f.page_at.is_none());
         }
         // A room of eight or fewer is the same either way.
         for n in 1..=8 {
@@ -3462,23 +3385,10 @@ pub(crate) mod tests {
         assert!(!Carry::at(CARRY_SKIN_NOTES - 1.0, true).skin_notes);
         assert!(Carry::at(CARRY_SKIN_NOTES - 1.0, false).skin_notes);
         // Drawn: 72 at 1280×720 (lanes of 11) carry their names, no score
-        // and no stars; Out still said; no strip under the ladder's words.
+        // and no stars; Out still said.
         let g = geo(1280.0, 720.0);
         let f = arrange(72, &g, 4.0, false, 1.0, &keep(&g, 1.0, true)).unwrap();
-        let mut c = shown(72);
-        c.ladder = Some((
-            "5 of 73 · 72 still in".into(),
-            crate::rivals::Ladder::of(
-                &vec![
-                    crate::rivals::Standing {
-                        life: 0.5,
-                        ..Default::default()
-                    };
-                    72
-                ],
-                None,
-            ),
-        ));
+        let c = shown(72);
         let mut list = DrawList::new();
         draw_fields(&mut list, &c, &f, &Flashes::new(), &Locks::new(), 1.0, &mut FixedMeasure, &mut Memo::default());
         let t = texts(&list);
@@ -3486,14 +3396,6 @@ pub(crate) mod tests {
         assert_eq!(t.iter().filter(|(s, _)| s.starts_with("CPU")).count(), 72);
         assert_eq!(t.iter().filter(|(s, _)| s == "Out").count(), 1);
         assert!(stars_bounds(&list).is_none(), "no stars");
-        assert!(t.iter().any(|(s, _)| s.starts_with("5 of 73")));
-        // The ladder's strip: none (only text and the Out veil's rects).
-        let marks = list
-            .commands
-            .iter()
-            .filter(|q| matches!(q, Command::Quad(q) if q.colors[0] == LADDER_MARK))
-            .count();
-        assert_eq!(marks, 0);
         // Smaller (a large field cut to lanes under the name's): no names
         // but those attacking or attacked, beside their fields.
         let g = FieldGeometry::placed(390.0 * 3.0, 844.0 * 3.0, 4.0, false, Default::default());
@@ -3609,6 +3511,66 @@ pub(crate) mod tests {
                 assert!(eight.slots.len() <= ROOM_OPPONENTS);
                 assert_eq!(eight.page.is_some(), n > ROOM_OPPONENTS);
             }
+        }
+    }
+
+    /// The maintainer's feedback of 2026-12-20: a spectator's grid shown
+    /// a page at a time still says which page ("Page 2 of 3"), its words
+    /// alone in the status line's right half (where a tap turns the
+    /// page); a player's view of a large field says nothing more than its
+    /// fields do, whether every opponent fits or the slots take turns.
+    #[test]
+    fn a_paged_grid_says_its_page_and_a_large_field_no_ladder() {
+        type Standings = (Vec<crate::rivals::Standing>, Option<crate::rivals::Standing>);
+        let g = geo(390.0, 844.0);
+        let n = 73;
+        let seats: Vec<usize> = (0..n).collect();
+        let mut f = arrange_grid(n, usize::MAX, &g, 4.0, false, 1.0, &keep_grid(&g, 1.0)).unwrap();
+        let place = f.page_at.expect("a paged grid's words' place");
+        assert!(place[0] >= f.status[0] + f.status[2], "beside the status line");
+        let choosing = Choosing {
+            shown: &seats,
+            grid: true,
+            page: 1,
+            pinned: &[],
+            time: 1.0,
+            reduced: true,
+        };
+        let never = || -> Standings { panic!("a page is never chosen by standing") };
+        let (page, pages) = choose(&mut f, &choosing, &mut crate::rivals::Rivals::default(), never)
+            .expect("a page");
+        assert_eq!(page, 1);
+        assert!(pages >= 2, "{pages}");
+        let mut c = shown(n);
+        c.page = Some(format!("Page {} of {pages}", page + 1));
+        let mut list = DrawList::new();
+        draw_fields(&mut list, &c, &f, &Flashes::new(), &Locks::new(), 1.0, &mut FixedMeasure, &mut Memo::default());
+        let words: Vec<String> = texts(&list).into_iter().map(|(t, _)| t).filter(|t| !t.starts_with("CPU")).collect();
+        // (The second page: the fields from the ninth on, none out.)
+        assert_eq!(words, [format!("Page 2 of {pages}")]);
+        // Beside a player's field: every opponent shown (1280×720), or
+        // the slots taking turns (a phone): no page, no other words.
+        for (w, h, ratio, n) in [(1280.0, 720.0, 1.0, 10), (1280.0, 720.0, 1.0, 72), (390.0, 844.0, 3.0, 30)] {
+            let g = FieldGeometry::placed(w * ratio, h * ratio, 4.0, false, Default::default());
+            let mut f = arrange(n, &g, 4.0, false, ratio, &keep(&g, ratio, true)).unwrap();
+            assert!(f.page_at.is_none(), "{w}x{h} {n}");
+            let seats: Vec<usize> = (0..n).collect();
+            let choosing = Choosing {
+                grid: false,
+                shown: &seats,
+                page: 0,
+                ..choosing
+            };
+            let standings = || -> Standings { (vec![crate::rivals::Standing::default(); n], None) };
+            assert_eq!(choose(&mut f, &choosing, &mut crate::rivals::Rivals::default(), standings), None);
+            let mut list = DrawList::new();
+            draw_fields(&mut list, &shown(n), &f, &Flashes::new(), &Locks::new(), ratio, &mut FixedMeasure, &mut Memo::default());
+            let words: Vec<String> = texts(&list)
+                .into_iter()
+                .map(|(t, _)| t)
+                .filter(|t| !t.starts_with("CPU") && t != "Out" && t != "5900000")
+                .collect();
+            assert!(words.is_empty(), "{w}x{h} {n}: {words:?}");
         }
     }
 
@@ -3820,7 +3782,7 @@ pub(crate) mod tests {
     }
 
     /// The play's overlay drawn from fixed inputs (the miniatures' words,
-    /// marks and flashes, a ladder, a player's own field out, who attacks
+    /// marks and flashes, a page's words, a player's own field out, who attacks
     /// whom, with the lines that go under the miniatures, and the attack's
     /// parts), each draw list's commands as text,
     /// hashed with its fractions rounded (`ddi_ui::testing::rounded`: a
@@ -3830,7 +3792,6 @@ pub(crate) mod tests {
     #[test]
     fn the_overlay_s_draw_lists_are_pinned() {
         use crate::attack_links::{GridLayout, Layout, Phase};
-        use crate::rivals::{Ladder, Standing};
         let names = [
             "CPU 1",
             "Ri\u{301}os N\u{303}andu\u{301} del Mar Bastante Largo",
@@ -3902,15 +3863,6 @@ pub(crate) mod tests {
             };
             rotate(&mut fields, n, &[2], 9.9, ROTATION_V0, false);
             let opponents: Vec<OpponentView> = (0..n).map(view).collect();
-            let standings: Vec<Standing> = opponents
-                .iter()
-                .map(|o| Standing {
-                    life: o.life,
-                    out: o.out,
-                    score: o.score,
-                    ..Default::default()
-                })
-                .collect();
             let shown = Shown {
                 opponents,
                 out: "Out".into(),
@@ -3928,10 +3880,7 @@ pub(crate) mod tests {
                 label_note: None,
                 large: None,
                 stale: vec![4],
-                ladder: Some((
-                    "17 of 73 \u{b7} 41 still in".into(),
-                    Ladder::of(&standings, Some(standings[0])),
-                )),
+                page: grid.then(|| "Page 1 of 2".into()),
                 own: Some((5, "Left".into())),
                 named: vec![0, 6],
             };
@@ -4060,8 +4009,8 @@ pub(crate) mod tests {
             ("8-1280x720@1", 0xe9ccce3b1d27f936),
             ("3-844x390@3", 0xfddb71b5635ab54e),
             ("8-390x844@3", 0x88f6be15e861cbea),
-            ("24-1280x720@1", 0x912732e9b04fe9e5),
-            ("72-1920x1080@1", 0x34a1bda23b84f7d),
+            ("24-1280x720@1", 0xe29404304452effa),
+            ("72-1920x1080@1", 0xbafb0969196813d2),
             ("12-1280x720@1-grid", 0x26f39dcb9711965b),
         ];
         let got_: Vec<(&str, u64)> = got.iter().map(|(n, h)| (n.as_str(), *h)).collect();
@@ -4104,7 +4053,7 @@ pub(crate) mod tests {
                 h = fnv(h, &ddi_ui::testing::rounded(&format!("{:?}", large_slot(3, &g, 4.0))));
             }
         }
-        assert_eq!(h, 0x453c_2f4e_600f_c258, "{h:#x}");
+        assert_eq!(h, 0x97fc_1375_d6a3_bddd, "{h:#x}");
     }
 
     /// Each side's rows' tops (target pixels), from the top.
@@ -4172,13 +4121,13 @@ pub(crate) mod tests {
                                 if n <= ROOM_OPPONENTS {
                                     sound(&f, &g, k, reverse, &what);
                                 }
-                                // The status line and the ladder clear of
-                                // every slot.
+                                // The status line and a page's words clear
+                                // of every slot.
                                 for s in &f.slots {
                                     let b = ltrb(s.rect);
                                     assert!(!overlaps(b, ltrb(f.status)), "{what}: the status");
-                                    if let Some(l) = f.ladder {
-                                        assert!(!overlaps(b, ltrb(l)), "{what}: the ladder");
+                                    if let Some(l) = f.page_at {
+                                        assert!(!overlaps(b, ltrb(l)), "{what}: the page");
                                     }
                                 }
                                 checked += 1;

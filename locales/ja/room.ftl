@@ -483,11 +483,7 @@ room-play-won = 1位確定
 
 room-play-last-standing = 最後の一人
 
-room-play-ladder = { $field }人中 { $place }位 · 残り{ $left }人
-
-room-play-ladder-field = { $field }人中 残り{ $left }人
-
-room-play-ladder-page = { $page }/{ $pages }ページ · { $field }人中 残り{ $left }人
+room-play-page = { $page }/{ $pages }ページ
 room-play-cue-match-begin = 対戦スタート
 room-play-cue-stage-begin = ステージ{ $number }スタート
 room-play-cue-final-stage = ファイナルステージ

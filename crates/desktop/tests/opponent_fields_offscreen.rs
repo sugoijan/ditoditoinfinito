@@ -132,9 +132,7 @@ struct Played {
     cost: Cost,
     /// Lyrics were drawn in a frame that drew the miniatures.
     lyrics: bool,
-    /// A large field's ladder as last drawn (its words), and the seats
-    /// its slots showed.
-    ladder: Option<String>,
+    /// The seats the slots showed last.
     seats: Vec<usize>,
     /// The most miniatures drawn in a frame (each a full feed's frame).
     drawn: usize,
@@ -224,7 +222,6 @@ fn play(s: &Scenario) -> Option<Played> {
         out: 0,
         cost: Cost::default(),
         lyrics: false,
-        ladder: None,
         seats: Vec::new(),
         drawn: 0,
     };
@@ -299,7 +296,6 @@ fn play(s: &Scenario) -> Option<Played> {
             played.lane = f.lane;
             played.rotating = f.rotating;
             played.seats = f.slots.iter().map(|s| s.seat).collect();
-            played.ladder = host.ladder_drawn().or(played.ladder.take());
             played.lyrics |= !host.lyrics_shown().is_empty();
         }
         if let Some(p) = host.running() {
@@ -386,23 +382,25 @@ fn play(s: &Scenario) -> Option<Played> {
     Some(played)
 }
 
-/// Round PC's pictures: a stage with 1 to 8, 16 and 72 CPUs at
+/// Round PC's pictures: a stage with 1 to 8, 10, 16 and 72 CPUs at
 /// 1280×720 (with attacks, a practice room's default; eight without
-/// too), the quit button and the volume shown, a phone held upright and
-/// on its side, the slots' places printed (`PC slot`). Under
-/// `DDI_OFFSCREEN_PPM=<dir>`; `DDI_PC_ONLY=<names>` for some.
+/// too), the quit button and the volume shown, a phone held upright (3,
+/// 8 and 10 CPUs) and on its side, the slots' places printed (`PC
+/// slot`). Under `DDI_OFFSCREEN_PPM=<dir>`; `DDI_PC_ONLY=<names>` for
+/// some.
 #[test]
 #[ignore]
 fn stage_corner_pictures() {
     SHOW_QUIT.set(true);
     let only = std::env::var("DDI_PC_ONLY").ok();
     let mut runs: Vec<(String, [u32; 2], u16, bool)> = Vec::new();
-    for n in [1u16, 2, 3, 4, 6, 8, 16, 72] {
+    for n in [1u16, 2, 3, 4, 6, 8, 10, 16, 72] {
         runs.push((format!("pc-{n}"), [1280, 720], n, true));
     }
     runs.push(("pc-8-no-attacks".into(), [1280, 720], 8, false));
     runs.push(("pc-3-phone-upright".into(), [1170, 2532], 3, true));
     runs.push(("pc-8-phone-upright".into(), [1170, 2532], 8, true));
+    runs.push(("pc-10-phone-upright".into(), [1170, 2532], 10, true));
     runs.push(("pc-8-phone-side".into(), [2532, 1170], 8, true));
     runs.push(("pc-8-1920".into(), [1920, 1080], 8, true));
     for (name, size, cpus, attacks) in runs {
@@ -434,10 +432,9 @@ fn stage_corner_pictures() {
 
 /// A room of 73 in practice (72 CPUs, the cap) at 1280×720: every
 /// opponent a field of its own (the feedback round E1), each drawn from
-/// its full feed, in seat order, and the ladder's words over the whole
-/// field.
+/// its full feed, in seat order.
 #[test]
-fn seventy_two_cpus_each_get_a_field_and_the_ladder() {
+fn seventy_two_cpus_each_get_a_field() {
     let Some(played) = play(&Scenario {
         name: "seventy-two",
         size: [1280, 720],
@@ -460,14 +457,12 @@ fn seventy_two_cpus_each_get_a_field_and_the_ladder() {
     assert!(!played.rotating);
     assert_eq!(played.drawn, 72, "a frame for every field");
     assert_eq!(played.lane, 11.0);
-    let words = played.ladder.expect("the ladder");
-    assert!(words.ends_with("of 73 · 73 still in"), "{words}");
     assert_eq!(played.seats, (0..72).collect::<Vec<_>>());
 }
 
 /// The same room with Options' "Up to eight": the eight slots a room of
-/// nine has, those that matter to the player in them, and the ladder
-/// over the whole field (`ddi_shell::rivals`), as before.
+/// nine has, those that matter to the player in them
+/// (`ddi_shell::rivals`), as before.
 #[test]
 fn seventy_two_cpus_up_to_eight_get_a_room_of_nines_slots() {
     let Some(played) = play(&Scenario {
@@ -491,8 +486,6 @@ fn seventy_two_cpus_up_to_eight_get_a_room_of_nines_slots() {
     assert_eq!(played.slots, 8);
     assert!(played.rotating);
     assert_eq!(played.drawn, 8);
-    let words = played.ladder.expect("the ladder");
-    assert!(words.ends_with("of 73 · 73 still in"), "{words}");
     let mut seats = played.seats.clone();
     seats.sort_unstable();
     seats.dedup();

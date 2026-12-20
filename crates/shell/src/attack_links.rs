@@ -25,9 +25,10 @@
 //! renderer puts it under their bands, `ddi_render::Renderer::
 //! under_miniatures`), so a field reads cleanly and the line shows in
 //! the gaps and, dimmed, through a band; it keeps out of the play's own
-//! band, the HUD, the quit button's place, the status line, the ladder
-//! and the warning's place (unless it ends there). Its ends, the outline
-//! and where it lands are drawn over the miniatures ([`draw`]).
+//! band, the HUD, the quit button's place, the status line, a paged
+//! grid's page and the warning's place (unless it ends there). Its
+//! ends, the outline and where it lands are drawn over the miniatures
+//! ([`draw`]).
 //!
 //! No two lines share a stretch ([`Routes`], [`SPACING_V1`]): a line is
 //! laid once, when its link first shows, among the lines laid before it,
@@ -903,9 +904,10 @@ pub struct Layout<'a> {
     pub keep_out: &'a [[f32; 4]],
 }
 
-/// `fields`' status line and ladder, `[left, top, right, bottom]` each.
+/// `fields`' status line and a paged grid's page, `[left, top, right,
+/// bottom]` each.
 fn words(fields: &Fields) -> impl Iterator<Item = [f32; 4]> {
-    [Some(fields.status), fields.ladder]
+    [Some(fields.status), fields.page_at]
         .into_iter()
         .flatten()
         .filter(|[_, _, w, h]| *w > 0.0 && *h > 0.0)
@@ -978,7 +980,7 @@ impl Layout<'_> {
 
     /// What a line stays out of: the field's band (the HUD's bars and
     /// the judgment are in it; a hair less, a line's end being on its
-    /// edge), the keep-outs, the status line and the ladder; and how
+    /// edge), the keep-outs, the status line and a page's words; and how
     /// many they are, before what it stays out of where it can: for a
     /// line that does not end there, the warning's place (the warning is
     /// drawn over a line that has no other way, as a miniature is: a
@@ -1666,7 +1668,7 @@ mod tests {
     /// its own miniature's edge facing the field from its bar down, the
     /// way it travels; and no place of it is in the field's band, the
     /// HUD's areas, the judgment, the quit button's place, the status
-    /// line or the ladder (it goes under the miniatures), nor, outgoing,
+    /// line or a page's words (it goes under the miniatures), nor, outgoing,
     /// in the warning's place.
     #[test]
     fn every_line_is_a_curve_in_the_side_space() {
@@ -1798,7 +1800,7 @@ mod tests {
                                     assert!(!inside(at, *ko), "{said}: over keep-out {m}");
                                 }
                                 for word in words(&f) {
-                                    assert!(!inside(at, word), "{said}: over the status or the ladder");
+                                    assert!(!inside(at, word), "{said}: over the status or the page");
                                 }
                                 // Incoming lines end at the warning;
                                 // outgoing ones cross it only with no

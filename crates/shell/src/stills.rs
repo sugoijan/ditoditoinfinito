@@ -3968,8 +3968,8 @@ mod tests {
     }
 
     /// Round PL, phase 1 (a key that misses an input): a Battle stage's
-    /// picture says its words (Out, the ladder, the attack policy, a
-    /// watcher's hint) in the language of the moment, which its key does
+    /// picture says its words (Out, the attack policy, a watcher's hint)
+    /// in the language of the moment, which its key does
     /// not name: the language changed, the picture asked for again must
     /// be drawn again, never the one in the other language.
     #[test]

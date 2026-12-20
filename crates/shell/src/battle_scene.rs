@@ -25,7 +25,7 @@ use ddi_session::battle::{Incoming, Link, OpponentView, Targeting};
 use crate::attack_links::{self, ATTACK_LINKS_V1, Routes};
 use crate::battle_cue::{self, Cue};
 use crate::opponents::{self, Fields, Flashes, Locks, Memo, OwnOut, ScoreShown, Shown};
-use crate::rivals::{Ladder, Rivals, Standing};
+use crate::rivals::{Rivals, Standing};
 
 /// A picture's logical pixel: its height over a 720 px screen's.
 pub(crate) const SCREEN_TALL: f32 = 720.0;
@@ -177,14 +177,14 @@ pub fn stage(
         })
         .collect();
     let seats: Vec<usize> = (0..n).collect();
-    let mut ladder: Option<Ladder> = None;
+    let mut page: Option<(usize, usize)> = None;
     let arranged = if watched {
         opponents::arrange_grid(n, most, geo, span, reverse, ratio, &keep_out)
     } else {
         opponents::arrange_up_to(n, most, geo, span, reverse, ratio, &keep_out)
     };
     let fields = arranged.map(|mut f| {
-        let (l, _) = opponents::choose(
+        page = opponents::choose(
             &mut f,
             &opponents::Choosing {
                 shown: &seats,
@@ -197,7 +197,6 @@ pub fn stage(
             &mut Rivals::default(),
             || (standings.clone(), Some(me)),
         );
-        ladder = l;
         f
     });
     // Each field a moment of the calmer play of its own: a stride round
@@ -350,13 +349,7 @@ pub fn stage(
             out: m::play_out().into(),
             left: (m::play_forfeit().into(), m::table_left().into()),
             failed: m::play_failed().into(),
-            ladder: ladder.map(|l| {
-                let words: String = match l.place {
-                    Some(place) => m::play_ladder(place, l.of, l.still_in).into(),
-                    None => m::play_ladder_field(l.of, l.still_in).into(),
-                };
-                (words, l)
-            }),
+            page: page.map(|(page, pages)| m::play_page(page + 1, pages).into()),
             named: links.iter().filter(|l| l.outline > 0.0).map(|l| l.seat).collect(),
             score: ScoreShown::Sum,
             // A watcher's status line: how to follow someone, as a
@@ -452,7 +445,7 @@ fn others_scene(scene: &Scene, battle: &SceneBattle) -> Scene {
 }
 
 /// Draws over the picture what the 2D pass draws of `staged`: the
-/// opponents' names, scores and ladder, the player's own field out, the
+/// opponents' names and scores, a paged grid's page, the player's own field out, the
 /// outlines where the attack lines land, the warning, the policy, the
 /// chart line and the line under the gauge.
 pub fn draw(list: &mut DrawList, staged: &Staged, measure: &mut dyn TextMeasure) {
@@ -886,6 +879,42 @@ mod tests {
             out.push((format!("chat {level:?}"), s, sc));
         }
         out
+    }
+
+    /// The maintainer's feedback of 2026-12-20: a stage's play says no
+    /// ladder ("1 of 11 · 11 still in") and draws no strip of everyone's
+    /// life, beside a field of its own or in a watcher's grid, so neither
+    /// does a Battle picture: at a card's, a window's and a phone's
+    /// shape, every picture's words are its fields' and its lines'.
+    #[test]
+    fn no_battle_picture_says_a_ladder() {
+        use ddi_render::draw2d::Command;
+        let mut large = 0;
+        for (name, settings, sc) in battle_pictures() {
+            let Some(battle) = sc.battle.clone() else {
+                continue;
+            };
+            let rules = settings.demo_rules("dance-single");
+            let options = settings.play_options(None);
+            let mut play = ScenePlay::new(&sc, "dance-single", options, &rules).expect("a play");
+            let frame = play.step(sc.moment_seconds()).frame;
+            for size in [[640u32, 360u32], [1280, 720], [390, 844]] {
+                let span = 4.0;
+                let geo = FieldGeometry::placed(size[0] as f32, size[1] as f32, span, false, Default::default());
+                let given = ("dance-single", options, &rules);
+                let st = stage(&sc, &battle, &frame, given, size, &geo, span, true, &mut Others::default());
+                large += usize::from(st.shown.as_ref().is_some_and(|s| s.opponents.len() > opponents::ROOM_OPPONENTS));
+                let mut list = DrawList::new();
+                draw(&mut list, &st, &mut ddi_actor::text::FixedMeasure);
+                for c in &list.commands {
+                    if let Command::Text(t) = c {
+                        assert!(!t.text.contains("still in"), "{name} at {size:?}: “{}”", t.text);
+                    }
+                }
+            }
+        }
+        // Large fields among them, where the ladder was.
+        assert!(large > 0);
     }
 
     /// Round DP, item 12's walk: the Battle pictures, still and live, at

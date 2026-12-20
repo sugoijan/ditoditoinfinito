@@ -91,6 +91,10 @@ fn watched(size: [u32; 2], name: &str) {
             assert_eq!(w.fields.len(), 73, "everyone at once");
             assert_eq!(w.page, None);
             assert!(w.lane >= ddi_shell::opponents::MINI_LANE_ALL);
+        } else {
+            // A phone's grid a page at a time: the first of several.
+            let (page, pages) = w.page.expect("a phone's grid in pages");
+            assert!(page == 1 && pages >= 2, "{page} of {pages}");
         }
         assert_eq!(w.trace.seat_changes, 0, "{:?}", w.trace);
         let drawn = rig.host.miniatures_drawn();

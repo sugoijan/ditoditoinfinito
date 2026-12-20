@@ -1,8 +1,7 @@
 //! A large field's opponents in a few slots (plan `multiplayer-prototype-progress`,
 //! "Rooms of 1+72 players"): which opponents a player sees beside their
 //! field when there are more than the side space has readable miniatures
-//! for ([`Rivals`]), and the ladder that makes the whole field felt
-//! without a field for everyone ([`Ladder`]).
+//! for ([`Rivals`]), and a competitor's place among everyone ([`place`]).
 //!
 //! Those that matter to the player now get the slots: whoever attacks
 //! them or whom they attack (the stage's kept seats,
@@ -107,46 +106,14 @@ pub fn order(field: &[Standing]) -> Vec<usize> {
     idx
 }
 
-/// The whole field as the ladder shows it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Ladder {
-    /// The player's place among everyone (from 1), or none (a spectator
-    /// following nobody).
-    pub place: Option<usize>,
-    /// Everyone in the stage, the player included.
-    pub of: usize,
-    /// Those still in.
-    pub still_in: usize,
-    /// Everyone's life, best first: `(life, out, the player's own)`.
-    pub marks: Vec<(f32, bool, bool)>,
-}
-
-impl Ladder {
-    /// The ladder of `opponents` and the player `me` (none: a spectator).
-    pub fn of(opponents: &[Standing], me: Option<Standing>) -> Ladder {
-        let mut field: Vec<Standing> = opponents.to_vec();
-        if let Some(m) = me {
-            field.push(m);
-        }
-        let mine = me.map(|_| field.len() - 1);
-        let ranked = order(&field);
-        Ladder {
-            // Ties share a place, as the stage's ranking groups them: one
-            // more than those strictly above.
-            place: me.map(|m| {
-                1 + opponents
-                    .iter()
-                    .filter(|o| above(o, &m) == std::cmp::Ordering::Less)
-                    .count()
-            }),
-            of: field.len(),
-            still_in: field.iter().filter(|s| !s.out).count(),
-            marks: ranked
-                .iter()
-                .map(|&i| (field[i].life, field[i].out, Some(i) == mine))
-                .collect(),
-        }
-    }
+/// The place of `me` among `others` and them (from 1), as the stage
+/// ranks: ties share a place, as the stage's ranking groups them, one
+/// more than those strictly above.
+pub fn place(others: &[Standing], me: Standing) -> usize {
+    1 + others
+        .iter()
+        .filter(|o| above(o, &me) == std::cmp::Ordering::Less)
+        .count()
 }
 
 /// Which opponents the slots show, kept from frame to frame.
@@ -363,20 +330,14 @@ mod tests {
             ..Standing::default()
         });
         assert_eq!(order(&f), vec![1, 2, 0, 3]);
-        let l = Ladder::of(&f, Some(s(0.6, 0.0)));
-        assert_eq!((l.place, l.of, l.still_in), (Some(2), 5, 4));
-        assert_eq!(l.marks.iter().filter(|m| m.2).count(), 1);
-        assert!(l.marks[1].2, "the player's own mark");
-        assert!(l.marks[4].1, "the out last");
-        // A spectator: no place.
-        assert_eq!(Ladder::of(&f, None).place, None);
+        assert_eq!(place(&f, s(0.6, 0.0)), 2);
     }
 
-    /// The ladder ranks as the stage does (review finding
+    /// A place ranks as the stage does (review finding
     /// shell-render-3): under Charts: Adaptive by the score, life only
     /// breaking a tie; those out the latest first, whatever their score.
     #[test]
-    fn the_ladder_ranks_as_the_stage_does() {
+    fn a_place_ranks_as_the_stage_does() {
         use ddi_room::rules::RankBy;
         let at = |rank: RankBy, life: f32, score: f64| Standing {
             life,
@@ -394,8 +355,7 @@ mod tests {
         // The player at full life on an easier chart, a rival at 40% with
         // more points.
         let rival = [at(RankBy::Score, 0.4, 900.0), out(30.0, 999.0), out(50.0, 1.0)];
-        let l = Ladder::of(&rival, Some(at(RankBy::Score, 1.0, 500.0)));
-        assert_eq!(l.place, Some(2), "{l:?}");
+        assert_eq!(place(&rival, at(RankBy::Score, 1.0, 500.0)), 2);
         assert_eq!(order(&rival), vec![0, 2, 1], "the later out above");
         // One who left the stage ranks last whenever they left (their
         // stream's forfeit, round D1), below everyone out by their life.
@@ -403,13 +363,13 @@ mod tests {
         assert_eq!(order(&rival), vec![0, 2, 1], "the one who left last");
         // As picked: life first.
         let rival = [at(RankBy::Life, 0.4, 900.0)];
-        assert_eq!(Ladder::of(&rival, Some(at(RankBy::Life, 1.0, 500.0))).place, Some(1));
+        assert_eq!(place(&rival, at(RankBy::Life, 1.0, 500.0)), 1);
         // Equal scores under Adaptive: life breaks the tie.
         let rival = [at(RankBy::Score, 0.4, 500.0)];
-        assert_eq!(Ladder::of(&rival, Some(at(RankBy::Score, 1.0, 500.0))).place, Some(1));
+        assert_eq!(place(&rival, at(RankBy::Score, 1.0, 500.0)), 1);
         // Everyone level (the song's start): first, the place shared.
         let level = [at(RankBy::Score, 1.0, 0.0); 72];
-        assert_eq!(Ladder::of(&level, Some(at(RankBy::Score, 1.0, 0.0))).place, Some(1));
+        assert_eq!(place(&level, at(RankBy::Score, 1.0, 0.0)), 1);
     }
 
     /// Following another competitor shifts every position among the seats
@@ -564,7 +524,7 @@ mod tests {
             range: 8.5,
             name: 9.0,
             stars: crate::opponents::Stars::Beside(9.0),
-            ladder: None,
+            page_at: None,
             carry: crate::opponents::Carry::ALL,
             dense: false,
             page: None,

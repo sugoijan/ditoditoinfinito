@@ -708,30 +708,14 @@ room-play-won = Stage won
 # under the opponents' small fields at the right, until the stage is won.
 room-play-last-standing = Last standing
 
-# A large field's ladder, under the small fields at the left, beside a
-# strip of everyone's life: the player's place among everyone in the
-# stage, of how many, and how many are still in (narrow: about 24 letters).
-# Variables:
-#   $place (Number) - the player's place now, from 1
-#   $field (Number) - everyone in the stage, the player included
-#   $left (Number) - those whose life has not run out
-room-play-ladder = { $place } of { $field } · { $left } still in
-
-# The same where the one watching has no place of their own (watching
-# every field).
-# Variables:
-#   $field (Number) - everyone in the stage
-#   $left (Number) - those whose life has not run out
-room-play-ladder-field = { $left } of { $field } still in
-
-# The same on a spectator's grid that shows its fields a page at a time,
-# by standing: which page, of how many.
+# A spectator's grid that shows the players' small fields a page at a
+# time, in the room's order: which page, of how many. Under the fields,
+# at the right of the line where the stage's moments show; a tap on it
+# turns the page (narrow: about 20 letters).
 # Variables:
 #   $page (Number) - the page shown, from 1
 #   $pages (Number) - the pages
-#   $field (Number) - everyone in the stage
-#   $left (Number) - those whose life has not run out
-room-play-ladder-page = Page { $page } of { $pages } · { $left } of { $field } still in
+room-play-page = Page { $page } of { $pages }
 
 ## A battle's moment no announcer line said, for a few seconds: in the
 ## line under the opponents' small fields at the right (narrow: about 22

@@ -164,8 +164,8 @@ pub enum Lap {
     Hand,
     /// The field's passes recorded.
     Render,
-    /// What is drawn over the play (a stage's miniatures' words, the
-    /// ladder, the lines, the warnings; the lyrics): worked out and
+    /// What is drawn over the play (a stage's miniatures' words, a paged
+    /// grid's page, the lines, the warnings; the lyrics): worked out and
     /// recorded by the 2D pass.
     Overlay,
 }
@@ -568,13 +568,10 @@ pub struct PlayView<H: PlayHost> {
     mini_flashes: crate::opponents::Flashes,
     mini_locks: crate::opponents::Locks,
     /// A large field's slots: the opponents that matter to the player
-    /// now (`crate::rivals`), kept from frame to frame; and its ladder.
+    /// now (`crate::rivals`), kept from frame to frame.
     rivals: crate::rivals::Rivals,
-    ladder: Option<crate::rivals::Ladder>,
     /// A paged grid's page and pages, from 0.
-    ladder_page: Option<(usize, usize)>,
-    /// The ladder as drawn, with its words ([`PlayView::ladder_drawn`]).
-    ladder_drawn: Option<(String, crate::rivals::Ladder)>,
+    page: Option<(usize, usize)>,
     /// The miniatures the last frame drew, each from its feed's frame.
     minis_drawn: usize,
     /// The last frame's attack warning and waiting line
@@ -684,9 +681,7 @@ impl<H: PlayHost> PlayView<H> {
             mini_flashes: Default::default(),
             mini_locks: Default::default(),
             rivals: crate::rivals::Rivals::default(),
-            ladder: None,
-            ladder_page: None,
-            ladder_drawn: None,
+            page: None,
             minis_drawn: 0,
             fields_drawn: None,
             volume: Default::default(),
@@ -1100,12 +1095,6 @@ impl<H: PlayHost> PlayView<H> {
     /// whole frame; a field not drawn asks its summary alone).
     pub fn miniatures_drawn(&self) -> usize {
         self.minis_drawn
-    }
-
-    /// A large field's ladder as the last frame drew it: its words and
-    /// the field it stands for (`crate::rivals`), none in a room of nine.
-    pub fn ladder_drawn(&self) -> Option<&(String, crate::rivals::Ladder)> {
-        self.ladder_drawn.as_ref()
     }
 
     /// How the last frame's miniatures said their opponents' scores,
@@ -1752,10 +1741,9 @@ impl<H: PlayHost> PlayView<H> {
                 self.routes.clear();
             }
             if self.fields_for.as_ref().is_none_or(|(.., f)| f.is_none()) {
-                // No field fits (a window too small): no ladder nor page
-                // of one drawn before (review finding shell-render-6).
-                self.ladder = None;
-                self.ladder_page = None;
+                // No field fits (a window too small): no page of one
+                // drawn before (review finding shell-render-6).
+                self.page = None;
                 if grid {
                     session.set_watch_pages(1);
                 }
@@ -1767,7 +1755,7 @@ impl<H: PlayHost> PlayView<H> {
             let every = f64::from(crate::opponents::ROTATION_V0.every);
             let pinned = pinned_seats(own_seat, b.kept_seats(&session.player, every));
             let page = spectator.map_or(0, |w| w.page);
-            let (ladder, ladder_page) = crate::opponents::choose(
+            let paged = crate::opponents::choose(
                 &mut f,
                 &crate::opponents::Choosing {
                     shown: &shown_seats,
@@ -1780,10 +1768,9 @@ impl<H: PlayHost> PlayView<H> {
                 &mut self.rivals,
                 || large_standings(b, &views_now, &session.player, (focus, own_seat), song),
             );
-            self.ladder = ladder;
-            self.ladder_page = ladder_page;
+            self.page = paged;
             if grid {
-                session.set_watch_pages(ladder_page.map_or(1, |(_, pages)| pages));
+                session.set_watch_pages(paged.map_or(1, |(_, pages)| pages));
             }
             Some(f)
         });
@@ -2111,7 +2098,7 @@ impl<H: PlayHost> PlayView<H> {
         // how to follow one by a tap, quietly after it or alone.
         let (said, tap) = watch.map_or((None, None), |w| {
             let name = w.focus.and_then(|seat| names.get(seat).copied());
-            watch_label(&w, name, screen.touch, self.ladder_page.is_some())
+            watch_label(&w, name, screen.touch, self.page.is_some())
         });
         let said = said
             // A live stage the room lost (it restarted): the play goes on,
@@ -2229,9 +2216,9 @@ impl<H: PlayHost> PlayView<H> {
             }));
             // The large field: back to every field.
             watch_at.extend(large.iter().map(|s| (None, css(s.panel))));
-            // A paged grid's ladder: the next page.
-            if self.ladder_page.is_some()
-                && let Some(l) = f.ladder
+            // A paged grid's page words: the next page.
+            if self.page.is_some()
+                && let Some(l) = f.page_at
             {
                 let [x, y, w, h] = l;
                 watch_at.push((
@@ -2250,11 +2237,12 @@ impl<H: PlayHost> PlayView<H> {
             let feed = b.feeds().nth(seat)?;
             let (others, me) =
                 large_standings(b, &views_now, &session.player, (focus, own_seat), song);
-            let ladder = crate::rivals::Ladder::of(&others, me);
             Some(crate::battle_cue::Followed {
                 name: o.name.clone(),
                 level: o.level,
-                place: ladder.place.map(|p| m::watch_place(p, ladder.of).into()),
+                place: me.map(|me| {
+                    m::watch_place(crate::rivals::place(&others, me), others.len() + 1).into()
+                }),
                 out: feed.shown(song).out.then(|| {
                     if feed.left() {
                         m::table_left().into()
@@ -2315,17 +2303,9 @@ impl<H: PlayHost> PlayView<H> {
                     large: large_at,
                     stale: b.stale_seats(),
                     own: own_seat.zip(own_word),
-                    ladder: self.ladder.take().map(|l| {
-                        use ddi_l10n::msg::room as m;
-                        let words: String = match (l.place, self.ladder_page) {
-                            (_, Some((page, pages))) => {
-                                m::play_ladder_page(page + 1, pages, l.of, l.still_in).into()
-                            }
-                            (Some(place), None) => m::play_ladder(place, l.of, l.still_in).into(),
-                            (None, None) => m::play_ladder_field(l.of, l.still_in).into(),
-                        };
-                        (words, l)
-                    }),
+                    page: self
+                        .page
+                        .map(|(page, pages)| ddi_l10n::msg::room::play_page(page + 1, pages).into()),
                     cue,
                     // Who attacks the player or is attacked by them: a
                     // name beside a field too small to carry its own.
@@ -2439,7 +2419,7 @@ impl<H: PlayHost> PlayView<H> {
             let steps = battle.map_or(0, |b| b.feeds().map(|f| f.steps().count() as u64).sum());
             let slots = seats.len();
             self.watch_trace
-                .frame((w.focus, self.ladder_page, slots), seats, &rungs_drawn, steps);
+                .frame((w.focus, self.page, slots), seats, &rungs_drawn, steps);
         } else if self.watch_trace.frames > 0 {
             self.watch_trace = WatchTrace::default();
         }
@@ -2476,7 +2456,7 @@ impl<H: PlayHost> PlayView<H> {
             mark: own_out.as_ref().map(|o| o.mark.clone()),
             skip: own_out.as_ref().and_then(|o| o.skip.clone()),
             over: w.over,
-            page: self.ladder_page.map(|(page, pages)| (page + 1, pages)),
+            page: self.page.map(|(page, pages)| (page + 1, pages)),
             rungs: rungs_drawn.iter().map(|&(_, r)| r).collect(),
             delay: delay_drawn,
             trace: self.watch_trace.clone(),
@@ -2601,7 +2581,6 @@ impl<H: PlayHost> PlayView<H> {
                 ddi_render::lyrics::draw(list, lines, place, &mut measure);
             }
             self.fields_drawn = None;
-            self.ladder_drawn = None;
             self.standing_drawn = None;
             if let Some(Overlay { shown, fields }) = shown {
                 self.fields_score = shown.score;
@@ -2616,7 +2595,6 @@ impl<H: PlayHost> PlayView<H> {
                     &mut self.memo,
                 );
                 self.standing_drawn = shown.won;
-                self.ladder_drawn = shown.ladder.filter(|_| fields.ladder.is_some());
                 self.fields_drawn = Some(fields);
             }
             // A player out of the stage: their own field dimmed, saying
@@ -3154,7 +3132,7 @@ mod receptor_lift_tests {
 #[cfg(test)]
 mod standings_tests {
     use super::*;
-    use crate::rivals::{Ladder, Standing};
+    use crate::rivals::Standing;
 
     fn standing(life: f32) -> Standing {
         Standing {
@@ -3202,13 +3180,13 @@ mod standings_tests {
         assert_eq!(words(out, false), (None, None));
     }
 
-    /// A player out of a large stage counts as out on the ladder and has
-    /// a place among everyone, whether they follow someone or not; while
+    /// A player out of a large stage has the last place among everyone,
+    /// whether they follow someone or not; while
     /// they follow someone their own standing is among those shown, last
     /// as their seat is, and their own miniature is kept in view (review
     /// findings shell-render-2 and shell-render-5).
     #[test]
-    fn a_player_out_of_a_large_stage_is_out_on_the_ladder_and_keeps_their_miniature() {
+    fn a_player_out_of_a_large_stage_is_placed_last_and_keeps_their_miniature() {
         let all: Vec<Standing> = (0..30).map(|i| standing(1.0 - i as f32 / 40.0)).collect();
         let own = Standing {
             life: 0.0,
@@ -3218,15 +3196,15 @@ mod standings_tests {
         };
         // Not following anyone: everyone and the player, who is out.
         let (others, me) = standings_shown(all.clone(), Some(own), None, None);
-        let l = Ladder::of(&others, me);
-        assert_eq!((l.of, l.still_in, l.place), (31, 30, Some(31)), "{l:?}");
+        assert_eq!(others.len(), 30);
+        assert_eq!(crate::rivals::place(&others, me.expect("the player")), 31);
         // Following seat 3: the others and the player's own, last.
         let own_seat = Some(30);
         let (others, me) = standings_shown(all.clone(), Some(own), Some(3), own_seat);
         assert_eq!(others.len(), 30, "29 others and the player's own");
         assert_eq!(others.last(), Some(&own));
-        let l = Ladder::of(&others, me);
-        assert_eq!((l.of, l.still_in), (31, 30), "{l:?}");
+        // The one followed (seat 3, the fourth best) fourth of 31.
+        assert_eq!(crate::rivals::place(&others, me.expect("the one followed")), 4);
         // The rivals' slots on a phone keep the player's own in view.
         let g = ddi_render::FieldGeometry::placed(390.0 * 3.0, 844.0 * 3.0, 4.0, false, Default::default());
         let mut f = crate::opponents::arrange_up_to(30, usize::MAX, &g, 4.0, false, 3.0, &[]).unwrap();

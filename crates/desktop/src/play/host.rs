@@ -806,18 +806,6 @@ impl Host {
         r.view.as_ref().map_or(0, |v| v.miniatures_drawn())
     }
 
-    /// A large field's ladder as the play's last frame drew it: its words
-    /// (tests; `ddi_shell::rivals`).
-    pub fn ladder_drawn(&self) -> Option<String> {
-        let Stage::Playing(r, ..) = &self.stage else {
-            return None;
-        };
-        r.view
-            .as_ref()?
-            .ladder_drawn()
-            .map(|(words, _)| words.clone())
-    }
-
     /// The attack warning the play's last frame drew, and its status
     /// line's "Last standing" or "Stage won" (tests;
     /// `ddi_shell::battle_cue`, `settlement-v1`).

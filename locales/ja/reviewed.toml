@@ -11949,24 +11949,6 @@ text = "521b5c1051dd88c3"
 by = "agent"
 date = "2026-11-22"
 
-[room-play-ladder]
-source = "7409468aabfeb5d2"
-text = "d35ac3e0a7254891"
-by = "agent"
-date = "2026-11-22"
-
-[room-play-ladder-field]
-source = "3085ccec06d3b551"
-text = "e6900ec174945c36"
-by = "agent"
-date = "2026-11-22"
-
-[room-play-ladder-page]
-source = "9fd115ce0dced156"
-text = "58898a6c154e8acb"
-by = "agent"
-date = "2026-11-22"
-
 [room-play-last-standing]
 source = "949250a59b921166"
 text = "2063e4d035a5fdc1"
