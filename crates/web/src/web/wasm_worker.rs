@@ -154,11 +154,15 @@ pub(crate) fn spawn(
     });
     worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
     worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-    post_start(&worker, glue, wasm, module).map_err(|e| js_err(&starting, e))?;
-    Ok(Running {
+    // Kept from here on, so that a start the worker refuses ends it and
+    // unhooks it (dropped) in place of leaving it running on handlers
+    // that are gone.
+    let running = Running {
         worker,
         ready: false,
         _on_message: on_message,
         _on_error: on_error,
-    })
+    };
+    post_start(&running.worker, glue, wasm, module).map_err(|e| js_err(&starting, e))?;
+    Ok(running)
 }
