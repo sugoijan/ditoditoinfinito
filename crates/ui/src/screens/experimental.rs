@@ -250,7 +250,7 @@ pub fn doc_with(
             Kind::Switch { .. } => entry(&mut b, s, e, platform),
             Kind::Gigabytes { default, choices } => size(&mut b, s, e, default, choices, cache),
             Kind::Level { .. } => level(&mut b, s, e, log),
-            Kind::Choice { default, .. } => choice(&mut b, s, e, default),
+            Kind::Choice { .. } => choice(&mut b, s, e),
         }
         // What the run's logging writes, under the file's switch.
         if e.key == "log.file"
@@ -348,8 +348,8 @@ fn level(b: &mut Vec<Block>, s: &Settings, e: &Entry, log: Option<&LogView>) {
 /// Choice entry `e`'s blocks (round E5b): its option against its default
 /// (worded as a size's: the option's label, then its default's), its
 /// options with Reset, the one chosen drawn as the primary button.
-fn choice(b: &mut Vec<Block>, s: &Settings, e: &Entry, default: &'static str) {
-    let (Value::Choice(now), Kind::Choice { options, .. }) = (exp::value(s, e), e.kind) else {
+fn choice(b: &mut Vec<Block>, s: &Settings, e: &Entry) {
+    let (Value::Choice(now), Kind::Choice { default, options }) = (exp::value(s, e), e.kind) else {
         return;
     };
     let label = |id: &'static str| -> &'static str { e.kind.option(id).map_or(id, |(_, l)| l) };
