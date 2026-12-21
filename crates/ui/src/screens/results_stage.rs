@@ -2692,6 +2692,10 @@ impl ResultsScreen {
         }
         sm.tab = tab;
         sm.first = 0;
+        // A mark named under the pointer is forgotten: the Graphs tab
+        // hears no hover, so the pointer may have left its icon untold
+        // (review 9, F22).
+        sm.mark_hover = None;
         CHOSEN.set(tab);
         self.stage_redraw(root, cx);
     }

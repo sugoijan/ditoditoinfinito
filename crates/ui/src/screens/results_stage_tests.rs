@@ -2726,6 +2726,46 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
     super::results::forget_tab();
 }
 
+/// A mark named under the pointer on the Stage tab is not named still
+/// after the Graphs tab and back by keys (review 9, F22): the Graphs tab
+/// hears no hover, so the pointer leaving the icon there was never told,
+/// and the tab's change forgets the mark.
+#[test]
+fn a_mark_named_on_the_stage_tab_is_not_named_after_graphs_and_back() {
+    super::results::forget_tab();
+    combined(false);
+    let env = env();
+    let (room, order) = middle_stage(true);
+    room.borrow_mut()
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
+    super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
+    let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
+    let (line, _) = my_line(&env);
+    let at = h.centre("Mark1");
+    h.hover(at);
+    h.run(0.1);
+    assert_eq!(said(&h, &line, "Marks.Name"), "Climbed back");
+    // To the graphs by keys, the pointer off the icon there (unheard),
+    // and back.
+    for _ in 0..3 {
+        h.key("ArrowRight", "ArrowRight");
+        h.run(0.2);
+    }
+    assert_eq!(view(&env).tab, Tab::Graphs);
+    let away = h.centre("Tab.Graphs");
+    h.hover(away);
+    h.run(0.1);
+    for _ in 0..3 {
+        h.key("ArrowLeft", "ArrowLeft");
+        h.run(0.2);
+    }
+    assert_eq!(view(&env).tab, Tab::Stage);
+    assert!(inside(&h, &line, "Mark1").is_some(), "the icons again");
+    assert!(!there(&h, "Marks.Name"));
+    super::results::picture_marks_as(None);
+    super::results::forget_tab();
+}
+
 /// The chips look names nothing under the pointer: moving from chip to
 /// chip on the player's line builds no table for a redraw, only the one
 /// the pointer's target asks (cleanup 11).
