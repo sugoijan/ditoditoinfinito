@@ -171,7 +171,7 @@ impl Icon {
     }
 
     /// The atlas's cells across: these three, then a stage's results'
-    /// marks' four (`results_stage::mark_icon`, round A1).
+    /// marks' four (`results_stage::mark_cell`, round A1).
     pub(crate) const CELLS: usize = 7;
 
     /// A glyph for it, where the look has no icons.

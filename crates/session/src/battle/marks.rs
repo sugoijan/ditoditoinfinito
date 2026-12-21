@@ -4,8 +4,9 @@
 //! their own device knows then, said by the announcer in place of
 //! `gameplay cleared` where no lamp above a plain Clear is told (the
 //! highest earned alone, `ddi_library::announcer::BattleMark`'s order).
-//! No screen shows them yet, nothing is sent to the room, and nothing is
-//! kept.
+//! The stage's results show the player's own beside their row, on their
+//! device alone (round A1, `crate::battle::StageOutcome::marks`); nothing
+//! is sent to the room, and nothing is kept.
 //!
 //! Each rule is a pure function of [`Facts`]; [`super::Battle::mark_facts`]
 //! gathers those, in practice and online alike. What each reads:
