@@ -819,6 +819,17 @@ impl<'a> Director<'a> {
                 .unwrap_or(0);
             let w = self.waiting.remove(best);
             let p = self.pending[&w.entry].clone();
+            // The stage's outcome for the player said while it waited:
+            // the play's own is not said after it, as where it is placed
+            // after (review 9: one raised before the line that settles
+            // the stage started said the knockout of two a second time).
+            if self.place == Place::Stage
+                && p.kind.has(Tag::PlayOutcome)
+                && let Some(by) = self.settled
+            {
+                self.drop_entry(w.entry, t, Reason::OutcomeTold { by: Some(by) });
+                continue;
+            }
             if let Some(until) = self.cooling_kind(&p.kind, t) {
                 let family = p.kind.family.clone().unwrap_or_default();
                 self.drop_entry(w.entry, t, Reason::Cooldown { family, until });

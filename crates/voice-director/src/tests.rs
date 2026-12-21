@@ -2484,6 +2484,69 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_last_one_standing() {
     assert_eq!(r.trace[1].fate, Fate::Said);
 }
 
+/// The stage's outcome is told once (review 9): decided within a line's
+/// length of the play's end while another line speaks, the knockout of
+/// two waits, and the play's own outcome (its mark, cleared) is raised
+/// while nothing has settled the stage yet and waits behind it. Once the
+/// knockout's line starts, those waiting are dropped as one placed after
+/// it would be: "Knockout!" is not said a second time as the end's mark.
+#[test]
+fn an_outcome_waiting_as_the_stage_is_settled_is_not_said_after_it() {
+    let mut p = pack(false);
+    for (id, length) in [
+        ("battle mark knockout", 1.8),
+        ("battle last one standing", 2.0),
+    ] {
+        p.lines.push(line(id, length, length - 0.6));
+    }
+    p.fallbacks.insert(
+        "battle mark knockout".into(),
+        vec!["gameplay cleared".into()],
+    );
+    let mark = Moment {
+        line: Some("battle mark knockout".into()),
+        ..m(29.2, "end_mark")
+    };
+    for settles in ["knockout_standing", "last_one_standing"] {
+        for end in [mark.clone(), m(29.2, "cleared")] {
+            let moments = [m(28.0, "attack_incoming"), m(28.6, settles), end.clone()];
+            let r = run(&Rules::default(), &p, Place::Stage, &moments);
+            let what = format!("{settles}, {}: {:?}", end.kind, r.trace);
+            assert_eq!(r.trace[0].fate, Fate::Said, "{what}");
+            // It waited behind the attack's line, and the end's behind it.
+            assert_eq!(r.trace[1].fate, Fate::WaitedThenSaid, "{what}");
+            assert!(
+                r.trace[2]
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s, Step::Waited { .. })),
+                "{what}"
+            );
+            assert!(
+                matches!(
+                    r.trace[2].steps.last(),
+                    Some(Step::Dropped {
+                        reason: Reason::OutcomeTold { .. },
+                        ..
+                    })
+                ),
+                "{what}"
+            );
+            let said = |id: &str| {
+                r.trace
+                    .iter()
+                    .filter(|e| {
+                        e.line.as_deref() == Some(id)
+                            && matches!(e.fate, Fate::Said | Fate::WaitedThenSaid)
+                    })
+                    .count()
+            };
+            assert!(said("battle mark knockout") <= 1, "{what}");
+            assert_eq!(said("gameplay cleared"), 0, "{what}");
+        }
+    }
+}
+
 /// A frame that raises nothing may skip [`Director::advance`] where
 /// [`Director::changes_by`] says nothing comes due: stepping a busy
 /// timeline a sixtieth of a second at a time, advance never changes
