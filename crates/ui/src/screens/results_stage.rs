@@ -319,16 +319,17 @@ pub(crate) struct MarksDraw {
     pub named: Named,
 }
 
-/// A chip's words' size, its padding each side, its height; the room
-/// between two chips or icons; an icon's side.
+/// A chip's words' size (on every screen), its padding each side, its
+/// height (or an icon's side) on a tall line and on a short one (a
+/// phone's, one line of numbers); the room between two chips or icons.
 const CHIP_TEXT: f32 = 10.0;
 const CHIP_PAD: f32 = 6.0;
-const CHIP_H: f32 = 15.0;
+const MARK_TALL: f32 = 15.0;
+const MARK_SHORT: f32 = 12.0;
 const CHIP_GAP: f32 = 4.0;
-const MARK_ICON: f32 = 15.0;
 
 /// The marks `marks` (highest first) as `draw` has them, from `x` on the
-/// line whose middle is `y`, in `room` at most: their actors (in a frame
+/// line whose middle is `y`, `side` tall, in `room` at most: their actors (in a frame
 /// `Marks`, each `Mark<k>`) and where they end. Chips: as many as fit,
 /// the lowest dropped first and counted on a last chip (`Marks.More`);
 /// none where not even that fits.
@@ -337,6 +338,7 @@ fn marks_drawn(
     draw: &MarksDraw,
     marks: &[BattleMark],
     [x, y]: [f32; 2],
+    side: f32,
     room: f32,
 ) -> Option<(Actor, f32)> {
     let mut out = Vec::new();
@@ -362,7 +364,7 @@ fn marks_drawn(
             let n = (0..=names.len()).rev().find(|&n| needs(n) <= room)?;
             let chip = |name: &str, text: &str, plate: Rgba, color: &str, at: f32| {
                 let w = width(text);
-                let mut p = quad_at("Plate", [w, CHIP_H], plate, [at + w / 2.0, y]);
+                let mut p = quad_at("Plate", [w, side], plate, [at + w / 2.0, y]);
                 call(&mut p, "cornerradius", &[4.0]);
                 let t = env.text("Name", text, CHIP_TEXT, 700, color);
                 (frame(name, vec![p, left(t, at + CHIP_PAD, y)]), w)
@@ -391,7 +393,7 @@ fn marks_drawn(
             }
         }
         MarksLook::Icons => {
-            let fit = ((room + CHIP_GAP) / (MARK_ICON + CHIP_GAP)).floor() as usize;
+            let fit = ((room + CHIP_GAP) / (side + CHIP_GAP)).floor() as usize;
             if fit == 0 {
                 return None;
             }
@@ -400,7 +402,7 @@ fn marks_drawn(
                 let name = format!("Mark{k}");
                 let mut a = match draw.icons {
                     Some(texture) => {
-                        let mut s = ddi_actor::Sprite::new(texture, vec![], [MARK_ICON, MARK_ICON]);
+                        let mut s = ddi_actor::Sprite::new(texture, vec![], [side, side]);
                         s.shape.hide_unloaded = true;
                         let c = mark_cell(mark) as f32;
                         s.custom = Some([c / cells, 0.0, (c + 1.0) / cells, 1.0]);
@@ -409,15 +411,14 @@ fn marks_drawn(
                         a
                     }
                     None => {
-                        let mut q =
-                            quad(&name, [MARK_ICON - 3.0, MARK_ICON - 3.0], env.color("Gold"));
+                        let mut q = quad(&name, [side - 3.0, side - 3.0], env.color("Gold"));
                         call(&mut q, "cornerradius", &[3.0]);
                         q
                     }
                 };
-                call(&mut a, "xy", &[at + MARK_ICON / 2.0, y]);
+                call(&mut a, "xy", &[at + side / 2.0, y]);
                 out.push(a);
-                at += MARK_ICON + CHIP_GAP;
+                at += side + CHIP_GAP;
             }
             let text: Option<String> = match draw.named {
                 Named::None => None,
@@ -438,6 +439,16 @@ fn marks_drawn(
                 out.push(left(t, at, y));
                 at += w + CHIP_GAP;
             }
+            // What the focus walk's outline goes around (the theme's
+            // outline takes a frame's `Plate`): the icons and their names.
+            let end = at - CHIP_GAP + 3.0;
+            let plate = quad_at(
+                "Plate",
+                [end - (x - 3.0), side + 4.0],
+                [0.0; 4],
+                [(x - 3.0 + end) / 2.0, y],
+            );
+            out.insert(0, plate);
         }
     }
     Some((frame("Marks", out), at - CHIP_GAP))
@@ -1974,11 +1985,13 @@ pub(crate) fn standings_at(
         let mut marks_end = None;
         if let Some(draw) = marks_here.filter(|_| under) {
             let from = name_x + mark_w;
+            let side = if two { MARK_TALL } else { MARK_SHORT };
             let to = match end_of(Col::Judgments).filter(|_| two) {
                 Some(end) => end - counts_width(row) - 12.0,
                 None => name_x + name_room,
             };
-            if let Some((a, end)) = marks_drawn(env, draw, &table.marks, [from, mark_y], to - from)
+            if let Some((a, end)) =
+                marks_drawn(env, draw, &table.marks, [from, mark_y], side, to - from)
             {
                 c.push(a);
                 marks_end = Some(end);
@@ -2649,7 +2662,7 @@ impl ResultsScreen {
                 .env
                 .look
                 .image("Page.Icons")
-                .map(|source| cx.texture(source, MARK_ICON * 2.0 * cells));
+                .map(|source| cx.texture(source, MARK_TALL * 2.0 * cells));
         }
     }
 
