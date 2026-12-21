@@ -2755,7 +2755,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             return Vec::new();
         };
         let lamp = self.player.results_brief().ddi.map(|d| d.lamp);
-        if self.player.failed() || !lamp.is_some_and(|l| l != Lamp::Failed) {
+        if self.player.failed() || lamp.is_none_or(|l| l == Lamp::Failed) {
             return Vec::new();
         }
         crate::battle::marks::earned(&b.mark_facts(&self.player))
