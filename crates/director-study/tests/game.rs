@@ -278,7 +278,7 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
     // `Announcer::stage_play_end_marked` says), for every lamp and every
     // set of marks earned (two and more among them), against the study's
     // model with the same facts: the lamp's gate, the highest mark, the
-    // marks asked for only where cleared would be said. The study lists a
+    // marks read only where cleared would be said. The study lists a
     // play's marks in any order (here lowest first); the session has them
     // highest first, as `ddi_session::battle::marks::earned` gives them.
     for (lamp, name) in lamps {
@@ -315,8 +315,12 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
             assert_eq!(read.is_some(), cleared_place, "{what}");
         }
     }
-    // The same for the facts each of the study's mark scenarios gives.
-    for id in SCENARIOS.iter().filter(|id| id.starts_with("stage-mark")) {
+    // The same for the facts each of the study's mark scenarios gives,
+    // and those of a stage of two won by a knockout (its mark the
+    // knockout's).
+    let marked =
+        |id: &&&str| id.starts_with("stage-mark") || id.starts_with("stage-knockout-of-two");
+    for id in SCENARIOS.iter().filter(marked) {
         let s: Scenario =
             serde_json::from_str(&read(&dir().join(format!("scenarios/{id}.json")))).unwrap();
         let facts = s
@@ -333,7 +337,7 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
             .iter()
             .map(|w| BattleMark::of_word(w).unwrap_or_else(|| panic!("{id}: {w}")))
             .collect();
-        earned.sort_by_key(|m| BattleMark::ALL.iter().position(|x| x == m));
+        earned.sort();
         let full = if lamp >= Lamp::FullCombo {
             FullCombo::FC
         } else {
