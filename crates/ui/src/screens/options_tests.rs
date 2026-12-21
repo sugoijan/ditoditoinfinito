@@ -5958,3 +5958,53 @@ fn diagnostics_say_what_the_clipboard_did() {
     answer(&mut r, COPY_REFUSED);
     assert!(says(&r, "Copied") && !says(&r, &refused));
 }
+
+/// A controller's press on Copy where the clipboard needs a gesture (the
+/// web; review 9): the copy never reaches the shell, so no answer will
+/// come, and the dialog says at once that the clipboard refused it. A
+/// key's press after it copies, and the shell's word is said as ever.
+#[test]
+fn diagnostics_say_a_controllers_copy_was_refused() {
+    use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
+    ddi_l10n::set_language("en");
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row(DIAGNOSTICS);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |r: &Rig, text: &str| r.h.texts().iter().any(|t| t == text);
+    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(_)));
+    // To Copy by the controller (Close is chosen first), then its press.
+    for _ in 0..3 {
+        if r.h.ui.focused() == Some("Copy") {
+            break;
+        }
+        r.h.pad(MenuAction::Right, true);
+        r.h.pad(MenuAction::Right, false);
+        r.h.run(0.1);
+    }
+    assert_eq!(r.h.ui.focused(), Some("Copy"));
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.1);
+    assert_eq!(copies(&r), 0, "the shell is asked for nothing");
+    assert!(says(&r, &refused), "{:?}", r.h.texts());
+    assert!(says(&r, "Copy") && !says(&r, "Copied"));
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    assert_eq!(r.h.ui.focused(), Some("Copy"));
+    // A key gives the gesture: asked, and the sentence goes once the
+    // shell says the text is on the clipboard.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.1);
+    assert_eq!(copies(&r), 1);
+    r.h.ui
+        .broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+    r.h.run(0.1);
+    assert!(
+        says(&r, "Copied") && !says(&r, &refused),
+        "{:?}",
+        r.h.texts()
+    );
+}
