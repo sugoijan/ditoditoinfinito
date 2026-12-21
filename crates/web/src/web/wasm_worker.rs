@@ -109,15 +109,29 @@ pub(crate) struct Running {
     pub(crate) worker: Worker,
     /// It said it is ready (its module started).
     pub(crate) ready: bool,
+    /// Its start's timer ([`Running::ready_within`]): kept here, so it
+    /// goes once the worker is ready and with the worker itself.
+    late: Option<gloo::timers::callback::Timeout>,
     _on_message: Closure<dyn FnMut(MessageEvent)>,
     _on_error: Closure<dyn FnMut(Event)>,
 }
 
 impl Running {
+    /// `on_late` is called if it has not said it is ready `ms` from now:
+    /// never once it is ([`Running::now_ready`]), nor once it is dropped
+    /// (ended idle, lost), so one worker's time never fails another
+    /// started after it (review 9: each user kept a count of its own for
+    /// that, and one had none).
+    pub(crate) fn ready_within(mut self, ms: u32, on_late: impl FnOnce() + 'static) -> Running {
+        self.late = Some(gloo::timers::callback::Timeout::new(ms, on_late));
+        self
+    }
+
     /// It said it is ready: `queued` sent, in order; whether each was
     /// (none after the first refused).
     pub(crate) fn now_ready(&mut self, queued: &[Object]) -> bool {
         self.ready = true;
+        self.late = None;
         queued.iter().all(|m| self.worker.post_message(m).is_ok())
     }
 }
@@ -160,6 +174,7 @@ pub(crate) fn spawn(
     let running = Running {
         worker,
         ready: false,
+        late: None,
         _on_message: on_message,
         _on_error: on_error,
     };
