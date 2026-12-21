@@ -230,14 +230,11 @@ fn placement(curve: &[f64; 10], acc: f64) -> (f64, i8) {
     (1.0, 0)
 }
 
+/// The study's median ([`ddi_director_study::expect::median`]), not a
+/// number where `v` is empty. What the tool takes one of is finite: a
+/// play's accuracy, a level placed on a curve, seconds.
 fn median(v: &[f64]) -> f64 {
-    let mut s = v.to_vec();
-    s.sort_by(f64::total_cmp);
-    match s.len() {
-        0 => f64::NAN,
-        n if n % 2 == 1 => s[n / 2],
-        n => (s[n / 2 - 1] + s[n / 2]) / 2.0,
-    }
+    ddi_director_study::expect::median(v).unwrap_or(f64::NAN)
 }
 
 fn quantile(v: &[f64], p: f64) -> f64 {
