@@ -2455,7 +2455,10 @@ fn the_player_s_marks_show_in_order_in_their_own_row_and_under_stats() {
         .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
     let h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     let v = view(&env);
-    let names: Vec<String> = BattleMark::ALL.iter().map(|m| m.name().to_string()).collect();
+    let names: Vec<String> = BattleMark::ALL
+        .iter()
+        .map(|m| m.name().to_string())
+        .collect();
     assert_eq!(v.marks, names);
     assert_eq!(v.marks_look, Some(super::results::MarksLook::Chips));
     for row in &v.rows {
