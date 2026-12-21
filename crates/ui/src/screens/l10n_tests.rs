@@ -1643,6 +1643,12 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             room.borrow_mut()
                 .report_played(order.stage, ddi_room::Run::Forfeit, ranking, false, details)
                 .unwrap();
+            // The player's own marks (round A1): every one, in their row
+            // and under Stats.
+            room.borrow_mut().set_stage_marks(
+                order.stage,
+                ddi_library::announcer::BattleMark::ALL.to_vec(),
+            );
             let mut data = sample::results();
             data.kind = super::data::ResultsKind::Stage;
             let mut h = harness();
@@ -1664,6 +1670,46 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 h.key(key, key);
                 shown(&mut h, found);
             }
+            // The marks as icons (round A1), their names on the focus
+            // walk's coming onto them; as chips on a phone, those that do
+            // not fit counted.
+            super::results::forget_tab();
+            super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
+            let mut data = sample::results();
+            data.kind = super::data::ResultsKind::Stage;
+            let mut hi = harness();
+            hi.push(
+                ResultsScreen::new(env.clone(), data, Default::default())
+                    .with_room(room.clone(), order.stage),
+            );
+            // At rest (a split stage's view has moved to the Standings by
+            // itself), back to the Stage tab.
+            hi.run(3.0);
+            hi.key("ArrowLeft", "ArrowLeft");
+            hi.run(0.3);
+            for _ in 0..20 {
+                if hi.ui.focused() == Some("Marks") {
+                    break;
+                }
+                hi.pad(crate::nav::MenuAction::Down, true);
+                hi.pad(crate::nav::MenuAction::Down, false);
+                hi.run(0.05);
+            }
+            assert_eq!(hi.ui.focused(), Some("Marks"));
+            shown(&mut hi, found);
+            super::results::picture_marks_as(None);
+            super::results::forget_tab();
+            let mut data = sample::results();
+            data.kind = super::data::ResultsKind::Stage;
+            let mut hp = Harness::new(super::COMPACT, [390.0, 844.0], 1.0, TextMode::Own);
+            hp.push(
+                ResultsScreen::new(env.clone(), data, Default::default())
+                    .with_room(room.clone(), order.stage),
+            );
+            hp.run(3.0);
+            hp.key("ArrowLeft", "ArrowLeft");
+            shown(&mut hp, found);
+            super::results::forget_tab();
             // The same stage's results as someone who watched it has
             // them: the stage's winner where their own play would be.
             let mut data = sample::results();

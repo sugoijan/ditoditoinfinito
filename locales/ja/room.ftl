@@ -881,6 +881,18 @@ room-summary-taken-none = 攻撃してきた相手なし
 
 room-summary-shocks = 踏んだショック：{ $count }
 
+room-mark-knockout = ノックアウト
+
+room-mark-climbed-back = はい上がり
+
+room-mark-every-shock-dodged = ショック全回避
+
+room-mark-never-in-trouble = ピンチ知らず
+
+room-summary-marks = マーク：{ $list }
+
+room-marks-more = +{ $count }
+
 room-final-heading = 対戦結果
 
 ## 観戦

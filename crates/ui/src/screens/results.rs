@@ -64,7 +64,9 @@ use crate::widgets::{part, set_image, set_text};
 mod stage_mode;
 #[cfg(test)]
 pub use stage_mode::{choose_tab, forget_tab, opening_tab};
-pub use stage_mode::{StageRowView, StageView, Tab, TableView};
+pub use stage_mode::{
+    MARKS_LOOK, MarksLook, StageRowView, StageView, Tab, TableView, picture_marks_as,
+};
 pub(crate) use stage_mode::{
     TableWho, move_lead as stage_move_icon, standings as stage_standings, view_of as stage_view_of,
 };
@@ -2330,6 +2332,7 @@ impl Screen for ResultsScreen {
     fn build(&mut self, cx: &mut Cx) -> Actor {
         self.env.state.borrow_mut().over += 1;
         self.place(cx.viewport().screen);
+        self.stage_icons(cx);
         let root = self.make_root(cx);
         self.publish();
         root

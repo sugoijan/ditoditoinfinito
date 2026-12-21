@@ -170,7 +170,9 @@ impl Icon {
         }
     }
 
-    const CELLS: usize = 3;
+    /// The atlas's cells across: these three, then a stage's results'
+    /// marks' four (`results_stage::mark_icon`, round A1).
+    pub(crate) const CELLS: usize = 7;
 
     /// A glyph for it, where the look has no icons.
     fn glyph(self) -> &'static str {

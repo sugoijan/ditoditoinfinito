@@ -6207,6 +6207,12 @@ impl RoomClient {
         }
     }
 
+    /// Whether the local player earned battle marks in `stage` (its
+    /// table's `marks`, without building the table).
+    pub fn stage_marks(&self, stage: StageId) -> bool {
+        self.marks.contains_key(&stage)
+    }
+
     /// The match `stage` is of (the running one, else a finished one the
     /// room keeps), the stage's place in it, and whether that match is
     /// over with every stage played.
