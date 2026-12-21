@@ -5,8 +5,8 @@
 //! spots' four-beat parts (the battle plan's checkpoints), made off the
 //! main thread (the web's rating worker, a thread of desktop's own) when
 //! a play's prompt opens on a chart with the choice on, and kept here in
-//! memory for the session by the chart's digest and the readout's name
-//! ([`ddi_rating::EXPECTED_PARTS`]). Nothing of it is stored: the ratings'
+//! memory for the session by the chart's digest (one readout,
+//! [`ddi_rating::EXPECTED_PARTS`]). Nothing of it is stored: the ratings'
 //! kept caches hold a few numbers a chart, and this is some kilobytes.
 //!
 //! A play reads it once, as it begins ([`known`]): pending, failed or
@@ -50,18 +50,16 @@ pub enum Missing {
     Failed(String),
 }
 
-type Key = (ChartDigest, &'static str);
-
 #[derive(Default)]
 struct Kept {
-    known: HashMap<Key, Known>,
-    order: VecDeque<Key>,
+    known: HashMap<ChartDigest, Known>,
+    order: VecDeque<ChartDigest>,
 }
 
 impl Kept {
     /// `key` is `known` now, kept in its place among those asked (the
     /// last if new), the oldest let go past [`KEPT`].
-    fn remember(&mut self, key: Key, known: Known) {
+    fn remember(&mut self, key: ChartDigest, known: Known) {
         if !self.known.contains_key(&key) {
             self.order.push_back(key);
         }
@@ -83,13 +81,13 @@ fn with<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
 
 /// The choice asks for it: what the remarks are read against is not
 /// today's, and the announcer says remarks at all (lines not None).
-pub fn wanted(settings: &Settings) -> bool {
+fn wanted(settings: &Settings) -> bool {
     !settings.announcer_remarks.is_fixed() && settings.lines() != AnnouncerLines::None
 }
 
 /// What is known of chart `digest`'s expectation (none: never asked).
 pub fn known(digest: ChartDigest) -> Option<Known> {
-    with(|k| k.known.get(&(digest, EXPECTED_PARTS)).cloned())
+    with(|k| k.known.get(&digest).cloned())
 }
 
 /// Whether a play about to start should have its chart's expectation
@@ -120,15 +118,14 @@ fn reads(settings: &Settings, has_outlook: bool, auto: bool, song: &Song, chart:
 /// should make it now (never asked, or its last making failed), marked
 /// pending; false where it is pending, made or outside the domain.
 pub fn ask(digest: ChartDigest) -> bool {
-    let key = (digest, EXPECTED_PARTS);
     with(|k| {
         if matches!(
-            k.known.get(&key),
+            k.known.get(&digest),
             Some(Known::Pending | Known::Ready(_) | Known::Missing(Missing::Outside(_)))
         ) {
             return false;
         }
-        k.remember(key, Known::Pending);
+        k.remember(digest, Known::Pending);
         true
     })
 }
@@ -139,7 +136,7 @@ pub fn put(digest: ChartDigest, made: Result<Levels, Missing>) {
         Ok(levels) => Known::Ready(Arc::new(levels)),
         Err(why) => Known::Missing(why),
     };
-    with(|k| k.remember((digest, EXPECTED_PARTS), known));
+    with(|k| k.remember(digest, known));
 }
 
 /// Forgets everything (tests).
