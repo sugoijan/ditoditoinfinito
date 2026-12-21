@@ -2388,8 +2388,7 @@ fn a_stage_s_results_build_their_table_once_a_drawn_frame() {
 
 use ddi_library::announcer::BattleMark;
 
-/// Every mark, highest first, and their names.
-const ALL_MARKS: [BattleMark; 4] = BattleMark::ALL;
+/// Every mark's name, highest first (`BattleMark::ALL`'s order).
 const MARK_NAMES: [&str; 4] = [
     "Knockout",
     "Climbed back",
@@ -2453,10 +2452,10 @@ fn the_player_s_marks_show_in_order_in_their_own_row_and_under_stats() {
     let env = env();
     let (room, order) = middle_stage(true);
     room.borrow_mut()
-        .set_stage_marks(order.stage, ALL_MARKS.to_vec());
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
     let h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     let v = view(&env);
-    let names: Vec<String> = ALL_MARKS.iter().map(|m| m.name().to_string()).collect();
+    let names: Vec<String> = BattleMark::ALL.iter().map(|m| m.name().to_string()).collect();
     assert_eq!(v.marks, names);
     assert_eq!(v.marks_look, Some(super::results::MarksLook::Chips));
     for row in &v.rows {
@@ -2659,7 +2658,7 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
     let env = env();
     let (room, order) = middle_stage(true);
     room.borrow_mut()
-        .set_stage_marks(order.stage, ALL_MARKS.to_vec());
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
     // The chips: the walk as without marks.
     super::results::picture_marks_as(None);
     let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
