@@ -383,15 +383,25 @@ fn a_refusal_names_no_path() {
         let shut = scratch("shut");
         std::fs::copy(built(), shut.join(ADAPTER_FILE)).unwrap();
         std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Whether the system keeps this process out at all: an
+        // administrator's (a container's root) it lets look anyway, and
+        // what the load then meets is the system's to say.
+        let kept_out = std::fs::read_dir(&shut)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
         let refused = Adapter::load(&shut).err();
         std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(
-            refused,
-            Some(LoadError::Open(Cause::Io(
-                std::io::ErrorKind::PermissionDenied
-            )))
-        );
-        errors.push(refused);
+        if kept_out {
+            assert_eq!(
+                refused,
+                Some(LoadError::Open(Cause::Io(
+                    std::io::ErrorKind::PermissionDenied
+                )))
+            );
+        }
+        // Let in and loaded: nothing said, so nothing to read.
+        if kept_out || refused.is_some() {
+            errors.push(refused);
+        }
     }
     // As the child of `another_file_the_loader_picks_is_refused` says it.
     errors.push(Some(LoadError::Elsewhere));
