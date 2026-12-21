@@ -2634,6 +2634,7 @@ impl<B> Announcer<B> {
             steps,
             fate: e.fate,
             place: e.place.unwrap_or(self.director.started()),
+            moment: Some(e.kind.clone()),
         }
     }
 

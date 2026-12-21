@@ -57,6 +57,12 @@ pub struct Entry {
     /// not in its serialized form, which is pinned.
     #[serde(skip)]
     pub place: Place,
+    /// Its moment's kind, the core's, where the director decided it
+    /// (its line may be another kind's: `knockout_standing` asks for the
+    /// knockout mark's): its words take that kind's tags. Not in its
+    /// serialized form, which is pinned.
+    #[serde(skip)]
+    pub moment: Option<String>,
 }
 
 /// Whether the announcer's report counted it among the lines passed over
@@ -334,6 +340,7 @@ impl Entry {
             steps: Vec::new(),
             fate: Fate::Dropped,
             place: Place::Play,
+            moment: None,
         }
     }
 
@@ -390,11 +397,14 @@ impl Entry {
         if let Some(until) = self.until {
             out.push_str(&format!(" (until {until:.3})"));
         }
-        // Its kind's tags, by its kind's id where its line has one (the
+        // Its kind's tags: its moment's kind where the director decided
+        // it (a `knockout_standing` asks for the mark's line and is no
+        // `end_mark`), else by its kind's id where its line has one (the
         // director's own moments with no line are named by it already).
-        let kind: &str = match ddi_library::announcer::Line::parse(&self.kind) {
-            Some(l) => super::moments::kind(l),
-            None => &self.kind,
+        let kind: &str = match (&self.moment, ddi_library::announcer::Line::parse(&self.kind)) {
+            (Some(kind), _) => kind,
+            (None, Some(l)) => super::moments::kind(l),
+            (None, None) => &self.kind,
         };
         let about = About {
             tags: super::rules().kind(kind).map_or(&[], |k| &k.tags),
