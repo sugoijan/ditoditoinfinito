@@ -50,9 +50,8 @@ thread_local! {
 }
 
 /// Chart `chart` of `song` is to be read by part (`expected::to_make`
-/// said so): written and sent to the worker.
-pub(crate) fn make(song: &Song, chart: usize) {
-    let digest = song.chart_digest(chart);
+/// said so, with its `digest`): written and sent to the worker.
+pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
     let bounds = expected::bounds(song, chart);
     let (text, written) = ddi_ui::state::ratings::rating_simfile(song, &[chart]);
     if written.first().map(|w| w.1) != Some(digest) {

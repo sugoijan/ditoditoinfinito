@@ -11,9 +11,8 @@ use ddi_chart::Song;
 use ddi_ui::state::expected::{self, Missing};
 
 /// Chart `chart` of `song` is to be read by part (`expected::to_make`
-/// said so): made on a thread.
-pub fn make(song: &Song, chart: usize) {
-    let digest = song.chart_digest(chart);
+/// said so, with its `digest`): made on a thread.
+pub fn make(song: &Song, chart: usize, digest: ddi_chart::ChartDigest) {
     let song = song.clone();
     let spawned = std::thread::Builder::new()
         .name("ddi-expected".into())

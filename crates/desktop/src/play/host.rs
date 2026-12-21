@@ -1580,14 +1580,14 @@ impl Host {
                     // for it (round E5b): a play that has an outlook, not
                     // autoplayed, of a chart the estimator may read, asked
                     // once a session.
-                    if ddi_ui::state::expected::to_make(
+                    if let Some(digest) = ddi_ui::state::expected::to_make(
                         &r.settings(),
                         r.request.purpose().has_outlook(),
                         r.request.auto,
                         &loaded.song,
                         r.request.chart,
                     ) {
-                        crate::expected::make(&loaded.song, r.request.chart);
+                        crate::expected::make(&loaded.song, r.request.chart, digest);
                     }
                     // The announcer's sounds, decoded behind the prompt.
                     // None of the lines (plan `announcer-revamp`, 2.24):

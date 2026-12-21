@@ -1148,7 +1148,7 @@ impl GameCanvas {
                 // (an autoplay never reads it, review 8), of a chart the
                 // estimator may read, asked once a session.
                 if let SongSource::Song { chart, .. } = &ctx.props().source
-                    && ddi_ui::state::expected::to_make(
+                    && let Some(digest) = ddi_ui::state::expected::to_make(
                         &self.settings,
                         self.purpose(ctx).has_outlook(),
                         ctx.props().auto,
@@ -1156,7 +1156,7 @@ impl GameCanvas {
                         *chart,
                     )
                 {
-                    crate::expected::make(&song.song, *chart);
+                    crate::expected::make(&song.song, *chart, digest);
                 }
                 // A replay's chart is the one played (by its content).
                 if let (Some(r), SongSource::Song { chart, .. }) =

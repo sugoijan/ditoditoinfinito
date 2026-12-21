@@ -114,15 +114,20 @@ pub fn known_of(song: &Song, chart: usize) -> Option<Known> {
 /// is not autoplayed (an autoplay never reads it, review 8), the
 /// estimator may read the chart ([`may_read`]), and it was not asked
 /// for already this session ([`ask`], which marks it pending: the
-/// caller makes it).
+/// caller makes it). The chart's digest where so, as it was asked with:
+/// the caller's to make it under, hashed once.
 pub fn to_make(
     settings: &Settings,
     has_outlook: bool,
     auto: bool,
     song: &Song,
     chart: usize,
-) -> bool {
-    reads(settings, has_outlook, auto, song, chart) && ask(song.chart_digest(chart))
+) -> Option<ChartDigest> {
+    if !reads(settings, has_outlook, auto, song, chart) {
+        return None;
+    }
+    let digest = song.chart_digest(chart);
+    ask(digest).then_some(digest)
 }
 
 /// [`to_make`] but for [`ask`]: whether such a play would read it.
