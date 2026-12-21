@@ -66,6 +66,10 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     // A kind of `ddi_chat::picture`'s own (`Left`, round LW).
     ("desktop/src/chat/picture.rs", "why = %s.why", Kind),
     ("desktop/src/editor/new_song.rs", "error = %e.kind()", Kind),
+    // the remarks' expectation failed: its kind, the game's fixed words (a `&'static str`).
+    ("desktop/src/expected.rs", "reason = why", Kind),
+    // `said::io`'s words of the system's error (its kind alone, no path), or "none".
+    ("desktop/src/expected.rs", "error = %error", Kind),
     // winit's words of the event loop, and the window's or wgpu's of a device not made (`Shell::error`).
     ("desktop/src/lib.rs", "error = %e", Device),
     ("desktop/src/logging.rs", "unread = %unread.join(\",\")", Kind),
@@ -135,6 +139,11 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/video/metal.rs", "error = %e", Device),
     ("web/src/components/game_canvas.rs", "filled = ?filled", Kind),
     ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
+    // the remarks' expectation failed: its kind, the game's fixed words (never the worker's own).
+    ("web/src/expected.rs", "reason = why", Kind),
+    // how many charts were asked of the worker that is gone.
+    ("web/src/expected.rs", "charts = asked.len()", Number),
+    ("web/src/expected.rs", "charts = 1", Number),
     // the web's record of the same trouble spots (desktop's above).
     ("web/src/history.rs", "spots = %m.spots", Number),
     // The game's own fixed words (`MovieShell::info` takes `&'static str`).
