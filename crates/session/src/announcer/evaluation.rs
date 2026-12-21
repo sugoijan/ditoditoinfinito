@@ -38,20 +38,10 @@ pub struct Evaluating {
     pub(crate) told_unsettled: bool,
 }
 
-impl Default for Evaluating {
-    fn default() -> Evaluating {
-        Evaluating::new()
-    }
-}
-
 impl Evaluating {
-    /// Under the core's evaluation (`evaluation-bands-v0`): today's fixed
-    /// bands.
-    pub fn new() -> Evaluating {
-        Evaluating::against(Against::default())
-    }
-
-    /// Read against `against` (round E5b: the experimental remarks).
+    /// Read against `against` (round E5b: the experimental remarks; its
+    /// default is the core's evaluation, `evaluation-bands-v0`: today's
+    /// fixed bands).
     pub fn against(against: Against) -> Evaluating {
         Evaluating {
             watch: EvaluationWatch::against(&Evaluation::default(), against),

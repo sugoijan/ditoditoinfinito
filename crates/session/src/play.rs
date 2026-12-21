@@ -3368,7 +3368,7 @@ fn announcer_for<B>(
     // The hidden evaluation's remarks in place of the life's hot and good
     // comments (round S4b, O14, O15): a play of one's own under DDI.
     let announcer = if own && player.ruleset().is_ddi() {
-        announcer.with_evaluation_decided(decided)
+        announcer.with_evaluation(decided)
     } else {
         announcer.with_remarks_decided(decided)
     };
