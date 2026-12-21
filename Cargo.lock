@@ -1381,6 +1381,7 @@ dependencies = [
 name = "ddi-ui"
 version = "0.1.0"
 dependencies = [
+ "ddi-achievements",
  "ddi-actor",
  "ddi-battle-plan",
  "ddi-character",

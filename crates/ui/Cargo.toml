@@ -42,3 +42,7 @@ toml.workspace = true
 [dev-dependencies]
 # Unicode's NFKD for the search in tests (the shells bring their own).
 ddi-library = { workspace = true, features = ["nfkd"] }
+# The achievements asked of kept plays (`tests/achievements_kept.rs`):
+# a test's dependency only, so that the achievements' crate needs
+# nothing of this one.
+ddi-achievements = { path = "../achievements" }

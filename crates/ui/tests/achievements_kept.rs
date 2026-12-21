@@ -1,0 +1,1229 @@
+//! The achievements asked of the play history (round B1, a study): a
+//! kept play made the Freeplay play the goals read
+//! (`ddi_achievements::FreeplayPlay`), test-side only ([`kept_play`]);
+//! every Freeplay goal asked of made-up plays kept as the game keeps them
+//! (`Plays::record`, which both shells call) and read back in both stored
+//! forms (desktop's two files a play, and the export's line, which is the
+//! web's record with its summary); and an opt-in tool over a plays folder.
+//!
+//! Here, among `ddi-ui`'s tests: `ddi-ui` reads kept plays
+//! (`state::history`), and `ddi-achievements` is only its
+//! dev-dependency. The achievements' crate depends on neither `ddi-ui`
+//! nor anything that does, so there is no cycle, and a hook in `ddi-ui`
+//! can later take it as a normal dependency.
+//!
+//! A kept play is made a goal's play two ways. Where its chart is found
+//! again by its digest, its log is judged again (`replay`, today's judge,
+//! the rules and options it was played with), which gives every fact the
+//! goals read, the chart's holds as played included. Where it is not,
+//! its record, its summary and its timing's life answer every fact but
+//! the holds whose heads were missed: Hold On is then not asked of it.
+//!
+//! The tool: `DDI_ACHIEVE_PLAYS=<a desktop plays folder, or a plays
+//! export> DDI_ACHIEVE_SONGS=<song folders, ':' between> cargo test -p
+//! ddi-ui --test achievements_kept -- --ignored --nocapture
+//! achieve_plays_study` reads the plays in place, read-only, finds charts
+//! by digest among the bundled songs and the simfiles under
+//! `DDI_ACHIEVE_SONGS`, and prints aggregates only: no song, no file, no
+//! date, no single play's score. Without `DDI_ACHIEVE_PLAYS` it does
+//! nothing. `DDI_ACHIEVE_MAKE=<a new or empty folder>`
+//! (`achieve_plays_make`, also ignored) keeps made-up plays there to try
+//! it on.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use ddi_achievements::{FreeplayPlay, Group, Origin, Progress, Rules};
+use ddi_achievements::{GoalId, play::check};
+use ddi_chart::{ChartDigest, NoteKind, Song};
+use ddi_engine::rules::ddi::{self, DdiOptions};
+use ddi_engine::rules::presets;
+use ddi_engine::{Appearance, FailType, PlayOptions, Player, Results, StepManiaOptions, Turn};
+use ddi_platform::history::{MemoryPlayStore, PlayEntry, PlayStore, play_id};
+use ddi_ui::state::history::{
+    ChartKey, Ending, JUDGE_VERSION, Lamp, LoggedInput, PlayImport, PlayLog, PlayRecord, PlaySetup,
+    PlaySummary, PlayTiming, Plays, RECORD_VERSION, RulesetKey, Worked, replay,
+};
+
+// ---------------------------------------------------------------------
+// The adapter: a kept play made a goal's play.
+
+/// The charts kept plays are found again in, by digest (the first song
+/// with a chart of that content).
+#[derive(Default)]
+struct Charts {
+    songs: Vec<Song>,
+    by_digest: HashMap<ChartDigest, (usize, usize)>,
+}
+
+impl Charts {
+    /// Keeps `song` if any chart of it is `wanted` (every song when
+    /// `wanted` is `None`).
+    fn add(&mut self, song: Song, wanted: Option<&HashSet<ChartDigest>>) {
+        let at = self.songs.len();
+        let mut any = false;
+        for i in 0..song.charts.len() {
+            let d = song.chart_digest(i);
+            if wanted.is_none_or(|w| w.contains(&d)) && !self.by_digest.contains_key(&d) {
+                self.by_digest.insert(d, (at, i));
+                any = true;
+            }
+        }
+        if any {
+            self.songs.push(song);
+        }
+    }
+
+    fn find(&self, digest: ChartDigest) -> Option<(&Song, usize)> {
+        self.by_digest
+            .get(&digest)
+            .map(|&(s, i)| (&self.songs[s], i))
+    }
+}
+
+/// The repository's root.
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The bundled songs as the library reads them, by id.
+fn bundled() -> Vec<(String, Song)> {
+    ddi_library::bundled_charts::songs(&root()).expect("the bundled songs read")
+}
+
+/// How a kept play was made a goal's play.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Way {
+    /// Its chart found by its digest: its log judged again.
+    JudgedAgain,
+    /// From its record, its summary and its timing's life alone.
+    Summary,
+}
+
+/// A kept play made a goal's play.
+#[derive(Clone, Debug)]
+struct Asked {
+    play: FreeplayPlay,
+    way: Way,
+    /// The holds whose heads were missed are known (the chart was found):
+    /// Hold On can be asked. Where not, `play.holds_missed` is 1, so that
+    /// it never earns Hold On.
+    holds_known: bool,
+    /// Its summary had been worked out by an older judge (the summary
+    /// way only: judging again is today's).
+    stale: bool,
+    /// Judged again, it came to other than its summary (today's judge's)
+    /// says: a difference the replay's check would show.
+    disagrees: bool,
+    ended: Ending,
+    /// Its life ran out while the play went on (not failed, not quit).
+    ran_out: bool,
+    /// When it was played, to record plays in their order.
+    time: f64,
+}
+
+/// Why a kept play could not be made a goal's play.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Left {
+    /// Its record does not read.
+    Unreadable,
+    /// Kept by a newer version of the game (its record's format).
+    NewerRecord,
+    /// Judged by a newer judge than this build's.
+    NewerJudge,
+    /// Its chart not found and its summary never worked out, or its
+    /// timing does not read.
+    NotWorkedOut,
+}
+
+impl Left {
+    const ALL: [Left; 4] = [
+        Left::Unreadable,
+        Left::NewerRecord,
+        Left::NewerJudge,
+        Left::NotWorkedOut,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Left::Unreadable => "record unreadable",
+            Left::NewerRecord => "record of a newer format",
+            Left::NewerJudge => "judged by a newer judge",
+            Left::NotWorkedOut => "chart not found and no summary or timing to read",
+        }
+    }
+}
+
+/// The holds and rolls of `song`'s chart `index` as `options` play it
+/// under `rules` (after its turn and cut): what `FreeplayPlay::of` takes.
+fn holds_as_played(song: &Song, index: usize, rules: &RulesetKey, options: &PlayOptions) -> u32 {
+    let player = Player::new(song, index, rules.build(&song.charts[index]), *options);
+    player
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| {
+            n.judgeable
+                && matches!(
+                    n.note.kind,
+                    NoteKind::HoldHead { .. } | NoteKind::RollHead { .. }
+                )
+        })
+        .count() as u32
+}
+
+/// DDI's lamp back from the history's ([`Lamp::played`] maps each of
+/// DDI's to one of its own); none for a quit, whose summary keeps no lamp
+/// of what was played, and for a lamp no DDI play has. Only a clear's is
+/// read.
+fn ddi_lamp(lamp: Lamp) -> Option<ddi::Lamp> {
+    Some(match lamp {
+        Lamp::Failed => ddi::Lamp::Failed,
+        Lamp::Clear => ddi::Lamp::Clear,
+        Lamp::BreakFlag => ddi::Lamp::BreakFlag,
+        Lamp::FullCombo => ddi::Lamp::FullCombo,
+        Lamp::GreatFlag => ddi::Lamp::GreatFlag,
+        Lamp::GloriousFullCombo => ddi::Lamp::GloriousFullCombo,
+        Lamp::GloriousFlag => ddi::Lamp::GloriousFlag,
+        Lamp::AmazingFullCombo => ddi::Lamp::AmazingFullCombo,
+        Lamp::AbsoluteDito => ddi::Lamp::AbsoluteDito,
+        _ => return None,
+    })
+}
+
+/// Whether `fresh`, judged again now, is what the summary `kept` read
+/// from its text says, as the replay's check compares them: all but the
+/// late edges, which only a live play can have, and numbers as values
+/// read from text (a number read from text and written again may differ
+/// in its last digit: an export writes a summary it read).
+fn same_worked(kept: &Worked, fresh: &Worked) -> bool {
+    let value = |w: &Worked| {
+        serde_json::to_value(Worked {
+            late_edges: 0,
+            ..w.clone()
+        })
+        .ok()
+    };
+    value(kept)
+        .zip(value(fresh))
+        .is_some_and(|(a, b)| close(&a, &b))
+}
+
+/// `a` and `b` the same, numbers within a part in 10^12.
+fn close(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+            (Some(x), Some(y)) => (x - y).abs() <= 1e-12 * x.abs().max(y.abs()).max(1.0),
+            _ => x == y,
+        },
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(x, y)| close(x, y))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| close(v, w)))
+        }
+        _ => a == b,
+    }
+}
+
+/// The goals' play of a kept play: judged again where its chart is in
+/// `charts`, else from what it keeps. Only the play as played: a second
+/// judgment under other rules (`PlaySummary::rejudged`) is never read.
+/// Who played is the record's autoplay mark alone: a play imported from
+/// an export passes as one played here.
+fn kept_play(
+    entry: &PlayEntry,
+    summary: Option<&PlaySummary>,
+    charts: &Charts,
+) -> Result<Asked, Left> {
+    let value: serde_json::Value =
+        serde_json::from_str(&entry.record).map_err(|_| Left::Unreadable)?;
+    if value
+        .get("version")
+        .and_then(serde_json::Value::as_u64)
+        .is_some_and(|v| v > u64::from(RECORD_VERSION))
+    {
+        return Err(Left::NewerRecord);
+    }
+    let record: PlayRecord = serde_json::from_value(value).map_err(|_| Left::Unreadable)?;
+    if record.judge_version > JUDGE_VERSION {
+        return Err(Left::NewerJudge);
+    }
+    let autoplay = record.autoplay.is_some();
+    let origin = if autoplay {
+        Origin::Autoplay
+    } else {
+        Origin::Played
+    };
+    let worked = summary.and_then(|s| s.worked.as_ref());
+    if let Some((song, index)) = charts.find(record.chart.digest)
+        && let Ok(log) = PlayLog::decode(&entry.log)
+    {
+        let song = song.shifted(record.song_offset);
+        let results = replay(&song, index, &record.ruleset, &record.options, &log);
+        let holds = holds_as_played(&song, index, &record.ruleset, &record.options);
+        let disagrees = worked
+            .filter(|w| !w.is_stale())
+            .is_some_and(|w| !same_worked(w, &Worked::from_replay(&results, autoplay)));
+        let play = FreeplayPlay::of(
+            origin,
+            &record.chart.song,
+            record.chart.digest,
+            &record.ruleset,
+            &results,
+            &record.options,
+            holds,
+        );
+        return Ok(Asked {
+            ran_out: ran_out(&record.ruleset, &results) && !results.failed && !results.quit,
+            play,
+            way: Way::JudgedAgain,
+            holds_known: true,
+            stale: false,
+            disagrees,
+            ended: record.ended,
+            time: record.time,
+        });
+    }
+    let w = worked.ok_or(Left::NotWorkedOut)?;
+    let timing = PlayTiming::decode(&entry.timing).map_err(|_| Left::NotWorkedOut)?;
+    let (play, life_out) = from_summary(origin, &record, w, &timing);
+    Ok(Asked {
+        ran_out: life_out && !w.failed && record.ended != Ending::Quit,
+        play,
+        way: Way::Summary,
+        holds_known: false,
+        stale: w.is_stale(),
+        disagrees: false,
+        ended: record.ended,
+        time: record.time,
+    })
+}
+
+/// Whether the gauge said failed at some point (`Results::gauge_failed_at`),
+/// as the goals read it (Dancing☆Onigiri's word is left to the play).
+fn ran_out(rules: &RulesetKey, results: &Results) -> bool {
+    results.gauge_failed_at.is_some() && rules.id != "danoni"
+}
+
+/// The goals' play from a kept play's record, its summary as worked out
+/// and its timing as played, and whether its life ran out: the life the
+/// play showed reached 0 (every gauge but Dancing☆Onigiri's says failed
+/// at 0 and only there).
+fn from_summary(
+    origin: Origin,
+    record: &PlayRecord,
+    w: &Worked,
+    timing: &PlayTiming,
+) -> (FreeplayPlay, bool) {
+    let rules = &record.ruleset;
+    let is_ddi = rules.id == ddi::ID;
+    let life_out = rules.id != "danoni" && timing.life.iter().any(|&[_, life]| life <= 0.0);
+    let o = &record.options;
+    let play = FreeplayPlay {
+        origin,
+        song: record.chart.song.clone(),
+        chart: record.chart.digest,
+        ruleset: rules.id.clone(),
+        ddi: rules.ddi.filter(|_| is_ddi),
+        ddi_lamp: if is_ddi { ddi_lamp(w.lamp) } else { None },
+        cleared: !w.failed && record.ended != Ending::Quit && !life_out,
+        assisted: w.assist,
+        max_combo: w.max_combo,
+        holds_kept: w.tally.held,
+        holds_dropped: w.tally.let_go,
+        // Unknown without the chart: never a Hold On.
+        holds_missed: 1,
+        turn: o.transform.turn,
+        reverse: o.scroll.reverse,
+        look: o.appearance,
+        rate: o.clock.rate,
+    };
+    (play, life_out)
+}
+
+// ---------------------------------------------------------------------
+// Kept plays read back.
+
+/// Every simfile under `dir` (one a folder, `.ssc` before `.sm`), never
+/// through a symlinked folder.
+fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    let pick = ["ssc", "sm"].into_iter().find_map(|ext| {
+        entries
+            .iter()
+            .find(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)))
+    });
+    if let Some(p) = pick {
+        out.push(p.clone());
+    }
+    let folder = |p: &&PathBuf| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
+    for p in entries.iter().filter(folder) {
+        simfiles(p, out);
+    }
+}
+
+fn read_song(path: &Path) -> Option<Song> {
+    let bytes = std::fs::read(path).ok()?;
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    ddi_library::scan::parse_simfile(&ddi_library::pack::decode_text(&bytes), &ext).ok()
+}
+
+/// The bundled songs and those under `dirs` with a chart in `wanted`.
+fn charts_for(dirs: &[PathBuf], wanted: &HashSet<ChartDigest>) -> Charts {
+    let mut charts = Charts::default();
+    for (_, song) in bundled() {
+        charts.add(song, Some(wanted));
+    }
+    let mut files = Vec::new();
+    for d in dirs {
+        simfiles(d, &mut files);
+    }
+    for f in files {
+        if let Some(song) = read_song(&f) {
+            charts.add(song, Some(wanted));
+        }
+    }
+    charts
+}
+
+/// The plays kept at `path`: a desktop plays folder (each play's file,
+/// its summary beside it, else one made from its record as the game
+/// makes it) or a plays export (one play a line, its summary in it). How
+/// many were found, and those that read with their summaries.
+fn read_plays(path: &Path) -> (usize, Vec<(PlayEntry, Option<PlaySummary>)>) {
+    let summary_of = |entry: &PlayEntry, text: Option<String>| {
+        text.and_then(|s| serde_json::from_str::<PlaySummary>(&s).ok())
+            .or_else(|| PlaySummary::from_record(&entry.record).ok())
+    };
+    let mut found = 0;
+    let mut out = Vec::new();
+    if path.is_file() {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            found += 1;
+            if let Ok(entry) = PlayEntry::from_json(line) {
+                let summary = summary_of(&entry, entry.summary.clone());
+                out.push((entry, summary));
+            }
+        }
+        return (found, out);
+    }
+    let mut names: Vec<PathBuf> = std::fs::read_dir(path)
+        .map(|d| d.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    names.sort();
+    for file in names {
+        let name = file
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if !name.ends_with(".json") || name.ends_with(".summary.json") {
+            continue;
+        }
+        found += 1;
+        let Some(entry) = std::fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| PlayEntry::from_json(&t).ok())
+        else {
+            continue;
+        };
+        let text =
+            std::fs::read_to_string(file.with_file_name(name.replace(".json", ".summary.json")))
+                .ok();
+        let summary = summary_of(&entry, text);
+        out.push((entry, summary));
+    }
+    (found, out)
+}
+
+// ---------------------------------------------------------------------
+// The study: aggregates only.
+
+/// The Freeplay goals, in the catalog's order.
+fn freeplay_goals(rules: &Rules) -> Vec<GoalId> {
+    rules
+        .goals()
+        .iter()
+        .filter(|g| g.group != Group::Battle)
+        .map(|g| g.id)
+        .collect()
+}
+
+/// One goal's counts over the plays.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct GoalCount {
+    /// Plays the goal could be asked of.
+    asked: usize,
+    /// Of those, the plays that earn it or add to it.
+    earn: usize,
+}
+
+/// What the study counts.
+#[derive(Debug, Default)]
+struct Study {
+    found: usize,
+    left_out: BTreeMap<Left, usize>,
+    judged_again: usize,
+    from_summary: usize,
+    stale: usize,
+    disagree: usize,
+    autoplay: usize,
+    cleared: usize,
+    failed: usize,
+    quit: usize,
+    /// Played to the end, not failed, its life run out at some point.
+    ran_out: usize,
+    goals: BTreeMap<GoalId, GoalCount>,
+    progress: Progress,
+}
+
+fn study(path: &Path, songs: &[PathBuf]) -> Study {
+    let (found, kept) = read_plays(path);
+    let wanted: HashSet<ChartDigest> = kept
+        .iter()
+        .filter_map(|(e, _)| serde_json::from_str::<PlayRecord>(&e.record).ok())
+        .map(|r| r.chart.digest)
+        .collect();
+    let charts = charts_for(songs, &wanted);
+    let mut s = Study {
+        found,
+        ..Study::default()
+    };
+    *s.left_out.entry(Left::Unreadable).or_default() += found - kept.len();
+    let mut asked = Vec::new();
+    for (entry, summary) in &kept {
+        match kept_play(entry, summary.as_ref(), &charts) {
+            Ok(a) => asked.push(a),
+            Err(why) => *s.left_out.entry(why).or_default() += 1,
+        }
+    }
+    tally(&mut s, asked);
+    s
+}
+
+/// Counts the plays made goals' plays, and records them in their order.
+fn tally(s: &mut Study, mut asked: Vec<Asked>) {
+    let rules = Rules::launch();
+    asked.sort_by(|a, b| a.time.total_cmp(&b.time));
+    for a in &asked {
+        match a.way {
+            Way::JudgedAgain => s.judged_again += 1,
+            Way::Summary => s.from_summary += 1,
+        }
+        s.stale += usize::from(a.stale);
+        s.disagree += usize::from(a.disagrees);
+        s.autoplay += usize::from(a.play.origin == Origin::Autoplay);
+        s.cleared += usize::from(a.play.cleared);
+        s.failed += usize::from(a.ended == Ending::Failed);
+        s.quit += usize::from(a.ended == Ending::Quit);
+        s.ran_out += usize::from(a.ran_out);
+        for id in freeplay_goals(&rules) {
+            let c = s.goals.entry(id).or_default();
+            if id == GoalId::HoldStreak && !a.holds_known {
+                continue;
+            }
+            c.asked += 1;
+            c.earn += usize::from(check(&rules, rules.goal(id), &a.play).is_ok());
+        }
+        s.progress.record_play(&rules, &a.play);
+    }
+}
+
+/// The study's report: counts alone.
+fn report(s: &Study) -> String {
+    let rules = Rules::launch();
+    let mut out = String::new();
+    let _ = writeln!(out, "plays found: {}", s.found);
+    let read = s.judged_again + s.from_summary;
+    let _ = writeln!(out, "plays made goals' plays: {read}");
+    let _ = writeln!(
+        out,
+        "  judged again from the log (chart found): {}",
+        s.judged_again
+    );
+    let _ = writeln!(
+        out,
+        "  from record, summary and timing (chart not found): {}",
+        s.from_summary
+    );
+    let _ = writeln!(
+        out,
+        "    of which the summary an older judge's: {}",
+        s.stale
+    );
+    let _ = writeln!(out, "  judged again unlike today's summary: {}", s.disagree);
+    let _ = writeln!(out, "left out:");
+    for why in Left::ALL {
+        let _ = writeln!(
+            out,
+            "  {}: {}",
+            why.name(),
+            s.left_out.get(&why).copied().unwrap_or(0)
+        );
+    }
+    let _ = writeln!(out, "autoplayed (never counts): {}", s.autoplay);
+    let _ = writeln!(
+        out,
+        "imported plays: not told apart, counted as played here"
+    );
+    let _ = writeln!(
+        out,
+        "cleared: {}; failed: {}; quit: {}; life ran out, played on: {}",
+        s.cleared, s.failed, s.quit, s.ran_out
+    );
+    let _ = writeln!(out, "goal: asked, earn or add, progress at the end");
+    for id in freeplay_goals(&rules) {
+        let c = s.goals.get(&id).cloned().unwrap_or_default();
+        let earned = if s.progress.earned.contains(&id) {
+            "earned"
+        } else {
+            "not earned"
+        };
+        let count = match s.progress.count(&rules, id) {
+            Some((have, need)) => format!(" ({have} of {need})"),
+            None => String::new(),
+        };
+        let _ = writeln!(
+            out,
+            "  {}: {}, {}, {earned}{count}",
+            id.id(),
+            c.asked,
+            c.earn
+        );
+    }
+    out
+}
+
+// ---------------------------------------------------------------------
+// Made-up plays, kept as the game keeps them.
+
+/// How a made-up play is pressed.
+#[derive(Copy, Clone, Debug, PartialEq)]
+enum Press {
+    /// Every note on time.
+    Perfect,
+    /// Nothing at all.
+    Nothing,
+    /// On time, but the first hold's head left alone.
+    MissFirstHoldHead,
+    /// On time, quit a third of the way in.
+    Quit,
+}
+
+/// A made-up play: a bundled song's chart, its rules and options.
+#[derive(Clone, Debug)]
+struct Made {
+    song: String,
+    index: usize,
+    rules: RulesetKey,
+    options: PlayOptions,
+    press: Press,
+    autoplay: bool,
+}
+
+fn ddi_rules() -> RulesetKey {
+    ddi::ruleset(&DdiOptions::default()).key()
+}
+
+fn made(song: &str, index: usize) -> Made {
+    Made {
+        song: song.to_string(),
+        index,
+        rules: ddi_rules(),
+        options: PlayOptions::default(),
+        press: Press::Perfect,
+        autoplay: false,
+    }
+}
+
+fn find_song<'a>(songs: &'a [(String, Song)], id: &str) -> &'a Song {
+    &songs
+        .iter()
+        .find(|(s, _)| s == id)
+        .expect("a bundled song")
+        .1
+}
+
+/// The log `m` is pressed as, and the results it is judged to.
+fn played(songs: &[(String, Song)], m: &Made) -> (PlayLog, Results) {
+    let song = find_song(songs, &m.song);
+    let player = Player::new(
+        song,
+        m.index,
+        m.rules.build(&song.charts[m.index]),
+        m.options,
+    );
+    let notes = player.judge().notes();
+    let first_hold = notes
+        .iter()
+        .find(|n| n.judgeable && matches!(n.note.kind, NoteKind::HoldHead { .. }))
+        .map(|n| (n.note.lane, n.seconds));
+    let presses = match m.press {
+        Press::Nothing => Vec::new(),
+        _ => ddi_engine::autoplay::script(notes, 0.0),
+    };
+    let mut inputs = Vec::new();
+    for p in presses {
+        if m.press == Press::MissFirstHoldHead && first_hold == Some((p.lane, p.press)) {
+            continue;
+        }
+        for (time, pressed) in [(p.press, true), (p.release, false)] {
+            inputs.push(LoggedInput {
+                time,
+                lane: p.lane,
+                pressed,
+            });
+        }
+    }
+    inputs.sort_by(|a, b| a.time.total_cmp(&b.time).then(b.pressed.cmp(&a.pressed)));
+    let last = notes.iter().map(|n| n.end_seconds).fold(0.0, f64::max);
+    let end = (m.press == Press::Quit).then_some(last / 3.0);
+    if let Some(end) = end {
+        inputs.retain(|i| i.time < end);
+    }
+    let log = PlayLog {
+        start: 0.0,
+        inputs,
+        end,
+        ..Default::default()
+    };
+    let results = replay(song, m.index, &m.rules, &m.options, &log);
+    (log, results)
+}
+
+/// Keeps `m` in `plays` as either shell keeps a play (`Plays::record`),
+/// at `time`; its id.
+fn keep(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) -> String {
+    let song = find_song(songs, &m.song);
+    let (log, mut results) = played(songs, m);
+    if m.autoplay {
+        // As the play itself grades the game's own play.
+        results.grade = ddi::bot_grade(&results.grade).to_string();
+    }
+    let ended = if results.quit {
+        Ending::Quit
+    } else if results.failed {
+        Ending::Failed
+    } else {
+        Ending::Finished
+    };
+    let record = PlayRecord {
+        version: RECORD_VERSION,
+        chart: ChartKey {
+            song: m.song.clone(),
+            digest: song.chart_digest(m.index),
+            index: m.index as u32,
+        },
+        ruleset: m.rules.clone(),
+        options: m.options,
+        song_offset: 0.0,
+        setup: PlaySetup::default(),
+        settings: serde_json::json!({ "player": "Ada Example" }),
+        ended,
+        autoplay: m.autoplay.then(Default::default),
+        time,
+        app_version: String::new(),
+        judge_version: JUDGE_VERSION,
+        origin: None,
+        announcer: None,
+        remarks: None,
+    };
+    let id = play_id(time, time as u32);
+    plays
+        .record(id.clone(), &record, &log, &results, |r| r.unwrap())
+        .unwrap();
+    id
+}
+
+/// A history of its own over a store in memory, read.
+fn history() -> (Rc<MemoryPlayStore>, Rc<Plays>) {
+    let store = Rc::new(MemoryPlayStore::default());
+    let plays = Plays::new(store.clone());
+    plays.load(|r| r.unwrap());
+    (store, plays)
+}
+
+/// Everything `store` keeps, summaries included.
+fn entries(store: &MemoryPlayStore) -> Vec<PlayEntry> {
+    let out = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let into = out.clone();
+    store.export(
+        100,
+        Box::new(move |batch| into.borrow_mut().extend(batch)),
+        Box::new(|r| {
+            r.unwrap();
+        }),
+    );
+    out.take()
+}
+
+/// Writes `entries` as desktop's store does (`FilePlayStore::append`):
+/// the play without its summary, and the summary beside it.
+fn write_desktop(dir: &Path, entries: &[PlayEntry]) {
+    std::fs::create_dir_all(dir).unwrap();
+    for e in entries {
+        let played = PlayEntry {
+            summary: None,
+            ..e.clone()
+        };
+        std::fs::write(dir.join(format!("{}.json", e.id)), played.to_json()).unwrap();
+        if let Some(s) = &e.summary {
+            std::fs::write(dir.join(format!("{}.summary.json", e.id)), s).unwrap();
+        }
+    }
+}
+
+/// The bundled original Single charts of `song`: `(index, label)`.
+fn originals(song: &str) -> Vec<(usize, ddi_chart::Difficulty)> {
+    ddi_library::bundled_charts::charts()
+        .iter()
+        .filter(|c| c.song == song && c.layout == "dance-single" && c.derivation.is_none())
+        .map(|c| (c.index, c.difficulty))
+        .collect()
+}
+
+/// The bundled original Single chart with the most holds as played
+/// plainly: `(song, index, holds)`.
+fn most_holds(songs: &[(String, Song)]) -> (String, usize, u32) {
+    let mut best = (String::new(), 0, 0);
+    for (id, song) in songs {
+        for (i, _) in originals(id) {
+            let n = holds_as_played(song, i, &ddi_rules(), &PlayOptions::default());
+            if n > best.2 {
+                best = (id.clone(), i, n);
+            }
+        }
+    }
+    best
+}
+
+/// The made-up plays: each Freeplay goal earned by one of them, near
+/// misses beside, and plays that never count.
+fn made_up(songs: &[(String, Song)]) -> Vec<Made> {
+    use ddi_chart::Difficulty as Label;
+    let label = |song: &str, l: Label| {
+        originals(song)
+            .into_iter()
+            .find(|c| c.1 == l)
+            .map(|c| c.0)
+            .expect("a chart of that label")
+    };
+    let a = "beatucada";
+    let b = "into-my-dream";
+    let c = "some-things-must";
+    let d = "sweeteners";
+    let easy_a = label(a, Label::Easy);
+    let mut out = Vec::new();
+    // Ten distinct charts, three songs, two charts of one: the counting
+    // goals, a first clear, a combo of 100 and DDI's full combos (every
+    // note on time at Normal timing).
+    for song in [a, b, c] {
+        for (i, _) in originals(song).into_iter().take(4) {
+            out.push(made(song, i));
+        }
+    }
+    // A chart under a second ruleset.
+    out.push(Made {
+        rules: presets::itg().key(),
+        ..made(a, easy_a)
+    });
+    // The modifiers, each on an original chart.
+    let with = |f: &dyn Fn(&mut PlayOptions)| {
+        let mut m = made(d, label(d, Label::Beginner));
+        f(&mut m.options);
+        m
+    };
+    out.push(with(&|o| o.transform.turn = Turn::Mirror));
+    out.push(with(&|o| o.scroll.reverse = true));
+    out.push(with(&|o| o.appearance = Appearance::Hidden));
+    out.push(with(&|o| o.appearance = Appearance::Sudden));
+    out.push(with(&|o| o.appearance = Appearance::Stealth));
+    // Up a level: an original Hard chart.
+    out.push(made(d, label(d, Label::Hard)));
+    // Hold On: every hold kept; and the same chart with one head missed.
+    let (hs, hi, _) = most_holds(songs);
+    out.push(made(&hs, hi));
+    out.push(Made {
+        press: Press::MissFirstHoldHead,
+        ..made(&hs, hi)
+    });
+    // Never a clear: failed, quit, and the life run out under Fail: Off.
+    out.push(Made {
+        press: Press::Nothing,
+        ..made(b, label(b, Label::Beginner))
+    });
+    out.push(Made {
+        press: Press::Quit,
+        ..made(b, label(b, Label::Easy))
+    });
+    let mut off = presets::itg().key();
+    off.stepmania = StepManiaOptions {
+        fail: FailType::Off,
+        ..off.stepmania
+    };
+    out.push(Made {
+        rules: off,
+        press: Press::Nothing,
+        ..made(d, label(d, Label::Medium))
+    });
+    // Autoplayed: kept, never counted.
+    out.push(Made {
+        autoplay: true,
+        ..made(d, label(d, Label::Medium))
+    });
+    out
+}
+
+/// The made-up plays kept in a history of their own; the store.
+fn keep_made_up(songs: &[(String, Song)]) -> Rc<MemoryPlayStore> {
+    let (store, plays) = history();
+    for (i, m) in made_up(songs).iter().enumerate() {
+        keep(&plays, songs, m, 1_000_000.0 + 1_000.0 * i as f64);
+    }
+    store
+}
+
+fn all_bundled_charts() -> Charts {
+    let mut charts = Charts::default();
+    for (_, song) in bundled() {
+        charts.add(song, None);
+    }
+    charts
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("achievements-kept-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// The goals' plays of the plays kept at `path`, both ways: judged again
+/// (the bundled songs found) and from what they keep (no songs).
+fn both_ways(path: &Path) -> (Vec<Asked>, Vec<Asked>) {
+    let (found, kept) = read_plays(path);
+    assert_eq!(found, kept.len(), "every play read back");
+    let charts = all_bundled_charts();
+    let none = Charts::default();
+    let ask = |c: &Charts| {
+        kept.iter()
+            .map(|(e, s)| kept_play(e, s.as_ref(), c).unwrap())
+            .collect::<Vec<_>>()
+    };
+    (ask(&charts), ask(&none))
+}
+
+fn progress_of(asked: &[Asked]) -> Progress {
+    let rules = Rules::launch();
+    let mut p = Progress::default();
+    for a in asked {
+        p.record_play(&rules, &a.play);
+    }
+    p
+}
+
+// ---------------------------------------------------------------------
+// The verdicts, shown.
+
+/// Every Freeplay goal asked of made-up plays kept and read back, in
+/// desktop's files and in the export's lines: judged again, each is
+/// earned; from the record, the summary and the timing alone, each but
+/// Hold On, whose missed heads only the chart tells.
+#[test]
+fn every_freeplay_goal_is_asked_of_plays_kept_and_read_back() {
+    let songs = bundled();
+    let store = keep_made_up(&songs);
+    let kept = entries(&store);
+    let dir = scratch("goals");
+    write_desktop(&dir.join("plays"), &kept);
+    let export = dir.join("plays.jsonl");
+    std::fs::write(&export, ddi_ui::state::history::export_lines(&kept)).unwrap();
+    let rules = Rules::launch();
+    for path in [dir.join("plays"), export] {
+        let (again, alone) = both_ways(&path);
+        assert!(
+            again
+                .iter()
+                .all(|a| a.way == Way::JudgedAgain && !a.disagrees)
+        );
+        assert!(alone.iter().all(|a| a.way == Way::Summary && !a.stale));
+        // The two ways agree on every fact but the holds missed.
+        for (x, y) in again.iter().zip(&alone) {
+            // A quit's DDI lamp is the judged notes' (the summary's is
+            // QUIT): not a clear either way.
+            let known = FreeplayPlay {
+                holds_missed: 1,
+                ddi_lamp: if x.ended == Ending::Quit {
+                    None
+                } else {
+                    x.play.ddi_lamp
+                },
+                ..x.play.clone()
+            };
+            assert_eq!(known, y.play, "{:?}", x.play);
+            assert_eq!((x.ran_out, x.ended), (y.ran_out, y.ended));
+        }
+        let by_again = progress_of(&again);
+        let by_alone = progress_of(&alone);
+        for id in freeplay_goals(&rules) {
+            assert!(by_again.earned.contains(&id), "{id:?} judged again");
+            assert_eq!(
+                by_alone.earned.contains(&id),
+                id != GoalId::HoldStreak,
+                "{id:?} from the summary"
+            );
+        }
+        // Near misses, judged again: a plain play earns no modifier.
+        let plain = &again[0].play;
+        for id in [
+            GoalId::MirrorClear,
+            GoalId::ReverseClear,
+            GoalId::StealthClear,
+        ] {
+            assert!(check(&rules, rules.goal(id), plain).is_err(), "{id:?}");
+        }
+        // The missed head: judged again it is missed and no Hold On; the
+        // summary alone shows its holds all kept, none let go.
+        let missed = again
+            .iter()
+            .position(|a| a.play.holds_missed == 1 && a.play.cleared)
+            .expect("the play whose first hold's head was missed");
+        assert_eq!(again[missed].play.holds_dropped, 0);
+        assert!(check(&rules, rules.goal(GoalId::HoldStreak), &again[missed].play).is_err());
+        assert_eq!(alone[missed].play.holds_dropped, 0);
+        assert!(alone[missed].play.holds_kept >= 10);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A play under Fail: Off whose life ran out is finished and not failed:
+/// its summary calls it a clear (its lamp Clear), yet it is none for a
+/// goal. Its timing's life says so without the chart, and judging it
+/// again says so with it.
+#[test]
+fn a_play_whose_life_ran_out_is_no_clear_by_its_timing_or_judged_again() {
+    let songs = bundled();
+    let (store, plays) = history();
+    let mut rules = presets::itg().key();
+    rules.stepmania.fail = FailType::Off;
+    let m = Made {
+        rules,
+        press: Press::Nothing,
+        ..made("sweeteners", originals("sweeteners")[0].0)
+    };
+    keep(&plays, &songs, &m, 2_000_000.0);
+    let entry = entries(&store).remove(0);
+    let summary: PlaySummary = serde_json::from_str(entry.summary.as_deref().unwrap()).unwrap();
+    let w = summary.worked.as_ref().unwrap();
+    assert_eq!(summary.ended, Ending::Finished);
+    assert!(!w.failed);
+    assert_eq!(w.lamp, Lamp::Clear);
+    for charts in [all_bundled_charts(), Charts::default()] {
+        let a = kept_play(&entry, Some(&summary), &charts).unwrap();
+        assert!(a.ran_out);
+        assert!(!a.play.cleared);
+    }
+}
+
+/// An imported play keeps its record as it was and gets its summary
+/// made again (its score an unconfirmed older judge's until judged
+/// again); once judged again it is kept exactly as the play kept where it
+/// was played. Nothing tells the two apart.
+#[test]
+fn an_imported_play_cannot_be_told_from_one_played_here() {
+    let songs = bundled();
+    let (store, plays) = history();
+    let m = made("beatucada", originals("beatucada")[0].0);
+    keep(&plays, &songs, &m, 3_000_000.0);
+    let here = entries(&store).remove(0);
+    let mut import = PlayImport::new(Vec::new());
+    import.push(ddi_ui::state::history::export_lines(std::slice::from_ref(&here)).as_bytes());
+    import.finish();
+    let (other, elsewhere) = history();
+    elsewhere.import(import.take(), |r| assert_eq!(r.unwrap(), (1, 0)));
+    let imported = entries(&other).remove(0);
+    // The record the same values (its text written again by the export).
+    let value = |t: &str| serde_json::from_str::<serde_json::Value>(t).unwrap();
+    assert_eq!(imported.id, here.id);
+    assert_eq!(value(&imported.record), value(&here.record));
+    assert_eq!((&imported.log, &imported.timing), (&here.log, &here.timing));
+    let summary: PlaySummary = serde_json::from_str(imported.summary.as_deref().unwrap()).unwrap();
+    assert_eq!(summary.worked.as_ref().unwrap().judge_version, 0);
+    // Judged again once its chart is at hand: the summary kept here.
+    let song = Rc::new(find_song(&songs, &m.song).clone());
+    elsewhere.rework_song(&m.song, song, 8, |r| assert_eq!(r.unwrap(), 1));
+    let imported = entries(&other).remove(0);
+    let as_json = |e: &PlayEntry| -> serde_json::Value {
+        serde_json::from_str(e.summary.as_deref().unwrap()).unwrap()
+    };
+    assert_eq!(as_json(&imported), as_json(&here));
+    let charts = all_bundled_charts();
+    let read = |e: &PlayEntry| {
+        let s: PlaySummary = serde_json::from_str(e.summary.as_deref().unwrap()).unwrap();
+        kept_play(e, Some(&s), &charts).unwrap().play
+    };
+    assert_eq!(read(&imported), read(&here));
+    assert_eq!(read(&imported).origin, Origin::Played);
+}
+
+/// A raised judge version marks summaries stale; judged again, their
+/// summaries are rewritten (the record, the log and the timing never
+/// are) and the facts the goals read come back the same, by either way.
+#[test]
+fn judging_again_keeps_what_the_goals_read() {
+    let songs = bundled();
+    let store = keep_made_up(&songs);
+    let fresh = entries(&store);
+    let charts = all_bundled_charts();
+    let read = |es: &[PlayEntry], charts: &Charts| -> Vec<Asked> {
+        es.iter()
+            .map(|e| {
+                let s: PlaySummary = serde_json::from_str(e.summary.as_deref().unwrap()).unwrap();
+                kept_play(e, Some(&s), charts).unwrap()
+            })
+            .collect()
+    };
+    let before = read(&fresh, &charts);
+    // As an older judge left them.
+    let old = Rc::new(MemoryPlayStore::default());
+    for e in &fresh {
+        let mut s: PlaySummary = serde_json::from_str(e.summary.as_deref().unwrap()).unwrap();
+        s.worked.as_mut().unwrap().judge_version = JUDGE_VERSION - 1;
+        old.put(PlayEntry {
+            summary: Some(serde_json::to_string(&s).unwrap()),
+            ..e.clone()
+        });
+    }
+    let plays = Plays::new(old.clone());
+    plays.load(|r| r.unwrap());
+    let stale = read(&entries(&old), &Charts::default());
+    assert!(stale.iter().all(|a| a.stale));
+    for (id, song) in &songs {
+        let song = Rc::new(song.clone());
+        while plays.history().has_stale(id) {
+            plays.rework_song(id, song.clone(), 8, |r| assert!(r.unwrap() > 0));
+        }
+    }
+    assert_eq!(plays.history().stale_count(), 0);
+    let again = entries(&old);
+    for (x, y) in again.iter().zip(&fresh) {
+        assert_eq!(
+            (&x.record, &x.log, &x.timing),
+            (&y.record, &y.log, &y.timing)
+        );
+    }
+    for (charts, way) in [
+        (&charts, Way::JudgedAgain),
+        (&Charts::default(), Way::Summary),
+    ] {
+        let after = read(&again, charts);
+        let then = read(&fresh, charts);
+        for (x, y) in after.iter().zip(&then) {
+            assert_eq!(x.way, way);
+            assert_eq!(x.play, y.play);
+        }
+    }
+    assert_eq!(
+        before.iter().map(|a| &a.play).collect::<Vec<_>>(),
+        read(&again, &charts)
+            .iter()
+            .map(|a| &a.play)
+            .collect::<Vec<_>>()
+    );
+}
+
+/// The tool over made-up plays: what it counts, and that its report
+/// names no song, no file, no date and no single play.
+#[test]
+fn the_study_counts_made_up_plays_and_names_none() {
+    let songs = bundled();
+    let store = keep_made_up(&songs);
+    let kept = entries(&store);
+    let dir = scratch("study").join("plays");
+    write_desktop(&dir, &kept);
+    // A file that does not read, and a play of a newer format.
+    std::fs::write(dir.join(format!("{}.json", play_id(1.0, 1))), "{").unwrap();
+    let mut newer: serde_json::Value = serde_json::from_str(&kept[0].record).unwrap();
+    newer["version"] = (RECORD_VERSION + 1).into();
+    let newer = PlayEntry {
+        id: play_id(2.0, 2),
+        summary: None,
+        record: newer.to_string(),
+        ..kept[0].clone()
+    };
+    write_desktop(&dir, &[newer]);
+    let s = study(&dir, &[]);
+    let n = kept.len();
+    assert_eq!(s.found, n + 2);
+    assert_eq!(s.left_out.get(&Left::Unreadable), Some(&1));
+    assert_eq!(s.left_out.get(&Left::NewerRecord), Some(&1));
+    assert_eq!((s.judged_again, s.from_summary, s.disagree), (n, 0, 0));
+    assert_eq!((s.autoplay, s.failed, s.quit, s.ran_out), (1, 1, 1, 1));
+    let rules = Rules::launch();
+    for id in freeplay_goals(&rules) {
+        assert_eq!(s.goals[&id].asked, n, "{id:?}");
+        assert!(s.goals[&id].earn > 0, "{id:?}");
+        assert!(s.progress.earned.contains(&id), "{id:?}");
+    }
+    let text = report(&s);
+    for (id, song) in &songs {
+        assert!(!text.contains(id.as_str()), "a song's id");
+        assert!(!text.contains(&song.title), "a song's title");
+    }
+    for e in &kept {
+        assert!(!text.contains(&e.id), "a play's id");
+    }
+    assert!(!text.contains(".json"), "a file's name");
+    assert!(!text.contains("Ada Example"));
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+// ---------------------------------------------------------------------
+// The opt-in tool.
+
+#[test]
+#[ignore = "a study: prints what a kept history answers of the achievements"]
+fn achieve_plays_study() {
+    let Some(plays) = std::env::var_os("DDI_ACHIEVE_PLAYS") else {
+        println!("DDI_ACHIEVE_PLAYS names no plays folder: nothing to read");
+        return;
+    };
+    let songs: Vec<PathBuf> = std::env::var_os("DDI_ACHIEVE_SONGS")
+        .map(|d| std::env::split_paths(&d).collect())
+        .unwrap_or_default();
+    print!("{}", report(&study(Path::new(&plays), &songs)));
+}
+
+/// Whether `dir` may take made-up plays: a folder not there yet, or an
+/// empty one (never beside a person's own plays).
+fn empty_or_new(dir: &Path) -> bool {
+    match std::fs::read_dir(dir) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+#[test]
+#[ignore = "keeps made-up plays to try the study on"]
+fn achieve_plays_make() {
+    let Some(dir) = std::env::var_os("DDI_ACHIEVE_MAKE") else {
+        println!("DDI_ACHIEVE_MAKE names no plays folder: nothing kept");
+        return;
+    };
+    let dir = PathBuf::from(dir);
+    assert!(
+        empty_or_new(&dir),
+        "DDI_ACHIEVE_MAKE names a folder that is not empty: made-up plays \
+         go to a new or empty one, never beside kept plays"
+    );
+    let store = keep_made_up(&bundled());
+    write_desktop(&dir, &entries(&store));
+}
