@@ -383,10 +383,11 @@ fn a_refusal_names_no_path() {
         let shut = scratch("shut");
         std::fs::copy(built(), shut.join(ADAPTER_FILE)).unwrap();
         std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // Whether the system keeps this process out at all: an
-        // administrator's (a container's root) it lets look anyway, and
-        // what the load then meets is the system's to say.
-        let kept_out = std::fs::read_dir(&shut)
+        // Whether the system keeps this process from the file at all,
+        // asked as the host asks: an administrator's (a container's
+        // root) it lets look anyway, and what the load then meets is
+        // the system's to say.
+        let kept_out = std::fs::symlink_metadata(shut.join(ADAPTER_FILE))
             .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
         let refused = Adapter::load(&shut).err();
         std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
