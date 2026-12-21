@@ -32,7 +32,12 @@ const READY_MS: u32 = 25_000;
 struct State {
     module: Option<WebAssembly::Module>,
     boot: Option<String>,
+    /// The worker running: always the last started ([`State::started`]
+    /// counts it), so a start's timer fails its own worker alone, never
+    /// one started after it was ended idle.
     worker: Option<Running>,
+    /// Workers started this session.
+    started: u32,
     /// The song being read or rated, and its message once read (sent when
     /// the worker is ready).
     busy: Option<(u32, String)>,
@@ -266,9 +271,19 @@ async fn ensure_worker() -> Result<(), String> {
             lost(&format!("the rating worker failed: {detail}"));
         },
     )?;
-    STATE.with_borrow_mut(|s| s.worker = Some(running));
-    gloo::timers::callback::Timeout::new(READY_MS, || {
-        if STATE.with_borrow(|s| s.worker.as_ref().is_some_and(|w| !w.ready)) {
+    let generation = STATE.with_borrow_mut(|s| {
+        s.started = s.started.wrapping_add(1);
+        s.worker = Some(running);
+        s.started
+    });
+    // This worker's, if it is still the one running and not ready: one
+    // ended idle and another started since keeps its own time (as the
+    // expectations' worker's, `crate::expected`).
+    gloo::timers::callback::Timeout::new(READY_MS, move || {
+        let late = STATE.with_borrow(|s| {
+            s.started == generation && s.worker.as_ref().is_some_and(|w| !w.ready)
+        });
+        if late {
             lost("the rating worker did not start in time");
         }
     })
