@@ -718,3 +718,84 @@ fn a_play_left_out_or_watched_has_no_marks() {
     assert!(o.watched);
     assert_eq!(o.marks, []);
 }
+
+/// A play that fails inside its last second, after its marks were read at
+/// its end moment (review 9): its outcome keeps none of them, as a play
+/// that failed before it has none. Beatucada's Medium against three
+/// eight-star CPUs, out at zero life: autoplayed but for its last notes
+/// (the life low, every shock of the play dodged: that mark read at the
+/// end moment), then a shock in each lane inside the second after the
+/// last note, each stepped on: the life runs out before the play
+/// finishes, and the player's row is one out of the stage, with no mark.
+#[test]
+fn a_play_failing_after_its_end_moment_keeps_no_marks() {
+    const KEYS: [&str; 4] = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"];
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, LONG);
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    // Nothing pressed from a little before the ninth note from the end.
+    let mut times: Vec<f64> = s
+        .player
+        .judge()
+        .notes()
+        .iter()
+        .filter(|n| n.judgeable)
+        .map(|n| n.seconds)
+        .collect();
+    times.sort_by(f64::total_cmp);
+    let rest = times[times.len() - 9] - 0.2;
+    let mut read: Option<Vec<BattleMark>> = None;
+    loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        let heard = s.player.clock().heard_now(HostTime(now));
+        if heard >= rest {
+            s.auto = None;
+        }
+        let (_, event) = s.tick(HostTime(now));
+        if read.is_none()
+            && let Some(marks) = s.stage_marks.clone()
+        {
+            // The end moment: the marks read, the play neither failed
+            // nor finished, a second at most left of it.
+            assert!(!s.player.failed() && !s.player.finished());
+            let life = s.player.ruleset().gauge.life();
+            assert!(life > 0.0 && life <= 0.2, "{life}");
+            assert_eq!(marks, [BattleMark::EveryShockDodged]);
+            let last = s.player.judge().last_end_seconds().unwrap();
+            let mut tick = ddi_chart::Tick(0);
+            for (lane, key) in KEYS.iter().enumerate() {
+                let due = heard + 0.2 + 0.05 * lane as f64;
+                while s.player.timing().seconds_at(tick) < due {
+                    tick = ddi_chart::Tick(tick.0 + 1);
+                }
+                let seconds = s.player.timing().seconds_at(tick);
+                assert!(seconds < last + 0.9, "{seconds} {last}");
+                let shock = ddi_engine::battle::Hazard {
+                    tick,
+                    lane: lane as u8,
+                };
+                s.player.add_hazards(&[shock]).expect("put in");
+                let at = host_of(&s, seconds);
+                s.inputs.key(at, key, true);
+                s.inputs.key(at + 0.03, key, false);
+            }
+            read = Some(marks);
+        }
+        if event.is_some() {
+            break;
+        }
+        assert!(now < 400.0, "the stage never ended");
+    }
+    assert!(read.is_some(), "the end moment came");
+    assert!(s.player.failed(), "the life ran out in the last second");
+    let o = s.take_stage_outcome().expect("its outcome");
+    assert!(
+        !o.watched && matches!(o.mine, ddi_room::Run::Out { .. }),
+        "{:?}",
+        o.mine
+    );
+    assert_eq!(o.marks, [], "none kept by a play that failed");
+}

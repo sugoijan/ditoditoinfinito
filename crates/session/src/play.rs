@@ -2125,8 +2125,14 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             let mut o = b.outcome(&self.player, quit);
             // The marks read at the play's end moment (round A1): none for
             // a play left or interrupted before it, or a watched stage.
+            // Of them, those the play still has as its outcome is made
+            // (review 9): one that failed or stepped down after they were
+            // read, inside its last second, keeps none it lost there.
             if !quit && !o.watched {
-                o.marks = self.stage_marks.clone().unwrap_or_default();
+                let still = self.marks_now();
+                let mut marks = self.stage_marks.clone().unwrap_or_default();
+                marks.retain(|m| still.contains(m));
+                o.marks = marks;
             }
             self.stage_outcome = Some(o);
         }
