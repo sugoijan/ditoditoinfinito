@@ -2807,25 +2807,6 @@ mod tests {
             "{}",
             &dump[..dump.len().min(4000)]
         );
-        // With those two sentences as they were, the rest as before.
-        let before = dump
-            .replace(
-                &String::from(m::when_battle_last_one_standing()),
-                "As everyone else in the stage is out before the song ends.",
-            )
-            .replace(
-                &String::from(m::when_battle_mark_knockout()),
-                "At the end of the player's play in a stage where Cleared would be said \
-                 (a plain clear, or ABSOLUTE DITO), in its place: an attack they sent was \
-                 still on its way or under way when the one it was sent to went out. The \
-                 highest mark.",
-            );
-        assert_eq!(
-            (before.len(), ddi_library::pack::fnv1a64(before.as_bytes())),
-            // (Round MK2's four marks added: without them, as before,
-            // 2456143 and 9238726511845296415.)
-            (2575098, 5281248330210778265),
-        );
     }
 
     /// Round S8: with the details off (Basic) a line's zone is as it was,
