@@ -47,6 +47,7 @@ use std::rc::Rc;
 use std::collections::BTreeSet;
 
 use crate::state::settings::TickSettings;
+use ddi_library::announcer::BattleMark;
 use ddi_library::share::ShareError;
 use ddi_room::audience::public::{PublicRules, PublicView};
 use ddi_room::attacks::Targeting;
@@ -1167,6 +1168,10 @@ pub struct StageTable {
     /// Round TW7: why this device's Twitch chat could not show during the
     /// stage, where it could not (one quiet line under the standings).
     pub chat: Option<ddi_chat::live::Trouble>,
+    /// Round A1: the local player's battle marks of the stage, highest
+    /// first, as their own play's end read them (none: not earned, not
+    /// played here, or another's view: the audience's).
+    pub marks: Vec<BattleMark>,
     /// The stage's starters in the match's order (round SR,
     /// [`match_order`]): once confirmed, as the match stands after the
     /// stage; before, as it stood before it.
@@ -1266,6 +1271,7 @@ pub(crate) struct TableSource<'a> {
     pub adaptive_offered: bool,
     pub summary: Option<AttackSummary>,
     pub chat: Option<ddi_chat::live::Trouble>,
+    pub marks: Vec<BattleMark>,
 }
 
 impl TableSource<'_> {
@@ -1356,6 +1362,7 @@ impl TableSource<'_> {
             adaptive_offered: self.adaptive_offered,
             summary: self.summary,
             chat: self.chat,
+            marks: self.marks,
             rows,
             result,
         }
@@ -1611,6 +1618,10 @@ pub struct RoomClient {
     /// The local player's attacks of each stage played here with attacks
     /// ([`RoomClient::set_stage_summary`]).
     summaries: BTreeMap<StageId, AttackSummary>,
+    /// The local player's battle marks of each stage played here, as their
+    /// play's end read them ([`RoomClient::set_stage_marks`], round A1):
+    /// this device's alone, never reported.
+    marks: BTreeMap<StageId, Vec<BattleMark>>,
     /// The question before leaving is open on a screen of this room
     /// ([`RoomClient::asking_leave`]).
     asking: Rc<std::cell::Cell<bool>>,
@@ -2421,6 +2432,7 @@ impl RoomClient {
             results_seen: (None, 0),
             details: BTreeMap::new(),
             summaries: BTreeMap::new(),
+            marks: BTreeMap::new(),
             asking: Rc::default(),
             elsewhere_told: std::cell::Cell::new(None),
             asking_end: std::cell::Cell::new(false),
@@ -6185,6 +6197,16 @@ impl RoomClient {
         }
     }
 
+    /// The local player's battle marks of `stage` (highest first), as
+    /// their play's end read them, for its results (round A1; none: nothing
+    /// kept). This device's alone: nothing is sent to the room.
+    pub fn set_stage_marks(&mut self, stage: StageId, marks: Vec<BattleMark>) {
+        if !marks.is_empty() {
+            self.marks.insert(stage, marks);
+            self.version += 1;
+        }
+    }
+
     /// The match `stage` is of (the running one, else a finished one the
     /// room keeps), the stage's place in it, and whether that match is
     /// over with every stage played.
@@ -6262,6 +6284,7 @@ impl RoomClient {
                 adaptive_offered: self.adaptive_offered(),
                 summary: self.summaries.get(&stage).cloned(),
                 chat: self.chat_troubles.get(&stage).copied(),
+                marks: self.marks.get(&stage).cloned().unwrap_or_default(),
             }
             .table(),
         )

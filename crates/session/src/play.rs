@@ -677,6 +677,10 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// is over ([`SessionConfig::opponents`]).
     battle: Option<Battle>,
     stage_outcome: Option<StageOutcome>,
+    /// The local player's battle marks, read once at their play's end
+    /// moment ([`PlaySession::marks_now`]; none before it): what the
+    /// announcer's end is told with and the stage's results show.
+    stage_marks: Option<Vec<ddi_library::announcer::BattleMark>>,
     /// The battle's moments as told (`crate::announcer::battle`): said by
     /// the announcer, or shown beside the field where not; whether the
     /// stage's opening has been told yet.
@@ -1419,6 +1423,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             scene_restart: staging.as_ref().and_then(|s| s.restart),
             battle,
             stage_outcome: None,
+            stage_marks: None,
             told: Vec::new(),
             opening_told: false,
             last_host: 0.0,
@@ -1903,18 +1908,20 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // giving way to the outcome's line the results will say,
             // `battle-voice-v3`); the play's highest mark in cleared's
             // place (plan `announcer-revamp`, section 2.23), read from this
-            // device's battle only as the end is told, and only where the
-            // player competes (a watched stage has none).
-            let (battle, player) = (self.battle.as_ref(), &self.player);
-            let marks = || {
-                battle
-                    .filter(|b| b.competes())
-                    .map_or_else(Vec::new, |b| {
-                        crate::battle::marks::earned(&b.mark_facts(player))
-                    })
-            };
+            // device's battle once, at the play's end moment, and only
+            // where the player competes (a watched stage has none): kept
+            // for the stage's results (round A1), which show them whatever
+            // was said.
+            if self.stage_marks.is_none()
+                && self
+                    .end_reached(self.player.judge_time(HostTime(judge_now)))
+                    .1
+            {
+                self.stage_marks = Some(self.marks_now());
+            }
+            let marks = self.stage_marks.clone().unwrap_or_default();
             self.announcer
-                .stage_play_end_marked(&mut *self.audio, now, marks);
+                .stage_play_end_marked(&mut *self.audio, now, || marks);
             self.settle_told();
         }
 
@@ -2117,7 +2124,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             if matches!(event, SessionEvent::Interrupted) {
                 self.player.quit_at(self.player.judge_time(host_now));
             }
-            let o = b.outcome(&self.player, quit);
+            let mut o = b.outcome(&self.player, quit);
+            // The marks read at the play's end moment (round A1): none for
+            // a play left or interrupted before it, or a watched stage.
+            if !quit && !o.watched {
+                o.marks = self.stage_marks.clone().unwrap_or_default();
+            }
             self.stage_outcome = Some(o);
         }
         if let Some(event) = outcome.as_ref() {
@@ -2706,28 +2718,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         let rules = self.player.ruleset();
         let fail = &rules.fail;
         let song_time = self.player.judge_time(judged);
-        // Every note judged and the last note's end passed: the later of
-        // its own time and its judgment (round SE; before it, a tap hit
-        // early brought the line before the note's time).
-        let past_last = self.player.judge().all_resolved()
-            && self
-                .player
-                .judge()
-                .last_end_seconds()
-                .is_none_or(|end| song_end::past(song_time, end));
-        let ended = match &self.song_end {
-            // Held open to its end moment (round SE): failed as ever,
-            // else the end moment.
-            Some(e) => {
-                (self.player.finished() && self.player.failed()) || e.reached().is_some()
-            }
-            // Failed at once; else past the last note; a play failing at
-            // its end once that end is known.
-            None => {
-                self.player.finished()
-                    || (past_last && !matches!(fail, FailPolicy::EndOfSong { .. }))
-            }
-        };
+        let (past_last, ended) = self.end_reached(song_time);
         Moment {
             now,
             dt,
@@ -2754,6 +2745,54 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 Moment::default()
             }
         }
+    }
+
+    /// The local player's battle marks now (`crate::battle::marks`, the
+    /// highest first), as their play's end is told: none where they do not
+    /// compete (a watched stage), where the play failed (as the end tells
+    /// it: its fail, DDI's Failed lamp), or outside DDI (no lamp to tell).
+    fn marks_now(&self) -> Vec<ddi_library::announcer::BattleMark> {
+        use ddi_engine::rules::ddi::Lamp;
+        let Some(b) = self.battle.as_ref().filter(|b| b.competes()) else {
+            return Vec::new();
+        };
+        let lamp = self.player.results_brief().ddi.map(|d| d.lamp);
+        if self.player.failed() || !lamp.is_some_and(|l| l != Lamp::Failed) {
+            return Vec::new();
+        }
+        crate::battle::marks::earned(&b.mark_facts(&self.player))
+    }
+
+    /// At judged song second `song_time`: whether every note is judged and
+    /// the last note's end passed, and whether the play's end moment has
+    /// come (what the announcer's end lines and a stage's marks are told
+    /// at, [`PlaySession::moment`]).
+    fn end_reached(&self, song_time: f64) -> (bool, bool) {
+        use ddi_engine::rules::FailPolicy;
+        // Every note judged and the last note's end passed: the later of
+        // its own time and its judgment (round SE; before it, a tap hit
+        // early brought the line before the note's time).
+        let past_last = self.player.judge().all_resolved()
+            && self
+                .player
+                .judge()
+                .last_end_seconds()
+                .is_none_or(|end| song_end::past(song_time, end));
+        let ended = match &self.song_end {
+            // Held open to its end moment (round SE): failed as ever,
+            // else the end moment.
+            Some(e) => {
+                (self.player.finished() && self.player.failed()) || e.reached().is_some()
+            }
+            // Failed at once; else past the last note; a play failing at
+            // its end once that end is known.
+            None => {
+                self.player.finished()
+                    || (past_last
+                        && !matches!(self.player.ruleset().fail, FailPolicy::EndOfSong { .. }))
+            }
+        };
+        (past_last, ended)
     }
 
     /// The results' line, on the play's sound as they open; or kept until

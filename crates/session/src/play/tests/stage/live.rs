@@ -3687,7 +3687,11 @@ fn a_live_stage_shows_and_decides_as_pinned() {
         let mut read = Vec::new();
         for ((out, e), p) in traces.iter_mut().zip(ended.iter_mut()).zip(&plays) {
             let (_, outcome) = e.take().expect("ended");
-            out.push_str(&format!("outcome {outcome:?}\ntold {:?}\n", p.battle_told()));
+            out.push_str(&format!(
+                "outcome {}\ntold {:?}\n",
+                super::pinned::outcome_traced(&outcome),
+                p.battle_told()
+            ));
             read.push(super::pinned::readable(Some(&outcome), p.battle_told()));
         }
         if let Ok(dir) = std::env::var("DDI_PIN_DUMP") {

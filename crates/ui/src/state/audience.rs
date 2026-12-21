@@ -1098,6 +1098,8 @@ impl AudienceClient {
                 adaptive_offered: true,
                 summary: None,
                 chat: None,
+                // The viewer's own marks: an audience seat plays none.
+                marks: Vec::new(),
             }
             .table(),
         )

@@ -620,3 +620,101 @@ fn a_stage_of_two_won_with_no_attack_active_says_the_last_one_standing() {
     assert_eq!(said_by(&s), [STANDING]);
     assert!(entries_of(&s, KNOCKOUT).iter().all(outcome_told));
 }
+
+// ---- Round A1: the marks reach the stage's results ----
+
+/// Every mark the play earned, as its end moment read them, goes with the
+/// stage's outcome to the room's client for the stage's results, whatever
+/// the announcer said (the highest alone, in cleared's place), whether it
+/// spoke at all, and where a lamp above Clear was told instead; the
+/// client's table of the stage has them, the same, and the room is told
+/// nothing of them. The marks are those of the end moment: a shock still
+/// due then gives neither never in trouble nor every shock dodged, as the
+/// announcer's record says.
+#[test]
+fn every_mark_earned_goes_to_the_stage_s_results_whatever_was_said() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, LONG);
+    let both = [BattleMark::EveryShockDodged, BattleMark::NeverInTrouble];
+    let mut s = voiced(&song, &order, 0.0, &[], voice_without(&[]));
+    assert_eq!(ends_said(&s), [DODGED], "the highest said");
+    let o = s.take_stage_outcome().expect("its outcome");
+    assert_eq!(o.marks, both, "every mark kept");
+    // The announcer off: read and kept the same.
+    let settings = Settings::default();
+    let mut quiet = stage_played(&song, &settings, &order, true, &[], None, |_| {});
+    assert!(said_by(&quiet).is_empty());
+    assert_eq!(quiet.take_stage_outcome().unwrap().marks, both);
+    // A lamp above Clear: its line said, no mark asked for; the marks
+    // still kept for the screen.
+    let mut late = voiced(&song, &order, 0.03, &[], voice_without(&[]));
+    assert_eq!(ends_said(&late), [CLEARED]);
+    let marks = late.take_stage_outcome().unwrap().marks;
+    assert!(marks.contains(&BattleMark::EveryShockDodged), "{marks:?}");
+    // Reported: the client keeps them for the stage's table; the report's
+    // own run and details carry nothing new.
+    let reported = crate::battle::report_outcome(&mut practice, o.clone());
+    assert!(reported.taken.is_ok(), "{:?}", reported.taken);
+    let table = practice.stage_table(order.stage).expect("its table");
+    assert_eq!(table.marks, both);
+    // A shock still due at the end moment: the marks as read then, none.
+    let (mut s, records) = shock_in_the_margin(false);
+    assert_eq!(records, [("none".to_string(), "none".to_string())]);
+    assert_eq!(s.take_stage_outcome().unwrap().marks, []);
+}
+
+/// A stage of two won by a knockout, its line said in place of the last
+/// one standing during the play and nothing at the end: the stage's
+/// results have the knockout, and every other mark earned, in order.
+#[test]
+fn a_stage_of_two_won_by_a_knockout_keeps_the_knockout_for_its_results() {
+    let song = bundled("beatucada");
+    let order = on_hard(&song, 1, 1);
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let mut s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
+    assert!(s.battle().unwrap().won_by_knockout());
+    assert_eq!(said_by(&s), [KNOCKOUT]);
+    let marks = s.take_stage_outcome().unwrap().marks;
+    assert_eq!(marks.first(), Some(&BattleMark::Knockout), "{marks:?}");
+    let mut sorted = marks.clone();
+    sorted.sort();
+    assert_eq!(sorted, marks, "in the marks' order");
+}
+
+/// No marks for a play left before its end (a forfeit), one out of the
+/// stage (its life ran out), or a stage only watched.
+#[test]
+fn a_play_left_out_or_watched_has_no_marks() {
+    let song = bundled("beatucada");
+    // Left during the play.
+    let mut practice = attacks_room(3, 8);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, LONG);
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    assert!(run_until(&mut s, &clock, 60.0, 30.0).is_none());
+    let o = s.leave_now(HostTime(30.0)).expect("its outcome");
+    assert_eq!(o.mine, ddi_room::Run::Forfeit);
+    assert_eq!(o.marks, []);
+    // Nothing pressed: out, watching on to the end.
+    let (mut s, clock) = stage_session(&song, &order, false, &[]);
+    assert!(run_until(&mut s, &clock, 60.0, 400.0).is_some(), "it ends");
+    assert!(s.player.failed());
+    let o = s.take_stage_outcome().unwrap();
+    assert!(
+        !o.watched && matches!(o.mine, ddi_room::Run::Out { .. }),
+        "{:?}",
+        o.mine
+    );
+    assert_eq!(o.marks, []);
+    // Watched.
+    let mut watching = attacks_room(3, 8);
+    let mut now = 0;
+    let order = super::begin_watching(&song, &mut watching, &mut now, LONG);
+    let (mut s, clock) = stage_session(&song, &order, false, &[]);
+    assert!(run_until(&mut s, &clock, 60.0, 400.0).is_some(), "it ends");
+    let o = s.take_stage_outcome().unwrap();
+    assert!(o.watched);
+    assert_eq!(o.marks, []);
+}

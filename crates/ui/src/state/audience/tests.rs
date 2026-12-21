@@ -1109,6 +1109,7 @@ fn public_part(mut t: StageTable) -> StageTable {
         row.run = None;
     }
     t.summary = None;
+    t.marks = Vec::new();
     t
 }
 

@@ -215,6 +215,12 @@ pub struct StageOutcome {
     /// stage, where it could not (`PlaySession::take_stage_outcome` sets
     /// it; one quiet line on the stage's results).
     pub chat: Option<ddi_chat::live::Trouble>,
+    /// Round A1: the local player's battle marks, highest first, as their
+    /// play's end read them (`marks`; `PlaySession::take_stage_outcome`
+    /// sets them): kept by their own client for the stage's results,
+    /// never reported to the room. None for a play left, failed or
+    /// watched.
+    pub marks: Vec<ddi_library::announcer::BattleMark>,
 }
 
 /// An attack against the local player, as its warning shows it
@@ -2892,6 +2898,7 @@ impl Battle {
                 summary,
                 watched,
                 chat: None,
+                marks: Vec::new(),
             };
         }
         let (ranking, drawn) = self.rank_now(&self.entrants_as((!watched).then_some(mine)));
@@ -2909,6 +2916,7 @@ impl Battle {
             }),
             watched,
             chat: None,
+            marks: Vec::new(),
         }
     }
 
@@ -3145,6 +3153,7 @@ fn report_quietly(room: &mut RoomClient, outcome: StageOutcome) -> Reported {
         .is_some_and(|r| room.attacks_played(&r));
     room.set_stage_summary(outcome.stage, outcome.summary);
     room.set_chat_trouble(outcome.stage, outcome.chat);
+    room.set_stage_marks(outcome.stage, outcome.marks);
     let taken = room.saying_refusal(|room| {
         room.report_played(
             outcome.stage,
@@ -3255,6 +3264,7 @@ pub fn forfeit(
         summary: None,
         watched: me.is_none(),
         chat: None,
+        marks: Vec::new(),
     })
 }
 

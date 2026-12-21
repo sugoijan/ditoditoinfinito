@@ -173,6 +173,18 @@ fn outcome_line(o: &crate::battle::StageOutcome) -> String {
     )
 }
 
+/// A stage's outcome as its trace keeps it: as it was pinned, without the
+/// player's marks (round A1: the field came after the pins, kept for the
+/// stage's results and pinned by `marks.rs`'s tests), so that a pin
+/// moving says the stage itself moved.
+pub(super) fn outcome_traced(o: &crate::battle::StageOutcome) -> String {
+    let o = crate::battle::StageOutcome {
+        marks: Vec::new(),
+        ..o.clone()
+    };
+    format!("{o:?}").replacen(", marks: []", "", 1)
+}
+
 /// A stage's pin as its file keeps it: its name, its trace's digest and
 /// frames, and `read` (its [`readable`] lines).
 pub(super) fn pin(name: &str, trace: &str, read: &str) -> String {
@@ -244,7 +256,11 @@ fn traced(s: &mut PlaySession<FakeAudio, FakeInputs>, clock: &Clock, limit: f64)
         }
     }
     let outcome = s.take_stage_outcome();
-    out.push_str(&format!("outcome {outcome:?}\n"));
+    let kept = match &outcome {
+        Some(o) => format!("Some({})", outcome_traced(o)),
+        None => "None".into(),
+    };
+    out.push_str(&format!("outcome {kept}\n"));
     out.push_str(&format!("told {:?}\n", s.battle_told()));
     let read = readable(outcome.as_ref(), s.battle_told());
     (out, read)
@@ -333,7 +349,11 @@ fn practice_on(
         order.chart.index,
         &rules_of(settings, &order, song),
     );
-    out.push_str(&format!("left {left:?}\n"));
+    let kept = match &left {
+        Ok(o) => format!("Ok({})", outcome_traced(o)),
+        Err(e) => format!("Err({e:?})"),
+    };
+    out.push_str(&format!("left {kept}\n"));
     match &left {
         Ok(o) => read.push_str(&format!("  left at its prompt: {}\n", outcome_line(o))),
         Err(e) => read.push_str(&format!("  left at its prompt: {e}\n")),
