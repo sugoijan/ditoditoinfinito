@@ -9,7 +9,7 @@
 //! [`ddi_rating::EXPECTED_PARTS`]). Nothing of it is stored: the ratings'
 //! kept caches hold a few numbers a chart, and this is some kilobytes.
 //!
-//! A play reads it once, as it begins ([`known`]): pending, failed or
+//! A play reads it once, as it begins ([`known_of`]): pending, failed or
 //! outside the estimator's domain, that play reads today's bands from its
 //! start to its end. The shells ask ([`to_make`]), make it where they make the
 //! ratings, and put the answer back ([`put`]).
@@ -88,6 +88,22 @@ fn wanted(settings: &Settings) -> bool {
 /// What is known of chart `digest`'s expectation (none: never asked).
 pub fn known(digest: ChartDigest) -> Option<Known> {
     with(|k| k.known.get(&digest).cloned())
+}
+
+/// What the estimator says of a chart it never reads ([`may_read`]): its
+/// own refusal's words, English, for the log.
+const NEVER_READ: &str = "estimate requires an original dance-single chart";
+
+/// What is known of the expectation of `song`'s chart `chart`, as a play
+/// reads it: outside the estimator's domain where it never reads the
+/// chart ([`may_read`]: such a chart is never asked for, so nothing is
+/// kept of its digest, and none is hashed), else what is kept
+/// ([`known`]).
+pub fn known_of(song: &Song, chart: usize) -> Option<Known> {
+    if !may_read(song, chart) {
+        return Some(Known::Missing(Missing::Outside(NEVER_READ.into())));
+    }
+    known(song.chart_digest(chart))
 }
 
 /// Whether a play about to start should have its chart's expectation
@@ -199,8 +215,15 @@ mod tests {
         put(d, Ok(levels.clone()));
         assert_eq!(known(d), Some(Known::Ready(Arc::new(levels))));
         assert!(!ask(d));
+        assert_eq!(known_of(&song, 1), known(d));
         let double = song.chart_digest(2);
         assert!(!may_read(&song, 2), "dance-double");
+        // Never read, so outside the domain with nothing kept of it.
+        assert_eq!(known(double), None);
+        assert_eq!(
+            known_of(&song, 2),
+            Some(Known::Missing(Missing::Outside(NEVER_READ.into())))
+        );
         assert!(ask(double));
         let outside = make(&song, 2);
         assert!(matches!(outside, Err(Missing::Outside(_))));

@@ -337,7 +337,7 @@ impl Remarks {
     /// ([`ddi_ui::state::history::model::usual_before`]) and the chart's
     /// expectation made before the play ([`ddi_ui::state::expected`]),
     /// read at that usual; else why there is none (a chart the estimator
-    /// never reads, [`ddi_ui::state::expected::may_read`]: outside its
+    /// never reads, [`ddi_ui::state::expected::known_of`]: outside its
     /// domain). Never makes anything.
     pub fn before(
         history: &ddi_ui::state::history::History,
@@ -374,15 +374,8 @@ impl Remarks {
         };
         // A chart the estimator never reads is never asked for (the
         // shells ask only where it may): outside its domain, in its own
-        // words, never "not ready" (review 8).
-        if !expected::may_read(song, chart) {
-            out.expectation = Some(Err(Fallback::Outside(
-                "estimate requires an original dance-single chart".into(),
-            )));
-            return out;
-        }
-        let digest = song.chart_digest(chart);
-        out.expectation = Some(match expected::known(digest) {
+        // words, never "not ready" (review 8), as the store answers.
+        out.expectation = Some(match expected::known_of(song, chart) {
             None | Some(Known::Pending) => Err(Fallback::NotReady),
             Some(Known::Missing(why)) => Err(why.into()),
             Some(Known::Ready(levels)) => expectation_at(&levels, u)
