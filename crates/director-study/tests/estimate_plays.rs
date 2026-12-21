@@ -50,10 +50,13 @@ use ddi_chart::{NoteKind, Song};
 // A curve of the ten levels made monotone, and read at a level (the
 // expected accuracy there): the study's.
 use ddi_director_study::expect::{at_level, monotone};
-use ddi_engine::cpu::{CPU_LEVELS_V2, CpuPlay, MINE_RESPONSE_V0, Plan, Skills, Strength};
+use ddi_engine::cpu::{
+    CPU_LEVELS_V2, CpuPlay, MINE_RESPONSE_V0, Plan, SKILL_NAMES, Skills, Strength,
+};
 use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty};
 use ddi_engine::transform::Turn;
+use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
 use ddi_ui::state::history::{
     Ask, ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayEntry, PlayLog, PlayRecord, PlaySetup,
     PlaySummary, RECORD_VERSION, RulesetKey, Worked, new_entry, play_id, replay, rework,
@@ -128,10 +131,40 @@ fn band(v: f64, edges: &[(&'static str, f64)]) -> &'static str {
 struct ChartFacts {
     curve: [f64; 10],
     groups: Vec<&'static str>,
+    /// The whole level song select shows: the estimate's where it
+    /// qualifies, else the chart's own meter (round C2).
+    shown: u32,
+    /// Its strongest numeric spoke at its shown level, by name (round C2).
+    kind: &'static str,
+    /// Its source notes (round C2).
+    notes: f64,
+}
+
+/// The strongest numeric spoke of a profile, by name.
+fn strongest(profile: Option<[ProfileSpoke; 8]>) -> &'static str {
+    profile
+        .into_iter()
+        .flatten()
+        .zip(SKILL_NAMES)
+        .filter_map(|(s, name)| match s {
+            ProfileSpoke::Numeric(v) => Some((v, name)),
+            _ => None,
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or("no numeric spoke", |(_, name)| name)
 }
 
 fn chart_facts(song: &Song, index: usize) -> Result<ChartFacts, String> {
     let e = ddi_rating::estimate_for_song_select(song, index)?;
+    // As the game keeps it.
+    let kept = serde_json::to_string(&e)
+        .ok()
+        .and_then(|j| ChartEstimate::from_rating_json(&j));
+    let shown = match &kept {
+        Some(k) if k.scalar => u32::from(k.level),
+        _ => song.charts[index].meter,
+    };
+    let kind = strongest(kept.and_then(|k| k.profile));
     let player = Player::new(song, index, ddi::ruleset(&TARGET), PlayOptions::default());
     let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut heads, mut mines, mut long) = (0u32, 0u32, 0u32);
@@ -172,6 +205,9 @@ fn chart_facts(song: &Song, index: usize) -> Result<ChartFacts, String> {
                 "number from the network"
             },
         ],
+        shown,
+        kind,
+        notes,
     })
 }
 
@@ -437,8 +473,25 @@ fn under_target(
     }
 }
 
-/// The study over the plays in `plays` and the songs in `songs`.
-fn study(plays: &Path, songs: &[PathBuf]) -> Study {
+/// The plays taken from `plays` over the songs in `songs`, in the order
+/// read; the counts of what was read, taken and left out (in a [`Study`]),
+/// each chart's facts by digest, and the charts in the order first taken
+/// ([`Taken::chart`] indexes them). The study's and round C2's.
+struct Taking {
+    counts: Study,
+    facts: HashMap<ddi_chart::ChartDigest, Option<ChartFacts>>,
+    charts: Vec<ddi_chart::ChartDigest>,
+    taken: Vec<Taken>,
+}
+
+impl Taking {
+    fn facts_of(&self, chart: usize) -> &ChartFacts {
+        self.facts[&self.charts[chart]].as_ref().unwrap()
+    }
+}
+
+/// The plays in `plays` taken over the songs in `songs` ([`Taking`]).
+fn take(plays: &Path, songs: &[PathBuf]) -> Taking {
     let mut s = Study::default();
     let (files, unread, kept) = read_plays(plays);
     s.files = files;
@@ -516,6 +569,22 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
     for w in REASONS {
         s.left_out.entry(w).or_default();
     }
+    Taking {
+        counts: s,
+        facts,
+        charts,
+        taken,
+    }
+}
+
+/// The study over the plays in `plays` and the songs in `songs`.
+fn study(plays: &Path, songs: &[PathBuf]) -> Study {
+    let Taking {
+        counts: mut s,
+        facts,
+        charts,
+        taken,
+    } = take(plays, songs);
     s.taken = taken.len();
     s.charts = charts.len();
     let curve_of = |c: usize| &facts[&charts[c]].as_ref().unwrap().curve;
@@ -1914,3 +1983,11 @@ fn the_remarks_study_counts_cpu_plays() {
     assert_eq!(remarks_report(&again).1, tsv);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// Round C2: a player's level on the estimate's scale from their kept plays
+// (`estimate_plays_level`), in a module of its own beside this file
+// (`estimate_plays/level.rs`) that reads, takes and places plays with this
+// file's own `take` and `placement`, and makes its made-up plays with
+// `keep_cpu_play`.
+#[path = "estimate_plays/level.rs"]
+mod level;
