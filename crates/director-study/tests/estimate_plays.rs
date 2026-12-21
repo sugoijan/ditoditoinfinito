@@ -946,18 +946,10 @@ fn keep_cpu_play(
 
 /// Every bundled original Single chart: (song folder, song, index).
 fn bundled_single() -> Vec<(String, Song, usize)> {
-    let mut files = Vec::new();
-    simfiles(&bundled_songs(), &mut files);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let songs = ddi_library::bundled_charts::songs(&root).expect("the bundled songs read");
     let mut out = Vec::new();
-    for f in files {
-        let id = f
-            .parent()
-            .unwrap()
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .to_string();
-        let song = read_song(&f).unwrap();
+    for (id, song) in songs {
         for (i, c) in song.charts.iter().enumerate() {
             if c.layout == "dance-single" && c.derivation.is_none() {
                 out.push((id.clone(), song.clone(), i));
