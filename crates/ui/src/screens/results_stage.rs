@@ -3160,12 +3160,16 @@ impl ResultsScreen {
                         .iter()
                         .find_map(|n| n.strip_prefix("Stand")?.parse::<usize>().ok())
                 });
-                // A mark's icon (round A1): its name shown.
-                let mark = target.as_ref().and_then(|t| {
-                    t.chain
-                        .iter()
-                        .find_map(|n| n.strip_prefix("Mark")?.parse::<usize>().ok())
-                });
+                // A mark's icon (round A1): its name shown. A chip names
+                // nothing under the pointer, so it is no hover to draw.
+                let mark = target
+                    .as_ref()
+                    .filter(|_| marks_look() == MarksLook::Icons)
+                    .and_then(|t| {
+                        t.chain
+                            .iter()
+                            .find_map(|n| n.strip_prefix("Mark")?.parse::<usize>().ok())
+                    });
                 let pointed = row.and_then(|k| self.stage_lines.borrow().get(k).copied());
                 if let Some(sm) = &mut self.stage
                     && (sm.pointed != pointed || sm.mark_hover != mark)

@@ -2723,3 +2723,31 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
     super::results::picture_marks_as(None);
     super::results::forget_tab();
 }
+
+/// The chips look names nothing under the pointer: moving from chip to
+/// chip on the player's line builds no table for a redraw, only the one
+/// the pointer's target asks (cleanup 11).
+#[test]
+fn the_pointer_over_the_chips_redraws_nothing() {
+    use crate::state::room::stage_tables_asked;
+    super::results::forget_tab();
+    combined(false);
+    let env = env();
+    let (room, order) = middle_stage(true);
+    room.borrow_mut()
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
+    super::results::picture_marks_as(None);
+    let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
+    // Onto the player's line first: the line pointed at is drawn once.
+    let at = h.centre("Mark0");
+    h.hover(at);
+    h.run(0.1);
+    let before = stage_tables_asked();
+    for k in [1, 2, 3, 0] {
+        let at = h.centre(&format!("Mark{k}"));
+        h.hover(at);
+    }
+    // Four pointer moves (12 where each chip was a hover to draw).
+    assert_eq!(stage_tables_asked() - before, 4);
+    super::results::forget_tab();
+}
