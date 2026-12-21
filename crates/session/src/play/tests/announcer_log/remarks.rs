@@ -399,8 +399,13 @@ fn a_chart_the_estimator_never_reads_falls_back_as_outside() {
         history.add(format!("{:015}-{i:04}", 2_000 + i), summary);
     }
     let found = Remarks::before(&history, true, &song, DOUBLE, &settings);
+    // In the estimator's own words (the log's).
     assert!(
-        matches!(&found.expectation, Some(Err(Fallback::Outside(_)))),
+        matches!(
+            &found.expectation,
+            Some(Err(Fallback::Outside(why)))
+                if why == "estimate requires an original dance-single chart"
+        ),
         "{found:?}"
     );
     // Kept with that reason.
