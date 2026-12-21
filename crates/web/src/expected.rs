@@ -210,7 +210,13 @@ fn heard(data: JsValue) {
     let read: Option<ChartDigest> = get("digest")
         .and_then(|d| d.as_string())
         .and_then(|d| d.parse().ok());
-    if read != Some(digest) {
+    if get("error").is_some_and(|v| v.is_string()) {
+        // The worker's error reading the chart's text, which it answers
+        // with no digest (so before the digest's check, or it would be
+        // said as another chart read back): its words may name the
+        // chart's own text, so its kind alone.
+        failed(digest, "the chart did not read");
+    } else if read != Some(digest) {
         failed(digest, "the chart read back is another");
     } else if let Some(why) = get("outside").and_then(|v| v.as_string()) {
         expected::put(digest, Err(Missing::Outside(why)));
@@ -219,10 +225,6 @@ fn heard(data: JsValue) {
         .and_then(|v| levels_of(&Array::from(&v)))
     {
         expected::put(digest, Ok(levels));
-    } else if get("error").is_some_and(|v| v.is_string()) {
-        // The estimator's error reading the chart: its words may name the
-        // chart's own text, so its kind alone.
-        failed(digest, "the chart did not read");
     } else {
         failed(digest, "the worker's answer did not read");
     }
