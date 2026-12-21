@@ -11,41 +11,11 @@
 //! sort together: `<players>-<marks>-<w>x<h>-<lang>-<mode>-<n><tab>-<look>.png`.
 
 mod common;
-use common::stage::{self, How, room, ui_sized, view};
+use common::stage::{self, How, room, view};
 use ddi_library::announcer::BattleMark;
-use ddi_room::RunDetail;
 use ddi_ui::Ui;
-use ddi_ui::screens::data::ResultsKind;
-use ddi_ui::screens::results::{
-    MarksLook, ResultsActions, ResultsScreen, StageView, picture_marks_as,
-};
-use ddi_ui::screens::sample;
+use ddi_ui::screens::results::{MarksLook, StageView, picture_marks_as};
 use ddi_ui::state::room::{SharedRoom, StageOrder};
-
-/// How the starter at `place` (from 0) went.
-fn detail(place: usize, out: bool) -> RunDetail {
-    let p = place as u32;
-    RunDetail {
-        percent: Some(9_900 - 180 * place as i32),
-        grade: if out {
-            "F".into()
-        } else {
-            ["AAA", "AA", "A", "B", "C"][place.min(4)].into()
-        },
-        life_ppm: if out {
-            0
-        } else {
-            1_000_000 - 40_000 * p.min(20)
-        },
-        out_at_ms: out.then_some(61_000 + 7_000 * u64::from(p)),
-        max_combo: 300u32.saturating_sub(15 * p),
-        tiers: vec![220u32.saturating_sub(8 * p), 60, 10 + 3 * p, 5, 2, 1, 2 + p],
-        attacks: Some(9u32.saturating_sub(p)),
-        received: Some(1 + (p * 3) % 7),
-        shocks: Some((p * 5) % 11),
-        ..RunDetail::default()
-    }
-}
 
 /// `players` (with the player) in a match of three, its first stage
 /// played, the player first, the last one out, with `marks` the player's.
@@ -58,7 +28,7 @@ fn case(players: usize, marks: &[BattleMark]) -> (SharedRoom, StageOrder) {
         summary: true,
     };
     let stage = stage::play(&r, &order, how, &|place, i, out| {
-        let mut d = detail(place, out);
+        let mut d = stage::detail(place, out);
         if i == 0 {
             (d.attacks, d.received, d.shocks) = (Some(4), Some(2), Some(0));
         }
@@ -66,29 +36,6 @@ fn case(players: usize, marks: &[BattleMark]) -> (SharedRoom, StageOrder) {
     });
     r.borrow_mut().set_stage_marks(stage.stage, marks.to_vec());
     (r, stage)
-}
-
-/// The tabs pictured: their names as the debug state says them, and
-/// their buttons (Combined has no Stage tab: its one table is the
-/// Standings').
-const TABS: [(&str, &str); 3] = [
-    ("stage", "Tab.Stage"),
-    ("standings", "Tab.Standings"),
-    ("stats", "Tab.Stats"),
-];
-
-/// A phone's column scrolled until the tabs are near its top.
-fn scroll_to_tabs(ui: &mut Ui) {
-    for _ in 0..40 {
-        let Some(b) = TABS.iter().find_map(|(_, b)| ui.bounds(b)) else {
-            return;
-        };
-        if b[1] < 140.0 {
-            return;
-        }
-        common::ui::key(ui, "ArrowDown", "ArrowDown");
-        common::ui::frames(ui, 0.1);
-    }
 }
 
 /// The marks' tag in a picture's name.
@@ -105,26 +52,12 @@ fn opened(
     lang: &str,
     look: MarksLook,
 ) -> (Ui, ddi_ui::screens::Env) {
-    assert!(ddi_l10n::set_language(lang));
     picture_marks_as(Some(look));
-    let (env, theme) = stage::env();
-    let mut ui = ui_sized(&theme, size);
-    let mut data = sample::results();
-    data.kind = ResultsKind::Stage;
-    ui.push(
-        ResultsScreen::new(env.clone(), data, ResultsActions::default())
-            .with_room(room.clone(), stage.stage),
-    );
-    common::ui::frames(&mut ui, 1.0);
-    for _ in 0..3 {
-        common::ui::key(&mut ui, "ArrowLeft", "ArrowLeft");
-        common::ui::frames(&mut ui, 0.1);
-    }
-    common::ui::frames(&mut ui, 4.0);
-    (ui, env)
+    stage::opened(room, stage, size, lang, false)
 }
 
-/// Each tab of [`TABS`] the results have pictured, in `look`; the debug
+/// The tabs the marks show on pictured (Stage and Stats; Combined has no
+/// Stage tab: its one table is the Standings'), in `look`; the debug
 /// state at the end.
 #[allow(clippy::too_many_arguments)]
 fn pictures_of(
@@ -146,24 +79,17 @@ fn pictures_of(
         size[1]
     );
     let combined = mode.contains("combined");
-    for (n, (tab, button)) in TABS.iter().enumerate() {
-        // Stage and Stats; Combined's table and Stats.
-        if ui.actor(button).is_none() || (*tab == "standings" && !combined) {
+    for (n, (tab, button)) in stage::TABS.iter().enumerate() {
+        // Stage and Stats; Combined's table and Stats; never the Graphs.
+        let shown = match *tab {
+            "standings" => combined,
+            "graphs" => false,
+            _ => true,
+        };
+        if ui.actor(button).is_none() || !shown {
             continue;
         }
-        for _ in 0..4 {
-            let now = serde_json::to_value(view(&env).tab).unwrap();
-            if now == *tab {
-                break;
-            }
-            common::ui::key(&mut ui, "ArrowRight", "ArrowRight");
-            common::ui::frames(&mut ui, 0.3);
-        }
-        assert_eq!(serde_json::to_value(view(&env).tab).unwrap(), *tab, "{tag}");
-        if size[0] < size[1] || size[0] < 900 {
-            scroll_to_tabs(&mut ui);
-        }
-        common::ui::frames(&mut ui, 0.3);
+        stage::show_tab(&mut ui, &env, n, size, &tag);
         pictures.shot(&mut ui, size, &format!("{tag}-{n}{tab}-{look_tag}.png"));
     }
     view(&env)
