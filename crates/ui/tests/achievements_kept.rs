@@ -36,7 +36,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use ddi_achievements::{FreeplayPlay, Group, Origin, Progress, Rules};
-use ddi_achievements::{GoalId, play::check};
+use ddi_achievements::{
+    GoalId,
+    play::{check, life_ran_out},
+};
 use ddi_chart::{ChartDigest, NoteKind, Song};
 use ddi_engine::rules::ddi::{self, DdiOptions};
 use ddi_engine::rules::presets;
@@ -159,19 +162,9 @@ impl Left {
 /// The holds and rolls of `song`'s chart `index` as `options` play it
 /// under `rules` (after its turn and cut): what `FreeplayPlay::of` takes.
 fn holds_as_played(song: &Song, index: usize, rules: &RulesetKey, options: &PlayOptions) -> u32 {
-    let player = Player::new(song, index, rules.build(&song.charts[index]), *options);
-    player
+    Player::new(song, index, rules.build(&song.charts[index]), *options)
         .judge()
-        .notes()
-        .iter()
-        .filter(|n| {
-            n.judgeable
-                && matches!(
-                    n.note.kind,
-                    NoteKind::HoldHead { .. } | NoteKind::RollHead { .. }
-                )
-        })
-        .count() as u32
+        .hold_count()
 }
 
 /// DDI's lamp back from the history's ([`Lamp::played`] maps each of
@@ -278,7 +271,7 @@ fn kept_play(
             holds,
         );
         return Ok(Asked {
-            ran_out: ran_out(&record.ruleset, &results) && !results.failed && !results.quit,
+            ran_out: life_ran_out(&record.ruleset, &results) && !results.failed && !results.quit,
             play,
             way: Way::JudgedAgain,
             holds_known: true,
@@ -301,12 +294,6 @@ fn kept_play(
         ended: record.ended,
         time: record.time,
     })
-}
-
-/// Whether the gauge said failed at some point (`Results::gauge_failed_at`),
-/// as the goals read it (Dancing☆Onigiri's word is left to the play).
-fn ran_out(rules: &RulesetKey, results: &Results) -> bool {
-    results.gauge_failed_at.is_some() && rules.id != "danoni"
 }
 
 /// The goals' play from a kept play's record, its summary as worked out

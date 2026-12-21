@@ -79,8 +79,8 @@ impl FreeplayPlay {
     /// The play a finished Freeplay play's results make: its song's id,
     /// the digest of the chart played, its ruleset and options as played,
     /// and `holds`, the holds and rolls of the chart as it was played
-    /// (after its turn and cut): those neither kept nor let go had their
-    /// head missed.
+    /// (after its turn and cut: `Judge::hold_count` of the play's own
+    /// player): those neither kept nor let go had their head missed.
     pub fn of(
         origin: Origin,
         song: &str,
@@ -128,7 +128,7 @@ impl FreeplayPlay {
 /// "failed" means life under the gauge's border (most start under it),
 /// not life run out, and the play is checked at its end: left to the
 /// play's own word, an open question.
-fn life_ran_out(ruleset: &RulesetKey, results: &Results) -> bool {
+pub fn life_ran_out(ruleset: &RulesetKey, results: &Results) -> bool {
     results.gauge_failed_at.is_some() && ruleset.id != "danoni"
 }
 
