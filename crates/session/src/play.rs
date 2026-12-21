@@ -1912,16 +1912,14 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // where the player competes (a watched stage has none): kept
             // for the stage's results (round A1), which show them whatever
             // was said.
-            if self.stage_marks.is_none()
-                && self
-                    .end_reached(self.player.judge_time(HostTime(judge_now)))
-                    .1
-            {
+            if self.stage_marks.is_none() && self.end_reached(judged_to).1 {
                 self.stage_marks = Some(self.marks_now());
             }
-            let marks = self.stage_marks.clone().unwrap_or_default();
-            self.announcer
-                .stage_play_end_marked(&mut *self.audio, now, || marks);
+            self.announcer.stage_play_end_marked(
+                &mut *self.audio,
+                now,
+                self.stage_marks.as_deref().unwrap_or_default(),
+            );
             self.settle_told();
         }
 

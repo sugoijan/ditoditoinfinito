@@ -236,26 +236,25 @@ pub fn end_lines_of(failed: bool, full: FullCombo, lamp: Option<DdiLamp>) -> Vec
 /// The lines of a battle stage's play's end ([`end_lines_of`]), with the
 /// play's marks (`crate::battle::marks`): under DDI, where the end says
 /// cleared (a plain Clear, Absolute Dito), the highest mark earned in its
-/// place (`marks` gives them highest first, as
-/// `crate::battle::marks::earned` does; it is called there alone, at
-/// most once); with a lamp above Clear the lamp's line and no mark;
-/// failed, none. The marks as asked for, where they were.
+/// place (`marks` has them highest first, as
+/// `crate::battle::marks::earned` gives them; they are read there
+/// alone); with a lamp above Clear the lamp's line and no mark;
+/// failed, none. The marks, where they were read.
 pub fn stage_end_lines(
     failed: bool,
     full: FullCombo,
     lamp: Option<DdiLamp>,
-    marks: impl FnOnce() -> Vec<ddi_library::announcer::BattleMark>,
-) -> (Vec<Line>, Option<Vec<ddi_library::announcer::BattleMark>>) {
+    marks: &[ddi_library::announcer::BattleMark],
+) -> (Vec<Line>, Option<&[ddi_library::announcer::BattleMark]>) {
     let lines = end_lines_of(failed, full, lamp);
     if lamp.is_none() || lines != [Line::Cleared] {
         return (lines, None);
     }
-    let earned = marks();
-    let lines = match earned.first() {
+    let lines = match marks.first() {
         Some(&mark) => vec![Line::Mark(mark)],
         None => lines,
     };
-    (lines, Some(earned))
+    (lines, Some(marks))
 }
 
 /// What the last frame of a play knew, for what the next one raises.

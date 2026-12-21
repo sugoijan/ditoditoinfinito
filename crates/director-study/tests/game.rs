@@ -305,18 +305,13 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
             } else {
                 FullCombo::None
             };
-            let mut asked = false;
-            let (game, read) = moments::stage_end_lines(failed, full, Some(lamp), || {
-                asked = true;
-                earned.clone()
-            });
+            let (game, read) = moments::stage_end_lines(failed, full, Some(lamp), &earned);
             let what = format!("{name} {earned:?}");
             assert_eq!(game.len(), want.len(), "{what}: {game:?} {want:?}");
             for ((kind, line), g) in want.iter().cloned().zip(game) {
                 kind_line(kind, line, g);
             }
             let cleared_place = matches!(want[..], [("cleared" | "end_mark", _)]);
-            assert_eq!(asked, cleared_place, "{what}");
             assert_eq!(read.is_some(), cleared_place, "{what}");
         }
     }
@@ -344,7 +339,7 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
         } else {
             FullCombo::None
         };
-        let (game, _) = moments::stage_end_lines(lamp == Lamp::Failed, full, Some(lamp), || earned);
+        let (game, _) = moments::stage_end_lines(lamp == Lamp::Failed, full, Some(lamp), &earned);
         let want = study::end_of(&facts, true);
         assert_eq!(game.len(), want.len(), "{id}");
         for ((kind, line), g) in want.into_iter().zip(game) {
