@@ -47,7 +47,7 @@ fn practice(stages: u16, cpus: usize) -> SharedRoom {
 
 /// A practice room of `stages` stages against `cpus` CPUs, with or
 /// without attacks.
-fn practice_with(stages: u16, cpus: usize, attacks: bool) -> SharedRoom {
+pub(super) fn practice_with(stages: u16, cpus: usize, attacks: bool) -> SharedRoom {
     let room = RoomClient::shared(0, 1);
     room.borrow_mut().set_rules_seen(true);
     let mut rules = room.borrow().rules().clone();
@@ -71,9 +71,9 @@ fn practice_with(stages: u16, cpus: usize, attacks: bool) -> SharedRoom {
 
 /// How a competitor of a test's stage went.
 #[derive(Clone)]
-struct Went {
-    finish: Finish,
-    detail: RunDetail,
+pub(super) struct Went {
+    pub finish: Finish,
+    pub detail: RunDetail,
 }
 
 fn went(percent: i32, grade: &str, life: f64, combo: u32, tiers: [u32; 7]) -> Went {
@@ -101,7 +101,11 @@ fn out(mut w: Went, at_ms: u64) -> Went {
 /// does: `groups` are the ranking's groups, best first, each the indexes
 /// of its starters (0 the local player, then the CPUs as seated), with
 /// how each went.
-fn play(room: &SharedRoom, groups: &[&[usize]], how: &dyn Fn(usize) -> Went) -> StageOrder {
+pub(super) fn play(
+    room: &SharedRoom,
+    groups: &[&[usize]],
+    how: &dyn Fn(usize) -> Went,
+) -> StageOrder {
     let mut r = room.borrow_mut();
     let s = song();
     r.pick(&s, &s.charts[0]).unwrap();
@@ -225,7 +229,7 @@ fn view(env: &Env) -> super::results::StageView {
 }
 
 /// By place: 0 best. Everyone still in, a little worse each.
-fn descending(i: usize) -> Went {
+pub(super) fn descending(i: usize) -> Went {
     let i = i as u32;
     went(
         9_900 - 300 * i as i32,

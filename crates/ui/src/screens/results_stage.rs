@@ -3276,4 +3276,89 @@ mod tests {
             ]
         );
     }
+
+    /// The player's line makes room for their marks (its name moved up,
+    /// its counts moved on) only where one shows (review 9, F28): at any
+    /// width, tall or short, either a mark or the count of those dropped
+    /// is drawn, or the line is what it is without marks. The latter only
+    /// beside a chart's mark, which has the line under the name already:
+    /// the name's room always holds a count's chip or an icon, and a tall
+    /// line's has more.
+    #[test]
+    fn a_line_never_makes_room_for_marks_that_do_not_fit() {
+        use crate::screens::results_stage_tests::{Went, descending, play, practice_with};
+        let env = crate::screens::test_kit::env();
+        let (mut some, mut none) = (0, 0);
+        for (stepped, large) in [(false, false), (false, true), (true, false), (true, true)] {
+            let how = |i: usize| {
+                let mut w: Went = descending(i);
+                if stepped {
+                    w.detail.chart = Some("Challenge".into());
+                    w.detail.harder = true;
+                }
+                if large {
+                    w.detail.tiers = vec![8_888; 7];
+                }
+                w
+            };
+            let room = practice_with(3, 3, true);
+            let order = play(&room, &[&[0], &[1], &[2], &[3]], &how);
+            let r = room.borrow();
+            let bare = r.stage_table(order.stage).expect("its table");
+            // The player's line, drawn.
+            let line = |marks: &[BattleMark], look, layout, w: f32, h| {
+                let table = StageTable {
+                    marks: marks.to_vec(),
+                    ..bare.clone()
+                };
+                let draw = MarksDraw {
+                    look,
+                    icons: None,
+                    named: Named::None,
+                };
+                let mut out = Vec::new();
+                standings_at(
+                    &env,
+                    &*r,
+                    &table,
+                    [0.0, 0.0, w],
+                    h,
+                    None,
+                    0,
+                    None,
+                    &Moment::AFTER,
+                    (layout, &[]),
+                    Some(&draw),
+                    &mut out,
+                );
+                let root = frame("", out);
+                let path = hit::find(&root, "Stand0").expect("the player's line");
+                hit::actor_at(&root, &path).expect("the line").clone()
+            };
+            for w in (120..=1300).step_by(20).map(|w| w as f32) {
+                for h in [None, Some(130.0), Some(190.0), Some(400.0)] {
+                    for layout in [Layout::Stage, Layout::Combined] {
+                        let without = line(&[], MarksLook::Chips, layout, w, h);
+                        for look in [MarksLook::Chips, MarksLook::Icons] {
+                            for marks in [&BattleMark::ALL[..], &BattleMark::ALL[2..3]] {
+                                let with = line(marks, look, layout, w, h);
+                                let shown = ["Mark0", "Marks.More"]
+                                    .iter()
+                                    .any(|n| hit::find(&with, n).is_some());
+                                let what = format!("{w} {h:?} {layout:?} {look:?} {stepped}");
+                                if shown {
+                                    some += 1;
+                                } else {
+                                    none += 1;
+                                    assert!(with == without, "{what}: room for nothing");
+                                    assert!(stepped, "{what}: none shown");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(some > 0 && none > 0, "{some} with a mark, {none} with none");
+    }
 }
