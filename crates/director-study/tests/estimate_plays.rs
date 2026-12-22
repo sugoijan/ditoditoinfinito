@@ -58,12 +58,21 @@ use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty};
 use ddi_engine::transform::Turn;
 use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
 use ddi_ui::state::history::{
-    Ask, ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayEntry, PlayLog, PlayRecord, PlaySetup,
-    PlaySummary, RECORD_VERSION, RulesetKey, Worked, new_entry, play_id, replay, rework,
+    Ask, Ending, PlayEntry, PlayLog, PlayRecord, PlaySummary, RulesetKey, Worked, new_entry,
+    play_id, replay, rework,
 };
 use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+
+// The songs' and the kept plays' reading, the achievements' tool's too.
+#[path = "../../ui/tests/kept/mod.rs"]
+mod kept;
+use kept::{
+    Charts, bundled, chart_key, empty_or_new, logged, made_up_record, read_folder, simfiles,
+    write_folder,
+};
 
 /// DDI Normal, Boos off, Practice on: what the estimate is of.
 const TARGET: DdiOptions = DdiOptions {
@@ -321,94 +330,15 @@ struct Study {
     groups: BTreeMap<&'static str, (Errors, f64, usize)>,
 }
 
-/// Every simfile under `dir` (one a folder, `.ssc` before `.sm`), never
-/// through a symlinked folder (review 7).
-fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
-    entries.sort();
-    let pick = ["ssc", "sm"].into_iter().find_map(|ext| {
-        entries
-            .iter()
-            .find(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)))
-    });
-    if let Some(p) = pick {
-        out.push(p.clone());
-    }
-    let folder = |p: &&PathBuf| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
-    for p in entries.iter().filter(folder) {
-        simfiles(p, out);
-    }
-}
-
-fn read_song(path: &Path) -> Option<Song> {
-    let bytes = std::fs::read(path).ok()?;
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    ddi_library::scan::parse_simfile(&ddi_library::pack::decode_text(&bytes), &ext).ok()
-}
-
-/// The charts of the songs in `dirs` whose digests are in `wanted`.
-fn songs_by_digest(
-    dirs: &[PathBuf],
-    wanted: &std::collections::HashSet<ddi_chart::ChartDigest>,
-) -> (Vec<Song>, HashMap<ddi_chart::ChartDigest, (usize, usize)>) {
-    let mut files = Vec::new();
-    for d in dirs {
-        simfiles(d, &mut files);
-    }
-    let (mut songs, mut found) = (Vec::new(), HashMap::new());
-    for f in files {
-        let Some(song) = read_song(&f) else { continue };
-        let hits: Vec<(ddi_chart::ChartDigest, usize)> = (0..song.charts.len())
-            .map(|i| (song.chart_digest(i), i))
-            .filter(|(d, _)| wanted.contains(d) && !found.contains_key(d))
-            .collect();
-        if hits.is_empty() {
-            continue;
-        }
-        for (d, i) in hits {
-            found.insert(d, (songs.len(), i));
-        }
-        songs.push(song);
-    }
-    (songs, found)
-}
-
-/// A kept play as the desktop's store has it: the play, and its summary
-/// where there is one that reads.
+/// The plays kept in `dir` ([`read_folder`]), each with its summary: how
+/// many files there were, how many of them did not read, and the plays.
 fn read_plays(dir: &Path) -> (usize, usize, Vec<(PlayEntry, PlaySummary)>) {
-    let mut names: Vec<PathBuf> = std::fs::read_dir(dir)
-        .map(|d| d.flatten().map(|e| e.path()).collect())
-        .unwrap_or_default();
-    names.sort();
-    let (mut files, mut unread, mut out) = (0, 0, Vec::new());
-    for path in names {
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if !name.ends_with(".json") || name.ends_with(".summary.json") {
-            continue;
-        }
-        files += 1;
-        let read = || -> Option<(PlayEntry, PlaySummary)> {
-            let entry = PlayEntry::from_json(&std::fs::read_to_string(&path).ok()?).ok()?;
-            let summary = std::fs::read_to_string(
-                path.with_file_name(name.replace(".json", ".summary.json")),
-            )
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .or_else(|| PlaySummary::from_record(&entry.record).ok())?;
-            Some((entry, summary))
-        };
-        match read() {
-            Some(p) => out.push(p),
-            None => unread += 1,
-        }
-    }
-    (files, unread, out)
+    let (files, read) = read_folder(dir);
+    let plays: Vec<_> = read
+        .into_iter()
+        .filter_map(|(entry, summary)| Some((entry, summary?)))
+        .collect();
+    (files, files - plays.len(), plays)
 }
 
 /// Why a play is left out by its record's own facts, in [`REASONS`]'s
@@ -509,18 +439,18 @@ fn take(plays: &Path, songs: &[PathBuf]) -> Taking {
         }
     }
     let wanted = first.iter().map(|(_, _, r)| r.chart.digest).collect();
-    let (library, found) = songs_by_digest(songs, &wanted);
+    let mut library = Charts::default();
+    library.add_folders(songs, &wanted);
     let mut facts: HashMap<ddi_chart::ChartDigest, Option<ChartFacts>> = HashMap::new();
     let mut charts: Vec<ddi_chart::ChartDigest> = Vec::new();
     let mut taken: Vec<Taken> = Vec::new();
     let target = target_key();
     for (entry, summary, record) in first {
         let digest = record.chart.digest;
-        let Some(&(song_i, index)) = found.get(&digest) else {
+        let Some((song, index)) = library.find(digest) else {
             left(&mut s, "chart not found");
             continue;
         };
-        let song = &library[song_i];
         let chart = &song.charts[index];
         if chart.layout != "dance-single" || chart.derivation.is_some() {
             left(&mut s, "not an original Single chart");
@@ -670,6 +600,40 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
     s
 }
 
+/// How a report begins, after its title: the plays kept, taken (of how
+/// many charts, where it says) and left out by reason, and the same as the
+/// TSV's rows.
+fn report_head(
+    out: &mut String,
+    row: &mut impl FnMut(&str, &str, &str, String),
+    (files, taken, charts): (usize, usize, Option<usize>),
+    left_out: &[(&str, usize)],
+) {
+    let left: Vec<String> = left_out.iter().map(|(w, n)| format!("{w} {n}")).collect();
+    let of = charts.map_or(String::new(), |c| format!(", of {c} charts"));
+    let _ = writeln!(
+        out,
+        "plays: {files} kept, {taken} taken{of}; left out: {}",
+        left.join(", ")
+    );
+    row("counts", "all", "kept", files.to_string());
+    row("counts", "all", "taken", taken.to_string());
+    if let Some(c) = charts {
+        row("counts", "all", "charts", c.to_string());
+    }
+    for (w, n) in left_out {
+        row("left out", w, "plays", n.to_string());
+    }
+}
+
+/// The plays left out by reason, in [`REASONS`]' order.
+fn by_reason(left_out: &BTreeMap<&'static str, usize>) -> Vec<(&'static str, usize)> {
+    REASONS
+        .iter()
+        .map(|w| (*w, left_out.get(w).copied().unwrap_or(0)))
+        .collect()
+}
+
 /// The printout and its TSV (section, group, measure, value).
 fn report(s: &Study) -> (String, String) {
     let mut out = String::new();
@@ -683,27 +647,8 @@ fn report(s: &Study) -> (String, String) {
         ddi_rating::ESTIMATOR,
         ddi_rating::SCALE
     );
-    let left: Vec<String> = REASONS
-        .iter()
-        .map(|w| format!("{w} {}", s.left_out.get(w).copied().unwrap_or(0)))
-        .collect();
-    let _ = writeln!(
-        out,
-        "plays: {} kept, {} taken; left out: {}",
-        s.files,
-        s.taken,
-        left.join(", ")
-    );
-    row("counts", "all", "kept", s.files.to_string());
-    row("counts", "all", "taken", s.taken.to_string());
-    for w in REASONS {
-        row(
-            "left out",
-            w,
-            "plays",
-            s.left_out.get(w).copied().unwrap_or(0).to_string(),
-        );
-    }
+    let taking = (s.files, s.taken, None);
+    report_head(&mut out, &mut row, taking, &by_reason(&s.left_out));
     let _ = writeln!(
         out,
         "taken: {} as played under DDI Normal, {} judged again under it; {} played to the end at zero life (Practice); {} charts, {} with two plays or more",
@@ -847,22 +792,44 @@ fn bundled_songs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/songs")
 }
 
-#[test]
-#[ignore = "a study: prints the DDI estimate beside a person's kept plays"]
-fn estimate_plays_study() {
-    let Some(plays) = std::env::var_os("DDI_ESTIMATE_PLAYS") else {
+/// What `study` prints and writes of the plays in the folder `plays`, over
+/// the bundled songs and those in the folders `songs` lists; none without
+/// a plays folder.
+fn tool(
+    plays: Option<OsString>,
+    songs: Option<OsString>,
+    study: impl FnOnce(&Path, &[PathBuf]) -> (String, String),
+) -> Option<(String, String)> {
+    let plays = plays?;
+    let mut dirs = vec![bundled_songs()];
+    if let Some(d) = songs {
+        dirs.extend(std::env::split_paths(&d));
+    }
+    Some(study(Path::new(&plays), &dirs))
+}
+
+/// An opt-in tool: [`tool`] over the folders `DDI_ESTIMATE_PLAYS` and
+/// `DDI_ESTIMATE_SONGS` name, printed, and its TSV written to the file the
+/// variable `out_var` names.
+fn run_tool(out_var: &str, study: impl FnOnce(&Path, &[PathBuf]) -> (String, String)) {
+    let plays = std::env::var_os("DDI_ESTIMATE_PLAYS");
+    let songs = std::env::var_os("DDI_ESTIMATE_SONGS");
+    let Some((out, tsv)) = tool(plays, songs, study) else {
         println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
         return;
     };
-    let mut songs = vec![bundled_songs()];
-    if let Some(dirs) = std::env::var_os("DDI_ESTIMATE_SONGS") {
-        songs.extend(std::env::split_paths(&dirs));
-    }
-    let (out, tsv) = report(&study(Path::new(&plays), &songs));
     print!("{out}");
-    if let Some(path) = std::env::var_os("DDI_ESTIMATE_OUT") {
+    if let Some(path) = std::env::var_os(out_var) {
         std::fs::write(path, tsv).unwrap();
     }
+}
+
+#[test]
+#[ignore = "a study: prints the DDI estimate beside a person's kept plays"]
+fn estimate_plays_study() {
+    run_tool("DDI_ESTIMATE_OUT", |plays, songs| {
+        report(&study(plays, songs))
+    });
 }
 
 /// A CPU player's play of chart `index` of `song` at `level` (0 to 9)
@@ -893,63 +860,22 @@ fn keep_cpu_play(
             )
         })
         .unwrap();
-    let mut inputs: Vec<LoggedInput> = presses
-        .iter()
-        .flat_map(|p| {
-            [(p.press, true), (p.release, false)].map(|(time, pressed)| LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            })
-        })
-        .collect();
-    // Presses before releases at the same time, as teacher-v1 feeds them.
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time).then(b.pressed.cmp(&a.pressed)));
     let log = PlayLog {
         start: 0.0,
-        inputs,
+        inputs: logged(&presses),
         ..Default::default()
     };
     let results = replay(song, index, rules, &options, &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: song_id.to_string(),
-            digest: song.chart_digest(index),
-            index: index as u32,
-        },
-        ruleset: rules.clone(),
-        options,
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended,
-        autoplay: autoplay.then(Default::default),
-        time,
-        app_version: String::new(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
+    let chart = chart_key(song_id, song, index);
+    let record = made_up_record(chart, rules, options, ended, autoplay, time);
     let (entry, _) = new_entry(play_id(time, seed as u32), &record, &log, &results).unwrap();
-    // `ddi_desktop::plays::FilePlayStore::append`'s two files.
-    std::fs::create_dir_all(dir).unwrap();
-    let summary = entry.summary.clone().unwrap();
-    let played = PlayEntry {
-        summary: None,
-        ..entry
-    };
-    std::fs::write(dir.join(format!("{}.json", played.id)), played.to_json()).unwrap();
-    std::fs::write(dir.join(format!("{}.summary.json", played.id)), summary).unwrap();
+    write_folder(dir, &[entry]);
 }
 
 /// Every bundled original Single chart: (song folder, song, index).
 fn bundled_single() -> Vec<(String, Song, usize)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let songs = ddi_library::bundled_charts::songs(&root).expect("the bundled songs read");
     let mut out = Vec::new();
-    for (id, song) in songs {
+    for (id, song) in bundled() {
         for (i, c) in song.charts.iter().enumerate() {
             if c.layout == "dance-single" && c.derivation.is_none() {
                 out.push((id.clone(), song.clone(), i));
@@ -975,15 +901,6 @@ fn the_walk_of_song_folders_follows_no_link() {
     simfiles(&root, &mut files);
     assert_eq!(files, [root.join("x/song.sm")]);
     let _ = std::fs::remove_dir_all(&root);
-}
-
-/// Whether `dir` may take made-up plays: a folder not there yet, or an
-/// empty one (review 7: never beside a person's own plays).
-fn empty_or_new(dir: &Path) -> bool {
-    match std::fs::read_dir(dir) {
-        Ok(mut entries) => entries.next().is_none(),
-        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
-    }
 }
 
 /// Review 7: made-up plays go only to a folder not there yet or empty.
@@ -1165,35 +1082,16 @@ fn the_study_places_cpu_plays_by_their_level() {
     // A CPU plays Single alone: a Double play of no presses.
     let log = PlayLog::default();
     let results = replay(song, double, &ddi, &PlayOptions::default(), &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: id.clone(),
-            digest: song.chart_digest(double),
-            index: double as u32,
-        },
-        ruleset: ddi.clone(),
-        options: PlayOptions::default(),
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended: Ending::Finished,
-        autoplay: None,
-        time: next(),
-        app_version: String::new(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
+    let record = made_up_record(
+        chart_key(id, song, double),
+        &ddi,
+        PlayOptions::default(),
+        Ending::Finished,
+        false,
+        next(),
+    );
     let (entry, _) = new_entry(play_id(record.time, 9), &record, &log, &results).unwrap();
-    let summary = entry.summary.clone().unwrap();
-    let played = PlayEntry {
-        summary: None,
-        ..entry
-    };
-    std::fs::write(dir.join(format!("{}.json", played.id)), played.to_json()).unwrap();
-    std::fs::write(dir.join(format!("{}.summary.json", played.id)), summary).unwrap();
+    write_folder(&dir, &[entry]);
     // A file that does not read.
     std::fs::write(dir.join(format!("{}.json", play_id(next(), 10))), "{").unwrap();
 
@@ -1217,14 +1115,14 @@ fn the_study_places_cpu_plays_by_their_level() {
     assert_eq!(s.below + s.above + s.histogram.iter().sum::<usize>(), 15);
     // The strong CPU (level 8) placed above the weak one (level 3) on
     // every chart, each about its own level.
-    let songs = [bundled_songs()];
-    let (library, found) = songs_by_digest(
-        &songs,
+    let mut library = Charts::default();
+    library.add_folders(
+        &[bundled_songs()],
         &picked.iter().map(|(_, s, i)| s.chart_digest(*i)).collect(),
     );
     for (_, song, index) in picked {
-        let (si, i) = found[&song.chart_digest(*index)];
-        let curve = chart_facts(&library[si], i).unwrap().curve;
+        let (found, i) = library.find(song.chart_digest(*index)).unwrap();
+        let curve = chart_facts(found, i).unwrap().curve;
         let place = |level, seed| {
             let tmp = dir.join(format!("one-{level}-{seed}"));
             let _ = std::fs::remove_dir_all(&tmp);
@@ -1537,7 +1435,8 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
         }
     }
     let wanted = first.iter().map(|(_, _, r)| r.chart.digest).collect();
-    let (library, found) = songs_by_digest(songs, &wanted);
+    let mut library = Charts::default();
+    library.add_folders(songs, &wanted);
     let target = target_key();
     let mut estimated: HashMap<ddi_chart::ChartDigest, bool> = HashMap::new();
     let mut parts: HashMap<ddi_chart::ChartDigest, Option<[Vec<ddi_rating::PartPoints>; 10]>> =
@@ -1545,11 +1444,10 @@ fn remarks_study(plays: &Path, songs: &[PathBuf]) -> Remarks {
     let mut taken: Vec<Kept> = Vec::new();
     for (entry, summary, record) in first {
         let digest = record.chart.digest;
-        let Some(&(song_i, index)) = found.get(&digest) else {
+        let Some((song, index)) = library.find(digest) else {
             left(&mut s, "chart not found");
             continue;
         };
-        let song = &library[song_i];
         let chart = &song.charts[index];
         if chart.layout != "dance-single" || chart.derivation.is_some() {
             left(&mut s, "not an original Single chart");
@@ -1712,19 +1610,8 @@ fn remarks_report(s: &Remarks) -> (String, String) {
         ddi_voice_director::BY_PART,
         ddi_voice_director::HYBRID
     );
-    let left: Vec<String> = s.left_out.iter().map(|(w, n)| format!("{w} {n}")).collect();
-    let _ = writeln!(
-        out,
-        "plays: {} kept, {} taken; left out: {}",
-        s.files,
-        s.taken,
-        left.join(", ")
-    );
-    row("counts", "all", "kept", s.files.to_string());
-    row("counts", "all", "taken", s.taken.to_string());
-    for (w, n) in &s.left_out {
-        row("left out", w, "plays", n.to_string());
-    }
+    let left: Vec<(&str, usize)> = s.left_out.iter().map(|(w, n)| (*w, *n)).collect();
+    report_head(&mut out, &mut row, (s.files, s.taken, None), &left);
     let earlier: Vec<String> = s.earlier.iter().map(|(e, n)| format!("{e} {n}")).collect();
     let _ = writeln!(
         out,
@@ -1848,19 +1735,9 @@ fn remarks_report(s: &Remarks) -> (String, String) {
 #[test]
 #[ignore = "a study: counts what each evaluation rule would have said on a person's kept plays"]
 fn estimate_plays_remarks() {
-    let Some(plays) = std::env::var_os("DDI_ESTIMATE_PLAYS") else {
-        println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
-        return;
-    };
-    let mut songs = vec![bundled_songs()];
-    if let Some(dirs) = std::env::var_os("DDI_ESTIMATE_SONGS") {
-        songs.extend(std::env::split_paths(&dirs));
-    }
-    let (out, tsv) = remarks_report(&remarks_study(Path::new(&plays), &songs));
-    print!("{out}");
-    if let Some(path) = std::env::var_os("DDI_ESTIMATE_REMARKS_OUT") {
-        std::fs::write(path, tsv).unwrap();
-    }
+    run_tool("DDI_ESTIMATE_REMARKS_OUT", |plays, songs| {
+        remarks_report(&remarks_study(plays, songs))
+    });
 }
 
 /// Round E5a: a few CPU plays of one chart, kept in a folder of their

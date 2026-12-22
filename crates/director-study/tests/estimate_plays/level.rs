@@ -44,7 +44,6 @@
 //! its tests' made-up plays are kept as there.
 
 use super::*;
-use std::ffi::OsString;
 
 /// The fewest earlier placements a running level is made from (PROPOSED).
 const FROM: usize = 5;
@@ -526,25 +525,8 @@ fn level_report(s: &Level) -> (String, String) {
         ddi_rating::ESTIMATOR,
         ddi_rating::SCALE
     );
-    let left: Vec<String> = REASONS
-        .iter()
-        .map(|w| format!("{w} {}", s.left_out.get(w).copied().unwrap_or(0)))
-        .collect();
-    let _ = writeln!(
-        out,
-        "plays: {} kept, {} taken, of {} charts; left out: {}",
-        s.files,
-        s.taken,
-        s.charts,
-        left.join(", ")
-    );
-    row("counts", "all", "kept", s.files.to_string());
-    row("counts", "all", "taken", s.taken.to_string());
-    row("counts", "all", "charts", s.charts.to_string());
-    for w in REASONS {
-        let n = s.left_out.get(w).copied().unwrap_or(0);
-        row("left out", w, "plays", n.to_string());
-    }
+    let taking = (s.files, s.taken, Some(s.charts));
+    report_head(&mut out, &mut row, taking, &by_reason(&s.left_out));
 
     // Placements.
     let _ = writeln!(
@@ -722,30 +704,15 @@ fn level_report(s: &Level) -> (String, String) {
     (out, tsv)
 }
 
-/// The tool: nothing without a plays folder.
-fn level_tool(plays: Option<OsString>, songs: Option<OsString>) -> Option<(String, String)> {
-    let plays = plays?;
-    let mut dirs = vec![bundled_songs()];
-    if let Some(d) = songs {
-        dirs.extend(std::env::split_paths(&d));
-    }
-    Some(level_report(&level_study(Path::new(&plays), &dirs)))
+/// The tool's study: its printout and its TSV.
+fn level_tool(plays: &Path, songs: &[PathBuf]) -> (String, String) {
+    level_report(&level_study(plays, songs))
 }
 
 #[test]
 #[ignore = "a study: a player's level on the estimate's scale from a person's kept plays"]
 fn estimate_plays_level() {
-    let Some((out, tsv)) = level_tool(
-        std::env::var_os("DDI_ESTIMATE_PLAYS"),
-        std::env::var_os("DDI_ESTIMATE_SONGS"),
-    ) else {
-        println!("DDI_ESTIMATE_PLAYS names no plays folder: nothing to read");
-        return;
-    };
-    print!("{out}");
-    if let Some(path) = std::env::var_os("DDI_ESTIMATE_LEVEL_OUT") {
-        std::fs::write(path, tsv).unwrap();
-    }
+    run_tool("DDI_ESTIMATE_LEVEL_OUT", level_tool);
 }
 
 /// CPU plays kept in a new folder under the tests' own: on each chart of
@@ -889,7 +856,7 @@ fn zebra_song(root: &Path) -> (PathBuf, Song) {
     let songs = root.join("zebra-songs");
     std::fs::create_dir_all(songs.join("zebra-crossing")).unwrap();
     std::fs::write(songs.join("zebra-crossing/zebra.sm"), &text).unwrap();
-    let song = read_song(&songs.join("zebra-crossing/zebra.sm")).unwrap();
+    let song = kept::read_song(&songs.join("zebra-crossing/zebra.sm")).unwrap();
     (songs, song)
 }
 
@@ -902,7 +869,8 @@ fn the_level_tool_needs_its_folder_and_names_nothing() {
         .join(format!("estimate-level-zebra-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (songs, song) = zebra_song(&root);
-    assert!(level_tool(None, Some(songs.clone().into_os_string())).is_none());
+    let dirs = || Some(songs.clone().into_os_string());
+    assert!(tool(None, dirs(), level_tool).is_none());
     let plays = root.join("zebra-plays");
     let rules = target_key();
     for k in 0..8 {
@@ -920,11 +888,7 @@ fn the_level_tool_needs_its_folder_and_names_nothing() {
             1_700_000_000_000.0 + 60_000.0 * k as f64,
         );
     }
-    let (out, tsv) = level_tool(
-        Some(plays.clone().into_os_string()),
-        Some(songs.clone().into_os_string()),
-    )
-    .unwrap();
+    let (out, tsv) = tool(Some(plays.clone().into_os_string()), dirs(), level_tool).unwrap();
     assert!(out.contains("8 kept, 8 taken, of 1 charts"), "{out}");
     // Something about the plays is printed.
     assert!(

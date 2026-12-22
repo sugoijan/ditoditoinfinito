@@ -30,7 +30,7 @@
 //! (`achieve_plays_make`, also ignored) keeps made-up plays there to try
 //! it on.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -41,60 +41,24 @@ use ddi_achievements::{
     play::{check, life_ran_out},
 };
 use ddi_chart::{ChartDigest, NoteKind, Song};
+use ddi_engine::autoplay;
 use ddi_engine::rules::ddi::{self, DdiOptions};
 use ddi_engine::rules::presets;
 use ddi_engine::{Appearance, FailType, PlayOptions, Player, Results, StepManiaOptions, Turn};
 use ddi_platform::history::{MemoryPlayStore, PlayEntry, PlayStore, play_id};
 use ddi_ui::state::history::{
-    ChartKey, Ending, JUDGE_VERSION, Lamp, LoggedInput, PlayImport, PlayLog, PlayRecord, PlaySetup,
-    PlaySummary, PlayTiming, Plays, RECORD_VERSION, RulesetKey, Worked, replay,
+    Ending, JUDGE_VERSION, Lamp, PlayImport, PlayLog, PlayRecord, PlaySummary, PlayTiming, Plays,
+    RECORD_VERSION, RulesetKey, Worked, replay,
+};
+
+mod kept;
+use kept::{
+    Charts, bundled, chart_key, empty_or_new, logged, made_up_record, read_folder, summary_of,
+    write_folder,
 };
 
 // ---------------------------------------------------------------------
 // The adapter: a kept play made a goal's play.
-
-/// The charts kept plays are found again in, by digest (the first song
-/// with a chart of that content).
-#[derive(Default)]
-struct Charts {
-    songs: Vec<Song>,
-    by_digest: HashMap<ChartDigest, (usize, usize)>,
-}
-
-impl Charts {
-    /// Keeps `song` if any chart of it is `wanted` (every song when
-    /// `wanted` is `None`).
-    fn add(&mut self, song: Song, wanted: Option<&HashSet<ChartDigest>>) {
-        let at = self.songs.len();
-        let mut any = false;
-        for i in 0..song.charts.len() {
-            let d = song.chart_digest(i);
-            if wanted.is_none_or(|w| w.contains(&d)) && !self.by_digest.contains_key(&d) {
-                self.by_digest.insert(d, (at, i));
-                any = true;
-            }
-        }
-        if any {
-            self.songs.push(song);
-        }
-    }
-
-    fn find(&self, digest: ChartDigest) -> Option<(&Song, usize)> {
-        self.by_digest
-            .get(&digest)
-            .map(|&(s, i)| (&self.songs[s], i))
-    }
-}
-
-/// The repository's root.
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-/// The bundled songs as the library reads them, by id.
-fn bundled() -> Vec<(String, Song)> {
-    ddi_library::bundled_charts::songs(&root()).expect("the bundled songs read")
-}
 
 /// How a kept play was made a goal's play.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -335,98 +299,32 @@ fn from_summary(
 // ---------------------------------------------------------------------
 // Kept plays read back.
 
-/// Every simfile under `dir` (one a folder, `.ssc` before `.sm`), never
-/// through a symlinked folder.
-fn simfiles(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
-    entries.sort();
-    let pick = ["ssc", "sm"].into_iter().find_map(|ext| {
-        entries
-            .iter()
-            .find(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)))
-    });
-    if let Some(p) = pick {
-        out.push(p.clone());
-    }
-    let folder = |p: &&PathBuf| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
-    for p in entries.iter().filter(folder) {
-        simfiles(p, out);
-    }
-}
-
-fn read_song(path: &Path) -> Option<Song> {
-    let bytes = std::fs::read(path).ok()?;
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    ddi_library::scan::parse_simfile(&ddi_library::pack::decode_text(&bytes), &ext).ok()
-}
-
 /// The bundled songs and those under `dirs` with a chart in `wanted`.
 fn charts_for(dirs: &[PathBuf], wanted: &HashSet<ChartDigest>) -> Charts {
     let mut charts = Charts::default();
     for (_, song) in bundled() {
         charts.add(song, Some(wanted));
     }
-    let mut files = Vec::new();
-    for d in dirs {
-        simfiles(d, &mut files);
-    }
-    for f in files {
-        if let Some(song) = read_song(&f) {
-            charts.add(song, Some(wanted));
-        }
-    }
+    charts.add_folders(dirs, wanted);
     charts
 }
 
-/// The plays kept at `path`: a desktop plays folder (each play's file,
-/// its summary beside it, else one made from its record as the game
-/// makes it) or a plays export (one play a line, its summary in it). How
-/// many were found, and those that read with their summaries.
+/// The plays kept at `path`: a desktop plays folder ([`read_folder`]) or a
+/// plays export (one play a line, its summary in it). How many were found,
+/// and those that read with their summaries.
 fn read_plays(path: &Path) -> (usize, Vec<(PlayEntry, Option<PlaySummary>)>) {
-    let summary_of = |entry: &PlayEntry, text: Option<String>| {
-        text.and_then(|s| serde_json::from_str::<PlaySummary>(&s).ok())
-            .or_else(|| PlaySummary::from_record(&entry.record).ok())
-    };
+    if !path.is_file() {
+        return read_folder(path);
+    }
     let mut found = 0;
     let mut out = Vec::new();
-    if path.is_file() {
-        let text = std::fs::read_to_string(path).unwrap_or_default();
-        for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-            found += 1;
-            if let Ok(entry) = PlayEntry::from_json(line) {
-                let summary = summary_of(&entry, entry.summary.clone());
-                out.push((entry, summary));
-            }
-        }
-        return (found, out);
-    }
-    let mut names: Vec<PathBuf> = std::fs::read_dir(path)
-        .map(|d| d.flatten().map(|e| e.path()).collect())
-        .unwrap_or_default();
-    names.sort();
-    for file in names {
-        let name = file
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if !name.ends_with(".json") || name.ends_with(".summary.json") {
-            continue;
-        }
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
         found += 1;
-        let Some(entry) = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|t| PlayEntry::from_json(&t).ok())
-        else {
-            continue;
-        };
-        let text =
-            std::fs::read_to_string(file.with_file_name(name.replace(".json", ".summary.json")))
-                .ok();
-        let summary = summary_of(&entry, text);
-        out.push((entry, summary));
+        if let Ok(entry) = PlayEntry::from_json(line) {
+            let summary = summary_of(&entry, entry.summary.as_deref());
+            out.push((entry, summary));
+        }
     }
     (found, out)
 }
@@ -653,24 +551,14 @@ fn played(songs: &[(String, Song)], m: &Made) -> (PlayLog, Results) {
         .iter()
         .find(|n| n.judgeable && matches!(n.note.kind, NoteKind::HoldHead { .. }))
         .map(|n| (n.note.lane, n.seconds));
-    let presses = match m.press {
+    let mut presses = match m.press {
         Press::Nothing => Vec::new(),
-        _ => ddi_engine::autoplay::script(notes, 0.0),
+        _ => autoplay::script(notes, 0.0),
     };
-    let mut inputs = Vec::new();
-    for p in presses {
-        if m.press == Press::MissFirstHoldHead && first_hold == Some((p.lane, p.press)) {
-            continue;
-        }
-        for (time, pressed) in [(p.press, true), (p.release, false)] {
-            inputs.push(LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            });
-        }
+    if m.press == Press::MissFirstHoldHead {
+        presses.retain(|p| first_hold != Some((p.lane, p.press)));
     }
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time).then(b.pressed.cmp(&a.pressed)));
+    let mut inputs = logged(&presses);
     let last = notes.iter().map(|n| n.end_seconds).fold(0.0, f64::max);
     let end = (m.press == Press::Quit).then_some(last / 3.0);
     if let Some(end) = end {
@@ -703,25 +591,15 @@ fn keep(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) -> Str
         Ending::Finished
     };
     let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: m.song.clone(),
-            digest: song.chart_digest(m.index),
-            index: m.index as u32,
-        },
-        ruleset: m.rules.clone(),
-        options: m.options,
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
         settings: serde_json::json!({ "player": "Ada Example" }),
-        ended,
-        autoplay: m.autoplay.then(Default::default),
-        time,
-        app_version: String::new(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
+        ..made_up_record(
+            chart_key(&m.song, song, m.index),
+            &m.rules,
+            m.options,
+            ended,
+            m.autoplay,
+            time,
+        )
     };
     let id = play_id(time, time as u32);
     plays
@@ -750,22 +628,6 @@ fn entries(store: &MemoryPlayStore) -> Vec<PlayEntry> {
         }),
     );
     out.take()
-}
-
-/// Writes `entries` as desktop's store does (`FilePlayStore::append`):
-/// the play without its summary, and the summary beside it.
-fn write_desktop(dir: &Path, entries: &[PlayEntry]) {
-    std::fs::create_dir_all(dir).unwrap();
-    for e in entries {
-        let played = PlayEntry {
-            summary: None,
-            ..e.clone()
-        };
-        std::fs::write(dir.join(format!("{}.json", e.id)), played.to_json()).unwrap();
-        if let Some(s) = &e.summary {
-            std::fs::write(dir.join(format!("{}.summary.json", e.id)), s).unwrap();
-        }
-    }
 }
 
 /// The bundled original Single charts of `song`: `(index, label)`.
@@ -930,7 +792,7 @@ fn every_freeplay_goal_is_asked_of_plays_kept_and_read_back() {
     let store = keep_made_up(&songs);
     let kept = entries(&store);
     let dir = scratch("goals");
-    write_desktop(&dir.join("plays"), &kept);
+    write_folder(&dir.join("plays"), &kept);
     let export = dir.join("plays.jsonl");
     std::fs::write(&export, ddi_ui::state::history::export_lines(&kept)).unwrap();
     let rules = Rules::launch();
@@ -1135,7 +997,7 @@ fn the_study_counts_made_up_plays_and_names_none() {
     let store = keep_made_up(&songs);
     let kept = entries(&store);
     let dir = scratch("study").join("plays");
-    write_desktop(&dir, &kept);
+    write_folder(&dir, &kept);
     // A file that does not read, and a play of a newer format.
     std::fs::write(dir.join(format!("{}.json", play_id(1.0, 1))), "{").unwrap();
     let mut newer: serde_json::Value = serde_json::from_str(&kept[0].record).unwrap();
@@ -1146,7 +1008,7 @@ fn the_study_counts_made_up_plays_and_names_none() {
         record: newer.to_string(),
         ..kept[0].clone()
     };
-    write_desktop(&dir, &[newer]);
+    write_folder(&dir, &[newer]);
     let s = study(&dir, &[]);
     let n = kept.len();
     assert_eq!(s.found, n + 2);
@@ -1189,15 +1051,6 @@ fn achieve_plays_study() {
     print!("{}", report(&study(Path::new(&plays), &songs)));
 }
 
-/// Whether `dir` may take made-up plays: a folder not there yet, or an
-/// empty one (never beside a person's own plays).
-fn empty_or_new(dir: &Path) -> bool {
-    match std::fs::read_dir(dir) {
-        Ok(mut entries) => entries.next().is_none(),
-        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
-    }
-}
-
 #[test]
 #[ignore = "keeps made-up plays to try the study on"]
 fn achieve_plays_make() {
@@ -1212,5 +1065,5 @@ fn achieve_plays_make() {
          go to a new or empty one, never beside kept plays"
     );
     let store = keep_made_up(&bundled());
-    write_desktop(&dir, &entries(&store));
+    write_folder(&dir, &entries(&store));
 }
