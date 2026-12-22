@@ -95,6 +95,9 @@ pub enum LoadError {
     Misaligned,
     /// A function of this version is null in its table: which one.
     NullEntry { entry: &'static str },
+    /// A function of its table lies in another library than the adapter:
+    /// which one.
+    Foreign { entry: &'static str },
     /// The system holds the entry point in another file than the
     /// package's adapter, or cannot say which file holds it.
     Elsewhere,
@@ -161,6 +164,9 @@ impl std::fmt::Display for LoadError {
             ),
             LoadError::Misaligned => write!(f, "{file}'s table is not aligned"),
             LoadError::NullEntry { entry } => write!(f, "{file}'s table has no {entry} function"),
+            LoadError::Foreign { entry } => {
+                write!(f, "{file}'s table's {entry} function is not its own")
+            }
             LoadError::Elsewhere => write!(
                 f,
                 "the system loaded another file than the package's {file}, or cannot say which"
@@ -378,6 +384,30 @@ impl Functions {
             shutdown: given(table.shutdown, "shutdown")?,
         })
     }
+
+    /// Whether the system holds every function in `image`, the file it
+    /// holds the entry point in; else the first that lies elsewhere, by
+    /// name. An adapter in C that does not make its functions `static`
+    /// may have written another library's function of the same name into
+    /// its table (on Linux `poll` and `shutdown` are the C library's too).
+    fn all_in(&self, image: &Path) -> Result<(), LoadError> {
+        for (entry, f) in [
+            (
+                "restart_check",
+                self.restart_check as *const std::ffi::c_void,
+            ),
+            ("initialize", self.initialize as *const _),
+            ("capabilities", self.capabilities as *const _),
+            ("submit", self.submit as *const _),
+            ("poll", self.poll as *const _),
+            ("shutdown", self.shutdown as *const _),
+        ] {
+            if image_of(f).as_deref() != Some(image) {
+                return Err(LoadError::Foreign { entry });
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A loaded adapter.
@@ -396,7 +426,8 @@ pub struct Adapter {
 impl Adapter {
     /// The adapter of the package in `package` ([`locate`]), its table
     /// checked before any of its functions is called: aligned, this
-    /// major version, at least its size, none of its functions null.
+    /// major version, at least its size, none of its functions null or
+    /// another library's.
     pub fn load(package: &Path) -> Result<Adapter, LoadError> {
         let path = locate(package)?;
         let library = open(&path)?;
@@ -413,7 +444,8 @@ impl Adapter {
             .ok_or(LoadError::NoEntry)?;
         // Before anything of it is called: the file the system took it
         // from is the one located, not another of the same name.
-        same_file(&path, image_of(entry as *const std::ffi::c_void).as_deref())?;
+        let image = image_of(entry as *const std::ffi::c_void);
+        same_file(&path, image.as_deref())?;
         let host = abi::HostInfo::current();
         // SAFETY: the contract's entry point; `host` lives through the
         // call, and the contract lets the adapter keep no pointer to it.
@@ -443,6 +475,7 @@ impl Adapter {
         // function is an `Option`, null being `None`.
         let table = unsafe { table.read() };
         let functions = Functions::of(&table)?;
+        functions.all_in(&image.ok_or(LoadError::Elsewhere)?)?;
         Ok(Adapter {
             version: (header.major, header.minor),
             functions,

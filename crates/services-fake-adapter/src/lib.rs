@@ -15,6 +15,8 @@
 //! - `relaunch`: the restart check asks for a relaunch.
 //! - `null-poll`: this contract's table with `poll` null, as an adapter
 //!   in C that leaves a function it does not implement would write it.
+//! - `foreign-poll`: this contract's table with another library's function
+//!   as `poll` (Unix alone).
 //! - `misaligned`: a table's address that is not aligned for one.
 //! - `flood`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown and hidden, over and over.
@@ -36,6 +38,7 @@ enum Mode {
     Switch,
     Relaunch,
     NullPoll,
+    ForeignPoll,
     Misaligned,
     Flood,
 }
@@ -71,6 +74,7 @@ fn mode_asked() -> Mode {
         "switch" => Mode::Switch,
         "relaunch" => Mode::Relaunch,
         "null-poll" => Mode::NullPoll,
+        "foreign-poll" => Mode::ForeignPoll,
         "misaligned" => Mode::Misaligned,
         "flood" => Mode::Flood,
         _ => Mode::Working,
@@ -201,6 +205,24 @@ static NULL_POLL: abi::Table = abi::Table {
     poll: None,
     ..table(abi::TABLE_V1_SIZE, abi::MAJOR)
 };
+/// `poll` the C library's `getpid`: some other library's function, never
+/// called.
+#[cfg(unix)]
+static FOREIGN_POLL: abi::Table = {
+    unsafe extern "C" {
+        fn getpid() -> i32;
+    }
+    abi::Table {
+        // SAFETY: one function pointer for another, never called.
+        poll: Some(unsafe {
+            std::mem::transmute::<
+                unsafe extern "C" fn() -> i32,
+                unsafe extern "C" fn(*mut abi::Event, u32) -> u32,
+            >(getpid)
+        }),
+        ..table(abi::TABLE_V1_SIZE, abi::MAJOR)
+    }
+};
 /// Room for a table and more, aligned as a table is: `misaligned`'s
 /// address is inside it, off by four bytes.
 static ROOM: [usize; 16] = [0; 16];
@@ -222,6 +244,8 @@ pub unsafe extern "C" fn ddi_services_entry(host: *const abi::HostInfo) -> *cons
         Mode::Major => &NEXT_MAJOR,
         Mode::Short => &SHORT,
         Mode::NullPoll => &NULL_POLL,
+        #[cfg(unix)]
+        Mode::ForeignPoll => &FOREIGN_POLL,
         Mode::Misaligned => ROOM.as_ptr().cast::<u8>().wrapping_add(4).cast(),
         _ => &WORKING,
     }

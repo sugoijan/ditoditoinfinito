@@ -26,7 +26,10 @@
 //! - The adapter is bound whole as it is opened: one that lacks a symbol
 //!   of a library it is linked to is refused.
 //! - The table's address is aligned for [`Table`], and every function
-//!   of the version is given (none null): the game refuses any other.
+//!   of the version is given (none null) and is the adapter's own code,
+//!   not another library's: the game refuses any other. In C, make them
+//!   `static`: a function named `poll` or `shutdown` that is not may be
+//!   the C library's by the time the table is written.
 //!
 //! Known limits of version 1, for the first real adapter to settle:
 //!

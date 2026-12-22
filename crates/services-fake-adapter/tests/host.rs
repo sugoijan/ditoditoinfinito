@@ -205,13 +205,16 @@ fn another_major_version_or_a_short_table_or_none_is_refused() {
 }
 
 /// A table with a null function is refused before anything of it is
-/// called, naming the function; so is a table at an address not aligned
-/// for one, before it is read.
+/// called, naming the function; so is one with another library's
+/// function, and a table at an address not aligned for one, before it is
+/// read.
 #[test]
 fn a_null_entry_or_a_misaligned_table_is_refused() {
     for (mode, refused) in [
         ("null-poll", LoadError::NullEntry { entry: "poll" }),
         ("misaligned", LoadError::Misaligned),
+        #[cfg(unix)]
+        ("foreign-poll", LoadError::Foreign { entry: "poll" }),
     ] {
         let _turn = turn(mode);
         assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");
