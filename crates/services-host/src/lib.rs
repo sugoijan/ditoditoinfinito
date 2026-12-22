@@ -306,6 +306,11 @@ struct State {
     phase: Phase,
     /// The player's account; `None` unknown.
     account: Option<u64>,
+    /// The first account named under this generation: the only one it may
+    /// name.
+    named: Option<u64>,
+    /// Two were, so nobody can say whose this generation is.
+    doubted: bool,
     generation: u32,
     overlay: bool,
     /// What the adapter said it can do when it was last read.
@@ -351,6 +356,35 @@ impl State {
             self.dropped += 1;
         }
         self.events.push_back(e);
+    }
+
+    /// The adapter says the player's account (0: unknown) at `generation`,
+    /// no older than the last. A newer generation is a change, whoever it
+    /// is. Within one generation the account may only become known, or
+    /// unknown, which is told as well: another account under it breaks the
+    /// contract, and the player is then unknown until a newer generation.
+    fn account(&mut self, account: u64, generation: u32) {
+        let account = (account != 0).then_some(account);
+        let newer = generation > self.generation;
+        if newer {
+            self.generation = generation;
+            self.named = None;
+            self.doubted = false;
+        }
+        let another = account.is_some() && self.named.is_some_and(|n| Some(n) != account);
+        self.doubted |= another;
+        self.named = self.named.or(account);
+        if newer || another {
+            self.pending.clear();
+            self.done.clear();
+        }
+        let account = account.filter(|_| !self.doubted);
+        if newer || account != self.account {
+            self.account = account;
+            self.tell(Event::AccountChanged {
+                generation: self.generation,
+            });
+        }
     }
 
     /// The overlay is `shown` now: told where that is news.
@@ -609,17 +643,7 @@ impl Adapter {
             let old = e.generation < state.generation;
             match e.kind {
                 abi::event::ACCOUNT | abi::event::DONE if old => {}
-                abi::event::ACCOUNT => {
-                    let changed = e.generation > state.generation;
-                    state.generation = e.generation;
-                    state.account = (e.account != 0).then_some(e.account);
-                    if changed {
-                        let generation = state.generation;
-                        state.pending.retain(|&(_, g)| g == generation);
-                        state.done.clear();
-                        state.tell(Event::AccountChanged { generation });
-                    }
-                }
+                abi::event::ACCOUNT => state.account(e.account, e.generation),
                 abi::event::OVERLAY_SHOWN => state.overlay(true),
                 abi::event::OVERLAY_HIDDEN => state.overlay(false),
                 abi::event::DONE => {
@@ -773,6 +797,49 @@ mod tests {
                 .iter()
                 .all(|e| matches!(e, Event::AccountChanged { .. }))
         );
+    }
+
+    /// What the game is told of the account, and what is kept of what was
+    /// asked for it: each step `(account, generation)` as the adapter says
+    /// it, the account then known, and whether that was told.
+    #[test]
+    fn an_account_changes_with_its_generation() {
+        let mut state = State::default();
+        for (step, (account, generation), known, told) in [
+            // The first known is told, at generation 0 too.
+            (0, (7, 0), Some(7), true),
+            (1, (7, 0), Some(7), false),
+            // Unknown for a while, then known again.
+            (2, (0, 0), None, true),
+            (3, (0, 0), None, false),
+            (4, (7, 0), Some(7), true),
+            // Another account under the same generation: nobody's, and
+            // told once, whoever is named then.
+            (5, (8, 0), None, true),
+            (6, (8, 0), None, false),
+            (7, (7, 0), None, false),
+            // A newer generation settles it, unknown first or not.
+            (8, (0, 1), None, true),
+            (9, (8, 1), Some(8), true),
+            (10, (0, 1), None, true),
+            (11, (7, 1), None, false),
+            (12, (7, 2), Some(7), true),
+        ] {
+            state.events.clear();
+            state.account(account, generation);
+            assert_eq!(state.account, known, "step {step}");
+            let expected = [Event::AccountChanged { generation }];
+            assert_eq!(
+                state.events,
+                if told { &expected[..] } else { &[] },
+                "step {step}"
+            );
+        }
+        // What was asked for the account that is in doubt goes.
+        state.pending.push_back((1, 2));
+        state.done.push_back((2, true));
+        state.account(9, 2);
+        assert!(state.pending.is_empty() && state.done.is_empty());
     }
 
     #[test]

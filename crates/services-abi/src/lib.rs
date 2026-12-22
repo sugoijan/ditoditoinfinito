@@ -146,7 +146,10 @@ pub mod request {
 /// [`Event::kind`]s.
 pub mod event {
     /// The player's account: [`super::Event::account`] its id (0:
-    /// unknown), `generation` the account's generation.
+    /// unknown), `generation` the account's generation, raised each time
+    /// the account becomes another. Within one generation the account
+    /// may become known or unknown, but never another: the game then
+    /// takes the player as unknown until a newer one.
     pub const ACCOUNT: u32 = 1;
     /// The platform's overlay came up over the game; said again while it
     /// is up, it is not news and is passed over (as is

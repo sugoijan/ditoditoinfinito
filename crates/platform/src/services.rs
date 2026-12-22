@@ -65,7 +65,8 @@ pub enum Event {
     OverlayShown,
     /// It went away.
     OverlayHidden,
-    /// The player's account changed: what was asked for the older
+    /// The player's account changed, or became known or unknown
+    /// ([`Services::identity`] says which): what was asked for an older
     /// generation is dropped.
     AccountChanged { generation: u32 },
     /// The text entry closed with this text (`None`: dismissed).
