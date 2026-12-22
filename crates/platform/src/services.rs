@@ -72,7 +72,9 @@ pub enum Event {
     TextEntered(Option<String>),
 }
 
-/// The platform's services, as a shell installs them ([`install`]).
+/// The platform's services, as a shell installs them ([`install`]). The
+/// platform is asked in [`Services::poll`], which a shell calls once a
+/// frame: everything else answers as of the last one.
 pub trait Services {
     fn identity(&self) -> Identity;
     fn capabilities(&self) -> Capabilities;

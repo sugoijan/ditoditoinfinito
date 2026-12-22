@@ -22,6 +22,8 @@
 //!   the overlay shown and hidden, over and over.
 //! - `untagged`: as `working`, its overlay's events under generation 0.
 //! - `never-done`: as `working`, but no request is ever done.
+//! - `restless`: as `working`, and each poll after the first raises the
+//!   account's generation: how often the adapter is polled.
 //! - `insists`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown again.
 //!
@@ -48,10 +50,13 @@ enum Mode {
     Insists,
     Untagged,
     NeverDone,
+    Restless,
 }
 
 struct Fake {
     mode: Mode,
+    /// Polls since it was initialized.
+    polls: u32,
     queue: Vec<abi::Event>,
     next: u64,
     switched: bool,
@@ -59,6 +64,7 @@ struct Fake {
 
 static FAKE: Mutex<Fake> = Mutex::new(Fake {
     mode: Mode::Working,
+    polls: 0,
     queue: Vec::new(),
     next: 1,
     switched: false,
@@ -87,6 +93,7 @@ fn mode_asked() -> Mode {
         "insists" => Mode::Insists,
         "untagged" => Mode::Untagged,
         "never-done" => Mode::NeverDone,
+        "restless" => Mode::Restless,
         _ => Mode::Working,
     }
 }
@@ -103,6 +110,7 @@ unsafe extern "C" fn initialize() -> i32 {
     let mut f = fake();
     f.queue.clear();
     f.switched = false;
+    f.polls = 0;
     let account = |account| abi::Event {
         kind: abi::event::ACCOUNT,
         generation: 1,
@@ -170,6 +178,16 @@ unsafe extern "C" fn poll(out: *mut abi::Event, max: u32) -> u32 {
         return 0;
     }
     let mut f = fake();
+    f.polls += 1;
+    if f.mode == Mode::Restless && f.polls > 1 {
+        let generation = f.polls;
+        f.queue.push(abi::Event {
+            kind: abi::event::ACCOUNT,
+            generation,
+            account: 7,
+            ..abi::Event::default()
+        });
+    }
     if matches!(f.mode, Mode::Flood | Mode::Insists) {
         while f.queue.len() < max as usize {
             let kind = if f.mode == Mode::Insists || f.queue.len().is_multiple_of(2) {

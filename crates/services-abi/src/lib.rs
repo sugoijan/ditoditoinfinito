@@ -213,11 +213,14 @@ pub struct Table {
     pub restart_check: Option<unsafe extern "C" fn() -> u32>,
     /// Starts the platform's services ([`status`]).
     pub initialize: Option<unsafe extern "C" fn() -> i32>,
-    /// What the services can do now ([`capability`]).
+    /// What the services can do now ([`capability`]): asked after each
+    /// [`Table::poll`].
     pub capabilities: Option<unsafe extern "C" fn() -> u64>,
     /// Takes a request: its id, 0 where refused.
     pub submit: Option<unsafe extern "C" fn(request: *const Request) -> u64>,
-    /// Writes up to `max` events into `out`: how many.
+    /// Writes up to `max` events into `out`, in the order they happened:
+    /// how many. Called once a frame, and once as the services start;
+    /// what does not fit waits for the next call.
     pub poll: Option<unsafe extern "C" fn(out: *mut Event, max: u32) -> u32>,
     /// Ends the services: pending work dropped. Nothing is called after.
     pub shutdown: Option<unsafe extern "C" fn()>,

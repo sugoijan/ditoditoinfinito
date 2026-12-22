@@ -353,6 +353,7 @@ fn a_working_adapter_offers_what_it_says_once_started() {
     );
     assert!(adapter.unlock("FREEPLAY_CLEAR"));
     assert!(adapter.request_text_entry(field()));
+    assert!(adapter.poll().is_empty());
     let done = adapter.done();
     assert_eq!(done.len(), 2);
     assert!(done.iter().all(|&(id, taken)| id != 0 && taken));
@@ -361,27 +362,44 @@ fn a_working_adapter_offers_what_it_says_once_started() {
     assert!(!adapter.unlock("FREEPLAY_CLEAR"));
 }
 
-/// An adapter that tells more than the game reads: the host keeps at most
-/// [`EVENTS_MOST`] events, drops the oldest and counts them, and the
-/// account's change is not among those dropped.
+/// The adapter is read as it starts and once a poll: whatever a frame
+/// asks between two polls, the answers are the last one's.
 #[test]
-fn the_events_kept_are_bounded_and_the_account_s_change_stays() {
+fn the_adapter_is_read_once_a_poll() {
+    let _turn = turn("restless");
+    let adapter = Adapter::load(package()).unwrap();
+    assert!(adapter.initialize());
+    let now = || match adapter.identity() {
+        Identity::Known { generation, .. } => generation,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(now(), 1);
+    for frame in 2..5 {
+        adapter.poll();
+        for _ in 0..3 {
+            assert!(adapter.capabilities().achievements);
+            assert!(adapter.overlay_shown());
+            assert!(adapter.unlock("FREEPLAY_CLEAR"));
+            adapter.done();
+            // Each read of this adapter raises the generation by one.
+            assert_eq!(now(), frame);
+        }
+    }
+}
+
+/// An adapter that fills the buffer at every read: a poll gives what one
+/// read holds (and the start's), the rest at the next.
+#[test]
+fn an_adapter_that_floods_is_read_a_bounded_number_a_poll() {
     let _turn = turn("flood");
     let adapter = Adapter::load(package()).unwrap();
     assert!(adapter.initialize());
-    // Asked every frame and never polled: each ask reads a buffer full.
-    for _ in 0..100 {
-        let _ = adapter.capabilities();
-    }
     let events = adapter.poll();
-    assert_eq!(events.len(), EVENTS_MOST);
     assert_eq!(events[0], Event::AccountChanged { generation: 1 });
-    // As a holder of any services reads it.
+    assert!(events.len() <= 2 * 64 && events.len() <= EVENTS_MOST);
+    assert_eq!(adapter.poll().len(), 64);
     let services: &dyn Services = &adapter;
-    assert!(services.events_dropped() > 0);
-    // The newest kept: the last the adapter told was the overlay hidden.
-    assert_eq!(events.last(), Some(&Event::OverlayHidden));
-    assert!(!adapter.overlay_shown());
+    assert_eq!(services.events_dropped(), 0);
 }
 
 /// The overlay said to be shown while it is shown is no news.
@@ -454,8 +472,10 @@ fn what_an_older_account_asked_is_dropped() {
             generation: 1
         }
     );
+    adapter.poll();
     // Asked under generation 1; the account changes before it is done.
     assert!(adapter.unlock("SONG_VARIETY"));
+    assert_eq!(adapter.poll(), [Event::AccountChanged { generation: 2 }]);
     assert!(
         adapter.done().is_empty(),
         "generation 1's request is dropped"
@@ -467,13 +487,9 @@ fn what_an_older_account_asked_is_dropped() {
             generation: 2
         }
     );
-    assert!(
-        adapter
-            .poll()
-            .contains(&Event::AccountChanged { generation: 2 })
-    );
     // Asked under generation 2: done.
     assert!(adapter.unlock("SONG_VARIETY"));
+    assert!(adapter.poll().is_empty());
     assert_eq!(adapter.done().len(), 1);
 }
 

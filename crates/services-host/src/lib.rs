@@ -296,6 +296,8 @@ struct State {
     account: Option<u64>,
     generation: u32,
     overlay: bool,
+    /// What the adapter said it can do when it was last read.
+    bits: u64,
     /// Requests made and not done, with the generation they were made
     /// under, at most [`REQUESTS_MOST`].
     pending: VecDeque<(u64, u32)>,
@@ -352,7 +354,8 @@ impl State {
     }
 }
 
-/// The most events kept for the game's next [`Services::poll`].
+/// The most events kept for the game's next [`Services::poll`]: more than
+/// one of them and the start read together today, so a guard.
 pub const EVENTS_MOST: usize = 256;
 
 /// The most requests kept that are not done, and the most kept that are
@@ -526,13 +529,18 @@ impl Adapter {
     /// Starts the platform's services: whether they started. Without
     /// them the adapter offers nothing.
     pub fn initialize(&self) -> bool {
-        let mut state = self.state.borrow_mut();
-        if !state.initialized && !state.shut {
+        let fresh = {
+            let state = self.state.borrow();
+            !state.initialized && !state.shut
+        };
+        if fresh {
             // SAFETY: a function of the table, not null, its library
             // loaded for good; it takes nothing.
-            state.initialized = unsafe { (self.functions.initialize)() } == abi::status::OK;
+            let started = unsafe { (self.functions.initialize)() } == abi::status::OK;
+            self.state.borrow_mut().initialized = started;
+            self.pump();
         }
-        state.initialized
+        self.state.borrow().initialized
     }
 
     /// Ends the services: what is pending is dropped. Also when dropped.
@@ -555,7 +563,11 @@ impl Adapter {
         self.state.borrow().forgotten
     }
 
-    /// Reads the adapter's events, a bounded number.
+    /// Reads the adapter's events, a bounded number, and what it can do
+    /// now: once a [`Services::poll`] and once as it starts. All that is
+    /// asked of the host between two of them is answered from what it
+    /// kept, so that every answer of a frame agrees with the others and
+    /// with the events told.
     fn pump(&self) {
         if !self.state.borrow().initialized {
             return;
@@ -568,7 +580,11 @@ impl Adapter {
         // pattern is an `Event` (integers only).
         let n = unsafe { (self.functions.poll)(buffer.as_mut_ptr(), POLL_MOST as u32) };
         let n = (n as usize).min(POLL_MOST);
+        // SAFETY: a function of the table, not null, its library loaded
+        // for good; it takes nothing.
+        let bits = unsafe { (self.functions.capabilities)() };
         let mut state = self.state.borrow_mut();
+        state.bits = bits;
         for e in &buffer[..n] {
             // Of an account's past, where the event is of an account at
             // all: the overlay is whoever's the game is.
@@ -636,7 +652,6 @@ impl Drop for Adapter {
 
 impl Services for Adapter {
     fn identity(&self) -> Identity {
-        self.pump();
         let state = self.state.borrow();
         match (state.initialized, state.account) {
             (true, Some(account)) => Identity::Known {
@@ -651,15 +666,11 @@ impl Services for Adapter {
     /// give: nothing before it started, and nothing tied to the player
     /// (goals, the player's identity online) while the player is unknown.
     fn capabilities(&self) -> Capabilities {
-        self.pump();
         let state = self.state.borrow();
         if !state.initialized {
             return Capabilities::NONE;
         }
-        // SAFETY: a function of the table, not null, its library loaded
-        // for good; it takes nothing.
-        let bits = unsafe { (self.functions.capabilities)() };
-        let has = |bit: u64| bits & bit != 0;
+        let has = |bit: u64| state.bits & bit != 0;
         let known = state.account.is_some();
         Capabilities {
             achievements: known && has(abi::capability::ACHIEVEMENTS),
@@ -674,7 +685,6 @@ impl Services for Adapter {
     }
 
     fn overlay_shown(&self) -> bool {
-        self.pump();
         self.state.borrow().overlay
     }
 
@@ -696,7 +706,6 @@ impl Services for Adapter {
     }
 
     fn done(&self) -> Vec<(u64, bool)> {
-        self.pump();
         std::mem::take(&mut self.state.borrow_mut().done).into()
     }
 
@@ -717,6 +726,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.canonicalize().unwrap()
+    }
+
+    /// Too many events for one poll: the oldest goes, an account's change
+    /// only once nothing else is kept, and never the last of them.
+    #[test]
+    fn the_events_kept_are_bounded_and_the_account_s_change_stays() {
+        let mut state = State::default();
+        state.tell(Event::AccountChanged { generation: 1 });
+        for k in 0..EVENTS_MOST {
+            state.overlay(k % 2 == 0);
+        }
+        state.tell(Event::AccountChanged { generation: 2 });
+        assert_eq!(state.events.len(), EVENTS_MOST);
+        assert_eq!(state.dropped, 2);
+        assert_eq!(state.events[0], Event::AccountChanged { generation: 1 });
+        for generation in 3..1000 {
+            state.tell(Event::AccountChanged { generation });
+        }
+        assert_eq!(state.events.len(), EVENTS_MOST);
+        assert_eq!(
+            state.events.back(),
+            Some(&Event::AccountChanged { generation: 999 })
+        );
+        assert!(
+            state
+                .events
+                .iter()
+                .all(|e| matches!(e, Event::AccountChanged { .. }))
+        );
     }
 
     #[test]
