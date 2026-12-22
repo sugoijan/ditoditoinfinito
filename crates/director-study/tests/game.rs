@@ -278,7 +278,7 @@ fn the_game_raises_the_lines_the_study_s_model_raises() {
     // `Announcer::stage_play_end_marked` says), for every lamp and every
     // set of marks earned (two and more among them), against the study's
     // model with the same facts: the lamp's gate, the highest mark, the
-    // marks read only where cleared would be said. The study lists a
+    // marks handed back only where cleared would be said. The study lists a
     // play's marks in any order (here lowest first); the session has them
     // highest first, as `ddi_session::battle::marks::earned` gives them.
     for (lamp, name) in lamps {

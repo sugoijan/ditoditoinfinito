@@ -1895,8 +1895,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             self.last_host = host_now.0;
             self.tell(moments, attack_moments, now, host_now.0);
             if !spectating {
-                let t = self.player.judge_time(HostTime(judge_now));
-                self.tell_steps(t, now, host_now.0);
+                self.tell_steps(judged_to, now, host_now.0);
             }
             // The lines of the player's own play's end, after what the
             // battle just told (`battle-voice-v2`; cleared and failed
