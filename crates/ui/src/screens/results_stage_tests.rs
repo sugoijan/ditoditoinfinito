@@ -2727,9 +2727,13 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
 }
 
 /// A mark named under the pointer on the Stage tab is not named still
-/// after the Graphs tab and back by keys (review 9, F22): the Graphs tab
-/// hears no hover, so the pointer leaving the icon there was never told,
-/// and the tab's change forgets the mark.
+/// after the Graphs tab and back (review 9, F22). The arrows pass the
+/// tables between the two, which hear the pointer again; a tab's own
+/// button chosen in the focus walk goes straight to the graphs, which
+/// hear no hover: the pointer moved off the icon there is never told, nor
+/// is it on the way back, what is under it being the same on both tabs
+/// (here the bar's button back to the room). The tab's change forgets the
+/// mark.
 #[test]
 fn a_mark_named_on_the_stage_tab_is_not_named_after_graphs_and_back() {
     super::results::forget_tab();
@@ -2741,25 +2745,33 @@ fn a_mark_named_on_the_stage_tab_is_not_named_after_graphs_and_back() {
     super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
     let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     let (line, _) = my_line(&env);
+    // The focus walk to a tab's button, and its press.
+    let choose = |h: &mut Harness, button: &str| {
+        for _ in 0..30 {
+            if h.ui.focused() == Some(button) {
+                break;
+            }
+            h.pad(MenuAction::Down, true);
+            h.pad(MenuAction::Down, false);
+            h.run(0.05);
+        }
+        assert_eq!(h.ui.focused(), Some(button));
+        h.pad(MenuAction::Start, true);
+        h.pad(MenuAction::Start, false);
+        h.run(0.2);
+    };
     let at = h.centre("Mark1");
     h.hover(at);
     h.run(0.1);
     assert_eq!(said(&h, &line, "Marks.Name"), "Climbed back");
-    // To the graphs by keys, the pointer off the icon there (unheard),
-    // and back.
-    for _ in 0..3 {
-        h.key("ArrowRight", "ArrowRight");
-        h.run(0.2);
-    }
+    choose(&mut h, "Tab.Graphs");
     assert_eq!(view(&env).tab, Tab::Graphs);
-    let away = h.centre("Tab.Graphs");
+    let away = h.centre("SongList");
     h.hover(away);
     h.run(0.1);
-    for _ in 0..3 {
-        h.key("ArrowLeft", "ArrowLeft");
-        h.run(0.2);
-    }
+    choose(&mut h, "Tab.Stage");
     assert_eq!(view(&env).tab, Tab::Stage);
+    assert_ne!(h.ui.focused(), Some("Marks"), "the walk names none");
     assert!(inside(&h, &line, "Mark1").is_some(), "the icons again");
     assert!(!there(&h, "Marks.Name"));
     super::results::picture_marks_as(None);
