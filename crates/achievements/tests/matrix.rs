@@ -1108,8 +1108,8 @@ fn last_one_dancing_is_outright_first_and_a_tie_is_not() {
 
 /// A play at a music rate below 1.0 earns no skill goal (the catalog's
 /// Freeplay skill goals: On a Roll, Hold On, Up a Level, In One Piece,
-/// Right on Cue); at 1.0 or faster it does. Every other goal counts a
-/// slowed clear.
+/// Right on Cue), nor does one whose rate is not a finite number; at 1.0
+/// or faster it does. Every other goal counts a slowed clear.
 #[test]
 fn a_slowed_play_earns_no_skill_goal() {
     let rules = Rules::launch();
@@ -1139,7 +1139,7 @@ fn a_slowed_play_earns_no_skill_goal() {
         let r = results(t, 150, false);
         FreeplayPlay::of(Origin::Played, c.song, c.digest, &key, &r, &options, 12)
     };
-    for rate in [0.5, 0.95, 0.99, f64::NAN] {
+    for rate in [0.5, 0.95, 0.99, f64::NAN, f64::INFINITY, -f64::INFINITY] {
         let p = at(rate);
         for id in &skill {
             assert_eq!(earns(*id, &p), Err(Miss::Slowed), "{id:?} at {rate}");

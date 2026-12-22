@@ -155,8 +155,8 @@ pub enum Miss {
     Timing,
     /// Boos off where the goal asks for them on.
     Boos,
-    /// Played below the song's own music rate where the goal asks for
-    /// it or faster.
+    /// Played below the song's own music rate, or at a rate that is not a
+    /// finite number, where the goal asks for the song's own or faster.
     Slowed,
     /// Short of the goal's number, or not the goal's modifier or lamp.
     Short,
@@ -192,8 +192,8 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
     if goal.unassisted && play.assisted {
         return Err(Miss::Assisted);
     }
-    // NaN is no rate: any doubt is no.
-    if goal.full_rate && play.rate.partial_cmp(&1.0).is_none_or(|o| o.is_lt()) {
+    // What is not a finite number is no rate: any doubt is no.
+    if goal.full_rate && !(play.rate.is_finite() && play.rate >= 1.0) {
         return Err(Miss::Slowed);
     }
     let original = play.original(rules);
