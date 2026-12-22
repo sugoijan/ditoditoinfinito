@@ -297,14 +297,28 @@ struct State {
     generation: u32,
     overlay: bool,
     /// Requests made and not done, with the generation they were made
-    /// under.
-    pending: Vec<(u64, u32)>,
-    /// Requests done under the current generation: `(id, taken)`.
-    done: Vec<(u64, bool)>,
+    /// under, at most [`REQUESTS_MOST`].
+    pending: VecDeque<(u64, u32)>,
+    /// Requests done under the current generation, `(id, taken)`, that
+    /// the game has not asked for yet, at most [`REQUESTS_MOST`].
+    done: VecDeque<(u64, bool)>,
+    /// Requests dropped past [`REQUESTS_MOST`], pending or done.
+    forgotten: u64,
     /// What the game has not polled yet, at most [`EVENTS_MOST`].
     events: VecDeque<Event>,
     /// Events dropped past [`EVENTS_MOST`].
     dropped: u64,
+}
+
+/// Appends `item`, the oldest dropped where [`REQUESTS_MOST`] are kept:
+/// how many were.
+fn keep<T>(items: &mut VecDeque<T>, item: T) -> u64 {
+    let full = items.len() >= REQUESTS_MOST;
+    if full {
+        items.pop_front();
+    }
+    items.push_back(item);
+    u64::from(full)
 }
 
 impl State {
@@ -340,6 +354,11 @@ impl State {
 
 /// The most events kept for the game's next [`Services::poll`].
 pub const EVENTS_MOST: usize = 256;
+
+/// The most requests kept that are not done, and the most kept that are
+/// and [`Services::done`] has not given yet: an adapter that never says
+/// one is done, or a game that never asks, keeps no more.
+pub const REQUESTS_MOST: usize = 256;
 
 /// The most events read from the adapter in one [`Services::poll`].
 const POLL_MOST: usize = 64;
@@ -530,12 +549,10 @@ impl Adapter {
         state.pending.clear();
     }
 
-    /// Requests done since the last call, under the current account
-    /// generation: `(id, taken)`. What an older generation asked is
-    /// never reported.
-    pub fn done(&self) -> Vec<(u64, bool)> {
-        self.pump();
-        std::mem::take(&mut self.state.borrow_mut().done)
+    /// Requests the host dropped so far because more than
+    /// [`REQUESTS_MOST`] were kept: whether they were taken is not told.
+    pub fn requests_dropped(&self) -> u64 {
+        self.state.borrow().forgotten
     }
 
     /// Reads the adapter's events, a bounded number.
@@ -579,7 +596,8 @@ impl Adapter {
                         .position(|&(id, g)| id == e.request && g == generation)
                     {
                         state.pending.remove(at);
-                        state.done.push((e.request, e.value == 1));
+                        let full = keep(&mut state.done, (e.request, e.value == 1));
+                        state.forgotten += full;
                     }
                 }
                 _ => {}
@@ -603,7 +621,9 @@ impl Adapter {
         if id == 0 {
             return false;
         }
-        self.state.borrow_mut().pending.push((id, generation));
+        let mut state = self.state.borrow_mut();
+        let full = keep(&mut state.pending, (id, generation));
+        state.forgotten += full;
         true
     }
 }
@@ -673,6 +693,11 @@ impl Services for Adapter {
     fn poll(&self) -> Vec<Event> {
         self.pump();
         std::mem::take(&mut self.state.borrow_mut().events).into()
+    }
+
+    fn done(&self) -> Vec<(u64, bool)> {
+        self.pump();
+        std::mem::take(&mut self.state.borrow_mut().done).into()
     }
 
     fn events_dropped(&self) -> u64 {

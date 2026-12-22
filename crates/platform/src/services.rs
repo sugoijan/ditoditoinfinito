@@ -86,6 +86,13 @@ pub trait Services {
     fn request_text_entry(&self, field: TextField) -> bool;
     /// What happened since the last poll, in order.
     fn poll(&self) -> Vec<Event>;
+    /// Requests done since the last call, `(id, taken)`: what was asked
+    /// for the player's account as it is now, never for an older one's
+    /// generation. A bounded number is kept, so a caller that makes
+    /// requests asks for these as it polls.
+    fn done(&self) -> Vec<(u64, bool)> {
+        Vec::new()
+    }
     /// How many events were dropped so far because too many waited for a
     /// poll: never the account's last change, and what is so now
     /// ([`Services::identity`], [`Services::overlay_shown`]) is right
@@ -161,6 +168,7 @@ mod tests {
         };
         assert!(!s.request_text_entry(field));
         assert!(s.poll().is_empty());
+        assert!(s.done().is_empty());
         assert_eq!(s.events_dropped(), 0);
         install(Rc::new(NoServices));
         assert_eq!(current().identity(), Identity::None);

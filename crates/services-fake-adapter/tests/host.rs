@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
-use ddi_services_host::{ADAPTER_FILE, Adapter, EVENTS_MOST, LoadError, locate};
+use ddi_services_host::{ADAPTER_FILE, Adapter, EVENTS_MOST, LoadError, REQUESTS_MOST, locate};
 
 /// One test at a time sets the fake's mode and loads it.
 static TURN: Mutex<()> = Mutex::new(());
@@ -410,6 +410,29 @@ fn the_overlay_is_told_under_any_generation() {
         [Event::AccountChanged { generation: 1 }, Event::OverlayShown]
     );
     assert!(adapter.overlay_shown());
+}
+
+/// Requests an adapter never says are done, and requests done that the
+/// game never asks about: the host keeps the newest [`REQUESTS_MOST`] of
+/// either and counts the rest.
+#[test]
+fn the_requests_kept_are_bounded() {
+    let more = 10;
+    for mode in ["never-done", "working"] {
+        let _turn = turn(mode);
+        let adapter = Adapter::load(package()).unwrap();
+        assert!(adapter.initialize());
+        for _ in 0..REQUESTS_MOST + more {
+            assert!(adapter.unlock("FREEPLAY_CLEAR"));
+            let _ = adapter.poll();
+        }
+        assert_eq!(adapter.requests_dropped(), more as u64, "{mode}");
+        // As a holder of any services asks for them.
+        let services: &dyn Services = &adapter;
+        let kept = if mode == "working" { REQUESTS_MOST } else { 0 };
+        assert_eq!(services.done().len(), kept, "{mode}");
+        assert!(services.done().is_empty(), "given once");
+    }
 }
 
 #[test]

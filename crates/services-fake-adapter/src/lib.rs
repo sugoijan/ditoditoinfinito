@@ -21,6 +21,7 @@
 //! - `flood`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown and hidden, over and over.
 //! - `untagged`: as `working`, its overlay's events under generation 0.
+//! - `never-done`: as `working`, but no request is ever done.
 //! - `insists`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown again.
 //!
@@ -46,6 +47,7 @@ enum Mode {
     Flood,
     Insists,
     Untagged,
+    NeverDone,
 }
 
 struct Fake {
@@ -84,6 +86,7 @@ fn mode_asked() -> Mode {
         "flood" => Mode::Flood,
         "insists" => Mode::Insists,
         "untagged" => Mode::Untagged,
+        "never-done" => Mode::NeverDone,
         _ => Mode::Working,
     }
 }
@@ -150,13 +153,15 @@ unsafe extern "C" fn submit(request: *const abi::Request) -> u64 {
             ..abi::Event::default()
         });
     }
-    f.queue.push(abi::Event {
-        kind: abi::event::DONE,
-        generation: request.generation,
-        request: id,
-        value: 1,
-        ..abi::Event::default()
-    });
+    if f.mode != Mode::NeverDone {
+        f.queue.push(abi::Event {
+            kind: abi::event::DONE,
+            generation: request.generation,
+            request: id,
+            value: 1,
+            ..abi::Event::default()
+        });
+    }
     id
 }
 
