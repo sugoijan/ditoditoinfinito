@@ -10,7 +10,8 @@
 //! estimate_plays_study` reads the plays in place, read-only, finds each
 //! one's chart by its digest among the bundled songs and the simfiles
 //! under `DDI_ESTIMATE_SONGS` (read in place), and prints aggregates
-//! only: no song, no path, no date, no play of its own.
+//! only, none of fewer than [`AT_LEAST_PLAYS`] plays: no song, no path, no
+//! date, no play of its own.
 //! `DDI_ESTIMATE_OUT=<file>` writes the same aggregates as TSV. Without
 //! `DDI_ESTIMATE_PLAYS` it does nothing.
 //!
@@ -92,6 +93,32 @@ fn is_target(key: &RulesetKey) -> bool {
         && key
             .ddi
             .is_some_and(|o| o.difficulty == Difficulty::Normal && !o.boos)
+}
+
+/// The fewest plays (or charts, where a chart gives one number) the tools
+/// print a number of; a smaller group's line says a dash and how many it
+/// has ([`withheld`]). The tools promise no play's own number, and a line
+/// says up to five of its group (a median, two quartiles and two
+/// percentiles; two means and three percentiles): of five plays or fewer
+/// they give every play's back, and a median of three alone is one play's.
+/// From six there are more plays than numbers said of them. A median of
+/// more may still be the value of one of its plays: which, nothing says.
+const AT_LEAST_PLAYS: usize = 6;
+
+fn enough(n: usize) -> bool {
+    n >= AT_LEAST_PLAYS
+}
+
+/// What stands in the place of the numbers of `n` `what` (plays, charts),
+/// too few to print ([`AT_LEAST_PLAYS`]).
+fn withheld(n: usize, what: &str) -> String {
+    format!("- ({what}: {n}, fewer than {AT_LEAST_PLAYS})")
+}
+
+/// `value` as a TSV row has it: a dash where its group of `n` is too small
+/// to print a number of.
+fn tsv_of(n: usize, value: String) -> String {
+    if enough(n) { value } else { "-".into() }
 }
 
 /// Why a play was left out, in the order they are tried.
@@ -316,7 +343,9 @@ struct Study {
     histogram: [usize; 9],
     level_median: f64,
     level_quartiles: (f64, f64),
+    /// Over the plays of the charts with two or more, this many.
     within_chart_sd: f64,
+    within_chart_plays: usize,
     across_charts_sd: f64,
     /// Held out: the estimate's prediction and no expectation, every
     /// chart; then the three on the charts with earlier plays.
@@ -538,6 +567,7 @@ fn study(plays: &Path, songs: &[PathBuf]) -> Study {
         let m = v.iter().map(|t| t.level).sum::<f64>() / v.len() as f64;
         ss += v.iter().map(|t| (t.level - m).powi(2)).sum::<f64>();
         df += v.len() as f64 - 1.0;
+        s.within_chart_plays += v.len();
     }
     s.within_chart_sd = if df > 0.0 { (ss / df).sqrt() } else { f64::NAN };
     let chart_medians: Vec<f64> = by_chart
@@ -675,63 +705,59 @@ fn report(s: &Study) -> (String, String) {
         .enumerate()
         .map(|(i, n)| format!("{}-{} {n}", i + 1, i + 2))
         .collect();
+    let placements = if enough(s.taken) {
+        format!(
+            "below level 1 {}, {}, above level 10 {}",
+            s.below,
+            hist.join(", "),
+            s.above
+        )
+    } else {
+        withheld(s.taken, "plays")
+    };
     let _ = writeln!(
         out,
-        "placement (the CPU level whose expected accuracy on the chart's curve is the play's): below level 1 {}, {}, above level 10 {}",
-        s.below,
-        hist.join(", "),
-        s.above
+        "placement (the CPU level whose expected accuracy on the chart's curve is the play's): {placements}"
     );
-    row("placement", "all", "below level 1", s.below.to_string());
+    let count = |n: usize| tsv_of(s.taken, n.to_string());
+    row("placement", "all", "below level 1", count(s.below));
     for (i, n) in s.histogram.iter().enumerate() {
-        row(
-            "placement",
-            "all",
-            &format!("level {}-{}", i + 1, i + 2),
-            n.to_string(),
-        );
+        let level = format!("level {}-{}", i + 1, i + 2);
+        row("placement", "all", &level, count(*n));
     }
-    row("placement", "all", "above level 10", s.above.to_string());
+    row("placement", "all", "above level 10", count(s.above));
+    let or_withheld = |n: usize, what: &str, text: String| {
+        if enough(n) { text } else { withheld(n, what) }
+    };
+    let (q1, q3) = s.level_quartiles;
     let _ = writeln!(
         out,
-        "placement: median {:.2}, quartiles {:.2} / {:.2}; SD within a chart {:.2} levels (charts with two plays or more), SD of the charts' medians {:.2}",
-        s.level_median,
-        s.level_quartiles.0,
-        s.level_quartiles.1,
-        s.within_chart_sd,
-        s.across_charts_sd
+        "placement: median {}; SD within a chart {} (charts with two plays or more), SD of the charts' medians {}",
+        or_withheld(
+            s.taken,
+            "plays",
+            format!("{:.2}, quartiles {q1:.2} / {q3:.2}", s.level_median)
+        ),
+        or_withheld(
+            s.within_chart_plays,
+            "plays",
+            format!("{:.2} levels", s.within_chart_sd)
+        ),
+        or_withheld(s.charts, "charts", format!("{:.2}", s.across_charts_sd))
     );
-    row(
-        "placement",
-        "all",
-        "median",
-        format!("{:.3}", s.level_median),
-    );
-    row(
-        "placement",
-        "all",
-        "quartile 1",
-        format!("{:.3}", s.level_quartiles.0),
-    );
-    row(
-        "placement",
-        "all",
-        "quartile 3",
-        format!("{:.3}", s.level_quartiles.1),
-    );
-    row(
-        "placement",
-        "all",
-        "SD within a chart",
-        format!("{:.3}", s.within_chart_sd),
-    );
-    row(
-        "placement",
-        "all",
-        "SD of the charts' medians",
-        format!("{:.3}", s.across_charts_sd),
-    );
+    for (m, n, v) in [
+        ("median", s.taken, s.level_median),
+        ("quartile 1", s.taken, q1),
+        ("quartile 3", s.taken, q3),
+        ("SD within a chart", s.within_chart_plays, s.within_chart_sd),
+        ("SD of the charts' medians", s.charts, s.across_charts_sd),
+    ] {
+        row("placement", "all", m, tsv_of(n, format!("{v:.3}")));
+    }
     let e = |x: &Errors| {
+        if !enough(x.n) {
+            return withheld(x.n, "plays");
+        }
         format!(
             "n {}, bias {:+.2}, MAE {:.2}, RMSE {:.2}",
             x.n, x.bias, x.mae, x.rmse
@@ -739,9 +765,9 @@ fn report(s: &Study) -> (String, String) {
     };
     let mut errs = |g: &str, x: &Errors| {
         row("held out", g, "n", x.n.to_string());
-        row("held out", g, "bias", format!("{:.3}", x.bias));
-        row("held out", g, "MAE", format!("{:.3}", x.mae));
-        row("held out", g, "RMSE", format!("{:.3}", x.rmse));
+        for (m, v) in [("bias", x.bias), ("MAE", x.mae), ("RMSE", x.rmse)] {
+            row("held out", g, m, tsv_of(x.n, format!("{v:.3}")));
+        }
     };
     let _ = writeln!(
         out,
@@ -778,11 +804,14 @@ fn report(s: &Study) -> (String, String) {
         "where it fails (the estimate's held-out errors; the placements' median over every taken play):"
     );
     for (g, (x, m, n)) in &s.groups {
-        let _ = writeln!(out, "  {g}: {}; placement median {m:.2} of {n} plays", e(x));
+        let median = or_withheld(*n, "plays", format!("{m:.2} of {n} plays"));
+        let _ = writeln!(out, "  {g}: {}; placement median {median}", e(x));
         row("by group", g, "held-out n", x.n.to_string());
-        row("by group", g, "held-out bias", format!("{:.3}", x.bias));
-        row("by group", g, "held-out MAE", format!("{:.3}", x.mae));
-        row("by group", g, "placement median", format!("{m:.3}"));
+        for (m, v) in [("held-out bias", x.bias), ("held-out MAE", x.mae)] {
+            row("by group", g, m, tsv_of(x.n, format!("{v:.3}")));
+        }
+        let median = tsv_of(*n, format!("{m:.3}"));
+        row("by group", g, "placement median", median);
         row("by group", g, "plays", n.to_string());
     }
     (out, tsv)
@@ -1201,8 +1230,8 @@ fn a_placement_reads_the_curve_both_ways() {
 // estimate_plays_remarks` reads the same plays as `estimate_plays_study`,
 // takes the same ones (and leaves out a play whose chart has no
 // expectation by part: past the estimator's 3,200 notes), and prints
-// aggregates only (none over fewer than three plays): no song, no title,
-// no path, no date, no play's own numbers. `DDI_ESTIMATE_REMARKS_OUT=<file>`
+// aggregates only (none of fewer than `AT_LEAST_PLAYS` plays): no song, no
+// title, no path, no date, no play's own numbers. `DDI_ESTIMATE_REMARKS_OUT=<file>`
 // writes them as TSV. Here, in the same file as round E1's study, so that
 // a play is read, taken and judged under DDI Normal exactly as there.
 //
@@ -1252,9 +1281,6 @@ const LEVEL_BANDS: [(&str, f64); 4] = [
     ("levels 7 to 8", 9.0),
     ("levels 9 to 10", f64::INFINITY),
 ];
-
-/// Fewer plays than this and an aggregate is not printed.
-const AT_LEAST_PLAYS: usize = 3;
 
 /// What a rule said over a group of plays.
 #[derive(Clone, Debug, Default)]
@@ -1602,7 +1628,6 @@ fn remarks_report(s: &Remarks) -> (String, String) {
     let mut row = |sec: &str, g: &str, m: &str, v: String| {
         let _ = writeln!(tsv, "{sec}\t{g}\t{m}\t{v}");
     };
-    let enough = |n: usize| n >= AT_LEAST_PLAYS;
     let _ = writeln!(
         out,
         "== the evaluation's rules ({}, {}, {}) on kept plays, judged under DDI Normal; the study's model of what is said (remarks alone)",
@@ -1625,28 +1650,36 @@ fn remarks_report(s: &Remarks) -> (String, String) {
     row("counts", "all", "with a usual", s.with_usual.to_string());
     let _ = writeln!(
         out,
-        "rebuilt judgments against the plays' own DDI Normal accuracy: at most {:.3} points apart",
-        s.rebuilt_off
+        "rebuilt judgments against the plays' own DDI Normal accuracy: {}",
+        if enough(s.taken) {
+            format!("at most {:.3} points apart", s.rebuilt_off)
+        } else {
+            withheld(s.taken, "plays")
+        }
     );
     row(
         "counts",
         "all",
         "rebuilt accuracy off at most (points)",
-        format!("{:.4}", s.rebuilt_off),
+        tsv_of(s.taken, format!("{:.4}", s.rebuilt_off)),
     );
     let _ = writeln!(
         out,
         "plays with a usual by their result against it (cut {} points): {}",
         ABOUT * 100.0,
-        SPLITS
-            .iter()
-            .zip(s.split_plays)
-            .map(|(n, c)| format!("{n} {c}"))
-            .collect::<Vec<_>>()
-            .join(", ")
+        if enough(s.split_plays[0]) {
+            SPLITS
+                .iter()
+                .zip(s.split_plays)
+                .map(|(n, c)| format!("{n} {c}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        } else {
+            withheld(s.split_plays[0], "plays")
+        }
     );
     for (n, c) in SPLITS.iter().zip(s.split_plays) {
-        row("split", n, "plays", c.to_string());
+        row("split", n, "plays", tsv_of(s.split_plays[0], c.to_string()));
     }
     for (sp, split) in SPLITS.iter().enumerate() {
         let _ = writeln!(
@@ -1658,7 +1691,7 @@ fn remarks_report(s: &Remarks) -> (String, String) {
                 continue;
             };
             if !enough(c.plays) {
-                let _ = writeln!(out, "  {way}: fewer than {AT_LEAST_PLAYS} plays");
+                let _ = writeln!(out, "  {way}: {}", withheld(c.plays, "plays"));
                 continue;
             }
             let n = c.plays as f64;
@@ -1667,10 +1700,12 @@ fn remarks_report(s: &Remarks) -> (String, String) {
                 .iter()
                 .map(|f| format!("{:.2}", *f as f64 / n))
                 .collect();
-            let first = if enough(c.first_rough.len()) {
-                format!("{:.0} s", median(&c.first_rough))
+            let told = c.first_rough.len();
+            let first_s = format!("{:.0} s", median(&c.first_rough));
+            let first = if enough(told) {
+                first_s.clone()
             } else {
-                "-".into()
+                withheld(told, "plays")
             };
             let _ = writeln!(
                 out,
@@ -1698,7 +1733,12 @@ fn remarks_report(s: &Remarks) -> (String, String) {
                 "plays praised (%)",
                 format!("{:.1}", 100.0 * c.with_praise as f64 / n),
             );
-            row("said", &g, "median s to the first Rough", first);
+            row(
+                "said",
+                &g,
+                "median s to the first Rough",
+                tsv_of(told, first_s),
+            );
             row(
                 "said",
                 &g,
@@ -1713,7 +1753,12 @@ fn remarks_report(s: &Remarks) -> (String, String) {
     );
     for (b, (zs, plays)) in &s.wander {
         if !enough(*plays) || zs.len() < 2 {
-            let _ = writeln!(out, "  {b}: fewer than {AT_LEAST_PLAYS} plays");
+            let few = if enough(*plays) {
+                format!("- ({} bar ends)", zs.len())
+            } else {
+                withheld(*plays, "plays")
+            };
+            let _ = writeln!(out, "  {b}: {few}");
             continue;
         }
         let mean = zs.iter().sum::<f64>() / zs.len() as f64;

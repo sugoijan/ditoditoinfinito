@@ -11,10 +11,11 @@
 //! that study does (`placement`: a play under level 1's expectation is
 //! placed at 1, one over level 10's at 10, and both are counted), and goes
 //! through them in the order played, by each play's own time. It prints
-//! aggregates only, none over fewer than three plays: no song, no path, no
-//! date, no play's own number. `DDI_ESTIMATE_LEVEL_OUT=<file>` writes them
-//! as TSV (section, group, measure, value). Without `DDI_ESTIMATE_PLAYS` it
-//! does nothing.
+//! aggregates only, none of fewer than six plays ([`AT_LEAST_PLAYS`] says
+//! why six; a smaller group has a dash and its count): no song, no path, no
+//! date, and nothing said to be one play's own number.
+//! `DDI_ESTIMATE_LEVEL_OUT=<file>` writes them as TSV (section, group,
+//! measure, value). Without `DDI_ESTIMATE_PLAYS` it does nothing.
 //!
 //! What it reports:
 //!
@@ -277,7 +278,10 @@ struct Moves {
     /// Plays it was made before; the first of them (1-based).
     plays: usize,
     from_play: usize,
-    /// Its first value, and its value after the whole history.
+    /// The placements its value after the whole history has behind it.
+    made_of: usize,
+    /// Its first value of [`AT_LEAST_PLAYS`] placements (its range and its
+    /// jumps are from there on too), and its value after the whole history.
     start: f64,
     end: f64,
     low: f64,
@@ -288,17 +292,23 @@ struct Moves {
     settled_after: usize,
 }
 
-fn moves(values: &[Option<f64>], end: Option<f64>) -> Moves {
+/// `values`: before each play, the level and the placements behind it.
+fn moves(values: &[Option<(f64, usize)>], end: Option<(f64, usize)>) -> Moves {
     let defined: Vec<(usize, f64)> = values
         .iter()
         .enumerate()
-        .filter_map(|(i, v)| v.map(|v| (i, v)))
+        .filter_map(|(i, v)| v.map(|(v, _)| (i, v)))
         .collect();
-    let (Some(end), Some(&(first, start))) = (end, defined.first()) else {
+    let (Some((end, made_of)), Some(&(first, _))) = (end, defined.first()) else {
         return Moves::default();
     };
-    let mut path: Vec<f64> = defined.iter().map(|d| d.1).collect();
-    path.push(end);
+    let path: Vec<f64> = values
+        .iter()
+        .flatten()
+        .filter(|(_, of)| enough(*of))
+        .map(|(v, _)| *v)
+        .chain([end])
+        .collect();
     let off = defined
         .iter()
         .rev()
@@ -307,7 +317,8 @@ fn moves(values: &[Option<f64>], end: Option<f64>) -> Moves {
     Moves {
         plays: defined.len(),
         from_play: first + 1,
-        start,
+        made_of,
+        start: path[0],
         end,
         low: path.iter().copied().fold(f64::INFINITY, f64::min),
         high: path.iter().copied().fold(f64::NEG_INFINITY, f64::max),
@@ -454,9 +465,15 @@ fn level_study(plays: &Path, songs: &[PathBuf]) -> Level {
     }
 
     // How the running levels move.
-    for (r, e) in end.iter().enumerate() {
-        let values: Vec<Option<f64>> = played.iter().map(|p| p.before[r]).collect();
-        s.moves.push(moves(&values, *e));
+    for (r, (_, run)) in RUNS.iter().enumerate() {
+        let firsts_alone = matches!(run, Run::Last { firsts: true, .. });
+        let mut of = 0;
+        let mut values = Vec::new();
+        for p in &played {
+            values.push(p.before[r].map(|v| (v, of)));
+            of += usize::from(!firsts_alone || p.earlier == 0);
+        }
+        s.moves.push(moves(&values, end[r].map(|v| (v, of))));
     }
 
     // Does it predict a first play?
@@ -517,8 +534,6 @@ fn level_report(s: &Level) -> (String, String) {
     let mut row = |sec: &str, g: &str, m: &str, v: String| {
         let _ = writeln!(tsv, "{sec}\t{g}\t{m}\t{v}");
     };
-    let enough = |n: usize| n >= AT_LEAST_PLAYS;
-    let few = format!("fewer than {AT_LEAST_PLAYS} plays");
     let _ = writeln!(
         out,
         "== a player's level on the DDI estimate's scale ({}, {}) from kept plays, judged under DDI Normal, in the order played",
@@ -536,7 +551,7 @@ fn level_report(s: &Level) -> (String, String) {
     let mut spread_line = |sec: &str, g: &str, x: &Spread| -> String {
         row(sec, g, "plays", x.n.to_string());
         if !enough(x.n) {
-            return few.clone();
+            return withheld(x.n, "plays");
         }
         row(sec, g, "below level 1", x.below.to_string());
         row(sec, g, "above level 10", x.above.to_string());
@@ -589,7 +604,7 @@ fn level_report(s: &Level) -> (String, String) {
         .map(|(label, r)| {
             row("rise", label, "charts", r.n.to_string());
             if !enough(r.n) {
-                return format!("to its {label}: fewer than {AT_LEAST_PLAYS} charts");
+                return format!("to its {label} {}", withheld(r.n, "charts"));
             }
             row("rise", label, "mean", format!("{:.3}", r.mean));
             row("rise", label, "median", format!("{:.3}", r.median));
@@ -608,12 +623,13 @@ fn level_report(s: &Level) -> (String, String) {
     // Running levels.
     let _ = writeln!(
         out,
-        "running levels (each from the placements before a play alone, from {FROM} of them; settled: within {SETTLED} of its value after the whole history):"
+        "running levels (each from the placements before a play alone, from {FROM} of them; its values from {AT_LEAST_PLAYS} on; settled: within {SETTLED} of its value after the whole history):"
     );
     for ((name, _), m) in RUNS.iter().zip(&s.moves) {
         row("running level", name, "plays", m.plays.to_string());
-        if !enough(m.plays) {
-            let _ = writeln!(out, "  {name}: {few}");
+        let least = m.plays.min(m.made_of);
+        if !enough(least) {
+            let _ = writeln!(out, "  {name}: {}", withheld(least, "plays"));
             continue;
         }
         for (k, v) in [
@@ -639,7 +655,7 @@ fn level_report(s: &Level) -> (String, String) {
     let mut fit_line = |sec: &str, g: &str, x: &Fit| -> String {
         row(sec, g, "n", x.n.to_string());
         if !enough(x.n) {
-            return few.clone();
+            return withheld(x.n, "plays");
         }
         for (m, v) in [
             ("mean error", x.bias),
@@ -687,7 +703,7 @@ fn level_report(s: &Level) -> (String, String) {
     let mut split_text = |g: &str, plays: &str, x: &Split| -> String {
         row("remark", g, &format!("{plays}: plays"), x.n.to_string());
         if !enough(x.n) {
-            return format!("{plays} {few}");
+            return format!("{plays} {}", withheld(x.n, "plays"));
         }
         for (m, v) in [("under", x.under), ("about", x.about), ("over", x.over)] {
             row("remark", g, &format!("{plays}: {m}"), v.to_string());
@@ -860,6 +876,57 @@ fn zebra_song(root: &Path) -> (PathBuf, Song) {
     (songs, song)
 }
 
+/// Of five plays, one short of the floor, each study says how many there
+/// are and no number made from them; of six, it says one.
+#[test]
+fn too_few_plays_are_counted_and_nothing_more() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-few-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (songs, song) = zebra_song(&root);
+    let songs = [songs];
+    let plays = root.join("plays");
+    let keep = |k: usize| {
+        keep_cpu_play(
+            &plays,
+            "zebra-crossing",
+            &song,
+            0,
+            k,
+            k as u64 + 1,
+            &target_key(),
+            PlayOptions::default(),
+            Ending::Finished,
+            false,
+            1_700_000_000_000.0 + 60_000.0 * k as f64,
+        );
+    };
+    type Tool = fn(&Path, &[PathBuf]) -> (String, String);
+    let tools: [Tool; 3] = [
+        |p, s| report(&study(p, s)),
+        |p, s| remarks_report(&remarks_study(p, s)),
+        level_tool,
+    ];
+    // A count is written whole; every other number has its decimals.
+    let numbers = |tsv: &str| {
+        tsv.lines()
+            .filter(|l| l.rsplit('\t').next().unwrap().contains('.'))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    (0..AT_LEAST_PLAYS - 1).for_each(keep);
+    for (i, tool) in tools.iter().enumerate() {
+        let (out, tsv) = tool(&plays, &songs);
+        assert_eq!(numbers(&tsv), Vec::<String>::new(), "study {i}");
+        assert!(out.contains(&withheld(5, "plays")), "study {i}: {out}");
+    }
+    keep(AT_LEAST_PLAYS - 1);
+    for (i, tool) in tools.iter().enumerate() {
+        assert!(!numbers(&tool(&plays, &songs).1).is_empty(), "study {i}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The tool reads nothing without a plays folder, and what it prints and
 /// writes of made-up plays of a recognizable song names no song, folder
 /// or date.
@@ -873,7 +940,7 @@ fn the_level_tool_needs_its_folder_and_names_nothing() {
     assert!(tool(None, dirs(), level_tool).is_none());
     let plays = root.join("zebra-plays");
     let rules = target_key();
-    for k in 0..8 {
+    for k in 0..12 {
         keep_cpu_play(
             &plays,
             "zebra-crossing",
@@ -889,10 +956,10 @@ fn the_level_tool_needs_its_folder_and_names_nothing() {
         );
     }
     let (out, tsv) = tool(Some(plays.clone().into_os_string()), dirs(), level_tool).unwrap();
-    assert!(out.contains("8 kept, 8 taken, of 1 charts"), "{out}");
+    assert!(out.contains("12 kept, 12 taken, of 1 charts"), "{out}");
     // Something about the plays is printed.
     assert!(
-        out.contains("median of the last 10: made before 3 plays"),
+        out.contains("median of the last 10: made before 7 plays"),
         "{out}"
     );
     for name in [
