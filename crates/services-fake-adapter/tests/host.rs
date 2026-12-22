@@ -10,7 +10,7 @@
 //! is called: the tests here take turns ([`TURN`]).
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Mutex, MutexGuard};
 
 use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
 use ddi_services_host::{ADAPTER_FILE, Adapter, EVENTS_MOST, LoadError, REQUESTS_MOST, locate};
@@ -69,24 +69,49 @@ fn broken(name: &str) -> PathBuf {
     Path::new(env!("OUT_DIR")).join(name)
 }
 
-/// A package's folder of this test process's own with the fake adapter
-/// in it under the adapter's name.
-fn package() -> &'static Path {
-    static PACKAGE: OnceLock<PathBuf> = OnceLock::new();
-    PACKAGE.get_or_init(|| {
-        let dir = scratch("package");
-        std::fs::copy(built(), dir.join(ADAPTER_FILE)).unwrap();
-        dir
-    })
+/// A package's folder with the fake adapter in it under the adapter's
+/// name, for as long as it is held.
+fn package() -> Scratch {
+    let dir = scratch("package");
+    std::fs::copy(built(), dir.join(ADAPTER_FILE)).unwrap();
+    dir
 }
 
-fn scratch(name: &str) -> PathBuf {
+/// A folder of a test's own, removed with all in it when the test ends,
+/// however it ends.
+struct Scratch(PathBuf);
+
+impl std::ops::Deref for Scratch {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        // One a test shut is opened again, to be looked into.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+        // Best effort: Windows keeps a file that is loaded.
+        let _ = std::fs::remove_dir_all(&self.0);
+        if let Some(process) = self.0.parent() {
+            // Where it was the last of this process's.
+            let _ = std::fs::remove_dir(process);
+        }
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("services-{}", std::process::id()))
         .join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
+    Scratch(dir.canonicalize().unwrap())
 }
 
 fn field() -> TextField {
@@ -97,6 +122,26 @@ fn field() -> TextField {
         height: 40.0,
         multiline: false,
     }
+}
+
+/// A test's folder goes with it, a failed one's too, shut or not.
+#[test]
+fn a_test_s_folder_goes_with_it() {
+    let _turn = turn("working");
+    let mut at = PathBuf::new();
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let dir = scratch("goes");
+        at = dir.to_path_buf();
+        std::fs::write(dir.join("file"), b"x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&*dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+        }
+        std::panic::resume_unwind(Box::new("the test failed"));
+    }));
+    assert!(failed.is_err() && at.is_absolute());
+    assert!(!at.exists());
 }
 
 #[test]
@@ -115,7 +160,7 @@ fn a_missing_adapter_is_none_and_no_relative_folder_is_looked_in() {
     let elsewhere = scratch("elsewhere");
     std::fs::copy(built(), elsewhere.join(ADAPTER_FILE)).unwrap();
     let cwd = std::env::current_dir().unwrap();
-    std::env::set_current_dir(&elsewhere).unwrap();
+    std::env::set_current_dir(&*elsewhere).unwrap();
     let loaded = Adapter::load(&empty);
     let relative = Adapter::load(Path::new("."));
     std::env::set_current_dir(cwd).unwrap();
@@ -142,9 +187,10 @@ const CHILD: &str = "DDI_FAKE_CHILD_PACKAGE";
 /// it then) and the impostor's marker at `marker`: what the child said of
 /// its load of [`package`]'s adapter.
 fn load_in_a_child(test: &str, folder: &Path, marker: &Path) -> String {
+    let package = package();
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env(CHILD, package())
+        .env(CHILD, &*package)
         .env(SEARCH, folder)
         .env("DDI_FAKE_MARKER", marker)
         .output()
@@ -259,6 +305,7 @@ fn a_link_out_of_the_package_and_a_relative_escape_are_refused() {
         std::os::unix::fs::symlink(real.join(ADAPTER_FILE), linked.join(ADAPTER_FILE)).unwrap();
         assert_eq!(Adapter::load(&linked).err(), Some(LoadError::Link));
     }
+    let _real = package();
     let below = scratch("below");
     let escape = below.join("..").join("package");
     assert_eq!(Adapter::load(&escape).err(), Some(LoadError::Escapes));
@@ -272,7 +319,7 @@ fn another_major_version_or_a_short_table_or_none_is_refused() {
         ("none", LoadError::NoTable),
     ] {
         let _turn = turn(mode);
-        assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");
+        assert_eq!(Adapter::load(&package()).err(), Some(refused), "{mode}");
     }
 }
 
@@ -289,7 +336,7 @@ fn a_null_entry_or_a_misaligned_table_is_refused() {
         ("foreign-poll", LoadError::Foreign { entry: "poll" }),
     ] {
         let _turn = turn(mode);
-        assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");
+        assert_eq!(Adapter::load(&package()).err(), Some(refused), "{mode}");
     }
 }
 
@@ -322,7 +369,7 @@ fn an_adapter_that_lacks_a_symbol_is_refused_at_load() {
 #[test]
 fn a_working_adapter_offers_what_it_says_once_started() {
     let _turn = turn("working");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert_eq!(adapter.version(), (1, 0));
     assert!(!adapter.restart_check());
     // Nothing before it starts.
@@ -367,7 +414,7 @@ fn a_working_adapter_offers_what_it_says_once_started() {
 #[test]
 fn the_adapter_is_read_once_a_poll() {
     let _turn = turn("restless");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert!(adapter.initialize());
     let now = || match adapter.identity() {
         Identity::Known { generation, .. } => generation,
@@ -392,7 +439,7 @@ fn the_adapter_is_read_once_a_poll() {
 #[test]
 fn an_adapter_that_floods_is_read_a_bounded_number_a_poll() {
     let _turn = turn("flood");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert!(adapter.initialize());
     let events = adapter.poll();
     assert_eq!(events[0], Event::AccountChanged { generation: 1 });
@@ -406,7 +453,7 @@ fn an_adapter_that_floods_is_read_a_bounded_number_a_poll() {
 #[test]
 fn the_overlay_is_told_when_it_changes_alone() {
     let _turn = turn("insists");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert!(adapter.initialize());
     assert_eq!(
         adapter.poll(),
@@ -421,7 +468,7 @@ fn the_overlay_is_told_when_it_changes_alone() {
 #[test]
 fn the_overlay_is_told_under_any_generation() {
     let _turn = turn("untagged");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert!(adapter.initialize());
     assert_eq!(
         adapter.poll(),
@@ -438,7 +485,7 @@ fn the_requests_kept_are_bounded() {
     let more = 10;
     for mode in ["never-done", "working"] {
         let _turn = turn(mode);
-        let adapter = Adapter::load(package()).unwrap();
+        let adapter = Adapter::load(&package()).unwrap();
         assert!(adapter.initialize());
         for _ in 0..REQUESTS_MOST + more {
             assert!(adapter.unlock("FREEPLAY_CLEAR"));
@@ -480,7 +527,8 @@ fn nothing_is_called_once_the_services_are_over() {
         ("unavailable", "restart_check initialize"),
     ] {
         let _turn = turn(mode);
-        let calls = scratch(&format!("calls-{mode}")).join("calls");
+        let folder = scratch("calls");
+        let calls = folder.join("calls");
         // SAFETY: the tests that read or write the environment hold
         // `TURN`.
         unsafe { std::env::set_var("DDI_FAKE_CALLS", &calls) };
@@ -488,7 +536,7 @@ fn nothing_is_called_once_the_services_are_over() {
             let calls = std::fs::read_to_string(&calls).unwrap();
             calls.lines().collect::<Vec<_>>().join(" ")
         };
-        let adapter = Adapter::load(package()).unwrap();
+        let adapter = Adapter::load(&package()).unwrap();
         adapter.restart_check();
         let started = adapter.initialize();
         assert_eq!(started, mode == "working");
@@ -512,14 +560,14 @@ fn nothing_is_called_once_the_services_are_over() {
 #[test]
 fn a_relaunch_asked_is_told() {
     let _turn = turn("relaunch");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert!(adapter.restart_check());
 }
 
 #[test]
 fn what_an_older_account_asked_is_dropped() {
     let _turn = turn("switch");
-    let adapter = Adapter::load(package()).unwrap();
+    let adapter = Adapter::load(&package()).unwrap();
     assert!(adapter.initialize());
     assert_eq!(
         adapter.identity(),
@@ -554,7 +602,7 @@ fn online_capabilities_fail_closed() {
     // Started, the player unknown: nothing tied to the player.
     {
         let _turn = turn("unknown");
-        let adapter = Adapter::load(package()).unwrap();
+        let adapter = Adapter::load(&package()).unwrap();
         assert!(adapter.initialize());
         assert_eq!(adapter.identity(), Identity::Unknown);
         let c = adapter.capabilities();
@@ -565,7 +613,7 @@ fn online_capabilities_fail_closed() {
     // Not started: nothing at all.
     {
         let _turn = turn("unavailable");
-        let adapter = Adapter::load(package()).unwrap();
+        let adapter = Adapter::load(&package()).unwrap();
         assert!(!adapter.initialize());
         assert_eq!(adapter.identity(), Identity::Unknown);
         assert_eq!(adapter.capabilities(), Capabilities::NONE);
@@ -575,7 +623,7 @@ fn online_capabilities_fail_closed() {
     // services, as with no adapter at all.
     {
         let _turn = turn("major");
-        assert!(Adapter::load(package()).is_err());
+        assert!(Adapter::load(&package()).is_err());
     }
 }
 
@@ -587,7 +635,7 @@ fn a_refusal_names_no_path() {
     let mut errors = Vec::new();
     for mode in ["major", "short", "none", "null-poll", "misaligned"] {
         let _turn = turn(mode);
-        errors.push(Adapter::load(package()).err());
+        errors.push(Adapter::load(&package()).err());
     }
     let _turn = turn("working");
     errors.push(Adapter::load(&scratch("no-adapter")).err());
@@ -602,8 +650,8 @@ fn a_refusal_names_no_path() {
     #[cfg(unix)]
     {
         let linked = scratch("linked-out");
-        std::os::unix::fs::symlink(package().join(ADAPTER_FILE), linked.join(ADAPTER_FILE))
-            .unwrap();
+        let real = package();
+        std::os::unix::fs::symlink(real.join(ADAPTER_FILE), linked.join(ADAPTER_FILE)).unwrap();
         errors.push(Adapter::load(&linked).err());
         // A folder the system will not let it look in: a file system
         // error, by its kind.
@@ -611,7 +659,7 @@ fn a_refusal_names_no_path() {
         use std::os::unix::fs::PermissionsExt;
         let shut = scratch("shut");
         std::fs::copy(built(), shut.join(ADAPTER_FILE)).unwrap();
-        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+        std::fs::set_permissions(&*shut, std::fs::Permissions::from_mode(0o000)).unwrap();
         // Whether the system keeps this process from the file at all,
         // asked as the host asks: an administrator's (a container's
         // root) it lets look anyway, and what the load then meets is
@@ -619,7 +667,6 @@ fn a_refusal_names_no_path() {
         let kept_out = std::fs::symlink_metadata(shut.join(ADAPTER_FILE))
             .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
         let refused = Adapter::load(&shut).err();
-        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
         if kept_out {
             assert_eq!(
                 refused,

@@ -760,14 +760,38 @@ impl Services for Adapter {
 mod tests {
     use super::*;
 
+    /// A folder of a test's own, removed with all in it when the test ends,
+    /// however it ends.
+    pub(crate) struct Scratch(PathBuf);
+
+    impl std::ops::Deref for Scratch {
+        type Target = Path;
+        fn deref(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            // One a test shut is opened again, to be looked into.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+            }
+            // Best effort: Windows keeps a file that is loaded.
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     /// A fresh folder in the workspace's `target/`, said plainly.
-    pub(crate) fn scratch(name: &str) -> PathBuf {
+    pub(crate) fn scratch(name: &str) -> Scratch {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../target/scratch/services-host")
             .join(format!("{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        dir.canonicalize().unwrap()
+        Scratch(dir.canonicalize().unwrap())
     }
 
     /// Too many events for one poll: the oldest goes, an account's change
@@ -903,8 +927,9 @@ mod tests {
     fn a_package_reached_through_a_link_is_followed() {
         let dir = scratch("behind-a-link");
         std::fs::write(dir.join(ADAPTER_FILE), b"x").unwrap();
-        let link = scratch("the-link").join("package");
-        std::os::unix::fs::symlink(&dir, &link).unwrap();
+        let links = scratch("the-link");
+        let link = links.join("package");
+        std::os::unix::fs::symlink(&*dir, &link).unwrap();
         assert_eq!(locate(&link).unwrap().path(), dir.join(ADAPTER_FILE));
     }
 

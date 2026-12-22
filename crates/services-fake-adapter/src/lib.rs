@@ -277,7 +277,8 @@ static FOREIGN_POLL: abi::Table = {
     }
 };
 /// Room for a table and more, aligned as a table is: `misaligned`'s
-/// address is inside it, off by four bytes.
+/// address is inside it, off by one byte, which no system aligns a table
+/// at.
 static ROOM: [usize; 16] = [0; 16];
 
 /// The contract's entry point.
@@ -299,7 +300,7 @@ pub unsafe extern "C" fn ddi_services_entry(host: *const abi::HostInfo) -> *cons
         Mode::NullPoll => &NULL_POLL,
         #[cfg(unix)]
         Mode::ForeignPoll => &FOREIGN_POLL,
-        Mode::Misaligned => ROOM.as_ptr().cast::<u8>().wrapping_add(4).cast(),
+        Mode::Misaligned => ROOM.as_ptr().cast::<u8>().wrapping_add(1).cast(),
         _ => &WORKING,
     }
 }
