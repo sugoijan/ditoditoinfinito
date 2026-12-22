@@ -9,7 +9,9 @@
 //! is sent to the room, and nothing is kept.
 //!
 //! Each rule is a pure function of [`Facts`]; [`super::Battle::mark_facts`]
-//! gathers those, in practice and online alike. What each reads:
+//! gathers those, in practice and online alike, and
+//! [`super::Battle::marks_now`] is the way to a play's marks. What each
+//! reads:
 //!
 //! - Knockout: an attack the player sent was still active on its
 //!   recipient when that recipient went out. Active as the ledger has it
@@ -140,7 +142,9 @@ pub fn never_in_trouble(shocks: Option<Shocks>, lowest_life: f32) -> bool {
     shocks.is_some_and(|s| s.total() >= 1 && s.due == 0) && lowest_life >= NEVER_IN_TROUBLE_LIFE
 }
 
-/// The marks earned, highest first.
+/// The feats done, highest first, whatever came of the play: whether they
+/// are its player's marks (it competes, has not failed, is under DDI) is
+/// [`super::Battle::marks_now`]'s to say.
 pub fn earned(f: &Facts) -> Vec<BattleMark> {
     BattleMark::ALL
         .into_iter()

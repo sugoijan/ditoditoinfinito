@@ -678,7 +678,7 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     battle: Option<Battle>,
     stage_outcome: Option<StageOutcome>,
     /// The local player's battle marks, read once at their play's end
-    /// moment ([`PlaySession::marks_now`]; none before it): what the
+    /// moment ([`Battle::marks_now`]; none before it): what the
     /// announcer's end is told with and the stage's results show.
     stage_marks: Option<Vec<ddi_library::announcer::BattleMark>>,
     /// The battle's moments as told (`crate::announcer::battle`): said by
@@ -1913,7 +1913,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // for the stage's results (round A1), which show them whatever
             // was said.
             if self.stage_marks.is_none() && self.end_reached(judged_to).1 {
-                self.stage_marks = Some(self.marks_now());
+                self.stage_marks = self.battle.as_ref().map(|b| b.marks_now(&self.player));
             }
             self.announcer.stage_play_end_marked(
                 &mut *self.audio,
@@ -2129,7 +2129,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // (review 9): one that failed or stepped down after they were
             // read, inside its last second, keeps none it lost there.
             if !quit && !o.watched {
-                let still = self.marks_now();
+                let still = b.marks_now(&self.player);
                 let mut marks = self.stage_marks.clone().unwrap_or_default();
                 marks.retain(|m| still.contains(m));
                 o.marks = marks;
@@ -2749,22 +2749,6 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 Moment::default()
             }
         }
-    }
-
-    /// The local player's battle marks now (`crate::battle::marks`, the
-    /// highest first), as their play's end is told: none where they do not
-    /// compete (a watched stage), where the play failed (as the end tells
-    /// it: its fail, DDI's Failed lamp), or outside DDI (no lamp to tell).
-    fn marks_now(&self) -> Vec<ddi_library::announcer::BattleMark> {
-        use ddi_engine::rules::ddi::Lamp;
-        let Some(b) = self.battle.as_ref().filter(|b| b.competes()) else {
-            return Vec::new();
-        };
-        let lamp = self.player.results_brief().ddi.map(|d| d.lamp);
-        if self.player.failed() || lamp.is_none_or(|l| l == Lamp::Failed) {
-            return Vec::new();
-        }
-        crate::battle::marks::earned(&b.mark_facts(&self.player))
     }
 
     /// At judged song second `song_time`: whether every note is judged and

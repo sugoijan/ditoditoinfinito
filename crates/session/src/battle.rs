@@ -2966,6 +2966,26 @@ impl Battle {
         Some(summary)
     }
 
+    /// The local player's battle marks now ([`marks`], the highest first),
+    /// from their own play `human`: none where they do not compete (a
+    /// watched stage), where the play failed (as its end tells it: its
+    /// fail, DDI's Failed lamp), or outside DDI (no lamp to tell). The one
+    /// way to ask who has which: [`marks::earned`] reads the feats alone.
+    pub fn marks_now(&self, human: &Player) -> Vec<ddi_library::announcer::BattleMark> {
+        use ddi_engine::rules::ddi::Lamp;
+        let has_any = self.competes()
+            && !human.failed()
+            && human
+                .results_brief()
+                .ddi
+                .is_some_and(|d| d.lamp != Lamp::Failed);
+        if has_any {
+            marks::earned(&self.mark_facts(human))
+        } else {
+            Vec::new()
+        }
+    }
+
     /// What the local player's marks are read from at their play's end
     /// ([`marks`], plan `announcer-revamp`, section 2.23): their own play
     /// `human` (its steps, its battle shocks, its life), the attacks they

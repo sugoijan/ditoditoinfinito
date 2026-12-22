@@ -40,6 +40,11 @@ fn facts(s: &PlaySession<FakeAudio, FakeInputs>) -> Facts {
     s.battle().unwrap().mark_facts(&s.player)
 }
 
+/// The marks kept as the play's end moment read them (none before it).
+fn read_marks(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<Vec<BattleMark>> {
+    s.stage_marks.clone()
+}
+
 fn lamp(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<ddi_engine::rules::ddi::Lamp> {
     s.player.results_brief().ddi.map(|d| d.lamp)
 }
@@ -681,6 +686,15 @@ fn a_stage_of_two_won_by_a_knockout_keeps_the_knockout_for_its_results() {
     let mut sorted = marks.clone();
     sorted.sort();
     assert_eq!(sorted, marks, "in the marks' order");
+    // The same battle asked with a play that failed (nothing pressed): the
+    // knockout is a feat still, and no mark of a failed play's.
+    let (mut failed, clock) = stage_session(&song, &order, false, &[]);
+    assert!(run_until(&mut failed, &clock, 60.0, 400.0).is_some());
+    assert!(failed.player.failed());
+    let b = s.battle().unwrap();
+    let feats = marks::earned(&b.mark_facts(&failed.player));
+    assert!(feats.contains(&BattleMark::Knockout), "{feats:?}");
+    assert_eq!(b.marks_now(&failed.player), []);
 }
 
 /// No marks for a play left before its end (a forfeit), one out of the
@@ -708,6 +722,7 @@ fn a_play_left_out_or_watched_has_no_marks() {
         o.mine
     );
     assert_eq!(o.marks, []);
+    assert_eq!(s.battle().unwrap().marks_now(&s.player), []);
     // Watched.
     let mut watching = attacks_room(3, 8);
     let mut now = 0;
@@ -717,6 +732,7 @@ fn a_play_left_out_or_watched_has_no_marks() {
     let o = s.take_stage_outcome().unwrap();
     assert!(o.watched);
     assert_eq!(o.marks, []);
+    assert_eq!(s.battle().unwrap().marks_now(&s.player), []);
 }
 
 /// A play that fails inside its last second, after its marks were read at
@@ -756,7 +772,7 @@ fn a_play_failing_after_its_end_moment_keeps_no_marks() {
         }
         let (_, event) = s.tick(HostTime(now));
         if read.is_none()
-            && let Some(marks) = s.stage_marks.clone()
+            && let Some(marks) = read_marks(&s)
         {
             // The end moment: the marks read, the play neither failed
             // nor finished, a second at most left of it.
@@ -798,4 +814,57 @@ fn a_play_failing_after_its_end_moment_keeps_no_marks() {
         o.mine
     );
     assert_eq!(o.marks, [], "none kept by a play that failed");
+}
+
+/// A play left inside its last second, after its end moment read a mark:
+/// its outcome is a forfeit's and keeps none, though the play neither
+/// failed nor lost the mark. Left by the player (the stage goes on
+/// between the CPUs and is watched to its end), or cut short by the
+/// system.
+#[test]
+fn a_play_left_after_its_end_moment_keeps_no_marks() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let mut now = 0;
+    let order = begin_at(&song, &mut practice, &mut now, LONG);
+    for interrupted in [false, true] {
+        let (mut s, clock) = stage_session(&song, &order, true, &[]);
+        let mut read: Option<Vec<BattleMark>> = None;
+        let event = loop {
+            *clock.borrow_mut() += 1.0 / 60.0;
+            let now = *clock.borrow();
+            let (_, event) = s.tick(HostTime(now));
+            if let Some(event) = event {
+                break event;
+            }
+            if read.is_none()
+                && let Some(marks) = read_marks(&s)
+            {
+                assert!(!s.player.failed() && !s.player.finished());
+                if interrupted {
+                    s.inputs.interrupted = true;
+                } else {
+                    s.leave();
+                }
+                read = Some(marks);
+            }
+            assert!(now < 400.0, "the stage never ended");
+        };
+        let what = format!("interrupted: {interrupted}");
+        assert_eq!(
+            read.as_deref(),
+            Some(&[BattleMark::EveryShockDodged, BattleMark::NeverInTrouble][..]),
+            "{what}"
+        );
+        assert_eq!(
+            matches!(event, SessionEvent::Interrupted),
+            interrupted,
+            "{what}"
+        );
+        assert!(interrupted || matches!(event, SessionEvent::Aborted { .. }));
+        let o = s.take_stage_outcome().expect("its outcome");
+        assert_eq!(o.mine, ddi_room::Run::Forfeit, "{what}");
+        assert!(!o.watched, "{what}");
+        assert_eq!(o.marks, [], "{what}");
+    }
 }
