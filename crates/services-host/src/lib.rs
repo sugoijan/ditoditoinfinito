@@ -83,7 +83,7 @@ pub enum LoadError {
     NotAFile,
     /// The system would not read or open it.
     Open(Cause),
-    /// It has no [`abi::ENTRY`].
+    /// It has no [`abi::ENTRY`], or a null one.
     NoEntry,
     /// Its entry gave no table for this game.
     NoTable,
@@ -394,13 +394,16 @@ impl Adapter {
         let path = locate(package)?;
         let library = open(&path)?;
         // SAFETY: `ENTRY` is NUL-terminated, and the symbol is read as
-        // the type the contract gives it (`Entry`). An adapter that
+        // the type the contract gives it (`Entry`), in an `Option`: the
+        // system may answer a symbol whose value is null, which no
+        // function pointer may be (`None` here). An adapter that
         // exports something else under that name breaks the contract
         // in a way no check here can see: the adapter is trusted as far
         // as the package that ships it is.
-        let entry: abi::Entry = unsafe { library.get::<abi::Entry>(abi::ENTRY) }
-            .map(|s| *s)
-            .map_err(|_| LoadError::NoEntry)?;
+        let entry: abi::Entry = unsafe { library.get::<Option<abi::Entry>>(abi::ENTRY) }
+            .ok()
+            .and_then(|s| *s)
+            .ok_or(LoadError::NoEntry)?;
         // Before anything of it is called: the file the system took it
         // from is the one located, not another of the same name.
         same_file(&path, image_of(entry as *const std::ffi::c_void).as_deref())?;

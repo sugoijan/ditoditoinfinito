@@ -51,6 +51,12 @@ fn built() -> PathBuf {
         .unwrap_or_else(|| panic!("{file} built beside {}", exe.display()))
 }
 
+/// The broken adapter `name` the build script made for these tests.
+#[cfg(unix)]
+fn broken(name: &str) -> PathBuf {
+    Path::new(env!("OUT_DIR")).join(name)
+}
+
 /// A package's folder of this test process's own with the fake adapter
 /// in it under the adapter's name.
 fn package() -> &'static Path {
@@ -210,6 +216,17 @@ fn a_null_entry_or_a_misaligned_table_is_refused() {
         let _turn = turn(mode);
         assert_eq!(Adapter::load(package()).err(), Some(refused), "{mode}");
     }
+}
+
+/// An entry point whose symbol is there and null is no entry point: it is
+/// refused as such, before it is taken for a function.
+#[cfg(unix)]
+#[test]
+fn a_null_entry_point_is_none() {
+    let _turn = turn("working");
+    let dir = scratch("null-entry");
+    std::fs::copy(broken("null_entry"), dir.join(ADAPTER_FILE)).unwrap();
+    assert_eq!(Adapter::load(&dir).err(), Some(LoadError::NoEntry));
 }
 
 #[test]

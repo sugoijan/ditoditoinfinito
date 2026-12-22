@@ -84,7 +84,8 @@ impl HostInfo {
 }
 
 /// The entry point: the adapter's table for a game that says `host`, or
-/// null where it has none for it. The table lives as long as the library
+/// null where it has none for it. The symbol itself is never null: the
+/// game refuses an adapter whose [`ENTRY`] is. The table lives as long as the library
 /// stays loaded.
 pub type Entry = unsafe extern "C" fn(host: *const HostInfo) -> *const Table;
 
