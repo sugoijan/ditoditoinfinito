@@ -2612,6 +2612,62 @@ fn no_marks_without_marks_and_a_knockout_of_two_shows_knockout() {
     super::results::forget_tab();
 }
 
+/// A stage's marks are its own (review 9, F29): the ones earned in an
+/// earlier stage never show on a later one's results, though nothing
+/// clears them as the later one reports none (nothing earned, or out of
+/// the stage), in the same match or in the room's next. They are kept by
+/// the stage's id, which a room never gives twice; the earlier stage's
+/// table has its own still.
+#[test]
+fn a_later_stage_never_shows_an_earlier_stage_s_marks() {
+    super::results::forget_tab();
+    super::results::picture_marks_as(None);
+    combined(false);
+    let env = env();
+    let room = practice_with(3, 3, true);
+    let earned = play(&room, &[&[0], &[1], &[2], &[3]], &descending);
+    room.borrow_mut()
+        .set_stage_marks(earned.stage, BattleMark::ALL.to_vec());
+    let fell = |i: usize| match i {
+        0 => out(descending(i), 61_000),
+        _ => descending(i),
+    };
+    let mut seen = vec![earned.stage];
+    // The match's other two, then the next match's first two.
+    for how in [
+        &descending as &dyn Fn(usize) -> Went,
+        &fell,
+        &fell,
+        &descending,
+    ] {
+        let order = play(&room, &[&[1], &[2], &[3], &[0]], how);
+        assert!(!seen.contains(&order.stage), "an id of its own: {seen:?}");
+        seen.push(order.stage);
+        // As a play with none reports them.
+        room.borrow_mut().set_stage_marks(order.stage, Vec::new());
+        assert!(!room.borrow().stage_marks(order.stage));
+        let mut h = harness();
+        h.push(results(&env, &room, &order));
+        h.run(1.0);
+        for (tab, button) in [
+            (Tab::Standings, "Tab.Standings"),
+            (Tab::Stats, "Tab.Stats"),
+            (Tab::Stage, "Tab.Stage"),
+        ] {
+            h.tap(PointerKind::Mouse, button);
+            h.run(AT_REST);
+            assert_eq!(view(&env).tab, tab);
+            assert!(!there(&h, "Marks"), "{tab:?}");
+            assert!(!h.texts().iter().any(|t| t.starts_with("Marks")), "{tab:?}");
+        }
+        let v = view(&env);
+        assert!(v.marks.is_empty() && v.marks_line.is_none(), "{v:?}");
+    }
+    let first = room.borrow().stage_table(earned.stage).expect("its table");
+    assert_eq!(first.marks, BattleMark::ALL);
+    super::results::forget_tab();
+}
+
 /// A stage with a mark has the Stats tab, for its line: climbed back with
 /// no attacks, ending on the stage's own chart, which no row names.
 #[test]

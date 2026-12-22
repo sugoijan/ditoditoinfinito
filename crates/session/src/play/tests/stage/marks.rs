@@ -735,6 +735,38 @@ fn a_play_left_out_or_watched_has_no_marks() {
     assert_eq!(s.battle().unwrap().marks_now(&s.player), []);
 }
 
+/// Two stages of a match reported to their room, the first's marks kept,
+/// the second with none (the player out of it): its table has none, the
+/// first's still its own (review 9, F29).
+#[test]
+fn a_stage_reported_without_marks_has_none_of_the_stage_before() {
+    let song = bundled("beatucada");
+    let mut practice = attacks_room(3, 8);
+    let rules = MatchRules {
+        stages: 2,
+        ..practice.rules().clone()
+    };
+    practice.save_rules(rules).unwrap();
+    let mut now = 0;
+    let mut tables = Vec::new();
+    for auto in [true, false] {
+        let order = begin_at(&song, &mut practice, &mut now, LONG);
+        let (mut s, clock) = stage_session(&song, &order, auto, &[]);
+        assert!(run_until(&mut s, &clock, 60.0, 400.0).is_some(), "it ends");
+        assert_eq!(s.player.failed(), !auto);
+        let o = s.take_stage_outcome().expect("its outcome");
+        let marks = o.marks.clone();
+        assert_eq!(marks.is_empty(), !auto, "{marks:?}");
+        let reported = crate::battle::report_outcome(&mut practice, o);
+        assert!(reported.taken.is_ok(), "{:?}", reported.taken);
+        practice.results_shown();
+        tables.push((order.stage, marks));
+    }
+    for (stage, marks) in tables {
+        assert_eq!(practice.stage_table(stage).expect("its table").marks, marks);
+    }
+}
+
 /// A play that fails inside its last second, after its marks were read at
 /// its end moment (review 9): its outcome keeps none of them, as a play
 /// that failed before it has none. Beatucada's Medium against three
