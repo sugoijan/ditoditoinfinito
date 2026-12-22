@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use ddi_platform::services::{Capabilities, Event, Identity, Services, TextField};
-use ddi_services_host::{ADAPTER_FILE, Adapter, EVENTS_MOST, LoadError};
+use ddi_services_host::{ADAPTER_FILE, Adapter, EVENTS_MOST, LoadError, locate};
 
 /// One test at a time sets the fake's mode and loads it.
 static TURN: Mutex<()> = Mutex::new(());
@@ -25,19 +25,26 @@ fn turn(mode: &str) -> MutexGuard<'static, ()> {
     guard
 }
 
-/// The fake adapter library Cargo built for this test: beside the test's
-/// own build, in `build/ddi-services-fake-adapter/<hash>/out/` (or in
-/// `deps/` where Cargo keeps tests there), the newest.
+/// The fake adapter library Cargo built for this test.
 fn built() -> PathBuf {
+    library("ddi_services_fake_adapter")
+}
+
+/// The library `name` (the fake adapter, or its example) Cargo built for
+/// this test: beside the test's own build, in
+/// `build/ddi-services-fake-adapter/<hash>/out/` (or in `deps/` where
+/// Cargo keeps tests there) or in `examples/`, the newest.
+fn library(name: &str) -> PathBuf {
     let exe = std::env::current_exe().unwrap();
     let file = format!(
-        "{}ddi_services_fake_adapter.{}",
+        "{}{name}.{}",
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_EXTENSION
     );
     let mut found: Vec<PathBuf> = Vec::new();
-    for dir in exe.ancestors().take(5) {
+    for dir in exe.ancestors().take(6) {
         found.push(dir.join(&file));
+        found.push(dir.join("examples").join(&file));
         if let Ok(entries) = std::fs::read_dir(dir) {
             for e in entries.flatten() {
                 found.push(e.path().join("out").join(&file));
@@ -48,7 +55,12 @@ fn built() -> PathBuf {
         .into_iter()
         .filter(|p| p.is_file())
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
-        .unwrap_or_else(|| panic!("{file} built beside {}", exe.display()))
+        .unwrap_or_else(|| {
+            panic!(
+                "{file} built beside {} (`cargo test --test host` alone builds no example)",
+                exe.display()
+            )
+        })
 }
 
 /// The broken adapter `name` the build script made for these tests.
@@ -122,59 +134,119 @@ const SEARCH: &str = if cfg!(target_os = "macos") {
     "LD_LIBRARY_PATH"
 };
 
-/// Set in the child [`another_file_the_loader_picks_is_refused`] starts:
-/// the package it loads from.
+/// Set in the child [`load_in_a_child`] starts: the package it loads from.
 const CHILD: &str = "DDI_FAKE_CHILD_PACKAGE";
 
-/// A package that holds the adapter, a same-named library in another
-/// folder, and the loader's search variable naming that folder when the
-/// process starts (a loader reads it then, so the test runs itself again
-/// as a child with it set). Whatever file the loader maps, the host keeps
-/// it only where it is the package's own: macOS's loader looks in the
-/// variable's folders by the file's name before the full path it is
-/// given (in a process without the hardened runtime), and says what it
-/// mapped where `DYLD_PRINT_LIBRARIES` asks; Linux's never searches for a
-/// path with a slash in it, so there the package's file loads.
+/// Runs `test` of this binary again in a process of its own, with the
+/// loader's search variable naming `folder` as it starts (a loader reads
+/// it then) and the impostor's marker at `marker`: what the child said of
+/// its load of [`package`]'s adapter.
+fn load_in_a_child(test: &str, folder: &Path, marker: &Path) -> String {
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(CHILD, package())
+        .env(SEARCH, folder)
+        .env("DDI_FAKE_MARKER", marker)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout).into_owned();
+    let printed = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{said}{printed}");
+    said
+}
+
+/// [`load_in_a_child`]'s child: loads and says how it went. Whether this
+/// process is one.
+fn is_the_child() -> bool {
+    let Some(package) = std::env::var_os(CHILD) else {
+        return false;
+    };
+    let _turn = turn("working");
+    match Adapter::load(Path::new(&package)) {
+        Ok(_) => println!("child: loaded"),
+        Err(e) => println!("child: refused {e:?}"),
+    }
+    true
+}
+
+/// A library of the adapter's name in a folder the loader's search
+/// variable names is not looked at: macOS's loader looks there by the
+/// last part of the name it is given (in a process without the hardened
+/// runtime), and the host gives it the open file's, not the adapter's.
 #[test]
-fn another_file_the_loader_picks_is_refused() {
-    if let Some(package) = std::env::var_os(CHILD) {
-        let _turn = turn("working");
-        match Adapter::load(Path::new(&package)) {
-            Ok(_) => println!("child: loaded"),
-            Err(e) => println!("child: refused {e:?}"),
-        }
+fn a_library_of_the_adapters_name_elsewhere_is_not_opened() {
+    if is_the_child() {
         return;
     }
     let _turn = turn("working");
     let elsewhere = scratch("search-elsewhere");
-    std::fs::copy(built(), elsewhere.join(ADAPTER_FILE)).unwrap();
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "another_file_the_loader_picks_is_refused",
-            "--nocapture",
-            "--test-threads=1",
-        ])
-        .env(CHILD, package())
-        .env(SEARCH, &elsewhere)
-        .env("DYLD_PRINT_LIBRARIES", "1")
-        .output()
-        .unwrap();
-    let said = String::from_utf8_lossy(&out.stdout);
-    let printed = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success(), "{said}{printed}");
-    let mapped_elsewhere = printed.contains(&*elsewhere.join(ADAPTER_FILE).to_string_lossy());
-    if mapped_elsewhere {
-        assert!(
-            said.contains("child: refused Elsewhere"),
-            "the loader mapped the other folder's file and it was kept: {said}"
-        );
-    } else {
-        assert!(said.contains("child: loaded"), "{said}");
+    std::fs::copy(library("impostor"), elsewhere.join(ADAPTER_FILE)).unwrap();
+    let marker = elsewhere.join("marker");
+    let said = load_in_a_child(
+        "a_library_of_the_adapters_name_elsewhere_is_not_opened",
+        &elsewhere,
+        &marker,
+    );
+    assert!(said.contains("child: loaded"), "{said}");
+    assert!(!marker.exists(), "the other library was opened");
+}
+
+/// Libraries under every name the open file may have, in such a folder:
+/// macOS's loader would take one, so the host refuses before it opens
+/// anything; Linux's searches for no path with a slash in it, so there
+/// the package's file loads. None of the libraries' code runs either way.
+#[cfg(unix)]
+#[test]
+fn a_library_of_the_open_files_name_elsewhere_is_not_opened() {
+    if is_the_child() {
+        return;
     }
-    // This Mac's loader picks the other file: the refusal is what ran.
-    #[cfg(target_os = "macos")]
-    assert!(mapped_elsewhere, "{printed}");
+    let _turn = turn("working");
+    let elsewhere = scratch("search-numbers");
+    for n in 0..64 {
+        std::fs::copy(library("impostor"), elsewhere.join(n.to_string())).unwrap();
+    }
+    let marker = elsewhere.join("marker");
+    let said = load_in_a_child(
+        "a_library_of_the_open_files_name_elsewhere_is_not_opened",
+        &elsewhere,
+        &marker,
+    );
+    let expected = if cfg!(target_os = "macos") {
+        "child: refused Elsewhere"
+    } else {
+        "child: loaded"
+    };
+    assert!(said.contains(expected), "{said}");
+    assert!(!marker.exists(), "another library was opened");
+}
+
+/// Another file put in the adapter's place between the check and the
+/// loading: the file checked is the one loaded, and nothing of the other
+/// runs. (Windows does not let it be replaced meanwhile.)
+#[test]
+fn a_file_put_in_the_adapters_place_after_the_check_never_runs() {
+    let _turn = turn("working");
+    let dir = scratch("swapped");
+    std::fs::copy(built(), dir.join(ADAPTER_FILE)).unwrap();
+    std::fs::copy(library("impostor"), dir.join("impostor")).unwrap();
+    let marker = dir.join("marker");
+    // SAFETY: the tests that read or write the environment hold `TURN`.
+    unsafe { std::env::set_var("DDI_FAKE_MARKER", &marker) };
+    let located = locate(&dir).unwrap();
+    let swapped = std::fs::rename(dir.join("impostor"), dir.join(ADAPTER_FILE));
+    assert_eq!(swapped.is_ok(), cfg!(unix), "{swapped:?}");
+    let loaded = located.load();
+    assert_eq!(loaded.err(), None);
+    assert!(!marker.exists(), "the file put in its place was opened");
+    // The impostor says so where it is opened: checked itself, it is the
+    // package's file.
+    if cfg!(unix) {
+        assert!(Adapter::load(&dir).is_ok());
+        assert!(marker.exists());
+    }
+    // SAFETY: as above.
+    unsafe { std::env::remove_var("DDI_FAKE_MARKER") };
 }
 
 #[test]
@@ -439,7 +511,7 @@ fn a_refusal_names_no_path() {
             errors.push(refused);
         }
     }
-    // As the child of `another_file_the_loader_picks_is_refused` says it.
+    // Where the system loads another file, or would.
     errors.push(Some(LoadError::Elsewhere));
     for e in errors {
         let e = e.expect("refused");

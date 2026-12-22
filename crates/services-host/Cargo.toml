@@ -15,10 +15,10 @@ ddi-services-abi = { path = "../services-abi" }
 # Opens the adapter by its full path alone (ISC).
 libloading = "0.8.9"
 
-# Asks the system which file holds the adapter's entry point once it is
-# loaded (`dladdr`; `GetModuleHandleExW` and `GetModuleFileNameW`).
+# Opens the adapter's file and asks the system which file it is and which
+# holds the code loaded (`file.rs`).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.190"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader"] }

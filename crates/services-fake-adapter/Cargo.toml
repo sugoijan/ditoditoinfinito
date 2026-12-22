@@ -21,3 +21,9 @@ ddi-services-abi = { path = "../services-abi" }
 [dev-dependencies]
 ddi-services-host = { path = "../services-host" }
 ddi-platform.workspace = true
+
+# An adapter that works and says when it was opened, a library of its own
+# (Cargo builds examples for tests).
+[[example]]
+name = "impostor"
+crate-type = ["cdylib"]

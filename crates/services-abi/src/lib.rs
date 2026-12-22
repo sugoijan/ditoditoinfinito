@@ -23,6 +23,16 @@
 //!   and the game reads no further than both know.
 //! - Every table begins with a [`Header`], whatever its version: the game
 //!   reads it alone before it trusts the rest.
+//! - Opening the adapter runs nothing it needs a platform for: its
+//!   initializers (a constructor, a static) do no work, everything waits
+//!   for [`Table::restart_check`] and [`Table::initialize`].
+//! - The game opens the adapter by its open file, not by its path. On
+//!   Linux `$ORIGIN` in its RUNPATH is therefore not the package's folder,
+//!   and a platform library linked to that way is not found: the adapter
+//!   opens it itself in [`Table::initialize`], from the folder of the
+//!   file its own code is in (`dladdr`, then `readlink`). On macOS
+//!   `@loader_path` is the package's folder, and on Windows the
+//!   adapter's folder is searched.
 //! - The adapter is bound whole as it is opened: one that lacks a symbol
 //!   of a library it is linked to is refused.
 //! - The table's address is aligned for [`Table`], and every function
@@ -89,9 +99,10 @@ impl HostInfo {
 }
 
 /// The entry point: the adapter's table for a game that says `host`, or
-/// null where it has none for it. The symbol itself is never null: the
-/// game refuses an adapter whose [`ENTRY`] is. The table lives as long as the library
-/// stays loaded.
+/// null where it has none for it. The table lives until the process ends:
+/// the game unloads no library it opened, whatever became of it. The
+/// symbol itself is never null: the game refuses an adapter whose
+/// [`ENTRY`] is.
 pub type Entry = unsafe extern "C" fn(host: *const HostInfo) -> *const Table;
 
 /// What [`Table::restart_check`] answers.
