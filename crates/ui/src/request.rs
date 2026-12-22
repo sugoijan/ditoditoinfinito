@@ -73,13 +73,13 @@ pub const TEXT_COPIED: &str = "TextCopied";
 pub const COPY_REFUSED: &str = "CopyRefused";
 
 /// The parameter of [`TEXT_COPIED`] and [`COPY_REFUSED`] that says which
-/// request they answer: its number ([`copy_number`]).
+/// request they answer: its number ([`Copying::ask`]).
 const COPY_NUMBER: &str = "number";
 
 /// A number for a [`UiRequest::CopyText`] whose answer is waited for, no
 /// two alike: a browser answers later, so that an answer to a request
 /// made before it (another press, another dialog) is told from its own.
-pub fn copy_number() -> u32 {
+fn copy_number() -> u32 {
     static LAST: AtomicU32 = AtomicU32::new(0);
     LAST.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
 }
@@ -96,13 +96,52 @@ pub fn copy_answer(copied: bool, number: Option<u32>) -> Message {
 
 /// Whether `message` answers the [`UiRequest::CopyText`] of `number`, and
 /// if so whether the text was copied ([`copy_answer`]).
-pub fn copy_answered(message: &Message, number: u32) -> Option<bool> {
+fn copy_answered(message: &Message, number: u32) -> Option<bool> {
     let copied = match message.name.as_str() {
         TEXT_COPIED => true,
         COPY_REFUSED => false,
         _ => return None,
     };
     (message.int(COPY_NUMBER) == Some(number.into())).then_some(copied)
+}
+
+/// A copy a screen asked for whose answer it still waits for: the one way
+/// a screen learns what became of a [`UiRequest::CopyText`], so that it
+/// says Copied only of a text that is on the clipboard. It waits for its
+/// last request alone: an answer to an earlier press, or to another
+/// screen's, is passed over.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copying(Option<u32>);
+
+impl Copying {
+    /// The request that puts `text` on the clipboard, its answer waited
+    /// for from now on (in the place of an earlier one's).
+    pub fn ask(&mut self, text: String) -> UiRequest {
+        let number = copy_number();
+        self.0 = Some(number);
+        UiRequest::CopyText(text, Some(number))
+    }
+
+    /// Whether `message` is the shell's word on the copy waited for, and
+    /// if so whether the text was copied; nothing is waited for then.
+    pub fn answered(&mut self, message: &Message) -> Option<bool> {
+        let copied = copy_answered(message, self.0?)?;
+        self.0 = None;
+        Some(copied)
+    }
+
+    /// Whether `request`, which never reached the shell for want of a
+    /// gesture ([`crate::Input::NeedsGesture`]; on the web a controller's
+    /// press gives the clipboard none), is the copy waited for: no answer
+    /// will come, so it was refused, and nothing is waited for then.
+    pub fn refused(&mut self, request: &UiRequest) -> bool {
+        let own = matches!(request, UiRequest::CopyText(_, number)
+            if number.is_some() && *number == self.0);
+        if own {
+            self.0 = None;
+        }
+        own
+    }
 }
 
 /// A request to the shell.
@@ -152,7 +191,7 @@ pub enum UiRequest {
     /// Put text on the clipboard. The shell answers with a broadcast of
     /// [`TEXT_COPIED`] once it is there, or of [`COPY_REFUSED`] where the
     /// system's clipboard would not take it ([`copy_answer`]), with the
-    /// request's number ([`copy_number`]) where the asker waits for it.
+    /// request's number where the asker waits for it ([`Copying`]).
     CopyText(String, Option<u32>),
     /// Read the clipboard and answer with [`crate::UiEvent::Paste`]
     /// (desktop: the web's textarea pastes by itself).
@@ -207,5 +246,47 @@ impl UiRequest {
                 | UiRequest::CopyText(..)
                 | UiRequest::Paste
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn number(r: &UiRequest) -> Option<u32> {
+        match r {
+            UiRequest::CopyText(_, n) => *n,
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_copy_hears_its_last_requests_answer_alone_and_once() {
+        let mut c = Copying::default();
+        assert_eq!(c.answered(&copy_answer(true, None)), None, "none asked");
+        let first = c.ask("a".into());
+        let second = c.ask("a".into());
+        assert_ne!(number(&first), number(&second));
+        assert_eq!(c.answered(&copy_answer(false, number(&first))), None);
+        assert_eq!(c.answered(&copy_answer(true, None)), None, "no number");
+        assert_eq!(c.answered(&Message::new("Else")), None);
+        let own = copy_answer(true, number(&second));
+        assert_eq!(c.answered(&own), Some(true));
+        assert_eq!(c.answered(&own), None, "once");
+        let third = c.ask("a".into());
+        assert_eq!(c.answered(&copy_answer(false, number(&third))), Some(false));
+    }
+
+    #[test]
+    fn a_copy_that_never_left_is_refused() {
+        let mut c = Copying::default();
+        let first = c.ask("a".into());
+        let second = c.ask("a".into());
+        assert!(!c.refused(&first), "an earlier press's");
+        assert!(!c.refused(&UiRequest::CopyText("a".into(), None)));
+        assert!(!c.refused(&UiRequest::Paste));
+        assert!(c.refused(&second));
+        assert!(!c.refused(&second), "once");
+        assert_eq!(c.answered(&copy_answer(true, number(&second))), None);
     }
 }

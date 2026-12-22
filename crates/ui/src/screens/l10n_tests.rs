@@ -1997,6 +1997,31 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     shown(&mut h, found);
     r.online.borrow_mut().poll(1);
     shown(&mut h, found);
+    // A sign-in's code on its plate, its copy refused by the clipboard,
+    // then copied.
+    let r = rig(
+        Platform::Desktop,
+        Box::new(move |req| match req.path.as_str() {
+            "/auth/attempts" => ok(attempt),
+            "/me" => err(401, "signed_out"),
+            _ => None,
+        }),
+    );
+    r.online.borrow_mut().sign_in(Dest::Home);
+    r.online.borrow_mut().poll(0);
+    let mut h = harness();
+    h.push(super::online_home::SignInDialog::new(
+        env.clone(),
+        r.online.clone(),
+        Dest::Home,
+        Rc::new(std::cell::Cell::new(true)),
+    ));
+    shown(&mut h, found);
+    for copied in [false, true] {
+        h.tap(PointerKind::Mouse, super::online_home::CODE);
+        h.answer_copy(copied);
+        shown(&mut h, found);
+    }
     // Signed in: the account, Sign out, the invite field and its refusal.
     let r = rig(
         Platform::Desktop,
@@ -2357,6 +2382,7 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     checked(
         [
             crate::state::online::link::LinkNotice::InviteCopied,
+            crate::state::online::link::LinkNotice::LinkNotCopied,
             crate::state::online::link::LinkNotice::InviteReplaced,
             crate::state::online::link::LinkNotice::InviteNotReplaced,
             crate::state::online::link::LinkNotice::JoinedToWatch,

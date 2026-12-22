@@ -665,6 +665,7 @@ room-sign-in-again = もう一度サインイン
 
 room-invite-copied = 招待リンクをコピーしました。ルームは誰かがいる間だけ開いています。
 room-watch-invite-copied = 観戦専用リンクをコピーしました。
+room-link-not-copied = リンクをコピーできませんでした。
 room-invite-replaced = 招待を差し替えました。古いリンクは使えません。
 room-invite-not-replaced = 招待を差し替えられませんでした。
 room-joined-to-watch = プレイヤーの席が埋まっているため、観戦しています。席が空いたら「プレイする」を選べます。

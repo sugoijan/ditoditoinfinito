@@ -17,7 +17,11 @@ use super::api::{self, ApiResponse, InviteDoc, Summary, TicketDoc};
 /// What the link last did that the room's status line says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinkNotice {
+    /// More's Copy invite link: the link is on the clipboard (the two
+    /// links' below alike).
     InviteCopied,
+    /// The clipboard refused one of the room's links.
+    LinkNotCopied,
     InviteReplaced,
     /// Replacing the invite was refused or failed.
     InviteNotReplaced,

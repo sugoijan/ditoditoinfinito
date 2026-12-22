@@ -878,6 +878,7 @@ fn phase_status(r: &RoomClient) -> UiText {
     if let Some(n) = r.link_notice() {
         return match n {
             LinkNotice::InviteCopied => m::invite_copied(),
+            LinkNotice::LinkNotCopied => m::link_not_copied(),
             LinkNotice::InviteReplaced => m::invite_replaced(),
             LinkNotice::InviteNotReplaced => m::invite_not_replaced(),
             LinkNotice::JoinedToWatch => m::joined_to_watch(),
@@ -2443,12 +2444,15 @@ pub fn open_more_around(
 }
 
 /// What a pick of More leaves to the screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MoreAction {
     Rules,
     Players,
     /// Replace invite link: asked once first ([`ask_replace_invite`]).
     ReplaceInvite,
+    /// One of the room's links to put on the clipboard, and what is said
+    /// once it is there.
+    Copy(String, LinkNotice),
     /// Leave room: asked first where it costs something ([`leave`]).
     Leave,
     /// Allow Twitch chat: the trip through Twitch ([`allow_chat`]).
@@ -2890,27 +2894,18 @@ pub fn more_picked(id: &str, room: &SharedRoom, cx: &mut Cx) -> MoreAction {
         }
         MORE_INTENT => toggle_intent(room),
         "copy" => {
-            let link = room.borrow().invite_link();
-            if let Some(link) = link {
-                cx.request(crate::UiRequest::CopyText(link, None));
-                room.borrow_mut()
-                    .set_link_notice(Some(LinkNotice::InviteCopied));
+            if let Some(link) = room.borrow().invite_link() {
+                return MoreAction::Copy(link, LinkNotice::InviteCopied);
             }
         }
         MORE_COPY_WATCH => {
-            let link = room.borrow().watch_invite_link();
-            if let Some(link) = link {
-                cx.request(crate::UiRequest::CopyText(link, None));
-                room.borrow_mut()
-                    .set_link_notice(Some(LinkNotice::WatchInviteCopied));
+            if let Some(link) = room.borrow().watch_invite_link() {
+                return MoreAction::Copy(link, LinkNotice::WatchInviteCopied);
             }
         }
         MORE_COPY_AUDIENCE => {
-            let link = room.borrow().audience_invite_link();
-            if let Some(link) = link {
-                cx.request(crate::UiRequest::CopyText(link, None));
-                room.borrow_mut()
-                    .set_link_notice(Some(LinkNotice::AudienceInviteCopied));
+            if let Some(link) = room.borrow().audience_invite_link() {
+                return MoreAction::Copy(link, LinkNotice::AudienceInviteCopied);
             }
         }
         // Asked once: it cannot be undone.

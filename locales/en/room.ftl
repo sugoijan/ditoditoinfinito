@@ -1153,7 +1153,8 @@ room-sign-in-code-type = Type this code in the page your browser opened.
 room-sign-in-code-copy = Copy
 
 # Desktop, in the place of room-sign-in-code-copy for two seconds once the
-# code was copied to the clipboard.
+# code is on the clipboard (where the clipboard refused it,
+# common-copy-refused is said under the plate).
 room-sign-in-code-copied = Copied
 
 # Desktop, after the browser's page took too many wrong codes and ended
@@ -1424,6 +1425,10 @@ room-sign-in-again = Sign in again
 # letters).
 room-invite-copied = Invite link copied. The room stays open while someone is in it.
 room-watch-invite-copied = Watch-only link copied.
+# In their place, and in room-audience-invite-copied's, where the system's
+# clipboard refused the link (a browser that does not let the page write to
+# it, or a controller's press, which gives it no leave to).
+room-link-not-copied = Couldn't copy the link.
 room-invite-replaced = Invite replaced: the old link no longer works.
 room-invite-not-replaced = Couldn't replace the invite.
 

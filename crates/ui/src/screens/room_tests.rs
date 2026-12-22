@@ -7053,13 +7053,18 @@ fn desktops_sign_in_code_is_large_and_copied_when_pressed() {
         h.tap(PointerKind::Mouse, "Code.Text");
         h.run(0.2);
         assert_eq!(copies(&h), ["K7M-X3Q"]);
+        assert_eq!(said(&h, "Code.Hint"), "Copy", "the shell has not said yet");
+        h.answer_copy(true);
+        h.run(0.2);
         assert_eq!(said(&h, "Code.Hint"), "Copied");
         // A tap on the plate's edge, then Enter on it: copied again, the
         // words as they were.
         h.tap_at(PointerKind::Touch, [plate[0] + 4.0, plate[1] + 4.0]);
+        h.answer_copy(true);
         h.run(1.0);
         assert_eq!(h.ui.focused(), Some(CODE));
         h.key("Enter", "Enter");
+        h.answer_copy(true);
         h.run(1.5);
         assert_eq!(copies(&h).len(), 3);
         assert_eq!(said(&h, "Code.Hint"), "Copied");
@@ -7086,7 +7091,7 @@ fn desktops_sign_in_code_is_large_and_copied_when_pressed() {
 /// ([`super::code_plate`]): large on its plate under the line that says
 /// to type it; a click, a tap, Enter or a pad's confirm on it copies it
 /// (a request: the real clipboard is never written by a test), Copied in
-/// place of Copy for two seconds.
+/// place of Copy for two seconds once the shell says it is copied.
 #[test]
 fn an_invites_page_shows_the_sign_in_code_on_its_plate() {
     use crate::nav::MenuAction;
@@ -7156,13 +7161,18 @@ fn an_invites_page_shows_the_sign_in_code_on_its_plate() {
         h.tap(PointerKind::Mouse, "Code.Text");
         h.run(0.3);
         assert_eq!(copies(&h), ["K7M-X3Q"]);
+        assert_eq!(said(&h, "Code.Hint"), "Copy", "the shell has not said yet");
+        h.answer_copy(true);
+        h.run(0.3);
         assert_eq!(said(&h, "Code.Hint"), "Copied");
         // A tap on the plate's edge, then Enter on it: copied again; the
         // words back after their moment.
         let plate = h.ui.bounds("Code.Text").map(|t| [t[0] - 30.0, t[1] - 10.0]).unwrap();
         h.tap_at(PointerKind::Touch, plate);
+        h.answer_copy(true);
         h.run(0.5);
         h.key("Enter", "Enter");
+        h.answer_copy(true);
         h.run(0.3);
         assert_eq!(copies(&h).len(), 3, "{size:?}");
         assert_eq!(said(&h, "Code.Hint"), "Copied");
@@ -7839,4 +7849,312 @@ fn a_songs_chart_chosen_in_the_room_is_remembered_as_ones_own() {
     h.key("ArrowUp", "ArrowUp");
     h.run(0.8);
     assert_eq!(chart_shown(&env), chosen, "the song shown again shows its own");
+}
+
+/// The last copy asked of the shell: its text and its request's number.
+fn copy_asked(h: &Harness) -> (String, Option<u32>) {
+    h.requests
+        .iter()
+        .rev()
+        .find_map(|q| match q {
+            crate::UiRequest::CopyText(t, n) => Some((t.clone(), *n)),
+            _ => None,
+        })
+        .expect("a copy asked")
+}
+
+/// A desktop sign-in whose attempt waits for the browser: its server.
+fn code_waits() -> crate::state::online::tests::Rig {
+    use crate::state::online::api::{ApiResponse, Method};
+    use crate::state::online::tests::{err, ok, rig};
+    let r = rig(
+        crate::state::online::Platform::Desktop,
+        Box::new(|req| {
+            match (req.method, req.path.as_str()) {
+            (Method::Get, "/me") => err(401, "signed_out"),
+            (Method::Get, p) if p.starts_with("/invites/") => ok(
+                r#"{"room_id":"Room000001","room_name":"After Hours","host_display_name":"Alice","phase":"lobby","admission":"open","members":2}"#,
+            ),
+            (Method::Post, "/auth/attempts") => Some(ApiResponse {
+                status: 201,
+                body: r#"{"attempt_id":"a1","poll_secret":"s1","open_url":"http://api/auth/attempts/a1/open","user_code":"K7MX3Q","expires_at_ms":9}"#.into(),
+                session: None,
+            }),
+            (Method::Get, "/auth/attempts/a1") => {
+                ok(r#"{"status":"pending","return":"/mp","expires_at_ms":9}"#)
+            }
+            _ => None,
+        }
+        }),
+    );
+    r.online.borrow_mut().check();
+    r.online.borrow_mut().poll(0);
+    r
+}
+
+/// The sign-in code's plate, in the dialog and on an invite's page, says
+/// what the clipboard did: nothing until the shell answers; a refusal in
+/// a sentence of its own, the code still shown, until another press; an
+/// answer to an earlier press passed over; a press that gives the
+/// clipboard no gesture (a controller's, where gestures are required)
+/// refused at once; and another attempt's code says nothing of the last
+/// one's copy.
+#[test]
+fn a_sign_in_codes_plate_says_what_the_clipboard_did() {
+    use crate::nav::MenuAction;
+    use crate::request::copy_answer;
+    use crate::screens::online::{OnlinePage, OnlineScreen};
+    use crate::screens::online_home::SignInDialog;
+    use crate::state::online::Dest;
+    use crate::state::online::tests::INVITE;
+    let refusal = String::from(ddi_l10n::msg::common::copy_refused());
+    for (page, size) in [
+        (false, [1280.0, 720.0]),
+        (false, [640.0, 400.0]),
+        (true, [1280.0, 720.0]),
+        (true, [640.0, 400.0]),
+    ] {
+        let what = format!("page {page}, {size:?}");
+        let r = code_waits();
+        // Where gestures are required, as the web requires them.
+        let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Own);
+        if page {
+            h.push(OnlineScreen::new(
+                env(),
+                r.online.clone(),
+                OnlinePage::Invite(INVITE.into()),
+                Rc::new(|_, _| {}),
+            ));
+            h.run(0.5);
+            r.online.borrow_mut().join_invite();
+        } else {
+            r.online.borrow_mut().sign_in(Dest::Home);
+            r.online.borrow_mut().poll(0);
+            h.push(SignInDialog::new(
+                env(),
+                r.online.clone(),
+                Dest::Home,
+                Rc::new(std::cell::Cell::new(true)),
+            ));
+        }
+        r.online.borrow_mut().poll(0);
+        h.run(0.5);
+        // `(Copied, refused)`, the code there whatever is said.
+        let says = |h: &Harness| {
+            assert_eq!(said(h, "Code.Text"), "K7M-X3Q", "{what}");
+            let copied = said(h, "Code.Hint") == "Copied";
+            (copied, h.texts().contains(&refusal))
+        };
+        let press = |h: &mut Harness| {
+            h.tap(PointerKind::Touch, "Code.Text");
+            h.run(0.2);
+            let (text, number) = copy_asked(h);
+            assert_eq!(text, "K7M-X3Q");
+            assert!(number.is_some(), "{what}: an answer waited for");
+            number
+        };
+        let hear = |h: &mut Harness, copied, number| {
+            h.ui.broadcast(copy_answer(copied, number));
+            h.run(0.2);
+        };
+        assert_eq!(says(&h), (false, false), "{what}");
+        // Two presses before an answer: the first's is passed over.
+        let first = press(&mut h);
+        let second = press(&mut h);
+        assert_eq!(says(&h), (false, false), "{what}: not answered yet");
+        hear(&mut h, true, first);
+        assert_eq!(says(&h), (false, false), "{what}: the first press's");
+        hear(&mut h, false, second);
+        assert_eq!(says(&h), (false, true), "{what}");
+        if !page {
+            // Inside the dialog, under the plate and over its buttons.
+            let line = (0..9)
+                .map(|i| format!("Body{i}"))
+                .find(|n| h.ui.actor(n).is_some() && said(&h, n) == refusal)
+                .expect("the sentence");
+            let b = h.ui.bounds(&line).unwrap();
+            let panel = h.ui.bounds("Panel").unwrap();
+            assert!(
+                b[0] >= panel[0] && b[2] <= panel[2],
+                "{what}: {b:?} in {panel:?}"
+            );
+            assert!(b[1] >= h.ui.bounds("Code").unwrap()[3], "{what}: {b:?}");
+            assert!(b[3] <= h.ui.bounds("Browser").unwrap()[1], "{what}: {b:?}");
+            assert!(
+                panel[1] >= 0.0 && panel[3] <= h.ui.viewport().screen.height,
+                "{what}: {panel:?}"
+            );
+        }
+        // It stays to be read; another press takes it away, then copies.
+        h.run(5.0);
+        assert_eq!(says(&h), (false, true), "{what}");
+        let third = press(&mut h);
+        assert_eq!(says(&h), (false, false), "{what}");
+        hear(&mut h, true, third);
+        assert_eq!(says(&h), (true, false), "{what}");
+        h.run(2.2);
+        assert_eq!(says(&h), (false, false), "{what}: its moment over");
+        // A controller's press: the shell is asked for nothing.
+        let asked = h.requested(|q| matches!(q, crate::UiRequest::CopyText(..)));
+        h.pad(MenuAction::Start, true);
+        h.pad(MenuAction::Start, false);
+        h.run(0.2);
+        assert_eq!(
+            h.requested(|q| matches!(q, crate::UiRequest::CopyText(..))),
+            asked,
+            "{what}"
+        );
+        assert_eq!(says(&h), (false, true), "{what}: refused at once");
+        // Canceled and tried again: the new attempt's plate says nothing
+        // of it.
+        r.online.borrow_mut().cancel_sign_in();
+        h.run(0.3);
+        assert!(h.ui.actor("Code.Text").is_none(), "{what}");
+        if page {
+            r.online.borrow_mut().join_invite();
+        } else {
+            r.online.borrow_mut().sign_in(Dest::Home);
+        }
+        r.online.borrow_mut().poll(0);
+        h.run(0.5);
+        assert_eq!(says(&h), (false, false), "{what}: another attempt");
+    }
+}
+
+/// More's Copy of a room's link (the invite, the watch-only and the
+/// audience one) says what the clipboard did in the status line: nothing
+/// until the shell answers, then the link copied or not; an answer to an
+/// earlier press is passed over; a controller's press where gestures are
+/// required is refused at once; and an answer that comes once a stage's
+/// prompt is over the room says nothing there.
+#[test]
+fn a_rooms_link_is_said_to_be_copied_once_it_is() {
+    use crate::nav::MenuAction;
+    use crate::request::copy_answer;
+    use crate::state::online::api::Method;
+    use crate::state::online::link::LinkNotice;
+    use crate::state::online::tests::{INVITE, ok, room, signed_in};
+    use ddi_room::ManualClock;
+    let mut settings = crate::state::settings::Settings::load();
+    settings.multiplayer_watch_link = true;
+    settings.save();
+    let clock = ManualClock::new(1_000);
+    let server = ddi_room::fake::FakeServer::hosted(
+        "Room000001",
+        ddi_room::Identity::new("dev:alice"),
+        "alice",
+        ddi_room::RoomPolicy::default().with_live().with_audience(),
+        clock.clone(),
+    )
+    .shared();
+    // Alice's server, with the room's three links.
+    let mut rest = room::handler_of(&server, "alice");
+    let online = signed_in(Box::new(move |req| match (req.method, req.path.as_str()) {
+        (Method::Get, "/rooms/Room000001/invite") => ok(&format!(
+            r#"{{"invite":"{INVITE}","watch_invite":"{INVITE}w","audience_invite":"{INVITE}a","expires_at_ms":9,"admission":"open"}}"#
+        )),
+        _ => rest(req),
+    }));
+    let alice = Rc::new(RefCell::new(room::client(&server, online, "alice", 1_000)));
+    let step = |ms: u64| room::tick(&clock, &mut [&mut alice.borrow_mut()], ms);
+    step(400);
+    alice.borrow_mut().set_rules_seen(true);
+    alice.borrow_mut().fetch_invite();
+    step(400);
+    let e = env();
+    let orders = Orders::default();
+    let mut h = harness();
+    h.push(
+        sample::room_select(&e, alice.clone(), library("dance-single"))
+            .with_room(alice.clone(), shell(&alice, &orders)),
+    );
+    h.run(0.5);
+    let status = || String::from(super::room::status_line(&alice.borrow()));
+    let pick = |h: &mut Harness, item: &str| {
+        h.tap(PointerKind::Mouse, "More");
+        h.run(0.3);
+        h.tap(PointerKind::Mouse, &format!("Item.{item}"));
+        h.run(0.3);
+        let (text, number) = copy_asked(h);
+        assert!(text.contains(INVITE), "{text}");
+        assert!(number.is_some(), "{item}: an answer waited for");
+        number
+    };
+    let hear = |h: &mut Harness, copied, number| {
+        h.ui.broadcast(copy_answer(copied, number));
+        h.run(0.2);
+    };
+    let quiet = status();
+    const REFUSED: &str = "Couldn't copy the link.";
+    for (item, copied) in [
+        (
+            "copy",
+            "Invite link copied. The room stays open while someone is in it.",
+        ),
+        ("copywatch", "Watch-only link copied."),
+        (
+            "copyaudience",
+            "Audience link copied: anyone with it can watch.",
+        ),
+    ] {
+        // Two presses before an answer: the first's is passed over.
+        let first = pick(&mut h, item);
+        let second = pick(&mut h, item);
+        assert_eq!(status(), quiet, "{item}: not answered yet");
+        hear(&mut h, true, first);
+        assert_eq!(status(), quiet, "{item}: the first press's");
+        hear(&mut h, false, second);
+        assert_eq!(status(), REFUSED, "{item}");
+        assert!(
+            h.texts().iter().any(|t| t.contains(REFUSED)),
+            "{:?}",
+            h.texts()
+        );
+        let third = pick(&mut h, item);
+        hear(&mut h, true, third);
+        assert_eq!(status(), copied);
+        assert!(
+            h.texts().iter().any(|t| t.contains(copied)),
+            "{:?}",
+            h.texts()
+        );
+        alice.borrow_mut().set_link_notice(None);
+        hear(&mut h, true, third);
+        assert_eq!(status(), quiet, "{item}: said once");
+    }
+    // A controller's press: the shell is asked for nothing.
+    let asked = h.requested(|q| matches!(q, crate::UiRequest::CopyText(..)));
+    h.tap(PointerKind::Mouse, "More");
+    h.run(0.3);
+    for _ in 0..12 {
+        if h.ui.focused() == Some("Item.copy") {
+            break;
+        }
+        h.pad(MenuAction::Down, true);
+        h.pad(MenuAction::Down, false);
+        h.run(0.1);
+    }
+    assert_eq!(h.ui.focused(), Some("Item.copy"));
+    h.pad(MenuAction::Start, true);
+    h.pad(MenuAction::Start, false);
+    h.run(0.3);
+    assert_eq!(
+        h.requested(|q| matches!(q, crate::UiRequest::CopyText(..))),
+        asked
+    );
+    assert_eq!(
+        alice.borrow().link_notice(),
+        Some(LinkNotice::LinkNotCopied)
+    );
+    alice.borrow_mut().set_link_notice(None);
+    // Answered once another screen is over the room's.
+    let late = pick(&mut h, "copy");
+    h.push(PromptScreen::new(
+        e.clone(),
+        Rc::new(RefCell::new(PromptState::default())),
+        Rc::new(|_, _| {}),
+    ));
+    h.run(0.5);
+    hear(&mut h, true, late);
+    assert_eq!(alice.borrow().link_notice(), None);
 }

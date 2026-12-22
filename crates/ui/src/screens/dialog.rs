@@ -552,21 +552,6 @@ pub struct Details {
     pub copy_text: String,
 }
 
-/// Where a [`DetailsDialog`]'s Copy is: what the shell said of it decides
-/// what the dialog says.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-enum Copying {
-    /// Not pressed yet.
-    Idle,
-    /// Pressed: the shell has not said yet how the request of this
-    /// number went (`request::copy_number`).
-    Asked(u32),
-    /// The text is on the clipboard (`request::TEXT_COPIED`).
-    Copied,
-    /// The clipboard refused it (`request::COPY_REFUSED`).
-    Refused,
-}
-
 /// The Details of something over Settings (round DW: a controller's,
 /// `options_pad_details`, and a source plugin's, `options_plugins`; and
 /// Troubleshooting's Diagnostics, `options_diagnostics`): its name, its
@@ -578,7 +563,11 @@ pub struct DetailsDialog {
     env: Env,
     layer: &'static str,
     details: Box<dyn Fn() -> Details>,
-    copying: Copying,
+    /// The copy whose answer is waited for.
+    copying: crate::request::Copying,
+    /// What the shell said of the last copy asked: whether the text is on
+    /// the clipboard. None before a press and until it is answered.
+    copied: Option<bool>,
 }
 
 impl DetailsDialog {
@@ -589,7 +578,8 @@ impl DetailsDialog {
             env,
             layer,
             details: Box::new(details),
-            copying: Copying::Idle,
+            copying: Default::default(),
+            copied: None,
         }
     }
 
@@ -597,7 +587,7 @@ impl DetailsDialog {
     /// the copy, a sentence saying so after them.
     fn said(&self) -> Details {
         let mut d = (self.details)();
-        if self.copying == Copying::Refused {
+        if self.copied == Some(false) {
             d.paragraphs
                 .push(Paragraph::new(common::copy_refused(), "Accent"));
         }
@@ -609,7 +599,7 @@ impl DetailsDialog {
         if let Some((label, _)) = &d.page {
             b.push(("Page", label.clone(), "Button"));
         }
-        let copied = self.copying == Copying::Copied;
+        let copied = self.copied == Some(true);
         b.push(("Copy", d.copy[usize::from(copied)].clone(), "Button"));
         b
     }
@@ -684,10 +674,8 @@ impl Screen for DetailsDialog {
                         }
                     }
                     "Copy" => {
-                        let number = crate::request::copy_number();
-                        let text = (self.details)().copy_text;
-                        cx.request(crate::UiRequest::CopyText(text, Some(number)));
-                        self.copying = Copying::Asked(number);
+                        cx.request(self.copying.ask((self.details)().copy_text));
+                        self.copied = None;
                         *root = self.build(cx);
                         root.finish_tweening();
                         cx.focus("Copy");
@@ -699,8 +687,8 @@ impl Screen for DetailsDialog {
             // The copy never reached the shell (the web: a controller's
             // press gives the clipboard no gesture), so no answer will
             // come: refused, said at once (review 9).
-            Input::NeedsGesture(crate::UiRequest::CopyText(..)) => {
-                self.answered(Copying::Refused, root, cx);
+            Input::NeedsGesture(r) if self.copying.refused(r) => {
+                self.answered(false, root, cx);
                 Handled::Yes
             }
             Input::Outside => {
@@ -716,23 +704,17 @@ impl Screen for DetailsDialog {
     /// request (an earlier press, another dialog's) is passed over: the
     /// one waited for is still to come.
     fn message(&mut self, m: &crate::Message, root: &mut Actor, cx: &mut Cx) {
-        let Copying::Asked(number) = self.copying else {
-            return;
-        };
-        let said = match crate::request::copy_answered(m, number) {
-            Some(true) => Copying::Copied,
-            Some(false) => Copying::Refused,
-            None => return,
-        };
-        self.answered(said, root, cx);
+        if let Some(copied) = self.copying.answered(m) {
+            self.answered(copied, root, cx);
+        }
     }
 }
 
 impl DetailsDialog {
-    /// The copy asked ended as `said`: built again saying so, the focus
-    /// where it was.
-    fn answered(&mut self, said: Copying, root: &mut Actor, cx: &mut Cx) {
-        self.copying = said;
+    /// The copy asked ended, the text `copied` or refused: built again
+    /// saying so, the focus where it was.
+    fn answered(&mut self, copied: bool, root: &mut Actor, cx: &mut Cx) {
+        self.copied = Some(copied);
         let focused = cx.focused().map(str::to_string);
         *root = self.build(cx);
         root.finish_tweening();

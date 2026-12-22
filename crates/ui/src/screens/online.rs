@@ -19,6 +19,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::room as m;
 
 use super::Env;
+use super::code_plate::Copied;
 use super::page::{
     Action, Block, FedPage, PageCall, PageDoc, PageFeed, PageModel, PageScreen, PageTitle,
 };
@@ -67,14 +68,14 @@ pub type OnlineShell = Rc<dyn Fn(OnlineCall, &mut Cx)>;
 pub use super::online_home::PRACTICE;
 
 /// What the page keeps beside the online state: the invite field's text
-/// and whether what was opened from it was no invite; when the sign-in
-/// code was copied, and how often what the page shows changed of its
+/// and whether what was opened from it was no invite; what became of the
+/// sign-in code's copy, and how often what the page shows changed of its
 /// own (the model's version moves with it).
 #[derive(Default)]
 struct Draft {
     invite: String,
     not_one: bool,
-    copied: super::code_plate::Copied,
+    copied: Copied,
     changed: u64,
 }
 
@@ -86,7 +87,7 @@ pub const CODE: &str = "code";
 fn doc(which: &OnlinePage, online: &Online, draft: &Draft) -> PageDoc {
     match which {
         OnlinePage::Home | OnlinePage::JoinLink => join_doc(draft),
-        OnlinePage::Invite(_) => invite_doc(online, draft.copied.shown()),
+        OnlinePage::Invite(_) => invite_doc(online, &draft.copied),
     }
 }
 
@@ -124,8 +125,9 @@ pub fn sign_in_failed(code: &str) -> UiText {
 /// Signing in, where it stands (nothing when idle); `retry` offers Try
 /// again after a cancel or a failure (an invite's page has its own Join);
 /// desktop's code on its plate (round DC: as the sign-in dialog has it),
-/// `copied` saying so.
-fn sign_in_blocks(online: &Online, blocks: &mut Vec<Block>, retry: bool, copied: bool) {
+/// `copied` what became of its copy: Copied on the plate, or the
+/// clipboard's refusal under it.
+fn sign_in_blocks(online: &Online, blocks: &mut Vec<Block>, retry: bool, copied: &Copied) {
     match online.sign_in_state() {
         SignIn::Idle => {}
         SignIn::Starting { .. } | SignIn::Completing { .. } => {
@@ -137,8 +139,11 @@ fn sign_in_blocks(online: &Online, blocks: &mut Vec<Block>, retry: bool, copied:
                 blocks.push(Block::Code {
                     id: CODE.into(),
                     code,
-                    copied,
+                    copied: copied.shown(),
                 });
+                if copied.refused() {
+                    blocks.push(Block::Note(super::code_plate::refusal().into()));
+                }
             }
             blocks.push(Block::Note(m::sign_in_waiting().into()));
             blocks.push(Block::Actions(vec![
@@ -276,7 +281,7 @@ pub const RELOAD: &str = "reload";
 pub(crate) fn invite_page(online: &Online) -> (Vec<String>, Vec<String>) {
     let mut notes = Vec::new();
     let mut actions = Vec::new();
-    for b in invite_doc(online, false).blocks {
+    for b in invite_doc(online, &Copied::default()).blocks {
         match b {
             Block::Note(t) => notes.push(t),
             Block::Code { code, .. } => notes.push(code),
@@ -290,7 +295,7 @@ pub(crate) fn invite_page(online: &Online) -> (Vec<String>, Vec<String>) {
 /// An invite's page's plain lines (tests).
 #[cfg(test)]
 pub(crate) fn invite_texts(online: &Online) -> Vec<String> {
-    invite_doc(online, false)
+    invite_doc(online, &Copied::default())
         .blocks
         .into_iter()
         .filter_map(|b| match b {
@@ -300,8 +305,8 @@ pub(crate) fn invite_texts(online: &Online) -> Vec<String> {
         .collect()
 }
 
-/// An invite's page; `copied`, its sign-in code just copied.
-fn invite_doc(online: &Online, copied: bool) -> PageDoc {
+/// An invite's page; `copied`, what became of its sign-in code's copy.
+fn invite_doc(online: &Online, copied: &Copied) -> PageDoc {
     let mut blocks = Vec::new();
     let view = online.invite();
     let mut joinable = false;
@@ -511,12 +516,11 @@ impl OnlinePageModel {
                         }),
                         "signout" => o.sign_out(),
                         "browser" => o.open_browser_again(),
-                        // The code to the clipboard, as shown; Copied in
-                        // its place for a moment (`code_plate::Copied`).
+                        // The code to the clipboard, as shown; what became
+                        // of it said once the shell answers (`Copied`).
                         CODE => {
                             let code = waiting_code(&o)?;
-                            cx.request(crate::UiRequest::CopyText(code, None));
-                            draft.borrow_mut().copied.press(cx.time());
+                            cx.request(draft.borrow_mut().copied.press(code));
                         }
                         "cancel" => o.cancel_sign_in(),
                         "retry" => {
@@ -589,11 +593,30 @@ impl PageModel for OnlinePageModel {
         doc(&self.which, &self.online.borrow(), &self.draft.borrow())
     }
 
+    fn message(&mut self, message: &crate::Message, cx: &mut Cx) {
+        let mut d = self.draft.borrow_mut();
+        if d.copied.heard(message, cx.time()) {
+            d.changed += 1;
+        }
+    }
+
+    fn never_sent(&mut self, request: &crate::UiRequest) {
+        let mut d = self.draft.borrow_mut();
+        if d.copied.never_sent(request) {
+            d.changed += 1;
+        }
+    }
+
     fn tick(&mut self, cx: &mut Cx) {
         {
             let mut d = self.draft.borrow_mut();
             if d.copied.expire(cx.time()) {
                 d.changed += 1;
+            }
+            // The code gone (signed in, canceled, failed): another
+            // attempt's says nothing of this one's copy.
+            if waiting_code(&self.online.borrow()).is_none() {
+                d.copied = Copied::default();
             }
         }
         let now = cx.wall_ms();

@@ -53,6 +53,8 @@ use crate::screens::room_dialogs::{NoticeDialog, PlayersDialog, StandingsDialog}
 /// The room's button that opens Settings on This room (round ST3: in the
 /// place of Rules, a footer link; More's item on a phone).
 pub const ROOM_SETTINGS: &str = "Room.Settings";
+use crate::request::Copying;
+use crate::state::online::link::LinkNotice;
 use crate::state::room::{EntryState, RoomView, SharedRoom};
 use ddi_room::RoomSongId;
 
@@ -189,6 +191,9 @@ pub(super) struct RoomMode {
     /// The results whose standings were opened (a stage's number, or the
     /// match's), until shown.
     standings: Option<Option<u16>>,
+    /// One of the room's links being put on the clipboard, and what the
+    /// status line says once the shell says it is there.
+    link_copy: Option<(Copying, LinkNotice)>,
     /// The UI's clock at the last update ([`SelectScreen::room_wake_at`]).
     time: f64,
     /// The game is quitting once the room has answered the player's
@@ -257,6 +262,7 @@ impl SelectScreen {
             choosing: false,
             hovered: None,
             standings: None,
+            link_copy: None,
             time: 0.0,
             quit_at: None,
             left: false,
@@ -1706,6 +1712,13 @@ impl SelectScreen {
         root: &mut Actor,
         cx: &mut Cx,
     ) -> Option<Handled> {
+        // A link's copy that never reached the shell (the web: a
+        // controller's press gives the clipboard no gesture): refused,
+        // said at once.
+        if let Input::NeedsGesture(request @ crate::UiRequest::CopyText(..)) = input {
+            self.link_answered(|c| c.refused(request).then_some(false), root, cx);
+            return Some(Handled::Yes);
+        }
         // The wide layout's panel: its handle and rail fold and unfold it,
         // its head and its last line open the Players pop-up, a row
         // clicked opens it too, a row tapped shows its words first (a
@@ -1851,6 +1864,7 @@ impl SelectScreen {
             return;
         };
         let room = rm.room.clone();
+        self.link_answered(|c| c.answered(msg), root, cx);
         // The due notice's button: the screens over the room leave, and
         // the stage's prompt opens once this one is shown again.
         if msg.name == room::DUE_GO && cx.covered_by_yielding() {
@@ -1940,8 +1954,48 @@ impl SelectScreen {
                 }
                 room::MoreAction::AllowChat => room::allow_chat(&self.env, &room, cx),
                 room::MoreAction::RestoreBans => room::restore_bans(&self.env, &room, cx),
+                room::MoreAction::Copy(link, said) => {
+                    let mut copying = Copying::default();
+                    cx.request(copying.ask(link));
+                    if let Some(rm) = &mut self.room {
+                        rm.link_copy = Some((copying, said));
+                    }
+                }
                 room::MoreAction::Done => self.refill_room(root, cx),
             }
+        }
+    }
+
+    /// The copy of the room's link asked last, looked at by `answer`:
+    /// where it ended, the status line says so (its link copied, or
+    /// refused by the clipboard). Not where another screen came over this
+    /// one meanwhile: a stage's prompt opens with no notice from before
+    /// it.
+    fn link_answered(
+        &mut self,
+        answer: impl FnOnce(&mut Copying) -> Option<bool>,
+        root: &mut Actor,
+        cx: &mut Cx,
+    ) {
+        let Some(rm) = &mut self.room else {
+            return;
+        };
+        let Some((copied, said)) = rm
+            .link_copy
+            .as_mut()
+            .and_then(|(copying, said)| answer(copying).map(|copied| (copied, *said)))
+        else {
+            return;
+        };
+        rm.link_copy = None;
+        if cx.is_current_screen() {
+            let said = if copied {
+                said
+            } else {
+                LinkNotice::LinkNotCopied
+            };
+            rm.room.borrow_mut().set_link_notice(Some(said));
+            self.refill_room(root, cx);
         }
     }
 
