@@ -189,8 +189,11 @@ fn close(a: &serde_json::Value, b: &serde_json::Value) -> bool {
 /// The goals' play of a kept play: judged again where its chart is in
 /// `charts`, else from what it keeps. Only the play as played: a second
 /// judgment under other rules (`PlaySummary::rejudged`) is never read.
-/// Who played is the record's autoplay mark alone: a play imported from
-/// an export passes as one played here.
+/// A play the player quit is one by its record too, whatever its log's
+/// judgment says. Who played is the record's autoplay mark alone: a play
+/// imported from an export passes as one played here, so what it earns of
+/// the skill goals, which an imported play may not, is counted with theirs
+/// (the report says so).
 fn kept_play(
     entry: &PlayEntry,
     summary: Option<&PlaySummary>,
@@ -220,11 +223,14 @@ fn kept_play(
         && let Ok(log) = PlayLog::decode(&entry.log)
     {
         let song = song.shifted(record.song_offset);
-        let results = replay(&song, index, &record.ruleset, &record.options, &log);
+        let mut results = replay(&song, index, &record.ruleset, &record.options, &log);
         let holds = holds_as_played(&song, index, &record.ruleset, &record.options);
         let disagrees = worked
             .filter(|w| !w.is_stale())
             .is_some_and(|w| !same_worked(w, &Worked::from_replay(&results, autoplay)));
+        // The record says how the play ended; the log only of a quit it has
+        // the second of.
+        results.quit |= record.ended == Ending::Quit;
         let play = FreeplayPlay::of(
             origin,
             &record.chart.song,
@@ -457,7 +463,7 @@ fn report(s: &Study) -> String {
     let _ = writeln!(out, "autoplayed (never counts): {}", s.autoplay);
     let _ = writeln!(
         out,
-        "imported plays: not told apart, counted as played here"
+        "imported plays: not told apart, counted as played here (one may earn the counting goals, not the skill goals, whose counts may be too high)"
     );
     let _ = writeln!(
         out,
@@ -879,6 +885,34 @@ fn a_play_whose_life_ran_out_is_no_clear_by_its_timing_or_judged_again() {
         let a = kept_play(&entry, Some(&summary), &charts).unwrap();
         assert!(a.ran_out);
         assert!(!a.play.cleared);
+    }
+}
+
+/// A play whose record says the player quit is no clear, though its log
+/// (one that does not say where the quit was) is judged to the end and
+/// clears: judged again as from its summary, it earns nothing and is
+/// counted once, as a quit.
+#[test]
+fn a_play_its_record_says_was_quit_is_no_clear() {
+    let songs = bundled();
+    let (store, plays) = history();
+    let m = made("beatucada", originals("beatucada")[0].0);
+    keep(&plays, &songs, &m, 2_500_000.0);
+    let mut entry = entries(&store).remove(0);
+    let mut record: PlayRecord = serde_json::from_str(&entry.record).unwrap();
+    record.ended = Ending::Quit;
+    entry.record = serde_json::to_string(&record).unwrap();
+    let mut summary: PlaySummary = serde_json::from_str(entry.summary.as_deref().unwrap()).unwrap();
+    summary.ended = Ending::Quit;
+    assert!(!summary.worked.as_ref().unwrap().failed);
+    for charts in [all_bundled_charts(), Charts::default()] {
+        let a = kept_play(&entry, Some(&summary), &charts).unwrap();
+        assert!(!a.play.cleared && !a.ran_out && !a.disagrees, "{:?}", a.way);
+        let mut s = Study::default();
+        tally(&mut s, vec![a]);
+        assert_eq!((s.cleared, s.quit, s.failed), (0, 1, 0));
+        assert!(s.goals.values().all(|c| c.earn == 0));
+        assert!(s.progress.earned.is_empty());
     }
 }
 
