@@ -677,10 +677,6 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// is over ([`SessionConfig::opponents`]).
     battle: Option<Battle>,
     stage_outcome: Option<StageOutcome>,
-    /// The local player's battle marks, read once at their play's end
-    /// moment ([`Battle::marks_now`]; none before it): what the
-    /// announcer's end is told with and the stage's results show.
-    stage_marks: Option<Vec<ddi_library::announcer::BattleMark>>,
     /// The battle's moments as told (`crate::announcer::battle`): said by
     /// the announcer, or shown beside the field where not; whether the
     /// stage's opening has been told yet.
@@ -1423,7 +1419,6 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             scene_restart: staging.as_ref().and_then(|s| s.restart),
             battle,
             stage_outcome: None,
-            stage_marks: None,
             told: Vec::new(),
             opening_told: false,
             last_host: 0.0,
@@ -1907,19 +1902,20 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // battle just told (`battle-voice-v2`; cleared and failed
             // giving way to the outcome's line the results will say,
             // `battle-voice-v3`); the play's highest mark in cleared's
-            // place (plan `announcer-revamp`, section 2.23), read from this
-            // device's battle once, at the play's end moment, and only
-            // where the player competes (a watched stage has none): kept
-            // for the stage's results (round A1), which show them whatever
+            // place (plan `announcer-revamp`, section 2.23), read by this
+            // device's battle once, at the play's end moment, which keeps
+            // them for the stage's results too (round A1), shown whatever
             // was said.
-            if self.stage_marks.is_none() && self.end_reached(judged_to).1 {
-                self.stage_marks = self.battle.as_ref().map(|b| b.marks_now(&self.player));
+            let ended = self.end_reached(judged_to).1;
+            if let Some(b) = self.battle.as_mut()
+                && ended
+                && b.marks_read().is_none()
+            {
+                b.read_marks(&self.player);
             }
-            self.announcer.stage_play_end_marked(
-                &mut *self.audio,
-                now,
-                self.stage_marks.as_deref().unwrap_or_default(),
-            );
+            let marks = self.battle.as_ref().and_then(Battle::marks_read);
+            self.announcer
+                .stage_play_end_marked(&mut *self.audio, now, marks.unwrap_or_default());
             self.settle_told();
         }
 
@@ -2122,19 +2118,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             if matches!(event, SessionEvent::Interrupted) {
                 self.player.quit_at(self.player.judge_time(host_now));
             }
-            let mut o = b.outcome(&self.player, quit);
-            // The marks read at the play's end moment (round A1): none for
-            // a play left or interrupted before it, or a watched stage.
-            // Of them, those the play still has as its outcome is made
-            // (review 9): one that failed or stepped down after they were
-            // read, inside its last second, keeps none it lost there.
-            if !quit && !o.watched {
-                let still = b.marks_now(&self.player);
-                let mut marks = self.stage_marks.clone().unwrap_or_default();
-                marks.retain(|m| still.contains(m));
-                o.marks = marks;
-            }
-            self.stage_outcome = Some(o);
+            self.stage_outcome = Some(b.outcome(&self.player, quit));
         }
         if let Some(event) = outcome.as_ref() {
             records::ended(&records::End {

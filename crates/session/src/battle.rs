@@ -215,11 +215,10 @@ pub struct StageOutcome {
     /// stage, where it could not (`PlaySession::take_stage_outcome` sets
     /// it; one quiet line on the stage's results).
     pub chat: Option<ddi_chat::live::Trouble>,
-    /// Round A1: the local player's battle marks, highest first, as their
-    /// play's end read them (`marks`; `PlaySession::take_stage_outcome`
-    /// sets them): kept by their own client for the stage's results,
-    /// never reported to the room. None for a play left, failed or
-    /// watched.
+    /// Round A1: the local player's battle marks, highest first: those
+    /// their play's end moment read ([`Battle::read_marks`]) that the play
+    /// still has. Kept by their own client for the stage's results, never
+    /// reported to the room. None for a play left, failed or watched.
     pub marks: Vec<ddi_library::announcer::BattleMark>,
 }
 
@@ -475,6 +474,9 @@ pub struct Battle {
     /// The stage, of two competitors at its start, was won during the
     /// play by the local player's knockout ([`Battle::won_by_knockout`]).
     knockout_won: bool,
+    /// The local player's marks as their play's end moment read them
+    /// ([`Battle::read_marks`]); none before it.
+    marks_read: Option<Vec<ddi_library::announcer::BattleMark>>,
     /// The commitments since they were last taken, worded for a log.
     log: Vec<String>,
     /// The local player's attack moments since they were last taken
@@ -1009,6 +1011,7 @@ impl Battle {
             last_standing_at: None,
             settled_at: None,
             knockout_won: false,
+            marks_read: None,
             log: Vec::new(),
             attack_moments: Vec::new(),
             seen: Vec::new(),
@@ -2820,6 +2823,9 @@ impl Battle {
     /// stage was decided).
     pub fn outcome(&mut self, human: &Player, quit: bool) -> StageOutcome {
         let watched = !self.competes();
+        // The marks go by `quit` as given (the play left or interrupted),
+        // before a forfeit widens it.
+        let marked = !quit && !watched;
         let quit = quit || self.forfeit.is_some();
         // A live stage's stream ends before the run reported with it.
         if let Some(l) = self.remote_live.as_mut()
@@ -2883,6 +2889,11 @@ impl Battle {
         } else {
             self.attack_summary(human)
         };
+        let marks = if marked {
+            self.marks_kept(human)
+        } else {
+            Vec::new()
+        };
         if self.decided.is_some() {
             // Under Play on (revision 15) the failed placed by their
             // final scores ([`Battle::final_ranking`]).
@@ -2898,7 +2909,7 @@ impl Battle {
                 summary,
                 watched,
                 chat: None,
-                marks: Vec::new(),
+                marks,
             };
         }
         let (ranking, drawn) = self.rank_now(&self.entrants_as((!watched).then_some(mine)));
@@ -2916,7 +2927,7 @@ impl Battle {
             }),
             watched,
             chat: None,
-            marks: Vec::new(),
+            marks,
         }
     }
 
@@ -2984,6 +2995,31 @@ impl Battle {
         } else {
             Vec::new()
         }
+    }
+
+    /// Reads the local player's marks ([`Battle::marks_now`]) at their
+    /// play's end moment, once: what the announcer's end is told with
+    /// ([`Battle::marks_read`]) and, of them, what the stage's outcome
+    /// keeps.
+    pub fn read_marks(&mut self, human: &Player) {
+        self.marks_read = Some(self.marks_now(human));
+    }
+
+    /// The marks as the play's end moment read them ([`Battle::read_marks`];
+    /// none before it).
+    pub fn marks_read(&self) -> Option<&[ddi_library::announcer::BattleMark]> {
+        self.marks_read.as_deref()
+    }
+
+    /// Of the marks read at the play's end moment (none where it never
+    /// came), those the play still has as its outcome is made: one that
+    /// failed or stepped down after they were read, inside its last
+    /// second, keeps none it lost there, and none won there is added.
+    fn marks_kept(&self, human: &Player) -> Vec<ddi_library::announcer::BattleMark> {
+        let still = self.marks_now(human);
+        let mut marks = self.marks_read.clone().unwrap_or_default();
+        marks.retain(|m| still.contains(m));
+        marks
     }
 
     /// What the local player's marks are read from at their play's end

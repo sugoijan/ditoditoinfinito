@@ -42,7 +42,7 @@ fn facts(s: &PlaySession<FakeAudio, FakeInputs>) -> Facts {
 
 /// The marks kept as the play's end moment read them (none before it).
 fn read_marks(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<Vec<BattleMark>> {
-    s.stage_marks.clone()
+    s.battle()?.marks_read().map(<[_]>::to_vec)
 }
 
 fn lamp(s: &PlaySession<FakeAudio, FakeInputs>) -> Option<ddi_engine::rules::ddi::Lamp> {
