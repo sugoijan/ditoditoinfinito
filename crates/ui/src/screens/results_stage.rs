@@ -285,18 +285,26 @@ fn mark_cell(mark: BattleMark) -> usize {
     }
 }
 
+/// The marks' names, in their order.
+fn mark_names(marks: &[BattleMark]) -> Vec<String> {
+    marks.iter().map(|&mk| mark_name(mk).into()).collect()
+}
+
+/// The marks named in one line: under the Stats tab's table, and beside
+/// the icons while the focus walk is on them.
+fn marks_summary(marks: &[BattleMark]) -> String {
+    m::summary_marks(mark_names(marks).join(", ")).into()
+}
+
 /// The line under the Stats tab's table naming the local player's marks
 /// (round A1), in their order; none where they earned none.
-fn marks_line(table: &StageTable) -> Vec<String> {
-    if table.marks.is_empty() {
-        return Vec::new();
-    }
-    let names: Vec<String> = table
-        .marks
-        .iter()
-        .map(|&mark| String::from(mark_name(mark)))
-        .collect();
-    vec![m::summary_marks(names.join(", ")).into()]
+fn marks_line(table: &StageTable) -> Option<String> {
+    (!table.marks.is_empty()).then(|| marks_summary(&table.marks))
+}
+
+/// The local player's marks as the debug state has them.
+fn marks_said(table: &StageTable) -> Vec<String> {
+    table.marks.iter().map(|mk| mk.name().to_string()).collect()
 }
 
 /// A mark's name shown beside the icons (the icons look).
@@ -345,50 +353,46 @@ fn marks_drawn(
     let mut at = x;
     match draw.look {
         MarksLook::Chips => {
-            let names: Vec<String> = marks
-                .iter()
-                .map(|&mk| String::from(mark_name(mk)))
-                .collect();
+            let names = mark_names(marks);
             let width = |t: &str| look::mono_width(t, CHIP_TEXT) + 2.0 * CHIP_PAD;
-            let more = |n: usize| -> Option<String> {
-                (n < names.len()).then(|| m::marks_more(names.len() - n).into())
-            };
-            let needs = |n: usize| -> f32 {
-                let widths: Vec<f32> = names[..n]
-                    .iter()
-                    .chain(more(n).as_ref())
-                    .map(|t| width(t))
-                    .collect();
-                widths.iter().sum::<f32>() + CHIP_GAP * widths.len().saturating_sub(1) as f32
-            };
-            let n = (0..=names.len()).rev().find(|&n| needs(n) <= room)?;
-            let chip = |name: &str, text: &str, plate: Rgba, color: &str, at: f32| {
-                let w = width(text);
+            let widths: Vec<f32> = names.iter().map(|t| width(t)).collect();
+            // The most names that fit, with the count of those dropped.
+            let (n, more) = (0..=names.len()).rev().find_map(|n| {
+                let more = (n < names.len()).then(|| {
+                    let text = String::from(m::marks_more(names.len() - n));
+                    let w = width(&text);
+                    (text, w)
+                });
+                let names = widths[..n].iter().copied();
+                let all = names.chain(more.iter().map(|(_, w)| *w));
+                (spaced(all, CHIP_GAP) <= room).then_some((n, more))
+            })?;
+            let chip = |name: &str, text: &str, w: f32, plate: Rgba, color: &str, at: f32| {
                 let mut p = quad_at("Plate", [w, side], plate, [at + w / 2.0, y]);
                 call(&mut p, "cornerradius", &[4.0]);
                 let t = env.text("Name", text, CHIP_TEXT, 700, color);
-                (frame(name, vec![p, left(t, at + CHIP_PAD, y)]), w)
+                frame(name, vec![p, left(t, at + CHIP_PAD, y)])
             };
-            for (k, name) in names[..n].iter().enumerate() {
-                let (a, w) = chip(
+            for (k, (name, &w)) in names[..n].iter().zip(&widths).enumerate() {
+                out.push(chip(
                     &format!("Mark{k}"),
                     name,
+                    w,
                     with_alpha(env.color("Gold"), 0.16),
                     "Gold",
                     at,
-                );
-                out.push(a);
+                ));
                 at += w + CHIP_GAP;
             }
-            if let Some(text) = more(n) {
-                let (a, w) = chip(
+            if let Some((text, w)) = more {
+                out.push(chip(
                     "Marks.More",
                     &text,
+                    w,
                     with_alpha(env.color("Text"), 0.08),
                     "Muted",
                     at,
-                );
-                out.push(a);
+                ));
                 at += w + CHIP_GAP;
             }
         }
@@ -423,13 +427,7 @@ fn marks_drawn(
             let text: Option<String> = match draw.named {
                 Named::None => None,
                 Named::One(k) => marks.get(k).map(|&mk| mark_name(mk).into()),
-                Named::All => {
-                    let names: Vec<String> = marks
-                        .iter()
-                        .map(|&mk| String::from(mark_name(mk)))
-                        .collect();
-                    Some(m::summary_marks(names.join(", ")).into())
-                }
+                Named::All => Some(marks_summary(marks)),
             };
             let left_room = x + room - at;
             if let Some(text) = text.filter(|_| left_room >= 24.0) {
@@ -454,14 +452,23 @@ fn marks_drawn(
     Some((frame("Marks", out), at - CHIP_GAP))
 }
 
+/// The room `widths` take side by side, `gap` between two.
+fn spaced(widths: impl Iterator<Item = f32>, gap: f32) -> f32 {
+    let (sum, n) = widths.fold((0.0, 0_usize), |(sum, n), w| (sum + w, n + 1));
+    sum + gap * n.saturating_sub(1) as f32
+}
+
+/// A line's exact counts' size ([`counts`]) and the room between two.
+const COUNT_TEXT: f32 = 12.0;
+const COUNT_GAP: f32 = 9.0;
+
 /// The width of a line's exact counts ([`counts`], all of them).
 fn counts_width(row: &StageRowView) -> f32 {
-    let widths: Vec<f32> = row
-        .tiers
-        .iter()
-        .map(|n| look::mono_width(&n.to_string(), 12.0))
-        .collect();
-    widths.iter().sum::<f32>() + 9.0 * widths.len().saturating_sub(1) as f32
+    let widths = row.tiers.iter();
+    spaced(
+        widths.map(|n| look::mono_width(&n.to_string(), COUNT_TEXT)),
+        COUNT_GAP,
+    )
 }
 
 /// The match has one stage: its Stage and Standings would say the same
@@ -1291,7 +1298,7 @@ fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool)
             (None, None) => None,
         }),
         marks: if Some(row.participant) == r.me() {
-            table.marks.iter().map(|mk| mk.name().to_string()).collect()
+            marks_said(table)
         } else {
             Vec::new()
         },
@@ -1395,8 +1402,8 @@ fn view_in(r: &dyn TableWho, table: &StageTable, w: f32, shown: Shown) -> StageV
             .map(|k| table.rows[k].participant.0)
             .collect(),
         reorder: reorder.into(),
-        marks: table.marks.iter().map(|mk| mk.name().to_string()).collect(),
-        marks_line: marks_line(table).into_iter().next(),
+        marks: marks_said(table),
+        marks_line: marks_line(table),
         marks_look: (!table.marks.is_empty()).then(marks_look),
     }
 }
@@ -1482,12 +1489,12 @@ fn counts(
     let mut at = x;
     for (tier, n) in tiers.iter().zip(&row.tiers).rev() {
         let text = n.to_string();
-        let w = look::mono_width(&text, 12.0);
+        let w = look::mono_width(&text, COUNT_TEXT);
         if x - at + w > room {
             break;
         }
-        c.push(right(env.numbers("", &text, 12.0, tier.color), at, y));
-        at -= w + 9.0;
+        c.push(right(env.numbers("", &text, COUNT_TEXT, tier.color), at, y));
+        at -= w + COUNT_GAP;
     }
     frame(name, c)
 }
