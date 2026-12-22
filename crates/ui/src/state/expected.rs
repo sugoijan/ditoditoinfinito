@@ -54,6 +54,9 @@ pub enum Missing {
 struct Kept {
     known: HashMap<ChartDigest, Known>,
     order: VecDeque<ChartDigest>,
+    /// The charts whose making fails however often it is asked, and why
+    /// ([`give_up`]): kept past [`KEPT`], for the session.
+    given_up: HashMap<ChartDigest, String>,
 }
 
 impl Kept {
@@ -69,6 +72,33 @@ impl Kept {
                 self.known.remove(&old);
             }
         }
+    }
+
+    /// [`known`].
+    fn known(&self, digest: ChartDigest) -> Option<Known> {
+        match self.given_up.get(&digest) {
+            Some(why) => Some(Known::Missing(Missing::Failed(why.clone()))),
+            None => self.known.get(&digest).cloned(),
+        }
+    }
+
+    /// [`ask`].
+    fn ask(&mut self, digest: ChartDigest) -> bool {
+        if self.given_up.contains_key(&digest)
+            || matches!(
+                self.known.get(&digest),
+                Some(Known::Pending | Known::Ready(_) | Known::Missing(Missing::Outside(_)))
+            )
+        {
+            return false;
+        }
+        self.remember(digest, Known::Pending);
+        true
+    }
+
+    /// [`give_up`].
+    fn give_up(&mut self, digest: ChartDigest, why: &str) {
+        self.given_up.insert(digest, why.to_string());
     }
 }
 
@@ -87,7 +117,7 @@ fn wanted(settings: &Settings) -> bool {
 
 /// What is known of chart `digest`'s expectation (none: never asked).
 pub fn known(digest: ChartDigest) -> Option<Known> {
-    with(|k| k.known.get(&digest).cloned())
+    with(|k| k.known(digest))
 }
 
 /// What the estimator says of a chart it never reads ([`may_read`]): its
@@ -136,19 +166,11 @@ fn reads(settings: &Settings, has_outlook: bool, auto: bool, song: &Song, chart:
 }
 
 /// Chart `digest`'s expectation is to be made: true where the caller
-/// should make it now (never asked, or its last making failed), marked
-/// pending; false where it is pending, made or outside the domain.
+/// should make it now (never asked, or its last making failed for a
+/// reason that may pass), marked pending; false where it is pending,
+/// made, outside the domain or given up ([`give_up`]).
 pub fn ask(digest: ChartDigest) -> bool {
-    with(|k| {
-        if matches!(
-            k.known.get(&digest),
-            Some(Known::Pending | Known::Ready(_) | Known::Missing(Missing::Outside(_)))
-        ) {
-            return false;
-        }
-        k.remember(digest, Known::Pending);
-        true
-    })
+    with(|k| k.ask(digest))
 }
 
 /// Chart `digest`'s expectation made (`Ok`), or why there is none.
@@ -158,6 +180,15 @@ pub fn put(digest: ChartDigest, made: Result<Levels, Missing>) {
         Err(why) => Known::Missing(why),
     };
     with(|k| k.remember(digest, known));
+}
+
+/// Making chart `digest`'s expectation failed (`why`: its kind, as
+/// [`Missing::Failed`]'s) for a reason of the chart's own, which asking
+/// again this session would only meet again (it did not read, the
+/// estimator panicked on it): never asked again. A failure of the worker
+/// or the thread, which may pass, is [`put`].
+pub fn give_up(digest: ChartDigest, why: &str) {
+    with(|k| k.give_up(digest, why));
 }
 
 /// Forgets everything (tests).
@@ -246,6 +277,33 @@ mod tests {
         }
         assert_eq!(known(d), None, "let go");
         forget();
+    }
+
+    /// A failure of the chart's own is not asked again, however many
+    /// charts are asked after it, and a play is told of it as of any
+    /// failure; another's (the worker lost) is.
+    #[test]
+    fn a_chart_given_up_is_not_asked_again() {
+        let mut kept = Kept::default();
+        let chart = |i: usize| ChartDigest(i as u128);
+        let failed = |why: &str| Some(Known::Missing(Missing::Failed(why.into())));
+        assert!(kept.ask(chart(0)) && kept.ask(chart(1)));
+        // (Put as any failure, then given up, as the shells do.)
+        let unread = Missing::Failed("the chart did not read".into());
+        kept.remember(chart(0), Known::Missing(unread));
+        kept.give_up(chart(0), "the chart did not read");
+        let lost = Missing::Failed("the worker failed".into());
+        kept.remember(chart(1), Known::Missing(lost));
+        assert_eq!(kept.known(chart(0)), failed("the chart did not read"));
+        assert_eq!(kept.known(chart(1)), failed("the worker failed"));
+        assert!(!kept.ask(chart(0)), "given up");
+        assert!(kept.ask(chart(1)), "asked again");
+        for i in 2..KEPT + 3 {
+            assert!(kept.ask(chart(i)));
+        }
+        assert_eq!(kept.known(chart(1)), None, "let go");
+        assert!(!kept.ask(chart(0)), "given up for the session");
+        assert_eq!(kept.known(chart(0)), failed("the chart did not read"));
     }
 
     /// A play of a person's own of a chart the estimator reads would read

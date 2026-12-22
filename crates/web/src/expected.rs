@@ -12,7 +12,8 @@
 //! failure (the worker lost, never ready or never answering, an answer
 //! that does not read) is logged once by its kind, fixed English words
 //! (`ddi::announcer`, a warning; no address, no song), and named again by
-//! the play that falls back on it.
+//! the play that falls back on it. A lost worker's charts are asked again
+//! at their next prompt; one that failed by itself is not ([`gave_up`]).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -88,7 +89,7 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
     let bounds = expected::bounds(song, chart);
     let (text, written) = ddi_ui::state::ratings::rating_simfile(song, &[chart]);
     if written.first().map(|w| w.1) != Some(digest) {
-        failed(&[digest], "the chart was not written");
+        gave_up(digest, "the chart was not written");
         return;
     }
     let msg = Object::new();
@@ -220,6 +221,14 @@ fn idle_later() {
     .forget();
 }
 
+/// Chart `digest`'s expectation failed (`why`, as [`failed`]'s) for a
+/// reason of the chart's own (its text, or the worker's answer to it):
+/// said once, not asked again this session.
+fn gave_up(digest: ChartDigest, why: &'static str) {
+    failed(&[digest], why);
+    expected::give_up(digest, why);
+}
+
 /// What the worker said.
 fn heard(data: JsValue) {
     let get = |k: &str| Reflect::get(&data, &JsValue::from_str(k)).ok();
@@ -261,9 +270,9 @@ fn heard(data: JsValue) {
         // with no digest (so before the digest's check, or it would be
         // said as another chart read back): its words may name the
         // chart's own text, so its kind alone.
-        failed(&[digest], "the chart did not read");
+        gave_up(digest, "the chart did not read");
     } else if read != Some(digest) {
-        failed(&[digest], "the chart read back is another");
+        gave_up(digest, "the chart read back is another");
     } else if let Some(why) = get("outside").and_then(|v| v.as_string()) {
         expected::put(digest, Err(Missing::Outside(why)));
     } else if let Some(levels) = get("levels")
@@ -272,7 +281,7 @@ fn heard(data: JsValue) {
     {
         expected::put(digest, Ok(levels));
     } else {
-        failed(&[digest], "the worker's answer did not read");
+        gave_up(digest, "the worker's answer did not read");
     }
     if STATE.with_borrow(|s| s.asked.is_empty()) {
         idle_later();
