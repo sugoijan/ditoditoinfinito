@@ -210,8 +210,11 @@ pub struct Table {
     pub minor: u16,
     /// The first call, before the game takes its folder's lock: whether
     /// the platform starts the game again its own way ([`restart`]).
+    /// Never called once [`Table::initialize`] was.
     pub restart_check: Option<unsafe extern "C" fn() -> u32>,
-    /// Starts the platform's services ([`status`]).
+    /// Starts the platform's services ([`status`]): called at most once.
+    /// After any answer but [`status::OK`] nothing of the adapter is
+    /// called again, [`Table::shutdown`] neither.
     pub initialize: Option<unsafe extern "C" fn() -> i32>,
     /// What the services can do now ([`capability`]): asked after each
     /// [`Table::poll`].
@@ -222,7 +225,8 @@ pub struct Table {
     /// how many. Called once a frame, and once as the services start;
     /// what does not fit waits for the next call.
     pub poll: Option<unsafe extern "C" fn(out: *mut Event, max: u32) -> u32>,
-    /// Ends the services: pending work dropped. Nothing is called after.
+    /// Ends the services, once, where they had started: pending work
+    /// dropped. Nothing is called after.
     pub shutdown: Option<unsafe extern "C" fn()>,
 }
 

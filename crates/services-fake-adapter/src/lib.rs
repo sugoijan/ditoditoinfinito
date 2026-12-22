@@ -27,6 +27,9 @@
 //! - `insists`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown again.
 //!
+//! Every call is written down in the file `DDI_FAKE_CALLS` names, where it
+//! names one, a function's name a line.
+//!
 //! Never packaged: no package names it (`tests/never_packaged.rs`).
 
 use std::sync::Mutex;
@@ -98,7 +101,21 @@ fn mode_asked() -> Mode {
     }
 }
 
+/// Writes a call down where the tests asked for it.
+fn called(function: &str) {
+    use std::io::Write;
+    if let Some(file) = std::env::var_os("DDI_FAKE_CALLS")
+        && let Ok(mut file) = std::fs::File::options()
+            .append(true)
+            .create(true)
+            .open(file)
+    {
+        let _ = writeln!(file, "{function}");
+    }
+}
+
 unsafe extern "C" fn restart_check() -> u32 {
+    called("restart_check");
     if fake().mode == Mode::Relaunch {
         abi::restart::RELAUNCHING
     } else {
@@ -107,6 +124,7 @@ unsafe extern "C" fn restart_check() -> u32 {
 }
 
 unsafe extern "C" fn initialize() -> i32 {
+    called("initialize");
     let mut f = fake();
     f.queue.clear();
     f.switched = false;
@@ -134,6 +152,7 @@ unsafe extern "C" fn initialize() -> i32 {
 }
 
 unsafe extern "C" fn capabilities() -> u64 {
+    called("capabilities");
     abi::capability::ACHIEVEMENTS
         | abi::capability::OVERLAY
         | abi::capability::TEXT_ENTRY
@@ -141,6 +160,7 @@ unsafe extern "C" fn capabilities() -> u64 {
 }
 
 unsafe extern "C" fn submit(request: *const abi::Request) -> u64 {
+    called("submit");
     if request.is_null() {
         return 0;
     }
@@ -174,6 +194,7 @@ unsafe extern "C" fn submit(request: *const abi::Request) -> u64 {
 }
 
 unsafe extern "C" fn poll(out: *mut abi::Event, max: u32) -> u32 {
+    called("poll");
     if out.is_null() {
         return 0;
     }
@@ -211,6 +232,7 @@ unsafe extern "C" fn poll(out: *mut abi::Event, max: u32) -> u32 {
 }
 
 unsafe extern "C" fn shutdown() {
+    called("shutdown");
     let mut f = fake();
     f.queue.clear();
 }

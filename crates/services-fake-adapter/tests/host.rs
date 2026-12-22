@@ -453,6 +453,62 @@ fn the_requests_kept_are_bounded() {
     }
 }
 
+/// Every call the game may make of `adapter`, all of them.
+fn ask_everything(adapter: &Adapter) {
+    adapter.restart_check();
+    adapter.initialize();
+    adapter.identity();
+    adapter.capabilities();
+    adapter.unlock("FREEPLAY_CLEAR");
+    adapter.request_text_entry(field());
+    adapter.overlay_shown();
+    adapter.done();
+    adapter.poll();
+    adapter.shutdown();
+}
+
+/// Services that ended, and services that never started, are over: the
+/// adapter's functions are not called again, whatever the game asks, and
+/// nothing is offered or left to tell.
+#[test]
+fn nothing_is_called_once_the_services_are_over() {
+    for (mode, first) in [
+        (
+            "working",
+            "restart_check initialize poll capabilities submit shutdown",
+        ),
+        ("unavailable", "restart_check initialize"),
+    ] {
+        let _turn = turn(mode);
+        let calls = scratch(&format!("calls-{mode}")).join("calls");
+        // SAFETY: the tests that read or write the environment hold
+        // `TURN`.
+        unsafe { std::env::set_var("DDI_FAKE_CALLS", &calls) };
+        let called = || {
+            let calls = std::fs::read_to_string(&calls).unwrap();
+            calls.lines().collect::<Vec<_>>().join(" ")
+        };
+        let adapter = Adapter::load(package()).unwrap();
+        adapter.restart_check();
+        let started = adapter.initialize();
+        assert_eq!(started, mode == "working");
+        assert_eq!(adapter.unlock("FREEPLAY_CLEAR"), started);
+        adapter.shutdown();
+        assert_eq!(called(), first, "{mode}");
+        for _ in 0..2 {
+            ask_everything(&adapter);
+        }
+        assert!(!adapter.initialize());
+        assert_eq!(adapter.identity(), Identity::Unknown);
+        assert!(!adapter.overlay_shown());
+        assert!(adapter.poll().is_empty() && adapter.done().is_empty());
+        drop(adapter);
+        assert_eq!(called(), first, "{mode}, over");
+        // SAFETY: as above.
+        unsafe { std::env::remove_var("DDI_FAKE_CALLS") };
+    }
+}
+
 #[test]
 fn a_relaunch_asked_is_told() {
     let _turn = turn("relaunch");

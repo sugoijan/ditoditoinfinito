@@ -287,11 +287,23 @@ fn open(path: &Path) -> Result<Library, LoadError> {
     }
 }
 
+/// How far an adapter has gone: each of its functions is called in one of
+/// these alone, and none comes back.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+enum Phase {
+    /// Loaded: the restart check, then the start.
+    #[default]
+    Loaded,
+    /// Its services started: everything but those two.
+    Started,
+    /// They did not start, or ended: nothing is called any more.
+    Over,
+}
+
 /// What the host keeps of the adapter's word.
 #[derive(Debug, Default)]
 struct State {
-    initialized: bool,
-    shut: bool,
+    phase: Phase,
     /// The player's account; `None` unknown.
     account: Option<u64>,
     generation: u32,
@@ -519,42 +531,48 @@ impl Adapter {
     }
 
     /// Whether the platform starts the game again its own way (this
-    /// process then ends): the first call.
+    /// process then ends): asked before [`Adapter::initialize`], and
+    /// after it never so, the adapter not asked.
     pub fn restart_check(&self) -> bool {
+        if self.state.borrow().phase != Phase::Loaded {
+            return false;
+        }
         // SAFETY: a function of the table, not null (`Functions::of`),
         // its library loaded for good; it takes nothing.
         unsafe { (self.functions.restart_check)() == abi::restart::RELAUNCHING }
     }
 
-    /// Starts the platform's services: whether they started. Without
-    /// them the adapter offers nothing.
+    /// Starts the platform's services: whether they are started. Without
+    /// them the adapter offers nothing. It is asked once: services that
+    /// did not start, or ended, stay so.
     pub fn initialize(&self) -> bool {
-        let fresh = {
-            let state = self.state.borrow();
-            !state.initialized && !state.shut
-        };
-        if fresh {
+        if self.state.borrow().phase == Phase::Loaded {
             // SAFETY: a function of the table, not null, its library
             // loaded for good; it takes nothing.
             let started = unsafe { (self.functions.initialize)() } == abi::status::OK;
-            self.state.borrow_mut().initialized = started;
+            self.state.borrow_mut().phase = if started { Phase::Started } else { Phase::Over };
             self.pump();
         }
-        self.state.borrow().initialized
+        self.state.borrow().phase == Phase::Started
     }
 
-    /// Ends the services: what is pending is dropped. Also when dropped.
+    /// Ends the services: what is pending, done or to be told is dropped,
+    /// and nothing of the adapter is called after. Also when dropped.
     pub fn shutdown(&self) {
-        let mut state = self.state.borrow_mut();
-        if state.initialized && !state.shut {
+        if self.state.borrow().phase == Phase::Started {
             // SAFETY: a function of the table, not null, its library
             // loaded for good; it takes nothing, and nothing is called
-            // after it (`shut`).
+            // after it (`Phase::Over`).
             unsafe { (self.functions.shutdown)() };
         }
-        state.shut = true;
-        state.initialized = false;
-        state.pending.clear();
+        let mut state = self.state.borrow_mut();
+        *state = State {
+            phase: Phase::Over,
+            generation: state.generation,
+            forgotten: state.forgotten,
+            dropped: state.dropped,
+            ..State::default()
+        };
     }
 
     /// Requests the host dropped so far because more than
@@ -569,7 +587,7 @@ impl Adapter {
     /// kept, so that every answer of a frame agrees with the others and
     /// with the events told.
     fn pump(&self) {
-        if !self.state.borrow().initialized {
+        if self.state.borrow().phase != Phase::Started {
             return;
         }
         let mut buffer = [abi::Event::default(); POLL_MOST];
@@ -653,8 +671,8 @@ impl Drop for Adapter {
 impl Services for Adapter {
     fn identity(&self) -> Identity {
         let state = self.state.borrow();
-        match (state.initialized, state.account) {
-            (true, Some(account)) => Identity::Known {
+        match (state.phase, state.account) {
+            (Phase::Started, Some(account)) => Identity::Known {
                 account,
                 generation: state.generation,
             },
@@ -667,7 +685,7 @@ impl Services for Adapter {
     /// (goals, the player's identity online) while the player is unknown.
     fn capabilities(&self) -> Capabilities {
         let state = self.state.borrow();
-        if !state.initialized {
+        if state.phase != Phase::Started {
             return Capabilities::NONE;
         }
         let has = |bit: u64| state.bits & bit != 0;
