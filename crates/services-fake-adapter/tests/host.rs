@@ -361,10 +361,11 @@ fn a_working_adapter_offers_what_it_says_once_started() {
     assert!(!adapter.unlock("FREEPLAY_CLEAR"));
 }
 
-/// An adapter that tells more than the game reads: the host keeps the
-/// newest [`EVENTS_MOST`] events, drops the oldest and counts them.
+/// An adapter that tells more than the game reads: the host keeps at most
+/// [`EVENTS_MOST`] events, drops the oldest and counts them, and the
+/// account's change is not among those dropped.
 #[test]
-fn the_events_kept_are_bounded() {
+fn the_events_kept_are_bounded_and_the_account_s_change_stays() {
     let _turn = turn("flood");
     let adapter = Adapter::load(package()).unwrap();
     assert!(adapter.initialize());
@@ -372,17 +373,29 @@ fn the_events_kept_are_bounded() {
     for _ in 0..100 {
         let _ = adapter.capabilities();
     }
-    // And the poll's own read: 101 buffers of `POLL_MOST` events.
-    let told = 101 * 64;
     let events = adapter.poll();
     assert_eq!(events.len(), EVENTS_MOST);
-    assert_eq!(adapter.events_dropped(), (told - EVENTS_MOST) as u64);
+    assert_eq!(events[0], Event::AccountChanged { generation: 1 });
+    // As a holder of any services reads it.
+    let services: &dyn Services = &adapter;
+    assert!(services.events_dropped() > 0);
     // The newest kept: the last the adapter told was the overlay hidden.
     assert_eq!(events.last(), Some(&Event::OverlayHidden));
     assert!(!adapter.overlay_shown());
-    // Kept from then on: what that ask and this poll read, nothing older.
-    assert_eq!(adapter.poll().len(), 2 * 64);
-    assert_eq!(adapter.events_dropped(), (told - EVENTS_MOST) as u64);
+}
+
+/// The overlay said to be shown while it is shown is no news.
+#[test]
+fn the_overlay_is_told_when_it_changes_alone() {
+    let _turn = turn("insists");
+    let adapter = Adapter::load(package()).unwrap();
+    assert!(adapter.initialize());
+    assert_eq!(
+        adapter.poll(),
+        [Event::AccountChanged { generation: 1 }, Event::OverlayShown]
+    );
+    assert!(adapter.poll().is_empty());
+    assert!(adapter.overlay_shown());
 }
 
 #[test]

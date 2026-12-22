@@ -86,6 +86,13 @@ pub trait Services {
     fn request_text_entry(&self, field: TextField) -> bool;
     /// What happened since the last poll, in order.
     fn poll(&self) -> Vec<Event>;
+    /// How many events were dropped so far because too many waited for a
+    /// poll: never the account's last change, and what is so now
+    /// ([`Services::identity`], [`Services::overlay_shown`]) is right
+    /// whatever was dropped.
+    fn events_dropped(&self) -> u64 {
+        0
+    }
 }
 
 /// No platform: no identity, no capability, nothing taken, nothing told.
@@ -154,6 +161,7 @@ mod tests {
         };
         assert!(!s.request_text_entry(field));
         assert!(s.poll().is_empty());
+        assert_eq!(s.events_dropped(), 0);
         install(Rc::new(NoServices));
         assert_eq!(current().identity(), Identity::None);
     }

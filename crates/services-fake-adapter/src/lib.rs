@@ -20,6 +20,8 @@
 //! - `misaligned`: a table's address that is not aligned for one.
 //! - `flood`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown and hidden, over and over.
+//! - `insists`: as `working`, and every poll fills the host's buffer with
+//!   the overlay shown again.
 //!
 //! Never packaged: no package names it (`tests/never_packaged.rs`).
 
@@ -41,6 +43,7 @@ enum Mode {
     ForeignPoll,
     Misaligned,
     Flood,
+    Insists,
 }
 
 struct Fake {
@@ -77,6 +80,7 @@ fn mode_asked() -> Mode {
         "foreign-poll" => Mode::ForeignPoll,
         "misaligned" => Mode::Misaligned,
         "flood" => Mode::Flood,
+        "insists" => Mode::Insists,
         _ => Mode::Working,
     }
 }
@@ -157,9 +161,9 @@ unsafe extern "C" fn poll(out: *mut abi::Event, max: u32) -> u32 {
         return 0;
     }
     let mut f = fake();
-    if f.mode == Mode::Flood {
+    if matches!(f.mode, Mode::Flood | Mode::Insists) {
         while f.queue.len() < max as usize {
-            let kind = if f.queue.len().is_multiple_of(2) {
+            let kind = if f.mode == Mode::Insists || f.queue.len().is_multiple_of(2) {
                 abi::event::OVERLAY_SHOWN
             } else {
                 abi::event::OVERLAY_HIDDEN

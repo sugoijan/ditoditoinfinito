@@ -301,22 +301,40 @@ struct State {
     pending: Vec<(u64, u32)>,
     /// Requests done under the current generation: `(id, taken)`.
     done: Vec<(u64, bool)>,
-    /// What the game has not polled yet, the newest [`EVENTS_MOST`].
+    /// What the game has not polled yet, at most [`EVENTS_MOST`].
     events: VecDeque<Event>,
-    /// Events dropped, oldest first, past [`EVENTS_MOST`].
+    /// Events dropped past [`EVENTS_MOST`].
     dropped: u64,
 }
 
 impl State {
-    /// Keeps `e` for the game's next poll, dropping the oldest past
-    /// [`EVENTS_MOST`] (a game that asks every frame and never polls,
-    /// an adapter that repeats itself).
+    /// Keeps `e` for the game's next poll. Past [`EVENTS_MOST`] the
+    /// oldest goes, an account's change only where nothing else is kept:
+    /// each of those is superseded by the ones after it, and the last is
+    /// never dropped.
     fn tell(&mut self, e: Event) {
         if self.events.len() >= EVENTS_MOST {
-            self.events.pop_front();
+            let oldest = self
+                .events
+                .iter()
+                .position(|e| !matches!(e, Event::AccountChanged { .. }))
+                .unwrap_or(0);
+            self.events.remove(oldest);
             self.dropped += 1;
         }
         self.events.push_back(e);
+    }
+
+    /// The overlay is `shown` now: told where that is news.
+    fn overlay(&mut self, shown: bool) {
+        if self.overlay != shown {
+            self.overlay = shown;
+            self.tell(if shown {
+                Event::OverlayShown
+            } else {
+                Event::OverlayHidden
+            });
+        }
     }
 }
 
@@ -520,11 +538,6 @@ impl Adapter {
         std::mem::take(&mut self.state.borrow_mut().done)
     }
 
-    /// Events dropped so far, past [`EVENTS_MOST`] kept for the game.
-    pub fn events_dropped(&self) -> u64 {
-        self.state.borrow().dropped
-    }
-
     /// Reads the adapter's events, a bounded number.
     fn pump(&self) {
         if !self.state.borrow().initialized {
@@ -555,14 +568,8 @@ impl Adapter {
                         state.tell(Event::AccountChanged { generation });
                     }
                 }
-                abi::event::OVERLAY_SHOWN => {
-                    state.overlay = true;
-                    state.tell(Event::OverlayShown);
-                }
-                abi::event::OVERLAY_HIDDEN => {
-                    state.overlay = false;
-                    state.tell(Event::OverlayHidden);
-                }
+                abi::event::OVERLAY_SHOWN => state.overlay(true),
+                abi::event::OVERLAY_HIDDEN => state.overlay(false),
                 abi::event::DONE => {
                     let generation = state.generation;
                     if let Some(at) = state
@@ -665,6 +672,10 @@ impl Services for Adapter {
     fn poll(&self) -> Vec<Event> {
         self.pump();
         std::mem::take(&mut self.state.borrow_mut().events).into()
+    }
+
+    fn events_dropped(&self) -> u64 {
+        self.state.borrow().dropped
     }
 }
 

@@ -146,6 +146,9 @@ pub mod event {
     /// The player's account: [`super::Event::account`] its id (0:
     /// unknown), `generation` the account's generation.
     pub const ACCOUNT: u32 = 1;
+    /// The platform's overlay came up over the game; said again while it
+    /// is up, it is not news and is passed over (as is
+    /// [`OVERLAY_HIDDEN`] while it is down).
     pub const OVERLAY_SHOWN: u32 = 2;
     pub const OVERLAY_HIDDEN: u32 = 3;
     /// A request done: `request` its id, `value` 1 taken, 0 refused.
