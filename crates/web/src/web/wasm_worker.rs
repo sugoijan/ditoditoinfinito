@@ -3,8 +3,8 @@
 //! `crate::expected`) start alike: their files' names as index.html gives
 //! them, the worker's own script, which loads wasm-bindgen's glue and
 //! starts the module the page sends, and that module fetched and
-//! compiled; and, for the rating worker's two users, the worker started
-//! and hooked ([`spawn`]) and kept until dropped ([`Running`]).
+//! compiled; and the worker started and hooked ([`spawn`]) and kept
+//! until dropped ([`Running`]).
 
 use js_sys::{Object, Reflect, Uint8Array, WebAssembly};
 use wasm_bindgen::prelude::Closure;
@@ -76,7 +76,7 @@ pub(crate) async fn compile(url: &str, what: &str) -> Result<WebAssembly::Module
 /// Starts `worker` on its glue: the module sent over compiled, or, where
 /// a browser cannot send one, its address (the worker fetches it from
 /// the HTTP cache).
-pub(crate) fn post_start(
+fn post_start(
     worker: &web_sys::Worker,
     glue: &str,
     wasm: &str,
@@ -107,7 +107,9 @@ pub(crate) fn error_detail(event: &web_sys::Event) -> String {
 /// A worker [`spawn`]ed: unhooked and ended when dropped.
 pub(crate) struct Running {
     pub(crate) worker: Worker,
-    /// It said it is ready (its module started).
+    /// It said it is ready (its module started): set by
+    /// [`Running::now_ready`], which the Opus decoder's one job a worker
+    /// never calls (`opus` waits for the word itself).
     pub(crate) ready: bool,
     /// Its start's timer ([`Running::ready_within`]): kept here, so it
     /// goes once the worker is ready and with the worker itself.
