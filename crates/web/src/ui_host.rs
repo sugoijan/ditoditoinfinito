@@ -543,11 +543,11 @@ pub(crate) fn broadcast_message_soon(host: Weak<RefCell<Host>>, message: Message
 
 /// Puts `text` on the clipboard (inside the gesture that asked, as
 /// browsers want), then tells the hosts' screens how it went once the
-/// browser says: `ddi_ui::request::TEXT_COPIED`, or `COPY_REFUSED` where
-/// the page has no clipboard (not a secure context) or the browser
-/// refuses it the write. The refusal is answered here, never left to the
+/// browser says (`ddi_ui::request::copy_answer`, with the request's
+/// `number`): copied, or refused where the page has no clipboard (not a
+/// secure context) or the browser refuses it the write. The refusal is answered here, never left to the
 /// page's unhandled rejections.
-fn copy_text(text: String) {
+fn copy_text(text: String, number: Option<u32>) {
     let written = web_sys::window().and_then(|w| {
         let nav = w.navigator();
         let cb = js_sys::Reflect::get(&nav, &"clipboard".into()).ok()?;
@@ -561,14 +561,9 @@ fn copy_text(text: String) {
             .dyn_into::<js_sys::Promise>()
             .ok()
     });
-    let tell = |copied: bool| {
-        let name = if copied {
-            ddi_ui::request::TEXT_COPIED
-        } else {
-            ddi_ui::request::COPY_REFUSED
-        };
+    let tell = move |copied: bool| {
         for host in UP.with_borrow(|up| up.clone()) {
-            broadcast_soon(host, name);
+            broadcast_message_soon(host, ddi_ui::request::copy_answer(copied, number));
         }
     };
     match written {
@@ -1864,7 +1859,7 @@ impl Host {
                     self.cursor = css;
                     screen::set_shape(css);
                 }
-                UiRequest::CopyText(text) => copy_text(text),
+                UiRequest::CopyText(text, number) => copy_text(text, number),
                 // The textarea pastes by itself.
                 UiRequest::Paste => {}
                 // Where the options screen shows the field (the preview

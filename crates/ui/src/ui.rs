@@ -3127,7 +3127,7 @@ impl Ui {
                     KeyResult::Submit => self.text_changed(TextChange::Submit, gesture),
                     KeyResult::Cancel => self.text_changed(TextChange::Cancel, gesture),
                     KeyResult::Copy { text, cut } => {
-                        self.emit(layer, UiRequest::CopyText(text), gesture);
+                        self.emit(layer, UiRequest::CopyText(text, None), gesture);
                         if cut {
                             self.text_changed(TextChange::Edited, gesture);
                         }

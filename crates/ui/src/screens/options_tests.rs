@@ -1791,7 +1791,7 @@ fn the_shares_dialog_lists_copies_and_deletes() {
     rig.h.tap(PointerKind::Mouse, "Copy");
     assert!(
         rig.h
-            .requested(|r| matches!(r, UiRequest::CopyText(t) if t == "https://w/#/s/abc12345"))
+            .requested(|r| matches!(r, UiRequest::CopyText(t, _) if t == "https://w/#/s/abc12345"))
             > 0
     );
     // Delete asks twice; the platform deletes and lists again.
@@ -5889,7 +5889,7 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
     ] {
         assert!(texts.iter().any(|t| t == line), "{line} in {texts:?}");
     }
-    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(_)));
+    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(..)));
     assert_eq!(copies(&r), 0, "nothing copied by opening it");
     r.h.tap(PointerKind::Mouse, "Close");
     r.h.run(0.3);
@@ -5910,7 +5910,7 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
         "{copy}"
     );
     assert_eq!(
-        r.h.requested(|q| matches!(q, UiRequest::CopyText(t) if *t == copy)),
+        r.h.requested(|q| matches!(q, UiRequest::CopyText(t, _) if *t == copy)),
         1
     );
     assert_eq!(copies(&r), 1);
@@ -5924,7 +5924,6 @@ fn diagnostics_are_shown_and_copied_only_on_copy() {
 #[test]
 fn diagnostics_say_what_the_clipboard_did() {
     use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
-    use crate::request::{COPY_REFUSED, TEXT_COPIED};
     ddi_l10n::set_language("en");
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("General");
@@ -5934,16 +5933,17 @@ fn diagnostics_say_what_the_clipboard_did() {
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
     let refused = String::from(ddi_l10n::msg::common::copy_refused());
     let says = |r: &Rig, text: &str| r.h.texts().iter().any(|t| t == text);
-    let answer = |r: &mut Rig, name: &str| {
-        r.h.ui.broadcast(crate::Message::new(name));
+    let answer = |r: &mut Rig, copied: bool| {
+        r.h.answer_copy(copied);
         r.h.run(0.1);
     };
-    answer(&mut r, TEXT_COPIED);
+    r.h.ui.broadcast(crate::request::copy_answer(true, None));
+    r.h.run(0.1);
     assert!(!says(&r, "Copied"), "no Copy pressed yet");
     r.h.tap(PointerKind::Mouse, "Copy");
     r.h.run(0.1);
     assert!(says(&r, "Copy") && !says(&r, "Copied"), "not yet said");
-    answer(&mut r, COPY_REFUSED);
+    answer(&mut r, false);
     assert!(says(&r, &refused), "{:?}", r.h.texts());
     assert!(says(&r, "Copy") && !says(&r, "Copied"));
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
@@ -5951,12 +5951,88 @@ fn diagnostics_say_what_the_clipboard_did() {
     // Pressed again, and this time the text is on the clipboard.
     r.h.tap(PointerKind::Mouse, "Copy");
     r.h.run(0.1);
-    answer(&mut r, TEXT_COPIED);
+    answer(&mut r, true);
     assert!(says(&r, "Copied"), "{:?}", r.h.texts());
     assert!(!says(&r, &refused));
     // A later answer to no Copy changes nothing.
-    answer(&mut r, COPY_REFUSED);
+    answer(&mut r, false);
     assert!(says(&r, "Copied") && !says(&r, &refused));
+}
+
+/// The Diagnostics dialog, open.
+fn diagnostics_open() -> Rig {
+    use super::options_diagnostics::{DIAGNOSTICS, DIAGNOSTICS_DIALOG};
+    ddi_l10n::set_language("en");
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row(DIAGNOSTICS);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
+    r
+}
+
+/// Copy pressed in a dialog: the number its request carries. (A touch: a
+/// mouse left over the cards would focus the card under it once the
+/// dialog is gone.)
+fn copy_pressed(r: &mut Rig) -> Option<u32> {
+    let before = r.h.requests.len();
+    r.h.tap(PointerKind::Touch, "Copy");
+    r.h.run(0.1);
+    let number = r.h.requests[before..].iter().find_map(|q| match q {
+        UiRequest::CopyText(_, number) => *number,
+        _ => None,
+    });
+    assert!(number.is_some(), "a copy asked, its answer waited for");
+    number
+}
+
+/// What a dialog says of its Copy: `(Copied, refused)`.
+fn copy_said(r: &Rig) -> (bool, bool) {
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |text: &str| r.h.texts().iter().any(|t| t == text);
+    (says("Copied"), says(&refused))
+}
+
+/// Copy pressed again before the shell answered the first press (a
+/// browser answers later): the first press's answer is passed over, the
+/// second's said.
+#[test]
+fn a_second_copy_is_not_answered_by_the_firsts_answer() {
+    use crate::request::copy_answer;
+    let mut r = diagnostics_open();
+    let first = copy_pressed(&mut r);
+    let second = copy_pressed(&mut r);
+    assert_ne!(first, second);
+    r.h.ui.broadcast(copy_answer(false, first));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (false, false), "still waited for");
+    r.h.ui.broadcast(copy_answer(true, second));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (true, false));
+}
+
+/// A dialog closed before the shell answered its Copy: the answer, landing
+/// on a second dialog whose own Copy waits, is passed over.
+#[test]
+fn a_dialogs_copy_is_not_answered_by_a_closed_dialogs_answer() {
+    use crate::request::copy_answer;
+    let mut r = diagnostics_open();
+    let closed = copy_pressed(&mut r);
+    r.h.tap(PointerKind::Touch, "Close");
+    r.h.run(0.3);
+    let dialog = super::options_diagnostics::DIAGNOSTICS_DIALOG;
+    assert_ne!(r.top(), dialog);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.top(), dialog);
+    let own = copy_pressed(&mut r);
+    r.h.ui.broadcast(copy_answer(true, closed));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (false, false), "the closed dialog's");
+    r.h.ui.broadcast(copy_answer(false, own));
+    r.h.run(0.1);
+    assert_eq!(copy_said(&r), (false, true));
 }
 
 /// A controller's press on Copy where the clipboard needs a gesture (the
@@ -5975,7 +6051,7 @@ fn diagnostics_say_a_controllers_copy_was_refused() {
     assert_eq!(r.top(), DIAGNOSTICS_DIALOG);
     let refused = String::from(ddi_l10n::msg::common::copy_refused());
     let says = |r: &Rig, text: &str| r.h.texts().iter().any(|t| t == text);
-    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(_)));
+    let copies = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::CopyText(..)));
     // To Copy by the controller (Close is chosen first), then its press.
     for _ in 0..3 {
         if r.h.ui.focused() == Some("Copy") {
@@ -5999,8 +6075,7 @@ fn diagnostics_say_a_controllers_copy_was_refused() {
     r.h.key("Enter", "Enter");
     r.h.run(0.1);
     assert_eq!(copies(&r), 1);
-    r.h.ui
-        .broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+    r.h.answer_copy(true);
     r.h.run(0.1);
     assert!(
         says(&r, "Copied") && !says(&r, &refused),

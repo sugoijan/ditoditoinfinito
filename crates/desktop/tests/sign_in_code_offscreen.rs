@@ -143,7 +143,7 @@ fn the_sign_in_code_is_large_and_copied_on_a_click() {
             let copied: Vec<&UiRequest> = h
                 .requests
                 .iter()
-                .filter(|r| matches!(r, UiRequest::CopyText(t) if t == "K7M-X3Q"))
+                .filter(|r| matches!(r, UiRequest::CopyText(t, _) if t == "K7M-X3Q"))
                 .collect();
             assert_eq!(copied.len(), 1, "{what} {size:?}");
             // Measured as the window measures (the harness's frames measure
@@ -217,7 +217,7 @@ fn an_invites_page_shows_the_sign_in_code_on_its_plate() {
         let copied = h
             .requests
             .iter()
-            .filter(|r| matches!(r, UiRequest::CopyText(t) if t == "K7M-X3Q"))
+            .filter(|r| matches!(r, UiRequest::CopyText(t, _) if t == "K7M-X3Q"))
             .count();
         assert_eq!(copied, 1, "{size:?} {lang}");
         h.ui.forget_metrics();

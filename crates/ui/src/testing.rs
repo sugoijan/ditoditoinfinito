@@ -371,6 +371,18 @@ impl Harness {
             .collect()
     }
 
+    /// The shell's answer to the last `UiRequest::CopyText`: the text is
+    /// on the clipboard (`copied`), or the clipboard refused it.
+    pub fn answer_copy(&mut self, copied: bool) {
+        let number = self.requests.iter().rev().find_map(|r| match r {
+            UiRequest::CopyText(_, number) => Some(*number),
+            _ => None,
+        });
+        let number = number.expect("a copy asked");
+        self.ui
+            .broadcast(crate::request::copy_answer(copied, number));
+    }
+
     /// The requests so far that match.
     pub fn requested(&self, f: impl Fn(&UiRequest) -> bool) -> usize {
         self.requests.iter().filter(|r| f(r)).count()

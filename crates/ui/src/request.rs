@@ -8,6 +8,10 @@
 //! ([`crate::Input::NeedsGesture`]); the others made outside an event are
 //! queued for [`crate::Ui::take_requests`].
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use crate::message::{Message, Param};
+
 /// The kind of text a field takes (`inputmode`; a phone's keyboard).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InputMode {
@@ -60,13 +64,46 @@ pub enum Cursor {
 }
 
 /// What a shell broadcasts once [`UiRequest::CopyText`]'s text is on the
-/// clipboard.
+/// clipboard ([`copy_answer`]).
 pub const TEXT_COPIED: &str = "TextCopied";
 
 /// What a shell broadcasts where the clipboard refused
 /// [`UiRequest::CopyText`]'s text (a browser with no clipboard for the
-/// page, or one that does not let it write there).
+/// page, or one that does not let it write there; [`copy_answer`]).
 pub const COPY_REFUSED: &str = "CopyRefused";
+
+/// The parameter of [`TEXT_COPIED`] and [`COPY_REFUSED`] that says which
+/// request they answer: its number ([`copy_number`]).
+const COPY_NUMBER: &str = "number";
+
+/// A number for a [`UiRequest::CopyText`] whose answer is waited for, no
+/// two alike: a browser answers later, so that an answer to a request
+/// made before it (another press, another dialog) is told from its own.
+pub fn copy_number() -> u32 {
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    LAST.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
+}
+
+/// A shell's answer to the [`UiRequest::CopyText`] of `number`: the text
+/// is on the clipboard (`copied`), or the clipboard refused it.
+pub fn copy_answer(copied: bool, number: Option<u32>) -> Message {
+    let answer = Message::new(if copied { TEXT_COPIED } else { COPY_REFUSED });
+    match number {
+        Some(n) => answer.with(COPY_NUMBER, Param::Int(n.into())),
+        None => answer,
+    }
+}
+
+/// Whether `message` answers the [`UiRequest::CopyText`] of `number`, and
+/// if so whether the text was copied ([`copy_answer`]).
+pub fn copy_answered(message: &Message, number: u32) -> Option<bool> {
+    let copied = match message.name.as_str() {
+        TEXT_COPIED => true,
+        COPY_REFUSED => false,
+        _ => return None,
+    };
+    (message.int(COPY_NUMBER) == Some(number.into())).then_some(copied)
+}
 
 /// A request to the shell.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,8 +151,9 @@ pub enum UiRequest {
     SetCursor(Cursor),
     /// Put text on the clipboard. The shell answers with a broadcast of
     /// [`TEXT_COPIED`] once it is there, or of [`COPY_REFUSED`] where the
-    /// system's clipboard would not take it.
-    CopyText(String),
+    /// system's clipboard would not take it ([`copy_answer`]), with the
+    /// request's number ([`copy_number`]) where the asker waits for it.
+    CopyText(String, Option<u32>),
     /// Read the clipboard and answer with [`crate::UiEvent::Paste`]
     /// (desktop: the web's textarea pastes by itself).
     Paste,
@@ -166,7 +204,7 @@ impl UiRequest {
                 | UiRequest::PickFiles { .. }
                 | UiRequest::OpenUrl(_)
                 | UiRequest::StartAudio
-                | UiRequest::CopyText(_)
+                | UiRequest::CopyText(..)
                 | UiRequest::Paste
         )
     }

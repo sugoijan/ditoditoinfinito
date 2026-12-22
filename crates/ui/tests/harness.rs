@@ -912,7 +912,7 @@ fn typing_by_ourselves_on_desktop() {
     };
     h.key_with("KeyA", "a", ctrl);
     let r = h.key_with("KeyC", "c", ctrl);
-    assert_eq!(r, vec![UiRequest::CopyText("日本".into())]);
+    assert_eq!(r, vec![UiRequest::CopyText("日本".into(), None)]);
     let r = h.key_with("KeyV", "v", ctrl);
     assert_eq!(r, vec![UiRequest::Paste]);
     h.send(UiEvent::Paste("dito\ndito".into()));

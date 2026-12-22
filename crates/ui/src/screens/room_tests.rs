@@ -7029,7 +7029,7 @@ fn desktops_sign_in_code_is_large_and_copied_when_pressed() {
             h.requests
                 .iter()
                 .filter_map(|q| match q {
-                    crate::UiRequest::CopyText(t) => Some(t.clone()),
+                    crate::UiRequest::CopyText(t, _) => Some(t.clone()),
                     _ => None,
                 })
                 .collect()
@@ -7138,7 +7138,7 @@ fn an_invites_page_shows_the_sign_in_code_on_its_plate() {
             h.requests
                 .iter()
                 .filter_map(|q| match q {
-                    crate::UiRequest::CopyText(t) => Some(t.clone()),
+                    crate::UiRequest::CopyText(t, _) => Some(t.clone()),
                     _ => None,
                 })
                 .collect()

@@ -3559,7 +3559,7 @@ fn walk() -> BTreeSet<String> {
                 h.push(dialog(env.clone(), details));
                 shown(&mut h, &mut found);
                 h.tap(crate::PointerKind::Mouse, "Copy");
-                h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+                h.answer_copy(true);
                 shown(&mut h, &mut found);
             }
         }
@@ -3596,10 +3596,10 @@ fn walk() -> BTreeSet<String> {
                 shown(&mut h, &mut found);
                 // Copied, then pressed again and refused.
                 h.tap(crate::PointerKind::Mouse, "Copy");
-                h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+                h.answer_copy(true);
                 shown(&mut h, &mut found);
                 h.tap(crate::PointerKind::Mouse, "Copy");
-                h.ui.broadcast(crate::Message::new(crate::request::COPY_REFUSED));
+                h.answer_copy(false);
                 shown(&mut h, &mut found);
             }
         }
@@ -3721,7 +3721,7 @@ fn plugins_walk(env: &Env, model: &OptionsModel, found: &mut BTreeSet<String>) {
         h.push(p::dialog(env.clone(), plugin));
         shown(&mut h, found);
         h.tap(crate::PointerKind::Mouse, "Copy");
-        h.ui.broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+        h.answer_copy(true);
         shown(&mut h, found);
     }
 }

@@ -417,7 +417,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     assert!(
         copied
             .iter()
-            .any(|q| matches!(q, ddi_ui::UiRequest::CopyText(t) if t.len() == 64)),
+            .any(|q| matches!(q, ddi_ui::UiRequest::CopyText(t, _) if t.len() == 64)),
         "{copied:?}"
     );
     r.h.key("Escape", "Escape");

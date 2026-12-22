@@ -505,7 +505,7 @@ pub fn screen(
             {
                 // A copy put on the clipboard in the press itself.
                 if let Some(text) = l.act(id) {
-                    cx.request(UiRequest::CopyText(text));
+                    cx.request(UiRequest::CopyText(text, None));
                 }
                 done = exp::ENTRIES
                     .iter()
@@ -788,7 +788,7 @@ mod tests {
         }
         h.key("Enter", "Enter");
         h.run(0.3);
-        assert_eq!(h.requested(|r| *r == UiRequest::CopyText("the lines".into())), 1);
+        assert_eq!(h.requested(|r| *r == UiRequest::CopyText("the lines".into(), None)), 1);
         assert_eq!(*host.0.borrow(), ["log.copy"]);
         let done = exp::ENTRIES
             .iter()

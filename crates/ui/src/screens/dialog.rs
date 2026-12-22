@@ -558,8 +558,9 @@ pub struct Details {
 enum Copying {
     /// Not pressed yet.
     Idle,
-    /// Pressed: the shell has not said yet.
-    Asked,
+    /// Pressed: the shell has not said yet how the request of this
+    /// number went (`request::copy_number`).
+    Asked(u32),
     /// The text is on the clipboard (`request::TEXT_COPIED`).
     Copied,
     /// The clipboard refused it (`request::COPY_REFUSED`).
@@ -683,8 +684,10 @@ impl Screen for DetailsDialog {
                         }
                     }
                     "Copy" => {
-                        cx.request(crate::UiRequest::CopyText((self.details)().copy_text));
-                        self.copying = Copying::Asked;
+                        let number = crate::request::copy_number();
+                        let text = (self.details)().copy_text;
+                        cx.request(crate::UiRequest::CopyText(text, Some(number)));
+                        self.copying = Copying::Asked(number);
                         *root = self.build(cx);
                         root.finish_tweening();
                         cx.focus("Copy");
@@ -696,7 +699,7 @@ impl Screen for DetailsDialog {
             // The copy never reached the shell (the web: a controller's
             // press gives the clipboard no gesture), so no answer will
             // come: refused, said at once (review 9).
-            Input::NeedsGesture(crate::UiRequest::CopyText(_)) => {
+            Input::NeedsGesture(crate::UiRequest::CopyText(..)) => {
                 self.answered(Copying::Refused, root, cx);
                 Handled::Yes
             }
@@ -709,15 +712,17 @@ impl Screen for DetailsDialog {
     }
 
     /// The shell's word on the copy asked: the button says Copied, or a
-    /// sentence says the clipboard refused it.
+    /// sentence says the clipboard refused it. An answer to another
+    /// request (an earlier press, another dialog's) is passed over: the
+    /// one waited for is still to come.
     fn message(&mut self, m: &crate::Message, root: &mut Actor, cx: &mut Cx) {
-        if self.copying != Copying::Asked {
+        let Copying::Asked(number) = self.copying else {
             return;
-        }
-        let said = match m.name.as_str() {
-            crate::request::TEXT_COPIED => Copying::Copied,
-            crate::request::COPY_REFUSED => Copying::Refused,
-            _ => return,
+        };
+        let said = match crate::request::copy_answered(m, number) {
+            Some(true) => Copying::Copied,
+            Some(false) => Copying::Refused,
+            None => return,
         };
         self.answered(said, root, cx);
     }

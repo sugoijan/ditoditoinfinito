@@ -1045,7 +1045,7 @@ impl Screen for SignInDialog {
                     // moment begun again by another press, never twice.
                     CODE => {
                         if let Some(code) = self.code() {
-                            cx.request(crate::UiRequest::CopyText(code));
+                            cx.request(crate::UiRequest::CopyText(code, None));
                             if self.copied.press(cx.time()) {
                                 let words: String = super::code_plate::words(true).into();
                                 crate::widgets::set_text(root, "Code.Hint", &words);

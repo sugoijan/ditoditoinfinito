@@ -62,7 +62,7 @@ fn diagnostics_shown_then_copied() {
         assert!(
             press(&mut w, "Enter")
                 .iter()
-                .all(|r| !matches!(r, UiRequest::CopyText(_)))
+                .all(|r| !matches!(r, UiRequest::CopyText(..)))
         );
         w.until(&mut gpu, "the dialog", |env| {
             !env.state.borrow().details.is_empty()
@@ -76,7 +76,7 @@ fn diagnostics_shown_then_copied() {
         let asked: Vec<String> = press(&mut w, "Enter")
             .into_iter()
             .filter_map(|r| match r {
-                UiRequest::CopyText(t) => Some(t),
+                UiRequest::CopyText(t, _) => Some(t),
                 _ => None,
             })
             .collect();

@@ -768,14 +768,13 @@ fn a_plugins_details_open_in_a_dialog_from_its_card() {
     assert!(
         asked
             .iter()
-            .any(|q| matches!(q, crate::UiRequest::CopyText(t) if *t == "ab".repeat(32))),
+            .any(|q| matches!(q, crate::UiRequest::CopyText(t, _) if *t == "ab".repeat(32))),
         "{asked:?}"
     );
     r.h.run(0.1);
     // Copied once the shell says the text is on the clipboard.
     assert!(!r.h.texts().iter().any(|t| t == "Copied"));
-    r.h.ui
-        .broadcast(crate::Message::new(crate::request::TEXT_COPIED));
+    r.h.answer_copy(true);
     r.h.run(0.1);
     assert!(
         r.h.texts().iter().any(|t| t == "Copied"),

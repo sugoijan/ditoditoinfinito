@@ -1965,7 +1965,8 @@ fn share_offers_an_expiry_then_shows_the_upload_and_the_link() {
     );
     h.tap(PointerKind::Mouse, "Copy");
     assert!(
-        h.requested(|r| matches!(r, crate::UiRequest::CopyText(t) if t.ends_with("abc12345"))) > 0
+        h.requested(|r| matches!(r, crate::UiRequest::CopyText(t, _) if t.ends_with("abc12345")))
+            > 0
     );
     // Songs added to the list are shared together, in order, under their
     // pack's name; the list clears once the share is up.

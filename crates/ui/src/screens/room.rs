@@ -2892,7 +2892,7 @@ pub fn more_picked(id: &str, room: &SharedRoom, cx: &mut Cx) -> MoreAction {
         "copy" => {
             let link = room.borrow().invite_link();
             if let Some(link) = link {
-                cx.request(crate::UiRequest::CopyText(link));
+                cx.request(crate::UiRequest::CopyText(link, None));
                 room.borrow_mut()
                     .set_link_notice(Some(LinkNotice::InviteCopied));
             }
@@ -2900,7 +2900,7 @@ pub fn more_picked(id: &str, room: &SharedRoom, cx: &mut Cx) -> MoreAction {
         MORE_COPY_WATCH => {
             let link = room.borrow().watch_invite_link();
             if let Some(link) = link {
-                cx.request(crate::UiRequest::CopyText(link));
+                cx.request(crate::UiRequest::CopyText(link, None));
                 room.borrow_mut()
                     .set_link_notice(Some(LinkNotice::WatchInviteCopied));
             }
@@ -2908,7 +2908,7 @@ pub fn more_picked(id: &str, room: &SharedRoom, cx: &mut Cx) -> MoreAction {
         MORE_COPY_AUDIENCE => {
             let link = room.borrow().audience_invite_link();
             if let Some(link) = link {
-                cx.request(crate::UiRequest::CopyText(link));
+                cx.request(crate::UiRequest::CopyText(link, None));
                 room.borrow_mut()
                     .set_link_notice(Some(LinkNotice::AudienceInviteCopied));
             }

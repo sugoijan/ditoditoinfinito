@@ -515,7 +515,7 @@ impl OnlinePageModel {
                         // its place for a moment (`code_plate::Copied`).
                         CODE => {
                             let code = waiting_code(&o)?;
-                            cx.request(crate::UiRequest::CopyText(code));
+                            cx.request(crate::UiRequest::CopyText(code, None));
                             draft.borrow_mut().copied.press(cx.time());
                         }
                         "cancel" => o.cancel_sign_in(),

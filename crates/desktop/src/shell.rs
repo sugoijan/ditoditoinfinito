@@ -1475,15 +1475,11 @@ impl Shell {
                 UiRequest::Quit => self.request_quit(),
                 // The web's alone (desktop needs a newer build).
                 UiRequest::Reload => {}
-                UiRequest::CopyText(text) => {
+                UiRequest::CopyText(text, number) => {
                     // What the screen says of it: Copied, or that the
                     // clipboard refused it.
-                    let name = if crate::os::copy(&text).is_ok() {
-                        ddi_ui::request::TEXT_COPIED
-                    } else {
-                        ddi_ui::request::COPY_REFUSED
-                    };
-                    answers.push(Message::new(name));
+                    let copied = crate::os::copy(&text).is_ok();
+                    answers.push(ddi_ui::request::copy_answer(copied, number));
                 }
                 UiRequest::Paste => {
                     if let Some(text) = crate::os::paste() {

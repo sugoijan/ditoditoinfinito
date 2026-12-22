@@ -387,7 +387,7 @@ impl Screen for SharesDialog {
                 }
                 let chosen = self.feed.borrow().shares.get(self.paged.chosen).cloned();
                 match (name.as_str(), chosen) {
-                    ("Copy", Some(r)) => cx.request(UiRequest::CopyText(r.link)),
+                    ("Copy", Some(r)) => cx.request(UiRequest::CopyText(r.link, None)),
                     // In the game where the platform can (the dialog goes,
                     // the share's song select comes over the options),
                     // else the link; Copy link is for a new tab.

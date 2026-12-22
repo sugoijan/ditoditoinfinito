@@ -528,7 +528,9 @@ impl Screen for ShareDialog {
             Input::Activate { name } => {
                 match name.as_str() {
                     "Cancel" => cx.close(true),
-                    "Copy" => cx.request(UiRequest::CopyText(self.view.borrow().link.clone())),
+                    "Copy" => {
+                        cx.request(UiRequest::CopyText(self.view.borrow().link.clone(), None))
+                    }
                     "Open" => cx.request(UiRequest::OpenUrl(self.view.borrow().link.clone())),
                     name if name.starts_with("Expiry.") && !self.started => {
                         let word = name.trim_start_matches("Expiry.");
