@@ -9,16 +9,17 @@
 //! chart's digest. The worker ends once nothing has waited for
 //! [`IDLE_MS`]. Nothing here runs on a play's frame: the write is at the
 //! chart's reading, and a play reads what is there as it begins. A
-//! failure (the worker lost or never ready, an answer that does not
-//! read) is logged once by its kind, fixed English words (`ddi::announcer`,
-//! a warning; no address, no song), and named again by the play that falls
-//! back on it.
+//! failure (the worker lost, never ready or never answering, an answer
+//! that does not read) is logged once by its kind, fixed English words
+//! (`ddi::announcer`, a warning; no address, no song), and named again by
+//! the play that falls back on it.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 use ddi_chart::{ChartDigest, Song};
 use ddi_ui::state::expected::{self, Levels, Missing, PartPoints};
+use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
@@ -30,14 +31,46 @@ const IDLE_MS: u32 = 10_000;
 /// How long the worker may take to say it is ready, ms.
 const READY_MS: u32 = 25_000;
 
+/// How long the worker's files may take to be fetched and compiled, ms
+/// (0.6 MB, on a slow connection).
+const FETCH_MS: u32 = 60_000;
+
+/// How long a chart sent may wait for its answer, ms: past it the worker
+/// is taken for lost. No less than 30 s, nor than twenty times the
+/// longest measured: 0.11 s from sent to answered over every bundled
+/// Single chart (headless Chrome on a Mac), 0.08 s of it the worker's,
+/// on the one with the most notes (831). Twice the 30 s, for a device
+/// far slower and an imported chart far longer: a wait too short fails a
+/// chart that would have come and asks for it again at every prompt,
+/// one too long costs nothing a play waits for.
+const ANSWER_MS: u32 = 60_000;
+
+/// A chart asked of the worker.
+struct Asked {
+    digest: ChartDigest,
+    /// Its answer's timer ([`ANSWER_MS`]), from when it was sent: none
+    /// while it waits for the worker to be ready, which has times of its
+    /// own ([`FETCH_MS`], [`READY_MS`]).
+    late: Option<Timeout>,
+}
+
+/// The worker's files being fetched.
+struct Start {
+    /// Its number, so that files that come once it was given up start
+    /// nothing.
+    n: u32,
+    /// Its timer ([`FETCH_MS`]), kept here so it goes with it.
+    _late: Timeout,
+}
+
 #[derive(Default)]
 struct State {
     /// The worker running, its start's timer with it
     /// (`Running::ready_within`).
     worker: Option<Running>,
-    starting: bool,
-    /// Sent or waiting to be: each chart's digest by its message's id.
-    asked: HashMap<u32, ChartDigest>,
+    starting: Option<Start>,
+    /// Sent or waiting to be, by its message's id.
+    asked: HashMap<u32, Asked>,
     queued: Vec<Object>,
     next: u32,
     /// Charts made, and the worker's time making them, ms.
@@ -64,7 +97,7 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
     };
     let id = STATE.with_borrow_mut(|s| {
         s.next = s.next.wrapping_add(1);
-        s.asked.insert(s.next, digest);
+        s.asked.insert(s.next, Asked { digest, late: None });
         s.next
     });
     set("id", &JsValue::from(id));
@@ -77,7 +110,13 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
     }
     set("bounds", &b);
     let posted = STATE.with_borrow_mut(|s| match &s.worker {
-        Some(w) if w.ready => w.worker.post_message(&msg).is_ok(),
+        Some(w) if w.ready => {
+            let sent = w.worker.post_message(&msg).is_ok();
+            if let Some(asked) = s.asked.get_mut(&id) {
+                asked.late = Some(answer_awaited());
+            }
+            sent
+        }
         _ => {
             s.queued.push(msg);
             true
@@ -87,36 +126,59 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
         lost("the rating worker took no chart");
         return;
     }
-    if STATE.with_borrow(|s| s.worker.is_none() && !s.starting) {
-        STATE.with_borrow_mut(|s| s.starting = true);
-        wasm_bindgen_futures::spawn_local(async {
-            let started = start().await;
-            STATE.with_borrow_mut(|s| s.starting = false);
-            if started.is_err() {
-                lost("the rating worker could not start");
-            }
-        });
+    if STATE.with_borrow(|s| s.worker.is_none() && s.starting.is_none()) {
+        start();
     }
 }
 
-async fn start() -> Result<(), String> {
-    let (module, glue, wasm, boot) = crate::ratings::worker_parts().await?;
-    let running = crate::web::wasm_worker::spawn(
-        &boot,
-        &glue,
-        &wasm,
-        &module,
-        "the rating worker",
-        heard,
-        |_| lost("the rating worker failed"),
-    )?
-    // This worker's alone: one ended idle and another started since
-    // keeps its own time (review 8).
-    .ready_within(READY_MS, || {
-        lost("the rating worker did not start in time");
+/// The timer of a chart sent now.
+fn answer_awaited() -> Timeout {
+    Timeout::new(ANSWER_MS, || {
+        lost("the rating worker did not answer in time");
+    })
+}
+
+/// Fetches the worker's files, then starts it.
+fn start() {
+    let n = STATE.with_borrow_mut(|s| {
+        s.next = s.next.wrapping_add(1);
+        s.starting = Some(Start {
+            n: s.next,
+            _late: Timeout::new(FETCH_MS, || {
+                lost("the rating worker was not fetched in time");
+            }),
+        });
+        s.next
     });
-    STATE.with_borrow_mut(|s| s.worker = Some(running));
-    Ok(())
+    wasm_bindgen_futures::spawn_local(async move {
+        let parts = crate::ratings::worker_parts().await;
+        // Given up since, and perhaps started again.
+        if STATE.with_borrow(|s| s.starting.as_ref().is_none_or(|start| start.n != n)) {
+            return;
+        }
+        let started = parts.and_then(|(module, glue, wasm, boot)| {
+            crate::web::wasm_worker::spawn(
+                &boot,
+                &glue,
+                &wasm,
+                &module,
+                "the rating worker",
+                heard,
+                |_| lost("the rating worker failed"),
+            )
+        });
+        match started {
+            Ok(running) => STATE.with_borrow_mut(|s| {
+                s.starting = None;
+                // This worker's alone: one ended idle and another started
+                // since keeps its own time (review 8).
+                s.worker = Some(running.ready_within(READY_MS, || {
+                    lost("the rating worker did not start in time");
+                }));
+            }),
+            Err(_) => lost("the rating worker could not start"),
+        }
+    });
 }
 
 /// The worker is gone, or never came (`why`: its kind): what it was asked
@@ -124,8 +186,9 @@ async fn start() -> Result<(), String> {
 fn lost(why: &'static str) {
     let asked: Vec<ChartDigest> = STATE.with_borrow_mut(|s| {
         s.worker = None;
+        s.starting = None;
         s.queued.clear();
-        s.asked.drain().map(|(_, d)| d).collect()
+        s.asked.drain().map(|(_, asked)| asked.digest).collect()
     });
     failed(&asked, why);
 }
@@ -147,9 +210,9 @@ fn failed(charts: &[ChartDigest], why: &'static str) {
 
 /// Ends the worker where nothing has been asked since.
 fn idle_later() {
-    gloo::timers::callback::Timeout::new(IDLE_MS, || {
+    Timeout::new(IDLE_MS, || {
         STATE.with_borrow_mut(|s| {
-            if s.asked.is_empty() && !s.starting {
+            if s.asked.is_empty() && s.starting.is_none() {
                 s.worker = None;
             }
         });
@@ -163,6 +226,10 @@ fn heard(data: JsValue) {
     if get("ready").is_some_and(|v| v.is_truthy()) {
         let failed = STATE.with_borrow_mut(|s| {
             let queued = std::mem::take(&mut s.queued);
+            // Every chart asked so far is one of these, sent now.
+            for asked in s.asked.values_mut() {
+                asked.late = Some(answer_awaited());
+            }
             s.worker.as_mut().is_some_and(|w| !w.now_ready(&queued))
         });
         if failed {
@@ -177,7 +244,7 @@ fn heard(data: JsValue) {
     let Some(id) = get("id").and_then(|v| v.as_f64()).map(|v| v as u32) else {
         return;
     };
-    let Some(digest) = STATE.with_borrow_mut(|s| s.asked.remove(&id)) else {
+    let Some(Asked { digest, .. }) = STATE.with_borrow_mut(|s| s.asked.remove(&id)) else {
         return;
     };
     if let Some(ms) = get("ms").and_then(|v| v.as_f64()) {
