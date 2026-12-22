@@ -141,9 +141,8 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
     // the remarks' expectation failed: its kind, the game's fixed words (never the worker's own).
     ("web/src/expected.rs", "reason = why", Kind),
-    // how many charts were asked of the worker that is gone.
-    ("web/src/expected.rs", "charts = asked.len()", Number),
-    ("web/src/expected.rs", "charts = 1", Number),
+    // how many charts it failed for (all a lost worker was asked, else one).
+    ("web/src/expected.rs", "charts = charts.len()", Number),
     // the web's record of the same trouble spots (desktop's above).
     ("web/src/history.rs", "spots = %m.spots", Number),
     // The game's own fixed words (`MovieShell::info` takes `&'static str`).

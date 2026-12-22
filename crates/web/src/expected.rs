@@ -55,7 +55,7 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
     let bounds = expected::bounds(song, chart);
     let (text, written) = ddi_ui::state::ratings::rating_simfile(song, &[chart]);
     if written.first().map(|w| w.1) != Some(digest) {
-        failed(digest, "the chart was not written");
+        failed(&[digest], "the chart was not written");
         return;
     }
     let msg = Object::new();
@@ -119,37 +119,30 @@ async fn start() -> Result<(), String> {
     Ok(())
 }
 
-/// The worker is gone, or never came (`why`: its kind, fixed English
-/// words): one warning, and what it was asked failed (asked again with
-/// the next play's chart).
+/// The worker is gone, or never came (`why`: its kind): what it was asked
+/// failed (asked again with the next play's chart).
 fn lost(why: &'static str) {
     let asked: Vec<ChartDigest> = STATE.with_borrow_mut(|s| {
         s.worker = None;
         s.queued.clear();
         s.asked.drain().map(|(_, d)| d).collect()
     });
-    ddi_log::warn!(
-        target: "ddi::announcer",
-        reason = why,
-        charts = asked.len(),
-        "the remarks' expectation failed"
-    );
-    for d in asked {
-        expected::put(d, Err(Missing::Failed(why.to_string())));
-    }
+    failed(&asked, why);
 }
 
-/// Chart `digest`'s expectation failed (`why`: its kind, fixed English
-/// words; the worker's own words, which may hold an address, never):
-/// one warning, and the failure put back.
-fn failed(digest: ChartDigest, why: &'static str) {
+/// `charts`' expectations failed (`why`: its kind, fixed English words;
+/// the worker's own words, which may hold an address, never): one
+/// warning, and the failure put back for each.
+fn failed(charts: &[ChartDigest], why: &'static str) {
     ddi_log::warn!(
         target: "ddi::announcer",
         reason = why,
-        charts = 1,
+        charts = charts.len(),
         "the remarks' expectation failed"
     );
-    expected::put(digest, Err(Missing::Failed(why.to_string())));
+    for &d in charts {
+        expected::put(d, Err(Missing::Failed(why.to_string())));
+    }
 }
 
 /// Ends the worker where nothing has been asked since.
@@ -201,9 +194,9 @@ fn heard(data: JsValue) {
         // with no digest (so before the digest's check, or it would be
         // said as another chart read back): its words may name the
         // chart's own text, so its kind alone.
-        failed(digest, "the chart did not read");
+        failed(&[digest], "the chart did not read");
     } else if read != Some(digest) {
-        failed(digest, "the chart read back is another");
+        failed(&[digest], "the chart read back is another");
     } else if let Some(why) = get("outside").and_then(|v| v.as_string()) {
         expected::put(digest, Err(Missing::Outside(why)));
     } else if let Some(levels) = get("levels")
@@ -212,7 +205,7 @@ fn heard(data: JsValue) {
     {
         expected::put(digest, Ok(levels));
     } else {
-        failed(digest, "the worker's answer did not read");
+        failed(&[digest], "the worker's answer did not read");
     }
     if STATE.with_borrow(|s| s.asked.is_empty()) {
         idle_later();
