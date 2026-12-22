@@ -373,16 +373,6 @@ impl Functions {
     }
 }
 
-/// What every table begins with, whatever its version: what is read of
-/// it before its size says how much more there is.
-#[repr(C)]
-#[derive(Copy, Clone)]
-struct Header {
-    size: u32,
-    major: u16,
-    minor: u16,
-}
-
 /// A loaded adapter.
 pub struct Adapter {
     /// The table's version, `(major, minor)`.
@@ -429,7 +419,7 @@ impl Adapter {
         // entry's table lives while the library is loaded, which
         // `library` keeps it. Only the header is read: every table
         // begins with it, whatever its size.
-        let header = unsafe { table.cast::<Header>().read() };
+        let header = unsafe { table.cast::<abi::Header>().read() };
         if header.major != abi::MAJOR {
             return Err(LoadError::Major {
                 major: header.major,

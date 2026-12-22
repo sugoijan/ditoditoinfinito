@@ -21,6 +21,8 @@
 //!   has no platform services at all (fail closed). A newer [`MINOR`] only
 //!   appends fields: [`Table::size`] says how far the adapter's table goes,
 //!   and the game reads no further than both know.
+//! - Every table begins with a [`Header`], whatever its version: the game
+//!   reads it alone before it trusts the rest.
 //! - The table's address is aligned for [`Table`], and every function
 //!   of the version is given (none null): the game refuses any other.
 //!
@@ -40,6 +42,8 @@
 //!   a time (it is not `Sync`), but it is `Send`, so it may be loaded on
 //!   one thread and used on another; an adapter that needs its first
 //!   thread for every call cannot count on it.
+
+use std::mem::offset_of;
 
 /// The entry point's symbol, NUL-terminated: an [`Entry`].
 pub const ENTRY: &[u8] = b"ddi_services_entry\0";
@@ -155,6 +159,18 @@ pub struct Event {
     pub value: i64,
 }
 
+/// What every table begins with, whatever its version: all the game reads
+/// of one before its size says how much more there is. [`Table`]'s first
+/// three fields.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Header {
+    /// `size_of` the adapter's table.
+    pub size: u32,
+    pub major: u16,
+    pub minor: u16,
+}
+
 /// The adapter's functions, major version 1. Later minor versions append
 /// fields after these.
 ///
@@ -192,3 +208,13 @@ pub const TABLE_V1_SIZE: u32 = size_of::<Table>() as u32;
 // a pointer: the layout a C adapter writes.
 const _: () = assert!(size_of::<Table>() == 8 + 6 * size_of::<usize>());
 const _: () = assert!(align_of::<Table>() == align_of::<usize>());
+// A table's first three fields are its header, field for field.
+const _: () = assert!(size_of::<Header>() == 8 && align_of::<Header>() <= align_of::<Table>());
+const _: () = assert!(
+    offset_of!(Header, size) == offset_of!(Table, size)
+        && offset_of!(Header, major) == offset_of!(Table, major)
+        && offset_of!(Header, minor) == offset_of!(Table, minor)
+);
+const _: () = assert!(
+    offset_of!(Table, size) == 0 && offset_of!(Table, major) == 4 && offset_of!(Table, minor) == 6
+);
