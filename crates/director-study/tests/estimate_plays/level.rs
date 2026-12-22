@@ -17,6 +17,10 @@
 //! `DDI_ESTIMATE_LEVEL_OUT=<file>` writes them as TSV (section, group,
 //! measure, value). Without `DDI_ESTIMATE_PLAYS` it does nothing.
 //!
+//! Its own tests, over made-up CPU plays, are ignored like the tool (they
+//! assert a study's outcome, nothing the game reads): `cargo test
+//! -p ddi-director-study --test estimate_plays -- --ignored level::`.
+//!
 //! What it reports:
 //!
 //! - how placements spread: over every play; by the whole level song
@@ -769,6 +773,7 @@ fn keep_sequence(
 /// running level ends there, and the running levels predict the first
 /// plays better than the plain baselines do.
 #[test]
+#[ignore = "a study: asserts where a steady CPU player's level comes out"]
 fn a_steady_cpu_player_is_placed_at_its_level() {
     let charts = bundled_single();
     let n = charts.len();
@@ -817,6 +822,7 @@ fn a_steady_cpu_player_is_placed_at_its_level() {
 /// The running levels start at about 3 and the short ones end at about 8;
 /// the long ones over first plays alone lag behind.
 #[test]
+#[ignore = "a study: asserts how an improving CPU player's level moves"]
 fn an_improving_cpu_player_moves_the_running_level() {
     let charts = bundled_single();
     let n = charts.len();
@@ -879,6 +885,7 @@ fn zebra_song(root: &Path) -> (PathBuf, Song) {
 /// Of five plays, one short of the floor, each study says how many there
 /// are and no number made from them; of six, it says one.
 #[test]
+#[ignore = "a study: checks what the level tool prints of too few plays"]
 fn too_few_plays_are_counted_and_nothing_more() {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("estimate-few-{}", std::process::id()));
@@ -931,6 +938,7 @@ fn too_few_plays_are_counted_and_nothing_more() {
 /// writes of made-up plays of a recognizable song names no song, folder
 /// or date.
 #[test]
+#[ignore = "a study: checks what the level tool prints and that it names nothing"]
 fn the_level_tool_needs_its_folder_and_names_nothing() {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("estimate-level-zebra-{}", std::process::id()));
