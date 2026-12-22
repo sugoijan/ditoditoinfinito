@@ -229,6 +229,21 @@ fn a_null_entry_point_is_none() {
     assert_eq!(Adapter::load(&dir).err(), Some(LoadError::NoEntry));
 }
 
+/// An adapter that needs a function no library has is refused at load,
+/// before anything of it is called: not taken, to end the game at the
+/// first call that wants the function.
+#[cfg(unix)]
+#[test]
+fn an_adapter_that_lacks_a_symbol_is_refused_at_load() {
+    let _turn = turn("working");
+    let dir = scratch("unbound");
+    std::fs::copy(broken("unbound"), dir.join(ADAPTER_FILE)).unwrap();
+    assert_eq!(
+        Adapter::load(&dir).err(),
+        Some(LoadError::Open(ddi_services_host::Cause::Refused))
+    );
+}
+
 #[test]
 fn a_working_adapter_offers_what_it_says_once_started() {
     let _turn = turn("working");

@@ -208,7 +208,11 @@ pub fn locate(package: &Path) -> Result<PathBuf, LoadError> {
     Ok(resolved)
 }
 
-/// Opens the library at `path`, a full path: no search.
+/// Opens the library at `path`, a full path: no search. Everything it
+/// needs is bound now, so that a library that lacks a symbol of what it
+/// is linked to is refused here instead of ending the game at the first
+/// call that wants it (on Windows the loader binds a library's imports at
+/// once by itself, but not those it was linked to load late).
 fn open(path: &Path) -> Result<Library, LoadError> {
     #[cfg(windows)]
     {
@@ -227,11 +231,14 @@ fn open(path: &Path) -> Result<Library, LoadError> {
         .map(Library::from)
         .map_err(|e| LoadError::Open(Cause::of_loader(&e)))
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     {
+        use libloading::os::unix::{RTLD_LOCAL, RTLD_NOW};
         // SAFETY: a library of the game's own package, by its full path,
         // its initializers run as any library's.
-        unsafe { Library::new(path) }.map_err(|e| LoadError::Open(Cause::of_loader(&e)))
+        unsafe { libloading::os::unix::Library::open(Some(path), RTLD_NOW | RTLD_LOCAL) }
+            .map(Library::from)
+            .map_err(|e| LoadError::Open(Cause::of_loader(&e)))
     }
 }
 

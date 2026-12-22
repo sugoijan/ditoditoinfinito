@@ -23,6 +23,8 @@
 //!   and the game reads no further than both know.
 //! - Every table begins with a [`Header`], whatever its version: the game
 //!   reads it alone before it trusts the rest.
+//! - The adapter is bound whole as it is opened: one that lacks a symbol
+//!   of a library it is linked to is refused.
 //! - The table's address is aligned for [`Table`], and every function
 //!   of the version is given (none null): the game refuses any other.
 //!

@@ -7,9 +7,12 @@ use std::path::Path;
 use std::process::Command;
 
 /// Each broken adapter and what macOS's linker is told of it.
-const BROKEN: [(&str, &str); 1] = [
+const BROKEN: [(&str, &str); 2] = [
     // Its entry point is written in assembly: exported all the same.
     ("null_entry", "-Wl,-exported_symbol,_ddi_services_entry"),
+    // It names a symbol nobody defines: left for the loader to find
+    // (elsewhere a linker lets a library's pass as it is).
+    ("unbound", "-Wl,-undefined,dynamic_lookup"),
 ];
 
 fn main() {
