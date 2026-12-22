@@ -1,7 +1,8 @@
 //! The estimate's two entry points side by side (round C1, 2026-12-21; a
 //! measurement, nothing here moves the estimator): `estimate`, the
-//! bundled songs' manifest's, and `estimate_for_song_select`, the rating
-//! workers', on every bundled chart, on short Single charts made here
+//! bundled songs' manifest's then, and `estimate_for_song_select`, the
+//! rating workers' (and since 2026-12-23 the manifest's too), on every
+//! bundled chart, on short Single charts made here
 //! (under 48 heads, from quarters at 100 BPM to jumpstreams) beside the
 //! same patterns continued past 48, and on charts outside the network's
 //! other limits (lifts, under 15 seconds, past 180 and 600 seconds).
@@ -310,9 +311,10 @@ fn write(name: &str, text: &str) {
 }
 
 /// Every chart of the bundled songs, both ways, and what song select
-/// shows of each: bundled (both shells read the manifest `gen-songs`
-/// writes with `estimate`) and the same chart rated as an imported one
-/// (both shells' workers, `estimate_for_song_select`).
+/// shows of each: bundled as the manifest had it when this was measured
+/// (`gen-songs` wrote it with `estimate`) and the same chart rated as an
+/// imported one (both shells' workers, `estimate_for_song_select`, which
+/// the manifest is written with now).
 #[test]
 #[ignore = "a table: DDI_RATING_C1_OUT=<folder> to write it"]
 fn bundled_both_ways() {
