@@ -124,12 +124,18 @@ impl FreeplayPlay {
 /// Whether the play's life ran out at some point
 /// ([`Results::gauge_failed_at`]): a play under Fail: Off, or under Fail
 /// at end whose bar came back by the end, goes on and is not failed, yet
-/// it is no clear for a goal. Under Dancing☆Onigiri the gauge's word
-/// "failed" means life under the gauge's border (most start under it),
-/// not life run out, and the play is checked at its end: left to the
-/// play's own word, an open question.
+/// it is no clear for a goal. Only where [`life_counts`].
 pub fn life_ran_out(ruleset: &RulesetKey, results: &Results) -> bool {
-    results.gauge_failed_at.is_some() && ruleset.id != "danoni"
+    results.gauge_failed_at.is_some() && life_counts(ruleset)
+}
+
+/// Whether life run out during a play under `ruleset` keeps it from being
+/// a clear. Not under Dancing☆Onigiri: its gauge's word "failed" means
+/// life under the gauge's border (most start under it), not life run out,
+/// and the play is checked at its end: left to the play's own word, an
+/// open question.
+pub fn life_counts(ruleset: &RulesetKey) -> bool {
+    ruleset.id != "danoni"
 }
 
 /// Why a play or a stage does not earn a goal.

@@ -38,7 +38,7 @@ use std::rc::Rc;
 use ddi_achievements::{FreeplayPlay, Group, Origin, Progress, Rules};
 use ddi_achievements::{
     GoalId,
-    play::{check, life_ran_out},
+    play::{check, life_counts, life_ran_out},
 };
 use ddi_chart::{ChartDigest, NoteKind, Song};
 use ddi_engine::autoplay;
@@ -262,8 +262,8 @@ fn kept_play(
 
 /// The goals' play from a kept play's record, its summary as worked out
 /// and its timing as played, and whether its life ran out: the life the
-/// play showed reached 0 (every gauge but Dancing☆Onigiri's says failed
-/// at 0 and only there).
+/// play showed reached 0, where that counts (`life_counts`: every gauge it
+/// does under says failed at 0 and only there).
 fn from_summary(
     origin: Origin,
     record: &PlayRecord,
@@ -272,7 +272,7 @@ fn from_summary(
 ) -> (FreeplayPlay, bool) {
     let rules = &record.ruleset;
     let is_ddi = rules.id == ddi::ID;
-    let life_out = rules.id != "danoni" && timing.life.iter().any(|&[_, life]| life <= 0.0);
+    let life_out = life_counts(rules) && timing.life.iter().any(|&[_, life]| life <= 0.0);
     let o = &record.options;
     let play = FreeplayPlay {
         origin,
