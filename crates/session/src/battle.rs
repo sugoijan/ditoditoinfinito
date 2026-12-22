@@ -222,6 +222,34 @@ pub struct StageOutcome {
     pub marks: Vec<ddi_library::announcer::BattleMark>,
 }
 
+/// A moment of the battle for the local player, as its queue holds it
+/// ([`Battle::take_events`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BattleMoment {
+    /// An event, said by its own line.
+    Event(Event),
+    /// The last one standing of a stage of exactly two competitors at its
+    /// start (the local player and one other, a person or a CPU), decided
+    /// during the play with the local player its winner alone, where the
+    /// other's going out was a knockout of theirs (an attack they sent
+    /// active on them as they went out: [`marks::knockout`], read from
+    /// what this device knew as the stage was decided, never guessed): the
+    /// knockout mark's line is said in the event's place (proposed after
+    /// review 8; the maintainer, 2026-12-20: "Knockout!" on a one against
+    /// one).
+    KnockoutStanding,
+}
+
+impl BattleMoment {
+    /// The event it is, whatever line says it.
+    pub fn event(self) -> Event {
+        match self {
+            BattleMoment::Event(e) => e,
+            BattleMoment::KnockoutStanding => Event::LastOneStanding,
+        }
+    }
+}
+
 /// An attack against the local player, as its warning shows it
 /// (`ddi_shell`'s cue by the field's receptors).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -471,9 +499,6 @@ pub struct Battle {
     /// and when the stage was decided, as this device ran it.
     last_standing_at: Option<f64>,
     settled_at: Option<f64>,
-    /// The stage, of two competitors at its start, was won during the
-    /// play by the local player's knockout ([`Battle::won_by_knockout`]).
-    knockout_won: bool,
     /// The local player's marks as their play's end moment read them
     /// ([`Battle::read_marks`]); none before it.
     marks_read: Option<Vec<ddi_library::announcer::BattleMark>>,
@@ -494,7 +519,7 @@ pub struct Battle {
     /// them: the competitors still in at the last frame, the local
     /// player's life in danger then, and whether its critical moment and
     /// its going out were told (each once a stage).
-    events: Vec<Event>,
+    events: Vec<BattleMoment>,
     live: usize,
     danger: Option<bool>,
     critical: bool,
@@ -1010,7 +1035,6 @@ impl Battle {
             settling: None,
             last_standing_at: None,
             settled_at: None,
-            knockout_won: false,
             marks_read: None,
             log: Vec::new(),
             attack_moments: Vec::new(),
@@ -1414,14 +1438,17 @@ impl Battle {
         // step 2, its chain falling back on it). In a stage of two won by
         // the player's knockout, by the knockout mark's own rule as this
         // device knows it now, the knockout's line is said in its place
-        // ([`Battle::won_by_knockout`]).
+        // ([`BattleMoment::KnockoutStanding`]).
         if won {
             let two = ranking.iter().map(Vec::len).sum::<usize>() == 2;
-            self.knockout_won = two && marks::knockout(&self.sent());
-            self.events.push(Event::LastOneStanding);
+            self.events.push(if two && marks::knockout(&self.sent()) {
+                BattleMoment::KnockoutStanding
+            } else {
+                BattleMoment::Event(Event::LastOneStanding)
+            });
         } else if shared {
-            self.events.retain(|e| *e != Event::Eliminated);
-            self.events.push(Event::StageDrawn);
+            self.events.retain(|m| m.event() != Event::Eliminated);
+            self.events.push(BattleMoment::Event(Event::StageDrawn));
         }
         match ranking.first().map(Vec::as_slice) {
             Some([one]) => {
@@ -2277,20 +2304,20 @@ impl Battle {
         };
         if out && !self.out {
             self.out = true;
-            self.events.push(Event::Eliminated);
+            self.events.push(BattleMoment::Event(Event::Eliminated));
         } else if in_stage {
             // Entering danger, not in it from the start (a gauge of one
             // life is in danger throughout: nothing crosses).
             if danger && self.danger == Some(false) && !self.critical && !decided {
                 self.critical = true;
-                self.events.push(Event::LifeCritical);
+                self.events.push(BattleMoment::Event(Event::LifeCritical));
             }
             if let Some(n) = milestone(live, self.live) {
-                self.events.push(Event::Survivors(n));
+                self.events.push(BattleMoment::Event(Event::Survivors(n)));
             }
         } else if let Some(n) = milestone(live, self.live) {
             // Watching (never in, or out of it since an earlier frame).
-            self.events.push(Event::Survivors(n));
+            self.events.push(BattleMoment::Event(Event::Survivors(n)));
         }
         // Who went out, for someone watching.
         if !in_stage {
@@ -2325,7 +2352,7 @@ impl Battle {
     }
 
     /// The battle's events since the last call, in the order they came.
-    pub fn take_events(&mut self) -> Vec<Event> {
+    pub fn take_events(&mut self) -> Vec<BattleMoment> {
         std::mem::take(&mut self.events)
     }
 
@@ -2341,18 +2368,6 @@ impl Battle {
             r.first()
                 .is_some_and(|g| g.len() == 1 && g[0].participant == self.setup.me)
         })
-    }
-
-    /// The stage, of exactly two competitors at its start (the local
-    /// player and one other, a person or a CPU), was decided during the
-    /// play with the local player its winner alone, and the other's going
-    /// out was a knockout of theirs (an attack they sent active on them as
-    /// they went out: [`marks::knockout`], read from what this device knew
-    /// as the stage was decided, never guessed). Its last one standing
-    /// says the knockout mark's line in its place (proposed after review
-    /// 8; the maintainer, 2026-12-20: "Knockout!" on a one against one).
-    pub fn won_by_knockout(&self) -> bool {
-        self.knockout_won
     }
 
     /// The attack ledger, where the battle has attacks.
@@ -3083,7 +3098,8 @@ impl Battle {
 
     /// The attacks the local player sent as this device has them now,
     /// each with when its recipient went out where it knows that: what
-    /// the knockout reads ([`Battle::mark_facts`], [`Battle::won_by_knockout`]).
+    /// the knockout reads ([`Battle::mark_facts`],
+    /// [`BattleMoment::KnockoutStanding`]).
     fn sent(&self) -> Vec<marks::Sent> {
         let me = self.setup.me;
         self.attack_read().map_or_else(Vec::new, |read| {

@@ -545,7 +545,7 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     assert_eq!(lamp(&s), Some(ddi_engine::rules::ddi::Lamp::AbsoluteDito));
     let b = s.battle().unwrap();
-    assert!(b.won() && b.won_by_knockout());
+    assert!(b.won());
     let f = facts(&s);
     let earned = marks::earned(&f);
     assert_eq!(earned[0], BattleMark::Knockout, "{f:?}");
@@ -602,7 +602,7 @@ fn a_stage_of_more_than_two_says_the_last_one_standing_and_drops_the_mark() {
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     let b = s.battle().unwrap();
-    assert!(b.won() && !b.won_by_knockout());
+    assert!(b.won());
     assert_eq!(marks::earned(&facts(&s))[0], BattleMark::Knockout);
     assert_eq!(said_by(&s), [STANDING]);
     let asked = entries_of(&s, KNOCKOUT);
@@ -620,7 +620,7 @@ fn a_stage_of_two_won_with_no_attack_active_says_the_last_one_standing() {
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
     let b = s.battle().unwrap();
-    assert!(b.won() && !b.won_by_knockout());
+    assert!(b.won());
     assert!(!marks::knockout(&facts(&s).sent), "{:?}", facts(&s));
     assert_eq!(said_by(&s), [STANDING]);
     assert!(entries_of(&s, KNOCKOUT).iter().all(outcome_told));
@@ -679,7 +679,7 @@ fn a_stage_of_two_won_by_a_knockout_keeps_the_knockout_for_its_results() {
     let order = on_hard(&song, 1, 1);
     let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
     let mut s = voiced(&song, &order, 0.0, &[], voice_of(&folders));
-    assert!(s.battle().unwrap().won_by_knockout());
+    assert!(s.battle().unwrap().won());
     assert_eq!(said_by(&s), [KNOCKOUT]);
     let marks = s.take_stage_outcome().unwrap().marks;
     assert_eq!(marks.first(), Some(&BattleMark::Knockout), "{marks:?}");

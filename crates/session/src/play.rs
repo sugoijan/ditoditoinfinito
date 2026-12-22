@@ -22,7 +22,7 @@ use ddi_voice_director::Level;
 
 use crate::announcer::battle::{BATTLE_VOICE_V3, Told, VoicePolicy};
 use crate::announcer::{Announcer, AnnouncerLog, Ending, Moment, Outlook, SharedVoice, Timing};
-use crate::battle::{Battle, OpponentView, StageOutcome, StageSetup};
+use crate::battle::{Battle, BattleMoment, OpponentView, StageOutcome, StageSetup};
 use crate::calibration::{self, CalMode, Calibrator, Outcome};
 use crate::sounds::EventSounds;
 pub use cover::{COVER_DOWN_KEY, COVER_UP_KEY, CoverControl, START_KEYS};
@@ -2268,7 +2268,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// by the receptors says it.
     fn tell(
         &mut self,
-        moments: Vec<ddi_library::announcer::Battle>,
+        moments: Vec<BattleMoment>,
         attacks: Vec<(crate::battle::AttackMoment, f64)>,
         now: f64,
         host: f64,
@@ -2291,7 +2291,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         due.extend(
             attacks
                 .into_iter()
-                .map(|(m, first)| (m.event(), Some((m, first)))),
+                .map(|(m, first)| (BattleMoment::Event(m.event()), Some((m, first)))),
         );
         // An incoming attack within `incoming_again` of the one told
         // before it is not told again.
@@ -2310,26 +2310,23 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         });
         // An attack against the player: its line's deadline is its first
         // shock coming into view.
-        let events: Vec<(ddi_library::announcer::Battle, Option<f64>)> = due
+        let events: Vec<(BattleMoment, Option<f64>)> = due
             .iter()
-            .map(|(event, attack)| {
-                let by = attack.and_then(|(moment, first)| {
-                    (moment == AttackMoment::Incoming)
+            .map(|(moment, attack)| {
+                let by = attack.and_then(|(attack, first)| {
+                    (attack == AttackMoment::Incoming)
                         .then(|| self.timing.at(first - self.player.reading_horizon()))
                 });
-                (*event, by)
+                (*moment, by)
             })
             .collect();
-        let knockout = self.battle.as_ref().is_some_and(|b| b.won_by_knockout());
-        let entries = self
-            .announcer
-            .tell(&mut *self.audio, now, &events, knockout);
-        for ((event, attack), id) in due.into_iter().zip(entries) {
+        let entries = self.announcer.tell(&mut *self.audio, now, &events);
+        for ((moment, attack), id) in due.into_iter().zip(entries) {
             let said = self.announcer.said_or_waiting(id);
             let at = match attack {
                 None => {
                     self.told.push(Told {
-                        event,
+                        event: moment.event(),
                         said,
                         at: host,
                     });
@@ -2458,9 +2455,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             } else {
                 Event::StepDown
             };
-            let id = self
-                .announcer
-                .tell(&mut *self.audio, now, &[(event, None)], false)[0];
+            let id =
+                self.announcer
+                    .tell(&mut *self.audio, now, &[(BattleMoment::Event(event), None)])[0];
             let said = self.announcer.said_or_waiting(id);
             self.told.push(Told {
                 event,
