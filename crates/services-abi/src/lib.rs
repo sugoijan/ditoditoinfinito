@@ -15,8 +15,10 @@
 //!   game owns ([`Table::poll`]).
 //! - Requests are named by opaque ids the adapter gives ([`Table::submit`]);
 //!   0 is no request.
-//! - Every event carries the account generation it belongs to; the game
-//!   drops what belongs to an older one.
+//! - What belongs to an account carries its generation, the account's
+//!   own event and a request's end ([`event::ACCOUNT`], [`event::DONE`]):
+//!   the game drops what belongs to an older one. The overlay's events
+//!   belong to none, and their generation is not read.
 //! - Versions: a table of another [`MAJOR`] is refused, and the game then
 //!   has no platform services at all (fail closed). A newer [`MINOR`] only
 //!   appends fields: [`Table::size`] says how far the adapter's table goes,
@@ -172,7 +174,8 @@ pub struct Request {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Event {
     pub kind: u32,
-    /// The account generation it belongs to.
+    /// The account generation it belongs to; not read where it belongs to
+    /// none ([`event::OVERLAY_SHOWN`], [`event::OVERLAY_HIDDEN`]).
     pub generation: u32,
     pub request: u64,
     pub account: u64,

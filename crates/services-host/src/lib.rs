@@ -553,10 +553,11 @@ impl Adapter {
         let n = (n as usize).min(POLL_MOST);
         let mut state = self.state.borrow_mut();
         for e in &buffer[..n] {
-            if e.generation < state.generation {
-                continue;
-            }
+            // Of an account's past, where the event is of an account at
+            // all: the overlay is whoever's the game is.
+            let old = e.generation < state.generation;
             match e.kind {
+                abi::event::ACCOUNT | abi::event::DONE if old => {}
                 abi::event::ACCOUNT => {
                     let changed = e.generation > state.generation;
                     state.generation = e.generation;

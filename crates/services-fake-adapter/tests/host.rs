@@ -398,6 +398,20 @@ fn the_overlay_is_told_when_it_changes_alone() {
     assert!(adapter.overlay_shown());
 }
 
+/// The overlay is no account's: it is told whatever generation its event
+/// carries.
+#[test]
+fn the_overlay_is_told_under_any_generation() {
+    let _turn = turn("untagged");
+    let adapter = Adapter::load(package()).unwrap();
+    assert!(adapter.initialize());
+    assert_eq!(
+        adapter.poll(),
+        [Event::AccountChanged { generation: 1 }, Event::OverlayShown]
+    );
+    assert!(adapter.overlay_shown());
+}
+
 #[test]
 fn a_relaunch_asked_is_told() {
     let _turn = turn("relaunch");

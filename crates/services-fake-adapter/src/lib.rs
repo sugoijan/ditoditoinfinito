@@ -20,6 +20,7 @@
 //! - `misaligned`: a table's address that is not aligned for one.
 //! - `flood`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown and hidden, over and over.
+//! - `untagged`: as `working`, its overlay's events under generation 0.
 //! - `insists`: as `working`, and every poll fills the host's buffer with
 //!   the overlay shown again.
 //!
@@ -44,6 +45,7 @@ enum Mode {
     Misaligned,
     Flood,
     Insists,
+    Untagged,
 }
 
 struct Fake {
@@ -81,6 +83,7 @@ fn mode_asked() -> Mode {
         "misaligned" => Mode::Misaligned,
         "flood" => Mode::Flood,
         "insists" => Mode::Insists,
+        "untagged" => Mode::Untagged,
         _ => Mode::Working,
     }
 }
@@ -103,6 +106,7 @@ unsafe extern "C" fn initialize() -> i32 {
         account,
         ..abi::Event::default()
     };
+    let overlays = u32::from(f.mode != Mode::Untagged);
     match f.mode {
         Mode::Unavailable => return abi::status::UNAVAILABLE,
         Mode::Unknown => f.queue.push(account(0)),
@@ -110,7 +114,7 @@ unsafe extern "C" fn initialize() -> i32 {
             f.queue.push(account(7));
             f.queue.push(abi::Event {
                 kind: abi::event::OVERLAY_SHOWN,
-                generation: 1,
+                generation: overlays,
                 ..abi::Event::default()
             });
         }
