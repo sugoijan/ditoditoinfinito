@@ -71,7 +71,8 @@ are labels only.
   their golden traces (tests only); `crates/icon/` the brand icon's
   compositor.
 - `crates/achievements/` the achievements' goals, who may earn them and
-  progress toward them, pure (nothing calls it yet);
+  progress toward them, pure (`crates/ui/src/state/achievements.rs` asks
+  as a Freeplay play ends and keeps what was awarded; nothing shows it);
   `crates/services-abi/` the versioned C table between the game and a
   platform services adapter, `crates/services-host/` the desktop's host
   that loads one from the package's folder alone (not linked into the
