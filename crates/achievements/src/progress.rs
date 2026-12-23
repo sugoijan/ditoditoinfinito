@@ -14,11 +14,12 @@ use crate::play::{self, FreeplayPlay};
 use crate::stage::{self, Stage};
 
 /// One distinct Freeplay clear: what the counting goals read. Kept by
-/// what it was, not when, so a clear repeated is one fact.
+/// what it was, not when, so a clear repeated is one fact. Its order is
+/// its fields', the chart's first: the one that settles most comparisons.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ClearFact {
-    pub song: String,
     pub chart: ChartDigest,
+    pub song: String,
     pub ruleset: String,
     pub assisted: bool,
     pub look: Appearance,
@@ -127,15 +128,21 @@ impl Progress {
     }
 }
 
+/// `items` sorted, each once.
+fn once<T: Ord>(items: impl Iterator<Item = T>) -> Vec<T> {
+    let mut items: Vec<T> = items.collect();
+    items.sort_unstable();
+    items.dedup();
+    items
+}
+
 fn distinct<T: Ord>(items: impl Iterator<Item = T>) -> u32 {
-    items.collect::<BTreeSet<_>>().len() as u32
+    once(items).len() as u32
 }
 
 /// The most distinct seconds any first has.
 fn most<K: Ord, V: Ord>(pairs: impl Iterator<Item = (K, V)>) -> u32 {
-    let mut by: BTreeMap<K, BTreeSet<V>> = BTreeMap::new();
-    for (k, v) in pairs {
-        by.entry(k).or_default().insert(v);
-    }
-    by.values().map(|v| v.len() as u32).max().unwrap_or(0)
+    let pairs = once(pairs);
+    let firsts = pairs.chunk_by(|a, b| a.0 == b.0);
+    firsts.map(|same| same.len() as u32).max().unwrap_or(0)
 }

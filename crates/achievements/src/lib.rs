@@ -8,11 +8,12 @@
 //! (there are none yet), and its threshold and conditions are data
 //! ([`Rules`]) so that they can change without a new id.
 //!
-//! Nothing calls this yet. A Freeplay play's hook would build a
-//! [`FreeplayPlay`] from the finished play ([`FreeplayPlay::of`]) and a
-//! Battle stage's a [`Stage`] once the stage's placements are confirmed,
-//! and hand each to the profile's [`Progress`]; what is newly earned comes
-//! back as goal ids.
+//! The game asks as a Freeplay play reaches its results
+//! (`ddi_ui::state::achievements`): it builds a [`FreeplayPlay`] from the
+//! finished play ([`FreeplayPlay::of`]) and hands it to a [`Progress`] with
+//! the history's clears; what is newly earned comes back as goal ids.
+//! Nothing asks for the Battle goals yet: a stage's hook would build a
+//! [`Stage`] once the stage's placements are confirmed.
 
 pub mod goals;
 pub mod play;
