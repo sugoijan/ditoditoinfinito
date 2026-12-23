@@ -3,8 +3,10 @@
 //! theme: both looks (chips and icons), with no mark, one and all four,
 //! on the Stage and Stats tabs, at 1280×720, a phone held upright
 //! (390×844) and sideways (844×390), with 4 and 11 players; Combined's
-//! one table and Japanese at 1280×720; the icons with their names shown
-//! (the focus walk on them). Checked by the debug state; without a GPU
+//! one table at 1280×720; the icons in Japanese at each size, and with
+//! their names shown (the focus walk on them); these named ones at a
+//! screen's own density too (2 on the desktop, 3 on a phone), with a short
+//! name and with one that leaves the icons no room after it. Checked by the debug state; without a GPU
 //! adapter (CI) only the pictures are skipped.
 //!
 //! `DDI_OFFSCREEN_PPM=<dir>` keeps them, named so the two looks of a case
@@ -100,8 +102,23 @@ fn named_icons(
     pictures: &mut common::gpu::Pictures,
     (room, stage): &(SharedRoom, StageOrder),
     size: [u32; 2],
+    lang: &str,
+    (density, tag): (u32, &str),
 ) {
-    let (mut ui, env) = opened(room, stage, size, "en", MarksLook::Icons);
+    let (mut ui, env) = opened(room, stage, size, lang, MarksLook::Icons);
+    ui.handle(ddi_ui::UiEvent::Resize {
+        size: size.map(|v| v as f32),
+        ratio: density as f32,
+    });
+    common::ui::frames(&mut ui, 0.5);
+    let shot = size.map(|v| v * density);
+    let rest = format!(
+        "p04-m4-{}x{}-{lang}-1split-0stage-icons{tag}.png",
+        size[0], size[1]
+    );
+    if density > 1 {
+        pictures.shot(&mut ui, shot, &rest);
+    }
     assert_eq!(serde_json::to_value(view(&env).tab).unwrap(), "stage");
     for _ in 0..20 {
         if ui.focused() == Some("Marks") {
@@ -122,10 +139,10 @@ fn named_icons(
     assert_eq!(ui.focused(), Some("Marks"), "{size:?}");
     common::ui::frames(&mut ui, 0.3);
     let name = format!(
-        "p04-m4-{}x{}-en-1split-0stage-icons-named.png",
+        "p04-m4-{}x{}-{lang}-1split-0stage-icons{tag}-named.png",
         size[0], size[1]
     );
-    pictures.shot(&mut ui, size, &name);
+    pictures.shot(&mut ui, shot, &name);
 }
 
 #[test]
@@ -171,20 +188,34 @@ fn the_player_s_marks_pictured_in_both_looks() {
         }
     }
     let all = case(4, &BattleMark::ALL);
-    for look in looks {
-        pictures_of(
-            &mut pictures,
-            &all,
-            4,
-            &BattleMark::ALL,
-            [1280, 720],
-            "ja",
-            "1split",
-            look,
-        );
+    for marks in [&sets[1], &sets[2]] {
+        let c = case(4, marks);
+        for size in sizes {
+            pictures_of(
+                &mut pictures,
+                &c,
+                4,
+                marks,
+                size,
+                "ja",
+                "1split",
+                MarksLook::Icons,
+            );
+        }
     }
     for size in sizes {
-        named_icons(&mut pictures, &all, size);
+        for lang in ["en", "ja"] {
+            named_icons(&mut pictures, &all, size, lang, (1, ""));
+            let density = if size[0] == 1280 { 2 } else { 3 };
+            named_icons(&mut pictures, &all, size, lang, (density, "-dense"));
+            let long = match lang {
+                "ja" => "とても長い名前のプレイヤーです",
+                _ => "Saltglass Rook of the Juniper Drift Society",
+            };
+            all.0.borrow_mut().set_own_name(Some(long.into()));
+            named_icons(&mut pictures, &all, size, lang, (density, "-dense-long"));
+            all.0.borrow_mut().set_own_name(None);
+        }
     }
     set_mode(true);
     for look in looks {

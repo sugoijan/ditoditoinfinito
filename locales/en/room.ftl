@@ -1977,8 +1977,9 @@ room-summary-shocks = Shocks stepped on: { $count }
 ## (each marked by the player's device at the end of their play), shown on
 ## their own results alone: beside their name in their row of the Stage
 ## tab (or the one table of Settings → Battle → Stage results: Combined),
-## as small chips, and in one line under the Stats tab's table. Short
-## names, a chip each: about 18 letters at most.
+## as small icons, their names on a card beside the row where they are
+## pointed at, tapped or chosen; and in one line under the Stats tab's
+## table. Short names: about 18 letters at most.
 
 # A mark: an attack the player sent was still under way when the player
 # it was sent to went out of the stage.
@@ -1999,10 +2000,17 @@ room-mark-never-in-trouble = Never in trouble
 
 # The line under the Stats tab's table: the local player's marks.
 # Variables:
-#   $list (String) - the marks' names (the messages above), highest first, separated by commas
+#   $list (String) - the marks' names (the messages above), highest first, joined by room-marks-list
 room-summary-marks = Marks: { $list }
 
-# A last chip after the marks shown in a row too narrow for all of them:
+# Joins the marks' names into the list of the line above, a pair at a
+# time: a longer list is its first name and the rest, joined so in turn.
+# Variables:
+#   $first (String) - a mark's name ("Knockout")
+#   $rest (String) - the next name, or the rest of the list joined so
+room-marks-list = { $first }, { $rest }
+
+# After the marks' icons in a row too narrow for all of them:
 # how many more there are (the Stats tab's line names them all).
 # Variables:
 #   $count (Number) - how many more

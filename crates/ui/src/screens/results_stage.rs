@@ -66,14 +66,16 @@
 //! The local player's own battle marks (round A1; plan `announcer-revamp`,
 //! section 2.23: feats their device read at their play's end, every one
 //! earned, in the marks' order, `ddi_library::announcer::BattleMark`) are
-//! in their own row of the Stage tab (and Combined's one table), on the
-//! line under their name, and in a line under the Stats tab's table;
-//! nobody else's row has any. Two looks, for the maintainer to pick from
-//! pictures ([`MARKS_LOOK`]): chips, a small plate a mark with its name,
-//! those that do not fit before the counts (a tall row's) or the name's
-//! room (else) dropped from the lowest, a last chip counting them; or
-//! icons of the pages' icon sheet (draft glyphs), the name of the one
-//! pointed at, or of all where the focus walk is on them, after them.
+//! in their own row of the Stage tab (and Combined's one table), beside
+//! or under their name, and in a line under the Stats tab's table;
+//! nobody else's row has any. They are icons of the pages' icon sheet
+//! ([`MARKS_LOOK`]) after the name, smaller and under it where they do not
+//! fit there, each named on a small card beside the row while the
+//! pointer is over it, and all of them while the focus walk is on them (a
+//! tap puts it there, a second takes it off); the other look, chips, is a
+//! small plate a mark with its name. In both, those that do not fit before
+//! the counts (a tall row's) or in the name's room (else) are dropped from
+//! the lowest and counted after the rest.
 //!
 //! The room is read, never changed: what a line shows is
 //! [`crate::state::room::StageTable`]. The screen keeps the room's
@@ -91,6 +93,8 @@ use ddi_room::{Finish, ParticipantId, Run, StageId};
 use serde::Serialize;
 
 use super::*;
+use crate::gesture::Gesture;
+use crate::screens::page::Icon;
 use crate::screens::play::Tier;
 use crate::screens::results_reorder::{
     self as reorder, Moment, Move, ReorderTiming, drawing_order, line_at, line_in,
@@ -232,20 +236,19 @@ fn has_stats(table: &StageTable) -> bool {
 }
 
 /// How the local player's marks look on a stage's results (round A1: two
-/// looks built for the maintainer to pick from pictures; the other is
-/// then deleted).
+/// looks built to be compared; the one not kept is then deleted).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MarksLook {
     /// A small plate a mark, its name on it.
     Chips,
-    /// A glyph a mark (the pages' icon sheet, `Page.Icons`), its name
-    /// shown where the pointer is over it or the focus walk on them.
+    /// A glyph a mark (the pages' icon sheet, `Page.Icons`), its name on a
+    /// card while the pointer is over it or the focus walk on them.
     Icons,
 }
 
 /// The look the marks are drawn in.
-pub const MARKS_LOOK: MarksLook = MarksLook::Chips;
+pub const MARKS_LOOK: MarksLook = MarksLook::Icons;
 
 thread_local! {
     /// The look the pictures draw (none: [`MARKS_LOOK`]).
@@ -274,15 +277,10 @@ fn mark_name(mark: BattleMark) -> UiText {
     }
 }
 
-/// A mark's cell in the pages' icon sheet (`assets/ui/icons.svg`, after
-/// the pages' own three: draft glyphs).
+/// A mark's cell in the pages' icon sheet (`assets/ui/icons.svg`).
 fn mark_cell(mark: BattleMark) -> usize {
-    3 + match mark {
-        BattleMark::Knockout => 0,
-        BattleMark::ClimbedBack => 1,
-        BattleMark::EveryShockDodged => 2,
-        BattleMark::NeverInTrouble => 3,
-    }
+    let at = BattleMark::ALL.iter().position(|m| *m == mark);
+    Icon::MARKS + at.unwrap_or(0)
 }
 
 /// The marks' names, in their order.
@@ -290,10 +288,15 @@ fn mark_names(marks: &[BattleMark]) -> Vec<String> {
     marks.iter().map(|&mk| mark_name(mk).into()).collect()
 }
 
-/// The marks named in one line: under the Stats tab's table, and beside
-/// the icons while the focus walk is on them.
+/// The marks named in one line, joined as the language joins a list.
 fn marks_summary(marks: &[BattleMark]) -> String {
-    m::summary_marks(mark_names(marks).join(", ")).into()
+    let list = marks
+        .iter()
+        .map(|&mk| mark_name(mk))
+        .rev()
+        .reduce(|rest, first| m::marks_list(first, rest));
+    list.map(|list| m::summary_marks(list).into())
+        .unwrap_or_default()
 }
 
 /// The line under the Stats tab's table naming the local player's marks
@@ -307,7 +310,7 @@ fn marks_said(table: &StageTable) -> Vec<String> {
     table.marks.iter().map(|mk| mk.name().to_string()).collect()
 }
 
-/// A mark's name shown beside the icons (the icons look).
+/// The marks whose names are shown (the icons look).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Named {
     #[default]
@@ -328,27 +331,191 @@ pub(crate) struct MarksDraw {
 }
 
 /// A chip's words' size (on every screen), its padding each side, its
-/// height (or an icon's side) on a tall line and on a short one (a
-/// phone's, one line of numbers); the room between two chips or icons.
+/// height on a tall line and on a short one (a phone's, one line of
+/// numbers); the room between two chips or icons.
 const CHIP_TEXT: f32 = 10.0;
 const CHIP_PAD: f32 = 6.0;
 const MARK_TALL: f32 = 15.0;
 const MARK_SHORT: f32 = 12.0;
 const CHIP_GAP: f32 = 4.0;
 
-/// The marks `marks` (highest first) as `draw` has them, from `x` on the
-/// line whose middle is `y`, `side` tall, in `room` at most: their actors (in a frame
-/// `Marks`, each `Mark<k>`) and where they end. Chips: as many as fit,
-/// the lowest dropped first and counted on a last chip (`Marks.More`);
-/// none where not even that fits.
+/// An icon's side after the name, the longest drawn; under a name that
+/// leaves no room for them it is what the line has there, clear of the
+/// name, no less than the least.
+const MARK_ICON: f32 = 18.0;
+const ICON_LEAST: f32 = 9.0;
+/// A tall line's icons' side under the name.
+const ICON_UNDER: f32 = 16.0;
+/// The size of the count of the icons that do not fit.
+const ICON_MORE: f32 = 11.0;
+
+/// The names' card: a line's height, its words' size and its icon's side,
+/// and the padding around them.
+const NAMES_LINE: f32 = 20.0;
+const NAMES_TEXT: f32 = 12.0;
+const NAMES_ICON: f32 = 14.0;
+const NAMES_PAD: f32 = 8.0;
+
+/// Where the marks stand under the name, on a line `row_h` tall whose
+/// numbers' middle is `mid` (`two`: a tall line's first): the name's
+/// middle, theirs and their height. A name reaches from 6 above its
+/// middle to 9 under it (Japanese; Latin less), and an icon's shape is a
+/// little smaller than its side.
+fn marks_under(look: MarksLook, two: bool, mid: f32, row_h: f32) -> (f32, f32, f32) {
+    match (look, two) {
+        (MarksLook::Chips, true) => (mid, mid + 18.0, MARK_TALL),
+        (MarksLook::Chips, false) => (mid - 5.0, mid + 8.0, MARK_SHORT),
+        (MarksLook::Icons, true) => (mid, mid + 19.0, ICON_UNDER),
+        (MarksLook::Icons, false) => {
+            let half = (row_h / 2.0 - 1.0).min(17.0);
+            let side = (2.0 * half - 16.0).clamp(ICON_LEAST, MARK_ICON);
+            (mid - half + 6.0, mid + half - 1.0 - side / 2.0, side)
+        }
+    }
+}
+
+/// How many of the things `widths` wide fit side by side in `room`, the
+/// last dropped first, with the count of those dropped (its words and
+/// their width, by `width`); none where not even that fits.
+fn fitting(
+    widths: &[f32],
+    room: f32,
+    width: impl Fn(&str) -> f32,
+) -> Option<(usize, Option<(String, f32)>)> {
+    (0..=widths.len()).rev().find_map(|n| {
+        let more = (n < widths.len()).then(|| {
+            let text = String::from(m::marks_more(widths.len() - n));
+            let w = width(&text);
+            (text, w)
+        });
+        let all = widths[..n]
+            .iter()
+            .copied()
+            .chain(more.iter().map(|(_, w)| *w));
+        (spaced(all, CHIP_GAP) <= room).then_some((n, more))
+    })
+}
+
+/// A mark's icon named `name`, `side` long, its middle at `at` (a plain
+/// plate where the look has no sheet).
+fn mark_icon(
+    env: &Env,
+    sheet: Option<u32>,
+    mark: BattleMark,
+    name: &str,
+    side: f32,
+    at: [f32; 2],
+) -> Actor {
+    let mut a = match sheet {
+        Some(texture) => {
+            let mut s = ddi_actor::Sprite::new(texture, vec![], [side, side]);
+            s.shape.hide_unloaded = true;
+            s.custom = Some(Icon::cell_rect(mark_cell(mark)));
+            let mut a = named(Kind::Sprite(s), name);
+            call(&mut a, "diffuse", &env.color("Gold"));
+            a
+        }
+        None => {
+            let mut q = quad(name, [side - 3.0, side - 3.0], env.color("Gold"));
+            call(&mut q, "cornerradius", &[3.0]);
+            q
+        }
+    };
+    call(&mut a, "xy", &at);
+    a
+}
+
+/// The card naming the marks `draw` has named (the icons look), a line
+/// each with its icon: from `x` under the line `[top, bottom]`, or over it
+/// where only there is room between `within`'s top and bottom; no further
+/// than its right end. Nothing on it takes the pointer.
+fn names_card(
+    env: &Env,
+    draw: &MarksDraw,
+    marks: &[BattleMark],
+    x: f32,
+    [top, bottom]: [f32; 2],
+    [from, to, right_end]: [f32; 3],
+) -> Option<Actor> {
+    let shown: Vec<(usize, BattleMark)> = marks
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|&(k, _)| match draw.named {
+            Named::None => false,
+            Named::One(one) => one == k,
+            Named::All => true,
+        })
+        .collect();
+    if shown.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = shown.iter().map(|&(_, mk)| mark_name(mk).into()).collect();
+    let widest = names
+        .iter()
+        .map(|t| look::mono_width(t, NAMES_TEXT))
+        .fold(0.0, f32::max);
+    let text_at = NAMES_PAD + NAMES_ICON + 6.0;
+    let w = text_at + widest + NAMES_PAD;
+    let h = shown.len() as f32 * NAMES_LINE + NAMES_PAD;
+    let x = x.min(right_end - w);
+    let y = if bottom + 2.0 + h > to && top - 2.0 - h >= from {
+        top - 2.0 - h
+    } else {
+        bottom + 2.0
+    };
+    let at = [x + w / 2.0, y + h / 2.0];
+    let mut plate = quad_at("Card", [w, h], env.color("Raised"), at);
+    call(&mut plate, "cornerradius", &[6.0]);
+    let edge = look::outlined("Edge", [w, h], env.color("Line2"), 6.0, 1.0, at);
+    let mut out = vec![plate, edge];
+    for (line, (&(k, mark), name)) in shown.iter().zip(&names).enumerate() {
+        let ly = y + NAMES_PAD / 2.0 + (line as f32 + 0.5) * NAMES_LINE;
+        let icon_at = [x + NAMES_PAD + NAMES_ICON / 2.0, ly];
+        out.push(mark_icon(
+            env, draw.icons, mark, "Icon", NAMES_ICON, icon_at,
+        ));
+        let text = env.text(&format!("Marks.Name{k}"), name, NAMES_TEXT, 600, "Text");
+        out.push(left(text, x + text_at, ly));
+    }
+    let mut card = frame("Marks.Names", out);
+    card.decoration = true;
+    Some(card)
+}
+
+/// Where the local player's marks are drawn on their line.
+struct MarksAt {
+    /// Their left end and their middle.
+    at: [f32; 2],
+    /// Their height, and the room they have.
+    side: f32,
+    room: f32,
+    /// The line's top and bottom.
+    line: [f32; 2],
+    /// The name they are under (its left end, its right end, its middle):
+    /// with no room between the two for the focus walk's outline, it goes
+    /// around both.
+    name: Option<[f32; 3]>,
+}
+
+/// The marks `marks` (highest first) as `draw` has them, where `place`
+/// says: their actors (in a frame `Marks`, each `Mark<k>`) and where they
+/// end. As many as fit, the lowest dropped first and counted after the
+/// rest (`Marks.More`); none where not even that fits. The icons take a
+/// tap anywhere in the line's height.
 fn marks_drawn(
     env: &Env,
     draw: &MarksDraw,
     marks: &[BattleMark],
-    [x, y]: [f32; 2],
-    side: f32,
-    room: f32,
+    place: &MarksAt,
 ) -> Option<(Actor, f32)> {
+    let MarksAt {
+        at: [x, y],
+        side,
+        room,
+        line: [top, bottom],
+        name,
+    } = *place;
     let mut out = Vec::new();
     let mut at = x;
     match draw.look {
@@ -356,17 +523,7 @@ fn marks_drawn(
             let names = mark_names(marks);
             let width = |t: &str| look::mono_width(t, CHIP_TEXT) + 2.0 * CHIP_PAD;
             let widths: Vec<f32> = names.iter().map(|t| width(t)).collect();
-            // The most names that fit, with the count of those dropped.
-            let (n, more) = (0..=names.len()).rev().find_map(|n| {
-                let more = (n < names.len()).then(|| {
-                    let text = String::from(m::marks_more(names.len() - n));
-                    let w = width(&text);
-                    (text, w)
-                });
-                let names = widths[..n].iter().copied();
-                let all = names.chain(more.iter().map(|(_, w)| *w));
-                (spaced(all, CHIP_GAP) <= room).then_some((n, more))
-            })?;
+            let (n, more) = fitting(&widths, room, width)?;
             let chip = |name: &str, text: &str, w: f32, plate: Rgba, color: &str, at: f32| {
                 let mut p = quad_at("Plate", [w, side], plate, [at + w / 2.0, y]);
                 call(&mut p, "cornerradius", &[4.0]);
@@ -397,56 +554,37 @@ fn marks_drawn(
             }
         }
         MarksLook::Icons => {
-            let fit = ((room + CHIP_GAP) / (side + CHIP_GAP)).floor() as usize;
-            if fit == 0 {
-                return None;
-            }
-            let cells = crate::screens::page::Icon::CELLS as f32;
-            for (k, &mark) in marks.iter().take(fit).enumerate() {
+            let width = |t: &str| look::mono_width(t, ICON_MORE);
+            let (n, more) = fitting(&vec![side; marks.len()], room, width)?;
+            for (k, &mark) in marks[..n].iter().enumerate() {
                 let name = format!("Mark{k}");
-                let mut a = match draw.icons {
-                    Some(texture) => {
-                        let mut s = ddi_actor::Sprite::new(texture, vec![], [side, side]);
-                        s.shape.hide_unloaded = true;
-                        let c = mark_cell(mark) as f32;
-                        s.custom = Some([c / cells, 0.0, (c + 1.0) / cells, 1.0]);
-                        let mut a = named(Kind::Sprite(s), &name);
-                        call(&mut a, "diffuse", &env.color("Gold"));
-                        a
-                    }
-                    None => {
-                        let mut q = quad(&name, [side - 3.0, side - 3.0], env.color("Gold"));
-                        call(&mut q, "cornerradius", &[3.0]);
-                        q
-                    }
-                };
-                call(&mut a, "xy", &[at + side / 2.0, y]);
-                out.push(a);
+                let middle = [at + side / 2.0, y];
+                out.push(mark_icon(env, draw.icons, mark, &name, side, middle));
                 at += side + CHIP_GAP;
             }
-            let text: Option<String> = match draw.named {
-                Named::None => None,
-                Named::One(k) => marks.get(k).map(|&mk| mark_name(mk).into()),
-                Named::All => Some(marks_summary(marks)),
-            };
-            let left_room = x + room - at;
-            if let Some(text) = text.filter(|_| left_room >= 24.0) {
-                let mut t = env.text("Marks.Name", &text, CHIP_TEXT + 1.0, 600, "Gold");
-                look::ellipsized(&mut t, left_room);
-                let w = look::mono_width(&text, CHIP_TEXT + 1.0).min(left_room);
+            if let Some((text, w)) = more {
+                let t = env.text("Marks.More", &text, ICON_MORE, 600, "Muted");
                 out.push(left(t, at, y));
                 at += w + CHIP_GAP;
             }
-            // What the focus walk's outline goes around (the theme's
-            // outline takes a frame's `Plate`): the icons and their names.
-            let end = at - CHIP_GAP + 3.0;
-            let plate = quad_at(
-                "Plate",
-                [end - (x - 3.0), side + 4.0],
-                [0.0; 4],
-                [(x - 3.0 + end) / 2.0, y],
-            );
-            out.insert(0, plate);
+            // Under them: what a tap may hit (drawn, faintly:
+            // `crate::hit`), and what the focus walk's outline goes around
+            // (the theme's outline takes a frame's `Plate`, and stands
+            // some 3 out from it, which the insets here make up for).
+            let end = at - CHIP_GAP;
+            let area = |name: &str, [x0, y0, x1, y1]: [f32; 4], color| {
+                let middle = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
+                quad_at(name, [x1 - x0, y1 - y0], color, middle)
+            };
+            let faint = with_alpha(env.color("Text"), 0.004);
+            let reach = area("Reach", [x - 3.0, top, end + 3.0, bottom], faint);
+            let foot = y + side / 2.0 - 2.5;
+            let around = match name {
+                Some([from, to, middle]) => [from.min(x), middle - 5.0, to.max(end), foot],
+                None => [x, y - side / 2.0 + 2.5, end, foot],
+            };
+            let plate = area("Plate", around, [0.0; 4]);
+            out.splice(0..0, [reach, plate]);
         }
     }
     Some((frame("Marks", out), at - CHIP_GAP))
@@ -642,6 +780,9 @@ pub(super) struct StageMode {
     /// on the icons (their names shown).
     mark_hover: Option<usize>,
     marks_focused: bool,
+    /// The table last drawn has the icons (none where they do not fit, or
+    /// on a tab without them): the focus walk stops at them only then.
+    icons_drawn: Cell<bool>,
 }
 
 /// Where a stage's standings' reorder is (round SR).
@@ -1508,6 +1649,8 @@ pub(crate) struct Drawn {
     /// middle's y, its height) and whether lines are hidden below (else
     /// above only).
     pub more: Option<(f32, f32, bool)>,
+    /// The local player's marks are drawn, as icons.
+    pub icons: bool,
 }
 
 /// The standings' table from `[x, y]`, `w` wide: the match's result where
@@ -1857,6 +2000,9 @@ pub(crate) fn standings_at(
     let moving = seen.iter().any(|&(_, a, b)| a != b) && moment.slide > 0.0 && moment.slide < 1.0;
     let order = drawing_order(&seen.iter().map(|&(_, a, b)| (a, b)).collect::<Vec<_>>());
     let mut line_actors = Vec::new();
+    // The local player's marks drawn as icons, and where their names go.
+    let mut icons = false;
+    let mut named_at = None;
     for (k, pos) in order.into_iter().map(|i| (seen[i].0, at(&seen[i]))) {
         let row = &rows[k];
         let ry = top + pos * row_h;
@@ -1929,10 +2075,83 @@ pub(crate) fn standings_at(
         let marks_here = marks
             .filter(|_| row.me && !table.marks.is_empty())
             .filter(|_| matches!(layout, Layout::Combined | Layout::Stage));
-        let under = (stepped.is_some() || marks_here.is_some()) && row_h >= ROW_MARK_UNDER;
-        let name_y = if under && !two { mid - 5.0 } else { mid };
-        let (mark_y, mark_size) = if two { (mid + 18.0, 11.0) } else { (mid + 8.0, 10.0) };
+        let (mut mark_y, mark_size) = if two { (mid + 18.0, 11.0) } else { (mid + 8.0, 10.0) };
         let mark_w = stepped.map_or(0.0, |t| look::mono_width(t, mark_size) + 8.0);
+        let line = [ry + 1.0, ry + row_h - 1.0];
+        let marks_here = marks_here.filter(|_| row_h >= ROW_MARK_UNDER);
+        // The name's end where it is drawn whole, its badge and stars with it.
+        let name_end = {
+            let badge = if row.badge {
+                crate::screens::room::badge_width(14.0)
+            } else {
+                0.0
+            };
+            look::mono_width(&row.name, 14.0) + badge + after
+        };
+        // The icons after the name, as others' stars are, where every one
+        // fits there: at their full size, the line as it is without them.
+        let beside = marks_here
+            .filter(|draw| draw.look == MarksLook::Icons)
+            .and_then(|draw| {
+                let from = if two {
+                    name_end
+                } else {
+                    name_end.max(mark_w - 8.0)
+                } + 10.0;
+                let n = table.marks.len();
+                let room = name_room - from;
+                (spaced((0..n).map(|_| MARK_ICON), CHIP_GAP) <= room).then_some(())?;
+                let place = MarksAt {
+                    // On the letters' middle, as the badge is.
+                    at: [
+                        name_x + from,
+                        mid + crate::screens::room::badge_offsets(14.0).0,
+                    ],
+                    side: MARK_ICON,
+                    room,
+                    line,
+                    name: None,
+                };
+                marks_drawn(env, draw, &table.marks, &place).map(|(a, _)| (a, place.at[0]))
+            });
+        // Else under it, from after the chart's mark, as far as the counts
+        // of a tall line (all of them) or else the name's room. The line
+        // makes room for them only where they are drawn.
+        let mut marks_end = None;
+        let mut marks_actor = None;
+        let mut icons_from = None;
+        let mut name_above = mid - 5.0;
+        if let Some((a, from)) = beside {
+            marks_actor = Some(a);
+            icons_from = Some(from);
+        } else if let Some(draw) = marks_here {
+            let from = name_x + mark_w;
+            let to = match end_of(Col::Judgments).filter(|_| two) {
+                Some(end) => end - counts_width(row) - 12.0,
+                None => name_x + name_room,
+            };
+            let (above, at, side) = marks_under(draw.look, two, mid, row_h);
+            let place = MarksAt {
+                at: [from, at],
+                side,
+                room: to - from,
+                line,
+                name: Some([name_x, name_x + name_end.min(name_room), above]),
+            };
+            if let Some((a, end)) = marks_drawn(env, draw, &table.marks, &place) {
+                marks_actor = Some(a);
+                marks_end = Some(end);
+                (name_above, mark_y) = (above, at);
+                icons_from = (draw.look == MarksLook::Icons).then_some(from);
+            }
+        }
+        if let (Some(from), Some(draw)) = (icons_from, marks_here) {
+            icons = true;
+            // Over every line, once they are all drawn.
+            named_at = Some((draw, from - NAMES_PAD, [ry, ry + row_h]));
+        }
+        let under = (stepped.is_some() || marks_end.is_some()) && row_h >= ROW_MARK_UNDER;
+        let name_y = if under && !two { name_above } else { mid };
         let arrow_w = if stepped.is_some() && !under {
             look::mono_width("↑", 11.0) + 10.0
         } else {
@@ -1987,23 +2206,8 @@ pub(crate) fn standings_at(
                 c.push(left(t, at, y));
             }
         }
-        // The marks from after the chart's mark, as far as the counts of a
-        // tall line (all of them) or else the name's room.
-        let mut marks_end = None;
-        if let Some(draw) = marks_here.filter(|_| under) {
-            let from = name_x + mark_w;
-            let side = if two { MARK_TALL } else { MARK_SHORT };
-            let to = match end_of(Col::Judgments).filter(|_| two) {
-                Some(end) => end - counts_width(row) - 12.0,
-                None => name_x + name_room,
-            };
-            if let Some((a, end)) =
-                marks_drawn(env, draw, &table.marks, [from, mark_y], side, to - from)
-            {
-                c.push(a);
-                marks_end = Some(end);
-            }
-        }
+        // (Over the name: a tap on it is one on the icons under it.)
+        c.extend(marks_actor);
         // The counts' line keeps clear of a mark under the name.
         let counts_from = if let Some(end) = marks_end {
             end + 8.0
@@ -2200,11 +2404,17 @@ pub(crate) fn standings_at(
             ry += SUMMARY_LINE;
         }
     }
+    if let Some((draw, from, line)) = named_at {
+        let bottom = height.map_or(ry, |h| y + h + summary_h);
+        let within = [top - HEAD_H, bottom, x + w];
+        out.extend(names_card(env, draw, &table.marks, from, line, within));
+    }
     Drawn {
         height: ry - y,
         shown,
         first,
         more: more_at,
+        icons,
     }
 }
 
@@ -2274,6 +2484,7 @@ impl ResultsScreen {
             icons: None,
             mark_hover: None,
             marks_focused: false,
+            icons_drawn: Cell::new(false),
         });
         self
     }
@@ -2507,6 +2718,7 @@ impl ResultsScreen {
         else {
             return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
         };
+        sm.icons_drawn.set(false);
         let r = sm.room.borrow();
         let Some(table) = table else {
             return (frame(&format!("Panel.{name}"), Vec::new()), 0.0);
@@ -2556,6 +2768,7 @@ impl ResultsScreen {
             marks.as_ref(),
             &mut content,
         );
+        sm.icons_drawn.set(drawn.icons);
         let note: String = if !table.confirmed {
             m::table_waiting().into()
         } else if table.rules.changed {
@@ -2629,9 +2842,9 @@ impl ResultsScreen {
         (children, py)
     }
 
-    /// The tabs' place in the focus walk; after them, in the icons look,
-    /// the local player's marks where the tab shown draws them (round A1:
-    /// their names shown while the walk is on them).
+    /// The tabs' place in the focus walk; after them the local player's
+    /// marks where the tab shown draws them as icons (their names shown
+    /// while the walk is on them).
     pub(super) fn stage_focusables(&self) -> Vec<Focusable> {
         let mut v: Vec<Focusable> = self
             .stage_tab_list()
@@ -2644,17 +2857,11 @@ impl ResultsScreen {
         v
     }
 
-    /// The icons look draws the local player's marks on the tab shown.
+    /// The local player's marks are drawn as icons on the tab shown.
     fn marks_icons_shown(&self) -> bool {
-        marks_look() == MarksLook::Icons
-            && self.stage.as_ref().is_some_and(|sm| {
-                !sm.watched
-                    && matches!(
-                        layout_of(sm.tab, sm.split),
-                        Some(Layout::Stage | Layout::Combined)
-                    )
-                    && sm.room.borrow().stage_marks(sm.stage)
-            })
+        self.stage
+            .as_ref()
+            .is_some_and(|sm| sm.tab != Tab::Graphs && sm.icons_drawn.get())
     }
 
     /// The pages' icon sheet for the marks' icons (round A1), as the screen
@@ -2664,12 +2871,7 @@ impl ResultsScreen {
             return;
         };
         if marks_look() == MarksLook::Icons && sm.icons.is_none() {
-            let cells = crate::screens::page::Icon::CELLS as f32;
-            sm.icons = self
-                .env
-                .look
-                .image("Page.Icons")
-                .map(|source| cx.texture(source, MARK_TALL * 2.0 * cells));
+            sm.icons = Icon::sheet(&self.env, cx, MARK_ICON * 2.0);
         }
     }
 
@@ -3013,7 +3215,7 @@ impl ResultsScreen {
         let refocused = sm.marks_focused != focused;
         sm.marks_focused = focused;
         let version = room.borrow().version();
-        let changed = sm.seen.replace(version) != Some(version) || refocused;
+        let changed = sm.seen.replace(version) != Some(version);
         let (tab, stage) = (sm.tab, sm.stage);
         // The match's standings shown (round RT: a one-stage match's on its
         // Stage tab), or their reorder come to its slide (or its end)
@@ -3038,12 +3240,12 @@ impl ResultsScreen {
         }
         // The standings' reorder (round SR), else the room's change drawn.
         let drew = self.stage_reorder(changed, root);
-        if changed {
-            if drew {
+        if drew {
+            if changed {
                 self.stage_publish();
-            } else {
-                self.stage_redraw(root, cx);
             }
+        } else if changed || refocused {
+            self.stage_redraw(root, cx);
         }
         // The room's next stage is due while the player is still here:
         // told over these results as over Options ([`room::DueDialog`];
@@ -3165,8 +3367,20 @@ impl ResultsScreen {
                 self.stage_scroll(crate::screens::wheel_step(*delta), root, cx);
                 Some(Handled::Yes)
             }
-            Input::Hover { target } if table && !self.compact => {
-                let row = target.as_ref().and_then(|t| {
+            // A tap on the marks' icons puts the focus walk on them (their
+            // names shown), as on anything it stops at; a second takes it
+            // off them.
+            Input::Pointer {
+                target: Some(t),
+                gesture: Gesture::Tap,
+                ..
+            } if sm.marks_focused && t.within(MARKS_FOCUS) => {
+                cx.focus("SongList");
+                Some(Handled::Yes)
+            }
+            Input::Hover { target } if table => {
+                // (A phone's lines are never pointed at: no counts' line.)
+                let row = target.as_ref().filter(|_| !self.compact).and_then(|t| {
                     t.chain
                         .iter()
                         .find_map(|n| n.strip_prefix("Stand")?.parse::<usize>().ok())

@@ -1674,7 +1674,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             // walk's coming onto them; as chips on a phone, those that do
             // not fit counted.
             super::results::forget_tab();
-            super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
+            super::results::picture_marks_as(None);
             let mut data = sample::results();
             data.kind = super::data::ResultsKind::Stage;
             let mut hi = harness();
@@ -1697,7 +1697,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             }
             assert_eq!(hi.ui.focused(), Some("Marks"));
             shown(&mut hi, found);
-            super::results::picture_marks_as(None);
+            super::results::picture_marks_as(Some(super::results::MarksLook::Chips));
             super::results::forget_tab();
             let mut data = sample::results();
             data.kind = super::data::ResultsKind::Stage;
@@ -1709,6 +1709,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             hp.run(3.0);
             hp.key("ArrowLeft", "ArrowLeft");
             shown(&mut hp, found);
+            super::results::picture_marks_as(None);
             super::results::forget_tab();
             // The same stage's results as someone who watched it has
             // them: the stage's winner where their own play would be.

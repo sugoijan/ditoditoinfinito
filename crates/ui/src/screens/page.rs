@@ -170,9 +170,26 @@ impl Icon {
         }
     }
 
-    /// The atlas's cells across: these three, then a stage's results'
-    /// marks' four (`results_stage::mark_cell`, round A1).
-    pub(crate) const CELLS: usize = 7;
+    /// The first of a stage's results' marks' cells, after these three:
+    /// one a mark, in the marks' order (`ddi_library::announcer::BattleMark`).
+    pub(crate) const MARKS: usize = 3;
+
+    /// The atlas's cells across.
+    pub(crate) const CELLS: usize = Self::MARKS + ddi_library::announcer::BattleMark::ALL.len();
+
+    /// Cell `cell`'s part of the atlas, as a sprite's custom rectangle.
+    pub(crate) fn cell_rect(cell: usize) -> [f32; 4] {
+        let n = Self::CELLS as f32;
+        [cell as f32 / n, 0.0, (cell + 1) as f32 / n, 1.0]
+    }
+
+    /// The atlas's texture, a cell drawn at most `side` long (none where
+    /// the look has no icons).
+    pub(crate) fn sheet(env: &Env, cx: &mut Cx, side: f32) -> Option<u32> {
+        env.look
+            .image("Page.Icons")
+            .map(|source| cx.texture(source, side * Self::CELLS as f32))
+    }
 
     /// A glyph for it, where the look has no icons.
     fn glyph(self) -> &'static str {
@@ -928,10 +945,7 @@ impl PageScreen {
     fn tree(&mut self, cx: &mut Cx) -> Actor {
         let env = self.env.clone();
         // An icon's cell drawn at most so long, its plate's 0.6.
-        self.icons = env
-            .look
-            .image("Page.Icons")
-            .map(|source| cx.texture(source, ACTION_H * 0.6 * Icon::CELLS as f32));
+        self.icons = Icon::sheet(&env, cx, ACTION_H * 0.6);
         let [w, h] = self.screen;
         let mut children = vec![ground(&env, self.screen)];
         children.push(self.column_actor());
@@ -1068,10 +1082,8 @@ impl PageScreen {
                         && let Some(a) = hit::find_mut(&mut b, "Icon")
                         && let Kind::Sprite(s) = &mut a.kind
                     {
-                        let n = Icon::CELLS as f32;
-                        let c = icon.cell() as f32;
                         s.texture = texture;
-                        s.custom = Some([c / n, 0.0, (c + 1.0) / n, 1.0]);
+                        s.custom = Some(Icon::cell_rect(icon.cell()));
                     }
                     crate::widgets::play(
                         &mut b,
@@ -2001,12 +2013,7 @@ impl PageColumn {
 
     /// The column and its scrollbar, for the frame's tree.
     pub fn actors(&mut self, cx: &mut Cx) -> Vec<Actor> {
-        self.page.icons = self
-            .page
-            .env
-            .look
-            .image("Page.Icons")
-            .map(|source| cx.texture(source, ACTION_H * 0.6 * Icon::CELLS as f32));
+        self.page.icons = Icon::sheet(&self.page.env, cx, ACTION_H * 0.6);
         vec![self.page.column_actor(), self.page.bar_actor()]
     }
 

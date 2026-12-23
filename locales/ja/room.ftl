@@ -892,6 +892,8 @@ room-mark-never-in-trouble = ピンチ知らず
 
 room-summary-marks = マーク：{ $list }
 
+room-marks-list = { $first }、{ $rest }
+
 room-marks-more = +{ $count }
 
 room-final-heading = 対戦結果

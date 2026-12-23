@@ -2416,7 +2416,7 @@ fn on_stage_tab(env: &Env, room: &SharedRoom, order: &StageOrder, size: [f32; 2]
     h
 }
 
-/// The texts of the chips (or the icons' names) drawn in line `line`, in
+/// The texts of the chips drawn in line `line`, in
 /// order, and the last chip's count where some were dropped.
 fn chips(h: &Harness, line: &str) -> (Vec<String>, Option<String>) {
     let text_in = |owner: &Actor| -> Option<String> {
@@ -2442,8 +2442,8 @@ fn my_line(env: &Env) -> (String, Vec<usize>) {
 }
 
 /// Round A1: the local player's own marks, every one in their order, on
-/// the line under their name in their row of the Stage tab (chips, the
-/// default look), nobody else's row with any; one line under the Stats
+/// the line under their name in their row of the Stage tab (the chips
+/// look), nobody else's row with any; one line under the Stats
 /// tab's table names them; the debug state says them, on the player's row
 /// alone. A phone's narrow row drops them from the lowest, a last chip
 /// counting those dropped, its text never smaller; the Stats line names
@@ -2451,7 +2451,7 @@ fn my_line(env: &Env) -> (String, Vec<usize>) {
 #[test]
 fn the_player_s_marks_show_in_order_in_their_own_row_and_under_stats() {
     super::results::forget_tab();
-    super::results::picture_marks_as(None);
+    super::results::picture_marks_as(Some(super::results::MarksLook::Chips));
     combined(false);
     let env = env();
     let (room, order) = middle_stage(true);
@@ -2548,7 +2548,7 @@ fn the_player_s_marks_show_in_order_in_their_own_row_and_under_stats() {
 #[test]
 fn combined_shows_the_player_s_marks_too() {
     super::results::forget_tab();
-    super::results::picture_marks_as(None);
+    super::results::picture_marks_as(Some(super::results::MarksLook::Chips));
     combined(true);
     let env = env();
     let (room, order) = middle_stage(true);
@@ -2584,7 +2584,7 @@ fn combined_shows_the_player_s_marks_too() {
 #[test]
 fn no_marks_without_marks_and_a_knockout_of_two_shows_knockout() {
     super::results::forget_tab();
-    super::results::picture_marks_as(None);
+    super::results::picture_marks_as(Some(super::results::MarksLook::Chips));
     combined(false);
     let env = env();
     let (room, order) = middle_stage(true);
@@ -2710,10 +2710,29 @@ fn walk(h: &mut Harness) -> Vec<String> {
     seen
 }
 
-/// The icons look: a glyph a mark in the player's row, in their order,
-/// no name until the pointer is over one (its name) or the focus walk is
-/// on them (the Stats line's words); the walk reaches them and still every button.
-/// The chips look adds nothing to the walk.
+/// The names on the marks' card, in order, whole and on the screen; none
+/// where it is not shown.
+fn named_marks(h: &Harness) -> Vec<String> {
+    let screen = h.ui.bounds("Card").filter(|_| there(h, "Marks.Names"));
+    let names: Vec<String> = (0..4)
+        .filter_map(|k| {
+            let name = format!("Marks.Name{k}");
+            let b = h.ui.bounds(&name)?;
+            let card = screen.expect("the names are on their card");
+            assert!(b[0] >= card[0] && b[2] <= card[2], "{b:?} {card:?}");
+            match &h.actor(&name).kind {
+                Kind::Text(t) => Some(t.text().to_string()),
+                _ => None,
+            }
+        })
+        .collect();
+    names
+}
+
+/// The icons look, the one drawn: a glyph a mark in the player's row, in
+/// their order, no name until the pointer is over one (its name) or the
+/// focus walk is on them (every one's); the walk reaches them and still
+/// every button. The chips look adds nothing to the walk.
 #[test]
 fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_button() {
     super::results::forget_tab();
@@ -2723,7 +2742,7 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
     room.borrow_mut()
         .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
     // The chips: the walk as without marks.
-    super::results::picture_marks_as(None);
+    super::results::picture_marks_as(Some(super::results::MarksLook::Chips));
     let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     let plain = walk(&mut h);
     for name in [
@@ -2740,7 +2759,7 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
     assert!(!plain.iter().any(|n| n == "Marks"), "{plain:?}");
     // The icons.
     super::results::forget_tab();
-    super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
+    super::results::picture_marks_as(None);
     let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     assert_eq!(
         view(&env).marks_look,
@@ -2756,15 +2775,15 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
             "line {k}"
         );
     }
-    assert!(!there(&h, "Marks.Name"), "no name at rest");
+    assert!(!there(&h, "Marks.Names"), "no name at rest");
     let at = h.centre("Mark1");
     h.hover(at);
     h.run(0.1);
-    assert_eq!(said(&h, &line, "Marks.Name"), "Climbed back");
+    assert_eq!(named_marks(&h), ["Climbed back"]);
     let away = h.centre("Tab.Graphs");
     h.hover(away);
     h.run(0.1);
-    assert!(!there(&h, "Marks.Name"));
+    assert!(!there(&h, "Marks.Names"));
     let walked = walk(&mut h);
     let mut want = plain.clone();
     let after = want.iter().position(|n| n == "Tab.Graphs").unwrap();
@@ -2778,11 +2797,189 @@ fn the_icons_look_names_a_mark_on_hover_and_focus_and_the_walk_reaches_every_but
         h.run(0.05);
     }
     h.run(0.2);
-    assert_eq!(
-        said(&h, &line, "Marks.Name"),
-        "Marks: Knockout, Climbed back, Every shock dodged, Never in trouble"
-    );
+    assert_eq!(named_marks(&h), MARK_NAMES);
+    super::results::forget_tab();
+}
+
+/// A phone, held upright or sideways: every icon in the player's row, no
+/// name at rest; a tap on them (anywhere in the row's height) names them
+/// all, a second takes the names away, and so does the pointer gone to
+/// another tab. A mouse in a narrow window names the one it is over.
+#[test]
+fn a_tap_on_the_icons_names_them_and_a_second_hides_the_names() {
+    super::results::forget_tab();
+    combined(false);
     super::results::picture_marks_as(None);
+    let env = env();
+    let (room, order) = middle_stage(true);
+    room.borrow_mut()
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        super::results::forget_tab();
+        let mut h = on_stage_tab(&env, &room, &order, size);
+        let (line, _) = my_line(&env);
+        for k in 0..4 {
+            assert!(inside(&h, &line, &format!("Mark{k}")).is_some(), "{size:?}");
+        }
+        assert!(!there(&h, "Marks.More") && !there(&h, "Marks.Names"));
+        // On the row's upper edge over the icons, not on one.
+        let icon = h.ui.bounds("Mark0").unwrap();
+        let row = h.ui.bounds(&line).unwrap();
+        let at = [h.centre("Mark0")[0], row[1] + 3.0];
+        assert!(at[1] < icon[1], "{size:?}: {at:?} {icon:?}");
+        h.tap_at(PointerKind::Touch, at);
+        h.run(0.1);
+        assert_eq!(named_marks(&h), MARK_NAMES, "{size:?}");
+        h.tap(PointerKind::Touch, "Mark2");
+        h.run(0.1);
+        assert!(!there(&h, "Marks.Names"), "{size:?}");
+        h.tap(PointerKind::Touch, "Mark2");
+        h.run(0.1);
+        assert_eq!(named_marks(&h), MARK_NAMES, "{size:?}");
+        h.tap(PointerKind::Touch, "Tab.Standings");
+        h.run(0.3);
+        assert!(!there(&h, "Marks.Names"), "{size:?}");
+        h.tap(PointerKind::Touch, "Tab.Stage");
+        h.run(0.3);
+        assert!(!there(&h, "Marks.Names"), "{size:?}");
+        let at = h.centre("Mark3");
+        h.hover(at);
+        h.run(0.1);
+        assert_eq!(named_marks(&h), ["Never in trouble"], "{size:?}");
+    }
+    super::results::forget_tab();
+}
+
+/// The icons stand clear of the name (at each size, with 4 players and
+/// 11): after it at their full size where every one fits there, else
+/// under it, smaller on a short line, the shapes below the name's letters.
+#[test]
+fn the_icons_never_touch_the_name() {
+    combined(false);
+    super::results::picture_marks_as(None);
+    let env = env();
+    let (mut after, mut under) = (0, 0);
+    for cpus in [3, 10] {
+        let room = practice_with(3, cpus, true);
+        let order: Vec<Vec<usize>> = (0..=cpus).map(|i| vec![i]).collect();
+        let order: Vec<&[usize]> = order.iter().map(Vec::as_slice).collect();
+        let order = play(&room, &order, &descending);
+        room.borrow_mut()
+            .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
+        for name in [
+            None,
+            Some("Aki"),
+            Some("A name far too long for any room it has"),
+        ] {
+            room.borrow_mut().set_own_name(name.map(String::from));
+            for size in [[1280.0, 720.0], [390.0, 844.0], [844.0, 390.0]] {
+                super::results::forget_tab();
+                let h = on_stage_tab(&env, &room, &order, size);
+                let (line, _) = my_line(&env);
+                let what = format!("{cpus} {name:?} {size:?}");
+                let of = |owner: &str, id: &str| {
+                    h.ui.bounds_of(owner, id)
+                        .unwrap_or_else(|| panic!("{what}: {id}"))
+                };
+                let (row, text, icon) = (of(&line, "Me"), of(&line, "Name"), of(&line, "Mark0"));
+                // In the table's own units (a phone's is zoomed: its lines
+                // are 28 tall there, less the gap between two).
+                let k = if size[0] < 900.0 {
+                    (row[3] - row[1]) / 28.0
+                } else {
+                    1.0
+                };
+                let own = |b: [f32; 4]| b.map(|v| v / k);
+                let (row, text, icon) = (own(row), own(text), own(icon));
+                // (With no icon sheet, plates 3 smaller stand for them.)
+                let icon = [icon[0] - 1.5, icon[1] - 1.5, icon[2] + 1.5, icon[3] + 1.5];
+                let side = icon[3] - icon[1];
+                assert!(
+                    icon[1] >= row[1] && icon[3] <= row[3],
+                    "{what}: in the line"
+                );
+                // The letters' top and foot (a Japanese name's), and the
+                // icons' shapes, a little inside their boxes.
+                let middle = (text[1] + text[3]) / 2.0;
+                let letters = [middle - 7.0, middle + 8.3];
+                let shape = [icon[1] + side * 0.07, icon[3] - side * 0.07];
+                // The outline's inner edge, 2.7 out from the plate.
+                let plate = own(of("Marks", "Plate"));
+                let ring = [
+                    plate[0] - 2.7,
+                    plate[1] - 2.7,
+                    plate[2] + 2.7,
+                    plate[3] + 2.7,
+                ];
+                assert!(
+                    ring[1] <= shape[0] && ring[3] >= shape[1],
+                    "{what}: {ring:?}"
+                );
+                if icon[0] > text[0] + 1.6 {
+                    after += 1;
+                    assert!((side - 18.0).abs() < 0.1, "{what}: {side}");
+                    // Clear of the name with the outline's 3 between them.
+                    assert!(ring[0] - 3.0 >= text[2], "{what}: {icon:?} {text:?}");
+                } else {
+                    under += 1;
+                    assert!(shape[0] >= letters[1], "{what}: {icon:?} {text:?}");
+                    // The outline is around both.
+                    assert!(
+                        ring[0] < text[0] && ring[1] <= letters[0],
+                        "{what}: {ring:?}"
+                    );
+                }
+            }
+        }
+    }
+    assert!(after > 0 && under > 0, "{after} after, {under} under");
+    super::results::forget_tab();
+}
+
+/// The focus walk stops at the marks only where the tab shown draws them:
+/// not on the Standings or Stats, nor on the Stage tab without any.
+#[test]
+fn the_focus_walk_stops_at_the_marks_only_where_they_are_drawn() {
+    super::results::forget_tab();
+    combined(false);
+    super::results::picture_marks_as(None);
+    let env = env();
+    let (room, order) = middle_stage(true);
+    let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
+    assert!(!walk(&mut h).iter().any(|n| n == "Marks"));
+    room.borrow_mut()
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
+    for (button, stops) in [
+        ("Tab.Stage", true),
+        ("Tab.Standings", false),
+        ("Tab.Stats", false),
+        ("Tab.Graphs", false),
+    ] {
+        super::results::forget_tab();
+        let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
+        h.tap(PointerKind::Mouse, button);
+        h.run(0.3);
+        assert_eq!(there(&h, "Marks"), stops, "{button}");
+        assert_eq!(walk(&mut h).iter().any(|n| n == "Marks"), stops, "{button}");
+    }
+    super::results::forget_tab();
+}
+
+/// The marks' line is joined as the language joins a list.
+#[test]
+fn the_marks_line_is_joined_by_the_language_s_own_message() {
+    combined(false);
+    let env = env();
+    let (room, order) = middle_stage(true);
+    room.borrow_mut()
+        .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
+    ddi_l10n::set_language("ja");
+    let _h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
+    let line = view(&env).marks_line;
+    ddi_l10n::set_language("en");
+    let line = line.expect("the player's marks' line");
+    assert_eq!(line.matches('、').count(), 3, "{line}");
+    assert!(!line.contains(','), "{line}");
     super::results::forget_tab();
 }
 
@@ -2802,7 +2999,7 @@ fn a_mark_named_on_the_stage_tab_is_not_named_after_graphs_and_back() {
     let (room, order) = middle_stage(true);
     room.borrow_mut()
         .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
-    super::results::picture_marks_as(Some(super::results::MarksLook::Icons));
+    super::results::picture_marks_as(None);
     let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     let (line, _) = my_line(&env);
     // The focus walk to a tab's button, and its press.
@@ -2823,7 +3020,7 @@ fn a_mark_named_on_the_stage_tab_is_not_named_after_graphs_and_back() {
     let at = h.centre("Mark1");
     h.hover(at);
     h.run(0.1);
-    assert_eq!(said(&h, &line, "Marks.Name"), "Climbed back");
+    assert_eq!(named_marks(&h), ["Climbed back"]);
     choose(&mut h, "Tab.Graphs");
     assert_eq!(view(&env).tab, Tab::Graphs);
     let away = h.centre("SongList");
@@ -2833,8 +3030,7 @@ fn a_mark_named_on_the_stage_tab_is_not_named_after_graphs_and_back() {
     assert_eq!(view(&env).tab, Tab::Stage);
     assert_ne!(h.ui.focused(), Some("Marks"), "the walk names none");
     assert!(inside(&h, &line, "Mark1").is_some(), "the icons again");
-    assert!(!there(&h, "Marks.Name"));
-    super::results::picture_marks_as(None);
+    assert!(!there(&h, "Marks.Names"));
     super::results::forget_tab();
 }
 
@@ -2850,7 +3046,7 @@ fn the_pointer_over_the_chips_redraws_nothing() {
     let (room, order) = middle_stage(true);
     room.borrow_mut()
         .set_stage_marks(order.stage, BattleMark::ALL.to_vec());
-    super::results::picture_marks_as(None);
+    super::results::picture_marks_as(Some(super::results::MarksLook::Chips));
     let mut h = on_stage_tab(&env, &room, &order, [1280.0, 720.0]);
     // Onto the player's line first: the line pointed at is drawn once.
     let at = h.centre("Mark0");
