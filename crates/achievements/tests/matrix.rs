@@ -3,7 +3,9 @@
 //! and Normal timing, a turn and a cut, a tie for first).
 
 use ddi_achievements::play::check;
-use ddi_achievements::{Boos, FreeplayPlay, GoalId, Miss, Origin, Progress, Rules, Seat, Stage};
+use ddi_achievements::{
+    Boos, FreeplayPlay, GoalId, Group, Miss, Origin, Progress, Rules, Seat, Stage,
+};
 use ddi_chart::{ChartDigest, Difficulty as Label};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty, Lamp};
 use ddi_engine::{
@@ -185,7 +187,6 @@ fn only_a_human_s_own_finished_play_counts() {
         Origin::Bot,
         Origin::Watched,
         Origin::Simulated,
-        Origin::Imported,
     ] {
         let p = FreeplayPlay { origin, ..play() };
         assert_eq!(
@@ -202,6 +203,112 @@ fn only_a_human_s_own_finished_play_counts() {
         );
     }
     assert_eq!(earns(GoalId::FreeplayClear, &play()), Ok(()));
+}
+
+/// An imported play earns the counting goals and no other: no modifier,
+/// no skill, no stage.
+#[test]
+fn an_imported_play_counts_toward_the_exploration_goals_alone() {
+    let rules = Rules::launch();
+    // A play that would earn every goal of a single play.
+    let c = bundled(Label::Hard);
+    let all = FreeplayPlay {
+        ddi_lamp: Some(Lamp::AmazingFullCombo),
+        max_combo: 500,
+        holds_kept: 20,
+        turn: Turn::Mirror,
+        reverse: true,
+        look: Appearance::HiddenSudden,
+        ..on(c, play())
+    };
+    let stealth = FreeplayPlay {
+        look: Appearance::Stealth,
+        ..all.clone()
+    };
+    let earn = |origin: Origin| {
+        let mut p = Progress::default();
+        for q in [&all, &stealth] {
+            p.record_play(
+                &rules,
+                &FreeplayPlay {
+                    origin,
+                    ..q.clone()
+                },
+            );
+        }
+        p
+    };
+    let played = earn(Origin::Played);
+    let brought = earn(Origin::Imported);
+    for g in rules.goals() {
+        let one_play = matches!(g.group, Group::Modifiers | Group::Skill);
+        if one_play {
+            assert!(has(&played, g.id), "{:?}", g.id);
+        }
+        assert_eq!(
+            has(&brought, g.id),
+            g.id == GoalId::FreeplayClear,
+            "{:?}",
+            g.id
+        );
+        let p = FreeplayPlay {
+            origin: Origin::Imported,
+            ..all.clone()
+        };
+        let expected = if g.group == Group::Exploration {
+            Ok(())
+        } else {
+            Err(Miss::NotEligible)
+        };
+        assert_eq!(check(&rules, g, &p), expected, "{:?}", g.id);
+    }
+    // Every exploration goal, from imported plays alone; and again from
+    // their clears by a recheck, the modifiers' never.
+    let mut plays: Vec<_> = (0..10).map(imported).collect();
+    plays.push(FreeplayPlay {
+        ruleset: "itg".into(),
+        ..imported(0)
+    });
+    plays.push(FreeplayPlay {
+        chart: ChartDigest(77),
+        look: Appearance::HiddenSudden,
+        ..imported(1)
+    });
+    for p in &mut plays {
+        p.origin = Origin::Imported;
+    }
+    let exploration: Vec<GoalId> = rules
+        .goals()
+        .iter()
+        .filter(|g| g.group == Group::Exploration)
+        .map(|g| g.id)
+        .collect();
+    let mut progress = earned_by(&plays);
+    assert_eq!(
+        progress.earned.iter().copied().collect::<Vec<_>>(),
+        exploration
+    );
+    progress.earned.clear();
+    assert_eq!(progress.recheck(&rules), exploration);
+    // An imported half of Hidden and Sudden is none.
+    let half = |look, origin| FreeplayPlay {
+        look,
+        origin,
+        ..play()
+    };
+    assert!(!has(
+        &earned_by(&[
+            half(Appearance::Hidden, Origin::Imported),
+            half(Appearance::Sudden, Origin::Played),
+        ]),
+        GoalId::HiddenSudden
+    ));
+    // A stage is never imported.
+    let s = Stage {
+        origin: Origin::Imported,
+        ..stage()
+    };
+    assert!(Progress::default().record_stage(&rules, &s).is_empty());
 }
 
 #[test]

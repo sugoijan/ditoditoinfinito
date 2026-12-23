@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ddi_chart::ChartDigest;
 
-use crate::goals::{GoalId, Rules};
+use crate::goals::{GoalId, Group, Rules};
 use ddi_engine::Appearance;
 
 use crate::play::{self, FreeplayPlay};
@@ -22,6 +22,9 @@ pub struct ClearFact {
     pub ruleset: String,
     pub assisted: bool,
     pub look: Appearance,
+    /// Brought in, or perhaps ([`play::Origin::Imported`]): it counts for
+    /// the exploration goals alone.
+    pub imported: bool,
 }
 
 /// The goals earned and the evidence toward the counting ones.
@@ -35,7 +38,7 @@ impl Progress {
     /// Records a finished Freeplay play; the goals it newly earns, in the
     /// catalog's order.
     pub fn record_play(&mut self, rules: &Rules, play: &FreeplayPlay) -> Vec<GoalId> {
-        if play.origin != play::Origin::Played || !play.cleared {
+        if !play.origin.may_earn(Group::Exploration) || !play.cleared {
             return Vec::new();
         }
         self.clears.insert(ClearFact {
@@ -44,6 +47,7 @@ impl Progress {
             ruleset: play.ruleset.clone(),
             assisted: play.assisted,
             look: play.look,
+            imported: play.origin != play::Origin::Played,
         });
         let mut new = Vec::new();
         for goal in rules.goals() {
@@ -73,9 +77,9 @@ impl Progress {
         new
     }
 
-    /// Grants the counting goals the kept clears now prove (a threshold
-    /// lowered, a condition eased); the goals newly earned. A goal of a
-    /// single play waits for a play that qualifies.
+    /// Grants the counting goals the kept clears now prove (clears brought
+    /// in, a threshold lowered, a condition eased); the goals newly
+    /// earned. A goal of a single play waits for a play that qualifies.
     pub fn recheck(&mut self, rules: &Rules) -> Vec<GoalId> {
         let mut new = Vec::new();
         for goal in rules.goals() {
@@ -100,8 +104,10 @@ impl Progress {
         let clears = self
             .clears
             .iter()
-            .filter(|c| !(goal.unassisted && c.assisted));
+            .filter(|c| !(goal.unassisted && c.assisted))
+            .filter(|c| goal.group == Group::Exploration || !c.imported);
         let have = match id {
+            GoalId::FreeplayClear => u32::from(clears.count() > 0),
             GoalId::SongVariety => distinct(clears.map(|c| &c.song)),
             GoalId::ChartVariety => distinct(clears.map(|c| c.chart)),
             GoalId::SameSongVariety => most(clears.map(|c| (&c.song, c.chart))),

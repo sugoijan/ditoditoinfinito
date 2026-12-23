@@ -8,9 +8,10 @@ use ddi_library::bundled_charts;
 
 use crate::goals::{Boos, Goal, GoalId, Group, Rules, timing_at_least};
 
-/// How a play or a stage came about. Only [`Origin::Played`], a human's
-/// own play finished in the game, counts toward a goal; every other is
-/// left out, as is a play judged again later.
+/// How a play or a stage came about. [`Origin::Played`], a human's own
+/// play finished in the game, may earn any goal; [`Origin::Imported`] the
+/// counting goals alone ([`Origin::may_earn`]); every other is left out,
+/// as is a play judged again later.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Origin {
     /// Played by the player and finished (cleared, failed or a stage's
@@ -32,8 +33,23 @@ pub enum Origin {
     Watched,
     /// A simulation or a study.
     Simulated,
-    /// A play brought in from another profile or another game's history.
+    /// A play brought in from another profile's history, or a kept play
+    /// that may be one: nothing kept tells an imported play from one
+    /// played here.
     Imported,
+}
+
+impl Origin {
+    /// Whether a play of this origin may count toward `group`'s goals:
+    /// an imported one only toward the counting goals
+    /// ([`Group::Exploration`]), never a modifier's or a skill's.
+    pub fn may_earn(self, group: Group) -> bool {
+        match self {
+            Origin::Played => true,
+            Origin::Imported => group == Group::Exploration,
+            _ => false,
+        }
+    }
 }
 
 /// A finished Freeplay play, as the goals read it.
@@ -141,7 +157,7 @@ pub fn life_counts(ruleset: &RulesetKey) -> bool {
 /// Why a play or a stage does not earn a goal.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Miss {
-    /// Not a human's own finished play ([`Origin`]).
+    /// Not a play that may earn the goal ([`Origin::may_earn`]).
     NotEligible,
     /// The goal is a Battle one, or a Freeplay one.
     OtherMode,
@@ -180,7 +196,7 @@ pub fn check(rules: &Rules, goal: &Goal, play: &FreeplayPlay) -> Result<(), Miss
     if goal.archived {
         return Err(Miss::Archived);
     }
-    if play.origin != Origin::Played {
+    if !play.origin.may_earn(goal.group) {
         return Err(Miss::NotEligible);
     }
     if goal.group == Group::Battle {
