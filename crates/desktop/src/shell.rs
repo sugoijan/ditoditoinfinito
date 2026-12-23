@@ -271,6 +271,9 @@ pub struct Shell {
     close_after_play: bool,
     /// Chart ratings made in the background (`crate::ratings`).
     ratings: crate::ratings::Ratings,
+    /// The curves the player's level is made of, for the experimental
+    /// remarks (`crate::expected`).
+    level_curves: crate::expected::LevelCurves,
     /// What the shell does last as it quits, before the process ends with
     /// the window still open (`Shell::exit`): the lines printed at exit.
     pub on_exit: Option<OnExit>,
@@ -543,6 +546,7 @@ impl Shell {
             quit_ready: false,
             close_after_play: false,
             ratings: Default::default(),
+            level_curves: Default::default(),
             on_exit: None,
             theme,
             loaded: false,
@@ -2006,6 +2010,7 @@ impl Shell {
                 self.ratings
                     .poll(self.play.playing(), songs.wake.borrow().as_ref())
             });
+            songs.level_curves(&mut self.level_curves, self.play.playing());
             crate::start_log::part("library's news", || songs.poll(&mut self.ui));
             // `--edit`: the editor once the library has the song.
             if let Some((env, _)) = &self.theme

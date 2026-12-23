@@ -24,22 +24,12 @@
 //! - **The spread** is the estimator's `trend_sd` (points of accuracy)
 //!   as a share.
 
-use ddi_rating::PartPoints;
+use ddi_rating::{PartPoints, wholes};
+// The estimator's since round MC (the game's level reads them too).
+pub use ddi_rating::{at_level, median, monotone};
 
 /// The fewest plays a usual is made from (round S5c's `EXPECTED_PLAYS`).
 pub const USUAL_FROM: usize = 2;
-
-/// The median of `v`; none where it is empty.
-pub fn median(v: &[f64]) -> Option<f64> {
-    let mut s: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
-    s.sort_by(f64::total_cmp);
-    let n = s.len();
-    match n {
-        0 => None,
-        _ if n % 2 == 1 => Some(s[n / 2]),
-        _ => Some((s[n / 2 - 1] + s[n / 2]) / 2.0),
-    }
-}
 
 fn variance(v: &[f64]) -> Option<f64> {
     if v.len() < 2 {
@@ -57,35 +47,6 @@ pub fn usual_of_last(plays: &[f64], last: usize) -> Option<f64> {
     (plays.len() - from >= USUAL_FROM)
         .then(|| median(&plays[from..]))
         .flatten()
-}
-
-/// A curve of the ten levels' values made monotone (each at least the
-/// one below it).
-pub fn monotone(curve: &[f64; 10]) -> [f64; 10] {
-    let mut m = *curve;
-    for i in 1..10 {
-        m[i] = m[i].max(m[i - 1]);
-    }
-    m
-}
-
-/// `curve` made monotone, read at `level` (1 to 10, between two in a
-/// straight line; past them, the end).
-pub fn at_level(curve: &[f64; 10], level: f64) -> f64 {
-    let m = monotone(curve);
-    let x = level.clamp(1.0, 10.0) - 1.0;
-    let i = (x.floor() as usize).min(8);
-    m[i] + (m[i + 1] - m[i]) * (x - i as f64)
-}
-
-/// The levels' whole songs ([`ddi_rating::whole`]); none where a level
-/// has no most.
-fn wholes(levels: &[Vec<PartPoints>; 10]) -> Option<[f64; 10]> {
-    let mut m = [0.0; 10];
-    for (l, parts) in levels.iter().enumerate() {
-        m[l] = ddi_rating::whole(parts)?;
-    }
-    Some(m)
 }
 
 /// The levels' whole songs made monotone, read at `level`

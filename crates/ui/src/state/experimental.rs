@@ -297,6 +297,8 @@ impl ChoiceSetting {
             ChoiceSetting::AnnouncerRemarks => {
                 if let Some(r) = AnnouncerRemarks::from_name(id) {
                     s.announcer_remarks = r;
+                    // The player's level, worked out from now on or no more.
+                    crate::state::expected::level::want(s);
                 }
             }
         }

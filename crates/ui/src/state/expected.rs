@@ -13,6 +13,12 @@
 //! outside the estimator's domain, that play reads today's bands from its
 //! start to its end. The shells ask ([`to_make`]), make it where they make the
 //! ratings, and put the answer back ([`put`]).
+//!
+//! What the player is expected to play it at is their usual on the chart;
+//! on a chart's first two plays, which have none, their level on other
+//! charts ([`level`]).
+
+pub mod level;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -153,6 +159,11 @@ pub fn to_make(
     song: &Song,
     chart: usize,
 ) -> Option<ChartDigest> {
+    // The player's level too, from now on, as these settings (a play's of
+    // one's own, never a replay's) ask for it.
+    if has_outlook {
+        level::want(settings);
+    }
     if !reads(settings, has_outlook, auto, song, chart) {
         return None;
     }
@@ -175,6 +186,13 @@ pub fn ask(digest: ChartDigest) -> bool {
 
 /// Chart `digest`'s expectation made (`Ok`), or why there is none.
 pub fn put(digest: ChartDigest, made: Result<Levels, Missing>) {
+    // A play of the chart is placed on the same levels (its first one
+    // counts toward the player's level, [`level`]).
+    match &made {
+        Ok(levels) => level::learn(digest, ddi_rating::wholes(levels)),
+        Err(Missing::Outside(_)) => level::learn(digest, None),
+        Err(Missing::Failed(_)) => {}
+    }
     let known = match made {
         Ok(levels) => Known::Ready(Arc::new(levels)),
         Err(why) => Known::Missing(why),

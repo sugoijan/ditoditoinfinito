@@ -23,6 +23,7 @@
 use ddi_engine::judge::{JudgeEvent, JudgeEventKind, JudgedNote};
 use ddi_engine::player::Player;
 use ddi_library::announcer::{Line, Remark};
+pub use ddi_ui::state::expected::level::{Level, NoLevel};
 pub use ddi_ui::state::settings::AnnouncerRemarks;
 use ddi_voice_director::{
     Against, Bands, ByPart, Evaluation, EvaluationWatch, Expectation, Form, Judged, PartExpected,
@@ -161,6 +162,32 @@ pub fn bar_at(player: &Player, t: f64) -> i64 {
     (player.timing().beat_at(t) / 4.0).floor() as i64
 }
 
+/// How much wider the bands by part are around an expectation made of the
+/// player's level (a chart's first two plays) than around their usual on
+/// the chart (round MC, PROPOSED): by the ratio of how far the two miss a
+/// play. In round C2's history (one person's, 847 plays) the level missed
+/// a chart's first play by 4.7 points of accuracy on average and the usual
+/// a play that had one by 3.3; a remark should mean as much of either.
+pub const LEVEL_WIDER: f64 = 1.4;
+
+/// `rule` and `expectation` with every edge of its bands
+/// ([`ByPart::edges`]) `by` times as far from what is expected: its floors
+/// and the trend's spread alike. The guard rails, which are of the trend
+/// itself, stay.
+fn wider(rule: &ByPart, expectation: &Expectation, by: f64) -> (ByPart, Expectation) {
+    let rule = ByPart {
+        under: rule.under * by,
+        over: rule.over * by,
+        far_over: rule.far_over * by,
+        ..rule.clone()
+    };
+    let mut expectation = expectation.clone();
+    for p in &mut expectation.parts {
+        p.spread *= by;
+    }
+    (rule, expectation)
+}
+
 /// Why a play's remarks read today's bands where another rule was chosen
 /// (round E5b; each said in the log, `ddi::announcer`).
 #[derive(Clone, Debug, PartialEq)]
@@ -177,8 +204,9 @@ pub enum Fallback {
     /// estimator reads the chart at 1x as written.
     Options,
     /// No usual: fewer than two finished plays of the kind (the history
-    /// not read counts none).
-    NoUsual { finished: usize },
+    /// not read counts none); and no level to read in its place (round
+    /// MC): why.
+    NoUsual { finished: usize, level: NoLevel },
     /// The expectation was not made when the play began.
     NotReady,
     /// Its making failed: why, by its kind (the shells' fixed English
@@ -219,7 +247,8 @@ impl Fallback {
 /// What a play's remarks may be read against, handed by the shell as the
 /// play begins (round E5b, `SessionConfig::remarks`): the player's choice
 /// and, for a play with an outlook under a choice other than today's,
-/// the chart's expectation at the player's usual or why there is none.
+/// the chart's expectation at the player's usual (on its first two plays
+/// at their level on other charts) or why there is none.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Remarks {
     /// The experimental settings' `announcer.remarks`.
@@ -227,6 +256,11 @@ pub struct Remarks {
     /// What the shell found for this play (none: it did not look, today's
     /// being chosen or the play having no outlook).
     pub expectation: Option<Result<Expectation, Fallback>>,
+    /// The player's level the expectation was read at, where they have no
+    /// usual on the chart yet (round MC): its height
+    /// ([`Expectation::usual`]) is then what that level is expected to
+    /// play the chart at. None: their usual.
+    pub level: Option<Level>,
 }
 
 /// The rule a play's remarks are read against, decided once as it begins
@@ -238,6 +272,9 @@ pub struct Decided {
     /// Why today's bands where another rule was chosen; none where the
     /// rule in force is the one chosen.
     pub fallback: Option<Fallback>,
+    /// The player's level, where a rule by part reads an expectation made
+    /// of it and not of their usual (its bands [`LEVEL_WIDER`]).
+    pub level: Option<Level>,
 }
 
 impl Decided {
@@ -254,8 +291,15 @@ impl Decided {
             .then_some(ddi_ui::state::expected::EXPECTED_PARTS)
     }
 
-    /// The usual read against, where a rule by part is in force.
+    /// The usual read against, where a rule by part is in force and reads
+    /// one (none where it reads the player's level, [`Decided::level`]).
     pub fn usual(&self) -> Option<f64> {
+        self.height().filter(|_| self.level.is_none())
+    }
+
+    /// What is expected of the whole song, where a rule by part is in
+    /// force: the usual, or what the player's level is expected to play.
+    fn height(&self) -> Option<f64> {
         match &self.against {
             Against::Fixed(_) => None,
             Against::ByPart { expectation, .. } | Against::Hybrid { expectation, .. } => {
@@ -273,6 +317,14 @@ impl Decided {
             fallback: self.fallback.as_ref().map(|f| f.name().to_string()),
             usual: self.usual(),
             model: self.model().map(str::to_string),
+            level: self.level.zip(self.height()).map(|(l, expected)| {
+                ddi_ui::state::history::KeptLevel {
+                    at: l.at,
+                    charts: l.charts as u32,
+                    expected,
+                    wider: LEVEL_WIDER,
+                }
+            }),
         })
     }
 }
@@ -315,7 +367,11 @@ impl Remarks {
                 Some(Ok(expectation)) => {
                     let bands = Bands::default();
                     let rule = ByPart::default();
-                    let e = Some(expectation.clone());
+                    let (rule, e) = match self.level {
+                        Some(_) => wider(&rule, expectation, LEVEL_WIDER),
+                        None => (rule, expectation.clone()),
+                    };
+                    let e = Some(e);
                     return Decided {
                         against: match self.chosen {
                             AnnouncerRemarks::ByPart => Against::expecting(&bands, &rule, e),
@@ -323,6 +379,7 @@ impl Remarks {
                         },
                         chosen: self.chosen,
                         fallback: None,
+                        level: self.level,
                     };
                 }
             }
@@ -336,9 +393,12 @@ impl Remarks {
     /// than today's, the player's usual on the chart
     /// ([`ddi_ui::state::history::model::usual_before`]) and the chart's
     /// expectation made before the play ([`ddi_ui::state::expected`]),
-    /// read at that usual; else why there is none (a chart the estimator
-    /// never reads, [`ddi_ui::state::expected::known_of`]: outside its
-    /// domain). Never makes anything.
+    /// read at that usual; on the chart's first two plays, which have no
+    /// usual, read at what the player's level is expected to play it at
+    /// ([`ddi_ui::state::expected::level`], round MC); else why there is
+    /// none (a chart the estimator never reads,
+    /// [`ddi_ui::state::expected::known_of`]: outside its domain). Never
+    /// makes anything.
     pub fn before(
         history: &ddi_ui::state::history::History,
         loaded: bool,
@@ -346,7 +406,7 @@ impl Remarks {
         chart: usize,
         settings: &ddi_ui::state::settings::Settings,
     ) -> Remarks {
-        use ddi_ui::state::expected::{self, Known};
+        use ddi_ui::state::expected::{self, Known, level};
         use ddi_ui::state::history::{History, model};
         let chosen = settings.announcer_remarks;
         let mut out = Remarks {
@@ -362,23 +422,38 @@ impl Remarks {
             out.expectation = Some(Err(Fallback::Options));
             return out;
         }
-        let usual = History::key_of_play(song, chart, settings)
+        let key = History::key_of_play(song, chart, settings);
+        let usual = key
+            .as_ref()
             .filter(|_| loaded)
-            .map(|key| model::usual_before(history, &key, options.clock.rate, turn))
+            .map(|key| model::usual_before(history, key, options.clock.rate, turn))
             .unwrap_or_default();
-        let Some(u) = usual.usual else {
-            out.expectation = Some(Err(Fallback::NoUsual {
-                finished: usual.finished,
-            }));
-            return out;
-        };
+        if usual.usual.is_none() {
+            // The chart's first or second play: at the player's level.
+            let level = key.as_ref().map_or(Err(NoLevel::Rules), |key| {
+                level::read(history, loaded, &key.ruleset)
+            });
+            match level {
+                Ok(level) => out.level = Some(level),
+                Err(level) => {
+                    out.expectation = Some(Err(Fallback::NoUsual {
+                        finished: usual.finished,
+                        level,
+                    }));
+                    return out;
+                }
+            }
+        }
         // A chart the estimator never reads is never asked for (the
         // shells ask only where it may): outside its domain, in its own
         // words, never "not ready" (review 8), as the store answers.
         out.expectation = Some(match expected::known_of(song, chart) {
             None | Some(Known::Pending) => Err(Fallback::NotReady),
             Some(Known::Missing(why)) => Err(why.into()),
-            Some(Known::Ready(levels)) => expectation_at(&levels, u)
+            Some(Known::Ready(levels)) => usual
+                .usual
+                .or_else(|| level::expected(&levels, out.level?))
+                .and_then(|height| expectation_at(&levels, height))
                 .ok_or_else(|| Fallback::Outside("no level has a most".into())),
         });
         out
@@ -409,7 +484,7 @@ pub fn expectation_at(levels: &ddi_ui::state::expected::Levels, usual: f64) -> O
 /// names alone: no song, no path, nothing of the person but the usual.
 pub fn log_decided(decided: &Decided, parts: usize) {
     let finished = match &decided.fallback {
-        Some(Fallback::NoUsual { finished }) => Some(*finished),
+        Some(Fallback::NoUsual { finished, .. }) => Some(*finished),
         _ => None,
     };
     let outside = match &decided.fallback {
@@ -434,11 +509,37 @@ pub fn log_decided(decided: &Decided, parts: usize) {
         parts,
         "the remarks are read against a rule"
     );
+    // On a chart's first two plays, the level in the usual's place (round
+    // MC), or why none: a record of its own, so that every other play's
+    // stays as it was.
+    if let Some(l) = decided.level {
+        ddi_log::debug!(
+            target: "ddi::announcer",
+            level = l.at,
+            charts = l.charts,
+            expected = ?decided.height(),
+            wider = LEVEL_WIDER,
+            "no usual yet: the remarks expect what the player's level does"
+        );
+    } else if let Some(Fallback::NoUsual { level, .. }) = &decided.fallback {
+        let charts = match level {
+            NoLevel::Few { charts } => Some(*charts),
+            NoLevel::Rules | NoLevel::NotReady => None,
+        };
+        ddi_log::debug!(
+            target: "ddi::announcer",
+            why = level.name(),
+            charts = ?charts,
+            "no usual yet, and no level of the player's"
+        );
+    }
 }
 
 /// A remark of `line` raised under a rule by part, in the log (round
 /// E5b): the trend it settled on, what was expected over its window and
-/// the spread there. Nothing under today's bands, whose log is as before.
+/// the spread there (where the expectation is the player's level's, as
+/// widened, [`LEVEL_WIDER`]). Nothing under today's bands, whose log is as
+/// before.
 pub fn log_remark(e: &Evaluating, line: Line, t: f64) {
     let w = e.watch();
     if matches!(w.read_against(), Against::Fixed(_)) {

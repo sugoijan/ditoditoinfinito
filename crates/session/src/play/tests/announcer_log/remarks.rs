@@ -9,7 +9,9 @@
 //! the choice is now.
 
 use super::*;
-use crate::announcer::evaluation::{AnnouncerRemarks, Fallback, Remarks, expectation_at};
+use crate::announcer::evaluation::{
+    AnnouncerRemarks, Fallback, LEVEL_WIDER, Level, NoLevel, Remarks, expectation_at,
+};
 
 /// Beatucada's chart the plays here are of (its Easy, 408 notes, in the
 /// estimator's domain).
@@ -63,8 +65,13 @@ fn remarks(
     Remarks {
         chosen,
         expectation: found,
+        level: None,
     }
 }
+
+/// Held by the tests that make expectations known and forget them: what
+/// is known is the process's.
+static KNOWN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// [`voiced`] with the remarks chosen as `chosen`.
 fn choosing(chosen: AnnouncerRemarks) -> Settings {
@@ -139,7 +146,13 @@ fn each_fallback_reads_today_s_bands_and_says_why() {
             "no usual",
             choosing(chosen),
             false,
-            remarks(chosen, Some(Err(Fallback::NoUsual { finished: 1 }))),
+            remarks(
+                chosen,
+                Some(Err(Fallback::NoUsual {
+                    finished: 1,
+                    level: NoLevel::Few { charts: 3 },
+                })),
+            ),
         ),
         (
             "no expectation yet",
@@ -303,6 +316,7 @@ fn the_same_play_is_heard_against_the_bands_and_against_the_usual() {
 fn the_shells_find_the_usual_and_the_expectation_before_a_play() {
     use ddi_ui::state::expected::{self, Missing};
     use ddi_ui::state::history::{History, PlaySummary};
+    let _known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     let song = bundled("beatucada");
     let digest = song.chart_digest(CHART);
     let settings = choosing(AnnouncerRemarks::Hybrid);
@@ -314,9 +328,14 @@ fn the_shells_find_the_usual_and_the_expectation_before_a_play() {
     assert!(today.chosen.is_fixed());
     // No plays kept, or the history not read: no usual.
     for loaded in [true, false] {
+        let level = if loaded {
+            NoLevel::Few { charts: 0 }
+        } else {
+            NoLevel::NotReady
+        };
         assert_eq!(
             before(&History::default(), loaded, &settings).expectation,
-            Some(Err(Fallback::NoUsual { finished: 0 }))
+            Some(Err(Fallback::NoUsual { finished: 0, level }))
         );
     }
     // Two plays of the kind kept: a usual; the expectation not made yet.
@@ -488,7 +507,10 @@ fn the_rule_and_each_remark_are_in_the_log() {
     assert_eq!(text(&today[0], "fallback").as_deref(), Some("none"));
     let fell = lines(
         AnnouncerRemarks::Hybrid,
-        Some(Err(Fallback::NoUsual { finished: 1 })),
+        Some(Err(Fallback::NoUsual {
+            finished: 1,
+            level: NoLevel::Few { charts: 3 },
+        })),
     );
     assert_eq!(fell.len(), 1, "{fell:?}");
     assert_eq!(text(&fell[0], "fallback").as_deref(), Some("no usual"));
@@ -613,7 +635,10 @@ fn each_decision_keeps_logs_and_shows_the_same_fields() {
         ),
         (
             AnnouncerRemarks::Hybrid,
-            Some(Err(Fallback::NoUsual { finished: 1 })),
+            Some(Err(Fallback::NoUsual {
+                    finished: 1,
+                    level: NoLevel::Few { charts: 3 },
+                })),
             [true; 4],
             format!(r#"{bands}"no usual"}}"#),
             shown(r#""no usual""#),
@@ -673,9 +698,191 @@ fn each_decision_keeps_logs_and_shows_the_same_fields() {
         let cap = capture("ddi::announcer=debug");
         crate::announcer::evaluation::log_decided(&d, r.parts_found());
         let records = cap.records();
-        assert_eq!(records.len(), 1, "{case}");
+        // (And with no usual, why no level in its place: round MC.)
+        let no_usual = matches!(d.fallback, Some(Fallback::NoUsual { .. }));
+        assert_eq!(records.len(), 1 + usize::from(no_usual), "{case}");
         assert_eq!(records[0].message, "the remarks are read against a rule");
         assert_eq!(text(&records[0], "model").as_deref(), Some(model), "{case}");
         assert_eq!(text(&records[0], "parts").as_deref(), Some(parts), "{case}");
+    }
+}
+
+/// A history of made-up first plays of charts `1..=n` of `from`, each at
+/// 75%, on curves that expect it of level 6, made known: the player's
+/// level is 6.
+fn first_plays(from: u128, n: u128) -> ddi_ui::state::history::History {
+    use ddi_chart::ChartDigest;
+    use ddi_ui::state::expected::level;
+    use ddi_ui::state::history::{History, PlaySummary};
+    let (p, _) = played(&voiced(), Remarks::default(), 1.0);
+    let mut summary: PlaySummary =
+        serde_json::from_str(p.entry.summary.as_deref().unwrap()).unwrap();
+    let d = summary.worked.as_mut().unwrap().score.ddi.as_mut().unwrap();
+    d.accuracy = 7_500;
+    let mut history = History::default();
+    for k in 0..n {
+        summary.chart.digest = ChartDigest(from + k);
+        summary.chart.song = format!("made-up-{k}");
+        summary.time = 1_000.0 + k as f64;
+        history.add(format!("{:015}-{k:04}", 1_000 + k), summary.clone());
+        let job = level::Job {
+            song: summary.chart.song.clone(),
+            digests: vec![summary.chart.digest],
+        };
+        let curve = std::array::from_fn(|l| 0.50 + 0.05 * l as f64);
+        level::done(&job, &[(summary.chart.digest, Some(curve))]);
+    }
+    history
+}
+
+/// A chart's first two plays read their expectation at the player's level
+/// (round MC), once there are enough first plays; its third reads the
+/// usual, with bands as they were.
+#[test]
+fn a_chart_s_first_two_plays_are_read_at_the_player_s_level() {
+    use ddi_ui::state::expected::{self, level};
+    use ddi_ui::state::history::PlaySummary;
+    let _known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let song = bundled("beatucada");
+    let digest = song.chart_digest(CHART);
+    let settings = choosing(AnnouncerRemarks::Hybrid);
+    expected::forget();
+    expected::ask(digest);
+    expected::put(digest, expected::make(&song, CHART));
+    let from = 0x5345_5353_0000;
+    let few = first_plays(from, 9);
+    let before = |h: &_, s: &Settings| Remarks::before(h, true, &song, CHART, s);
+    let found = before(&few, &settings);
+    assert_eq!(found.level, None);
+    assert_eq!(
+        found.expectation,
+        Some(Err(Fallback::NoUsual {
+            finished: 0,
+            level: NoLevel::Few { charts: 9 }
+        }))
+    );
+    // Ten: the level, and the chart's own curve read there.
+    let mut history = first_plays(from, 10);
+    let levels = expected::make(&song, CHART).unwrap();
+    let at = Level {
+        at: 6.0,
+        charts: 10,
+    };
+    let height = level::expected(&levels, at).unwrap();
+    for finished in 0..2 {
+        let found = before(&history, &settings);
+        // (The first of the two counts too, at level 10: the median stays.)
+        let l = found.level.expect("a level");
+        assert!((l.at - 6.0).abs() < 1e-9, "{l:?}");
+        assert_eq!(l.charts, 10 + finished);
+        let e = found.expectation.unwrap().unwrap();
+        assert!((e.usual - height).abs() < 1e-9, "{finished}: {}", e.usual);
+        // Today's chosen: nothing looked for.
+        let today = before(&history, &voiced());
+        assert_eq!((today.expectation, today.level), (None, None));
+        // DDI Hard: the estimator's accuracies are of Normal.
+        let mut hard = settings.clone();
+        hard.ddi.difficulty = ddi_engine::rules::ddi::Difficulty::Hard;
+        assert_eq!(
+            before(&history, &hard).expectation,
+            Some(Err(Fallback::NoUsual {
+                finished: 0,
+                level: NoLevel::Rules
+            }))
+        );
+        let (p, _) = played(&settings, Remarks::default(), 1.0);
+        let mut s: PlaySummary = serde_json::from_str(p.entry.summary.as_deref().unwrap()).unwrap();
+        s.time = 5_000.0 + finished as f64;
+        history.add(format!("{:015}-0000", 5_000 + finished), s);
+    }
+    // The third play: the usual.
+    let third = before(&history, &settings);
+    assert_eq!(third.level, None);
+    assert!(third.expectation.unwrap().unwrap().usual > 0.95);
+    expected::forget();
+}
+
+/// Read at a level: the rule chosen in force with every edge of its bands
+/// [`LEVEL_WIDER`] as far out, kept and logged as a level's and no usual's;
+/// a play so says the same lines in a replay under today's.
+#[test]
+fn a_level_widens_the_bands_and_is_kept_logged_and_replayed() {
+    use ddi_log::testing::{capture, text};
+    use ddi_voice_director::Against;
+    for chosen in [AnnouncerRemarks::Hybrid, AnnouncerRemarks::ByPart] {
+        let r = |level| Remarks {
+            level,
+            ..remarks(chosen, Some(Ok(expected_at(0.95))))
+        };
+        let at = Level {
+            at: 5.5,
+            charts: 42,
+        };
+        let usual = r(None).decide(true, true, true, true);
+        let level = r(Some(at)).decide(true, true, true, true);
+        assert_eq!(level.rule(), usual.rule());
+        let read = |a: &Against| match a {
+            Against::Fixed(_) => unreachable!("a rule by part"),
+            Against::ByPart { rule, expectation } => (rule.clone(), expectation.clone()),
+            Against::Hybrid {
+                rule, expectation, ..
+            } => (rule.clone(), expectation.clone()),
+        };
+        let ((ru, eu), (rl, el)) = (read(&usual.against), read(&level.against));
+        assert_eq!(eu.usual, el.usual);
+        for (u, l) in eu.parts.iter().zip(&el.parts) {
+            assert_eq!((u.points, u.most), (l.points, l.most));
+            let (u, l) = (ru.edges(u.spread), rl.edges(l.spread));
+            for (u, l) in [
+                (u.under, l.under),
+                (u.over, l.over),
+                (u.far_over, l.far_over),
+            ] {
+                assert!((l - LEVEL_WIDER * u).abs() < 1e-12);
+            }
+        }
+        assert_eq!(
+            (ru.k, ru.on_fire, ru.praise_from, ru.never_rough_from),
+            (rl.k, rl.on_fire, rl.praise_from, rl.never_rough_from)
+        );
+        assert_eq!((usual.usual(), level.usual()), (Some(0.95), None));
+        // Kept: a build that knows no level reads the rest of it.
+        let kept = serde_json::to_value(level.kept()).unwrap();
+        assert_eq!(
+            kept["level"],
+            serde_json::json!({"at": 5.5, "charts": 42, "expected": 0.95, "wider": LEVEL_WIDER})
+        );
+        assert!(kept.get("usual").is_none() && kept.get("fallback").is_none());
+        let mut bad = kept.clone();
+        bad["level"] = "of another build".into();
+        let bad: ddi_ui::state::history::KeptRemarks = serde_json::from_value(bad).unwrap();
+        assert_eq!((bad.rule.as_str(), bad.level), (level.rule(), None));
+        // Logged: the decision as ever, then the level.
+        let cap = capture("ddi::announcer=debug");
+        crate::announcer::evaluation::log_decided(&level, 1);
+        let records = cap.records();
+        assert_eq!(records.len(), 2);
+        assert_eq!(text(&records[0], "usual").as_deref(), Some("None"));
+        assert_eq!(text(&records[0], "fallback").as_deref(), Some("none"));
+        assert_eq!(text(&records[1], "level").as_deref(), Some("5.5"));
+        assert_eq!(text(&records[1], "charts").as_deref(), Some("42"));
+    }
+    // A play read so (every sixtieth step missed, so far under 99%).
+    let settings = choosing(AnnouncerRemarks::Hybrid);
+    let at = Level {
+        at: 9.5,
+        charts: 50,
+    };
+    let r = Remarks {
+        level: Some(at),
+        ..remarks(AnnouncerRemarks::Hybrid, Some(Ok(expected_at(0.99))))
+    };
+    let (p, _) = played(&settings, r, 0.0);
+    let kept = p.record.remarks.as_ref().unwrap();
+    assert_eq!(kept.level.unwrap().charts, 50);
+    for (made, told) in [(Made::Stored, "stored"), (Made::Seeded, "told again")] {
+        let (_, said, s) = replay(&p, |_| {}, Some(voice(made, None, 0.0)), &voiced(), 0.03);
+        assert_eq!(said, p.said, "{told}");
+        assert_eq!(s.announcer_told(), told);
     }
 }

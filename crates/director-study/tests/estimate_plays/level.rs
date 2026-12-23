@@ -156,7 +156,7 @@ fn running(run: Run, all: &[f64], firsts: &[f64]) -> Option<f64> {
     match run {
         Run::Last { n, firsts: only } => {
             let v = if only { firsts } else { all };
-            (v.len() >= FROM).then(|| median(&v[v.len().saturating_sub(n)..]))
+            ddi_rating::level_of_last(v, n, FROM)
         }
         Run::Weighted { half_life } => (all.len() >= FROM).then(|| {
             let last = all.len() - 1;

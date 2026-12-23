@@ -341,6 +341,8 @@ pub(crate) fn rejudge(rules: &ddi_ui::state::settings::RuleChoice) {
 pub(crate) fn set_playing(on: bool) {
     // Chart ratings wait too (`crate::ratings`).
     ddi_ui::state::ratings::set_playing(on);
+    // And the player's level for the experimental remarks.
+    crate::expected::set_playing(on);
     if let Some(ms) = REWORKER.with(|r| r.borrow_mut().set_playing(on)) {
         schedule(ms);
     }
@@ -811,6 +813,8 @@ pub(crate) fn watch(watcher: Option<Rc<dyn Fn()>>) {
 /// Writes `__DDI_DEBUG.history` now (pages that do not draw keep it too),
 /// and tells the page that follows.
 pub(crate) fn publish() {
+    // A play kept: its chart's curve, where the player's level wants it.
+    crate::expected::make_level();
     if let Some(w) = WATCHER.with(|w| w.borrow().clone()) {
         w();
     }

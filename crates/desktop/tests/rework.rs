@@ -4,7 +4,10 @@
 //! plays folder with stale summaries, one under a song id that is gone
 //! (its chart found by content); nothing during a play; then each judged
 //! again on the history's thread to today's summary, written back to its
-//! file, its best no longer pending.
+//! file, its best no longer pending. And the player's level for the
+//! experimental remarks (`ddi_desktop::expected`, round MC): made of
+//! bundled charts' first plays on its own thread, only where the choice
+//! asks for it.
 
 mod common;
 use std::rc::Rc;
@@ -152,4 +155,112 @@ fn stale_plays_are_judged_again_off_the_event_loop() {
     let s: PlaySummary = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     assert_eq!(s.worked.unwrap().judge_version, JUDGE_VERSION);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The player's level (`ddi_desktop::expected::LevelCurves`): nothing is
+/// made with the choice at its default or during a play; chosen, the
+/// bundled charts first played are read and placed on its thread, one of
+/// them under a song id that is gone (found by content), and a chart
+/// nobody has is left out.
+#[test]
+fn the_level_is_made_of_first_plays_on_its_own_thread() {
+    use ddi_desktop::expected::LevelCurves;
+    use ddi_engine::rules::ddi::DdiScoreView;
+    use ddi_ui::state::expected::level::{self, FROM, NoLevel};
+    use ddi_ui::state::expected::may_read;
+    use ddi_ui::state::settings::{AnnouncerRemarks, Settings};
+
+    common::indexes();
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("level-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let rules = presets::ddi().key();
+    // A play's summary: every one made up from it, at 80%.
+    let song = ddi_desktop::play::load::read_chart("beatucada").unwrap();
+    let log = PlayLog::default();
+    let results = replay(&song, 1, &rules, &PlayOptions::default(), &log);
+    let record = PlayRecord {
+        version: RECORD_VERSION,
+        chart: ChartKey {
+            song: "beatucada".into(),
+            digest: song.chart_digest(1),
+            index: 1,
+        },
+        ruleset: rules.clone(),
+        options: PlayOptions::default(),
+        song_offset: 0.0,
+        setup: PlaySetup::default(),
+        settings: serde_json::Value::Null,
+        ended: Ending::Finished,
+        autoplay: None,
+        time: 1_000.0,
+        app_version: "0.1.0".into(),
+        judge_version: JUDGE_VERSION,
+        origin: None,
+        announcer: None,
+        remarks: None,
+    };
+    let (_, mut summary) = new_entry(play_id(1_000.0, 7), &record, &log, &results).unwrap();
+    summary.worked.as_mut().unwrap().score.ddi = Some(DdiScoreView::of(8_000, 10_000, 0));
+
+    let mut kept: Vec<(String, PlaySummary)> = Vec::new();
+    let mut charts = 0;
+    let mut keep = |song: &str, digest| {
+        let mut s = summary.clone();
+        s.time += kept.len() as f64;
+        s.chart.song = song.to_string();
+        s.chart.digest = digest;
+        kept.push((play_id(s.time, 7), s));
+    };
+    keep("a-song-nobody-has", ddi_chart::ChartDigest(1));
+    'charts: for id in ["beatucada", "into-my-dream", "some-things-must"] {
+        let song = ddi_desktop::play::load::read_chart(id).unwrap();
+        for i in (0..song.charts.len()).filter(|&i| may_read(&song, i)) {
+            let digest = song.chart_digest(i);
+            let id = if charts == 0 { "a-song-gone" } else { id };
+            keep(id, digest);
+            assert!(level::make(&song, &[digest])[0].1.is_some(), "placed");
+            charts += 1;
+            if charts == FROM {
+                break 'charts;
+            }
+        }
+    }
+    let plays = Plays::new(Rc::new(FilePlayStore::new(dir)));
+    plays.load(|r| r.unwrap());
+    plays.adopt(kept);
+
+    let (woken, wakes) = std::sync::mpsc::channel();
+    let woken = std::sync::Mutex::new(woken);
+    let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+        let _ = woken.lock().unwrap().send(());
+    });
+    let mut curves = LevelCurves::default();
+    let nothing = |curves: &mut LevelCurves, playing: bool| {
+        curves.poll(Some(&plays), playing, true, Some(&wake));
+        assert_eq!(level::status(), (0, 0, 0, false));
+    };
+    level::want(&Settings::default());
+    nothing(&mut curves, false);
+    level::want(&Settings {
+        announcer_remarks: AnnouncerRemarks::Hybrid,
+        ..Settings::default()
+    });
+    nothing(&mut curves, true);
+    let read = || level::read(&plays.history(), true, &rules);
+    assert_eq!(read(), Err(NoLevel::NotReady));
+    // A song at a time, the loop woken for each.
+    loop {
+        curves.poll(Some(&plays), false, true, Some(&wake));
+        if level::status().3 {
+            break;
+        }
+        assert!(level::status().2 > 0, "nothing is being made");
+        wakes.recv_timeout(Duration::from_secs(60)).unwrap();
+    }
+    let (known, out, busy, _) = level::status();
+    assert_eq!((known, out, busy), (FROM + 1, 1, 0));
+    let level = read().unwrap();
+    assert_eq!(level.charts, FROM);
+    assert!(level.at > 1.0 && level.at < 10.0, "{level:?}");
 }

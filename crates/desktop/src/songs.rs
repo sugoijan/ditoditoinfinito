@@ -1366,6 +1366,17 @@ impl Songs {
         }
     }
 
+    /// The curves the player's level wants made (`crate::expected`), once
+    /// the library knows its songs and never in a play.
+    pub fn level_curves(&self, curves: &mut crate::expected::LevelCurves, playing: bool) {
+        curves.poll(
+            self.plays.as_deref(),
+            playing,
+            self.listed_all(),
+            self.wake.borrow().as_ref(),
+        );
+    }
+
     /// Imports the plays of the export at `path` (`crate::history::
     /// Rework::import`); whether it started (none while one runs).
     pub fn import_plays(&self, path: PathBuf) -> bool {

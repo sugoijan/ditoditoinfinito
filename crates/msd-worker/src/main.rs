@@ -26,6 +26,13 @@
 //! levels, ms}`, `levels` ten arrays of `points, most, trend_sd` three by
 //! three (`ddi_rating::expected_parts`), or `{id, digest, outside, ms}`
 //! with the estimator's words where the chart is outside its domain.
+//!
+//! The curves the player's level is made of (round MC, the same page's):
+//! the page sends `{id, text, ext, place}` (`place` the digests of the
+//! charts wanted); the worker answers `{id, placed, ms}`, `placed` an
+//! array of `[digest, curve]` for each of them the simfile has (`curve`
+//! ten numbers, `ddi_rating::curve`, or `null` where the chart is outside
+//! the estimator's domain), or `{id, error, ms}`.
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
@@ -90,6 +97,41 @@ fn main() {
                         }
                         Err(why) => set(&msg, "outside", &JsValue::from_str(&why)),
                     }
+                }
+                Err(e) => set(&msg, "error", &JsValue::from_str(&e.to_string())),
+            }
+            set(&msg, "ms", &JsValue::from(js_sys::Date::now() - began));
+            let _ = reply.post_message(&msg);
+            return;
+        }
+        // A song's curves for the player's level (round MC).
+        if let Some(wanted) = get("place").filter(|v| v.is_object()) {
+            let wanted: Vec<String> = Array::from(&wanted)
+                .iter()
+                .filter_map(|v| v.as_string())
+                .collect();
+            let began = js_sys::Date::now();
+            let msg = Object::new();
+            set(&msg, "id", &id);
+            match ddi_chart::formats::sm::parse_simfile(&text, &ext.to_ascii_lowercase()) {
+                Ok(song) => {
+                    let placed = Array::new();
+                    for index in 0..song.charts.len() {
+                        let digest = song.chart_digest(index).to_string();
+                        if !wanted.contains(&digest) {
+                            continue;
+                        }
+                        let curve = match ddi_rating::curve(&song, index) {
+                            Ok(c) => c
+                                .iter()
+                                .map(|v| JsValue::from(*v))
+                                .collect::<Array>()
+                                .into(),
+                            Err(_) => JsValue::NULL,
+                        };
+                        placed.push(&Array::of2(&JsValue::from_str(&digest), &curve));
+                    }
+                    set(&msg, "placed", &placed);
                 }
                 Err(e) => set(&msg, "error", &JsValue::from_str(&e.to_string())),
             }

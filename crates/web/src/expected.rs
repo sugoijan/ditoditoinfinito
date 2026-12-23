@@ -14,11 +14,20 @@
 //! (`ddi::announcer`, a warning; no address, no song), and named again by
 //! the play that falls back on it. A lost worker's charts are asked again
 //! at their next prompt; one that failed by itself is not ([`gave_up`]).
+//!
+//! The same worker makes the curves of the player's level, which a
+//! chart's first two plays read in the usual's place (round MC,
+//! `ddi_ui::state::expected::level`; [`make_level`]): the charts first
+//! played, one song at a time and none during a play, so that a prompt's
+//! chart waits for one song at most, and the song list's ratings, whose
+//! worker is another, for none. A share's song is not fetched for it, and
+//! a kept folder not asked for: their charts are left out.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use ddi_chart::{ChartDigest, Song};
+use ddi_ui::state::expected::level::{self, Curve, Job};
 use ddi_ui::state::expected::{self, Levels, Missing, PartPoints};
 use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect};
@@ -46,9 +55,17 @@ const FETCH_MS: u32 = 60_000;
 /// one too long costs nothing a play waits for.
 const ANSWER_MS: u32 = 60_000;
 
-/// A chart asked of the worker.
+/// What the worker is asked to make.
+enum What {
+    /// A chart's expectation by part.
+    Chart(ChartDigest),
+    /// The curves of a song's charts, for the player's level.
+    Level(Job),
+}
+
+/// A chart, or a song for the level, asked of the worker.
 struct Asked {
-    digest: ChartDigest,
+    what: What,
     /// Its answer's timer ([`ANSWER_MS`]), from when it was sent: none
     /// while it waits for the worker to be ready, which has times of its
     /// own ([`FETCH_MS`], [`READY_MS`]).
@@ -77,10 +94,15 @@ struct State {
     /// Charts made, and the worker's time making them, ms.
     made: u32,
     ms: f64,
+    /// The level's songs made, and the worker's time making them, ms.
+    level_made: u32,
+    level_ms: f64,
 }
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::default();
+    /// A play is on: nothing is made for the level.
+    static PLAYING: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Chart `chart` of `song` is to be read by part (`expected::to_make`
@@ -96,12 +118,6 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
     let set = |k: &str, v: &JsValue| {
         let _ = Reflect::set(&msg, &JsValue::from_str(k), v);
     };
-    let id = STATE.with_borrow_mut(|s| {
-        s.next = s.next.wrapping_add(1);
-        s.asked.insert(s.next, Asked { digest, late: None });
-        s.next
-    });
-    set("id", &JsValue::from(id));
     set("text", &JsValue::from_str(&text));
     set("ext", &JsValue::from_str("ssc"));
     set("expect", &JsValue::from(0.0));
@@ -110,6 +126,92 @@ pub(crate) fn make(song: &Song, chart: usize, digest: ChartDigest) {
         b.push(&JsValue::from(at as f64));
     }
     set("bounds", &b);
+    send(What::Chart(digest), msg);
+}
+
+/// A play is on (nothing is made for the level) or over (it goes on).
+pub(crate) fn set_playing(on: bool) {
+    PLAYING.set(on);
+    make_level();
+}
+
+/// The next song the player's level wants (`level::next`: none where the
+/// choice asks for no level) read and sent to the worker. Called as the
+/// history changes, a page shows, a play ends and an answer comes.
+pub(crate) fn make_level() {
+    if !level::wanted() {
+        return;
+    }
+    let plays = crate::history::plays();
+    let Some(job) = level::next(&plays.history(), plays.loaded(), PLAYING.get()) else {
+        return;
+    };
+    wasm_bindgen_futures::spawn_local(async move {
+        let text = level_text(&job).await;
+        if PLAYING.get() {
+            level::give_back(&job);
+            return;
+        }
+        let Some((text, ext)) = text else {
+            // Not read: its charts left out, and the next song's turn.
+            level::done(&job, &[]);
+            make_level();
+            return;
+        };
+        let msg = Object::new();
+        let set = |k: &str, v: &JsValue| {
+            let _ = Reflect::set(&msg, &JsValue::from_str(k), v);
+        };
+        set("text", &JsValue::from_str(&text));
+        set("ext", &JsValue::from_str(&ext));
+        let place = Array::new();
+        for d in &job.digests {
+            place.push(&JsValue::from_str(&d.to_string()));
+        }
+        set("place", &place);
+        send(What::Level(job), msg);
+    });
+}
+
+/// `job`'s song as a simfile's text and its extension: as it was imported
+/// where it is one, else written ([`ddi_ui::state::ratings::rating_simfile`]);
+/// where the song is gone, or a share's (which would be fetched), one of
+/// the library's with a chart of the same contents.
+async fn level_text(job: &Job) -> Option<(String, String)> {
+    let mut tried = None;
+    if crate::share::parse_song_id(&job.song).is_none() {
+        tried = level_text_of(&job.song, job).await;
+    }
+    if tried.is_none()
+        && let Some(id) = crate::songs::find_by_digest(&job.digests).await
+        && id != job.song
+    {
+        tried = level_text_of(&id, job).await;
+    }
+    tried
+}
+
+async fn level_text_of(id: &str, job: &Job) -> Option<(String, String)> {
+    if let Ok(text) = crate::songs::chart_text(id).await {
+        return Some(text);
+    }
+    let song = crate::songs::load_chart(id).await.ok()?;
+    let charts: Vec<usize> = (0..song.charts.len())
+        .filter(|&i| job.digests.contains(&song.chart_digest(i)))
+        .collect();
+    let (text, _) = ddi_ui::state::ratings::rating_simfile(&song, &charts);
+    Some((text, "ssc".to_string()))
+}
+
+/// Sends `msg` (`what`'s, its id not set yet) to the worker, started
+/// where there is none.
+fn send(what: What, msg: Object) {
+    let id = STATE.with_borrow_mut(|s| {
+        s.next = s.next.wrapping_add(1);
+        s.asked.insert(s.next, Asked { what, late: None });
+        s.next
+    });
+    let _ = Reflect::set(&msg, &JsValue::from_str("id"), &JsValue::from(id));
     let posted = STATE.with_borrow_mut(|s| match &s.worker {
         Some(w) if w.ready => {
             let sent = w.worker.post_message(&msg).is_ok();
@@ -185,13 +287,27 @@ fn start() {
 /// The worker is gone, or never came (`why`: its kind): what it was asked
 /// failed (asked again with the next play's chart).
 fn lost(why: &'static str) {
-    let asked: Vec<ChartDigest> = STATE.with_borrow_mut(|s| {
-        s.worker = None;
+    let (ran, asked) = STATE.with_borrow_mut(|s| {
+        let ran = s.worker.take().is_some_and(|w| w.ready);
         s.starting = None;
         s.queued.clear();
-        s.asked.drain().map(|(_, asked)| asked.digest).collect()
+        (
+            ran,
+            s.asked.drain().map(|(_, a)| a.what).collect::<Vec<_>>(),
+        )
     });
-    failed(&asked, why);
+    let mut charts = Vec::new();
+    for what in asked {
+        match what {
+            What::Chart(digest) => charts.push(digest),
+            // Lost over this song: left out, and the others go on. Never
+            // started: no level this session (each song would try again).
+            What::Level(job) if ran => level::done(&job, &[]),
+            What::Level(job) => level::stop(&job),
+        }
+    }
+    failed(&charts, why);
+    make_level();
 }
 
 /// `charts`' expectations failed (`why`: its kind, fixed English words;
@@ -253,8 +369,15 @@ fn heard(data: JsValue) {
     let Some(id) = get("id").and_then(|v| v.as_f64()).map(|v| v as u32) else {
         return;
     };
-    let Some(Asked { digest, .. }) = STATE.with_borrow_mut(|s| s.asked.remove(&id)) else {
+    let Some(Asked { what, .. }) = STATE.with_borrow_mut(|s| s.asked.remove(&id)) else {
         return;
+    };
+    let digest = match what {
+        What::Chart(digest) => digest,
+        What::Level(job) => {
+            placed(&job, &data);
+            return;
+        }
     };
     if let Some(ms) = get("ms").and_then(|v| v.as_f64()) {
         STATE.with_borrow_mut(|s| {
@@ -283,6 +406,38 @@ fn heard(data: JsValue) {
     } else {
         gave_up(digest, "the worker's answer did not read");
     }
+    if STATE.with_borrow(|s| s.asked.is_empty()) {
+        idle_later();
+    }
+}
+
+/// The worker's answer `data` to the level's `job`: its charts' curves (one
+/// not answered, or of a text that did not read, left out), and the next
+/// song's turn.
+fn placed(job: &Job, data: &JsValue) {
+    let get = |k: &str| Reflect::get(data, &JsValue::from_str(k)).ok();
+    if let Some(ms) = get("ms").and_then(|v| v.as_f64()) {
+        STATE.with_borrow_mut(|s| {
+            s.level_made += 1;
+            s.level_ms += ms;
+        });
+    }
+    let made: Vec<Curve> = get("placed")
+        .filter(|v| v.is_object())
+        .map(|v| Array::from(&v))
+        .into_iter()
+        .flat_map(|a| a.to_vec())
+        .filter_map(|entry| {
+            let entry = Array::from(&entry);
+            let digest = entry.get(0).as_string()?.parse().ok()?;
+            let curve: Option<Vec<f64>> = Some(entry.get(1))
+                .filter(|v| v.is_object())
+                .map(|v| Array::from(&v).iter().filter_map(|v| v.as_f64()).collect());
+            Some((digest, curve.and_then(|c| c.try_into().ok())))
+        })
+        .collect();
+    level::done(job, &made);
+    make_level();
     if STATE.with_borrow(|s| s.asked.is_empty()) {
         idle_later();
     }
@@ -324,5 +479,21 @@ pub(crate) fn debug_into(obj: &Object) {
     set("made", &JsValue::from(made));
     set("ms", &JsValue::from(ms));
     set("waiting", &JsValue::from(waiting as u32));
+    // The player's level: only where the choice asks for one.
+    if level::wanted() {
+        let l = Object::new();
+        let set = |k: &str, v: &JsValue| {
+            let _ = Reflect::set(&l, &JsValue::from_str(k), v);
+        };
+        let (known, out, busy, over) = level::status();
+        set("known", &JsValue::from(known as u32));
+        set("out", &JsValue::from(out as u32));
+        set("busy", &JsValue::from(busy as u32));
+        set("over", &JsValue::from(over));
+        let (songs, ms) = STATE.with_borrow(|s| (s.level_made, s.level_ms));
+        set("songs", &JsValue::from(songs));
+        set("ms", &JsValue::from(ms));
+        let _ = Reflect::set(&o, &JsValue::from_str("level"), &l);
+    }
     let _ = Reflect::set(obj, &JsValue::from_str("expected"), &o);
 }

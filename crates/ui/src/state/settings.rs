@@ -907,8 +907,9 @@ pub fn give_hidden(rules_first: Option<bool>, watch_link: Option<bool>) {
 /// (round E5b, the experimental settings' `announcer.remarks`; names and
 /// words PROPOSED): plan `announcer-revamp`, section 2.6, and plan
 /// `ddi-estimator`, 3c to 3e. Under DDI, in a Freeplay play of a person's
-/// own alone, on a chart the estimator reads by part, with a usual; any
-/// other play reads today's bands whatever is chosen.
+/// own alone, on a chart the estimator reads by part, with a usual (or, on
+/// a chart's first two plays, the player's level on other charts, round
+/// MC); any other play reads today's bands whatever is chosen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AnnouncerRemarks {
@@ -2084,11 +2085,14 @@ impl Settings {
     /// Speaks the settings' language (`ddi_l10n::choose`) at their level
     /// (`ddi_l10n::set_advanced`: each message's plain wording at Basic,
     /// its Advanced one with Show advanced options On), and shows DDI's
-    /// judgment words as they choose ([`Settings::judgment_words`]).
+    /// judgment words as they choose ([`Settings::judgment_words`]); and
+    /// says whether the experimental remarks ask for the player's level
+    /// (both shells call this as they start).
     pub fn choose_language(&self) -> &'static ddi_l10n::Language {
         ddi_l10n::set_advanced(self.level == Level::Advanced);
         ddi_l10n::judgments::set_words(self.judgment_words.words());
         self.show_ratings();
+        crate::state::expected::level::want(self);
         ddi_l10n::choose(self.language.as_deref())
     }
 

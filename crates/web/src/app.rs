@@ -174,6 +174,8 @@ impl App {
         // turned On in Options (`Settings::show_ratings`) starts them on
         // the way back, not only at the next load.
         crate::ratings::kick();
+        // The player's level too, where Experimental was turned on.
+        crate::expected::make_level();
         let losses = crate::web::screen::losses();
         let key = match &self.route {
             Route::Play(_) | Route::CalibrateRun { .. } | Route::MpWatchStage { .. } => {

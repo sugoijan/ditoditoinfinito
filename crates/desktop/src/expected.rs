@@ -7,9 +7,21 @@
 //! its kind as it fails ([`failed`]) and named again by the play that
 //! falls back on it. A chart the estimator panicked on is not asked again
 //! this session (it would panic again); one no thread was had for is.
+//!
+//! And the player's level, which a chart's first two plays read in the
+//! usual's place (round MC, `ddi_ui::state::expected::level`): the curves
+//! of the charts first played, made a song at a time on one thread of
+//! their own ([`LevelCurves::poll`], from the event loop beside the
+//! ratings), apart from the ratings' and from the thread a prompt's own
+//! expectation is made on, so that neither waits for the other.
+
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 use ddi_chart::{ChartDigest, Song};
+use ddi_ui::state::expected::level::{self, Curve, Job};
 use ddi_ui::state::expected::{self, Levels, Missing};
+use ddi_ui::state::history::Plays;
 
 /// Chart `chart` of `song` is to be read by part (`expected::to_make`
 /// said so, with its `digest`): made on a thread.
@@ -57,6 +69,92 @@ fn failed(digest: ChartDigest, why: &'static str, error: Option<&std::io::Error>
         "the remarks' expectation failed"
     );
     expected::put(digest, Err(Missing::Failed(why.into())));
+}
+
+/// The level's thread: the songs it is handed, and what it made of each.
+type LevelThread = (Sender<Job>, Receiver<(Job, Vec<Curve>)>);
+
+/// The curves the player's level is made of, made on a thread started with
+/// the first song it wants.
+#[derive(Default)]
+pub struct LevelCurves {
+    worker: Option<LevelThread>,
+}
+
+impl LevelCurves {
+    /// Takes the thread's answers, and hands it the next song the level
+    /// wants (none while `playing`, before `plays` are read, or before the
+    /// library is `ready`: a song is not looked for while it is scanned).
+    /// Nothing at all where no level is asked for (the choice at its
+    /// default). `wake` wakes the loop when the thread answers.
+    pub fn poll(
+        &mut self,
+        plays: Option<&Plays>,
+        playing: bool,
+        ready: bool,
+        wake: Option<&Arc<dyn Fn() + Send + Sync>>,
+    ) {
+        if !level::wanted() && self.worker.is_none() {
+            return;
+        }
+        if let Some((_, answers)) = &self.worker {
+            while let Ok((job, made)) = answers.try_recv() {
+                level::done(&job, &made);
+            }
+        }
+        let Some(plays) = plays.filter(|_| ready) else {
+            return;
+        };
+        let Some(job) = level::next(&plays.history(), plays.loaded(), playing) else {
+            return;
+        };
+        if self.worker.is_none() {
+            self.worker = level_thread(wake.cloned());
+        }
+        let gone = match &self.worker {
+            Some((jobs, _)) => jobs.send(job).err().map(|e| e.0),
+            None => Some(job),
+        };
+        if let Some(job) = gone {
+            level::stop(&job);
+            self.worker = None;
+        }
+    }
+}
+
+/// The thread the level's curves are made on, and its answers; none (said
+/// in the log) where there is no thread to be had.
+fn level_thread(wake: Option<Arc<dyn Fn() + Send + Sync>>) -> Option<LevelThread> {
+    let (jobs, take) = channel::<Job>();
+    let (give, answers) = channel();
+    let spawned = std::thread::Builder::new()
+        .name("ddi-level".into())
+        .spawn(move || {
+            for job in take {
+                // A song that does not read, or panics: its charts left out.
+                let made = std::panic::catch_unwind(|| {
+                    crate::history::read_chart(&job.song, &job.digests)
+                        .map(|song| level::make(&song, &job.digests))
+                        .unwrap_or_default()
+                })
+                .unwrap_or_default();
+                if give.send((job, made)).is_err() {
+                    return;
+                }
+                if let Some(w) = &wake {
+                    w();
+                }
+            }
+        });
+    if let Err(e) = spawned {
+        ddi_log::warn!(
+            target: "ddi::announcer",
+            error = %ddi_session::said::io(&e),
+            "no thread: no level of the player's for the remarks"
+        );
+        return None;
+    }
+    Some((jobs, answers))
 }
 
 #[cfg(test)]

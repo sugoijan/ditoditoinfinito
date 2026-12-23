@@ -48,9 +48,6 @@
 //! `FilePlayStore`).
 
 use ddi_chart::{NoteKind, Song};
-// A curve of the ten levels made monotone, and read at a level (the
-// expected accuracy there): the study's.
-use ddi_director_study::expect::{at_level, monotone};
 use ddi_engine::cpu::{
     CPU_LEVELS_V2, CpuPlay, MINE_RESPONSE_V0, Plan, SKILL_NAMES, Skills, Strength,
 };
@@ -58,6 +55,11 @@ use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty};
 use ddi_engine::transform::Turn;
 use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
+// A play placed on a curve of the ten levels, and the curve read at a
+// level (the expected accuracy there): the game's own.
+use ddi_rating::{at_level, placement};
+// Whether a play was judged as the estimate is: the game's own.
+use ddi_ui::state::expected::level::reads as is_target;
 use ddi_ui::state::history::{
     Ask, Ending, PlayEntry, PlayLog, PlayRecord, PlaySummary, RulesetKey, Worked, new_entry,
     play_id, replay, rework,
@@ -84,15 +86,6 @@ const TARGET: DdiOptions = DdiOptions {
 
 fn target_key() -> RulesetKey {
     ddi::ruleset(&TARGET).key()
-}
-
-/// Whether `key` judges as DDI Normal with Boos off (Practice either way:
-/// it changes only what zero life does).
-fn is_target(key: &RulesetKey) -> bool {
-    key.id == ddi::ID
-        && key
-            .ddi
-            .is_some_and(|o| o.difficulty == Difficulty::Normal && !o.boos)
 }
 
 /// The fewest plays (or charts, where a chart gives one number) the tools
@@ -245,25 +238,6 @@ fn chart_facts(song: &Song, index: usize) -> Result<ChartFacts, String> {
         kind,
         notes,
     })
-}
-
-/// The CPU level (1 to 10) whose expected accuracy on `curve` is `acc`,
-/// and whether it was below level 1's (-1) or above level 10's (1).
-fn placement(curve: &[f64; 10], acc: f64) -> (f64, i8) {
-    let m = monotone(curve);
-    if acc < m[0] {
-        return (1.0, -1);
-    }
-    if acc > m[9] {
-        return (10.0, 1);
-    }
-    for i in 0..9 {
-        if acc <= m[i + 1] && m[i + 1] > m[i] && acc >= m[i] {
-            return (i as f64 + 1.0 + (acc - m[i]) / (m[i + 1] - m[i]), 0);
-        }
-    }
-    // Flat at `acc` from level 1 (it equals level 1's).
-    (1.0, 0)
 }
 
 /// The study's median ([`ddi_director_study::expect::median`]), not a
