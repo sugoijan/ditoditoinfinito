@@ -58,6 +58,10 @@ const SCENARIOS: &[&str] = &[
     // Dropped where cleared would be (review 8): after the last one
     // standing settled the stage.
     "stage-mark-after-last-standing",
+    // A lamp above Clear is told there; not where the pack lacks its line
+    // and it would come down to cleared.
+    "stage-lamp-after-last-standing",
+    "stage-lamp-after-last-standing-no-line",
     // A stage of two won by a knockout (review 8's follow-up): the
     // knockout's line in place of last one standing, and the pack without
     // it saying last one standing.

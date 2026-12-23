@@ -824,8 +824,8 @@ impl<'a> Director<'a> {
             // after (review 9: one raised before the line that settles
             // the stage started said the knockout of two a second time).
             if self.place == Place::Stage
-                && p.kind.has(Tag::PlayOutcome)
                 && let Some(by) = self.settled
+                && self.rules.tells_play_outcome(&p.kind, &p.line)
             {
                 self.drop_entry(w.entry, t, Reason::OutcomeTold { by: Some(by) });
                 continue;
@@ -1402,10 +1402,10 @@ impl<'a> Director<'a> {
             ..
         } = p;
         // The stage's outcome for the player already said: the play's own
-        // is not said after it.
+        // is not said after it, whichever moment came to its line.
         if self.place == Place::Stage
-            && kind.has(Tag::PlayOutcome)
             && let Some(by) = self.settled
+            && self.rules.tells_play_outcome(&kind, &line)
         {
             self.drop_entry(id, t, Reason::OutcomeTold { by: Some(by) });
             return;

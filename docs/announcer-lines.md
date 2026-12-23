@@ -627,7 +627,10 @@ end. `cleared` and
 are out, with `battle eliminated` or `failed` in its place; you are the
 last one standing before the song's end, or `battle mark knockout` said
 in its place): that line stands, so a chart's clear is never heard
-after a win. A quit stage still says
+after a win. A lamp above a plain clear is still said then, at the end
+of your own play, and by its own line or one of a full combo's: where a
+pack has none of them and would come down to `gameplay cleared`,
+nothing is said (since 2026-12-23). A quit stage still says
 `evaluation quit`.
 
 On a stage's results (since 2026-12-16) the grade's line is said as the

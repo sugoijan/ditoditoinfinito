@@ -2803,8 +2803,9 @@ mod tests {
             (dump.len(), ddi_library::pack::fnv1a64(dump.as_bytes())),
             // (Review 8's follow-up: the sentences of last one standing
             // and the knockout say the knockout in a stage of two. Then:
-            // never in trouble's says a shock still to come.)
-            (2581884, 13328535017813940563),
+            // never in trouble's says a shock still to come, and last one
+            // standing's what is still said after it.)
+            (2585316, 17579741259022268143),
             "{}",
             &dump[..dump.len().min(4000)]
         );

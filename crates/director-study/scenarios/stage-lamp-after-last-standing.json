@@ -1,0 +1,57 @@
+{
+  "id": "stage-lamp-after-last-standing",
+  "title": "A stage's end: a full combo's lamp after the last one standing",
+  "place": "stage",
+  "from": 20.0,
+  "to": 40.0,
+  "about": "A battle stage's end where a line settled the stage first, as in stage-mark-after-last-standing (the last opponent goes out at 22), and the play ends with a Full Combo: the player's own lamp is news the winning line did not say, so at the play's end its line is said. A plain clear and a mark are not. On the results the grade's line, first in the stage, then the lead in the match.",
+  "happenings": [
+    {
+      "what": "battle",
+      "at": 1.0,
+      "event": "stage_begin"
+    },
+    {
+      "what": "first_note",
+      "at": 4.0
+    },
+    {
+      "what": "battle",
+      "at": 12.0,
+      "event": "attack_incoming"
+    },
+    {
+      "what": "hit",
+      "at": 20.0,
+      "combo": 200
+    },
+    {
+      "what": "battle",
+      "at": 22.0,
+      "event": "last_one_standing"
+    },
+    {
+      "what": "play_end",
+      "at": 30.0,
+      "outcome": "cleared"
+    },
+    {
+      "what": "results_open",
+      "at": 31.0,
+      "grade": "A",
+      "place": "stage",
+      "facts": {
+        "lamp": "full_combo",
+        "marks": [
+          "knockout"
+        ]
+      },
+      "standing": {
+        "place": 1,
+        "before": 2,
+        "after": 1,
+        "confirmed": 0.4
+      }
+    }
+  ]
+}

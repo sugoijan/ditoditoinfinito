@@ -2484,6 +2484,90 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_last_one_standing() {
     assert_eq!(r.trace[1].fate, Fate::Said);
 }
 
+/// What the play's end still says once a line has settled the stage (the
+/// last one standing; the knockout of two in its place), decided by the
+/// line it comes to and not by the moment that asked: a lamp above a plain
+/// Clear is told; a plain Clear, Absolute Dito (cleared is its line) and a
+/// mark are not; nor is a lamp whose line the pack lacks and which comes
+/// down to cleared (a clear is never heard after a win). The same where
+/// the end's line waited behind the settling one. Settled by nothing, each
+/// is said.
+#[test]
+fn after_a_win_a_lamp_is_told_and_cleared_never() {
+    const FULL_COMBO: &str = "gameplay lamp full combo";
+    const BREAK_FLAG: &str = "gameplay lamp break flag";
+    const DODGED: &str = "battle mark every shock dodged";
+    let mut p = pack(false);
+    for id in [
+        FULL_COMBO,
+        BREAK_FLAG,
+        DODGED,
+        "battle mark knockout",
+        "battle last one standing",
+    ] {
+        p.lines.retain(|l| l.id != id);
+        p.lines.push(line(id, 1.6, 1.0));
+    }
+    p.lines.retain(|l| !l.id.contains("full combo w"));
+    p.fallbacks.insert(
+        FULL_COMBO.into(),
+        vec!["gameplay full combo w3".into(), "gameplay cleared".into()],
+    );
+    let bare = {
+        let mut q = p.clone();
+        let lacks = [FULL_COMBO, BREAK_FLAG, DODGED];
+        q.lines.retain(|l| !lacks.contains(&l.id.as_str()));
+        q
+    };
+    let end = |kind: &str, line: Option<&str>| Moment {
+        line: line.map(str::to_string),
+        ..m(30.0, kind)
+    };
+    let cleared = "gameplay cleared";
+    for (pack, moment, comes_to, after_a_win) in [
+        (&p, end("end_lamp", Some(FULL_COMBO)), FULL_COMBO, true),
+        (&p, end("end_lamp", Some(BREAK_FLAG)), BREAK_FLAG, true),
+        // A plain Clear, and Absolute Dito.
+        (&p, end("cleared", None), cleared, false),
+        (&p, end("end_mark", Some(DODGED)), DODGED, false),
+        // A pack without the lamp's line, the mark's.
+        (&bare, end("end_lamp", Some(FULL_COMBO)), cleared, false),
+        (&bare, end("end_lamp", Some(BREAK_FLAG)), cleared, false),
+        (&bare, end("end_mark", Some(DODGED)), cleared, false),
+    ] {
+        let rules = Rules::default();
+        let alone = run(&rules, pack, Place::Stage, std::slice::from_ref(&moment));
+        assert_eq!(alone.trace[0].line.as_deref(), Some(comes_to));
+        assert_eq!(alone.trace[0].fate, Fate::Said, "{comes_to}");
+        for settles in ["last_one_standing", "knockout_standing"] {
+            // Long before the end; and at the end's own second, behind an
+            // attack's line, the settling one waiting too.
+            let long = vec![m(20.0, settles), moment.clone()];
+            let close = vec![m(28.8, "attack_incoming"), m(29.4, settles), moment.clone()];
+            for moments in [long, close] {
+                let r = run(&rules, pack, Place::Stage, &moments);
+                let n = moments.len();
+                let what = format!("{settles}, {comes_to}, of {n}: {:?}", r.trace);
+                let said = |e: &Entry| matches!(e.fate, Fate::Said | Fate::WaitedThenSaid);
+                assert!(said(&r.trace[n - 2]), "{what}");
+                assert_eq!(said(&r.trace[n - 1]), after_a_win, "{what}");
+                if !after_a_win {
+                    assert!(
+                        matches!(
+                            r.trace[n - 1].steps.last(),
+                            Some(Step::Dropped {
+                                reason: Reason::OutcomeTold { .. },
+                                ..
+                            })
+                        ),
+                        "{what}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The stage's outcome is told once (review 9): decided within a line's
 /// length of the play's end while another line speaks, the knockout of
 /// two waits, and the play's own outcome (its mark, cleared) is raised

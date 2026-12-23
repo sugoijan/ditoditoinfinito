@@ -752,6 +752,43 @@ fn a_stage_of_two_won_with_no_attack_active_says_the_last_one_standing() {
     assert!(entries_of(&s, KNOCKOUT).iter().all(outcome_told));
 }
 
+/// Once the stage is won, by the last one standing's line (seven CPUs) or
+/// the knockout's in a stage of two, a lamp above a plain Clear is still
+/// told at the end of the player's own play (autoplayed a little late: a
+/// full combo), after the winning line; the tests above have the rest (a
+/// mark and Absolute Dito's cleared are not). A pack that lacks the lamp's
+/// lines, whose last fallback is cleared, says nothing there.
+#[test]
+fn a_lamp_above_clear_is_told_after_a_win_and_never_as_cleared() {
+    let song = bundled("beatucada");
+    let lamps = [
+        "gameplay lamp full combo",
+        "gameplay lamp great flag",
+        "gameplay lamp glorious full combo",
+        "gameplay lamp glorious flag",
+        "gameplay lamp amazing full combo",
+    ];
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let all: Vec<&str> = folders.iter().copied().chain(lamps).collect();
+    // (In the stage of two an attack is on the other as they go out only
+    // for a player this little late.)
+    for (cpus, late, won) in [(7, 0.03, STANDING), (1, 0.012, KNOCKOUT)] {
+        let order = on_hard(&song, cpus, 1);
+        let s = voiced(&song, &order, late, &[], voice_of(&all));
+        assert!(s.battle().unwrap().won());
+        let l = lamp(&s).unwrap();
+        assert!(l >= ddi_engine::rules::ddi::Lamp::FullCombo, "{l:?}");
+        let line = crate::announcer::moments::lamp_line(l).expect("not the top lamp");
+        assert_eq!(said_by(&s), [won.to_string(), line.folder()], "{l:?}");
+        // Without the lamps' lines: cleared's place, dropped.
+        let s = voiced(&song, &order, late, &[], voice_of(&folders));
+        assert_eq!(said_by(&s), [won], "{l:?}");
+        let asked = entries_of(&s, &line.folder());
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert!(outcome_told(&asked[0]), "{:?}", asked[0]);
+    }
+}
+
 // ---- Round A1: the marks reach the stage's results ----
 
 /// Every mark the play earned, as its end moment read them, goes with the
