@@ -64,9 +64,7 @@ use crate::widgets::{part, set_image, set_text};
 mod stage_mode;
 #[cfg(test)]
 pub use stage_mode::{choose_tab, forget_tab, opening_tab};
-pub use stage_mode::{
-    MARKS_LOOK, MarksLook, StageRowView, StageView, Tab, TableView, picture_marks_as,
-};
+pub use stage_mode::{StageRowView, StageView, Tab, TableView};
 pub(crate) use stage_mode::{
     TableWho, move_lead as stage_move_icon, standings as stage_standings, view_of as stage_view_of,
 };
