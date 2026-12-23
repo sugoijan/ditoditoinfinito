@@ -13,6 +13,7 @@ use super::{
     Asks, ChartDigest, History, Imported, Judged, PlayEntry, PlayLog, PlayRecord, PlayStore,
     PlaySummary, new_entry, rework,
 };
+use crate::state::achievements::{self, Live, Lives};
 use crate::state::settings::RuleChoice;
 
 /// The plays kept, in memory and in a store.
@@ -28,6 +29,9 @@ pub struct Plays {
     unmatched: RefCell<HashSet<String>>,
     /// Bumped on every change, for views to notice.
     generation: Cell<u64>,
+    /// What the achievements learnt of the plays' life this run
+    /// (`state::achievements`).
+    lives: Lives,
 }
 
 impl Plays {
@@ -39,6 +43,7 @@ impl Plays {
             failed: Cell::new(false),
             unmatched: RefCell::new(HashSet::new()),
             generation: Cell::new(0),
+            lives: Lives::default(),
         })
     }
 
@@ -136,6 +141,7 @@ impl Plays {
     }
 
     /// Keeps a play: in memory at once, in the store behind. Its summary.
+    /// A shell keeps the one it just ended by [`Plays::record_played`].
     pub fn record(
         self: &Rc<Self>,
         id: String,
@@ -160,6 +166,53 @@ impl Plays {
             }),
         );
         Ok(summary)
+    }
+
+    /// Keeps a play just made here ([`Plays::record`]), as it reaches its
+    /// results, and awards the goals it earns (`state::achievements`),
+    /// kept or not: its results show either way. `song` is its song, as
+    /// stored.
+    pub fn record_played(
+        self: &Rc<Self>,
+        id: String,
+        record: &PlayRecord,
+        log: &PlayLog,
+        results: &Results,
+        song: &Song,
+        done: impl FnOnce(Result<(), String>) + 'static,
+    ) -> Result<PlaySummary, String> {
+        let kept = self.record(id.clone(), record, log, results, done);
+        let live = Live {
+            record,
+            results,
+            song,
+        };
+        if live.counts() {
+            self.lives.learn(&id, &live);
+            let read = achievements::award(Some(live), &self.history(), &self.lives, record.time);
+            self.read_lives(read, record.time);
+        }
+        kept
+    }
+
+    /// Reads whether the kept plays `ids` ran out of life, and awards what
+    /// their clears earn, as of the play that ended at `at`.
+    fn read_lives(self: &Rc<Self>, ids: Vec<String>, at: f64) {
+        if ids.is_empty() {
+            return;
+        }
+        let me = self.clone();
+        self.store.records(
+            ids.clone(),
+            Box::new(move |r| {
+                // A store that does not answer now is asked again as the
+                // next play ends.
+                if let Ok(entries) = r {
+                    me.lives.read(ids, &entries);
+                    achievements::award(None, &me.history(), &me.lives, at);
+                }
+            }),
+        );
     }
 
     /// Keeps imported plays ([`super::PlayImport::take`]'s) that are not

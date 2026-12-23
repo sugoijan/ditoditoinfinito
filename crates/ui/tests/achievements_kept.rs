@@ -1,16 +1,15 @@
-//! The achievements asked of the play history (round B1, a study): a
-//! kept play made the Freeplay play the goals read
-//! (`ddi_achievements::FreeplayPlay`), test-side only ([`kept_play`]);
-//! every Freeplay goal asked of made-up plays kept as the game keeps them
-//! (`Plays::record`, which both shells call) and read back in both stored
-//! forms (desktop's two files a play, and the export's line, which is the
-//! web's record with its summary); and an opt-in tool over a plays folder.
+//! The achievements and the play history. First what the game awards as a
+//! play made here reaches its results (`ddi_ui::state::achievements`,
+//! through `Plays::record_played`, which both shells call), over made-up
+//! plays ("The awards"). Then a study (round B1): a kept play made the
+//! Freeplay play the goals read (`ddi_achievements::FreeplayPlay`),
+//! test-side only ([`kept_play`]), every Freeplay goal asked of made-up
+//! plays kept as the game keeps them and read back in both stored forms
+//! (desktop's two files a play, and the export's line, which is the web's
+//! record with its summary); and an opt-in tool over a plays folder.
 //!
-//! Here, among `ddi-ui`'s tests: `ddi-ui` reads kept plays
-//! (`state::history`), and `ddi-achievements` is only its
-//! dev-dependency. The achievements' crate depends on neither `ddi-ui`
-//! nor anything that does, so there is no cycle, and a hook in `ddi-ui`
-//! can later take it as a normal dependency.
+//! The achievements' crate depends on neither `ddi-ui` nor anything that
+//! does.
 //!
 //! A kept play is made a goal's play two ways. Where its chart is found
 //! again by its digest, its log is judged again (`replay`, today's judge,
@@ -44,12 +43,17 @@ use ddi_chart::{ChartDigest, NoteKind, Song};
 use ddi_engine::autoplay;
 use ddi_engine::rules::ddi::{self, DdiOptions};
 use ddi_engine::rules::presets;
-use ddi_engine::{Appearance, FailType, PlayOptions, Player, Results, StepManiaOptions, Turn};
-use ddi_platform::history::{MemoryPlayStore, PlayEntry, PlayStore, play_id};
+use ddi_engine::{
+    Appearance, FailType, LifeType, PlayOptions, Player, Results, StepManiaOptions, Turn,
+};
+use ddi_platform::history::{MemoryPlayStore, PlayEntry, PlayStore, Reply, play_id};
+use ddi_platform::storage::{self, Area, MemoryStore, Store};
+use ddi_ui::state::achievements::KEY;
 use ddi_ui::state::history::{
     Ending, JUDGE_VERSION, Lamp, PlayImport, PlayLog, PlayRecord, PlaySummary, PlayTiming, Plays,
     RECORD_VERSION, RulesetKey, Worked, replay,
 };
+use ddi_ui::state::settings::Settings;
 
 mod kept;
 use kept::{
@@ -580,9 +584,8 @@ fn played(songs: &[(String, Song)], m: &Made) -> (PlayLog, Results) {
     (log, results)
 }
 
-/// Keeps `m` in `plays` as either shell keeps a play (`Plays::record`),
-/// at `time`; its id.
-fn keep(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) -> String {
+/// `m` played at `time`: its record, its log and its results.
+fn ended(songs: &[(String, Song)], m: &Made, time: f64) -> (PlayRecord, PlayLog, Results) {
     let song = find_song(songs, &m.song);
     let (log, mut results) = played(songs, m);
     if m.autoplay {
@@ -607,11 +610,29 @@ fn keep(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) -> Str
             time,
         )
     };
+    (record, log, results)
+}
+
+/// Keeps `m` in `plays` (`Plays::record`), at `time`, asking no goal; its
+/// id.
+fn keep(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) -> String {
+    let (record, log, results) = ended(songs, m, time);
     let id = play_id(time, time as u32);
     plays
         .record(id.clone(), &record, &log, &results, |r| r.unwrap())
         .unwrap();
     id
+}
+
+/// Plays `m` here as either shell does (`Plays::record_played`), at
+/// `time`.
+fn play_here(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) {
+    let (record, log, results) = ended(songs, m, time);
+    let song = find_song(songs, &m.song);
+    let id = play_id(time, time as u32);
+    plays
+        .record_played(id, &record, &log, &results, song, |_| ())
+        .unwrap();
 }
 
 /// A history of its own over a store in memory, read.
@@ -783,6 +804,542 @@ fn progress_of(asked: &[Asked]) -> Progress {
         p.record_play(&rules, &a.play);
     }
     p
+}
+
+// ---------------------------------------------------------------------
+// The awards.
+
+/// A storage of its own (a new player's); what is stored outlives a run
+/// ([`run`]).
+fn new_player() -> Rc<MemoryStore> {
+    let values = Rc::new(MemoryStore::default());
+    storage::install(values.clone());
+    values
+}
+
+/// A new run of the game over `values` and `store`.
+fn run(values: &Rc<MemoryStore>, store: &Rc<MemoryPlayStore>) -> Rc<Plays> {
+    storage::install(values.clone());
+    let plays = Plays::new(store.clone());
+    plays.load(|r| r.unwrap());
+    plays
+}
+
+/// The goals awarded as stored, with when, in their order.
+fn awarded() -> Vec<(String, u64)> {
+    let Some(text) = storage::get(Area::Local, KEY) else {
+        return Vec::new();
+    };
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(v["version"], 1);
+    v["awarded"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| {
+            assert_eq!(a.as_object().unwrap().len(), 2);
+            (
+                a["id"].as_str().unwrap().to_string(),
+                a["at"].as_u64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn awarded_ids() -> Vec<String> {
+    awarded().into_iter().map(|(id, _)| id).collect()
+}
+
+/// What the records said was awarded, one string a record.
+fn told(cap: &ddi_log::testing::Capture) -> Vec<String> {
+    cap.records()
+        .iter()
+        .filter(|r| r.target == "ddi::achievements" && r.message == "goals awarded")
+        .map(|r| r.field("goals").unwrap().to_string())
+        .collect()
+}
+
+fn label(song: &str, l: ddi_chart::Difficulty) -> usize {
+    let mut charts = originals(song).into_iter();
+    charts.find(|c| c.1 == l).expect("a chart of that label").0
+}
+
+const EXPLORATION: [&str; 5] = [
+    "FREEPLAY_CLEAR",
+    "SONG_VARIETY",
+    "SAME_SONG_VARIETY",
+    "RULESET_VARIETY",
+    "CHART_VARIETY",
+];
+
+/// A play under ITG's rules that goes on whatever its life does.
+fn fail_off(m: Made) -> Made {
+    let mut rules = presets::itg().key();
+    rules.stepmania.fail = FailType::Off;
+    Made { rules, ..m }
+}
+
+/// Every Freeplay goal is awarded once, at the play that earns it, and
+/// told once; the same plays made again award nothing, in this run or the
+/// next. Hidden and Sudden wants both in one play.
+#[test]
+fn every_goal_is_awarded_once_as_the_play_that_earns_it_ends() {
+    use ddi_chart::Difficulty as Label;
+    let songs = bundled();
+    let values = new_player();
+    let store = Rc::new(MemoryPlayStore::default());
+    let plays = run(&values, &store);
+    let cap = ddi_log::testing::capture("debug");
+    let mut all = made_up(&songs);
+    let mut both = made("sweeteners", label("sweeteners", Label::Beginner));
+    both.options.appearance = Appearance::HiddenSudden;
+    all.push(both);
+    for (i, m) in all.iter().enumerate() {
+        let before = awarded();
+        play_here(&plays, &songs, m, 1_000.0 * (i + 1) as f64);
+        let after = awarded();
+        // Added at the end, as of this play; nothing taken or moved.
+        assert_eq!(after[..before.len()], before);
+        let new = &after[before.len()..];
+        assert!(new.iter().all(|a| a.1 == 1_000 * (i as u64 + 1)));
+        let has = |id: &str| new.iter().any(|a| a.0 == id);
+        let o = &m.options;
+        for (id, earned) in [
+            ("MIRROR_CLEAR", o.transform.turn == Turn::Mirror),
+            ("REVERSE_CLEAR", o.scroll.reverse),
+            ("STEALTH_CLEAR", o.appearance == Appearance::Stealth),
+            ("HIDDEN_SUDDEN", o.appearance == Appearance::HiddenSudden),
+            ("FREEPLAY_CLEAR", i == 0),
+            ("CHART_VARIETY", i == 9),
+        ] {
+            assert_eq!(has(id), earned, "{id} at play {i}");
+        }
+    }
+    let mut ids = awarded_ids();
+    let said: Vec<String> = told(&cap)
+        .iter()
+        .flat_map(|g| g.split(',').map(str::to_string).collect::<Vec<_>>())
+        .collect();
+    assert_eq!(said, ids);
+    ids.sort();
+    let mut every: Vec<_> = freeplay_goals(&Rules::launch())
+        .iter()
+        .map(|g| g.id().to_string())
+        .collect();
+    every.sort();
+    assert_eq!(ids, every);
+    // Again, and again in the next run.
+    let kept = awarded();
+    let records = told(&cap).len();
+    for again in [plays, run(&values, &store)] {
+        for (i, m) in all.iter().enumerate() {
+            play_here(&again, &songs, m, 1_000_000.0 + 1_000.0 * i as f64);
+        }
+        assert_eq!(awarded(), kept);
+        assert_eq!(told(&cap).len(), records);
+    }
+}
+
+/// One play earning several goals awards them together: one record, the
+/// catalog's order, one time.
+#[test]
+fn a_play_that_earns_several_goals_awards_them_together() {
+    let songs = bundled();
+    let values = new_player();
+    let plays = run(&values, &Default::default());
+    let cap = ddi_log::testing::capture("debug");
+    let mut m = made("sweeteners", originals("sweeteners")[0].0);
+    m.options.transform.turn = Turn::Mirror;
+    m.options.scroll.reverse = true;
+    play_here(&plays, &songs, &m, 5_000.0);
+    let said = told(&cap);
+    assert_eq!(said.len(), 1);
+    assert!(
+        said[0].starts_with("FREEPLAY_CLEAR,MIRROR_CLEAR,REVERSE_CLEAR,"),
+        "{}",
+        said[0]
+    );
+    assert!(awarded().iter().all(|a| a.1 == 5_000));
+    // The record: the ids and nothing else.
+    let records = cap.records();
+    let r = records
+        .iter()
+        .find(|r| r.target == "ddi::achievements")
+        .unwrap();
+    assert_eq!(r.level, ddi_log::Level::Debug);
+    assert_eq!(r.fields.len(), 1);
+}
+
+/// The game's own play, a quit and a failed play earn nothing, nor does
+/// one whose life ran out under Fail: Off.
+#[test]
+fn a_play_that_is_no_clear_or_not_the_players_awards_nothing() {
+    let songs = bundled();
+    let values = new_player();
+    let store = Rc::new(MemoryPlayStore::default());
+    let plays = run(&values, &store);
+    let a = made("beatucada", originals("beatucada")[0].0);
+    for (i, m) in [
+        Made {
+            autoplay: true,
+            ..a.clone()
+        },
+        Made {
+            press: Press::Quit,
+            ..a.clone()
+        },
+        Made {
+            press: Press::Nothing,
+            ..a.clone()
+        },
+        fail_off(Made {
+            press: Press::Nothing,
+            ..a.clone()
+        }),
+    ]
+    .iter()
+    .enumerate()
+    {
+        play_here(&plays, &songs, m, 1_000.0 * (i + 1) as f64);
+        assert_eq!(storage::get(Area::Local, KEY), None, "play {i}");
+    }
+    assert_eq!(store.len(), 4, "all four kept");
+}
+
+/// Plays brought in award nothing as they come. The next play made here
+/// that reaches its results, even a failed one, awards the exploration
+/// goals they count toward, and none of the modifiers' or the skill's.
+#[test]
+fn imported_plays_count_for_the_exploration_goals_at_the_next_play() {
+    let songs = bundled();
+    let export = ddi_ui::state::history::export_lines(&entries(&keep_made_up(&songs)));
+    for judged_again in [false, true] {
+        let values = new_player();
+        let store = Rc::new(MemoryPlayStore::default());
+        let plays = run(&values, &store);
+        let mut import = PlayImport::new(Vec::new());
+        import.push(export.as_bytes());
+        import.finish();
+        plays.import(import.take(), |r| assert!(r.unwrap().0 > 20));
+        if judged_again {
+            // In the background, and a restart: still nothing.
+            for (id, song) in &songs {
+                let song = Rc::new(song.clone());
+                while plays.history().has_stale(id) {
+                    plays.rework_song(id, song.clone(), 8, |r| assert!(r.unwrap() > 0));
+                }
+            }
+            run(&values, &store);
+        }
+        assert_eq!(storage::get(Area::Local, KEY), None);
+        let m = made("beatucada", originals("beatucada")[0].0);
+        // The game's own play and a quit are no occasion.
+        for press in [Press::Perfect, Press::Quit] {
+            let m = Made {
+                autoplay: press == Press::Perfect,
+                press,
+                ..m.clone()
+            };
+            play_here(&plays, &songs, &m, 8_000_000.0);
+            assert_eq!(storage::get(Area::Local, KEY), None);
+        }
+        let failed = Made {
+            press: Press::Nothing,
+            ..m.clone()
+        };
+        play_here(&plays, &songs, &failed, 9_000_000.0);
+        assert_eq!(awarded_ids(), EXPLORATION);
+        // A play made here earns what it earns.
+        let mut mirror = m;
+        mirror.options.transform.turn = Turn::Mirror;
+        play_here(&plays, &songs, &mirror, 9_100_000.0);
+        let ids = awarded_ids();
+        assert_eq!(ids[5], "MIRROR_CLEAR");
+        assert!(!ids.iter().any(|i| i == "REVERSE_CLEAR"));
+        assert!(!ids.iter().any(|i| i == "HIDDEN_SUDDEN"));
+    }
+}
+
+/// Nothing is taken back: the history forgotten and judged again leave the
+/// list as it is, and what was awarded is not awarded again.
+#[test]
+fn what_was_awarded_outlives_its_plays() {
+    let songs = bundled();
+    let values = new_player();
+    let store = Rc::new(MemoryPlayStore::default());
+    let plays = run(&values, &store);
+    let m = made("beatucada", originals("beatucada")[0].0);
+    play_here(&plays, &songs, &m, 1_000.0);
+    let stored = storage::get(Area::Local, KEY);
+    assert!(stored.is_some());
+    plays.rejudge(&Settings::default().rules(), None, |r| r.unwrap());
+    let song = Rc::new(find_song(&songs, &m.song).clone());
+    plays.rework_song(&m.song, song, 8, |r| assert_eq!(r.unwrap(), 1));
+    assert_eq!(storage::get(Area::Local, KEY), stored);
+    plays.remove_all(|r| r.unwrap());
+    assert_eq!(storage::get(Area::Local, KEY), stored);
+    let plays = run(&values, &store);
+    assert!(plays.history().is_empty());
+    play_here(&plays, &songs, &m, 2_000.0);
+    assert_eq!(storage::get(Area::Local, KEY), stored);
+    // A second song starts the count from the plays there are.
+    play_here(
+        &plays,
+        &songs,
+        &made("into-my-dream", originals("into-my-dream")[0].0),
+        3_000.0,
+    );
+    assert!(!awarded_ids().iter().any(|i| i == "SONG_VARIETY"));
+}
+
+/// A play the store could not keep reaches its results, and is awarded
+/// what it earned.
+#[test]
+fn a_play_that_was_not_kept_is_awarded_all_the_same() {
+    let songs = bundled();
+    let values = new_player();
+    let store = Rc::new(MemoryPlayStore::default());
+    let plays = run(&values, &store);
+    store.failing.set(true);
+    let mut m = made("beatucada", originals("beatucada")[0].0);
+    m.options.scroll.reverse = true;
+    play_here(&plays, &songs, &m, 1_000.0);
+    assert!(plays.history().is_empty());
+    assert_eq!(awarded_ids()[..2], ["FREEPLAY_CLEAR", "REVERSE_CLEAR"]);
+}
+
+/// A store of plays that counts those it reads whole.
+#[derive(Default)]
+struct Counted {
+    plays: MemoryPlayStore,
+    read: std::cell::Cell<usize>,
+}
+
+impl PlayStore for Counted {
+    fn append(&self, entry: PlayEntry, done: Reply<()>) {
+        self.plays.append(entry, done)
+    }
+    fn summaries(&self, done: Reply<Vec<(String, Option<String>)>>) {
+        self.plays.summaries(done)
+    }
+    fn records(&self, ids: Vec<String>, done: Reply<Vec<PlayEntry>>) {
+        self.read.set(self.read.get() + ids.len());
+        self.plays.records(ids, done)
+    }
+    fn replace_summaries(&self, summaries: Vec<(String, String)>, done: Reply<()>) {
+        self.plays.replace_summaries(summaries, done)
+    }
+    fn remove(&self, ids: Vec<String>, done: Reply<()>) {
+        self.plays.remove(ids, done)
+    }
+    fn export(&self, batch: usize, each: Box<dyn FnMut(Vec<PlayEntry>)>, done: Reply<usize>) {
+        self.plays.export(batch, each, done)
+    }
+}
+
+/// A kept play whose summary calls it a clear counts only if its life did
+/// not run out. Where its rules fail such a play its summary says so;
+/// under Fail: Off its timing is read, a few plays as a play ends, and
+/// only where they could earn a goal.
+#[test]
+fn a_kept_play_whose_life_ran_out_counts_for_nothing() {
+    let songs = bundled();
+    let store = Rc::new(Counted::default());
+    let start = |values: &Rc<MemoryStore>| {
+        storage::install(values.clone());
+        let plays = Plays::new(store.clone());
+        plays.load(|r| r.unwrap());
+        plays
+    };
+    let values = new_player();
+    let first = |song: &str| fail_off(made(song, originals(song)[0].0));
+    let out = |song: &str| Made {
+        press: Press::Nothing,
+        ..first(song)
+    };
+    // In one run: what the plays made here came to is known, none read.
+    let plays = start(&values);
+    play_here(&plays, &songs, &out("into-my-dream"), 1_000.0);
+    play_here(&plays, &songs, &first("beatucada"), 2_000.0);
+    play_here(&plays, &songs, &out("some-things-must"), 3_000.0);
+    assert!(!awarded_ids().iter().any(|i| i == "SONG_VARIETY"));
+    assert_eq!(store.read.get(), 0);
+    // The next run: three songs, if the two kept plays that ran out were
+    // clears. They are read, once, and are not.
+    let plays = start(&values);
+    play_here(&plays, &songs, &first("sweeteners"), 4_000.0);
+    assert_eq!(store.read.get(), 3);
+    assert!(!awarded_ids().iter().any(|i| i == "SONG_VARIETY"));
+    play_here(&plays, &songs, &first("sweeteners"), 5_000.0);
+    assert_eq!(store.read.get(), 3);
+    // Two of them cleared after all, by other plays: in the next run
+    // read again and counted, as the play that ended.
+    keep(&plays, &songs, &first("into-my-dream"), 6_000.0);
+    let plays = start(&values);
+    assert!(!awarded_ids().iter().any(|i| i == "SONG_VARIETY"));
+    play_here(&plays, &songs, &out("sweeteners"), 7_000.0);
+    let all = awarded();
+    assert_eq!(all.last(), Some(&("SONG_VARIETY".to_string(), 7_000)));
+}
+
+/// What the kept life says of a play that went on under Fail: Off or Fail
+/// at end is what the play itself says, under every gauge: its life
+/// reached 0 exactly where the gauge failed.
+#[test]
+fn the_kept_life_reaches_zero_where_the_gauge_failed() {
+    use ddi_engine::rules::ddr::DdrGauge;
+    let songs = bundled();
+    let index = originals("sweeteners")[0].0;
+    let (mut failed, mut held) = (0, 0);
+    for rules in presets::all().into_iter().filter(|r| r.is_stepmania()) {
+        for fail in [FailType::Off, FailType::EndOfSong] {
+            let gauge = |gauge| StepManiaOptions {
+                fail,
+                gauge,
+                ..Default::default()
+            };
+            let battery = StepManiaOptions {
+                life_type: LifeType::Battery,
+                ..gauge(DdrGauge::Normal)
+            };
+            for options in DdrGauge::ALL.map(gauge).into_iter().chain([battery]) {
+                let mut key = rules.key();
+                key.stepmania = options;
+                for press in [Press::Nothing, Press::MissFirstHoldHead, Press::Perfect] {
+                    let m = Made {
+                        rules: key.clone(),
+                        press,
+                        ..made("sweeteners", index)
+                    };
+                    let (_, results) = played(&songs, &m);
+                    let kept = PlayTiming::decode(&PlayTiming::from_results(&results).encode());
+                    let zero = kept.unwrap().life.iter().any(|l| l[1] <= 0.0);
+                    assert_eq!(
+                        zero,
+                        results.gauge_failed_at.is_some(),
+                        "{} {options:?} {press:?}",
+                        key.id
+                    );
+                    *(if zero { &mut failed } else { &mut held }) += 1;
+                }
+            }
+        }
+    }
+    assert!(failed > 50 && held > 50, "{failed} {held}");
+}
+
+/// However many plays are to be read, a play's end reads at most four.
+#[test]
+fn a_plays_end_reads_a_few_kept_plays_at_most() {
+    let songs = bundled();
+    let store = Rc::new(Counted::default());
+    let values = new_player();
+    let plays = Plays::new(store.clone());
+    let mut n = 0;
+    for song in ["beatucada", "into-my-dream", "some-things-must"] {
+        for (i, _) in originals(song).into_iter().take(4) {
+            n += 1;
+            keep(&plays, &songs, &fail_off(made(song, i)), 1_000.0 * n as f64);
+        }
+    }
+    storage::install(values);
+    let plays = Plays::new(store.clone());
+    plays.load(|r| r.unwrap());
+    let failed = Made {
+        press: Press::Nothing,
+        ..made("sweeteners", originals("sweeteners")[0].0)
+    };
+    let mut ends = 0;
+    while !awarded_ids().iter().any(|i| i == "CHART_VARIETY") {
+        let before = store.read.get();
+        ends += 1;
+        play_here(&plays, &songs, &failed, 100_000.0 * ends as f64);
+        assert!(store.read.get() - before <= 4);
+        assert!(ends <= 3, "{:?}", awarded_ids());
+    }
+    // Twelve kept clears: ten charts counted once three ends read them.
+    assert_eq!((ends, store.read.get()), (3, 12));
+}
+
+/// What another build wrote in the list is written back as it was: a goal
+/// this one has not, fields it does not know.
+#[test]
+fn what_the_list_holds_that_this_build_does_not_know_is_kept() {
+    let songs = bundled();
+    let values = new_player();
+    let plays = run(&values, &Default::default());
+    let list = r#"{"version":1,"later":[7],"awarded":[{"id":"A_LATER_GOAL","at":5,"by":"x"},{"id":"FREEPLAY_CLEAR","at":6},3]}"#;
+    storage::set(Area::Local, KEY, list).unwrap();
+    let mut m = made("beatucada", originals("beatucada")[0].0);
+    m.options.transform.turn = Turn::Mirror;
+    play_here(&plays, &songs, &m, 9_000.0);
+    let read = |t: &str| serde_json::from_str::<serde_json::Value>(t).unwrap();
+    let mut now = read(&storage::get(Area::Local, KEY).unwrap());
+    let was = read(list);
+    let new = now["awarded"].as_array_mut().unwrap().split_off(3);
+    assert_eq!(now, was);
+    assert_eq!(
+        new[0],
+        serde_json::json!({"id": "MIRROR_CLEAR", "at": 9000})
+    );
+    assert!(new.iter().all(|a| a["id"] != "FREEPLAY_CLEAR"));
+}
+
+/// A list that does not read, or a later version's, is never written over,
+/// and nothing is awarded beside it.
+#[test]
+fn a_list_that_does_not_read_is_left_as_it_is() {
+    let songs = bundled();
+    let m = made("beatucada", originals("beatucada")[0].0);
+    for list in [
+        "{nope",
+        "[]",
+        "{}",
+        r#"{"version":0,"awarded":[]}"#,
+        r#"{"version":1}"#,
+        r#"{"version":1,"awarded":{}}"#,
+        r#"{"version":2,"awarded":[]}"#,
+    ] {
+        let values = new_player();
+        let plays = run(&values, &Default::default());
+        let cap = ddi_log::testing::capture("debug");
+        storage::set(Area::Local, KEY, list).unwrap();
+        play_here(&plays, &songs, &m, 1_000.0);
+        assert_eq!(storage::get(Area::Local, KEY).as_deref(), Some(list));
+        assert!(told(&cap).is_empty());
+        assert_eq!(plays.history().len(), 1, "the play is kept");
+    }
+}
+
+/// Storage that refuses what is written.
+struct Refusing;
+
+impl Store for Refusing {
+    fn get(&self, _: Area, _: &str) -> Option<String> {
+        None
+    }
+    fn set(&self, _: Area, _: &str, _: &str) -> Result<(), String> {
+        Err("full".into())
+    }
+    fn remove(&self, _: Area, _: &str) {}
+}
+
+/// An award that could not be stored is not told: it is awarded once the
+/// storage takes it.
+#[test]
+fn an_award_is_stored_before_it_is_told() {
+    let songs = bundled();
+    let values = new_player();
+    let plays = run(&values, &Default::default());
+    let cap = ddi_log::testing::capture("debug");
+    let m = made("beatucada", originals("beatucada")[0].0);
+    storage::install(Rc::new(Refusing));
+    play_here(&plays, &songs, &m, 1_000.0);
+    assert!(told(&cap).is_empty());
+    storage::install(values);
+    play_here(&plays, &songs, &m, 2_000.0);
+    assert_eq!(told(&cap).len(), 1);
+    assert!(awarded().iter().all(|a| a.1 == 2_000));
 }
 
 // ---------------------------------------------------------------------

@@ -537,19 +537,20 @@ fn rework(id: String, song: Rc<Song>, next: u32) {
     });
 }
 
-/// Keeps a play that ended (finished or failed); `done` hears whether it
-/// was kept, with its id (a play the library could not keep is not kept
-/// in memory either).
+/// Keeps a play of `song` (as stored) that ended (finished or failed);
+/// `done` hears whether it was kept, with its id (a play the library could
+/// not keep is not kept in memory either).
 pub(crate) fn record(
     record: &ddi_ui::state::history::PlayRecord,
     log: &ddi_ui::state::history::PlayLog,
     results: &ddi_engine::Results,
+    song: &Song,
     done: impl FnOnce(Result<String, String>) + 'static,
 ) {
     let random = (js_sys::Math::random() * 4_294_967_296.0) as u32;
     let id = ddi_platform::history::play_id(record.time, random);
     let kept = id.clone();
-    let r = plays().record(id, record, log, results, move |r| {
+    let r = plays().record_played(id, record, log, results, song, move |r| {
         if let Err(e) = &r {
             ddi_shell::play_log::not_kept(&ddi_session::said::js_error(e));
         }

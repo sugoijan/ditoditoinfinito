@@ -81,6 +81,8 @@ pub const KEYS: &[Key] = &[
     // inside this one value.
     proposed(key("ddi.settings.v1", Local, Personal)),
     key("ddi.favorites.v1", Local, Personal),
+    // The achievements awarded, and when.
+    proposed(key("ddi.achievements.v1", Local, Personal)),
     key("ddi.editor.v1", Local, Personal),
     // A song's own autosave, `ddi.editor.v1:<name>`.
     prefix(key("ddi.editor.v1:", Local, Personal)),
