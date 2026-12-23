@@ -1623,10 +1623,12 @@ pub struct Moment {
     /// The end is known: failed at once, the last note judged and its
     /// time passed (or the song over, when a play fails at its end), or
     /// the play's end moment where it is held open to it
-    /// (`crate::play::song_end`).
+    /// (`crate::play::song_end`), a stage's once no battle shock may
+    /// still be stepped on.
     pub ended: bool,
     /// Past the last note, the play held open to its end moment (round
-    /// SE): its routine lines (combos, comments) are over.
+    /// SE; a stage's while a shock may still be stepped on): its routine
+    /// lines (combos, comments) are over.
     pub outro: bool,
     /// The full combo kept, once the end is known.
     pub full_combo: FullCombo,
@@ -3104,10 +3106,8 @@ impl<B> Announcer<B> {
         if !waits {
             self.place_go(audio, m.now);
         }
-        let in_stage = self.stage.is_some();
-        let dancing = !self.play.ended
-            && (in_stage || !m.outro)
-            && self.first_note.is_some_and(|f| m.song_time >= f);
+        let dancing =
+            !self.play.ended && !m.outro && self.first_note.is_some_and(|f| m.song_time >= f);
         let old_combo = self.play.combo;
         // A play's routine moments raised only where its place tells them
         // (none in a battle stage: round EA, B1, `Tag::Routine`).

@@ -694,7 +694,7 @@ studio-when-battle-match-placed = On the results of a match's last stage, as the
 studio-when-battle-mark-knockout = At the end of the player's play in a stage where Cleared would be said (a plain clear, or ABSOLUTE DITO), in its place: an attack they sent was still on its way or under way when the one it was sent to went out. The highest mark. Also in place of Last one standing, as the stage is decided, in a stage of two that the player wins by such a knockout before the song ends.
 studio-when-battle-mark-climbed-back = As the marks above, where none higher was earned: under "Charts: Adaptive", the player stepped down, later stepped up, and ended on a chart as hard as the one they started on, or harder.
 studio-when-battle-mark-every-shock-dodged = As the marks above, where none higher was earned: shocks reached the player's field and they stepped on none of them.
-studio-when-battle-mark-never-in-trouble = As the marks above, where none higher was earned: an attack reached the player's field and their life never went under half.
+studio-when-battle-mark-never-in-trouble = As the marks above, where none higher was earned: an attack reached the player's field and their life never went under half, with no shock still to come.
 
 ## A line's zone, under its name and when it is said.
 

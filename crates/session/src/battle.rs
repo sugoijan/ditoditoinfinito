@@ -3053,25 +3053,16 @@ impl Battle {
                 .map(|s| (s.up, self.rung_height(s.rung)))
                 .collect(),
         });
-        // Read at the stage's end moment, up to a second before the play
-        // finishes: a shock due before its own end may still land.
-        let end = (!human.finished()).then(|| human.end_time());
         let shocks = human
             .hazards()
             .filter(|h| !h.mines().is_empty())
             .map(|h| {
                 let (hit, avoided) = h.counts();
-                let due = h
-                    .mines()
-                    .iter()
-                    .filter(|m| m.state == ddi_engine::battle::HazardState::Pending)
-                    .filter(|m| end.is_some_and(|end| m.seconds < end))
-                    .count();
                 marks::Shocks {
                     hit,
                     avoided,
                     pending: (h.mines().len() as u32).saturating_sub(hit + avoided),
-                    due: due as u32,
+                    due: marks::may_land(human),
                 }
             });
         // The life's record, from the play's start; a step down or an

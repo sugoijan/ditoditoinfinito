@@ -1902,9 +1902,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // giving way to the outcome's line the results will say,
             // `battle-voice-v3`); the play's highest mark in cleared's
             // place (plan `announcer-revamp`, section 2.23), read by this
-            // device's battle once, at the play's end moment, which keeps
-            // them for the stage's results too (round A1), shown whatever
-            // was said.
+            // device's battle once, at the play's end moment (no shock
+            // still to come), which keeps them for the stage's results
+            // too (round A1), shown whatever was said.
             let ended = self.end_reached(judged_to).1;
             if let Some(b) = self.battle.as_mut()
                 && ended
@@ -2713,9 +2713,10 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             lives: rules.gauge.lives(),
             failed: self.player.failed(),
             ended,
-            // Past the last note, held open to the end moment: nothing
-            // more of the dance is said.
-            outro: self.song_end.is_some() && past_last && !ended,
+            // Past the last note, held open to the end moment (a stage's
+            // waits for a shock still to come): nothing more of the dance
+            // is said.
+            outro: past_last && !ended && (self.song_end.is_some() || self.shocks_due()),
             // Worked out once, as the end comes: the full combo and
             // DDI's lamp, as the results have them.
             ..if ended && !self.announcer.ended() {
@@ -2734,7 +2735,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// At judged song second `song_time`: whether every note is judged and
     /// the last note's end passed, and whether the play's end moment has
     /// come (what the announcer's end lines and a stage's marks are told
-    /// at, [`PlaySession::moment`]).
+    /// at, [`PlaySession::moment`]). A chart's own mines are among its
+    /// notes, so both wait for them; a battle's shocks are not, so in a
+    /// stage the end moment waits until none may still be stepped on
+    /// ([`marks::may_land`]), at the latest until the play finishes: the
+    /// lamp and the marks told are those the play ends with.
+    ///
+    /// [`marks::may_land`]: crate::battle::marks::may_land
     fn end_reached(&self, song_time: f64) -> (bool, bool) {
         use ddi_engine::rules::FailPolicy;
         // Every note judged and the last note's end passed: the later of
@@ -2757,10 +2764,17 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             None => {
                 self.player.finished()
                     || (past_last
-                        && !matches!(self.player.ruleset().fail, FailPolicy::EndOfSong { .. }))
+                        && !matches!(self.player.ruleset().fail, FailPolicy::EndOfSong { .. })
+                        && !self.shocks_due())
             }
         };
         (past_last, ended)
+    }
+
+    /// Whether a battle's shock may still be stepped on before the play
+    /// finishes (none outside a stage).
+    fn shocks_due(&self) -> bool {
+        crate::battle::marks::may_land(&self.player) > 0
     }
 
     /// The results' line, on the play's sound as they open; or kept until

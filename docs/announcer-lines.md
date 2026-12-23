@@ -659,7 +659,7 @@ more. Someone watching the stage hears none of them.
 | `battle mark knockout` | At the end of your play, in place of `gameplay cleared` (a plain clear or ABSOLUTE DITO; since 2026-12-20): an attack you sent was still on its way or under way when the player it was sent to went out. The highest mark. Also in place of `battle last one standing`, as the stage is decided, in a stage of two (you and one other player) that you win before the song ends by such a knockout (since 2026-12-20) | `gameplay cleared` at the end of your play; in place of `battle last one standing`, that line, then `battle stage won` |
 | `battle mark climbed back` | The same, where no higher mark was earned: under "Charts: Adaptive" you stepped down, later stepped up, and ended on a chart as hard as the one you started on, or harder | `gameplay cleared` |
 | `battle mark every shock dodged` | The same: shocks reached your field and you stepped on none of them (none still to come as your play ended) | `gameplay cleared` |
-| `battle mark never in trouble` | The same: an attack reached your field and your life never went under half (none of its shocks still to come before your play's end) | `gameplay cleared` |
+| `battle mark never in trouble` | The same: an attack reached your field and your life never went under half, no shock still to come | `gameplay cleared` |
 | `battle stage first` | On the results, as the points come in: first in the stage | `battle stage won` |
 | `battle stage first shared` | The same, first shared | `battle stage first`, `battle stage drawn` |
 | `battle stage second`, `third` | The same, second or third | `battle stage not won` |
@@ -690,11 +690,14 @@ your device by the play's end.
 A mark is not said where `cleared` would not be (since 2026-12-20):
 after a line that told you the stage's outcome (you are the last one
 standing, or the knockout's line was said in its place), or where a
-step's line is due before it would end. Your marks are read as the end
-comes, up to a second before your play is over: while a shock sent
-against you is still due before then, neither `every shock dodged` nor
-`never in trouble` is given, and a player who goes out in that second
-gives no knockout.
+step's line is due before it would end.
+
+The end of your play in a stage (since 2026-12-23) waits for the shocks
+sent against you: while one may still be stepped on after your last
+note, nothing is said, and the lamp's line, `cleared` or your mark comes
+as soon as none may, at the latest as your play is over (up to a second
+after the last note). So the lamp said is the one your results show. A
+player who goes out after that moment gives no knockout.
 
 In a stage of two (you and one other player, a person or a CPU) that
 you win before the song ends because the other went out while an

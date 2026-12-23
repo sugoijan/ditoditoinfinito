@@ -37,17 +37,17 @@
 //! - Never in trouble: the player's life never under
 //!   [`NEVER_IN_TROUBLE_LIFE`] over the whole play, in a stage where at
 //!   least one attack's shocks reached their field (went into their play),
-//!   and no shock still to come before the play's own end (review 8).
+//!   and no shock that may still land ([`may_land`]).
 //!
-//! The facts are read at the stage's end moment, which comes once every
-//! note is judged and the last one has ended, up to a second before the
-//! play finishes (`ddi_engine::player::END_MARGIN`): in that second a
-//! shock due before the play's own end may still be stepped on, so it
-//! counts as pending (every shock dodged and never in trouble are not
-//! given while one is); one due after it never lands, and blocks every
-//! shock dodged alone. A knockout whose recipient goes out in that
-//! second is not read: the mark is not given (never guessed). (Proposed,
-//! review 8: the marks keep their moment, the stage's end line.)
+//! The facts are read once, at the stage's end moment: every note judged,
+//! the last one ended and no battle shock left that may still be stepped
+//! on before the play finishes ([`may_land`]), up to a second after the
+//! last note (`ddi_engine::player::END_MARGIN`), at the latest as the play
+//! finishes. So the lamp told there and the marks are those the play ends
+//! with. A shock whose window opens after the play's own end never lands:
+//! it is not waited for, and blocks every shock dodged alone. A knockout
+//! whose recipient goes out after the end moment is not read: the mark is
+//! not given (never guessed).
 
 use ddi_library::announcer::BattleMark;
 
@@ -85,9 +85,8 @@ pub struct Shocks {
     pub avoided: u32,
     /// Neither yet: still to come or inside their window.
     pub pending: u32,
-    /// Of those pending, the ones due before the play's own end (its
-    /// last note's end and a second, `ddi_engine::Player::end_time`),
-    /// while it has not finished: they may still be stepped on.
+    /// Of those pending, the ones that may still be stepped on
+    /// ([`may_land`]).
     pub due: u32,
 }
 
@@ -96,6 +95,22 @@ impl Shocks {
     pub fn total(self) -> u32 {
         self.hit + self.avoided + self.pending
     }
+}
+
+/// How many battle shocks of the play `human` may still be stepped on:
+/// neither stepped on nor avoided, their window opening before the play's
+/// own end (`ddi_engine::Player::end_time`: its last note's end and a
+/// second), while it has not finished. None outside a battle.
+pub fn may_land(human: &ddi_engine::Player) -> u32 {
+    use ddi_engine::battle::HazardState;
+    let Some(h) = human.hazards().filter(|_| !human.finished()) else {
+        return 0;
+    };
+    let end = human.end_time() + h.window();
+    h.mines()
+        .iter()
+        .filter(|m| m.state == HazardState::Pending && m.seconds < end)
+        .count() as u32
 }
 
 /// What the marks are read from, at a stage's play's end.
