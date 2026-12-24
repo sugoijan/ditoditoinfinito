@@ -69,7 +69,9 @@ impl Rig {
     fn play_on(&mut self) {
         while self.shell.play.playing() {
             let now = crate::clock::now();
-            self.shell.play.step_play(now, &mut self.shell.ui, &self.env);
+            self.shell
+                .play
+                .step_play(now, &mut self.shell.ui, &self.env);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }
@@ -77,7 +79,13 @@ impl Rig {
     /// The output the play's offsets are of, from its start.
     fn offsets_of(&self) -> String {
         let play = self.shell.play.running().expect("playing");
-        play.session.devices.as_ref().expect("known").audio.id.clone()
+        play.session
+            .devices
+            .as_ref()
+            .expect("known")
+            .audio
+            .id
+            .clone()
     }
 }
 
