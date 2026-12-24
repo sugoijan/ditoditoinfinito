@@ -258,18 +258,15 @@ impl Audio {
         let now = AudioBackend::now(&audio);
         let gain = audio.master;
         let choice = audio.choice.clone();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let spawned = std::thread::Builder::new()
-            .name("ddi-sound-open".into())
-            .spawn(move || {
-                let opened = crate::start_log::span("sound device opened (on its thread)", || {
-                    outputs::open_wanted(&*system, choice.as_ref(), gain, now)
-                });
-                crate::boot::hold::wait(crate::boot::hold::Step::Sound);
-                let _ = tx.send(opened);
+        let opening = crate::os::thread("ddi-sound-open", move || {
+            let opened = crate::start_log::span("sound device opened (on its thread)", || {
+                outputs::open_wanted(&*system, choice.as_ref(), gain, now)
             });
-        match spawned {
-            Ok(_) => audio.opening = Some(rx),
+            crate::boot::hold::wait(crate::boot::hold::Step::Sound);
+            opened
+        });
+        match opening {
+            Ok(rx) => audio.opening = Some(rx),
             Err(_) => audio.reopen(),
         }
         audio
@@ -438,13 +435,10 @@ impl Audio {
         self.wait = LOOK_AGAIN;
         let (choice, on) = (self.choice.clone(), self.on.clone());
         let (gain, now) = (self.master, AudioBackend::now(self));
-        let (tx, rx) = std::sync::mpsc::channel();
-        let spawned = std::thread::Builder::new()
-            .name("ddi-sound-look".into())
-            .spawn(move || {
-                let _ = tx.send(outputs::look(&*system, choice.as_ref(), &on, gain, now));
-            });
-        self.looking = spawned.is_ok().then_some(rx);
+        self.looking = crate::os::thread("ddi-sound-look", move || {
+            outputs::look(&*system, choice.as_ref(), &on, gain, now)
+        })
+        .ok();
     }
 
     /// What [`Audio::look`]'s thread found, taken in once it is there:
