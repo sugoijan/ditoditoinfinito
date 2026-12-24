@@ -1281,6 +1281,15 @@ pub const FIELD_FILTERS: [f32; 4] = [0.0, 0.4, 0.6, 0.8];
 /// Song offsets are clamped to this many seconds either way.
 pub const MAX_SONG_OFFSET: f64 = 1.0;
 
+/// The computer's sound outputs, as the system listed them: those one can
+/// choose in Settings.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SoundOutputs {
+    /// The system's default's name now, where it has one.
+    pub default: Option<String>,
+    pub list: Vec<SoundOutput>,
+}
+
 /// A sound output of the computer the desktop app runs on
 /// ([`Settings::sound_output`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

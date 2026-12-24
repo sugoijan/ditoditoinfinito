@@ -2443,7 +2443,7 @@ fn an_open_reduced_motion_chooser_follows_the_system() {
 
 /// The outputs a system lists, by their ids: `b` the speakers, `c` a
 /// display, any other a pair of headphones.
-fn outputs_of(ids: &[&str]) -> super::options_model::Outputs {
+fn outputs_of(ids: &[&str]) -> Option<crate::state::settings::SoundOutputs> {
     let output = |&id: &&str| crate::state::settings::SoundOutput {
         id: id.into(),
         name: match id {
@@ -2453,11 +2453,10 @@ fn outputs_of(ids: &[&str]) -> super::options_model::Outputs {
         }
         .into(),
     };
-    super::options_model::Outputs {
+    Some(crate::state::settings::SoundOutputs {
         default: Some("Speakers".into()),
         list: ids.iter().map(output).collect(),
-        listed: true,
-    }
+    })
 }
 
 /// The open Sound output chooser as its list changes under it: the focus

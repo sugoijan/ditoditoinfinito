@@ -314,19 +314,18 @@ pub(crate) mod tests {
     }
 
     /// A made-up computer's sound outputs, two of one name.
-    pub(crate) fn outputs() -> crate::screens::options_model::Outputs {
+    pub(crate) fn outputs() -> crate::state::settings::SoundOutputs {
         let output = |id: &str, name: &str| crate::state::settings::SoundOutput {
             id: id.into(),
             name: name.into(),
         };
-        crate::screens::options_model::Outputs {
+        crate::state::settings::SoundOutputs {
             default: Some("Speakers".into()),
             list: vec![
                 output("test:speakers", "Speakers"),
                 output("test:usb-b", "USB Audio"),
                 output("test:usb-a", "USB Audio"),
             ],
-            listed: true,
         }
     }
 
@@ -384,7 +383,7 @@ pub(crate) mod tests {
                         index: 0,
                         standard: true,
                     }],
-                    outputs: outputs(),
+                    outputs: Some(outputs()),
                     ..World::default()
                 };
                 let settings = Settings {

@@ -50,7 +50,7 @@ use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, StreamTrait};
 use ddi_platform::{AudioBackend, ClockSample, DeviceFingerprint, SoundId};
-use ddi_ui::state::settings::{Settings, SoundOutput};
+use ddi_ui::state::settings::{Settings, SoundOutput, SoundOutputs};
 
 use self::clock::{Callback, ClockMath, Published, Reading, Timebase};
 use self::mixer::{Command, Mixer, Voice};
@@ -399,9 +399,7 @@ impl Audio {
 
     /// What lists the outputs for Settings, on a thread of the caller's;
     /// `None` where no device is ever opened.
-    pub fn lister(
-        &self,
-    ) -> Option<impl FnOnce() -> Result<outputs::Listing, String> + Send + use<>> {
+    pub fn lister(&self) -> Option<impl FnOnce() -> Result<SoundOutputs, String> + Send + use<>> {
         let system = self.system.clone()?;
         Some(move || system.list())
     }

@@ -8,7 +8,7 @@
 
 use cpal::traits::{DeviceTrait, HostTrait};
 use ddi_platform::ClockSample;
-use ddi_ui::state::settings::SoundOutput;
+use ddi_ui::state::settings::{SoundOutput, SoundOutputs};
 
 use super::{Live, hal};
 
@@ -28,19 +28,11 @@ impl On {
     }
 }
 
-/// The outputs there are, for Settings to list.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Listing {
-    /// The system's default's name now, where it has one.
-    pub default: Option<String>,
-    pub outputs: Vec<SoundOutput>,
-}
-
 /// What is asked of the system's sound, from any thread.
 pub(crate) trait System: Send + Sync {
     /// Every output there is now (may be slow: never on the window's
     /// thread).
-    fn list(&self) -> Result<Listing, String>;
+    fn list(&self) -> Result<SoundOutputs, String>;
     /// The system's default output's name now.
     fn default_name(&self) -> Option<String>;
     /// Whether the system itself moves a stream on its default to the
@@ -241,9 +233,9 @@ pub(super) fn device_name(d: &cpal::Device) -> String {
 }
 
 impl System for Cpal {
-    fn list(&self) -> Result<Listing, String> {
+    fn list(&self) -> Result<SoundOutputs, String> {
         let host = cpal::default_host();
-        let outputs = host
+        let list = host
             .output_devices()
             .map_err(|e| e.to_string())?
             .filter_map(|d| {
@@ -254,9 +246,9 @@ impl System for Cpal {
                 })
             })
             .collect();
-        Ok(Listing {
+        Ok(SoundOutputs {
             default: self.default_name(),
-            outputs,
+            list,
         })
     }
 

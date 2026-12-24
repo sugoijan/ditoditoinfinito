@@ -66,7 +66,7 @@ pub struct Shared {
 }
 
 /// The sound outputs as a listing gave them, or why it failed.
-type Listed = Result<crate::audio::outputs::Listing, String>;
+type Listed = Result<ddi_ui::state::settings::SoundOutputs, String>;
 
 /// The plugins folder as Options → Plugins last read it.
 #[derive(Default)]
@@ -316,17 +316,12 @@ impl Shared {
             Some(Err(TryRecvError::Disconnected)) => Err("the listing's thread ended".into()),
         };
         *self.outputs.borrow_mut() = None;
-        let listing = match got {
-            Ok(listing) => listing,
+        let outputs = match got {
+            Ok(outputs) => Some(outputs),
             Err(error) => {
                 ddi_log::warn!(target: "ddi::audio", error, "the sound outputs were not listed");
                 return false;
             }
-        };
-        let outputs = ddi_ui::screens::options_model::Outputs {
-            default: listing.default,
-            list: listing.outputs,
-            listed: true,
         };
         let mut m = self.model.borrow_mut();
         if m.world.outputs == outputs {
@@ -679,10 +674,9 @@ fn the_sound_outputs_are_listed_and_the_one_chosen_plays() {
             shared.take_pending();
             std::thread::yield_now();
         }
-        shared.model.borrow().world.outputs.clone()
+        shared.model.borrow().world.outputs.clone().expect("listed")
     };
     let first = listed();
-    assert!(first.listed);
     assert_eq!(first.default.as_deref(), Some(SPEAKERS.name));
     assert_eq!(first.list, [output(&SPEAKERS), output(&HEADSET)]);
 

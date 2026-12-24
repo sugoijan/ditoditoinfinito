@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use ddi_platform::storage::{self, MemoryStore};
 
-use super::outputs::{Listing, Unopened};
+use super::outputs::Unopened;
 use super::*;
 
 /// A made-up output.
@@ -101,11 +101,11 @@ impl State {
 }
 
 impl System for Made {
-    fn list(&self) -> Result<Listing, String> {
+    fn list(&self) -> Result<SoundOutputs, String> {
         let s = self.state();
-        Ok(Listing {
+        Ok(SoundOutputs {
             default: s.at(&On::Default).map(|o| o.name.into()),
-            outputs: s.there.iter().map(output).collect(),
+            list: s.there.iter().map(output).collect(),
         })
     }
 
