@@ -676,6 +676,13 @@ more. Someone watching the stage hears none of them.
 | `battle stage won`, `battle stage not won`, `battle match won`, `battle match not won`, `battle match drawn` | No longer said for themselves (since 2026-12-16): said in place of the lines above where a pack lacks them | nothing |
 | `battle song finished` | No longer said (since 2026-12-16) | nothing |
 
+A line of this table that tells you the stage's outcome during your
+play (`battle eliminated`, `battle last one standing` or `battle mark
+knockout` in its place, `battle stage drawn`) is not said, nor another
+in its place, where the line it comes to, its own or one it falls back
+to, is the very one the end of your play already said (since
+2026-12-24).
+
 A stage opens with one line, never two: the match's beginning on its
 first stage (a one-stage match's too), the final stage's on its last
 (an open match's song marked as its last included), else the stage's.
