@@ -58,16 +58,17 @@ pub(crate) fn before(next: Next, in_gesture: bool, host: Weak<RefCell<Host>>) ->
                 ),
                 None => route(next).to_hash(),
             };
+            let way = Route::parse(&to);
             crate::ui_host::navigate(&host, to, move |goes| {
                 // The press's sound goes on only where the page that shows
                 // plays on it: no second live output beside a run's, none
                 // left running unheard.
-                let kept = if goes {
-                    check.is_none() && next == Next::Songs
+                let shows = if goes {
+                    way
                 } else {
-                    crate::router::plays_previews(&crate::router::current_page())
+                    crate::router::current_page()
                 };
-                if !kept {
+                if !crate::router::plays_previews(&shows) {
                     crate::select_preview::close();
                 }
                 // Another way taken by then: nothing is asked.
