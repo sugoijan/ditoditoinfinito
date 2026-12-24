@@ -94,9 +94,21 @@ pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
     }
 }
 
-/// Whether `output` says no delay of its own.
+/// Whether `output` says no delay of its own: its id's is 0, which is one
+/// under 2.5 ms too, and its facts, where they are the output's alone
+/// (desktop's, which name it), say none either. (The web's have the web's
+/// own delay in them, and the output's no finer than the id.)
 fn unreported(output: &DeviceFingerprint) -> bool {
-    audio_parts(&output.id).is_some_and(|(_, said)| said == 0)
+    let says = matches!(
+        output.facts,
+        DeviceFacts::Audio { name: Some(_), latency_ms, .. } if latency_ms > 0
+    );
+    !says && audio_parts(&output.id).is_some_and(|(_, said)| said == 0)
+}
+
+/// An audio id but for the delay it says.
+fn path(id: &str) -> Option<&str> {
+    audio_parts(id).map(|(path, _)| path)
 }
 
 /// Whether something is known of `output`: calibrated, asked about, or an
@@ -111,10 +123,7 @@ fn known(settings: &Settings, output: &DeviceFingerprint) -> bool {
 /// Whether `now` is the output `before` was, whose report had not come
 /// then (a wireless one waking up): the same but for the delay it says.
 fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
-    matches!(
-        (audio_parts(&before.id), audio_parts(&now.id)),
-        (Some((was, 0)), Some((is, said))) if was == is && said > 0
-    )
+    unreported(before) && !unreported(now) && path(&before.id) == path(&now.id)
 }
 
 /// Whether plays on `a` and on `b` go by two profiles.
@@ -438,6 +447,9 @@ mod tests {
             (desktop("Speakers", 49), None),
             (desktop("Headset", 205), Some(Why::Late(205))),
             (desktop("Odd", 0), Some(Why::Unknown)),
+            // Its id is the same, and it says how short its delay is.
+            (desktop("Interface", 1), None),
+            (desktop("Interface", 2), None),
             // Of no shell's form: nothing is known to be wrong.
             (DeviceFingerprint::new("audio:x", "a test's"), None),
         ] {
@@ -706,6 +718,22 @@ mod tests {
         for speakers in [web(10, 0), web(10, 5), web(10, 10)] {
             assert_eq!(s.audio_offset_for(Some(&speakers)), 0.0, "{}", speakers.id);
         }
+    }
+
+    /// An output that says a delay too short for its id to tell it from
+    /// none is no unreported twin, and has the answer of any other.
+    #[test]
+    fn a_short_report_is_a_report() {
+        let (long, short) = (desktop("Odd", 205), desktop("Odd", 1));
+        let mut s = on();
+        let end = check(&long).settle(&mut s, &measured(Verdict::Off, 0.1), Some(&short), false);
+        assert_eq!((end, s), (End::NotNeeded, on()));
+        // The report that came late may be as short.
+        let mut s = on();
+        let mut c = check(&desktop("Odd", 0));
+        let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), Some(&short), false);
+        assert_eq!((end, &c.output), (End::Set(0.1), &short));
+        assert_eq!((s.audio_profiles.len(), why(&s, &short)), (1, None));
     }
 
     /// The run on the same output, its report a little different or come
