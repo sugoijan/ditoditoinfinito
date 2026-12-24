@@ -3459,7 +3459,7 @@ impl GameCanvas {
                 self.devices.as_ref(),
                 device_changed,
             );
-            if settled.applied {
+            if settled.changed {
                 settings.save();
                 self.settings = settings;
             }

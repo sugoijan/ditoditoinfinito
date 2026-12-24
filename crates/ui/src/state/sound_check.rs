@@ -26,7 +26,8 @@ pub const LATE_MS: u32 = 50;
 pub enum Asked {
     /// Its offset was set.
     Set,
-    /// There was nothing to set.
+    /// There was nothing to set (a full calibration's word too,
+    /// [`found_right`]).
     Fine,
     Skipped,
     /// It ran without a result.
@@ -238,6 +239,20 @@ impl Wait {
     pub fn ended(&mut self, heard: Heard) {
         self.in_vain = heard.running && heard.delay == Some(0.0);
     }
+}
+
+/// A full calibration found `output`'s sound right as it is: an answer to
+/// this check too, kept in `settings` while it is on, where `output` has
+/// none yet. Whether it was (save them).
+pub fn found_right(settings: &mut Settings, output: &DeviceFingerprint) -> bool {
+    let answered = settings
+        .audio_profile(&output.id)
+        .is_some_and(|p| p.asked.is_some());
+    let keeps = settings.sound_check && !answered;
+    if keeps {
+        keep(settings, output, Asked::Fine);
+    }
+    keeps
 }
 
 fn keep(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {

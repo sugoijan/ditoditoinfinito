@@ -186,6 +186,25 @@ fn a_skip_goes_on_and_is_kept() {
     }
 }
 
+/// A full sound test that finds the timing right is kept as the answer: the
+/// check does not ask about that output any more.
+#[test]
+fn an_output_a_full_test_found_right_is_not_asked_about() {
+    let made = system(&[HEADSET], Some(&HEADSET));
+    let mut rig = game(&made, menus(&made), true, None);
+    let test = Request::calibration(ddi_session::calibration::CalMode::Audio, true);
+    *rig.shell.play.requested.borrow_mut() = Some(test);
+    rig.until(|h| h.prompt_ready());
+    key(&mut rig, "Enter");
+    rig.until(|h| h.playing());
+    rig.play_on();
+    assert_eq!(asked(&HEADSET), (Some(Asked::Fine), 0.0, false));
+
+    let mut rig = game(&made, menus(&made), true, None);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), SONGS);
+}
+
 /// Never with the switch off, for an output that reports little, nor
 /// without one; nothing is then kept.
 #[test]

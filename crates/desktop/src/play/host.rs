@@ -2704,7 +2704,7 @@ impl Host {
                             play.session.devices.as_ref(),
                             device_changed,
                         );
-                        if settled.applied {
+                        if settled.changed {
                             s.save();
                         }
                         // What it measured and whether it was kept

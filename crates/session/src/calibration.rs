@@ -22,7 +22,7 @@ use ddi_engine::calibration::rough::Measured;
 use ddi_platform::{AudioBackend, DeviceFingerprint};
 use ddi_ui::screens::prompt::PromptState;
 use ddi_ui::state::settings::Settings;
-use ddi_ui::state::sound_check::Check;
+use ddi_ui::state::sound_check::{self, Check};
 
 /// Beat grid. Notes sit on beats 0, 1 and 2 of every four-beat group with a
 /// rest on beat 3: gaps of 0.6 s, 0.6 s and 1.2 s. Every gap exceeds twice
@@ -186,12 +186,15 @@ pub fn meaningful(o: &Outcome) -> bool {
 
 /// What a run came to, settled (plan `quiet-calibration`): a
 /// meaningful correction added to the offset in effect
-/// ([`CalMode::apply`]), nothing otherwise, and a line for calibration's
+/// ([`CalMode::apply`]), nothing otherwise (but the sound check's answer,
+/// [`sound_check::found_right`]), and a line for calibration's
 /// menu saying so plainly (`ddi_ui::screens::calibration::note_last_run`,
 /// its message `run_line`'s).
 pub struct Settled {
-    /// The correction was added (the settings changed: save them).
+    /// The correction was added.
     pub applied: bool,
+    /// The settings changed: save them.
+    pub changed: bool,
     pub line: String,
 }
 
@@ -209,6 +212,7 @@ pub fn settle(
     if device_changed {
         return Settled {
             applied: false,
+            changed: false,
             line: run_line(mode.id(), RunEnd::DeviceChanged),
         };
     }
@@ -216,6 +220,7 @@ pub fn settle(
     if unusable {
         return Settled {
             applied: false,
+            changed: false,
             line: run_line(
                 mode.id(),
                 RunEnd::Unreliable {
@@ -225,8 +230,12 @@ pub fn settle(
         };
     }
     if !meaningful(o) {
+        // An output found right needs no check of the game's own.
+        let answered = matches!(mode, CalMode::Audio | CalMode::Combined)
+            && devices.is_some_and(|d| sound_check::found_right(settings, &d.audio));
         return Settled {
             applied: false,
+            changed: answered,
             line: run_line(mode.id(), RunEnd::Right),
         };
     }
@@ -237,6 +246,7 @@ pub fn settle(
     };
     Settled {
         applied: true,
+        changed: true,
         line: run_line(mode.id(), RunEnd::Set { seconds: now }),
     }
 }
@@ -401,5 +411,85 @@ mod tests {
         let at = (song.timing.seconds_at(song.charts[0].notes[0].tick) * 48_000.0) as usize;
         assert!(data[at..at + 200].iter().any(|s| s.abs() > 0.5));
         assert!(data[at - 2000..at].iter().all(|s| s.abs() < 1e-3));
+    }
+
+    /// A run that found the timing right.
+    fn right() -> Outcome {
+        Outcome {
+            correction: 0.0,
+            residual_mean: 0.001,
+            residual_sd: 0.005,
+            residual_n: 40,
+            trimmed: 0,
+            ignored: 0,
+            rounds: 0,
+            converged: true,
+            out_of_range: false,
+            hits: 40,
+            misses: 0,
+        }
+    }
+
+    /// Found right by a sound test, an output is known to the sound check
+    /// as one it measured fine, while its switch is on; with the switch off
+    /// such a run changes nothing at all, as before the check.
+    #[test]
+    fn a_run_that_found_the_sound_right_answers_the_sound_check() {
+        use ddi_ui::state::sound_check::{Asked, why};
+        assert!(!meaningful(&right()));
+        let tv = devices();
+        for (on, mode, answered) in [
+            (true, CalMode::Audio, true),
+            (true, CalMode::Combined, true),
+            (true, CalMode::Visual, false),
+            (false, CalMode::Audio, false),
+            (false, CalMode::Combined, false),
+        ] {
+            let mut s = Settings {
+                sound_check: on,
+                ..Settings::default()
+            };
+            s.register_devices(&tv);
+            let before = s.clone();
+            let settled = settle(&right(), mode, &mut s, Some(&tv), false);
+            assert!(!settled.applied);
+            assert_eq!(settled.changed, answered, "{mode:?}, {on}");
+            assert_eq!(s != before, answered);
+            assert_eq!(on && why(&s, &tv.audio).is_none(), answered);
+            if answered {
+                let p = &s.audio_profiles[0];
+                assert_eq!((p.asked, p.calibrated), (Some(Asked::Fine), false));
+                // Found right again: nothing more to keep.
+                let again = settle(&right(), mode, &mut s, Some(&tv), false);
+                assert!(!again.changed);
+            }
+        }
+        // An answer there already stays.
+        let mut s = Settings {
+            sound_check: true,
+            ..Settings::default()
+        };
+        s.register_devices(&tv);
+        s.audio_profiles[0].asked = Some(Asked::Skipped);
+        let before = s.clone();
+        assert!(!settle(&right(), CalMode::Audio, &mut s, Some(&tv), false).changed);
+        assert_eq!(s, before);
+    }
+
+    /// A television that says 60 ms.
+    fn devices() -> ddi_platform::DeviceProfile {
+        let audio = DeviceFingerprint::new(
+            ddi_platform::devices::desktop_audio_id("CoreAudio", "TV", 48_000, 60),
+            ddi_platform::DeviceFacts::Audio {
+                name: Some("TV".into()),
+                rate: 48_000,
+                latency_ms: 60,
+                link: None,
+            },
+        );
+        ddi_platform::DeviceProfile {
+            audio,
+            display: DeviceFingerprint::new("display:tv", "TV"),
+        }
     }
 }
