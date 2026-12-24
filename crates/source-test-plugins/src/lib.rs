@@ -61,6 +61,15 @@ pub fn song_files(dir: &str, n: u32) -> Vec<(String, Vec<u8>)> {
     ]
 }
 
+/// Song `i`'s folder in the store of the misbehaving plugin
+/// `snapshot-big`, as deep as one may be, so that the host's admission of
+/// it (each part of each folder looked at) lasts. The host's test makes
+/// them before it asks: tens of thousands of folders take a slow disk
+/// longer than a plugin may be silent.
+pub fn big_folder(i: usize) -> String {
+    format!("a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/s-{i}")
+}
+
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &b in bytes {
