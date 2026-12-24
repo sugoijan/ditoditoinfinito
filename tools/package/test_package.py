@@ -2,7 +2,7 @@
 the workspace's Cargo.toml is present (no other tool, no build):
 `python3 -m unittest discover -s tools/package -p 'test_*.py'`."""
 import argparse
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
@@ -65,16 +65,17 @@ class Alone(unittest.TestCase):
     def test_the_packaged_game_is_asked_what_it_is(self):
         with tempfile.TemporaryDirectory() as directory:
             package = load(alone(Path(directory)))
-            game = Path(directory, 'game')
+            game, no_helper = Path(directory, 'game'), Path(directory, 'helper')
+            package.check_paths = lambda *_: None
             for answer, good in [('{"iconVariant":"dev","video":false}', True),
                                  ('{"enabled":false}', False)]:
                 game.write_text(f"#!/bin/sh\n[ \"$1\" = --package-info ] || exit 9\necho '{answer}'\n")
                 game.chmod(0o755)
                 if good:
-                    package.check_app(game, None)
+                    package.check_app(Path(directory), game, no_helper)
                 else:
                     with self.assertRaises(ValueError):
-                        package.check_app(game, None)
+                        package.check_app(Path(directory), game, no_helper)
 
 
 # `readelf --dyn-syms --wide` as GNU binutils writes it for an x86_64
@@ -359,47 +360,143 @@ class BuildersFolders(unittest.TestCase):
                          (command, {'RUSTFLAGS': '-Cno',
                                     'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(['--cfg', 'a b', *flags])}))
 
-    def test_a_binary_naming_the_builder_s_home_is_refused(self):
+    def test_every_spelling_of_the_builder_s_home_is_seen(self):
         package = load(HERE / 'package.py')
+        windows, unix = r'C:\Users\me', '/Users/me'
+        for home, text, said in [
+                (unix, '/Users/me/b.rs', '~/b.rs'),
+                (unix, '/users/ME/b.rs', '~/b.rs'),
+                (unix, r'\/Users\/me\/b.rs', r'~\/b.rs'),
+                (unix, '/Users/me', '~'),
+                (unix, '/USERS/Me', '~'),
+                (unix, '/Users/me:/usr/bin', '~'),
+                (unix, 'in /Users/me.', '~'),
+                ('/Users/Zoë', '/users/zoË/b.rs', '~/b.rs'),
+                (windows, r'C:\Users\me\b.rs', r'~\b.rs'),
+                (windows, r'c:/users/me/b.rs', '~/b.rs'),
+                (windows, r'C:\\Users\\me\\b.rs', r'~\\b.rs'),
+                (windows, '--prefix=/c/Users/me/b', '~/b'),
+                (windows, '/C/users/ME', '~'),
+                (windows, r'\\?\C:\Users\me', '~')]:
+            for encoding in ['utf-8', 'utf-16-le']:
+                for before, after in [('', ''), ('\0', '\0'), ('x', '\0/Users/other/x')]:
+                    data = (before + text + after).encode(encoding)
+                    # At an odd place too, for the two-byte one.
+                    for data in [data, b'\1' + data]:
+                        self.assertEqual(package.paths_in(data, [(home, '~')]), [said], (text, encoding))
+        # What is not text after it is no part of its name.
+        self.assertEqual(package.paths_in(b'/Users/me\xff\xfe', [(unix, '~')]), ['~'])
+
+    def test_a_longer_name_that_begins_like_it_is_another_s(self):
+        package = load(HERE / 'package.py')
+        for home, text in [
+                ('/Users/me', '/Users/metoo'),
+                ('/Users/me', '/Users/metoo/x'),
+                ('/Users/me', '/Users/me-too/x'),
+                ('/Users/me', '/Users/me_2'),
+                ('/Users/me', '/Users/me.old/x'),
+                ('/Users/me', '/Users/meé/x'),
+                ('/Users/me', '/Users/m'),
+                ('/Users/me', '/cargo/registry/src/a.rs'),
+                (r'C:\Users\me', r'C:\Users\metoo\x'),
+                (r'C:\Users\me', r'D:\Users\me\x'),
+                (r'C:\Users\me', '/c/Users/metoo')]:
+            for encoding in ['utf-8', 'utf-16-le']:
+                self.assertEqual(package.paths_in(f'\0{text}\0'.encode(encoding), [(home, '~')]), [], text)
+
+    def test_the_folders_looked_for_are_the_builder_s(self):
+        package = load(HERE / 'package.py')
+        home, game = Path('/home/me'), Path('/data/game')
+        def looked_for(env, home, root):
+            return package.builders_folders(env, home, root)
+        inside = {'CARGO_HOME': '/home/me/.cargo'}
+        self.assertEqual(looked_for(inside, home, home / 'game'), [(home, '~')])
+        self.assertEqual(looked_for(inside, home, game), [(home, '~'), (game, '<checkout>')])
+        self.assertEqual(looked_for({'CARGO_HOME': '/opt/cargo'}, home, game),
+                         [(home, '~'), (game, '<checkout>'), (Path('/opt/cargo'), '<cargo>')])
+        # Cargo's home in the checkout is looked for with it.
+        self.assertEqual(looked_for({'CARGO_HOME': 'cargo'}, home, game), [(home, '~'), (game, '<checkout>')])
+        # A folder of one name is nobody's, and everything is in a home
+        # that is the file system's root.
+        self.assertEqual(looked_for({'CARGO_HOME': '/cargo'}, home, Path('/src')), [(home, '~')])
+        self.assertEqual(looked_for({'CARGO_HOME': '/opt/cargo'}, Path('/'), game),
+                         [(game, '<checkout>'), (Path('/opt/cargo'), '<cargo>')])
+
+    def test_every_file_of_a_package_is_looked_into(self):
+        package = load(HERE / 'package.py')
+        folders = [('/Users/me', '~'), ('/data/game', '<checkout>')]
+        clean = b'\x00/cargo/registry/src/a.rs\x00/Users/metoo/x\x00/data/games\x00\xff'
+        names = ['Contents/MacOS/ddi', 'Contents/Resources/assets/songs/index.json', 'PACKAGE.json']
         with tempfile.TemporaryDirectory() as directory:
-            game, helper = Path(directory, 'ddi'), Path(directory, 'ddi-video-helper')
-            home = Path('/Users/me')
-            clean = b'\x00/cargo/registry/src/a.rs\x00/Users/metoo/x\x00/Users/me\x00\xff'
-            game.write_bytes(clean)
-            helper.write_bytes(clean)
-            package.check_paths([game, helper], home)
-            leak = b'\x00/Users/me/.cargo/registry/src/a.rs\x00/users/ME/b\x01/Users/me/b\x00'
-            helper.write_bytes(clean + leak)
+            root = Path(directory)
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(clean)
+            package.check_paths(root, folders)
+            for name in names:
+                (root / name).write_bytes(clean + b'/Users/me')
+                with self.assertRaises(ValueError) as refused:
+                    package.check_paths(root, folders)
+                self.assertIn(f"names the builder's folders: 1 paths in 1 files, as ~ in {name};",
+                              str(refused.exception))
+                (root / name).write_bytes(clean)
+            # The first few alone, and no folder whole: not by what
+            # follows one of them either.
+            (root / names[0]).write_bytes(clean + b'/Users/me/a:/users/ME/b=/data/game/c=/Users/me/d\x01/Users/me/d')
+            (root / names[1]).write_bytes('/Users/me/e'.encode('utf-16-le'))
             with self.assertRaises(ValueError) as refused:
-                package.check_paths([game, helper], home)
+                package.check_paths(root, folders)
             said = str(refused.exception)
-            self.assertIn("ddi-video-helper holds 2 paths in the builder's home folder, "
-                          'as ~/.cargo/registry/src/a.rs, ~/b;', said)
-            self.assertNotIn('/Users/', said)
-            # Everything is in a home that is the file system's root.
-            package.check_paths([helper], Path('/'))
-        for data in [rb'C:\Users\me\x.rs', b'c:/users/me/x.rs']:
-            self.assertEqual(len(package.paths_in(data, r'C:\Users\me')), 1)
+            self.assertIn(f"5 paths in 2 files, as <checkout>/c= in {names[0]}, ~/a: in {names[0]}, "
+                          f'~/b= in {names[0]}; build the game', said)
+            self.assertNotIn('/users/me', said.lower())
+            self.assertNotIn('/data/game', said)
+            for name in names[:2]:
+                (root / name).write_bytes(clean)
+            if sys.platform != 'win32':
+                (root / 'link').symlink_to('/data/game/x')
+                with self.assertRaisesRegex(ValueError, '<checkout>/x in link'):
+                    package.check_paths(root, folders)
 
     @unittest.skipIf(sys.platform == 'win32', 'a shell script stands for the game')
     def test_the_packaged_game_is_checked_for_them(self):
         package = load(HERE / 'package.py')
         with tempfile.TemporaryDirectory() as directory:
-            game, helper = Path(directory, 'game'), Path(directory, 'helper')
-            answer = "#!/bin/sh\necho '{\"iconVariant\":\"dev\"}'\n"
-            held = "#!/bin/sh\necho holds\n"
+            root = Path(directory)
+            game, helper, other = root / 'game', root / 'helper', root / 'other'
             leak = f'# {Path.home()}/.cargo/a.rs\n'
-            for in_game, in_helper in [('', ''), (leak, ''), ('', leak)]:
-                game.write_text(answer + in_game)
-                helper.write_text(held + in_helper)
+            for leaks in [None, game, helper, other]:
+                game.write_text("#!/bin/sh\necho '{\"iconVariant\":\"dev\"}'\n" + (leak if leaks == game else ''))
+                helper.write_text('#!/bin/sh\necho holds\n' + (leak if leaks == helper else ''))
+                other.write_text(leak if leaks == other else '')
                 game.chmod(0o755)
                 helper.chmod(0o755)
                 with redirect_stderr(io.StringIO()):
-                    if in_game or in_helper:
-                        with self.assertRaisesRegex(ValueError, "builder's home folder"):
-                            package.check_app(game, helper)
+                    if leaks:
+                        with self.assertRaisesRegex(ValueError, f"builder's folders: .* in {leaks.name};"):
+                            package.check_app(root, game, helper)
                     else:
-                        package.check_app(game, helper)
+                        package.check_app(root, game, helper)
+
+    def test_each_system_s_package_is_checked_whole_with_its_helper(self):
+        for target, game, helper in [
+                ('x86_64-pc-windows-msvc', 'ddi.exe', 'video/ddi-video-helper.exe'),
+                ('x86_64-unknown-linux-gnu', 'ddi', 'video/ddi-video-helper')]:
+            package = load(HERE / 'package.py')
+            asked = []
+            package.check_app = lambda root, *files: asked.append(
+                [file.relative_to(root).as_posix() for file in files] + [(root / 'PACKAGE.json').is_file()])
+            package.desktop_entry = lambda destination: Path(destination).write_text('')
+            def folder(app, output, *_):
+                output.mkdir(parents=True)
+                (output / 'PACKAGE.json').write_text(json.dumps({'target': target}))
+                return output
+            package.folder = folder
+            with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+                package.generated_icons = lambda *_: Path(directory)
+                Path(directory, 'icon.svg').write_text('')
+                package.dist(Path('ddi'), Path(directory, 'out'))
+            self.assertEqual(asked, [[game, helper, True]])
 
 
 if __name__ == '__main__':
