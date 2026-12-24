@@ -1091,12 +1091,20 @@ impl AudioBackend for WebAudio {
         let (current_time, now_ms) = (at(2), at(3));
         match self.output_timestamp(at(4), at(5), current_time, now_ms) {
             Some((heard_context_time, performance_ms)) => ClockSample {
-                // `getOutputTimestamp().contextTime` is the sample frame
-                // leaving the device at `performanceTime`, i.e. it already
-                // has the whole latency taken off. `ClockSample.context_time`
-                // is defined as the `currentTime`-equivalent and the engine
-                // subtracts `output_latency` itself, so add it back here;
-                // otherwise the latency would be counted twice.
+                // `getOutputTimestamp().contextTime` is meant to be the
+                // sample frame leaving the device at `performanceTime`,
+                // and in Chrome it is: the whole latency is already taken
+                // off. `ClockSample.context_time` is defined as the
+                // `currentTime`-equivalent and the engine subtracts
+                // `output_latency` itself, so add it back here; otherwise
+                // the latency would be counted twice.
+                //
+                // Not so in Firefox: its pair is (`currentTime` − output
+                // latency, now − output latency), the latency in both
+                // halves, where it cancels, so nothing takes it off a
+                // press's time there (Safari's pair is not measured yet).
+                // A known fault, left as it is until it is decided how to
+                // mend it: a mend moves the offsets already kept.
                 context_time: heard_context_time + output_latency,
                 host_time: HostTime(performance_ms / 1000.0),
                 output_latency,

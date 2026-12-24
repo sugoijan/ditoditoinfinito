@@ -22,16 +22,20 @@
 //!   callback` over the last second or so, taking the earliest callback
 //!   as running at its own `callback` instant ([`Timebase::Anchored`]).
 //!   Holds whichever clock the host's instants use. The alternative, not
-//!   taken until it can be checked: WASAPI's instants are QPC and ALSA's
-//!   `CLOCK_MONOTONIC`, both the clock of Rust's `Instant` there, so
-//!   [`Timebase::Host`] with an offset measured from `Stream::now()`, as on
-//!   CoreAudio, may be exact too; what then decides is what `playback`
-//!   means on each. A maintainer's check on such a machine (or a CI job
-//!   with a loopback device) would log, over a minute, `Stream::now()`
-//!   against `Instant` (a constant offset says the same clock) and the
-//!   anchor's `entry − callback` against `playback − callback` (whether
-//!   `callback` is the call's time or, as on CoreAudio, later), and only
-//!   then switch.
+//!   taken until it can be checked, and for WASAPI alone: its instants are
+//!   QPC, the clock of Rust's `Instant` there, so [`Timebase::Host`] with
+//!   an offset measured from `Stream::now()`, as on CoreAudio, may be
+//!   exact too; what then decides is what `playback` means. ALSA's are the
+//!   time since the stream was made, by `CLOCK_MONOTONIC_RAW` where the
+//!   system has it (cpal asks for it first, `CLOCK_MONOTONIC` second) or
+//!   by the sound hardware's own clock, and by `Instant` itself where the
+//!   device gives no times: `Instant` is `CLOCK_MONOTONIC`, which the raw
+//!   clock drifts from, so an offset measured once would not hold there.
+//!   A maintainer's check on Windows (or a CI job with a loopback
+//!   device) would log, over a minute, `Stream::now()` against `Instant`
+//!   (a constant offset says the same clock) and the anchor's
+//!   `entry − callback` against `playback − callback` (whether `callback`
+//!   is the call's time or, as on CoreAudio, later), and only then switch.
 //!
 //! The latency reported ([`ClockSample::output_latency`]) is from the
 //! moment a frame counts as current (the buffer it is in starts being

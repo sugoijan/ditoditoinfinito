@@ -129,8 +129,10 @@ are labels only.
 - The audio clock is authoritative. Inputs carry browser timestamps and are
   judged against heard time: context time minus total output latency minus
   the user's audio offset. The visual offset moves only what is drawn.
-- `getOutputTimestamp` already includes the latency; the web backend adds it
-  back so the engine subtracts it exactly once.
+- `getOutputTimestamp` already includes the latency in Chrome (Firefox's has
+  it in both of its times, where it cancels and is never taken off: a known
+  fault); the web backend adds it back so the engine subtracts it exactly
+  once.
 - Offsets are stored per device profile (audio path fingerprint from sample
   rate and latencies; display fingerprint from screen size and scale, with the
   refresh rate deliberately excluded because variable-rate panels change it).
