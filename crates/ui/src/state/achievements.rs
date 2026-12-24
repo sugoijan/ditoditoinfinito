@@ -112,20 +112,16 @@ impl Awarded {
         }
     }
 
-    /// The `halves` not kept yet added. What is there in another shape is
-    /// left as it is, and nothing added to it.
-    fn add_halves(&mut self, halves: &Halves) {
-        let kept = self.halves();
-        for (name, now, kept) in [
-            ("hidden", &halves.hidden, &kept.hidden),
-            ("sudden", &halves.sudden, &kept.sudden),
-        ] {
+    /// The `fresh` halves, not kept yet, added. What is there in another
+    /// shape is left as it is, and nothing added to it.
+    fn add_halves(&mut self, fresh: &Halves) {
+        for (name, fresh) in [("hidden", &fresh.hidden), ("sudden", &fresh.sudden)] {
             let field = self.0.entry(HALVES).or_insert_with(|| json!({}));
             let charts = field
                 .as_object_mut()
                 .map(|f| f.entry(name).or_insert_with(|| json!([])));
             if let Some(charts) = charts.and_then(Value::as_array_mut) {
-                charts.extend(now.difference(kept).map(|c| Value::from(c.to_string())));
+                charts.extend(fresh.iter().map(|c| Value::from(c.to_string())));
             }
         }
     }
@@ -314,18 +310,18 @@ pub(super) fn award(
     }
     earned.sort_unstable();
     new.extend(earned.into_iter().map(|g| (g, at)));
-    let half = progress.halves != stored;
+    let fresh = Halves {
+        hidden: &progress.halves.hidden - &stored.hidden,
+        sudden: &progress.halves.sudden - &stored.sudden,
+    };
+    let half = fresh != Halves::default();
     if half {
-        awarded.add_halves(&progress.halves);
+        awarded.add_halves(&fresh);
     }
     if (half || !new.is_empty())
         && let Err(why) = awarded.award(&new)
     {
-        let halves = Halves {
-            hidden: &progress.halves.hidden - &stored.hidden,
-            sudden: &progress.halves.sudden - &stored.sudden,
-        };
-        owed.0.replace((new, halves));
+        owed.0.replace((new, fresh));
         return nothing(why);
     }
     if !new.is_empty() {
