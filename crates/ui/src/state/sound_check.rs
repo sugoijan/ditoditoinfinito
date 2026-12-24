@@ -8,6 +8,22 @@
 //!
 //! The run itself is [`ddi_engine::calibration::rough`]'s, its words
 //! `crate::screens::sound_check`'s.
+//!
+//! # An output whose report comes late
+//!
+//! A wireless output that wakes up says no delay for a moment, then its
+//! own. To this check it is one output seen under two ids that differ in
+//! their last field alone: the one that reported, which is the output's,
+//! and its unreported twin, which says 0 ms.
+//!
+//! - The answer belongs to the id that reported. The twin has the same
+//!   answer, or the check would ask again at each press its report is late.
+//! - What is said of an unreported id is kept under that very id, made
+//!   where no profile has it, never in the profile of one a few
+//!   milliseconds from it ([`Settings::audio_profile`] takes that for the
+//!   same output): the web's ids name no output, so all of them share
+//!   their path, and another's profile is as it was.
+//! - The twin is never the output seen last: the one that reported is.
 
 use ddi_engine::calibration::rough::{Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint};
@@ -52,7 +68,7 @@ pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
     }
     // The web's own delay is in every output's report, so that one whose
     // output says nothing is told by its id.
-    if audio_parts(&output.id).is_some_and(|(_, reported)| reported == 0) {
+    if unreported(output) {
         return Some(Why::Unknown);
     }
     match output.facts {
@@ -61,6 +77,11 @@ pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
         }
         _ => None,
     }
+}
+
+/// Whether `output` says no delay of its own.
+fn unreported(output: &DeviceFingerprint) -> bool {
+    audio_parts(&output.id).is_some_and(|(_, said)| said == 0)
 }
 
 /// Whether something is known of `output`: calibrated, asked about, or an
@@ -176,23 +197,27 @@ impl Check {
             let before = std::mem::replace(&mut self.output, output.clone());
             unreported = late.then_some(before);
         }
-        let output = self.output.clone();
-        let (end, asked) = match measured.verdict {
-            Verdict::Off => {
-                let offset = settings.audio_offset_for(Some(&output)) + measured.mean;
-                Settings::set_profile_offset(&mut settings.audio_profiles, &output, offset);
-                let now = settings.audio_offset_for(Some(&output));
-                (End::Set(now), Asked::Set)
-            }
-            Verdict::Fine => (End::Fine, Asked::Fine),
-            Verdict::Silent => (End::Silent, Asked::Failed),
-            Verdict::TooLate => (End::TooLate, Asked::Failed),
-            Verdict::Uneven => {
-                let again = !std::mem::replace(&mut self.uneven, true);
-                (End::Uneven { again }, Asked::Failed)
-            }
+        let output = &self.output;
+        let offset = settings.audio_offset_for(Some(output)) + measured.mean;
+        let asked = match measured.verdict {
+            Verdict::Off => Asked::Set,
+            Verdict::Fine => Asked::Fine,
+            Verdict::Silent | Verdict::TooLate | Verdict::Uneven => Asked::Failed,
         };
-        keep(settings, &output, asked);
+        keep(settings, output, asked);
+        let end = match measured.verdict {
+            Verdict::Off => {
+                // Its profile is there by now, by its very id.
+                Settings::set_profile_offset(&mut settings.audio_profiles, output, offset);
+                End::Set(settings.audio_offset_for(Some(output)))
+            }
+            Verdict::Fine => End::Fine,
+            Verdict::Silent => End::Silent,
+            Verdict::TooLate => End::TooLate,
+            Verdict::Uneven => End::Uneven {
+                again: !std::mem::replace(&mut self.uneven, true),
+            },
+        };
         if let Some(before) = unreported {
             keep_unreported(settings, &before, asked);
         }
@@ -263,13 +288,21 @@ pub fn found_right(settings: &mut Settings, output: &DeviceFingerprint) -> bool 
     keeps
 }
 
+/// `asked` kept of `output`: in the profile a play on it goes by, but for
+/// one that says no delay in its very own, new at the offset such a play
+/// had (a mark moves none).
 fn keep<'a>(
     settings: &'a mut Settings,
     output: &DeviceFingerprint,
     asked: Asked,
 ) -> &'a mut OffsetProfile {
-    let initial = settings.audio_offset;
-    let p = Settings::touch_profile(&mut settings.audio_profiles, output, initial);
+    let initial = settings.audio_offset_for(Some(output));
+    let profiles = &mut settings.audio_profiles;
+    let p = if unreported(output) {
+        Settings::touch_exact_profile(profiles, output, initial)
+    } else {
+        Settings::touch_profile(profiles, output, initial)
+    };
     p.asked = Some(asked);
     p
 }
@@ -535,6 +568,53 @@ mod tests {
             false,
         );
         assert_eq!((end, s), (End::NotNeeded, on()));
+    }
+
+    /// What is kept under the id an output had before its report is kept
+    /// under that very id: the web's outputs share a path, so that one
+    /// whose delay is short is no more than a step from it, and stays as it
+    /// is, its place among the ones seen too. The mark changes no play's
+    /// offset on that id.
+    #[test]
+    fn a_neighbor_of_an_unreported_id_keeps_its_profile() {
+        let (silent, says) = (web(10, 0), web(10, 200));
+        for near in [web(10, 5), web(10, 10)] {
+            let mut s = on();
+            Settings::touch_profile(&mut s.audio_profiles, &near, 0.0).last_seen = 5.0;
+            let neighbor = s.audio_profiles[0].clone();
+            let kept = |s: &Settings| {
+                assert_eq!(s.audio_profiles[0], neighbor, "{}", near.id);
+                s.audio_profiles[1..]
+                    .iter()
+                    .map(|p| (p.id.clone(), p.asked))
+                    .collect::<Vec<_>>()
+            };
+            // Its report came late.
+            let mut late = s.clone();
+            check(&silent).settle(&mut late, &measured(Verdict::Fine, 0.0), Some(&says), false);
+            assert_eq!(
+                kept(&late),
+                [
+                    (says.id.clone(), Some(Asked::Fine)),
+                    (silent.id.clone(), Some(Asked::Fine))
+                ]
+            );
+            // It never came, or nobody waited for it.
+            let mut never = s.clone();
+            let end = check(&silent).settle(&mut never, &measured(Verdict::Off, 0.1), None, false);
+            assert_eq!(end, End::Set(0.1));
+            assert_eq!(kept(&never), [(silent.id.clone(), Some(Asked::Set))]);
+            let mut skipped = s.clone();
+            check(&silent).skip(&mut skipped);
+            assert_eq!(kept(&skipped), [(silent.id.clone(), Some(Asked::Skipped))]);
+        }
+        // One a step away with an offset of its own, on which a play on the
+        // unreported id was too.
+        let mut s = on();
+        let mut c = check(&silent);
+        Settings::set_profile_offset(&mut s.audio_profiles, &web(10, 10), -0.02);
+        c.settle(&mut s, &measured(Verdict::Fine, 0.0), Some(&says), false);
+        assert_eq!(s.audio_offset_for(Some(&silent)), -0.02);
     }
 
     /// The web's wait is over once the output's delay is said, or where

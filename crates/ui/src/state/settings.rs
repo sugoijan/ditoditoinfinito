@@ -1364,6 +1364,21 @@ pub struct OffsetProfile {
     pub last_seen: f64,
 }
 
+impl OffsetProfile {
+    /// Device `fp`'s, not seen yet, at `offset`.
+    fn new(fp: &ddi_platform::DeviceFingerprint, offset: f64) -> OffsetProfile {
+        OffsetProfile {
+            id: fp.id.clone(),
+            label: fp.label(),
+            facts: Some(fp.facts.clone()),
+            offset,
+            calibrated: false,
+            asked: None,
+            last_seen: 0.0,
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
@@ -2102,27 +2117,28 @@ impl Settings {
         fp: &ddi_platform::DeviceFingerprint,
         initial: f64,
     ) -> &'a mut OffsetProfile {
-        let now = Self::now_ms();
-        let idx = match find_profile(profiles, &fp.id) {
-            Some(i) => i,
-            None => {
-                profiles.push(OffsetProfile {
-                    id: fp.id.clone(),
-                    label: fp.label(),
-                    facts: Some(fp.facts.clone()),
-                    offset: initial,
-                    calibrated: false,
-                    asked: None,
-                    last_seen: now,
-                });
-                profiles.len() - 1
-            }
-        };
+        let idx = find_profile(profiles, &fp.id).unwrap_or_else(|| {
+            profiles.push(OffsetProfile::new(fp, initial));
+            profiles.len() - 1
+        });
         let p = &mut profiles[idx];
         p.label = fp.label();
         p.facts = Some(fp.facts.clone());
-        p.last_seen = now;
+        p.last_seen = Self::now_ms();
         p
+    }
+
+    /// [`Self::touch_profile`] of the very id `fp` has: made where no
+    /// profile has that one, however near another's is.
+    pub fn touch_exact_profile<'a>(
+        profiles: &'a mut Vec<OffsetProfile>,
+        fp: &ddi_platform::DeviceFingerprint,
+        initial: f64,
+    ) -> &'a mut OffsetProfile {
+        if profiles.iter().all(|p| p.id != fp.id) {
+            profiles.push(OffsetProfile::new(fp, initial));
+        }
+        Self::touch_profile(profiles, fp, initial)
     }
 
     /// Store a calibrated offset for the audio or display profile.
