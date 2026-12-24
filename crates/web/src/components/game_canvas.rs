@@ -1223,6 +1223,11 @@ impl GameCanvas {
                     self.show_kept_results(ctx);
                 }
                 self.read_ghost(ctx);
+                // How the player's presses were timed, for this play's
+                // correction where they are corrected.
+                if self.purpose(ctx).corrects_presses(ctx.props().auto) {
+                    crate::history::plays().read_presses(&self.settings);
+                }
                 // Its skin, when the loader could not look (the folder
                 // waited for access).
                 if let (Some(r), Status::Ready(song), SongSource::Song { chart, .. }) = (
@@ -2637,6 +2642,11 @@ impl GameCanvas {
         let shift = self.shift(ctx);
         // The best play's ghost beside it, lined up by the song offsets.
         let purpose = self.purpose(ctx);
+        if purpose.corrects_presses(ctx.props().auto) {
+            let plays = crate::history::plays();
+            plays.read_presses(&self.settings);
+            config.session.presses = plays.press_corrections(&self.settings);
+        }
         if self.settings.ghost && purpose.has_ghost() {
             config.session.ghost = self.ghost.clone().map(|g| {
                 g.for_play(shift)

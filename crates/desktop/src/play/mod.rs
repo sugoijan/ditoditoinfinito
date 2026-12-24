@@ -87,6 +87,9 @@ pub struct Request {
     /// What the announcer's remarks are read against (round E5b; set as
     /// the play begins, beside the outlook).
     pub remarks: Option<ddi_session::announcer::evaluation::Remarks>,
+    /// How much later or earlier the player's presses count (an
+    /// experiment, `Settings::press_correction`; set as the play begins).
+    pub presses: Option<ddi_ui::state::presses::Corrections>,
     /// A quick restart's play (the announcer opens it with `gameplay
     /// restart`; set as it begins again).
     pub restart: bool,
@@ -162,6 +165,7 @@ impl Request {
             countdown: false,
             outlook: None,
             remarks: None,
+            presses: None,
             restart: false,
             scene: None,
             staging: None,
@@ -240,6 +244,7 @@ impl Request {
         if let Some(r) = &self.remarks {
             config.remarks = r.clone();
         }
+        config.presses = self.presses;
         config.restart = self.restart;
         config.staging = self.staging.clone();
         config.song_id = Some(self.song.clone());

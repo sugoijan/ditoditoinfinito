@@ -2193,6 +2193,12 @@ impl Host {
             request.auto = false;
         }
         let purpose = request.purpose();
+        if let Some(plays) = &self.plays
+            && purpose.corrects_presses(request.auto)
+        {
+            plays.read_presses(settings);
+            request.presses = plays.press_corrections(settings);
+        }
         if settings.ghost && purpose.has_ghost() {
             request.ghost = self.ghost(&loaded, &request, settings).map(Rc::new);
         }
