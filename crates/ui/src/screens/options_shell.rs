@@ -812,6 +812,11 @@ fn call_with(
                         p.motion(&model);
                     }
                     p.remove(&reset);
+                    // What the screens say went back with the settings (the
+                    // language, the level's words): each built again.
+                    if matches!(reset, Reset::Settings | Reset::Everything) {
+                        cx.rebuild_screens();
+                    }
                     send(&m, &f, cx);
                 }),
             );

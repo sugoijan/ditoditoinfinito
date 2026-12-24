@@ -2123,13 +2123,13 @@ impl Settings {
             .with_ddi(&self.ddi)
     }
 
-    /// The rules chosen, apart from the rest of the settings.
     /// Speaks the settings' language (`ddi_l10n::choose`) at their level
     /// (`ddi_l10n::set_advanced`: each message's plain wording at Basic,
     /// its Advanced one with Show advanced options On), and shows DDI's
     /// judgment words as they choose ([`Settings::judgment_words`]); and
     /// says whether the experimental remarks ask for the player's level
-    /// (both shells call this as they start).
+    /// (both shells call this as they start, Options as a language is
+    /// chosen and as the settings are reset).
     pub fn choose_language(&self) -> &'static ddi_l10n::Language {
         ddi_l10n::set_advanced(self.level == Level::Advanced);
         ddi_l10n::judgments::set_words(self.judgment_words.words());
@@ -2151,6 +2151,7 @@ impl Settings {
         crate::state::ratings::set_mode(source);
     }
 
+    /// The rules chosen, apart from the rest of the settings.
     pub fn rules(&self) -> RuleChoice {
         RuleChoice {
             mode: self.ruleset_mode,

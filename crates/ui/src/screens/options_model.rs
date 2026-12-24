@@ -4016,6 +4016,9 @@ impl OptionsModel {
                     self.settings.song_offsets = offsets;
                 }
                 self.bind_layout = Layout::dance_single();
+                // In effect at once, as at a launch; the notice below is
+                // in the language gone back to.
+                self.settings.choose_language();
             }
             Reset::Songs => {
                 self.settings

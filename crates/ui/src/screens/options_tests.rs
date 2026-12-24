@@ -769,6 +769,52 @@ fn resets_ask_first() {
     assert!(r.logged("remove Songs"));
 }
 
+/// A reset of the settings is in effect at once, as a launch would have
+/// it: the language (the notice and the screen in it), Basic's words, the
+/// judgment words, the chart ratings and whether the player's level is
+/// asked for.
+#[test]
+fn a_reset_of_the_settings_is_in_effect_at_once() {
+    use crate::state::expected::level;
+    use crate::state::ratings::{Source, source};
+    use crate::state::settings::{AnnouncerRemarks, ChartRatings, JudgmentWords};
+    use ddi_l10n::judgments::words;
+    for row in ["reset.settings", "reset.everything"] {
+        let settings = Settings {
+            level: Level::Advanced,
+            language: Some("ja".into()),
+            judgment_words: JudgmentWords::Game,
+            chart_ratings: ChartRatings::Msd,
+            announcer_remarks: AnnouncerRemarks::Hybrid,
+            ..Settings::default()
+        };
+        settings.choose_language();
+        let mut r = rig_stored([1280.0, 720.0], DESIGN, settings, None);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        r.section("General");
+        r.row(row);
+        assert_eq!(ddi_l10n::current().tag, "ja");
+        assert_eq!((source(), level::wanted()), (Source::Msd, true));
+        assert_eq!(words(), JudgmentWords::Game.words());
+        r.h.key("Enter", "Enter");
+        r.h.run(0.2);
+        r.h.tap(PointerKind::Mouse, "Confirm");
+        r.h.run(0.3);
+        assert_eq!(stored(), Settings::default(), "{row}");
+        assert_eq!(ddi_l10n::current().tag, "en", "{row}");
+        assert_eq!((source(), level::wanted()), (Source::Estimate, false), "{row}");
+        assert_eq!(words(), JudgmentWords::English.words(), "{row}");
+        assert!(!ddi_l10n::advanced(), "{row}");
+        if row == "reset.settings" {
+            assert_eq!(r.state.borrow().notice, "Settings reset.");
+        }
+        // The screen under the dialog too.
+        let texts = r.h.texts().join(" ");
+        assert!(texts.contains("Reset") && !texts.contains("リセット"), "{row}: {texts}");
+    }
+}
+
 #[test]
 fn rows_scroll_to_the_focused_one_and_by_wheel_and_drag() {
     let mut r = rig([1280.0, 720.0], DESIGN);
