@@ -26,6 +26,7 @@ use web_sys::AudioBuffer;
 use crate::songs::{ManifestEntry, load_chart, load_preview_music};
 use crate::web::audio::WebAudio;
 use ddi_platform::SoundId;
+use ddi_ui::state::sound_check::{Heard, Wait};
 
 /// The rate a preview decodes at before there is a context (the usual
 /// output's, and Opus's own): a context at another rate resamples it as
@@ -52,6 +53,8 @@ struct Fetched {
 #[derive(Default)]
 struct State {
     audio: Option<WebAudio>,
+    /// The wait for what `audio` says of its output ([`output`]).
+    wait: Wait,
     /// The song wanted, and loads told apart.
     wanted: Option<ManifestEntry>,
     load: u64,
@@ -89,6 +92,7 @@ pub(crate) fn gesture() {
                     a.resume_now();
                     a.set_master_volume(s.volume);
                     s.audio = Some(a);
+                    s.wait = Wait::default();
                     true
                 }
                 Err(_) => false,
@@ -132,29 +136,33 @@ pub(crate) fn gesture() {
     }
 }
 
-/// The output the context made in this gesture ([`gesture`]) plays on,
-/// once it runs and says its latency (a moment; a browser that never says
-/// one is waited for once); `None` where it does not run.
-pub(crate) async fn output() -> Option<ddi_platform::DeviceFingerprint> {
-    thread_local! {
-        static NEVER_SAID: Cell<bool> = const { Cell::new(false) };
+/// What the page's context says of its output, for [`output`]'s wait.
+fn heard(audio: &WebAudio) -> Heard {
+    // Absent in a browser that has no such report.
+    let reports = js_sys::Reflect::get(audio.context(), &"outputLatency".into())
+        .is_ok_and(|v| v.as_f64().is_some_and(f64::is_finite));
+    Heard {
+        running: audio.running(),
+        delay: reports.then(|| audio.output_latency()),
     }
-    let of = |read: fn(&WebAudio) -> bool| {
+}
+
+/// The output the context made in this gesture ([`gesture`]) plays on,
+/// once it runs and says its latency (a moment; what one context never
+/// says is waited for once); `None` where it does not run.
+pub(crate) async fn output() -> Option<ddi_platform::DeviceFingerprint> {
+    crate::web::audio::until_latency(|| {
         STATE.with(|s| {
-            s.borrow()
-                .audio
-                .as_ref()
-                .is_some_and(|a| a.running() && read(a))
+            let s = s.borrow();
+            s.audio.as_ref().is_some_and(|a| s.wait.over(heard(a)))
         })
-    };
-    crate::web::audio::until_latency(|| of(|a| NEVER_SAID.get() || a.output_latency() > 0.0)).await;
-    NEVER_SAID.set(of(|a| a.output_latency() == 0.0));
+    })
+    .await;
     STATE.with(|s| {
-        let s = s.borrow();
-        s.audio
-            .as_ref()
-            .filter(|a| a.running())
-            .map(WebAudio::fingerprint)
+        let s = &mut *s.borrow_mut();
+        let audio = s.audio.as_ref()?;
+        s.wait.ended(heard(audio));
+        audio.running().then(|| audio.fingerprint())
     })
 }
 

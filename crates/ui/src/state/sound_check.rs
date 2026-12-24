@@ -46,10 +46,7 @@ pub enum Why {
 /// (never calibrated nor asked, no offset set by hand, for it or for every
 /// output), and what it reports is long, or nothing.
 pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
-    let known = settings
-        .audio_profile(&output.id)
-        .is_some_and(|p| p.calibrated || p.asked.is_some() || p.offset != 0.0);
-    if !settings.sound_check || known || settings.audio_offset != 0.0 {
+    if !settings.sound_check || known(settings, output) {
         return None;
     }
     // The web's own delay is in every output's report, so that one whose
@@ -63,6 +60,24 @@ pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
         }
         _ => None,
     }
+}
+
+/// Whether something is known of `output`: calibrated, asked about, or an
+/// offset set by hand, for it or for every output.
+fn known(settings: &Settings, output: &DeviceFingerprint) -> bool {
+    settings.audio_offset != 0.0
+        || settings
+            .audio_profile(&output.id)
+            .is_some_and(|p| p.calibrated || p.asked.is_some() || p.offset != 0.0)
+}
+
+/// Whether `now` is the output `before` was, whose report had not come
+/// then (a wireless one waking up): the same but for the delay it says.
+fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
+    matches!(
+        (audio_parts(&before.id), audio_parts(&now.id)),
+        (Some((was, 0)), Some((is, said))) if was == is && said > 0
+    )
 }
 
 /// Where the player was going as they were asked.
@@ -127,7 +142,9 @@ impl Check {
     /// the output it ran on (`ran_on`; not known: the one asked about) for
     /// a result worth it, and that it was asked. Nothing at all where the
     /// output changed meanwhile, nor where it had changed before the run
-    /// to one that is not to be asked about ([`why`]).
+    /// to one that is not to be asked about ([`why`]). One whose report
+    /// came late is the one asked about: the answer is kept for both of
+    /// its ids, or it would be asked about at each press its report is late.
     pub fn settle(
         &mut self,
         settings: &mut Settings,
@@ -138,13 +155,25 @@ impl Check {
         if device_changed {
             return End::DeviceChanged;
         }
-        if let Some(output) = ran_on {
-            let asked_about = same_audio_device(&output.id, &self.output.id);
-            if !asked_about && why(settings, output).is_none() {
+        let mut unreported = None;
+        if let Some(output) = ran_on
+            && !same_audio_device(&output.id, &self.output.id)
+        {
+            let late = reports_late(&self.output, output);
+            let leave = if late {
+                known(settings, output)
+            } else {
+                why(settings, output).is_none()
+            };
+            if leave {
+                if late {
+                    keep_unreported(settings, &self.output, Asked::Fine);
+                }
                 self.not_needed = true;
                 return End::NotNeeded;
             }
-            self.output = output.clone();
+            let before = std::mem::replace(&mut self.output, output.clone());
+            unreported = late.then_some(before);
         }
         let output = self.output.clone();
         let (end, asked) = match measured.verdict {
@@ -163,6 +192,9 @@ impl Check {
             }
         };
         keep(settings, &output, asked);
+        if let Some(before) = unreported {
+            keep_unreported(settings, &before, asked);
+        }
         end
     }
 
@@ -179,9 +211,46 @@ impl Check {
     }
 }
 
+/// What the web's sound context says of the output it plays on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Heard {
+    pub running: bool,
+    /// The output's delay (seconds; 0: not said yet); `None` in a browser
+    /// that has no such report.
+    pub delay: Option<f64>,
+}
+
+/// The web's wait for one sound context to run and say its output's delay,
+/// before the output is looked at.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Wait {
+    /// The last one ended without a delay said.
+    in_vain: bool,
+}
+
+impl Wait {
+    /// Whether there is nothing more to wait for.
+    pub fn over(&self, heard: Heard) -> bool {
+        heard.running && (self.in_vain || heard.delay.is_none_or(|d| d > 0.0))
+    }
+
+    /// The wait ended (over, or as long as it may be) with this.
+    pub fn ended(&mut self, heard: Heard) {
+        self.in_vain = heard.running && heard.delay == Some(0.0);
+    }
+}
+
 fn keep(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {
     let initial = settings.audio_offset;
     Settings::touch_profile(&mut settings.audio_profiles, output, initial).asked = Some(asked);
+}
+
+/// [`keep`] under the id an output had before its report came: never the
+/// output seen last, which is the one that reported.
+fn keep_unreported(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {
+    let initial = settings.audio_offset;
+    let p = Settings::touch_profile(&mut settings.audio_profiles, output, initial);
+    (p.asked, p.last_seen) = (Some(asked), 0.0);
 }
 
 #[cfg(test)]
@@ -390,6 +459,78 @@ mod tests {
         assert_eq!(s.audio_profiles.len(), 1);
         assert_eq!(s.audio_profiles[0].asked, Some(Asked::Set));
         assert!(why(&s, &headset).is_some(), "asked about when it is back");
+    }
+
+    /// An output asked about as it said nothing, whose report came by the
+    /// run: the same output, so neither what it is known by then is asked
+    /// about again, and what was set of it before stays.
+    #[test]
+    fn a_report_that_comes_late_is_the_same_output_s() {
+        for (silent, says) in [
+            (web(10, 0), web(10, 30)),
+            (desktop("Odd", 0), desktop("Odd", 205)),
+        ] {
+            for (verdict, asked, offset) in [
+                (Verdict::Off, Asked::Set, 0.1),
+                (Verdict::Fine, Asked::Fine, 0.0),
+                (Verdict::Silent, Asked::Failed, 0.0),
+            ] {
+                let mut s = on();
+                let mut c = check(&silent);
+                c.settle(&mut s, &measured(verdict, 0.1), Some(&says), false);
+                let of = |o: &DeviceFingerprint| {
+                    let p = s.audio_profile(&o.id).expect("kept");
+                    (p.asked, p.offset)
+                };
+                assert_eq!(of(&says), (Some(asked), offset));
+                assert_eq!(of(&silent), (Some(asked), 0.0));
+                assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
+            }
+            // Calibrated before.
+            let mut s = on();
+            Settings::set_profile_offset(&mut s.audio_profiles, &says, 0.02);
+            s.audio_profiles[0].last_seen = 1.0;
+            let known = s.audio_profiles[0].clone();
+            let mut c = check(&silent);
+            let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), Some(&says), false);
+            assert_eq!((end, &s.audio_profiles[0]), (End::NotNeeded, &known));
+            assert_eq!(why(&s, &silent), None, "not asked at every press");
+            // The one in use is the one seen last still.
+            s.display_profiles = s.audio_profiles.clone();
+            assert_eq!(s.last_devices().map(|d| d.0), Some(says.id.clone()));
+        }
+        // Another device that says nothing is another output.
+        let mut s = on();
+        let end = check(&desktop("Odd", 0)).settle(
+            &mut s,
+            &measured(Verdict::Off, 0.1),
+            Some(&desktop("Speakers", 12)),
+            false,
+        );
+        assert_eq!((end, s), (End::NotNeeded, on()));
+    }
+
+    /// The web's wait is over once the output's delay is said, or where
+    /// the browser never says one; a delay still at 0 as one wait ends is
+    /// not waited for again, and no other context is taken to be the same.
+    #[test]
+    fn a_wait_for_a_delay_ends_with_it() {
+        let says = |delay| Heard {
+            running: true,
+            delay,
+        };
+        let mut wait = Wait::default();
+        assert!(!wait.over(says(Some(0.0))));
+        assert!(wait.over(says(Some(0.03))));
+        assert!(wait.over(says(None)), "a browser that has none to say");
+        assert!(!wait.over(Heard {
+            running: false,
+            delay: None
+        }));
+        wait.ended(says(Some(0.0)));
+        assert!(wait.over(says(Some(0.0))), "waited for already");
+        wait.ended(says(Some(0.03)));
+        assert!(!wait.over(says(Some(0.0))), "it does say one");
     }
 
     #[test]
