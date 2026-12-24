@@ -829,7 +829,7 @@ pages-sound-check-full = 詳しいキャリブレーション
 
 pages-sound-check-set = 完了しました。ここでは音が遅れて届くので、その分をゲームが補正します。
 
-pages-sound-check-set-early = 完了しました。ここでは音が思ったより早く届くので、その分をゲームが補正します。
+pages-sound-check-set-early = 完了しました。ここでは音が予想より早く届くので、その分をゲームが補正します。
 
 pages-sound-check-fine = 音に問題はありません。
 
