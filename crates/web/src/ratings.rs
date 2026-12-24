@@ -191,8 +191,7 @@ fn rate(job: Job) {
         set("charts", &places(&charts_asked));
         set("estimates", &places(&estimates_asked));
         if let Err(e) = ensure_worker().await {
-            STATE.with_borrow_mut(|s| s.broken = Some(e));
-            finish(id, Vec::new());
+            lost("the rating worker could not start", Some(&e));
             return;
         }
         let posted = STATE.with_borrow_mut(|s| match &s.worker {
@@ -268,7 +267,7 @@ async fn ensure_worker() -> Result<(), String> {
     }
     STATE.with_borrow_mut(|s| {
         s.late = Some(files_awaited(|| {
-            lost("the rating worker was not fetched in time");
+            lost("the rating worker was not fetched in time", None);
         }));
     });
     let parts = worker_parts().await;
@@ -289,13 +288,14 @@ async fn ensure_worker() -> Result<(), String> {
         heard,
         |event| {
             let detail = crate::web::wasm_worker::error_detail(event);
-            lost(&format!("the rating worker failed: {detail}"));
+            let words = format!("the rating worker failed: {detail}");
+            lost("the rating worker failed", Some(&words));
         },
     )?
     // This worker's alone: one ended idle and another started since
     // keeps its own time.
     .ready_within(READY_MS, || {
-        lost("the rating worker did not start in time");
+        lost("the rating worker did not start in time", None);
     });
     STATE.with_borrow_mut(|s| s.worker = Some(running));
     Ok(())
@@ -303,8 +303,22 @@ async fn ensure_worker() -> Result<(), String> {
 
 /// The worker is gone, or never came: what it had keeps its numbers, and
 /// no more is rated this session (each song would wait for it again).
-fn lost(why: &str) {
-    STATE.with_borrow_mut(|s| s.broken = Some(why.to_string()));
+/// `why`: its kind, fixed English words, which one warning says; `words`,
+/// where the browser or the worker said more, for the debug state alone
+/// (they may hold an address).
+fn lost(why: &'static str, words: Option<&str>) {
+    let first = STATE.with_borrow_mut(|s| {
+        let first = s.broken.is_none();
+        s.broken.get_or_insert_with(|| words.unwrap_or(why).into());
+        first
+    });
+    if first {
+        ddi_log::warn!(
+            target: "ddi::ratings",
+            reason = why,
+            "chart ratings stopped for the session: songs keep their own numbers"
+        );
+    }
     end_worker();
 }
 
@@ -344,12 +358,12 @@ fn heard(data: JsValue) {
                 .is_some_and(|w| !w.now_ready(queued.as_slice()))
         });
         if lost_message {
-            lost("the rating worker took no song");
+            lost("the rating worker took no song", None);
         }
         return;
     }
     if let Some(why) = get("failed").and_then(|f| f.as_string()) {
-        lost(&why);
+        lost("the rating worker could not start", Some(&why));
         return;
     }
     let Some(id) = get("id").and_then(|v| v.as_f64()).map(|v| v as u32) else {

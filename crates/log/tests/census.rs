@@ -144,6 +144,8 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("web/src/expected.rs", "reason = why", Kind),
     // how many charts it failed for (all a lost worker was asked, else one).
     ("web/src/expected.rs", "charts = charts.len()", Number),
+    // why the chart ratings stopped: its kind, the game's fixed words (never the worker's own, nor a song's).
+    ("web/src/ratings.rs", "reason = why", Kind),
     // the web's record of the same trouble spots (desktop's above).
     ("web/src/history.rs", "spots = %m.spots", Number),
     // The game's own fixed words (`MovieShell::info` takes `&'static str`).
