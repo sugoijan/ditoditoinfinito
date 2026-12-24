@@ -76,7 +76,7 @@ fn sound(audio: &crate::audio::Audio) -> AudioFacts {
 }
 
 /// The system and its version as it reports them ("macOS 26.1", "Ubuntu
-/// 24.04", "Windows").
+/// 24.04", "Windows 11 (build 26100)").
 fn system() -> Option<String> {
     #[cfg(target_os = "macos")]
     {
@@ -96,7 +96,7 @@ fn system() -> Option<String> {
     }
     #[cfg(target_os = "windows")]
     {
-        Some("Windows".into())
+        Some(windows_version().unwrap_or_else(|| "Windows".into()))
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
@@ -131,6 +131,27 @@ fn mac_version() -> Option<String> {
         .then(|| text.to_string())
 }
 
+/// Windows' version as the kernel has it (`RtlGetVersion`: `GetVersionEx`
+/// tells a program without a manifest for it an older one).
+#[cfg(target_os = "windows")]
+fn windows_version() -> Option<String> {
+    use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
+    use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+    let mut version = OSVERSIONINFOW {
+        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a structure of the size it says, which the call fills.
+    let status = unsafe { RtlGetVersion(&raw mut version) };
+    (status >= 0).then(|| {
+        ddi_platform::diagnostics::windows(
+            version.dwMajorVersion,
+            version.dwMinorVersion,
+            version.dwBuildNumber,
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -138,6 +159,8 @@ mod tests {
         let system = super::system().expect("a system");
         #[cfg(target_os = "macos")]
         assert!(system.starts_with("macOS"), "{system}");
+        #[cfg(target_os = "windows")]
+        assert!(system.contains(" (build "), "{system}");
         let facts = super::facts(None);
         assert_eq!(
             facts.audio,
