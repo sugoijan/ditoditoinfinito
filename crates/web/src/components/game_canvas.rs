@@ -3514,10 +3514,16 @@ impl GameCanvas {
         let (Some(check), Some(measured)) = (self.check.as_mut(), measured) else {
             return;
         };
+        // The run's own context, open still.
+        let ended = self.game.borrow().as_ref().and_then(|g| g.output());
+        let ran = ddi_ui::state::sound_check::Ran {
+            began: self.devices.as_ref().map(|d| &d.audio),
+            ended: ended.as_ref(),
+        };
         self.settings = calibration::settle_check(
             check,
             &measured,
-            self.devices.as_ref().map(|d| &d.audio),
+            ran,
             device_changed,
             &mut self.prompt_state.borrow_mut(),
         );

@@ -19,10 +19,10 @@
 
 use ddi_chart::{Chart, Difficulty, Note, NoteKind, Song, Tick, TimingMap};
 use ddi_engine::calibration::rough::Measured;
-use ddi_platform::{AudioBackend, DeviceFingerprint};
+use ddi_platform::AudioBackend;
 use ddi_ui::screens::prompt::PromptState;
 use ddi_ui::state::settings::Settings;
-use ddi_ui::state::sound_check::{self, Check};
+use ddi_ui::state::sound_check::{self, Check, Ran};
 
 /// Beat grid. Notes sit on beats 0, 1 and 2 of every four-beat group with a
 /// rest on beat 3: gaps of 0.6 s, 0.6 s and 1.2 s. Every gap exceeds twice
@@ -251,19 +251,19 @@ pub fn settle(
     }
 }
 
-/// A sound check's run is over: what it `measured` on `ran_on` settled
-/// ([`Check::settle`]) and kept, and its card put on `prompt`. The
-/// settings as they are now. To the log go numbers alone, never the
-/// output's name.
+/// A sound check's run is over: what it `measured` on the output `ran`
+/// names settled ([`Check::settle`]) and kept, and its card put on
+/// `prompt`. The settings as they are now. To the log go numbers alone,
+/// never the output's name.
 pub fn settle_check(
     check: &mut Check,
     measured: &Measured,
-    ran_on: Option<&DeviceFingerprint>,
+    ran: Ran<'_>,
     device_changed: bool,
     prompt: &mut PromptState,
 ) -> Settings {
     let mut settings = Settings::load();
-    let end = check.settle(&mut settings, measured, ran_on, device_changed);
+    let end = check.settle(&mut settings, measured, ran, device_changed);
     settings.save();
     ddi_ui::screens::sound_check::show_end(prompt, end, measured);
     let tenths = |s: f64| (s * 10_000.0).round() / 10.0;
@@ -478,6 +478,7 @@ mod tests {
 
     /// A television that says 60 ms.
     fn devices() -> ddi_platform::DeviceProfile {
+        use ddi_platform::DeviceFingerprint;
         let audio = DeviceFingerprint::new(
             ddi_platform::devices::desktop_audio_id("CoreAudio", "TV", 48_000, 60),
             ddi_platform::DeviceFacts::Audio {

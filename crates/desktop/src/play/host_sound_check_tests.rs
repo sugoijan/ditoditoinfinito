@@ -162,6 +162,45 @@ fn a_run_on_an_output_that_needs_no_check_changes_nothing() {
     assert_eq!(top(&rig), "play-prompt", "back, and asked about");
 }
 
+/// The output says its delay at the press, and none from the run's
+/// beginning to its end: what was measured holds that delay, so that it is
+/// kept of the output as it says none, and it is asked about again as it
+/// says its own.
+#[test]
+fn a_run_whose_report_never_came_sets_nothing_of_the_one_that_reports() {
+    let made = system(&[HEADSET], Some(&HEADSET));
+    let mut rig = game(&made, menus(&made), true, Some(0.150));
+    let silent = Out {
+        silent: true,
+        ..HEADSET
+    };
+    made.unplug(&HEADSET);
+    made.plug(&silent);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), "play-prompt");
+    let output = |s: &str| format!("audio:Test:Headset:44100:{s}");
+    let of = |s: &str| {
+        (Settings::load().audio_profiles.iter())
+            .find(|p| p.id == output(s))
+            .map(|p| (p.asked, p.offset))
+    };
+    rig.until(|h| h.prompt_ready());
+    key(&mut rig, "Enter");
+    rig.until(|h| h.playing());
+    assert_eq!(rig.offsets_of(), output("0"));
+    rig.play_on();
+    let (asked, offset) = of("0").expect("kept");
+    assert_eq!(asked, Some(Asked::Set));
+    assert!((offset - 0.150).abs() < 0.003, "{offset}");
+    assert_eq!(of("205"), None);
+
+    made.unplug(&silent);
+    made.plug(&HEADSET);
+    let mut rig = game(&made, menus(&made), true, None);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), "play-prompt", "asked about again");
+}
+
 /// Escape on the card, on the way to Battle, and one press of it in the
 /// run: on at once, never asked again.
 #[test]

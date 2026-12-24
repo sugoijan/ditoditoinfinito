@@ -276,6 +276,11 @@ impl GameLoop {
         self.session.as_ref().and_then(|s| s.rough())
     }
 
+    /// The output the play's sound is on, as the browser says it now.
+    pub(crate) fn output(&self) -> Option<ddi_platform::DeviceFingerprint> {
+        self.session.as_ref().map(|s| s.audio().fingerprint())
+    }
+
     /// How the play's presses were corrected (`PlaySession::kept_presses`).
     pub(crate) fn kept_presses(&self) -> Vec<ddi_ui::state::history::KeptPress> {
         self.session

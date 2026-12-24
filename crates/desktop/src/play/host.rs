@@ -1557,11 +1557,16 @@ impl Host {
         let Some(check) = r.request.check.as_mut() else {
             return Stage::Idle;
         };
-        let ran_on = play.session.devices.as_ref().map(|d| &d.audio);
+        // The play's own sound, open still.
+        let ended = play.session.audio().fingerprint();
+        let ran = sound_check::Ran {
+            began: play.session.devices.as_ref().map(|d| &d.audio),
+            ended: ended.as_ref(),
+        };
         ddi_session::calibration::settle_check(
             check,
             &measured,
-            ran_on,
+            ran,
             device_changed,
             &mut r.prompt.borrow_mut(),
         );
