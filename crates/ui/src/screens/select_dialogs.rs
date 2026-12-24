@@ -12,6 +12,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::common;
 use ddi_l10n::msg::select as msg;
 
+use super::code_plate::{self, Copied};
 use super::data::{ImportView, Notice, PackEntry, Platform, PlayRow, ShareState, ShareView};
 use super::dialog::{button, button_rows, dialog_body, dialog_root, shell, wrap_lines};
 use super::select::NOTICE_LINK;
@@ -337,7 +338,7 @@ fn offered_expiries() -> &'static [&'static str] {
 
 /// Share… (plan `shared-songs`): how long the link lives,
 /// then the upload as the shell reports it ([`SHARE_CHANGED`]), then
-/// the link to copy or open.
+/// the link to copy (said only where the clipboard refused it) or open.
 pub struct ShareDialog {
     env: Env,
     pack: String,
@@ -349,6 +350,8 @@ pub struct ShareDialog {
     shell: Option<ShellFn>,
     /// The expiry was chosen: the upload's state shows from now on.
     started: bool,
+    /// What became of the last press of Copy.
+    copied: Copied,
 }
 
 impl ShareDialog {
@@ -368,6 +371,7 @@ impl ShareDialog {
             view,
             shell,
             started: false,
+            copied: Copied::default(),
         }
     }
 
@@ -476,7 +480,7 @@ impl Screen for ShareDialog {
         let w = 560.0_f32.min(screen[0] - 32.0);
         let (title, lines) = self.texts();
         let link = matches!(self.state(), ShareState::Done);
-        let body: Vec<String> = lines
+        let mut body: Vec<String> = lines
             .iter()
             .enumerate()
             .flat_map(|(i, l)| {
@@ -488,6 +492,10 @@ impl Screen for ShareDialog {
                 }
             })
             .collect();
+        let refusal = body.len();
+        if self.copied.refused() {
+            body.extend(wrap_lines(&code_plate::refusal(), w - 48.0, 14.0));
+        }
         let buttons = self.buttons();
         let n = buttons.len();
         let per_row = if n > 3 { 3 } else { n.max(1) };
@@ -495,7 +503,13 @@ impl Screen for ShareDialog {
         let h = 110.0 + body.len() as f32 * 18.0 + rows as f32 * 50.0;
         let (mut children, [x, y]) = shell(&env, screen, [w, h], &title);
         dialog_body(&env, &mut children, &body, [x, y], w, |i| {
-            if link && i == 1 { "Text" } else { "Muted" }
+            if i >= refusal {
+                "Accent"
+            } else if link && i == 1 {
+                "Text"
+            } else {
+                "Muted"
+            }
         });
         children.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 200.0));
         // The buttons by name, for the debug state's rects.
@@ -520,6 +534,9 @@ impl Screen for ShareDialog {
                 *root = self.build(cx);
                 root.finish_tweening();
             }
+        } else if self.copied.heard(m, cx.time()) {
+            *root = self.build(cx);
+            root.finish_tweening();
         }
     }
 
@@ -529,7 +546,10 @@ impl Screen for ShareDialog {
                 match name.as_str() {
                     "Cancel" => cx.close(true),
                     "Copy" => {
-                        cx.request(UiRequest::CopyText(self.view.borrow().link.clone(), None))
+                        let link = self.view.borrow().link.clone();
+                        cx.request(self.copied.press(link));
+                        *root = self.build(cx);
+                        root.finish_tweening();
                     }
                     "Open" => cx.request(UiRequest::OpenUrl(self.view.borrow().link.clone())),
                     name if name.starts_with("Expiry.") && !self.started => {

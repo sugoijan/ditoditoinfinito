@@ -12,6 +12,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, options as m};
 use ddi_platform::DeviceId;
 
+use super::code_plate::{self, Copied};
 use super::data::SharesState;
 use super::dialog::{
     button_rows, dialog_body, dialog_root, fitted_dialog, shell, wrap_lines,
@@ -19,6 +20,7 @@ use super::dialog::{
 use super::options_shell::{SHARES_CHANGED, SharesFeed};
 use super::select_dialogs::{PAGED_ROW, Paged, PagedRows, button_lines, place_button_lines};
 use super::{Env, left};
+use crate::look;
 use crate::message::Message;
 use crate::nav::{Focusable, MenuAction};
 use crate::request::{EnterKey, InputHints, InputMode, UiRequest};
@@ -161,8 +163,9 @@ pub type OpenShareFn = Rc<dyn Fn(&str, &mut Cx) -> bool>;
 /// Options' Shares dialog (plan `shared-songs`): the shares the
 /// token may see, as the shell reads them into the feed
 /// ([`SharesFeed`], [`SHARES_CHANGED`]): each with its pack, songs,
-/// size and time left; the chosen one's link copied or opened, or the
-/// share deleted (Delete pressed twice, as the plays list's Remove).
+/// size and time left; the chosen one's link copied (said only where the
+/// clipboard refused it) or opened, or the share deleted (Delete pressed
+/// twice, as the plays list's Remove).
 pub struct SharesDialog {
     env: Env,
     feed: SharesFeed,
@@ -170,6 +173,8 @@ pub struct SharesDialog {
     open: OpenShareFn,
     /// The chosen share, the page, Delete armed.
     paged: PagedRows,
+    /// What became of the last press of Copy.
+    copied: Copied,
     screen: [f32; 2],
     focused: bool,
     /// The wall clock at the last build (the times left).
@@ -184,6 +189,7 @@ impl SharesDialog {
             delete,
             open,
             paged: PagedRows::default(),
+            copied: Copied::default(),
             screen: super::DESIGN,
             focused: false,
             now: 0.0,
@@ -344,6 +350,13 @@ impl Screen for SharesDialog {
             &lines,
             [x + 24.0, y + h - 30.0],
         ));
+        // Between the rows and the buttons.
+        if self.copied.refused() {
+            let mut t = env.text("CopyRefused", &code_plate::refusal(), 14.0, 400, "Accent");
+            look::ellipsized(&mut t, room);
+            let first = y + h - 30.0 - (lines.0.len() - 1) as f32 * 50.0;
+            children.push(left(t, x + 24.0, first - 40.0));
+        }
         // The rows and the buttons by name, for the debug state's rects.
         self.env.state.borrow_mut().page_items = page
             .iter()
@@ -366,6 +379,9 @@ impl Screen for SharesDialog {
             self.paged.arming = false;
             let focus = if self.len() == 0 { "Close" } else { "Copy" };
             self.rebuild(root, cx, focus);
+        } else if self.copied.heard(m, cx.time()) {
+            *root = self.build(cx);
+            root.finish_tweening();
         }
     }
 
@@ -377,6 +393,9 @@ impl Screen for SharesDialog {
         }
         match input {
             Input::Activate { name } => {
+                // A refusal was of the press before, perhaps another
+                // share's.
+                self.copied = Copied::default();
                 if let Some(done) = self.paged.act(name, self.len(), self.per_page(), cx) {
                     match done {
                         Paged::Chosen => self.rebuild(root, cx, "Copy"),
@@ -387,7 +406,11 @@ impl Screen for SharesDialog {
                 }
                 let chosen = self.feed.borrow().shares.get(self.paged.chosen).cloned();
                 match (name.as_str(), chosen) {
-                    ("Copy", Some(r)) => cx.request(UiRequest::CopyText(r.link, None)),
+                    ("Copy", Some(r)) => {
+                        cx.request(self.copied.press(r.link));
+                        *root = self.build(cx);
+                        root.finish_tweening();
+                    }
                     // In the game where the platform can (the dialog goes,
                     // the share's song select comes over the options),
                     // else the link; Copy link is for a new tab.

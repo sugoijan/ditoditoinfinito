@@ -1968,6 +1968,7 @@ fn share_offers_an_expiry_then_shows_the_upload_and_the_link() {
         h.requested(|r| matches!(r, crate::UiRequest::CopyText(t, _) if t.ends_with("abc12345")))
             > 0
     );
+    h.assert_only_a_refused_copy_is_said();
     // Songs added to the list are shared together, in order, under their
     // pack's name; the list clears once the share is up.
     let (mut h, calls, feed, state) = sharing("u-one");

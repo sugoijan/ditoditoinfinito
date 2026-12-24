@@ -1840,6 +1840,7 @@ fn the_shares_dialog_lists_copies_and_deletes() {
             .requested(|r| matches!(r, UiRequest::CopyText(t, _) if t == "https://w/#/s/abc12345"))
             > 0
     );
+    rig.h.assert_only_a_refused_copy_is_said();
     // Delete asks twice; the platform deletes and lists again.
     rig.h.tap(PointerKind::Mouse, "Delete");
     rig.h.run(0.1);

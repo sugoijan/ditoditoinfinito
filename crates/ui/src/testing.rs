@@ -383,6 +383,26 @@ impl Harness {
             .broadcast(crate::request::copy_answer(copied, number));
     }
 
+    /// Copy tapped, on a screen that says a refusal of the clipboard's
+    /// alone: nothing before the shell's answer nor once the text is
+    /// copied, the sentence where it is refused, gone with the next press.
+    pub fn assert_only_a_refused_copy_is_said(&mut self) {
+        let refused = String::from(ddi_l10n::msg::common::copy_refused());
+        let mut texts = Vec::new();
+        for copied in [false, true] {
+            self.tap(PointerKind::Mouse, "Copy");
+            self.run(0.2);
+            let before = self.texts();
+            assert!(!before.contains(&refused), "{before:?}");
+            self.answer_copy(copied);
+            self.run(0.2);
+            let after = self.texts();
+            assert_eq!(after.contains(&refused), !copied, "{after:?}");
+            texts.push((before, after));
+        }
+        assert_eq!(texts[1].0, texts[1].1, "copied: nothing said");
+    }
+
     /// The requests so far that match.
     pub fn requested(&self, f: impl Fn(&UiRequest) -> bool) -> usize {
         self.requests.iter().filter(|r| f(r)).count()
