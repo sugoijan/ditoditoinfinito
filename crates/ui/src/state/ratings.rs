@@ -721,20 +721,13 @@ pub fn next() -> Option<Job> {
 
 /// `job`'s song was not read in time: it goes to the end of the queue, to
 /// be read again, or is done with none rated ([`done`]) where that was its
-/// last of [`READ_TRIES`]. Whether it is read again.
+/// last of [`READ_TRIES`]; nothing of it is kept where Chart ratings
+/// changed meanwhile and none of it is wanted now. Whether it is read
+/// again.
 pub fn put_off(mut job: Job) -> bool {
-    let again = with(|s| {
-        let times = s.unread.entry(job.song.clone()).or_default();
-        *times += 1;
-        *times < READ_TRIES
-    });
-    if !again {
-        done(&job.song, Vec::new());
-        return false;
-    }
-    with(|s| {
-        s.rating.take_if(|(r, _)| *r == job.song);
-        // What is wanted now alone (Chart ratings changed meanwhile).
+    let song = job.song.clone();
+    let (wanted, again) = with(|s| {
+        s.rating.take_if(|(r, _)| *r == song);
         if !s.wants_msd() {
             job.charts.clear();
         }
@@ -742,11 +735,20 @@ pub fn put_off(mut job: Job) -> bool {
             job.estimates.clear();
         }
         let wanted = !job.charts.is_empty() || !job.estimates.is_empty();
-        if wanted {
+        let again = wanted && {
+            let times = s.unread.entry(song.clone()).or_default();
+            *times += 1;
+            *times < READ_TRIES
+        };
+        if again {
             s.pending.push_back(job);
         }
-        wanted
-    })
+        (wanted, again)
+    });
+    if wanted && !again {
+        done(&song, Vec::new());
+    }
+    again
 }
 
 /// `song` rated (`rated` empty where it could not be read at all). One
@@ -1299,6 +1301,39 @@ mod tests {
     #[test]
     fn a_song_estimated_as_msd_is_chosen_is_rated_for_it() {
         rated_across_a_change(Source::Estimate, Source::Msd);
+    }
+
+    /// A read given up as Chart ratings has changed was no try of the new
+    /// kind: the song waits in its turn, may go first and has all its tries.
+    #[test]
+    fn a_read_given_up_after_a_change_of_chart_ratings_leaves_no_mark() {
+        reset();
+        storage::install(Rc::new(storage::MemoryStore::default()));
+        set_mode(Source::Msd);
+        offer([Job {
+            song: "a".into(),
+            charts: vec![0],
+            ..Job::default()
+        }]);
+        let a = next().unwrap();
+        set_mode(Source::Estimate);
+        assert!(!put_off(a));
+        offer(["b", "a"].map(|song| Job {
+            song: song.into(),
+            estimates: vec![0],
+            ..Job::default()
+        }));
+        first(&["a"]);
+        for tries in 1..=READ_TRIES {
+            let a = next().unwrap();
+            assert_eq!(a.song, "a");
+            assert_eq!(put_off(a), tries < READ_TRIES);
+            if tries == 1 {
+                assert_eq!(next().unwrap().song, "b");
+                done("b", Vec::new());
+            }
+        }
+        assert_eq!(next(), None);
     }
 
     /// Round Z1: what song select says in the radar's place.
