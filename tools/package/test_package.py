@@ -616,5 +616,12 @@ class BuildersFolders(unittest.TestCase):
             self.assertEqual(asked, [[game, helper, True]])
 
 
+class Opening(unittest.TestCase):
+    def test_the_readme_says_what_a_release_s_notes_do(self):
+        words = (HERE / 'opening.md').read_text(encoding='utf-8')
+        self.assertTrue(words.startswith('## Opening the game\n'))
+        self.assertIn('\n' + words + '\n## ', (HERE.parents[1] / 'README.md').read_text(encoding='utf-8'))
+
+
 if __name__ == '__main__':
     unittest.main()
