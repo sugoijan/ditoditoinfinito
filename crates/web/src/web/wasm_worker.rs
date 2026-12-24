@@ -169,8 +169,9 @@ pub(crate) fn files_awaited(on_late: impl FnOnce() + 'static) -> Timeout {
 /// device far slower and an imported song far longer: a wait too short
 /// fails an answer that would have come (a chart's expectation is asked
 /// for again at every prompt, a song keeps its own numbers for the
-/// session), one too long costs nothing a play waits for.
-const ANSWER_MS: u32 = 60_000;
+/// session), one too long costs nothing a play waits for. A song's read
+/// before it may take as long (`crate::ratings::in_time`).
+pub(crate) const ANSWER_MS: u32 = 60_000;
 
 /// The timer of a message sent to the rating worker now: `on_late` is
 /// called if its answer has not come in [`ANSWER_MS`], never once the

@@ -33,9 +33,11 @@
 //!   have none yet ([`offer`]), the focused song and its neighbours first
 //!   ([`first`]); a shell takes one song at a time ([`next`]), rates it
 //!   off its main thread (a worker on the web, a thread on desktop) and
-//!   hands the numbers back ([`done`]). Nothing is taken while a play runs
-//!   ([`set_playing`], from the prompt's Start to the results), as the
-//!   maintainer asked, even though it could run beside it.
+//!   hands the numbers back ([`done`]); one whose read did not end in time
+//!   goes to the end of the queue, a few times ([`put_off`]). Nothing is
+//!   taken while a play runs ([`set_playing`], from the prompt's Start to
+//!   the results), as the maintainer asked, even though it could run
+//!   beside it.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -49,6 +51,14 @@ use serde::{Deserialize, Serialize};
 pub const KEY: &str = "ddi.msd.v1";
 /// Where the DDI estimates are kept.
 pub const ESTIMATE_KEY: &str = "ddi.estimate.v1";
+
+/// How often a song is read, in all, whose read does not end in time
+/// (PROPOSED), before it is taken for one that cannot be read: here, and
+/// for the player's level (`super::expected::level`). What such a read
+/// waits for may not be the song's own (the database held by another tab,
+/// a stalled connection), and each try waits its whole time after every
+/// other song's.
+pub const READ_TRIES: u32 = 3;
 
 /// What a chart's number is (`Settings::chart_ratings`, Options →
 /// Display): the song's own, MSD, or the DDI estimate.
@@ -266,6 +276,9 @@ struct State {
     generation: u64,
     pending: VecDeque<Job>,
     failed: HashSet<String>,
+    /// How often a song's read did not end in time ([`put_off`]): it
+    /// waits behind the others.
+    unread: HashMap<String, u32>,
     rating: Option<String>,
     playing: bool,
     rated: usize,
@@ -449,6 +462,7 @@ pub fn set_mode(source: Source) {
         if before != (s.wants_msd(), s.wants_estimate()) {
             s.pending.clear();
             s.failed.clear();
+            s.unread.clear();
         }
     });
 }
@@ -612,11 +626,13 @@ pub fn offer(jobs: impl IntoIterator<Item = Job>) {
 }
 
 /// Rates these songs first (the focused one, then its neighbours), in
-/// their order.
+/// their order; not one that was put off ([`put_off`]).
 pub fn first(songs: &[&str]) {
     with(|s| {
         for id in songs.iter().rev() {
-            if let Some(at) = s.pending.iter().position(|j| j.song == *id) {
+            if !s.unread.contains_key(*id)
+                && let Some(at) = s.pending.iter().position(|j| j.song == *id)
+            {
                 let job = s.pending.remove(at).expect("there");
                 s.pending.push_front(job);
             }
@@ -625,7 +641,8 @@ pub fn first(songs: &[&str]) {
 }
 
 /// A chart wanted soon (a room's picked chart, which a follower sees):
-/// its song rated next, where ratings are wanted and it has none yet.
+/// its song rated next, where ratings are wanted and it has none yet (one
+/// put off, [`put_off`], after the others still).
 pub fn want_first(
     song: &str,
     index: usize,
@@ -659,7 +676,11 @@ pub fn want_first(
         if est && !job.estimates.contains(&index) {
             job.estimates.push(index);
         }
-        s.pending.push_front(job);
+        if s.unread.contains_key(song) {
+            s.pending.push_back(job);
+        } else {
+            s.pending.push_front(job);
+        }
     });
 }
 
@@ -689,12 +710,45 @@ pub fn next() -> Option<Job> {
     })
 }
 
+/// `job`'s song was not read in time: it goes to the end of the queue, to
+/// be read again, or is done with none rated ([`done`]) where that was its
+/// last of [`READ_TRIES`]. Whether it is read again.
+pub fn put_off(mut job: Job) -> bool {
+    let again = with(|s| {
+        let times = s.unread.entry(job.song.clone()).or_default();
+        *times += 1;
+        *times < READ_TRIES
+    });
+    if !again {
+        done(&job.song, Vec::new());
+        return false;
+    }
+    with(|s| {
+        if s.rating.as_deref() == Some(job.song.as_str()) {
+            s.rating = None;
+        }
+        // What is wanted now alone (Chart ratings changed meanwhile).
+        if !s.wants_msd() {
+            job.charts.clear();
+        }
+        if !s.wants_estimate() {
+            job.estimates.clear();
+        }
+        let wanted = !job.charts.is_empty() || !job.estimates.is_empty();
+        if wanted {
+            s.pending.push_back(job);
+        }
+        wanted
+    })
+}
+
 /// `song` rated (`rated` empty where it could not be read at all).
 pub fn done(song: &str, rated: Vec<Rated>) {
     with(|s| {
         if s.rating.as_deref() == Some(song) {
             s.rating = None;
         }
+        s.unread.remove(song);
         // What is wanted now alone is kept (a song rated across a change
         // of Chart ratings: under the song's own numbers nothing is read
         // or written, round SD).
@@ -728,8 +782,9 @@ pub fn done(song: &str, rated: Vec<Rated>) {
         if any {
             s.generation += 1;
         }
-        // Kept in batches: every 50 charts, and when nothing waits.
-        if s.unsaved >= 50 || s.pending.is_empty() {
+        // Kept in batches: every 50 charts, and when nothing waits but
+        // songs put off.
+        if s.unsaved >= 50 || s.pending.iter().all(|j| s.unread.contains_key(&j.song)) {
             s.save();
             s.save_estimates();
             s.unsaved = 0;
@@ -1158,6 +1213,66 @@ mod tests {
     }
 
     /// Round Z1: what song select says in the radar's place.
+    /// A song whose read does not end in time waits behind the others,
+    /// whatever is focused or picked, is still said to come, and fails at
+    /// its last try alone; rated on a later one, it was never failed.
+    #[test]
+    fn a_song_not_read_in_time_is_tried_again_after_the_others() {
+        reset();
+        storage::install(Rc::new(storage::MemoryStore::default()));
+        set_mode(Source::Msd);
+        let job = |song: &str, chart: usize| Job {
+            song: song.into(),
+            charts: vec![chart],
+            ..Job::default()
+        };
+        let rated = |n: u128| {
+            vec![Rated {
+                digest: digest(n),
+                values: Some([10.0; 8]),
+                ..Rated::default()
+            }]
+        };
+        offer([job("a", 0), job("b", 0), job("c", 0)]);
+        // What they all wait for is not theirs: none is failed.
+        for song in ["a", "b", "c"] {
+            let j = next().unwrap();
+            assert_eq!(j.song, song);
+            assert!(put_off(j));
+        }
+        assert_eq!(status().pending, 3);
+        // It ends: the first is rated after all, and kept at once, as only
+        // songs put off wait.
+        assert_eq!(next().unwrap().song, "a");
+        done("a", rated(1));
+        assert_eq!(get(digest(1)), Some([10.0; 8]));
+        assert!(storage::get(Area::Local, KEY).is_some());
+        // One never put off goes first, whatever is focused or picked.
+        offer([job("d", 0)]);
+        first(&["b", "d"]);
+        want_first("c", 1, None, "dance-single", true);
+        assert_eq!(next().unwrap().song, "d");
+        done("d", rated(4));
+        assert_eq!(standing("b", Some(digest(2)), "dance-single", true), Standing::Rating);
+        for tries in 2..=READ_TRIES {
+            for song in ["b", "c"] {
+                let j = next().unwrap();
+                assert_eq!(j.song, song);
+                assert_eq!(put_off(j), tries < READ_TRIES);
+            }
+        }
+        assert_eq!(next(), None);
+        assert_eq!(standing("b", Some(digest(2)), "dance-single", true), Standing::Unrated);
+        offer([job("b", 0)]);
+        assert_eq!(status().pending, 0, "failed for the session");
+        // Not wanted any more as its time is up: not kept waiting.
+        offer([job("e", 0)]);
+        let e = next().unwrap();
+        set_mode(Source::Estimate);
+        assert!(!put_off(e));
+        assert_eq!((status().pending, status().rating), (0, None));
+    }
+
     #[test]
     fn a_chart_stands_rated_rating_or_unrated() {
         reset();

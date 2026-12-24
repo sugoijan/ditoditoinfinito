@@ -207,6 +207,39 @@ fn a_song_s_charts_are_made_together_and_once() {
     assert_eq!(c.next(&h).unwrap().digests, [ChartDigest(1)]);
 }
 
+/// A song not read in time is asked for again once the others had their
+/// turn: made then, nothing is missing; at its last try it is left out,
+/// and the level is of the others.
+#[test]
+fn a_song_not_read_in_time_is_asked_for_again_after_the_others() {
+    let h = history(first_plays(FROM as u128 + 1, 0.75));
+    let newest = format!("s{}", FROM + 1);
+    for ends in [true, false] {
+        let mut c = Curves::default();
+        let job = c.next(&h).unwrap();
+        assert_eq!(job.song, newest);
+        assert!(c.put_off(&job));
+        for _ in 0..FROM {
+            let job = c.next(&h).unwrap();
+            assert_ne!(job.song, newest);
+            c.done(&job, &[(job.digests[0], Some(curve()))]);
+        }
+        assert_eq!(c.read(&h), Err(NoLevel::NotReady));
+        if ends {
+            let mut c = made(c, &h);
+            assert!(near(c.read(&h), 6.0, FROM + 1));
+            continue;
+        }
+        for tries in 2..=READ_TRIES {
+            let job = c.next(&h).unwrap();
+            assert_eq!(job.song, newest);
+            assert_eq!(c.put_off(&job), tries < READ_TRIES);
+        }
+        assert_eq!(c.next(&h), None);
+        assert!(near(c.read(&h), 6.0, FROM));
+    }
+}
+
 /// A play kept counts with nothing made again where its own expectation
 /// was made for it; with no choice, no worker or a play running, nothing
 /// is asked for.

@@ -36,6 +36,7 @@ use ddi_engine::rules::ddi::{self, Difficulty};
 use ddi_engine::transform::Turn;
 
 use crate::state::history::{Ending, History, PlaySummary};
+use crate::state::ratings::READ_TRIES;
 use crate::state::settings::Settings;
 
 /// The charts first played whose placements the level is the median of,
@@ -178,6 +179,8 @@ struct Curves {
     firsts: Option<(u64, Arc<Vec<First>>)>,
     /// The charts being made.
     busy: HashSet<ChartDigest>,
+    /// How often a song's read did not end in time ([`put_off`]).
+    unread: HashMap<String, u32>,
     /// Nothing is left to make for the history of this stamp.
     over: Option<u64>,
     /// None can be made this session ([`stop`]).
@@ -235,7 +238,9 @@ impl Curves {
             return None;
         }
         let (_, unknown) = self.placed(history);
-        let Some(song) = unknown.first().map(|f| f.song.clone()) else {
+        // (The first of those put off the least.)
+        let put_off = |f: &&First| self.unread.get(&f.song).copied().unwrap_or(0);
+        let Some(song) = unknown.iter().min_by_key(put_off).map(|f| f.song.clone()) else {
             self.over = Some(history.stamp());
             return None;
         };
@@ -246,6 +251,26 @@ impl Curves {
             .collect();
         self.busy = digests.iter().copied().collect();
         Some(Job { song, digests })
+    }
+
+    /// [`put_off`].
+    fn put_off(&mut self, job: &Job) -> bool {
+        let times = self.unread.entry(job.song.clone()).or_default();
+        *times += 1;
+        let again = *times < READ_TRIES;
+        if again {
+            self.give_back(job);
+        } else {
+            self.done(job, &[]);
+        }
+        again
+    }
+
+    /// [`give_back`].
+    fn give_back(&mut self, job: &Job) {
+        for d in &job.digests {
+            self.busy.remove(d);
+        }
     }
 
     /// [`done`].
@@ -310,11 +335,14 @@ pub fn done(job: &Job, made: &[Curve]) {
 /// `job` was not made (a play began before its song was read): its charts
 /// are asked for again with the next [`next`].
 pub fn give_back(job: &Job) {
-    with(|c| {
-        for d in &job.digests {
-            c.busy.remove(d);
-        }
-    });
+    with(|c| c.give_back(job));
+}
+
+/// `job`'s song was not read in time: read again once every other song has
+/// had its turn, or left out for the session ([`done`]) where that was its
+/// last of [`READ_TRIES`]. Whether it is read again.
+pub fn put_off(job: &Job) -> bool {
+    with(|c| c.put_off(job))
 }
 
 /// No curve can be made this session (no thread, or a worker that never

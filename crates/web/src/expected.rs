@@ -25,20 +25,16 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::future::poll_fn;
-use std::pin::pin;
 use std::rc::Rc;
-use std::task::Poll;
 
 use ddi_chart::{ChartDigest, Song};
 use ddi_ui::state::expected::level::{self, Curve, Job};
 use ddi_ui::state::expected::{self, Levels, Missing, PartPoints};
 use gloo::timers::callback::Timeout;
-use gloo::timers::future::TimeoutFuture;
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
-use crate::ratings::{IDLE_MS, READ_MS, READY_MS};
+use crate::ratings::{IDLE_MS, READY_MS, in_time};
 use crate::songs::Library;
 use crate::web::wasm_worker::{Running, answer_awaited, files_awaited};
 
@@ -141,7 +137,8 @@ pub(crate) fn make_level() {
 
 /// The next song of the level's run (`level::next`) read and sent to the
 /// worker, whose answer calls this again; the run over where there is
-/// none. A song never read is left out in time ([`in_time`]).
+/// none. A song not read in time ([`in_time`]) waits behind the others,
+/// and is left out after a few tries (`level::put_off`).
 fn next_level() {
     let plays = crate::history::plays();
     let Some(job) = level::next(&plays.history(), plays.loaded(), PLAYING.get()) else {
@@ -150,11 +147,12 @@ fn next_level() {
     };
     wasm_bindgen_futures::spawn_local(async move {
         let Some(text) = in_time(level_text(&job)).await else {
+            let again = level::put_off(&job);
             ddi_log::warn!(
                 target: "ddi::announcer",
-                "a song was not read in time for the player's level: it is left out"
+                again,
+                "a song was not read in time for the player's level"
             );
-            level::done(&job, &[]);
             next_level();
             return;
         };
@@ -182,18 +180,6 @@ fn next_level() {
         set("place", &place);
         send(What::Level(job), msg);
     });
-}
-
-/// What `read` comes to; none where it has not in [`READ_MS`], and it is
-/// then given up (dropped: its answer, if it comes, is for nothing).
-async fn in_time<T>(read: impl Future<Output = T>) -> Option<T> {
-    let mut read = pin!(read);
-    let mut late = pin!(TimeoutFuture::new(READ_MS));
-    poll_fn(|cx| match read.as_mut().poll(cx) {
-        Poll::Ready(came) => Poll::Ready(Some(came)),
-        Poll::Pending => late.as_mut().poll(cx).map(|()| None),
-    })
-    .await
 }
 
 /// `job`'s song as a simfile's text and its extension: as it was imported
