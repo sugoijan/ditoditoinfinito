@@ -283,8 +283,6 @@ impl Live<'_> {
 struct Asking {
     awarded: Awarded,
     progress: Progress,
-    /// The halves as stored.
-    stored: Halves,
     /// The goals owed that are not in the list.
     owed: Vec<(GoalId, f64)>,
 }
@@ -298,7 +296,6 @@ impl Asking {
             halves: awarded.halves(),
             ..Progress::default()
         };
-        let stored = progress.halves.clone();
         // In the list all the same where the store said no and kept it.
         let mut owed = OWED.take();
         owed.goals.retain(|(g, _)| progress.earned.insert(*g));
@@ -307,7 +304,6 @@ impl Asking {
         Some(Asking {
             awarded,
             progress,
-            stored,
             owed: owed.goals,
         })
     }
@@ -319,9 +315,10 @@ impl Asking {
         earned.sort_unstable();
         let mut new = std::mem::take(&mut self.owed);
         new.extend(earned.into_iter().map(|g| (g, at)));
+        let stored = self.awarded.halves();
         let halves = Halves {
-            hidden: &self.progress.halves.hidden - &self.stored.hidden,
-            sudden: &self.progress.halves.sudden - &self.stored.sudden,
+            hidden: &self.progress.halves.hidden - &stored.hidden,
+            sudden: &self.progress.halves.sudden - &stored.sudden,
         };
         let half = halves != Halves::default();
         if half {
