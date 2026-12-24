@@ -6253,6 +6253,13 @@ impl RoomClient {
         })
     }
 
+    /// Whether stage `stage`'s match has one stage and no more (its table's
+    /// `of` and `open_ended`, without building the table).
+    pub fn is_only_stage(&self, stage: StageId) -> bool {
+        self.match_of(stage)
+            .is_some_and(|(m, ..)| !m.rules.open_ended && m.stages.len() <= 1)
+    }
+
     /// Stage `stage`'s standings as its results show them
     /// ([`StageTable`]): every starter, what the room confirmed of them
     /// and how they performed, the match's totals after it, and the
@@ -7689,6 +7696,35 @@ mod tests {
         assert_eq!(room.next_pick_number(), 1, "the next match's first");
         play(&mut room, true, true);
         assert_eq!(room.state().history.len(), 1);
+    }
+
+    /// A stage is its match's only one as its table says it: of a match of
+    /// one stage, of three, and of an open-ended one's first.
+    #[test]
+    fn a_stage_is_its_match_s_only_one_as_its_table_says() {
+        for (stages, open_ended, only) in [(1, false, true), (3, false, false), (1, true, false)] {
+            let mut room = RoomClient::new(0, 1);
+            let rules = MatchRules {
+                stages,
+                open_ended,
+                ..room.rules().clone()
+            };
+            room.save_rules(rules).unwrap();
+            let s = song("a");
+            room.pick(&s, &s.charts[0]).unwrap();
+            let order = room.take_stage_order().unwrap();
+            prepare(&mut room);
+            room.set_ready(true).unwrap();
+            room.tick(3_000);
+            let table = room.stage_table(order.stage).expect("its table");
+            let said = !table.open_ended && table.of <= 1;
+            assert_eq!(said, only, "{stages} {open_ended}");
+            assert_eq!(
+                room.is_only_stage(order.stage),
+                only,
+                "{stages} {open_ended}"
+            );
+        }
     }
 
     /// Each stage's table of a three-stage match with ties: its totals and
