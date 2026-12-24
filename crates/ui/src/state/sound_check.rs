@@ -26,6 +26,13 @@
 //!   milliseconds from it ([`Settings::audio_profile`] takes that for the
 //!   same output): the web's ids name no output, so all of them share
 //!   their path, and another's profile is as it was.
+//! - A play may start before the report comes, and is then on the twin to
+//!   its end. Where the twin's id names the output (desktop's), it has a
+//!   copy of that one's offset, as it is when a check ends (PROPOSED: it
+//!   does not follow a later calibration), but never over one calibrated
+//!   on that id. The web's names none, and is within a few milliseconds of
+//!   outputs that report little: a copy there would move other outputs'
+//!   plays, so that there is none.
 //! - The twin is never the output seen last: the one that reported is.
 
 use ddi_engine::calibration::rough::{Measured, Verdict};
@@ -195,7 +202,7 @@ impl Check {
             };
             if leave {
                 if late {
-                    keep_twin(settings, &self.output, Asked::Fine);
+                    keep_twin(settings, &self.output, &ran_on, Asked::Fine);
                 }
                 self.not_needed = true;
                 return End::NotNeeded;
@@ -224,7 +231,7 @@ impl Check {
             },
         };
         if let Some(twin) = twin {
-            keep_twin(settings, &twin, asked);
+            keep_twin(settings, &twin, output, asked);
         }
         end
     }
@@ -312,10 +319,22 @@ fn keep<'a>(
     p
 }
 
-/// [`keep`] of `twin`, an output as it was seen without its report: never
-/// the output seen last, which is the one that reported.
-fn keep_twin(settings: &mut Settings, twin: &DeviceFingerprint, asked: Asked) {
-    keep(settings, twin, asked).last_seen = 0.0;
+/// [`keep`] of `twin`, the output `reported` as it was seen without its
+/// report: with its offset where the twin's id is no other output's too,
+/// and never the output seen last, which is the one that reported.
+fn keep_twin(
+    settings: &mut Settings,
+    twin: &DeviceFingerprint,
+    reported: &DeviceFingerprint,
+    asked: Asked,
+) {
+    let offset = settings.audio_offset_for(Some(reported));
+    let named = matches!(twin.facts, DeviceFacts::Audio { name: Some(_), .. });
+    let p = keep(settings, twin, asked);
+    p.last_seen = 0.0;
+    if named && !p.calibrated {
+        p.offset = offset;
+    }
 }
 
 #[cfg(test)]
@@ -543,12 +562,9 @@ mod tests {
                 let mut s = on();
                 let mut c = check(&silent);
                 c.settle(&mut s, &measured(verdict, 0.1), Some(&says), false);
-                let of = |o: &DeviceFingerprint| {
-                    let p = s.audio_profile(&o.id).expect("kept");
-                    (p.asked, p.offset)
-                };
-                assert_eq!(of(&says), (Some(asked), offset));
-                assert_eq!(of(&silent), (Some(asked), 0.0));
+                let of = |o: &DeviceFingerprint| s.audio_profile(&o.id).expect("kept");
+                assert_eq!((of(&says).asked, of(&says).offset), (Some(asked), offset));
+                assert_eq!(of(&silent).asked, Some(asked));
                 assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
             }
             // Calibrated before.
@@ -624,6 +640,52 @@ mod tests {
             false,
         );
         assert_eq!(end, End::Set(0.13));
+    }
+
+    /// A play that starts before the report comes is at the offset of the
+    /// output that reports, where the unreported id names it (desktop's),
+    /// but for one calibrated on that id itself.
+    #[test]
+    fn an_unreported_id_that_names_its_output_has_its_offset() {
+        let (silent, says) = (desktop("Odd", 0), desktop("Odd", 205));
+        let off = measured(Verdict::Off, 0.15);
+        let at = |s: &Settings| s.audio_offset_for(Some(&silent));
+        let mut s = on();
+        check(&silent).settle(&mut s, &off, Some(&says), false);
+        assert_eq!(at(&s), 0.15);
+        let copy = s.audio_profile(&silent.id).unwrap();
+        assert!(!copy.calibrated, "no run's own result");
+        let mut s = on();
+        check(&says).settle(&mut s, &off, Some(&silent), false);
+        assert_eq!(at(&s), 0.15);
+        // Known already, not measured anew.
+        let mut s = on();
+        Settings::set_profile_offset(&mut s.audio_profiles, &says, 0.045);
+        let end = check(&silent).settle(&mut s, &off, Some(&says), false);
+        assert_eq!((end, at(&s)), (End::NotNeeded, 0.045));
+        // Calibrated as it says nothing.
+        let mut s = on();
+        Settings::set_profile_offset(&mut s.audio_profiles, &silent, 0.03);
+        check(&says).settle(&mut s, &off, Some(&silent), false);
+        assert_eq!((at(&s), s.audio_offset_for(Some(&says))), (0.03, 0.18));
+    }
+
+    /// The web's unreported id is every output's whose report has not come,
+    /// and within a step of the ones that report little: with one output's
+    /// offset it would move the plays of another, never calibrated.
+    #[test]
+    fn an_unreported_id_of_no_name_takes_no_offset() {
+        let mut s = on();
+        check(&web(10, 0)).settle(
+            &mut s,
+            &measured(Verdict::Off, 0.15),
+            Some(&web(10, 200)),
+            false,
+        );
+        assert_eq!(s.audio_offset_for(Some(&web(10, 200))), 0.15);
+        for speakers in [web(10, 0), web(10, 5), web(10, 10)] {
+            assert_eq!(s.audio_offset_for(Some(&speakers)), 0.0, "{}", speakers.id);
+        }
     }
 
     /// What is kept under the id an output had before its report is kept
