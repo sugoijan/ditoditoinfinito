@@ -730,6 +730,48 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
     drop(cap);
 }
 
+/// A checkpoint runs `JUDGE_LAG` behind the song, a CPU's own presses are
+/// judged at once: the CPU here goes out some milliseconds after a
+/// checkpoint that has still to run as the stage is decided, and that
+/// commits the player's first attack against it. A knockout, said and
+/// kept: the win's line waits for the checkpoint, never longer than the
+/// lag and a frame.
+#[test]
+fn a_checkpoint_still_to_run_as_the_cpu_goes_out_counts_for_the_knockout() {
+    let song = bundled("some-things-must");
+    let mut room = attacks_room_seeded(1, 1, 36);
+    let order = begin_at(&song, &mut room, &mut 0, HARD);
+    let folders: Vec<&str> = [STANDING, CLEARED].into_iter().chain(MARKS).collect();
+    let mut s = voiced(&song, &order, -0.012, &[], voice_of(&folders));
+    let b = s.battle().unwrap();
+    // The stage was decided before the checkpoint could run, and its
+    // attack is the only one the CPU was sent.
+    let out = b.opponent_player(0).unwrap().gauge_failed_at().unwrap();
+    let decided = b.decided_at().unwrap();
+    let f = facts(&s);
+    let [sent] = &f.sent[..] else {
+        panic!("{f:?}");
+    };
+    let committed = sent.committed_us as f64 / 1e6;
+    assert!(
+        decided < committed && committed <= out,
+        "{decided} {committed} {out}"
+    );
+    assert!(marks::knockout(&f.sent));
+    assert_eq!(said_by(&s), [KNOCKOUT]);
+    let told = s
+        .battle_told()
+        .iter()
+        .find(|t| t.event == ddi_library::announcer::Battle::LastOneStanding)
+        .map(|t| t.at)
+        .unwrap();
+    let lag = ddi_engine::player::JUDGE_LAG;
+    let waited = told - host_of(&s, decided + lag);
+    assert!((0.0..lag + 1.0 / 60.0).contains(&waited), "{waited}");
+    let marks = s.take_stage_outcome().unwrap().marks;
+    assert_eq!(marks.first(), Some(&BattleMark::Knockout), "{marks:?}");
+}
+
 /// A stage of three or more: the last one standing is said, though the
 /// player's attack knocked the last one out, and the mark is dropped at
 /// the end (review 8): seven one-star CPUs on Hard, as the first test's.

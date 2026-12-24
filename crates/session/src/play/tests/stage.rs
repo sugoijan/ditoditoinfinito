@@ -1136,7 +1136,12 @@ fn a_stage_is_played_under_the_match_s_rules_not_the_player_s() {
 /// A practice room under the attacks' battle (the Attacks rule On, as a
 /// practice room has it by default).
 fn attacks_room(cpus: u16, level: u8) -> RoomClient {
-    let mut room = room(1, cpus, level);
+    attacks_room_seeded(cpus, level, 7)
+}
+
+/// [`attacks_room`] whose CPUs' seeds come from `seed`.
+fn attacks_room_seeded(cpus: u16, level: u8, seed: u64) -> RoomClient {
+    let mut room = room_seeded(1, cpus, level, seed);
     let rules = MatchRules {
         battle: ddi_room::BattlePreset::GAUGE_ATTACKS_V0.into(),
         ..room.rules().clone()

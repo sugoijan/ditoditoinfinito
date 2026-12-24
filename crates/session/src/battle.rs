@@ -239,7 +239,7 @@ pub enum BattleMoment {
     /// during the play with the local player its winner alone, where the
     /// other's going out was a knockout of theirs (an attack they sent
     /// active on them as they went out: [`marks::knockout`], never
-    /// guessed; online read once this device knows it, [`KNOCKOUT_WAIT`]):
+    /// guessed; read once this device knows it, [`KNOCKOUT_WAIT`]):
     /// the knockout mark's line is said in the event's place (proposed
     /// after review 8; the maintainer, 2026-12-20: "Knockout!" on a one
     /// against one).
@@ -460,11 +460,13 @@ const PLAY_OUT_STEPS: usize = 10_000;
 /// the checkpoint, whose run waits for the slowest.
 const PLAY_OUT_PAST: f64 = 0.001;
 
-/// How long the win's line of an online stage of two waits for the news
-/// of the other's going out (song seconds from the room's decision;
-/// PROPOSED). The decision overtakes the frame that tells it, by up to a
-/// tick of the room's, and the checkpoints up to it by up to their
-/// reports' deadline (`LiveRules::report_deadline_ms`, 750 ms).
+/// How long the win's line of a stage of two waits at most to know
+/// whether it was a knockout (song seconds from the decision; PROPOSED):
+/// practice for a frame or two only ([`Battle::knockout_known`]), an
+/// online stage for the news of the other's going out. The room's
+/// decision overtakes the frame that tells it, by up to a tick of the
+/// room's, and the checkpoints up to it by up to their reports' deadline
+/// (`LiveRules::report_deadline_ms`, 750 ms).
 const KNOCKOUT_WAIT: f64 = 1.0;
 
 /// The local player's win of a stage of two, its line not said yet
@@ -1504,9 +1506,10 @@ impl Battle {
     /// The line of the local player's win of a stage of two, where it is
     /// still to be said: the knockout's in the last one standing's place
     /// where it was one, by the knockout mark's own rule, read once for
-    /// both ([`Battle::marks_now`]). Online it waits until this device
-    /// knows ([`Battle::knockout_known`]), [`KNOCKOUT_WAIT`] at most, or
-    /// is said now with what is known (`last`); once the marks are read
+    /// both ([`Battle::marks_now`]). It waits until this device knows
+    /// ([`Battle::knockout_known`]: practice within the judge's lag of
+    /// the decision, as a rule in its frame), [`KNOCKOUT_WAIT`] at most,
+    /// or is said now with what is known (`last`); once the marks are read
     /// ([`Battle::read_marks`]) it goes by them and waits for nothing.
     fn say_win(&mut self, last: bool) {
         let Some(win) = self.held_win else {
@@ -1529,16 +1532,18 @@ impl Battle {
     }
 
     /// Whether this device knows all that says if `other`, out of the
-    /// stage by the room's decision, was knocked out: when they went out
+    /// stage as it was decided, was knocked out: when they went out
     /// ([`Battle::out_us_of`]: under Play on known while they play on) and
     /// every attack committed up to then, or that they ended without going
-    /// out. Always in practice, judged here, and where the stage has no
-    /// attacks.
+    /// out. In practice, judged here, only a checkpoint up to then may
+    /// still have to run ([`Battle::checkpoint_due_by`]). Always where the
+    /// stage has no attacks.
     fn knockout_known(&self, other: ParticipantId) -> bool {
+        let out = self.out_us_of(other);
         let Some(l) = self.live_attacks() else {
-            return true;
+            return out.is_none_or(|out| !self.checkpoint_due_by(out as f64 / 1e6));
         };
-        match (self.out_us_of(other), cpu_in(&self.seats, other)) {
+        match (out, cpu_in(&self.seats, other)) {
             (Some(out), _) => l.knows_attacks_to(out),
             (None, Some(s)) => s.drive.as_ref().is_some_and(|d| d.end().is_some()),
             (None, None) => l
@@ -2099,6 +2104,7 @@ impl Battle {
     /// play (none: a watcher's stage, the CPUs alone).
     fn settle(&mut self, human: Option<&Player>) -> Option<bool> {
         if self.decided.is_some() {
+            self.say_win(false);
             return None;
         }
         let human = human.filter(|_| self.competes());
@@ -3103,17 +3109,14 @@ impl Battle {
     /// Reads the local player's marks ([`Battle::marks_now`]) at their
     /// play's end moment, once: what the announcer's end is told with
     /// ([`Battle::marks_read`]) and, of them, what the stage's outcome
-    /// keeps. A win's line still waiting is said now; online, where the
-    /// stage is not decided yet, its line will go by the knockout read
-    /// here.
+    /// keeps. A win's line still waiting is said now; where the stage is
+    /// not decided yet, its line will go by the knockout read here.
     pub fn read_marks(&mut self, human: &Player) {
         use ddi_library::announcer::BattleMark;
         self.say_win(true);
         let marks = self.marks_now(human);
-        if self.is_live() {
-            self.knockout
-                .get_or_insert(marks.contains(&BattleMark::Knockout));
-        }
+        self.knockout
+            .get_or_insert(marks.contains(&BattleMark::Knockout));
         self.marks_read = Some(marks);
     }
 
