@@ -174,6 +174,7 @@ mod tests;
 #[cfg(test)]
 mod wording_tests;
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -183,6 +184,7 @@ use ddi_actor::{Actor, Kind, Rgba, Sprite};
 use crate::dev_widgets::FoldFn;
 use crate::hit;
 use crate::look::{self, Look, Spec, call, named, quad_at, text_weighted};
+use crate::screen::Input;
 
 /// The theme's design size (plan `theme`).
 pub const DESIGN: [f32; 2] = [1280.0, 720.0];
@@ -1109,6 +1111,39 @@ pub(crate) fn narrow_fit(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> ([f
     } else {
         let z = vp.width / narrow;
         ([narrow, vp.height / z], z)
+    }
+}
+
+/// `input` to a layout drawn at `zoom` (a phone upright): pointers' moves
+/// and the wheel in the layout's pixels, so a list follows the finger one
+/// for one (places stay the screen's: the list finds its own through the
+/// actors).
+pub(crate) fn in_layout(input: &Input, zoom: f32) -> Cow<'_, Input> {
+    let k = 1.0 / zoom;
+    match input {
+        Input::Pointer {
+            target,
+            gesture,
+            pos,
+            kind,
+        } if zoom != 1.0 => Cow::Owned(Input::Pointer {
+            target: target.clone(),
+            gesture: gesture.scaled(k),
+            pos: *pos,
+            kind: *kind,
+        }),
+        Input::Wheel {
+            target,
+            delta,
+            pos,
+            kind,
+        } if zoom != 1.0 => Cow::Owned(Input::Wheel {
+            target: target.clone(),
+            delta: delta.map(|d| d * k),
+            pos: *pos,
+            kind: *kind,
+        }),
+        _ => Cow::Borrowed(input),
     }
 }
 

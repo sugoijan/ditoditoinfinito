@@ -4648,44 +4648,7 @@ impl Screen for SelectScreen {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
-        // Zoomed (a phone upright): pointers' moves and the wheel in the
-        // layout's pixels, so the list follows the finger one for one
-        // (places stay the screen's: the list finds its own through the
-        // actors).
-        let scaled;
-        let input = match input {
-            Input::Pointer {
-                target,
-                gesture,
-                pos,
-                kind,
-            } if self.layout.zoom != 1.0 => {
-                let k = 1.0 / self.layout.zoom;
-                scaled = Input::Pointer {
-                    target: target.clone(),
-                    gesture: gesture.scaled(k),
-                    pos: *pos,
-                    kind: *kind,
-                };
-                &scaled
-            }
-            Input::Wheel {
-                target,
-                delta,
-                pos,
-                kind,
-            } if self.layout.zoom != 1.0 => {
-                let k = 1.0 / self.layout.zoom;
-                scaled = Input::Wheel {
-                    target: target.clone(),
-                    delta: [delta[0] * k, delta[1] * k],
-                    pos: *pos,
-                    kind: *kind,
-                };
-                &scaled
-            }
-            _ => input,
-        };
+        let input = &*super::in_layout(input, self.layout.zoom);
         if matches!(
             input,
             Input::Menu { .. }

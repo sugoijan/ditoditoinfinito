@@ -6,16 +6,16 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use super::data::{Notice, PackEntry, PlayRow};
+use super::data::{ImportReportView, ImportView, Notice, PackEntry, PlayRow};
 use super::dialog::ConfirmDialog;
 
 use super::select_dialogs::{
-    Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
+    ImportDialog, Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
 };
 use super::test_kit::env;
 use super::{COMPACT, DESIGN, compact_fit};
 use crate::testing::Harness;
-use crate::{PointerKind, Screen, TextMode};
+use crate::{PointerKind, PointerPhase, Screen, TextMode};
 use ddi_actor::Drawn;
 
 const UPRIGHT: [f32; 2] = [390.0, 844.0];
@@ -168,6 +168,40 @@ fn sharing_songs_fits_a_phone_its_title_cut_to_the_panel() {
         )
     };
     assert_fits(make, &["Expiry.1h", "Expiry.1m", "Cancel"]);
+}
+
+#[test]
+fn adding_songs_fits_a_phone_its_report_following_a_finger() {
+    let view = ImportView {
+        folders: true,
+        report: Some(ImportReportView::Worded {
+            summary: "Imported 38 songs.".into(),
+            error: false,
+            sections: vec![(
+                "Imported with problems".into(),
+                (0..60).map(|i| format!("Song {i}")).collect(),
+            )],
+        }),
+        ..Default::default()
+    };
+    let make = || ImportDialog::new(env(), Rc::new(RefCell::new(view.clone())), None);
+    let mut h = assert_fits(make, &["Report", "Close"]);
+    // Its report goes with a finger on it, one for one.
+    let at = h.centre("Report");
+    h.pointer(1, PointerKind::Touch, PointerPhase::Down, at);
+    let mut song = |up: f32| {
+        h.pointer(
+            1,
+            PointerKind::Touch,
+            PointerPhase::Move,
+            [at[0], at[1] - up],
+        );
+        h.frame(0.1);
+        let texts = texts(&h);
+        texts.iter().find(|t| t.0 == "Song 7").expect("Song 7").1[1]
+    };
+    let moved = song(40.0) - song(100.0);
+    assert!((moved - 60.0).abs() < 0.1, "{moved}");
 }
 
 #[test]

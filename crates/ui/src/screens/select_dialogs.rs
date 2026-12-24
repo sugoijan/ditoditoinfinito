@@ -14,7 +14,7 @@ use ddi_l10n::msg::select as msg;
 
 use super::code_plate::{self, Copied};
 use super::data::{ImportView, Notice, PackEntry, Platform, PlayRow, ShareState, ShareView};
-use super::dialog::{button, button_rows, dialog_body, dialog_root, fitted_dialog, shell, wrap_lines};
+use super::dialog::{button, button_rows, dialog_body, fitted_dialog, shell, wrap_lines};
 use super::select::NOTICE_LINK;
 use super::select::{IMPORT_CHANGED, SHARE_CHANGED, SelectCall, ShellFn};
 use super::{Env, left};
@@ -614,6 +614,8 @@ pub struct ImportDialog {
     lines: Vec<(bool, String)>,
     list: List,
     screen: [f32; 2],
+    /// The layout's zoom ([`super::compact_fit`]).
+    zoom: f32,
     rect: [f32; 4],
     /// What the status line says in place of the import's (a picker
     /// asked for outside a gesture).
@@ -644,6 +646,7 @@ impl ImportDialog {
             lines: Vec::new(),
             list: List::new(ListConfig::new("Report", [0.0, 0.0, 1.0, 1.0]), &Lines(&[])),
             screen: super::DESIGN,
+            zoom: 1.0,
             rect: [0.0; 4],
             error: None,
             new_song: false,
@@ -823,8 +826,7 @@ impl Screen for ImportDialog {
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
         self.env.state.borrow_mut().import_open = true;
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        (self.screen, self.zoom, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let w = 760.0_f32.min(self.screen[0] - 32.0);
         let h = (self.screen[1] - if self.screen[1] < 480.0 { 16.0 } else { 80.0 }).min(620.0);
         let (mut children, [x, y]) = shell(&self.env, self.screen, [w, h], &msg::import_title());
@@ -859,7 +861,7 @@ impl Screen for ImportDialog {
             140.0,
             "Button",
         ));
-        dialog_root(children)
+        fitted_dialog(children, self.screen, h, self.zoom)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -921,6 +923,7 @@ impl Screen for ImportDialog {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        let input = &*super::in_layout(input, self.zoom);
         let busy = self.view.borrow().running.is_some();
         match input {
             Input::Activate { name } => {
