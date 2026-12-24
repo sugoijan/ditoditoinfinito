@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use ddi_platform::storage::{self, MemoryStore};
 
-use super::outputs::Listing;
+use super::outputs::{Listing, Unopened};
 use super::*;
 
 /// A made-up output.
@@ -32,8 +32,9 @@ struct State {
     /// The default's id.
     default: Option<&'static str>,
     moves: bool,
-    /// Every stream asked for, every latency read, how often an output
-    /// was looked for.
+    /// Every stream asked for of an output that is there, every latency
+    /// read of one, and how often the outputs were gone through for one
+    /// chosen.
     opened: Vec<On>,
     latencies: Vec<On>,
     looked: usize,
@@ -107,22 +108,17 @@ impl System for Made {
         self.state().at(&On::Default).map(|o| o.name.into())
     }
 
-    fn present(&self, id: &str) -> bool {
-        let mut s = self.state();
-        s.looked += 1;
-        s.at(&On::Chosen(id.into())).is_some()
-    }
-
     fn moves_streams(&self) -> bool {
         self.state().moves
     }
 
     fn latency(&self, on: &On) -> Option<hal::Latency> {
         let mut s = self.state();
+        let out = s.at(on).cloned()?;
         s.latencies.push(on.clone());
-        s.at(on).filter(|o| !o.silent).map(|o| hal::Latency {
-            frames: o.frames,
-            rate: f64::from(o.rate),
+        (!out.silent).then(|| hal::Latency {
+            frames: out.frames,
+            rate: f64::from(out.rate),
             safety: 0,
             buffer: BUFFER_FRAMES,
         })
@@ -134,12 +130,16 @@ impl System for Made {
         _master: f32,
         now: ClockSample,
         hal: Option<hal::Latency>,
-    ) -> Result<Live, String> {
+    ) -> Result<Live, Unopened> {
         let mut s = self.state();
+        s.looked += usize::from(*on != On::Default);
+        let out = s.at(on).cloned().ok_or(Unopened::Missing)?;
         s.opened.push(on.clone());
-        let out = s.at(on).cloned().ok_or("not there")?;
         if out.refuses {
-            return Err("busy".into());
+            return Err(Unopened::Refused {
+                device: out.name.into(),
+                why: "busy".into(),
+            });
         }
         let how = (!out.cold, !out.silent);
         let live = made_up(out.name, out.rate, now, hal, how);
@@ -365,6 +365,24 @@ fn two_outputs_of_one_name_are_opened_by_their_ids() {
     let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&TWIN));
     let a = play(&made);
     assert_eq!((a.sample_rate(), a.on.clone()), (96_000, on(&TWIN)));
+}
+
+/// The outputs are gone through once for one opening, there or not (it is
+/// done on the window's thread as a prompt opens).
+#[test]
+fn a_chosen_output_is_looked_up_once_for_an_opening() {
+    for (there, opened) in [
+        (vec![SPEAKERS, HEADSET], vec![on(&HEADSET)]),
+        (vec![SPEAKERS], vec![On::Default]),
+    ] {
+        let made = system(&there, Some(&HEADSET));
+        let mut a = menus(&made);
+        assert_eq!(made.state().looked, 1);
+        assert_eq!(made.state().opened, opened);
+        // And as it opens again.
+        a.force_reopen();
+        assert_eq!(made.state().looked, 2);
+    }
 }
 
 #[test]

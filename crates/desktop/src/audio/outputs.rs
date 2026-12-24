@@ -2,9 +2,9 @@
 //! default, or the one the player chose (`Settings::sound_output`).
 //!
 //! [`System`] is what the rules here and [`super::Audio`]'s ask of the
-//! system: the outputs there are, whether one is there now, its latency,
-//! a stream on it. [`Cpal`] is the machine's; the tests' is a made-up
-//! list, so no rule needs a sound device to be tried.
+//! system: the outputs there are, one's latency, a stream on it.
+//! [`Cpal`] is the machine's; the tests' is a made-up list, so no rule
+//! needs a sound device to be tried.
 
 use cpal::traits::{DeviceTrait, HostTrait};
 use ddi_platform::ClockSample;
@@ -43,29 +43,47 @@ pub(crate) trait System: Send + Sync {
     fn list(&self) -> Result<Listing, String>;
     /// The system's default output's name now.
     fn default_name(&self) -> Option<String>;
-    /// Whether the output with this id is there now.
-    fn present(&self, id: &str) -> bool;
     /// Whether the system itself moves a stream on its default to the
     /// next default (macOS); elsewhere it is opened again.
     fn moves_streams(&self) -> bool;
     /// The latency the system says of the output a stream is on, and of
     /// no other.
     fn latency(&self, on: &On) -> Option<hal::Latency>;
-    /// A stream on `on`, its timeline going on from `now`.
+    /// A stream on `on`, its timeline going on from `now`. The one place
+    /// that says whether an output is there now: looking first would list
+    /// the devices twice.
     fn open(
         &self,
         on: &On,
         master: f32,
         now: ClockSample,
         hal: Option<hal::Latency>,
-    ) -> Result<Live, String>;
+    ) -> Result<Live, Unopened>;
+}
+
+/// Why an output was not opened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Unopened {
+    /// It is not there.
+    Missing,
+    /// It is there and would not open: its name, and the system's words.
+    Refused { device: String, why: String },
+}
+
+impl std::fmt::Display for Unopened {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Unopened::Missing => f.write_str("no audio output device"),
+            Unopened::Refused { device, why } => write!(f, "{device}: {why}"),
+        }
+    }
 }
 
 /// An output opened: which, its latency read before it, its stream.
-pub(super) type Opened = (On, Option<hal::Latency>, Result<Live, String>);
+pub(super) type Opened<E = String> = (On, Option<hal::Latency>, Result<Live, E>);
 
 /// `on` opened, its latency read first.
-fn opened(system: &dyn System, on: On, master: f32, now: ClockSample) -> Opened {
+fn opened(system: &dyn System, on: On, master: f32, now: ClockSample) -> Opened<Unopened> {
     let hal = system.latency(&on);
     let live = system.open(&on, master, now, hal);
     (on, hal, live)
@@ -79,15 +97,15 @@ pub(super) fn open_wanted(
     master: f32,
     now: ClockSample,
 ) -> Opened {
-    if let Some(c) = choice
-        && system.present(&c.id)
-    {
+    if let Some(c) = choice {
         match opened(system, On::Chosen(c.id.clone()), master, now) {
             (on, hal, Ok(live)) => return (on, hal, Ok(live)),
-            (_, _, Err(e)) => tell_refused(&e),
+            (_, _, Err(Unopened::Refused { why, .. })) => tell_refused(&why),
+            (_, _, Err(Unopened::Missing)) => {}
         }
     }
-    opened(system, On::Default, master, now)
+    let (on, hal, live) = opened(system, On::Default, master, now);
+    (on, hal, live.map_err(|e| e.to_string()))
 }
 
 /// The chosen output is there and would not open.
@@ -121,16 +139,16 @@ pub(super) fn look(
             return true;
         }
         match opened(system, want, master, now) {
-            (on, hal, Ok(live)) => found.opened = Some((on, hal, live)),
-            (_, _, Err(e)) => {
-                found.refused = Some(e);
-                return false;
+            (on, hal, Ok(live)) => {
+                found.opened = Some((on, hal, live));
+                return true;
             }
+            (_, _, Err(Unopened::Refused { why, .. })) => found.refused = Some(why),
+            (_, _, Err(Unopened::Missing)) => {}
         }
-        true
+        false
     };
     if let Some(c) = choice
-        && system.present(&c.id)
         && try_on(On::Chosen(c.id.clone()))
     {
         return found;
@@ -162,20 +180,16 @@ fn listed(id: &str) -> bool {
 }
 
 impl Cpal {
-    fn device(on: &On) -> Result<cpal::Device, String> {
+    fn device(on: &On) -> Option<cpal::Device> {
         let host = cpal::default_host();
         match on {
-            On::Default => host
-                .default_output_device()
-                .ok_or_else(|| "no audio output device".into()),
+            On::Default => host.default_output_device(),
             // By the id it was listed with. (cpal's own search by id adds a
             // device number to an ALSA name without one, and so never finds
             // `sysdefault:CARD=…`.)
-            On::Chosen(id) => host
-                .devices()
-                .ok()
-                .and_then(|mut all| all.find(|d| d.id().is_ok_and(|d| d.to_string() == *id)))
-                .ok_or_else(|| "the chosen output is not there".into()),
+            On::Chosen(id) => {
+                (host.devices().ok()?).find(|d| d.id().is_ok_and(|d| d.to_string() == *id))
+            }
         }
     }
 }
@@ -213,10 +227,6 @@ impl System for Cpal {
             .map(|d| device_name(&d))
     }
 
-    fn present(&self, id: &str) -> bool {
-        Cpal::device(&On::Chosen(id.into())).is_ok()
-    }
-
     fn moves_streams(&self) -> bool {
         cfg!(target_os = "macos")
     }
@@ -231,15 +241,11 @@ impl System for Cpal {
         master: f32,
         now: ClockSample,
         hal: Option<hal::Latency>,
-    ) -> Result<Live, String> {
-        let device = Cpal::device(on)?;
-        super::open(&device, master, now, hal).map_err(|e| match on {
-            On::Default => e,
-            // Said to the log ([`tell_refused`]) without its name.
-            On::Chosen(_) => {
-                let named = format!("{}: ", device_name(&device));
-                e.strip_prefix(&named).unwrap_or(&e).to_string()
-            }
+    ) -> Result<Live, Unopened> {
+        let device = Cpal::device(on).ok_or(Unopened::Missing)?;
+        super::open(&device, master, now, hal).map_err(|why| Unopened::Refused {
+            device: device_name(&device),
+            why,
         })
     }
 }

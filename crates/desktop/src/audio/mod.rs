@@ -1145,7 +1145,8 @@ fn seeded(now: ClockSample, rate: u32) -> Reading {
 
 /// Opens `device`, its timeline going on from `now` (the old one's
 /// reading): its first frame is `now`'s context time, and its clock reads
-/// on from there until its first callback.
+/// on from there until its first callback. The system's words where it
+/// will not.
 fn open(
     device: &cpal::Device,
     master: f32,
@@ -1154,9 +1155,7 @@ fn open(
 ) -> Result<Live, String> {
     let host = cpal::default_host().id().name();
     let name = device_name(device);
-    let supported = device
-        .default_output_config()
-        .map_err(|e| format!("{name}: {e}"))?;
+    let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let rate = supported.sample_rate();
     let channels = supported.channels().max(1);
     let mut config: cpal::StreamConfig = supported.config();
@@ -1206,8 +1205,7 @@ fn open(
         cpal::SampleFormat::U16 => build::<u16>(device, config, state),
         other => build::<f32>(device, config, state)
             .map_err(|e| format!("{other:?} output not supported, f32 refused: {e}")),
-    }
-    .map_err(|e| format!("{name}: {e}"))?;
+    }?;
     let timebase = if host_clock {
         let offset = stream_offset(&stream);
         timebase_cell.store(offset, Ordering::Release);
@@ -1215,7 +1213,7 @@ fn open(
     } else {
         Timebase::Anchored
     };
-    stream.play().map_err(|e| format!("{name}: {e}"))?;
+    stream.play().map_err(|e| e.to_string())?;
     Ok(Live {
         _stream: Some(stream),
         rate,
