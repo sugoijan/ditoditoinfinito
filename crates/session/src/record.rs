@@ -37,6 +37,19 @@ pub struct Played<'a> {
     pub app_version: &'a str,
 }
 
+/// The settings a play keeps: as stored, but for the sound output chosen
+/// by hand, which says nothing of the play (its clock names the output it
+/// ran on) and whose id is the player's device's own, in a record that
+/// can be exported and shared.
+fn kept_settings(p: &Played) -> serde_json::Value {
+    let mut kept = (p.stored_settings.clone())
+        .unwrap_or_else(|| serde_json::to_value(p.settings).unwrap_or_default());
+    if let Some(fields) = kept.as_object_mut() {
+        fields.remove("sound_output");
+    }
+    kept
+}
+
 /// A setting's name as stored (its serde name).
 fn setting_name(v: &impl serde::Serialize) -> String {
     match serde_json::to_value(v) {
@@ -110,10 +123,7 @@ pub fn play_record(p: &Played, results: &Results, facts: &PlayFacts) -> Option<P
             drawn,
             inputs: facts.inputs.clone(),
         },
-        settings: p
-            .stored_settings
-            .clone()
-            .unwrap_or_else(|| serde_json::to_value(settings).unwrap_or_default()),
+        settings: kept_settings(p),
         ended: if results.quit {
             Ending::Quit
         } else if results.failed {
@@ -129,4 +139,53 @@ pub fn play_record(p: &Played, results: &Results, facts: &PlayFacts) -> Option<P
         announcer: facts.announcer.as_ref().map(AnnouncerLog::to_text),
         remarks: facts.remarks.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A play keeps every setting as stored, one this version does not
+    /// know too, but the sound output chosen by hand.
+    #[test]
+    fn a_play_keeps_the_settings_without_the_sound_output_chosen() {
+        let song = Song::generated(
+            "",
+            ddi_chart::TimingMap::constant(120.0, 0.0),
+            ddi_chart::Chart::plain("dance-single", ddi_chart::Difficulty::Easy, 1, Vec::new()),
+            "test",
+        );
+        let settings = Settings {
+            speed: 2.5,
+            sound_output: Some(ddi_ui::state::settings::SoundOutput {
+                id: "test:one".into(),
+                name: "Output One".into(),
+            }),
+            ..Settings::default()
+        };
+        let mut played = Played {
+            song_id: "test",
+            song: &song,
+            chart: 0,
+            settings: &settings,
+            stored_settings: None,
+            devices: None,
+            refresh_hz: 60.0,
+            graphics: String::new(),
+            song_offset: 0.0,
+            autoplay: None,
+            time: 0.0,
+            app_version: "test",
+        };
+        let kept = kept_settings(&played);
+        assert_eq!(kept["speed"], 2.5);
+        assert!(!kept.to_string().contains("Output One"), "{kept}");
+        let mut stored = serde_json::to_value(&settings).unwrap();
+        stored["a_field_added_later"] = 3.into();
+        played.stored_settings = Some(stored.clone());
+        let kept = kept_settings(&played);
+        stored.as_object_mut().unwrap().remove("sound_output");
+        assert_eq!(kept, stored);
+        assert_eq!(kept["a_field_added_later"], 3);
+    }
 }

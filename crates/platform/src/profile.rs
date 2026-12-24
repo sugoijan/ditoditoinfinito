@@ -76,9 +76,9 @@ use Scope::{Account, Machine, Personal};
 /// Every key, by place.
 pub const KEYS: &[Key] = &[
     // Settings: personal, but the devices' calibration
-    // (`audio_profiles`, `display_profiles`) is this computer's and the
-    // share token and the Twitch room defaults are the account's, all
-    // inside this one value.
+    // (`audio_profiles`, `display_profiles`) and its sound output
+    // (`sound_output`) are this computer's, and the share token and the
+    // Twitch room defaults are the account's, all inside this one value.
     proposed(key("ddi.settings.v1", Local, Personal)),
     key("ddi.favorites.v1", Local, Personal),
     // The achievements awarded, and when.

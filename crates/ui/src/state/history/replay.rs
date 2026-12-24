@@ -452,6 +452,7 @@ impl Replay {
         s.receptor_snap = o.receptor_snap;
         // This device's.
         s.volume = current.volume;
+        s.sound_output = current.sound_output.clone();
         s.controls = current.controls.clone();
         s.fast_pad_poll = current.fast_pad_poll;
         s.graphics = current.graphics;
