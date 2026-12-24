@@ -511,6 +511,7 @@ pub fn screen(
             {
                 c.clear();
             }
+            said.borrow_mut().forget_copy();
             let notice = match (p, &log) {
                 (Press::Forget, _) => Some(Notice::Forgotten),
                 (Press::Act(a), Some(l)) => match l.act(a.id) {
@@ -593,6 +594,13 @@ impl Said {
     fn say(&mut self, notice: Option<Notice>) {
         self.notice = notice;
         self.edits += 1;
+    }
+
+    /// The copy waited for is waited for no more: its late answer would
+    /// replace what a press made since says.
+    fn forget_copy(&mut self) {
+        self.copying = Copying::default();
+        self.copied = None;
     }
 
     /// The request that copies `text`, `action`'s.
@@ -690,7 +698,10 @@ pub fn confirm_texts(p: &Press) -> (String, String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screens::SharedTheme;
     use crate::state::settings;
+    use crate::testing::Harness;
+    use crate::{PointerKind, TextMode};
     use ddi_platform::storage::{self, MemoryStore};
 
     fn texts(doc: &PageDoc) -> Vec<String> {
@@ -760,6 +771,71 @@ mod tests {
         }
     }
 
+    /// A shell that keeps the actions pressed through to it, `log.copy`
+    /// giving "the lines".
+    struct Host(RefCell<Vec<String>>);
+    impl LogHost for Host {
+        fn view(&self) -> LogView {
+            LogView {
+                given: Some("DDI_LOG=debug".into()),
+                file: Some("cache:logs/ddi-1.001.log".into()),
+            }
+        }
+        fn follow(&self, _: &Settings) {}
+        fn act(&self, id: &str) -> Option<String> {
+            self.0.borrow_mut().push(id.into());
+            (id == "log.copy").then(|| "the lines".into())
+        }
+    }
+
+    /// The web's page over `host`, open, in a window tall enough for all
+    /// of it, and what it publishes.
+    fn opened(host: Rc<Host>) -> (Harness, SharedTheme) {
+        storage::install(Rc::new(MemoryStore::default()));
+        settings::forget_all_given();
+        let mut env = super::super::test_kit::env();
+        env.platform = Platform::Web;
+        let state = env.state.clone();
+        let mut h = Harness::new(
+            super::super::DESIGN,
+            [1280.0, 9000.0],
+            1.0,
+            TextMode::Mirror,
+        );
+        h.push(screen(&env, stored(), Rc::new(|_| {}), None, Some(host)));
+        h.run(0.3);
+        (h, state)
+    }
+
+    /// The page's button `id` pressed, moved to by the arrows.
+    fn press_button(h: &mut Harness, state: &SharedTheme, id: &str) {
+        let items = state.borrow().page_items.clone();
+        let item = format!("button:{id}");
+        let at = items
+            .iter()
+            .position(|i| *i == item)
+            .expect("a button of the page");
+        let mut moves = 0;
+        while state.borrow().page_focus != at as i32 {
+            let down = state.borrow().page_focus < at as i32;
+            let key = if down { "ArrowDown" } else { "ArrowUp" };
+            h.key(key, key);
+            moves += 1;
+            assert!(moves <= items.len() + 1);
+        }
+        h.key("Enter", "Enter");
+        h.run(0.3);
+    }
+
+    /// Whether the page says the last lines were copied, and whether that
+    /// the clipboard refused them: whole, over as many lines as it takes.
+    fn copy_said(h: &Harness) -> (bool, bool) {
+        let shown = h.texts().join(" ");
+        let done = exp::action("log.copy").unwrap().done;
+        let refused = String::from(common::copy_refused());
+        (shown.contains(done), shown.contains(&refused))
+    }
+
     /// The logging's entries: the level's five choices and its Reset, the
     /// run's own switch and the file written shown from the shell, each
     /// platform's action pressed through to the shell (a copy put on the
@@ -767,20 +843,6 @@ mod tests {
     /// and the level kept.
     #[test]
     fn the_logging_s_entries() {
-        struct Host(std::cell::RefCell<Vec<String>>);
-        impl LogHost for Host {
-            fn view(&self) -> LogView {
-                LogView {
-                    given: Some("DDI_LOG=debug".into()),
-                    file: Some("cache:logs/ddi-1.001.log".into()),
-                }
-            }
-            fn follow(&self, _: &Settings) {}
-            fn act(&self, id: &str) -> Option<String> {
-                self.0.borrow_mut().push(id.into());
-                (id == "log.copy").then(|| "the lines".into())
-            }
-        }
         settings::forget_all_given();
         let s = Settings::default();
         let host = Host(Default::default());
@@ -813,26 +875,9 @@ mod tests {
         assert_eq!(press("act:nothing", &s), None);
         // Through the screen: the copy asked in the press, and the line
         // that says what became of it once the shell answers.
-        use crate::TextMode;
-        use crate::testing::Harness;
-        storage::install(Rc::new(MemoryStore::default()));
         let host = Rc::new(host);
-        let mut env = super::super::test_kit::env();
-        env.platform = Platform::Web;
-        let state = env.state.clone();
-        let mut h = Harness::new(super::super::DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
-        h.push(screen(&env, stored(), Rc::new(|_| {}), None, Some(host.clone())));
-        h.run(0.3);
-        let items = state.borrow().page_items.clone();
-        let at = items.iter().position(|i| i == "button:act:log.copy").expect("Copy the last lines");
-        let mut moves = 0;
-        while state.borrow().page_focus != at as i32 {
-            h.key("ArrowDown", "ArrowDown");
-            moves += 1;
-            assert!(moves <= items.len() + 1);
-        }
-        h.key("Enter", "Enter");
-        h.run(0.3);
+        let (mut h, state) = opened(host.clone());
+        press_button(&mut h, &state, "act:log.copy");
         let copies = |h: &Harness| -> Vec<Option<u32>> {
             h.requests
                 .iter()
@@ -845,32 +890,51 @@ mod tests {
         let first = copies(&h);
         assert!(matches!(first[..], [Some(_)]), "{first:?}");
         assert_eq!(*host.0.borrow(), ["log.copy"]);
-        // Which of the two lines shows, whole, over as many lines as it
-        // takes.
-        let done = exp::action("log.copy").unwrap().done;
-        let refused = String::from(common::copy_refused());
-        let says = |h: &Harness| {
-            let shown = h.texts().join(" ");
-            (shown.contains(done), shown.contains(&refused))
-        };
-        assert_eq!(says(&h), (false, false), "not answered yet");
+        assert_eq!(copy_said(&h), (false, false), "not answered yet");
         h.answer_copy(false);
         h.run(0.3);
-        assert_eq!(says(&h), (false, true));
+        assert_eq!(copy_said(&h), (false, true));
         // Again: the refusal goes with the press, and an answer to the
         // press before, or to a request without a number, is passed over.
         h.key("Enter", "Enter");
         h.run(0.3);
         assert_eq!(copies(&h).len(), 2);
-        assert_eq!(says(&h), (false, false));
+        assert_eq!(copy_said(&h), (false, false));
         for other in [first[0], None] {
             h.ui.broadcast(crate::request::copy_answer(true, other));
             h.run(0.3);
-            assert_eq!(says(&h), (false, false), "{other:?}");
+            assert_eq!(copy_said(&h), (false, false), "{other:?}");
         }
         h.answer_copy(true);
         h.run(0.3);
-        assert_eq!(says(&h), (true, false));
+        assert_eq!(copy_said(&h), (true, false));
+    }
+
+    /// A press made while the clipboard's answer is waited for (a browser
+    /// asking the player first): the answer, when it comes, says nothing
+    /// over what that press said, or over nothing where it said nothing.
+    #[test]
+    fn a_copy_s_late_answer_says_nothing_over_a_later_press() {
+        let forgotten = String::from(pm::experimental_forgotten());
+        for copied in [true, false] {
+            let (mut h, state) = opened(Rc::new(Host(RefCell::default())));
+            press_button(&mut h, &state, "act:log.copy");
+            press_button(&mut h, &state, "forget");
+            h.tap(PointerKind::Mouse, "Confirm");
+            h.run(0.3);
+            let says = |h: &Harness| h.texts().join(" ").contains(&forgotten);
+            assert!(says(&h), "{:?}", h.texts());
+            h.answer_copy(copied);
+            h.run(0.3);
+            assert!(says(&h), "copied {copied}: {:?}", h.texts());
+            assert_eq!(copy_said(&h), (false, false), "copied {copied}");
+            // The level chosen, which says nothing.
+            press_button(&mut h, &state, "act:log.copy");
+            press_button(&mut h, &state, "level:log.level:debug");
+            h.answer_copy(copied);
+            h.run(0.3);
+            assert_eq!(copy_said(&h), (false, false), "copied {copied}");
+        }
     }
 
     /// The stored settings' store reads them without writing them (a
