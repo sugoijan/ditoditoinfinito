@@ -226,6 +226,9 @@ pub(crate) struct Host {
     /// closing as it navigates): done once they are, or the pop, which
     /// Firefox carries out later, would undo it.
     navigate_after_pops: Option<String>,
+    /// The route this host runs on (`crate::router::route_path` as it was
+    /// made): the history's entries of that route alone are its own.
+    route: String,
     files_picked: u32,
     last_consumed: bool,
     /// The pointer's shape the screen asked for (`screen::set_shape`,
@@ -782,6 +785,7 @@ fn new_host(
         pending_source: None,
         entries: Default::default(),
         navigate_after_pops: None,
+        route: crate::router::route_path(),
         files_picked: 0,
         last_consumed: false,
         cursor: "default",
@@ -1444,12 +1448,12 @@ fn listen(
     }
     if !host.borrow().embedded {
         let weak = weak.clone();
-        // The route this host runs on: a pop to another one is a
-        // navigation away (Firefox fires `popstate` at once when the hash
-        // is set), not the browser's Back out of a dialog.
-        let route = route_path();
+        // A pop to another route than this host's is a navigation away
+        // (Firefox fires `popstate` at once when the hash is set), not
+        // the browser's Back out of a dialog.
+        let route = host.borrow().route.clone();
         out.push(EventListener::new(&window, "popstate", move |_| {
-            if route_path() != route {
+            if crate::router::route_path() != route {
                 return;
             }
             let Some(h) = weak.upgrade() else { return };
@@ -1839,6 +1843,7 @@ impl Host {
                             Some(&theme.env.state.borrow()),
                             self.entries.busy(),
                             true,
+                            &self.route,
                         );
                     }
                     if matches!(crate::router::Route::current(), crate::router::Route::Songs) {
@@ -2012,7 +2017,13 @@ impl Host {
         if !step.push.is_empty()
             && let Some(theme) = &self.theme
         {
-            crate::router::save_view(self.ui.focused(), Some(&theme.env.state.borrow()), false, true);
+            crate::router::save_view(
+                self.ui.focused(),
+                Some(&theme.env.state.borrow()),
+                false,
+                true,
+                &self.route,
+            );
         }
         for mark in step.push {
             let marker = crate::router::history_state();
@@ -2112,6 +2123,7 @@ impl Host {
                 Some(&theme.env.state.borrow()),
                 self.entries.busy(),
                 false,
+                &self.route,
             );
         }
         let frame_requests = self.ui.take_requests();
@@ -3282,16 +3294,4 @@ fn publish_now(h: &Host) {
         extra(&obj);
     }
     let _ = js_sys::Reflect::set(&window, &"__DDI_DEBUG".into(), &obj);
-}
-
-/// The address's route without its parameters (`#/options`).
-fn route_path() -> String {
-    let hash = web_sys::window()
-        .and_then(|w| w.location().hash().ok())
-        .unwrap_or_default();
-    hash.split('?')
-        .next()
-        .unwrap_or("")
-        .trim_end_matches('/')
-        .to_string()
 }
