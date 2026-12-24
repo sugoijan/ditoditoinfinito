@@ -57,7 +57,8 @@ pub enum Asked {
     /// Its offset was set.
     Set,
     /// There was nothing to set (a full calibration's word too,
-    /// [`found_right`]).
+    /// [`found_right`], and the unreported twin's of an output that was
+    /// known already, [`End::NotNeeded`]).
     Fine,
     Skipped,
     /// It ran without a result.
@@ -157,8 +158,11 @@ pub enum End {
     },
     /// The output changed during it: it measured neither.
     DeviceChanged,
-    /// It was on another output than the one asked about, one that is not
-    /// to be asked about ([`why`]): nothing set, nothing kept.
+    /// It was on an output that is not to be asked about, and nothing is
+    /// set there: another than the one asked about ([`why`]), and nothing
+    /// is kept either; or that one, something known of it under the id it
+    /// reported at last, and its unreported twin alone is kept, as
+    /// [`Asked::Fine`] (the module's head).
     NotNeeded,
 }
 
@@ -582,11 +586,16 @@ mod tests {
             let mut s = on();
             Settings::set_profile_offset(&mut s.audio_profiles, &says, 0.02);
             s.audio_profiles[0].last_seen = 1.0;
-            let known = s.audio_profiles[0].clone();
+            let before = s.clone();
             let mut c = check(&silent);
             let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), Some(&says), false);
-            assert_eq!((end, &s.audio_profiles[0]), (End::NotNeeded, &known));
+            assert_eq!(end, End::NotNeeded);
             assert_eq!(why(&s, &silent), None, "not asked at every press");
+            // Its twin's mark, and nothing else.
+            let mut but_the_twin = s.clone();
+            let twin = but_the_twin.audio_profiles.pop().expect("kept");
+            assert_eq!((&twin.id, twin.asked), (&silent.id, Some(Asked::Fine)));
+            assert_eq!(but_the_twin, before);
             // The one in use is the one seen last still.
             s.display_profiles = s.audio_profiles.clone();
             assert_eq!(s.last_devices().map(|d| d.0), Some(says.id.clone()));
