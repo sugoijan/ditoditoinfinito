@@ -20,7 +20,7 @@ use ddi_engine::cpu::{
 use serde::Serialize;
 use std::array;
 
-pub use level::{at_level, curve, level_of_last, median, monotone, placement, wholes};
+pub use level::{at_level, curve, curves, level_of_last, median, monotone, placement, wholes};
 pub use parts::{
     EXPECTED_PARTS, ExpectedParts, PARTS_MOST_NOTES, PLACE_SLACK, PartPoints, Placed, TREND_PARTS,
     expected_parts, part_of, parts_at_usual, placed, whole,

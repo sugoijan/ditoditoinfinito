@@ -331,15 +331,10 @@ pub(super) fn learn(digest: ChartDigest, curve: Option<[f64; 10]>) {
 }
 
 /// The curves of `song`'s charts whose contents are `digests`: what a
-/// shell's thread makes of a [`Job`] whose song it read (the web's worker
-/// makes the same).
+/// shell's thread makes of a [`Job`] whose song it read
+/// ([`ddi_rating::curves`], as the web's worker).
 pub fn make(song: &Song, digests: &[ChartDigest]) -> Vec<Curve> {
-    (0..song.charts.len())
-        .filter(|&i| super::may_read(song, i))
-        .map(|i| (song.chart_digest(i), i))
-        .filter(|(d, _)| digests.contains(d))
-        .map(|(d, i)| (d, ddi_rating::curve(song, i).ok()))
-        .collect()
+    ddi_rating::curves(song, digests)
 }
 
 /// The player's level before a play under `rules`, from the plays of

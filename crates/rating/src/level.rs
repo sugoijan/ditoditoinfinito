@@ -5,7 +5,7 @@
 //! copy; PROPOSED). Whatever a curve's values are in (points of accuracy,
 //! or a share), the accuracy placed on it is in the same.
 use crate::parts::{PartPoints, expected_parts, whole};
-use ddi_chart::Song;
+use ddi_chart::{ChartDigest, Song};
 
 /// The median of `v`'s finite values; none where it has none.
 pub fn median(v: &[f64]) -> Option<f64> {
@@ -82,6 +82,17 @@ pub fn wholes(levels: &[Vec<PartPoints>; 10]) -> Option<[f64; 10]> {
 pub fn curve(song: &Song, index: usize) -> Result<[f64; 10], String> {
     wholes(&expected_parts(song, index, &[])?.levels)
         .ok_or_else(|| "a level has no most".to_string())
+}
+
+/// The curves ([`curve`]) of `song`'s charts whose contents are `wanted`,
+/// in the song's order: every one of them the song has is answered, with
+/// none where the estimator refuses it, never left out.
+pub fn curves(song: &Song, wanted: &[ChartDigest]) -> Vec<(ChartDigest, Option<[f64; 10]>)> {
+    (0..song.charts.len())
+        .map(|i| (song.chart_digest(i), i))
+        .filter(|(d, _)| wanted.contains(d))
+        .map(|(d, i)| (d, curve(song, i).ok()))
+        .collect()
 }
 
 #[cfg(test)]

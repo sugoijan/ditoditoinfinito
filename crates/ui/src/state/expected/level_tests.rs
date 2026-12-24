@@ -253,3 +253,38 @@ fn nothing_is_asked_for_at_today_s_choice() {
     want(&Settings::default());
     assert_eq!(next(&h, true, false), None);
 }
+
+/// The level learns the same from [`ddi_rating::curves`], which answers a
+/// chart the estimator refuses with none, as from the charts a play could
+/// read alone ([`super::super::may_read`]): over every bundled song, its
+/// generated versions with it.
+#[test]
+fn a_refused_chart_is_learned_as_one_not_answered() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (mut placed, mut out) = (0, 0);
+    for (id, mut song) in ddi_library::bundled_charts::songs(&root).unwrap() {
+        song.add_chart_versions();
+        let digests: Vec<ChartDigest> = (0..song.charts.len())
+            .map(|i| song.chart_digest(i))
+            .collect();
+        let readable: Vec<Curve> = (0..song.charts.len())
+            .filter(|&i| super::super::may_read(&song, i))
+            .map(|i| (digests[i], ddi_rating::curve(&song, i).ok()))
+            .collect();
+        let job = Job {
+            song: id.clone(),
+            digests,
+        };
+        let learned = |made: &[Curve]| {
+            let mut c = Curves::default();
+            c.done(&job, made);
+            assert!(c.busy.is_empty());
+            c.of
+        };
+        let of = learned(&make(&song, &job.digests));
+        assert_eq!(of, learned(&readable), "{id}");
+        placed += of.values().filter(|c| c.is_some()).count();
+        out += of.values().filter(|c| c.is_none()).count();
+    }
+    assert!(placed > 0 && out > 0, "{placed} placed, {out} left out");
+}

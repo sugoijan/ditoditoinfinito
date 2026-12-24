@@ -31,7 +31,7 @@
 //! the page sends `{id, text, ext, place}` (`place` the digests of the
 //! charts wanted); the worker answers `{id, placed, ms}`, `placed` an
 //! array of `[digest, curve]` for each of them the simfile has (`curve`
-//! ten numbers, `ddi_rating::curve`, or `null` where the chart is outside
+//! ten numbers, `ddi_rating::curves`, or `null` where the chart is outside
 //! the estimator's domain), or `{id, error, ms}`.
 
 #[cfg(target_arch = "wasm32")]
@@ -89,22 +89,16 @@ fn main() {
                     }
                 } else if let Some(wanted) = array("place") {
                     // A song's curves for the player's level (round MC).
-                    let wanted: Vec<String> = wanted.iter().filter_map(|v| v.as_string()).collect();
+                    let wanted: Vec<ddi_chart::ChartDigest> = wanted
+                        .iter()
+                        .filter_map(|v| v.as_string()?.parse().ok())
+                        .collect();
                     let placed = Array::new();
-                    for index in 0..song.charts.len() {
-                        let digest = song.chart_digest(index).to_string();
-                        if !wanted.contains(&digest) {
-                            continue;
-                        }
-                        let curve = match ddi_rating::curve(&song, index) {
-                            Ok(c) => c
-                                .iter()
-                                .map(|v| JsValue::from(*v))
-                                .collect::<Array>()
-                                .into(),
-                            Err(_) => JsValue::NULL,
-                        };
-                        placed.push(&Array::of2(&JsValue::from_str(&digest), &curve));
+                    for (digest, curve) in ddi_rating::curves(&song, &wanted) {
+                        let curve = curve.map_or(JsValue::NULL, |c| {
+                            c.into_iter().map(JsValue::from).collect::<Array>().into()
+                        });
+                        placed.push(&Array::of2(&JsValue::from_str(&digest.to_string()), &curve));
                     }
                     set(&msg, "placed", &placed);
                 } else {
