@@ -19,8 +19,10 @@
 
 use ddi_chart::{Chart, Difficulty, Note, NoteKind, Song, Tick, TimingMap};
 use ddi_engine::calibration::rough::Measured;
-use ddi_platform::AudioBackend;
+use ddi_platform::{AudioBackend, DeviceFingerprint};
+use ddi_ui::screens::prompt::PromptState;
 use ddi_ui::state::settings::Settings;
+use ddi_ui::state::sound_check::Check;
 
 /// Beat grid. Notes sit on beats 0, 1 and 2 of every four-beat group with a
 /// rest on beat 3: gaps of 0.6 s, 0.6 s and 1.2 s. Every gap exceeds twice
@@ -239,9 +241,21 @@ pub fn settle(
     }
 }
 
-/// What a sound check measured and came to, to the log: numbers alone,
-/// never the output's name.
-pub fn log_check(measured: &Measured, end: ddi_ui::state::sound_check::End) {
+/// A sound check's run is over: what it `measured` on `ran_on` settled
+/// ([`Check::settle`]) and kept, and its card put on `prompt`. The
+/// settings as they are now. To the log go numbers alone, never the
+/// output's name.
+pub fn settle_check(
+    check: &mut Check,
+    measured: &Measured,
+    ran_on: Option<&DeviceFingerprint>,
+    device_changed: bool,
+    prompt: &mut PromptState,
+) -> Settings {
+    let mut settings = Settings::load();
+    let end = check.settle(&mut settings, measured, ran_on, device_changed);
+    settings.save();
+    ddi_ui::screens::sound_check::show_end(prompt, end, measured);
     let tenths = |s: f64| (s * 10_000.0).round() / 10.0;
     ddi_log::debug!(
         target: "ddi::play",
@@ -253,6 +267,7 @@ pub fn log_check(measured: &Measured, end: ddi_ui::state::sound_check::End) {
         misses = measured.misses,
         "a sound check measured"
     );
+    settings
 }
 
 /// The generated song: beat 0 at 0 s, notes on beats `LEAD_IN_BEATS..`

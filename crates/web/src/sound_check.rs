@@ -11,8 +11,7 @@ use ddi_ui::state::sound_check::{Check, Next};
 use crate::router::Route;
 
 thread_local! {
-    /// The check asked for, until it is over: the run's page is its only
-    /// with one.
+    /// The check asked for, until it is over (the run's page needs one).
     static PENDING: RefCell<Option<Check>> = const { RefCell::new(None) };
     /// Where the player goes once the output is known, while it is not.
     static WAITING: Cell<Option<Next>> = const { Cell::new(None) };

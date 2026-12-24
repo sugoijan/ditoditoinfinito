@@ -123,7 +123,7 @@ impl Check {
     pub fn settle(
         &mut self,
         settings: &mut Settings,
-        measured: Measured,
+        measured: &Measured,
         ran_on: Option<&DeviceFingerprint>,
         device_changed: bool,
     ) -> End {
@@ -312,7 +312,7 @@ mod tests {
         let headset = desktop("Headset", 205);
         let mut s = on();
         let end =
-            check(&headset).settle(&mut s, measured(Verdict::Off, 0.15), Some(&headset), false);
+            check(&headset).settle(&mut s, &measured(Verdict::Off, 0.15), Some(&headset), false);
         assert_eq!(end, End::Set(0.15));
         let p = &s.audio_profiles[0];
         assert_eq!(
@@ -333,7 +333,7 @@ mod tests {
         ] {
             let mut s = on();
             let mut c = check(&headset);
-            assert_eq!(c.settle(&mut s, measured(verdict, 0.2), None, false), end);
+            assert_eq!(c.settle(&mut s, &measured(verdict, 0.2), None, false), end);
             let p = &s.audio_profiles[0];
             assert_eq!((p.offset, p.calibrated, p.asked), (0.0, false, Some(asked)));
             // Skipped after it: what it came to stays.
@@ -349,25 +349,25 @@ mod tests {
         let mut c = check(&headset);
         let uneven = measured(Verdict::Uneven, 0.0);
         assert_eq!(
-            c.settle(&mut s, uneven, None, false),
+            c.settle(&mut s, &uneven, None, false),
             End::Uneven { again: true }
         );
         assert_eq!(
-            c.settle(&mut s, uneven, None, false),
+            c.settle(&mut s, &uneven, None, false),
             End::Uneven { again: false }
         );
         // Tried again with a result: that is what is kept.
         let mut s = on();
         let mut c = check(&headset);
-        c.settle(&mut s, uneven, None, false);
+        c.settle(&mut s, &uneven, None, false);
         assert_eq!(
-            c.settle(&mut s, measured(Verdict::Off, 0.1), None, false),
+            c.settle(&mut s, &measured(Verdict::Off, 0.1), None, false),
             End::Set(0.1)
         );
         assert_eq!(s.audio_profiles[0].asked, Some(Asked::Set));
 
         let mut s = on();
-        let end = check(&headset).settle(&mut s, measured(Verdict::Off, 0.1), None, true);
+        let end = check(&headset).settle(&mut s, &measured(Verdict::Off, 0.1), None, true);
         assert_eq!((end, s), (End::DeviceChanged, on()));
         // Skipped: kept, and nothing set.
         let mut s = on();

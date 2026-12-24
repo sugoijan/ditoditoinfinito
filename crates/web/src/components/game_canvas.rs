@@ -3513,13 +3513,13 @@ impl GameCanvas {
         let (Some(check), Some(measured)) = (self.check.as_mut(), measured) else {
             return;
         };
-        let mut settings = Settings::load();
-        let ran_on = self.devices.as_ref().map(|d| &d.audio);
-        let end = check.settle(&mut settings, measured, ran_on, device_changed);
-        settings.save();
-        self.settings = settings;
-        calibration::log_check(&measured, end);
-        check_card::show_end(&mut self.prompt_state.borrow_mut(), end, Some(&measured));
+        self.settings = calibration::settle_check(
+            check,
+            &measured,
+            self.devices.as_ref().map(|d| &d.audio),
+            device_changed,
+            &mut self.prompt_state.borrow_mut(),
+        );
     }
 
     /// This page's sound check left for where the player was going, from

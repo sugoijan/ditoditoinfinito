@@ -61,11 +61,11 @@ fn ms(seconds: f64) -> String {
 }
 
 /// The card after a run that came to `end`, put on `state`.
-pub fn show_end(state: &mut PromptState, end: End, measured: Option<&Measured>) {
+pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
     use msg::pages as m;
     let advanced = ddi_l10n::advanced();
     let heading = match end {
-        End::Set(_) if measured.is_some_and(|r| r.mean < 0.0) => m::sound_check_set_early(),
+        End::Set(_) if measured.mean < 0.0 => m::sound_check_set_early(),
         End::Set(_) => m::sound_check_set(),
         End::Fine => m::sound_check_fine(),
         End::Silent => m::sound_check_silent(),
@@ -77,12 +77,12 @@ pub fn show_end(state: &mut PromptState, end: End, measured: Option<&Measured>) 
     let mut lines: Vec<(String, String)> = Vec::new();
     if advanced {
         let mut push = |t: UiText| lines.push((t.into(), "Muted".to_string()));
-        if let Some(r) = measured.filter(|r| r.hits > 0 && end != End::DeviceChanged) {
+        if measured.hits > 0 && end != End::DeviceChanged {
             push(m::sound_check_measured(
-                r.hits,
-                r.hits + r.misses,
-                ms(r.mean),
-                format!("{:.0}", r.sd * 1000.0),
+                measured.hits,
+                measured.hits + measured.misses,
+                ms(measured.mean),
+                format!("{:.0}", measured.sd * 1000.0),
             ));
         }
         match end {
@@ -194,7 +194,7 @@ pub(super) mod tests {
                 for (end, mean) in ENDS {
                     let (h, _) = card(env, harness(), |st| {
                         show_start(st, &check(Why::Unknown));
-                        show_end(st, end, Some(&measured(mean)));
+                        show_end(st, end, &measured(mean));
                     });
                     out.push(h.texts());
                 }
@@ -281,7 +281,7 @@ pub(super) mod tests {
             ddi_l10n::set_advanced(advanced);
             let show = |st: &mut PromptState| {
                 show_start(st, &check(Why::Unknown));
-                show_end(st, end, Some(&measured(0.0)));
+                show_end(st, end, &measured(0.0));
             };
             let (mut h, chosen) = card(&env, test_kit::harness(), show);
             assert!(chosen.borrow().is_empty());
@@ -310,7 +310,7 @@ pub(super) mod tests {
             (End::DeviceChanged, &[AGAIN, ON]),
         ] {
             let mut st = PromptState::default();
-            show_end(&mut st, end, None);
+            show_end(&mut st, end, &measured(0.1));
             let PromptStep::Card { actions, .. } = &st.step else {
                 panic!("a card");
             };

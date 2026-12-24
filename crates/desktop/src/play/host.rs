@@ -1557,12 +1557,14 @@ impl Host {
         let Some(check) = r.request.check.as_mut() else {
             return Stage::Idle;
         };
-        let mut s = Settings::load();
         let ran_on = play.session.devices.as_ref().map(|d| &d.audio);
-        let end = check.settle(&mut s, measured, ran_on, device_changed);
-        s.save();
-        ddi_session::calibration::log_check(&measured, end);
-        check_card::show_end(&mut r.prompt.borrow_mut(), end, Some(&measured));
+        ddi_session::calibration::settle_check(
+            check,
+            &measured,
+            ran_on,
+            device_changed,
+            &mut r.prompt.borrow_mut(),
+        );
         self.push_prompt(ui, env, &mut r);
         Stage::Prompt(r)
     }
