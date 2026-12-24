@@ -325,8 +325,8 @@ fn another_major_version_or_a_short_table_or_none_is_refused() {
 
 /// A table with a null function is refused before anything of it is
 /// called, naming the function; so is one with another library's
-/// function, and a table at an address not aligned for one, before it is
-/// read.
+/// function or with an address that is nobody's just below the adapter's
+/// own, and a table at an address not aligned for one, before it is read.
 #[test]
 fn a_null_entry_or_a_misaligned_table_is_refused() {
     for (mode, refused) in [
@@ -334,6 +334,8 @@ fn a_null_entry_or_a_misaligned_table_is_refused() {
         ("misaligned", LoadError::Misaligned),
         #[cfg(unix)]
         ("foreign-poll", LoadError::Foreign { entry: "poll" }),
+        #[cfg(target_os = "macos")]
+        ("stray-poll", LoadError::Foreign { entry: "poll" }),
     ] {
         let _turn = turn(mode);
         assert_eq!(Adapter::load(&package()).err(), Some(refused), "{mode}");
@@ -595,6 +597,28 @@ fn what_an_older_account_asked_is_dropped() {
     assert!(adapter.unlock("SONG_VARIETY"));
     assert!(adapter.poll().is_empty());
     assert_eq!(adapter.done().len(), 1);
+}
+
+/// A request's end counts under the player's generation alone: one under a
+/// generation no account has yet says nothing of what was asked.
+#[test]
+fn a_request_s_end_under_a_generation_to_come_is_dropped() {
+    for (mode, done) in [("working", 1), ("early", 0)] {
+        let _turn = turn(mode);
+        let adapter = Adapter::load(&package()).unwrap();
+        assert!(adapter.initialize());
+        assert!(adapter.unlock("SONG_VARIETY"));
+        assert_eq!(adapter.poll().len(), 2, "{mode}: the start's events alone");
+        assert_eq!(adapter.done().len(), done, "{mode}");
+        assert_eq!(
+            adapter.identity(),
+            Identity::Known {
+                account: 7,
+                generation: 1
+            },
+            "{mode}: the account is as it was"
+        );
+    }
 }
 
 #[test]

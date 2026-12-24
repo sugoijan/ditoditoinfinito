@@ -17,8 +17,10 @@
 //!   0 is no request.
 //! - What belongs to an account carries its generation, the account's
 //!   own event and a request's end ([`event::ACCOUNT`], [`event::DONE`]):
-//!   the game drops what belongs to an older one. The overlay's events
-//!   belong to none, and their generation is not read.
+//!   the game drops what belongs to an older one. A request's end carries
+//!   the generation the request was made under ([`Request::generation`]),
+//!   and the game drops one of any generation but the player's now. The
+//!   overlay's events belong to none, and their generation is not read.
 //! - Versions: a table of another [`MAJOR`] is refused, and the game then
 //!   has no platform services at all (fail closed). A newer [`MINOR`] only
 //!   appends fields: [`Table::size`] says how far the adapter's table goes,
@@ -156,7 +158,8 @@ pub mod event {
     /// [`OVERLAY_HIDDEN`] while it is down).
     pub const OVERLAY_SHOWN: u32 = 2;
     pub const OVERLAY_HIDDEN: u32 = 3;
-    /// A request done: `request` its id, `value` 1 taken, 0 refused.
+    /// A request done: `request` its id, `generation` the one it was made
+    /// under ([`super::Request::generation`]), `value` 1 taken, 0 refused.
     pub const DONE: u32 = 4;
 }
 

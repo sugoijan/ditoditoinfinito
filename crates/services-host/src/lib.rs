@@ -672,14 +672,17 @@ impl Adapter {
         let mut state = self.state.borrow_mut();
         state.bits = bits;
         for e in &buffer[..n] {
-            // Of an account's past, where the event is of an account at
-            // all: the overlay is whoever's the game is.
-            let old = e.generation < state.generation;
+            // The overlay's are of no account: it is whoever's the game is.
             match e.kind {
-                abi::event::ACCOUNT | abi::event::DONE if old => {}
+                // Of an account's past.
+                abi::event::ACCOUNT if e.generation < state.generation => {}
                 abi::event::ACCOUNT => state.account(e.account, e.generation),
                 abi::event::OVERLAY_SHOWN => state.overlay(true),
                 abi::event::OVERLAY_HIDDEN => state.overlay(false),
+                // Of another account's request than the player's now: an
+                // older one's, or one's the adapter has not told of, for
+                // which nothing was asked.
+                abi::event::DONE if e.generation != state.generation => {}
                 abi::event::DONE => {
                     let generation = state.generation;
                     if let Some(at) = state

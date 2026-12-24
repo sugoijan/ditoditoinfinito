@@ -147,11 +147,14 @@ mod system {
     /// no name is asked, so none can be put in its place.
     #[cfg(target_os = "macos")]
     pub(super) fn loaded_from(address: *const c_void) -> Option<FileId> {
-        /// `<sys/proc_info.h>`'s `proc_regionwithpathinfo`, whose
-        /// `proc_regioninfo` (counts and flags, 96 bytes) is not read.
+        /// `<sys/proc_info.h>`'s `proc_regionwithpathinfo`: a
+        /// `proc_regioninfo` (counts and flags, 80 bytes, not read, then
+        /// `pri_address` and `pri_size`) and the file mapped there.
         #[repr(C)]
         struct Region {
-            region: [u64; 12],
+            counts: [u64; 10],
+            address: u64,
+            size: u64,
             file: libc::vnode_info_path,
         }
         const PROC_PIDREGIONPATHINFO: libc::c_int = 8;
@@ -171,10 +174,16 @@ mod system {
                 size,
             )
         };
+        // Where nothing is mapped at `address`, the kernel answers with the
+        // next region above it, which says nothing of it.
+        let inside = (address as u64)
+            .checked_sub(region.address)
+            .is_some_and(|into| into < region.size);
         let file = &region.file.vip_vi.vi_stat;
         // No file: memory of the process's own, or the system's libraries
         // it holds in one mapping.
-        (written == size && file.vst_ino != 0).then_some((u64::from(file.vst_dev), file.vst_ino))
+        (written == size && inside && file.vst_ino != 0)
+            .then_some((u64::from(file.vst_dev), file.vst_ino))
     }
 
     #[cfg(not(target_os = "macos"))]
