@@ -33,6 +33,10 @@
 //!   on that id. The web's names none, and is within a few milliseconds of
 //!   outputs that report little: a copy there would move other outputs'
 //!   plays, so that there is none.
+//! - Where a play on either id goes by one profile (they are a few
+//!   milliseconds apart), that one has the answer, and there is no twin.
+//! - The run's reading is the later one: the profile's label and facts are
+//!   the run's, but for a run without the report, whose were the press's.
 //! - The twin is never the output seen last: the one that reported is.
 
 use ddi_engine::calibration::rough::{Measured, Verdict};
@@ -110,6 +114,12 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
         (audio_parts(&before.id), audio_parts(&now.id)),
         (Some((was, 0)), Some((is, said))) if was == is && said > 0
     )
+}
+
+/// Whether plays on `a` and on `b` go by two profiles.
+fn apart(settings: &Settings, a: &DeviceFingerprint, b: &DeviceFingerprint) -> bool {
+    let id = |o: &DeviceFingerprint| settings.audio_profile(&o.id).map(|p| &p.id);
+    id(a) != id(b)
 }
 
 /// Where the player was going as they were asked.
@@ -191,14 +201,12 @@ impl Check {
         let offset = settings.audio_offset_for(Some(&ran_on)) + measured.mean;
         let twin = if reports_late(&ran_on, &self.output) {
             Some(ran_on)
-        } else if same_audio_device(&ran_on.id, &self.output.id) {
-            None
         } else {
             let late = reports_late(&self.output, &ran_on);
             let leave = if late {
-                known(settings, &ran_on)
+                apart(settings, &self.output, &ran_on) && known(settings, &ran_on)
             } else {
-                why(settings, &ran_on).is_none()
+                !same_audio_device(&ran_on.id, &self.output.id) && why(settings, &ran_on).is_none()
             };
             if leave {
                 if late {
@@ -328,6 +336,9 @@ fn keep_twin(
     reported: &DeviceFingerprint,
     asked: Asked,
 ) {
+    if !apart(settings, twin, reported) {
+        return;
+    }
     let offset = settings.audio_offset_for(Some(reported));
     let named = matches!(twin.facts, DeviceFacts::Audio { name: Some(_), .. });
     let p = keep(settings, twin, asked);
@@ -685,6 +696,39 @@ mod tests {
         assert_eq!(s.audio_offset_for(Some(&web(10, 200))), 0.15);
         for speakers in [web(10, 0), web(10, 5), web(10, 10)] {
             assert_eq!(s.audio_offset_for(Some(&speakers)), 0.0, "{}", speakers.id);
+        }
+    }
+
+    /// The run on the same output, its report a little different or come
+    /// at last and short: its profile says what the run saw, as the play
+    /// had it, and where one profile is both ids', nothing else is kept.
+    #[test]
+    fn a_profile_says_what_the_run_saw() {
+        for (before, now) in [
+            (desktop("Headset", 205), desktop("Headset", 198)),
+            (desktop("Odd", 0), desktop("Odd", 9)),
+            (web(10, 0), web(10, 10)),
+        ] {
+            for seen_before in [false, true] {
+                let mut s = on();
+                if seen_before {
+                    Settings::touch_profile(&mut s.audio_profiles, &before, 0.0);
+                }
+                let mut c = check(&before);
+                for (verdict, offset) in [(Verdict::Uneven, 0.0), (Verdict::Off, 0.1)] {
+                    // The run's play keeps what it is on.
+                    Settings::touch_profile(&mut s.audio_profiles, &now, 0.0).last_seen = 5.0;
+                    let end = c.settle(&mut s, &measured(verdict, 0.1), Some(&now), false);
+                    assert_ne!(end, End::NotNeeded, "{}", now.id);
+                    assert_eq!((s.audio_profiles.len(), &c.output), (1, &now));
+                    let p = &s.audio_profiles[0];
+                    assert_eq!(
+                        (&p.facts, &p.label, p.offset),
+                        (&Some(now.facts.clone()), &now.label(), offset)
+                    );
+                    assert_eq!((why(&s, &before), why(&s, &now)), (None, None));
+                }
+            }
         }
     }
 
