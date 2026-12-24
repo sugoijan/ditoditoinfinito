@@ -247,11 +247,16 @@ impl Plays {
 
     /// What a play begun now moves its presses by, from the plays before
     /// it: `None` where `settings` do not have them corrected; nothing yet
-    /// while the plays are not read.
-    pub fn press_corrections(&self, settings: &Settings) -> Option<Corrections> {
+    /// while the plays are not read. `visual_offset`: the one the play's
+    /// clock has (seconds; `Settings::play_options` for its display).
+    pub fn press_corrections(
+        &self,
+        settings: &Settings,
+        visual_offset: f64,
+    ) -> Option<Corrections> {
         settings.press_correction.then(|| {
             if self.loaded() {
-                self.presses.corrections(&self.history())
+                self.presses.corrections(&self.history(), visual_offset)
             } else {
                 Corrections::default()
             }

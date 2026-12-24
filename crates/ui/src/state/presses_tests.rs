@@ -3,8 +3,10 @@
 
 use std::rc::Rc;
 
+use ddi_engine::clock::{ClockOptions, SongClock};
 use ddi_engine::player::PlayOptions;
 use ddi_platform::history::MemoryPlayStore;
+use ddi_platform::{ClockSample, HostTime};
 
 use super::*;
 use crate::state::history::tests::{itg, play, record, song};
@@ -59,8 +61,13 @@ fn keep(
 
 /// The corrections a play begun now has, the plays read first.
 fn corrections(plays: &Rc<Plays>) -> Corrections {
+    corrections_under(plays, 0.0)
+}
+
+/// [`corrections`] of a play drawn under `visual_offset`.
+fn corrections_under(plays: &Rc<Plays>, visual_offset: f64) -> Corrections {
     plays.read_presses(&on());
-    plays.press_corrections(&on()).unwrap()
+    plays.press_corrections(&on(), visual_offset).unwrap()
 }
 
 fn keyboard(plays: &Rc<Plays>) -> f64 {
@@ -111,13 +118,122 @@ fn plays_kept_before_the_switch_count_by_their_one_kind() {
         });
     }
     for plays in [plays, plays_in(&store)] {
-        assert_eq!(plays.press_corrections(&Settings::default()), None);
+        assert_eq!(plays.press_corrections(&Settings::default(), 0.0), None);
         let by = corrections(&plays);
         assert!(near(by.of(Some(PressKind::Keyboard)), ms(9.0)), "{by:?}");
         assert!(near(by.of(Some(PressKind::Pad)), ms(-14.0)), "{by:?}");
         assert_eq!(by.of(Some(PressKind::Touch)), 0.0);
         assert_eq!(by.of(None), 0.0);
     }
+}
+
+/// Where a press `lead` seconds after a note's arrow crosses the receptors
+/// is judged from the note, by the game's own clock under `options`.
+fn center_under(options: ClockOptions, lead: f64) -> f64 {
+    let (note, latency) = (5.0, 0.05);
+    let mut clock = SongClock::new(options);
+    clock.update(ClockSample {
+        context_time: 0.0,
+        host_time: HostTime(0.0),
+        output_latency: latency,
+    });
+    clock.start(0.0, 0.0);
+    let crosses = note + latency + options.audio_offset - options.visual_offset;
+    assert!((clock.render_time(HostTime(crosses)) - note).abs() < 1e-9);
+    clock.song_time_at_host(HostTime(crosses + lead)) - note
+}
+
+/// The player follows the arrows, which the visual offset moves: drawn
+/// `v` seconds ahead of the song, the same player presses `v` earlier, so
+/// a play under another visual offset counts as it would have been under
+/// the one in force. The correction differs by exactly the change, up to
+/// its cap, and the corrected press is judged where it was.
+#[test]
+fn a_play_counts_as_under_the_visual_offset_in_force() {
+    // The sign, by the clock: one lead under two visual offsets.
+    let center = |v| {
+        let options = ClockOptions {
+            visual_offset: v,
+            ..ClockOptions::default()
+        };
+        center_under(options, ms(-9.0))
+    };
+    let (then, now) = (ms(12.0), ms(-7.0));
+    assert!(near(center(then), ms(-21.0)));
+    assert!(near(center_now(center(then), then, now), center(now)));
+    let under = |then: f64| {
+        let plays = plays_in(&Rc::default());
+        for i in 0..FROM {
+            keep(&plays, i, 300, ms(-9.0), |r| {
+                r.options.clock.visual_offset = then;
+            });
+        }
+        plays
+    };
+    let by =
+        |then: f64, now: f64| corrections_under(&under(then), now).of(Some(PressKind::Keyboard));
+    // The same offset, whichever: as without one.
+    for v in [0.0, ms(12.0), ms(-40.0)] {
+        assert_eq!(by(v, v), by(0.0, 0.0), "{v}");
+    }
+    assert!(near(by(0.0, 0.0), ms(9.0)));
+    // The same presses kept under another: apart by the change.
+    assert!(near(by(ms(12.0), 0.0), ms(-3.0)));
+    assert!(near(by(ms(-12.0), 0.0), ms(21.0)));
+    // And with the offset changed since: arrows 12 ms further ahead bring
+    // the presses 12 ms earlier, which count that much later.
+    assert!(near(by(0.0, ms(12.0)), ms(21.0)));
+    assert!(near(by(ms(5.0), ms(-7.0)), ms(-3.0)));
+    assert_eq!(by(0.0, ms(50.0)), CAP);
+    assert_eq!(by(ms(50.0), 0.0), -CAP);
+    // Plays from before and after a change say the same of a player whose
+    // presses moved with the arrows.
+    let plays = plays_in(&Rc::default());
+    for i in 0..2 * FROM {
+        let v = if i < FROM { 0.0 } else { ms(12.0) };
+        keep(&plays, i, 300, ms(-9.0) - v, |r| {
+            r.options.clock.visual_offset = v;
+        });
+    }
+    let now = corrections_under(&plays, ms(12.0));
+    assert!(near(now.of(Some(PressKind::Keyboard)), ms(21.0)), "{now:?}");
+}
+
+/// Plays under any sound offset, on any sound output, are pooled on
+/// purpose: the player follows the arrows, which the sound's offset moves
+/// together with what is judged. Two histories apart in nothing else give
+/// the same correction.
+#[test]
+fn the_sound_s_offset_and_output_change_nothing() {
+    use crate::state::history::Device;
+    for audio_offset in [0.0, ms(100.0)] {
+        let options = ClockOptions {
+            audio_offset,
+            ..ClockOptions::default()
+        };
+        assert!(near(center_under(options, ms(-9.0)), ms(-9.0)));
+    }
+    let of = |offset: fn(usize) -> f64, output: fn(usize) -> &'static str| {
+        let plays = plays_in(&Rc::default());
+        for i in 0..2 * FROM {
+            keep(&plays, i, 300, ms(-9.0 + i as f64), |r| {
+                r.options.clock.audio_offset = offset(i);
+                r.setup.clock.audio_offset = offset(i);
+                r.setup.clock.audio = Some(Device {
+                    id: output(i).into(),
+                    label: output(i).into(),
+                });
+            });
+        }
+        keyboard(&plays)
+    };
+    let one = of(|_| 0.0, |_| "speakers");
+    let many = of(
+        |i| ms(100.0) * (i % 3) as f64,
+        |i| ["speakers", "headphones"][i % 2],
+    );
+    assert!(one != 0.0);
+    assert_eq!(one, many);
 }
 
 /// Until the kept plays are read there is no correction rather than one
@@ -131,15 +247,15 @@ fn a_correction_waits_for_the_plays_to_be_read() {
     }
     let later = Plays::new(store);
     let none = Some(Corrections::default());
-    assert_eq!(later.press_corrections(&on()), none, "no history yet");
+    assert_eq!(later.press_corrections(&on(), 0.0), none, "no history yet");
     later.load(|r| r.unwrap());
-    assert_eq!(later.press_corrections(&on()), none, "not read");
+    assert_eq!(later.press_corrections(&on(), 0.0), none, "not read");
     // Off reads nothing.
     later.read_presses(&Settings::default());
-    assert_eq!(later.press_corrections(&on()), none);
+    assert_eq!(later.press_corrections(&on(), 0.0), none);
     // One play kept meanwhile is known, the others still are not.
     keep(&later, 50, 300, ms(-9.0), |_| {});
-    assert_eq!(later.press_corrections(&on()), none);
+    assert_eq!(later.press_corrections(&on(), 0.0), none);
     assert!(near(keyboard(&later), ms(9.0)));
 }
 

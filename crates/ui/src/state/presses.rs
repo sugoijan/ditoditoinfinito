@@ -13,6 +13,15 @@
 //! - **The correction** ([`correction`]): minus the weighted mean of the
 //!   kind's centers, a play's weight halving every [`HALVES_EVERY`] plays,
 //!   within [`CAP`] either way; none under [`FROM`] plays.
+//! - **Under the visual offset in force** ([`center_now`]): the player
+//!   follows the arrows, so a center is true for the visual offset its
+//!   play was drawn under and is moved to the one the next play has.
+//! - **The sound's offset is left out on purpose**, and so is the sound
+//!   output: plays under any of them are pooled. The arrows are drawn by
+//!   the clock the presses are judged on, so a sound offset moves both
+//!   alike, and over the kept plays studied a play's center hardly moved
+//!   with it. Moving the centers by it would correct presses for a sound
+//!   the player did not follow.
 //!
 //! It is added to the time a press is judged at (`ddi_session`'s
 //! `play/presses.rs`), never to what is drawn, to the sound, or to a
@@ -153,6 +162,19 @@ pub fn correction(centers: &[f64]) -> f64 {
     ((-sum / weights).clamp(-CAP, CAP) * 1e6).round() / 1e6
 }
 
+/// A play's `center` under the visual offset `then` as it would have been
+/// under `now` (all seconds):
+///
+/// - the arrows are drawn at song time + visual offset
+///   (`ddi_engine::clock::SongClock::render_time`), so a note at `n`
+///   crosses the receptors at song time `n - visual`;
+/// - a player who presses `lead` after that is judged at a center of
+///   `lead - visual`;
+/// - `lead` is theirs whatever the offset, so `center + then - now`.
+fn center_now(center: f64, then: f64, now: f64) -> f64 {
+    center + (then - now)
+}
+
 /// Whether a play counts by its summary: a person's own, finished or
 /// failed, unassisted, at 1x, with taps enough.
 fn counts(s: &PlaySummary) -> bool {
@@ -246,17 +268,22 @@ impl Centers {
         }
     }
 
-    /// The corrections `history`'s newest plays give; none while one of
-    /// them is still to be read.
-    pub(super) fn corrections(&self, history: &History) -> Corrections {
+    /// The corrections `history`'s newest plays give a play drawn under
+    /// `visual_offset` (seconds); none while one of them is still to be
+    /// read.
+    pub(super) fn corrections(&self, history: &History, visual_offset: f64) -> Corrections {
         let read = self.0.borrow();
         let mut by_kind: [Vec<f64>; PressKind::ALL.len()] = Default::default();
-        for (id, _) in newest(history) {
+        for (id, summary) in newest(history) {
             let Some(centers) = read.get(id) else {
                 return Corrections::default();
             };
+            let then = summary
+                .options
+                .as_ref()
+                .map_or(visual_offset, |o| o.clock.visual_offset);
             for &(kind, center) in centers {
-                by_kind[kind as usize].push(center);
+                by_kind[kind as usize].push(center_now(center, then, visual_offset));
             }
         }
         Corrections::new(|kind| correction(&by_kind[kind as usize]))

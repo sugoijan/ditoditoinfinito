@@ -2677,7 +2677,8 @@ impl GameCanvas {
         if purpose.corrects_presses(ctx.props().auto) {
             let plays = crate::history::plays();
             plays.read_presses(&self.settings);
-            config.session.presses = plays.press_corrections(&self.settings);
+            let visual_offset = config.session.options.clock.visual_offset;
+            config.session.presses = plays.press_corrections(&self.settings, visual_offset);
         }
         if self.settings.ghost && purpose.has_ghost() {
             config.session.ghost = self.ghost.clone().map(|g| {

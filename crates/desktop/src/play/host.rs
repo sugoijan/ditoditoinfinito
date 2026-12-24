@@ -2270,12 +2270,14 @@ impl Host {
             request.seat = Some(log.clone());
             request.auto = false;
         }
+        let devices = known.then(|| self.watcher.for_play()).flatten();
         let purpose = request.purpose();
         if let Some(plays) = &self.plays
             && purpose.corrects_presses(request.auto)
         {
             plays.read_presses(settings);
-            request.presses = plays.press_corrections(settings);
+            let visual_offset = settings.play_options(devices.as_ref()).clock.visual_offset;
+            request.presses = plays.press_corrections(settings, visual_offset);
         }
         if settings.ghost && purpose.has_ghost() {
             request.ghost = self.ghost(&loaded, &request, settings).map(Rc::new);
@@ -2324,7 +2326,7 @@ impl Host {
             settings,
             audio,
             self.feed.clone(),
-            known.then(|| self.watcher.for_play()).flatten(),
+            devices,
             refresh,
             r.play_seed,
         ) {
