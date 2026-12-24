@@ -105,6 +105,11 @@ fn a_run(m: &Marks, rounds: u32) {
 
 #[test]
 fn each_profile_reads_its_own_and_touches_no_other_s() {
+    // The process's own home, made empty, whatever home the run was given:
+    // other tests may have kept things in that one.
+    // SAFETY: the binary's one test, before any thread of it reads the
+    // environment.
+    unsafe { std::env::remove_var("DDI_HOME") };
     common::indexes();
     let marks = |profile, speed, favorite, played_at| Marks {
         profile,
