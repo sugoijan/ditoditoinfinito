@@ -26,6 +26,7 @@ use crate::battle::{Battle, BattleMoment, OpponentView, StageOutcome, StageSetup
 use crate::calibration::{self, CalMode, Calibrator, Outcome};
 use crate::sounds::EventSounds;
 pub use cover::{COVER_DOWN_KEY, COVER_UP_KEY, CoverControl, START_KEYS};
+use presses::Presses;
 
 /// Lead time between scheduling the start and the first audio sample, so the
 /// buffer source starts exactly on the audio clock. The play's first frame
@@ -193,6 +194,13 @@ pub struct SessionConfig {
     /// ([`crate::announcer::evaluation::Remarks::before`]). Today's bands
     /// wherever the session finds the play is not one it applies to.
     pub remarks: crate::announcer::evaluation::Remarks,
+    /// The player's presses corrected from their earlier plays (an
+    /// experiment, the experimental settings' `presses.correct`;
+    /// `ddi_ui::state::presses`), given by the shell as the play begins
+    /// (`Plays::press_corrections`). `None`: the switch is off, the play
+    /// as ever. Only a song someone plays for themselves takes it, whatever
+    /// a shell gives.
+    pub presses: Option<ddi_ui::state::presses::Corrections>,
     /// A quick restart's play (decision 79): the announcer opens it with
     /// `gameplay restart`.
     pub restart: bool,
@@ -275,6 +283,7 @@ impl SessionConfig {
                 chosen: settings.announcer_remarks,
                 ..Default::default()
             },
+            presses: None,
             restart: false,
             staging: None,
             opponents: None,
@@ -600,6 +609,9 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     music: Option<ddi_platform::SoundId>,
     inputs: Running<I>,
     input: LaneInput,
+    /// The presses corrected from the player's earlier plays, where they
+    /// are (`None`: every edge is judged at its own time).
+    presses: Option<Presses>,
     /// Pad controls that act like Escape: `(Gamepad.id, control)`.
     pad_cancel: Vec<(String, String)>,
     /// The device of the last press (what the policy's label names).
@@ -814,6 +826,9 @@ pub struct PlayFacts {
     /// What its announcer's remarks were read against, where another
     /// rule than today's was chosen (round E5b): none under today's.
     pub remarks: Option<ddi_ui::state::history::KeptRemarks>,
+    /// How its presses were timed, where they were corrected from the
+    /// earlier plays (none where the experiment is off).
+    pub presses: Vec<ddi_ui::state::history::KeptPress>,
 }
 
 pub enum SessionEvent {
@@ -1055,6 +1070,11 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             capture.extend(POLICY_KEYS.iter().map(|k| k.to_string()));
         }
         inputs.begin(capture, &layout, config.reverse, config.place);
+
+        // Corrected presses are for a song someone plays for themselves.
+        let corrections = config
+            .presses
+            .filter(|_| records::purpose(&config, staging.is_some(), spectating, cpu) == "play");
 
         // The chart ahead, for the announcer's spacing (round S2d): a play
         // of one's own with an announcer (not a stage, calibration, a
@@ -1380,6 +1400,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             buffer,
             inputs: Running(inputs),
             input: LaneInput::new(bindings),
+            presses: corrections.map(|by| Presses::new(by, lanes)),
             pad_cancel,
             last_device: None,
             pad_start,
@@ -1684,10 +1705,21 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 if !self.outro() {
                     self.note_device(&raw.device);
                 }
-                self.apply(ev, &mut events);
+                match self.presses.as_mut() {
+                    Some(p) => p.take(ev, &raw.device),
+                    None => self.apply(ev, &mut events),
+                }
             }
         }
         self.raw = raw_inputs;
+        while let Some((kind, ev)) = self.presses.as_mut().and_then(|p| p.due(judge_now)) {
+            let from = events.len();
+            self.apply(ev, &mut events);
+            if let Some(p) = self.presses.as_mut() {
+                p.judged(kind, &events[from..]);
+            }
+        }
+        let judged_host = self.judged_to(judge_now);
         self.cover.tick(host_now, &mut self.player);
 
         // Hold-to-quit (or restart) progress and the hint after a single
@@ -1802,7 +1834,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             .is_some_and(|w| w.why.spectates());
         if !spectating {
             self.feed_replay(HostTime(judge_now), &mut events);
-            events.extend(self.player.update(HostTime(judge_now)));
+            events.extend(self.player.update(judged_host));
             self.follow_steps(host_now.0);
         }
         if let Some(w) = self.watch.as_mut()
@@ -1814,7 +1846,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         if let Some(g) = self.ghost.as_mut()
             && !self.player.finished()
         {
-            let t = self.player.judge_time(HostTime(judge_now));
+            let t = self.player.judge_time(judged_host);
             self.ghost_delta = Some(g.delta(&self.player.ruleset().score.view(), t));
         }
         // A stage's opponents judged to the same point; won, the player
@@ -1877,12 +1909,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
         // The hidden evaluation (round S4b) fed every frame's judgments,
         // whether its voice is decoded yet or not.
-        let judged_to = self.player.judge_time(HostTime(judge_now));
+        let judged_to = self.player.judge_time(judged_host);
         self.announcer.judged(&self.player, &events, judged_to);
         // The announcer's lines due now (the moment read only for one
         // that speaks: it is off by default).
         if self.announcer.speaking() {
-            let mut moment = self.moment(now, frame_dt, HostTime(judge_now));
+            let mut moment = self.moment(now, frame_dt, judged_host);
             // A mistake among this frame's judgments may draw the retort
             // (round S3b).
             let rules = self.player.ruleset();
@@ -2058,7 +2090,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             self.stop_voice();
             self.audio.stop_all();
             // The play ends here, judged to now (`Player::quit_at`).
-            self.player.quit_at(self.player.judge_time(host_now));
+            let end = self.player.judge_time(self.judged_to(host_now.0));
+            self.player.quit_at(end);
             Some(self.ended(Ended::Aborted))
         } else if self.restarted {
             self.audio.stop_all();
@@ -2635,7 +2668,20 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             sample_rate: self.audio.sample_rate(),
             announcer: self.announcer_log(),
             remarks: self.announcer.remarks().kept(),
+            presses: self.kept_presses(),
         }
+    }
+
+    /// How the presses were timed so far, by kind of device, where they
+    /// are corrected from the earlier plays.
+    pub fn kept_presses(&self) -> Vec<ddi_ui::state::history::KeptPress> {
+        self.presses.as_ref().map(Presses::kept).unwrap_or_default()
+    }
+
+    /// The host time the play is judged to at host second `host`: the same,
+    /// or as its corrected presses have it ([`Presses::judged_to`]).
+    fn judged_to(&self, host: f64) -> HostTime {
+        HostTime(self.presses.as_ref().map_or(host, |p| p.judged_to(host)))
     }
 
     fn note_device(&mut self, device: &DeviceId) {
@@ -3446,6 +3492,7 @@ pub fn play_bindings(
 }
 
 mod cover;
+mod presses;
 pub mod purpose;
 mod records;
 pub use records::rounded;

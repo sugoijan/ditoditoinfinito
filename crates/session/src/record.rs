@@ -134,7 +134,7 @@ pub fn play_record(p: &Played, results: &Results, facts: &PlayFacts) -> Option<P
         origin: None,
         announcer: facts.announcer.as_ref().map(AnnouncerLog::to_text),
         remarks: facts.remarks.clone(),
-        presses: Vec::new(),
+        presses: facts.presses.clone(),
     })
 }
 
