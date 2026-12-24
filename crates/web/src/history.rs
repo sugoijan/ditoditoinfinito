@@ -537,9 +537,9 @@ fn rework(id: String, song: Rc<Song>, next: u32) {
     });
 }
 
-/// Keeps a play of `song` (as stored) that ended (finished or failed);
-/// `done` hears whether it was kept, with its id (a play the library could
-/// not keep is not kept in memory either).
+/// Keeps a play that reached its results, and awards the goals it earns
+/// (`Plays::record_played`); `done` hears whether it was kept, with its id
+/// (a play the library could not keep is not kept in memory either).
 pub(crate) fn record(
     record: &ddi_ui::state::history::PlayRecord,
     log: &ddi_ui::state::history::PlayLog,

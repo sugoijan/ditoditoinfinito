@@ -29,6 +29,7 @@
 //! (`achieve_plays_make`, also ignored) keeps made-up plays there to try
 //! it on.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -1754,35 +1755,118 @@ fn a_list_that_does_not_read_is_left_as_it_is() {
     }
 }
 
-/// Storage that refuses what is written.
-struct Refusing;
-
-impl Store for Refusing {
-    fn get(&self, _: Area, _: &str) -> Option<String> {
-        None
-    }
-    fn set(&self, _: Area, _: &str, _: &str) -> Result<(), String> {
-        Err("full".into())
-    }
-    fn remove(&self, _: Area, _: &str) {}
+/// Storage that is full for now: what is written is refused, and kept in
+/// memory all the same where `keeps` (as desktop's store does), else what
+/// was there stays (the browser's).
+struct Full {
+    values: MemoryStore,
+    full: Cell<bool>,
+    keeps: bool,
 }
 
-/// An award that could not be stored is not told: it is awarded once the
-/// storage takes it.
+impl Full {
+    fn install(keeps: bool) -> Rc<Full> {
+        let store = Rc::new(Full {
+            values: MemoryStore::default(),
+            full: Cell::new(true),
+            keeps,
+        });
+        storage::install(store.clone());
+        store
+    }
+}
+
+impl Store for Full {
+    fn get(&self, area: Area, key: &str) -> Option<String> {
+        self.values.get(area, key)
+    }
+    fn set(&self, area: Area, key: &str, value: &str) -> Result<(), String> {
+        if !self.full.get() || self.keeps {
+            self.values.set(area, key, value)?;
+        }
+        if self.full.get() {
+            return Err("full".into());
+        }
+        Ok(())
+    }
+    fn remove(&self, area: Area, key: &str) {
+        self.values.remove(area, key);
+    }
+}
+
+/// An award the store refuses is not told, and not lost: it is held for
+/// the run and awarded, as of the play that earned it, at the next play's
+/// end that the store takes it, and told then, once. (A store that says
+/// yes has only taken it: desktop's thread writes after that.)
 #[test]
-fn an_award_is_stored_before_it_is_told() {
+fn an_award_is_taken_by_the_store_before_it_is_told() {
     let songs = bundled();
-    let values = new_player();
-    let plays = run(&values, &Default::default());
+    let store = Full::install(false);
+    let plays = Plays::new(Rc::new(MemoryPlayStore::default()));
+    plays.load(|r| r.unwrap());
     let cap = ddi_log::testing::capture("debug");
-    let m = made("beatucada", originals("beatucada")[0].0);
-    storage::install(Rc::new(Refusing));
+    let plain = made("beatucada", originals("beatucada")[0].0);
+    let mut mirrored = plain.clone();
+    mirrored.options.transform.turn = Turn::Mirror;
+    // A goal of one play, which nothing but that play tells; then a play
+    // that earns nothing new, the storage still full.
+    play_here(&plays, &songs, &mirrored, 1_000.0);
+    play_here(&plays, &songs, &plain, 2_000.0);
+    assert!(told(&cap).is_empty() && awarded().is_empty());
+    store.full.set(false);
+    play_here(&plays, &songs, &plain, 3_000.0);
+    let all = awarded();
+    assert!(all.contains(&("MIRROR_CLEAR".into(), 1_000)), "{all:?}");
+    assert!(all.contains(&("FREEPLAY_CLEAR".into(), 1_000)), "{all:?}");
+    let ids = awarded_ids();
+    assert_eq!(told(&cap), [ids.join(",")]);
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), ids.len());
+    // Nothing is held any more: not awarded or told again.
+    for time in [4_000.0, 5_000.0] {
+        play_here(&plays, &songs, &mirrored, time);
+    }
+    assert_eq!((awarded(), told(&cap).len()), (all, 1));
+}
+
+/// A half of Hidden and Sudden the store refuses is held the same: the
+/// other half earns the goal, whether the storage takes it by then or only
+/// at a later play's end.
+#[test]
+fn a_half_the_store_refused_is_not_lost() {
+    use Appearance::{Hidden, Sudden, Visible};
+    let songs = bundled();
+    for freed_after in [1, 2] {
+        let store = Full::install(false);
+        let plays = Plays::new(Rc::new(MemoryPlayStore::default()));
+        plays.load(|r| r.unwrap());
+        for (i, look) in [Hidden, Sudden, Visible].into_iter().enumerate() {
+            store.full.set(i < freed_after);
+            let time = 1_000.0 * (i + 1) as f64;
+            play_here(&plays, &songs, &looked("beatucada", look), time);
+        }
+        let earned = ("HIDDEN_SUDDEN".to_string(), 2_000);
+        assert!(awarded().contains(&earned), "{:?}", awarded());
+        assert_eq!(halves(), (1, 1));
+    }
+}
+
+/// A store that says no and keeps it in memory all the same: each goal is
+/// in its list once.
+#[test]
+fn an_award_refused_and_kept_is_in_the_list_once() {
+    let songs = bundled();
+    let store = Full::install(true);
+    let plays = Plays::new(Rc::new(MemoryPlayStore::default()));
+    plays.load(|r| r.unwrap());
+    let m = looked("beatucada", Appearance::Hidden);
     play_here(&plays, &songs, &m, 1_000.0);
-    assert!(told(&cap).is_empty());
-    storage::install(values);
-    play_here(&plays, &songs, &m, 2_000.0);
-    assert_eq!(told(&cap).len(), 1);
-    assert!(awarded().iter().all(|a| a.1 == 2_000));
+    let kept = stored();
+    assert!(!awarded().is_empty());
+    for full in [true, false] {
+        store.full.set(full);
+        play_here(&plays, &songs, &m, 2_000.0);
+        assert_eq!(stored(), kept);
+    }
 }
 
 // ---------------------------------------------------------------------
