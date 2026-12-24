@@ -3786,3 +3786,52 @@ fn the_timing_editors_second_row_comes_and_goes() {
     ddi_l10n::set_advanced(true);
     assert!(ddi_l10n::set_language("en"));
 }
+
+/// Song select's Share dialog by the rule of Options' Shares dialog: its
+/// sentence that the clipboard refused the link, which stays the same,
+/// stays through Open and goes with the next Copy.
+#[test]
+fn a_refused_share_link_is_said_through_open_until_the_next_copy() {
+    use super::data::{ShareState, ShareView};
+    ddi_l10n::set_language("en");
+    let view = Rc::new(RefCell::new(ShareView::default()));
+    let mut h = super::test_kit::harness();
+    h.push(super::select_dialogs::ShareDialog::new(
+        env(),
+        "Pack".into(),
+        vec!["a".into()],
+        Some("Song".into()),
+        view.clone(),
+        None,
+    ));
+    h.run(0.3);
+    let press = |h: &mut Harness, name: &str| {
+        h.tap(PointerKind::Mouse, name);
+        h.run(0.1);
+    };
+    press(&mut h, "Expiry.1w");
+    *view.borrow_mut() = ShareView {
+        state: ShareState::Done,
+        link: "https://w/#/s/abc12345".into(),
+        ..ShareView::default()
+    };
+    h.ui.broadcast(crate::Message::new(super::select::SHARE_CHANGED));
+    h.run(0.1);
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |h: &Harness| h.texts().contains(&refused);
+    press(&mut h, "Copy");
+    h.answer_copy(false);
+    h.run(0.1);
+    assert!(says(&h));
+    press(&mut h, "Open");
+    assert_eq!(
+        h.requested(|r| matches!(r, crate::UiRequest::OpenUrl(_))),
+        1
+    );
+    assert!(says(&h), "after Open");
+    h.ui.broadcast(crate::Message::new(super::select::SHARE_CHANGED));
+    h.run(0.1);
+    assert!(says(&h), "built again after Open");
+    press(&mut h, "Copy");
+    assert!(!says(&h), "after Copy");
+}

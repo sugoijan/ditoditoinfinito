@@ -6293,3 +6293,81 @@ fn diagnostics_say_a_controllers_copy_was_refused() {
         r.h.texts()
     );
 }
+
+/// The Shares dialog's sentence that the clipboard refused a link stays
+/// while it is about the share chosen: through Open (the link opened
+/// outside the game) and that share's row pressed again. It goes with
+/// another row, another page, Delete and the next Copy, at once.
+#[test]
+fn a_refused_share_link_is_said_until_what_it_was_about_changes() {
+    use super::data::{ShareRow, SharesState, SharesView};
+    ddi_l10n::set_language("en");
+    let shares = (0..12)
+        .map(|i| ShareRow {
+            link: format!("https://w/#/s/s{i}"),
+            summary: ddi_library::share::ShareSummary {
+                id: format!("s{i}"),
+                pack: format!("Pack {i}"),
+                songs: 1,
+                bytes: 1e6,
+                created_at: 0,
+                expires_at: None,
+                finished: true,
+                mine: true,
+            },
+        })
+        .collect();
+    let feed = Rc::new(RefCell::new(SharesView {
+        state: SharesState::Ready,
+        admin: false,
+        shares,
+        error: None,
+    }));
+    let mut h = super::test_kit::harness();
+    h.push(super::options_dialogs::SharesDialog::new(
+        super::test_kit::env(),
+        feed,
+        Rc::new(|_| {}),
+        Rc::new(|_, _| false),
+    ));
+    h.run(0.3);
+    let refused = String::from(ddi_l10n::msg::common::copy_refused());
+    let says = |h: &Harness| h.texts().contains(&refused);
+    let press = |h: &mut Harness, name: &str| {
+        h.tap(PointerKind::Mouse, name);
+        h.run(0.1);
+    };
+    for (then, stays) in [
+        ("Open", true),
+        ("Row0", true),
+        ("Row1", false),
+        ("Older", false),
+        ("Newer", false),
+        ("Delete", false),
+        ("Copy", false),
+    ] {
+        press(&mut h, "Copy");
+        h.answer_copy(false);
+        h.run(0.1);
+        assert!(says(&h), "refused, before {then}");
+        press(&mut h, then);
+        assert_eq!(says(&h), stays, "after {then}");
+        // What is drawn is what a dialog built anew would draw.
+        h.ui.broadcast(crate::Message::new(options_shell::SHARES_CHANGED));
+        h.run(0.1);
+        assert_eq!(says(&h), stays, "built again after {then}");
+    }
+    // An answer still waited for goes the same way.
+    press(&mut h, "Row0");
+    for (then, said) in [("Open", true), ("Row1", false)] {
+        press(&mut h, "Copy");
+        press(&mut h, then);
+        h.answer_copy(false);
+        h.run(0.1);
+        assert_eq!(says(&h), said, "answered after {then}");
+    }
+    assert_eq!(
+        h.requested(|r| matches!(r, UiRequest::OpenUrl(l) if l == "https://w/#/s/s0")),
+        2
+    );
+}

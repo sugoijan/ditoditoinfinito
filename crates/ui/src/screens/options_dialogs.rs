@@ -173,7 +173,8 @@ pub struct SharesDialog {
     open: OpenShareFn,
     /// The chosen share, the page, Delete armed.
     paged: PagedRows,
-    /// What became of the last press of Copy.
+    /// What became of the last press of Copy, of the chosen share: gone
+    /// as another is chosen and with Delete.
     copied: Copied,
     screen: [f32; 2],
     focused: bool,
@@ -393,10 +394,13 @@ impl Screen for SharesDialog {
         }
         match input {
             Input::Activate { name } => {
-                // A refusal was of the press before, perhaps another
-                // share's.
-                self.copied = Copied::default();
+                let before = self.paged.chosen;
                 if let Some(done) = self.paged.act(name, self.len(), self.per_page(), cx) {
+                    // A refusal said, or a copy waited for, was the other
+                    // share's.
+                    if self.paged.chosen != before {
+                        self.copied = Copied::default();
+                    }
                     match done {
                         Paged::Chosen => self.rebuild(root, cx, "Copy"),
                         Paged::Page(focus) => self.rebuild(root, cx, focus),
@@ -421,6 +425,7 @@ impl Screen for SharesDialog {
                         }
                     }
                     ("Delete", Some(r)) => {
+                        self.copied = Copied::default();
                         if self.paged.arming {
                             self.paged.arming = false;
                             self.feed.borrow_mut().state = SharesState::Loading;
