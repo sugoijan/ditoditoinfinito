@@ -211,7 +211,8 @@ pub enum Input {
     /// frame, a message, a long press, a pad press the browser does not
     /// count) and was refused: show a prompt, and ask again from the next
     /// activation (a tap, a key). Never sent where gestures are not
-    /// required (desktop).
+    /// required (desktop), nor for a copy whose answer is waited for: it
+    /// is answered ([`crate::request::COPY_REFUSED`]).
     NeedsGesture(UiRequest),
 }
 

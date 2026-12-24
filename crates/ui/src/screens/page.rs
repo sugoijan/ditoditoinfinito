@@ -1855,9 +1855,6 @@ pub trait PageModel {
     fn tick(&mut self, cx: &mut Cx);
     /// A message, before the page has it.
     fn message(&mut self, _message: &Message, _cx: &mut Cx) {}
-    /// A request of the page's that never reached the shell for want of a
-    /// gesture ([`Input::NeedsGesture`]), before the page has it.
-    fn never_sent(&mut self, _request: &UiRequest) {}
     /// Each frame, after the page followed the model.
     fn after(&mut self, _page: &mut PageScreen, _root: &mut Actor, _cx: &mut Cx) {}
 }
@@ -1919,9 +1916,6 @@ impl<M: PageModel> Screen for FedPage<M> {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
-        if let Input::NeedsGesture(request) = input {
-            self.model.never_sent(request);
-        }
         self.page.input(input, root, cx)
     }
 

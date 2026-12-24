@@ -12,8 +12,10 @@
 //! press fires from a frame and is never one, nor is the lift after it.
 //! Where gestures are required (the web), a request that needs one made
 //! outside one is refused: the screen that made it gets
-//! [`Input::NeedsGesture`] and asks again from the next activation. Nothing
-//! is queued for later, so nothing stale fires on an unrelated tap.
+//! [`Input::NeedsGesture`] and asks again from the next activation (a copy
+//! whose answer it waits for is answered instead, as the shell answers one
+//! the clipboard refused). Nothing is queued for later, so nothing stale
+//! fires on an unrelated tap.
 //!
 //! **Per frame** [`Ui::update`] steps key repeats, long presses, the
 //! actors (tweens, effects), the screens and their transitions;
@@ -66,7 +68,7 @@ use crate::gesture::{Gesture, Tracker};
 use crate::hit::{self, Affine, IDENTITY, Target};
 use crate::message::Message;
 use crate::nav::{self, MenuAction, Repeater, Source};
-use crate::request::{CssRect, Cursor, InputHints, UiRequest};
+use crate::request::{CssRect, Cursor, InputHints, UiRequest, copy_answer};
 use crate::screen::{Cx, Handled, Input, Mark, Op, Screen, Spot, Stage, TextChange, Waiting};
 use crate::text_field::{KeyResult, TextField, TextMode};
 use crate::textures::TextureTable;
@@ -2637,12 +2639,15 @@ impl Ui {
     }
 
     /// A request from layer `id`: out now, or refused outside a gesture
-    /// where one is needed.
+    /// where one is needed. No answer of the shell's will come to a copy
+    /// refused here, so one waited for is answered here in its words.
     fn emit(&mut self, id: u64, r: UiRequest, gesture: bool) {
-        if self.refused(&r, gesture) {
-            self.dispatch(id, Input::NeedsGesture(r), false);
-        } else {
+        if !self.refused(&r, gesture) {
             self.out.push(r);
+        } else if let UiRequest::CopyText(_, number @ Some(_)) = r {
+            self.tell(id, &copy_answer(false, number), false);
+        } else {
+            self.dispatch(id, Input::NeedsGesture(r), false);
         }
     }
 
@@ -2668,16 +2673,21 @@ impl Ui {
 
     fn broadcast_inner(&mut self, message: &Message, gesture: bool) {
         for id in self.layer_ids() {
-            let mut cx = self.cx(id, gesture);
-            let Some(layer) = self.layer_mut(id) else {
-                continue;
-            };
-            let mut problems = Problems::default();
-            message.deliver(&mut layer.root, &mut problems);
-            layer.screen.message(message, &mut layer.root, &mut cx);
-            self.problems.messages.extend(problems.messages);
-            self.apply(id, cx);
+            self.tell(id, message, gesture);
         }
+    }
+
+    /// `message` to layer `id`: its actors, then its screen.
+    fn tell(&mut self, id: u64, message: &Message, gesture: bool) {
+        let mut cx = self.cx(id, gesture);
+        let Some(layer) = self.layer_mut(id) else {
+            return;
+        };
+        let mut problems = Problems::default();
+        message.deliver(&mut layer.root, &mut problems);
+        layer.screen.message(message, &mut layer.root, &mut cx);
+        self.problems.messages.extend(problems.messages);
+        self.apply(id, cx);
     }
 
     // Focus.

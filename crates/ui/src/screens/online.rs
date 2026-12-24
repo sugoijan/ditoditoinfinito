@@ -600,13 +600,6 @@ impl PageModel for OnlinePageModel {
         }
     }
 
-    fn never_sent(&mut self, request: &crate::UiRequest) {
-        let mut d = self.draft.borrow_mut();
-        if d.copied.never_sent(request) {
-            d.changed += 1;
-        }
-    }
-
     fn tick(&mut self, cx: &mut Cx) {
         {
             let mut d = self.draft.borrow_mut();

@@ -1712,13 +1712,6 @@ impl SelectScreen {
         root: &mut Actor,
         cx: &mut Cx,
     ) -> Option<Handled> {
-        // A link's copy that never reached the shell (the web: a
-        // controller's press gives the clipboard no gesture): refused,
-        // said at once.
-        if let Input::NeedsGesture(request @ crate::UiRequest::CopyText(..)) = input {
-            self.link_answered(|c| c.refused(request).then_some(false), root, cx);
-            return Some(Handled::Yes);
-        }
         // The wide layout's panel: its handle and rail fold and unfold it,
         // its head and its last line open the Players pop-up, a row
         // clicked opens it too, a row tapped shows its words first (a
@@ -1864,7 +1857,7 @@ impl SelectScreen {
             return;
         };
         let room = rm.room.clone();
-        self.link_answered(|c| c.answered(msg), root, cx);
+        self.link_answered(msg, root, cx);
         // The due notice's button: the screens over the room leave, and
         // the stage's prompt opens once this one is shown again.
         if msg.name == room::DUE_GO && cx.covered_by_yielding() {
@@ -1966,24 +1959,18 @@ impl SelectScreen {
         }
     }
 
-    /// The copy of the room's link asked last, looked at by `answer`:
-    /// where it ended, the status line says so (its link copied, or
-    /// refused by the clipboard). Not where another screen came over this
-    /// one meanwhile: a stage's prompt opens with no notice from before
-    /// it.
-    fn link_answered(
-        &mut self,
-        answer: impl FnOnce(&mut Copying) -> Option<bool>,
-        root: &mut Actor,
-        cx: &mut Cx,
-    ) {
+    /// Where `msg` is the word on the copy of the room's link asked last,
+    /// the status line says so (its link copied, or refused by the
+    /// clipboard). Not where another screen came over this one meanwhile:
+    /// a stage's prompt opens with no notice from before it.
+    fn link_answered(&mut self, msg: &Message, root: &mut Actor, cx: &mut Cx) {
         let Some(rm) = &mut self.room else {
             return;
         };
         let Some((copied, said)) = rm
             .link_copy
             .as_mut()
-            .and_then(|(copying, said)| answer(copying).map(|copied| (copied, *said)))
+            .and_then(|(copying, said)| copying.answered(msg).map(|copied| (copied, *said)))
         else {
             return;
         };

@@ -113,16 +113,6 @@ impl Copied {
         true
     }
 
-    /// `request` never reached the shell ([`Copying::refused`]): whether
-    /// it was the last press's, now refused.
-    pub fn never_sent(&mut self, request: &UiRequest) -> bool {
-        let own = self.copying.refused(request);
-        if own {
-            self.said = Some(Said::Refused);
-        }
-        own
-    }
-
     /// Copied's moment over at `now`: Copy again; whether the words
     /// changed.
     pub fn expire(&mut self, now: f64) -> bool {
@@ -182,9 +172,7 @@ mod tests {
         assert!(c.heard(&copy_answer(false, second), 1.0));
         assert!(c.refused() && !c.shown());
         assert!(!c.expire(60.0) && c.refused());
-        let unsent = c.press("K7M-X3Q".into());
+        press(&mut c);
         assert!(!c.refused());
-        assert!(c.never_sent(&unsent));
-        assert!(c.refused() && !c.shown());
     }
 }

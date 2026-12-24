@@ -684,13 +684,6 @@ impl Screen for DetailsDialog {
                 }
                 Handled::Yes
             }
-            // The copy never reached the shell (the web: a controller's
-            // press gives the clipboard no gesture), so no answer will
-            // come: refused, said at once (review 9).
-            Input::NeedsGesture(r) if self.copying.refused(r) => {
-                self.answered(false, root, cx);
-                Handled::Yes
-            }
             Input::Outside => {
                 cx.close(true);
                 Handled::Yes

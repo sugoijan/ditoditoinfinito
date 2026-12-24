@@ -1083,12 +1083,6 @@ impl Screen for SignInDialog {
                 }
                 Handled::Yes
             }
-            // The code never reached the shell (a controller's press gives
-            // a browser's clipboard no gesture): refused, said at once.
-            Input::NeedsGesture(r) if self.copied.never_sent(r) => {
-                self.rebuild(root, cx);
-                Handled::Yes
-            }
             Input::Outside
             | Input::Menu {
                 action: MenuAction::Back,

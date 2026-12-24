@@ -69,7 +69,10 @@ pub const TEXT_COPIED: &str = "TextCopied";
 
 /// What a shell broadcasts where the clipboard refused
 /// [`UiRequest::CopyText`]'s text (a browser with no clipboard for the
-/// page, or one that does not let it write there; [`copy_answer`]).
+/// page, or one that does not let it write there; [`copy_answer`]); and
+/// what [`crate::Ui`] tells the asker alone where the request never
+/// reached the shell for want of a gesture (on the web a controller's
+/// press gives the clipboard none).
 pub const COPY_REFUSED: &str = "CopyRefused";
 
 /// The parameter of [`TEXT_COPIED`] and [`COPY_REFUSED`] that says which
@@ -128,19 +131,6 @@ impl Copying {
         let copied = copy_answered(message, self.0?)?;
         self.0 = None;
         Some(copied)
-    }
-
-    /// Whether `request`, which never reached the shell for want of a
-    /// gesture ([`crate::Input::NeedsGesture`]; on the web a controller's
-    /// press gives the clipboard none), is the copy waited for: no answer
-    /// will come, so it was refused, and nothing is waited for then.
-    pub fn refused(&mut self, request: &UiRequest) -> bool {
-        let own = matches!(request, UiRequest::CopyText(_, number)
-            if number.is_some() && *number == self.0);
-        if own {
-            self.0 = None;
-        }
-        own
     }
 }
 
@@ -275,18 +265,5 @@ mod tests {
         assert_eq!(c.answered(&own), None, "once");
         let third = c.ask("a".into());
         assert_eq!(c.answered(&copy_answer(false, number(&third))), Some(false));
-    }
-
-    #[test]
-    fn a_copy_that_never_left_is_refused() {
-        let mut c = Copying::default();
-        let first = c.ask("a".into());
-        let second = c.ask("a".into());
-        assert!(!c.refused(&first), "an earlier press's");
-        assert!(!c.refused(&UiRequest::CopyText("a".into(), None)));
-        assert!(!c.refused(&UiRequest::Paste));
-        assert!(c.refused(&second));
-        assert!(!c.refused(&second), "once");
-        assert_eq!(c.answered(&copy_answer(true, number(&second))), None);
     }
 }

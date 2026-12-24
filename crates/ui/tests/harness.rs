@@ -11,7 +11,7 @@ use ddi_actor::text::TextStyle;
 use ddi_actor::{Actor, Kind, Problems, Sprite, Text};
 use ddi_ui::event::{KeyEvent, Modifiers, PointerKind, PointerPhase, TextEvent};
 use ddi_ui::hit::find_mut;
-use ddi_ui::request::{EnterKey, InputHints, InputMode};
+use ddi_ui::request::{Copying, EnterKey, InputHints, InputMode};
 use ddi_ui::testing::Harness;
 use ddi_ui::{
     Cx, Focusable, Gesture, Handled, Input, MenuAction, Message, Param, RING_COLOR, Screen,
@@ -991,6 +991,83 @@ fn pads_start_audio_but_not_windows() {
     h.key("ArrowDown", "ArrowDown");
     let r = h.pad(MenuAction::Start, true);
     assert_eq!(r, vec![UiRequest::StartAudio]);
+}
+
+/// Two buttons that copy: `Own` waits for the answer, `Plain` does not.
+struct Copies {
+    log: Log,
+    name: &'static str,
+    copying: Copying,
+}
+
+impl Screen for Copies {
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn build(&mut self, _cx: &mut Cx) -> Actor {
+        frame("", vec![button("Own", 120.0), button("Plain", 180.0)], "")
+    }
+
+    fn focusables(&self) -> Vec<Focusable> {
+        vec![Focusable::new("Own"), Focusable::new("Plain")]
+    }
+
+    fn input(&mut self, input: &Input, _root: &mut Actor, cx: &mut Cx) -> Handled {
+        match input {
+            Input::Activate { name } if name == "Own" => cx.request(self.copying.ask("own".into())),
+            Input::Activate { .. } => cx.request(UiRequest::CopyText("plain".into(), None)),
+            Input::NeedsGesture(_) => {
+                let line = format!("{}: {}", self.name, describe(input));
+                self.log.borrow_mut().push(line);
+            }
+            _ => return Handled::No,
+        }
+        Handled::Yes
+    }
+
+    fn message(&mut self, m: &Message, _root: &mut Actor, _cx: &mut Cx) {
+        let answered = self.copying.answered(m);
+        let line = format!("{}: {} {answered:?}", self.name, m.name);
+        self.log.borrow_mut().push(line);
+    }
+}
+
+/// A copy a pad's press asks for never reaches the shell: the screen that
+/// waits for its answer has it at once, once, in the shell's words, and no
+/// other screen hears of it; one nobody waits for is told as any other
+/// request refused is, and answered by nobody.
+#[test]
+fn a_copy_refused_a_pad_is_answered_to_its_screen_alone() {
+    let log: Log = Rc::default();
+    let mut h = Harness::new([640.0, 360.0], [1280.0, 720.0], 1.5, TextMode::Mirror);
+    for name in ["under", "over"] {
+        h.push(Copies {
+            log: log.clone(),
+            name,
+            copying: Copying::default(),
+        });
+        h.run(0.5);
+        // By a key: the shell's to answer.
+        assert_eq!(h.key("Enter", "Enter").len(), 1);
+    }
+    assert_eq!(*log.borrow(), Vec::<String>::new());
+    assert_eq!(h.ui.focused(), Some("Own"));
+    for _ in 0..2 {
+        let r = h.pad(MenuAction::Start, true);
+        h.pad(MenuAction::Start, false);
+        h.run(0.1);
+        assert!(r.is_empty(), "{r:?}");
+        assert_eq!(*log.borrow(), ["over: CopyRefused Some(false)"]);
+        clear(&log);
+    }
+    h.key("ArrowDown", "ArrowDown");
+    assert_eq!(h.ui.focused(), Some("Plain"));
+    let r = h.pad(MenuAction::Start, true);
+    h.pad(MenuAction::Start, false);
+    h.run(0.1);
+    assert!(r.is_empty(), "{r:?}");
+    assert_eq!(*log.borrow(), [r#"over: needs CopyText("plain", None)"#]);
 }
 
 #[test]
