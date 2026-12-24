@@ -11,7 +11,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ddi_platform::{AudioBackend, ClockSample, HostTime, SoundId};
+use ddi_platform::web_clock::{Reading, WebClock, plausible_latency};
+use ddi_platform::{AudioBackend, ClockSample, SoundId};
 use js_sys::{Float64Array, Reflect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -25,23 +26,19 @@ use web_sys::{
 use super::clock::PerformanceClock;
 use super::js_err;
 
-/// Consecutive implausible `getOutputTimestamp()` readings before the
-/// implementation is distrusted for the rest of the session. A single bad
-/// reading (e.g. zeros right after `resume()`) must not disable it.
-const MAX_BAD_TIMESTAMPS: u32 = 5;
-
 /// Samples the output meter reads per frame.
 const ANALYSER_SIZE: usize = 2048;
 
 /// Floats [`read_audio_clock`] fills.
-const CLOCK_LEN: u32 = 6;
+const CLOCK_LEN: usize = 7;
 
 #[wasm_bindgen(inline_js = r#"
 // Fills `out` with one reading of the clock, so a tick makes one call into
 // JS: [baseLatency, outputLatency, currentTime, performance.now(),
-// contextTime, performanceTime]. The latencies are NaN
-// where the browser has none; the last two where `stamped` is false, the
-// context is not running or the browser has no getOutputTimestamp.
+// contextTime, performanceTime, whether the context runs (1 or 0)]. The
+// latencies are NaN where the browser has none; the pair where `stamped`
+// is false, the context is not running or the browser has no
+// getOutputTimestamp.
 export function ddiReadAudioClock(ctx, out, stamped) {
     out[0] = ctx.baseLatency;
     out[1] = ctx.outputLatency;
@@ -49,7 +46,9 @@ export function ddiReadAudioClock(ctx, out, stamped) {
     out[3] = performance.now();
     out[4] = NaN;
     out[5] = NaN;
-    if (stamped && ctx.state === "running" && ctx.getOutputTimestamp) {
+    const running = ctx.state === "running";
+    out[6] = running ? 1 : 0;
+    if (stamped && running && ctx.getOutputTimestamp) {
         try {
             const t = ctx.getOutputTimestamp();
             out[4] = t.contextTime;
@@ -61,16 +60,6 @@ export function ddiReadAudioClock(ctx, out, stamped) {
 extern "C" {
     #[wasm_bindgen(js_name = ddiReadAudioClock)]
     fn read_audio_clock(ctx: &AudioContext, out: &Float64Array, stamped: bool);
-}
-
-/// A latency property's value in seconds, 0 when unsupported or
-/// implausible (anything ≥ 1 s is treated as garbage).
-fn plausible_latency(seconds: f64) -> f64 {
-    if seconds.is_finite() && (0.0..1.0).contains(&seconds) {
-        seconds
-    } else {
-        0.0
-    }
 }
 
 struct Voice {
@@ -164,11 +153,10 @@ pub(crate) struct WebAudio {
     analyser: AnalyserNode,
     voices: Rc<RefCell<Voices>>,
     next_id: SoundId,
-    /// Consecutive implausible `getOutputTimestamp` readings; `None` once
-    /// the implementation has been given up on.
-    bad_timestamps: Cell<Option<u32>>,
+    /// The clock's readings made into samples.
+    clock: RefCell<WebClock>,
     /// Where [`read_audio_clock`] leaves its reading.
-    clock: Float64Array,
+    reading: Float64Array,
 }
 
 /// Starts `ctx` resuming without waiting, its promise's rejection caught
@@ -220,8 +208,8 @@ impl WebAudio {
             analyser,
             voices: Rc::new(RefCell::new(Voices::default())),
             next_id: 1,
-            bad_timestamps: Cell::new(Some(0)),
-            clock: Float64Array::new_with_length(CLOCK_LEN),
+            clock: RefCell::default(),
+            reading: Float64Array::new_with_length(CLOCK_LEN as u32),
         })
     }
 
@@ -467,41 +455,6 @@ impl WebAudio {
             channels: Some(self.ctx.destination().channel_count()),
             output_latency_ms: (latency > 0.0).then_some(latency),
         }
-    }
-
-    /// `(contextTime, performanceTime)` from `getOutputTimestamp()`, as
-    /// [`read_audio_clock`] left them with `now_ctx` and `now_perf`, or
-    /// `None` if unsupported, implausible, or the context is not running (a
-    /// suspended context legitimately reports stale or zero values).
-    fn output_timestamp(
-        &self,
-        context_time: f64,
-        performance_time: f64,
-        now_ctx: f64,
-        now_perf: f64,
-    ) -> Option<(f64, f64)> {
-        let bad = self.bad_timestamps.get()?;
-        if context_time.is_nan() || performance_time.is_nan() {
-            return None;
-        }
-        // Safari 15.1 reported contextTime ~10,000× too small; also reject
-        // pairs that disagree with a direct reading by more than half a second.
-        let plausible = context_time.is_finite()
-            && performance_time.is_finite()
-            && (context_time - now_ctx).abs() < 0.5
-            && (performance_time - now_perf).abs() < 500.0
-            && !(now_ctx > 1.0 && context_time < 0.001);
-        if !plausible {
-            // Right after start the first render quantum may not have reached
-            // the device yet and browsers hand back zeros; only a streak of
-            // bad readings means the implementation itself is broken.
-            let bad = bad + 1;
-            self.bad_timestamps
-                .set((bad < MAX_BAD_TIMESTAMPS).then_some(bad));
-            return None;
-        }
-        self.bad_timestamps.set(Some(0));
-        Some((context_time, performance_time))
     }
 }
 
@@ -1083,39 +1036,19 @@ impl AudioBackend for WebAudio {
     }
 
     fn now(&self) -> ClockSample {
-        read_audio_clock(&self.ctx, &self.clock, self.bad_timestamps.get().is_some());
-        let at = |i| self.clock.get_index(i);
-        // Everything between `currentTime` and the speaker: the graph's own
-        // buffer (`baseLatency`) plus the hardware/OS path (`outputLatency`).
-        let output_latency = plausible_latency(at(0)) + plausible_latency(at(1));
-        let (current_time, now_ms) = (at(2), at(3));
-        match self.output_timestamp(at(4), at(5), current_time, now_ms) {
-            Some((heard_context_time, performance_ms)) => ClockSample {
-                // `getOutputTimestamp().contextTime` is meant to be the
-                // sample frame leaving the device at `performanceTime`,
-                // and in Chrome it is: the whole latency is already taken
-                // off. `ClockSample.context_time` is defined as the
-                // `currentTime`-equivalent and the engine subtracts
-                // `output_latency` itself, so add it back here; otherwise
-                // the latency would be counted twice.
-                //
-                // Not so in Firefox: its pair is (`currentTime` − output
-                // latency, now − output latency), the latency in both
-                // halves, where it cancels, so nothing takes it off a
-                // press's time there (Safari's pair is not measured yet).
-                // A known fault, left as it is until it is decided how to
-                // mend it: a mend moves the offsets already kept.
-                context_time: heard_context_time + output_latency,
-                host_time: HostTime(performance_ms / 1000.0),
-                output_latency,
-            },
-            None => ClockSample {
-                // Read back to back: both are "now".
-                context_time: current_time,
-                host_time: HostTime(now_ms / 1000.0),
-                output_latency,
-            },
-        }
+        let mut clock = self.clock.borrow_mut();
+        read_audio_clock(&self.ctx, &self.reading, clock.wants_timestamp());
+        let mut r = [f64::NAN; CLOCK_LEN];
+        self.reading.copy_to(&mut r);
+        clock.sample(&Reading {
+            base_latency: r[0],
+            output_latency: r[1],
+            current_time: r[2],
+            now_ms: r[3],
+            stamp_context: r[4],
+            stamp_ms: r[5],
+            running: r[6] == 1.0,
+        })
     }
 
     fn play(
