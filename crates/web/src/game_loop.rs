@@ -673,11 +673,17 @@ impl GameLoop {
         perf::frame_start(time_ms);
         self.fit_canvas();
         let second = self.view.tick(time_ms);
-        // Settings' Diagnostics: the refresh rate as the play measures it.
-        if second.is_some()
-            && let Some(hz) = self.view.fps.refresh_estimate()
-        {
-            crate::diagnostics::note_refresh(crate::web::display::snap_refresh_rate(hz));
+        // Settings' Diagnostics: the refresh rate as the play measures it,
+        // and the sound output with what its clock takes off.
+        if second.is_some() {
+            if let Some(hz) = self.view.fps.refresh_estimate() {
+                crate::diagnostics::note_refresh(crate::web::display::snap_refresh_rate(hz));
+            }
+            if let Some(audio) = self.session.as_ref().map(|s| s.audio())
+                && audio.running()
+            {
+                crate::diagnostics::note_audio(audio.diagnostics());
+            }
         }
         // As a movie that costs frames would: not while it is paused.
         if self.slow

@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use ddi_platform::diagnostics::{AudioFacts, Delay};
 use ddi_platform::web_clock::{Reading, WebClock, plausible_latency};
 use ddi_platform::{AudioBackend, ClockSample, SoundId};
 use js_sys::{Float64Array, Reflect};
@@ -446,15 +447,36 @@ impl WebAudio {
     }
 
     /// The output's settings for Settings' Diagnostics: its rate, the
-    /// channels its destination takes, and the two latencies together,
-    /// unbucketed (never anything that names the device).
-    pub(crate) fn diagnostics(&self) -> ddi_platform::diagnostics::AudioFacts {
-        let latency = (self.output_latency() + self.base_latency()) * 1000.0;
-        ddi_platform::diagnostics::AudioFacts {
+    /// channels its destination takes, and the two latencies, unbucketed,
+    /// together and apart with what the clock really takes off (never
+    /// anything that names the device).
+    pub(crate) fn diagnostics(&self) -> AudioFacts {
+        let [base_ms, output_ms] = self.latencies_ms();
+        let latency = base_ms + output_ms;
+        AudioFacts {
             rate_hz: Some(self.ctx.sample_rate().round() as u32),
             channels: Some(self.ctx.destination().channel_count()),
             output_latency_ms: (latency > 0.0).then_some(latency),
+            delay: Some(match self.taken_off_ms() {
+                Some(taken_off_ms) => Delay::Web {
+                    base_ms,
+                    output_ms,
+                    taken_off_ms,
+                },
+                None => Delay::Unmeasured,
+            }),
         }
+    }
+
+    /// The two latencies, milliseconds: `baseLatency`, `outputLatency`.
+    pub(crate) fn latencies_ms(&self) -> [f64; 2] {
+        [self.base_latency(), self.output_latency()].map(|s| s * 1000.0)
+    }
+
+    /// What the clock takes off a press's time for them, milliseconds,
+    /// once enough of its readings say so ([`WebClock::taken_off`]).
+    pub(crate) fn taken_off_ms(&self) -> Option<f64> {
+        self.clock.borrow().taken_off().map(|s| s * 1000.0)
     }
 }
 

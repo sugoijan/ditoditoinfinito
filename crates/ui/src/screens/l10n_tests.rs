@@ -3616,8 +3616,8 @@ fn walk() -> BTreeSet<String> {
         // and nothing, its Copy pressed too.
         {
             use super::options_diagnostics::{Report, dialog};
-            use ddi_platform::diagnostics::{AudioFacts, Facts, Graphics, Shell};
-            let full = |shell| Facts {
+            use ddi_platform::diagnostics::{AudioFacts, Delay, Facts, Graphics, Shell};
+            let full = |shell, delay| Facts {
                 shell,
                 version: "0.1.0".into(),
                 profile: Some("desktop".into()),
@@ -3629,10 +3629,32 @@ fn walk() -> BTreeSet<String> {
                     rate_hz: Some(48_000),
                     channels: Some(2),
                     output_latency_ms: Some(10.7),
+                    delay: Some(delay),
                 },
                 refresh_hz: Some(120.0),
             };
-            for facts in [full(Shell::Desktop), full(Shell::Web), Facts::default()] {
+            let core_audio = Delay::CoreAudio {
+                buffer_ms: 5.8,
+                safety_ms: 1.6,
+                device_ms: 2.0,
+                taken_off_ms: 9.4,
+            };
+            let whole = Delay::Whole {
+                output_ms: 10.7,
+                taken_off_ms: 10.7,
+            };
+            let web = Delay::Web {
+                base_ms: 5.3,
+                output_ms: 16.0,
+                taken_off_ms: 17.0,
+            };
+            for facts in [
+                full(Shell::Desktop, core_audio),
+                full(Shell::Desktop, whole),
+                full(Shell::Desktop, Delay::Unmeasured),
+                full(Shell::Web, web),
+                Facts::default(),
+            ] {
                 let report = Report {
                     facts,
                     audio_offset_ms: 12.0,

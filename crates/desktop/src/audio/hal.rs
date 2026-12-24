@@ -24,6 +24,11 @@ impl Latency {
     pub fn nanos(&self) -> i64 {
         (f64::from(self.frames) / self.rate.max(1.0) * 1e9).round() as i64
     }
+
+    /// `frames` of this device's, milliseconds.
+    pub fn ms(&self, frames: u32) -> f64 {
+        f64::from(frames) / self.rate.max(1.0) * 1000.0
+    }
 }
 
 /// The latencies of the output `on` is, and never another's.

@@ -49,6 +49,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, StreamTrait};
+use ddi_platform::diagnostics::Delay;
 use ddi_platform::{AudioBackend, ClockSample, DeviceFingerprint, SoundId};
 use ddi_ui::state::settings::{Settings, SoundOutput, SoundOutputs};
 
@@ -850,6 +851,30 @@ impl Audio {
         })
     }
 
+    /// The output's delay for Settings' Diagnostics: the parts of its
+    /// nominal latency (elsewhere than on CoreAudio the clock's one
+    /// figure), and what the clock takes off now; `None` without an
+    /// output.
+    pub fn delay(&self) -> Option<Delay> {
+        let live = self.live.as_ref()?;
+        if !self.running() {
+            return Some(Delay::Unmeasured);
+        }
+        let taken_off_ms = self.now().output_latency * 1000.0;
+        Some(match nominal(live, self.hal) {
+            Some(h) => Delay::CoreAudio {
+                buffer_ms: h.ms(h.buffer),
+                safety_ms: h.ms(h.safety),
+                device_ms: h.ms(h.frames),
+                taken_off_ms,
+            },
+            None => Delay::Whole {
+                output_ms: taken_off_ms,
+                taken_off_ms,
+            },
+        })
+    }
+
     /// The clock, readable from any thread (measurements).
     pub fn probe(&self) -> Option<ClockProbe> {
         self.live.as_ref().map(|l| ClockProbe(l.shared.clone()))
@@ -1140,14 +1165,17 @@ fn identity(live: &Live, latency: f64) -> DeviceFingerprint {
 /// latencies; `None` elsewhere (cpal's `playback − callback`, known once
 /// it plays).
 fn nominal_latency_ms(live: &Live, hal: Option<hal::Latency>) -> Option<f64> {
-    match (live.timebase, hal) {
-        (Timebase::Host { .. }, Some(h)) => {
-            // The stream's own buffer (the HAL's reading can predate it).
-            let buffer = live.buffer.unwrap_or(h.buffer);
-            Some(f64::from(h.frames + h.safety + buffer) / h.rate.max(1.0) * 1000.0)
-        }
-        _ => None,
-    }
+    nominal(live, hal).map(|h| h.ms(h.frames + h.safety + h.buffer))
+}
+
+/// What [`nominal_latency_ms`] adds up: the HAL's reading, its buffer the
+/// stream's own (the reading can predate it).
+fn nominal(live: &Live, hal: Option<hal::Latency>) -> Option<hal::Latency> {
+    let h = hal.filter(|_| matches!(live.timebase, Timebase::Host { .. }))?;
+    Some(hal::Latency {
+        buffer: live.buffer.unwrap_or(h.buffer),
+        ..h
+    })
 }
 
 /// The sound device opened, said once (`ddi::audio`, info): its host and

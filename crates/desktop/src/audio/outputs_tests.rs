@@ -370,6 +370,62 @@ fn a_stream_opened_is_known_before_it_runs_as_it_is_then_or_not_at_all() {
     }
 }
 
+/// Settings' Diagnostics says the delay's parts and what the clock takes
+/// off, and before the output has played that it is not measured yet; the
+/// copied text has the line as it is shown.
+#[test]
+fn diagnostics_say_the_delay_s_parts_and_what_is_taken_off() {
+    use ddi_ui::screens::options_diagnostics::{copy_text, report, shown};
+    let line = |a: &Audio| {
+        ddi_l10n::set_language("en");
+        let facts = crate::diagnostics::facts(Some(a));
+        let r = report(&Settings::default(), &[], facts, &Default::default());
+        let shown: Vec<String> = shown(&r).into_iter().map(String::from).collect();
+        assert_eq!(shown.join("\n"), copy_text(&r));
+        let mut lines = shown.into_iter().filter(|l| l.starts_with("Delay parts"));
+        let line = lines.next();
+        assert_eq!(lines.next(), None);
+        line
+    };
+    const UNMEASURED: &str = "Delay parts: not measured yet";
+    let cold = Out {
+        cold: true,
+        ..SPEAKERS
+    };
+    // CoreAudio's: the parts the system says, and the clock's own figure
+    // beside them, not their sum.
+    let made = system(&[cold.clone()], None);
+    let a = play(&made);
+    assert_eq!(line(&a).as_deref(), Some(UNMEASURED));
+    made.warm();
+    let clock = &a.live.as_ref().unwrap().shared.published;
+    clock.write(&Reading {
+        latency_ns: 15_100_000,
+        ..clock.read().unwrap()
+    });
+    assert_eq!(
+        line(&a).as_deref(),
+        Some("Delay parts: buffer 5.3 ms · safety 0 ms · device 10 ms · taken off 15.1 ms")
+    );
+    // Elsewhere: the one figure the clock has.
+    let made = system(
+        &[Out {
+            silent: true,
+            ..cold
+        }],
+        None,
+    );
+    let a = play(&made);
+    assert_eq!(line(&a).as_deref(), Some(UNMEASURED));
+    made.warm();
+    assert_eq!(
+        line(&a).as_deref(),
+        Some("Delay parts: output 10 ms · taken off 10 ms")
+    );
+    // No output: nothing to say of one.
+    assert_eq!(line(&Audio::silent(1.0)), None);
+}
+
 /// A stream whose latency nothing says yet is told from another output's
 /// by its device and its rate.
 #[test]

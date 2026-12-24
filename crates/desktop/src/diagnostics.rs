@@ -58,8 +58,8 @@ pub fn facts(audio: Option<&crate::audio::Audio>) -> Facts {
     }
 }
 
-/// The sound output's rate, channels and latency (its nominal one, as
-/// its fingerprint has it), where it runs.
+/// The sound output's rate, channels, latency (its nominal one, as its
+/// fingerprint has it, where it runs) and that latency's parts.
 fn sound(audio: &crate::audio::Audio) -> AudioFacts {
     let Some(info) = audio.info() else {
         return AudioFacts::default();
@@ -72,6 +72,7 @@ fn sound(audio: &crate::audio::Audio) -> AudioFacts {
         rate_hz: Some(info.rate),
         channels: Some(u32::from(info.channels)),
         output_latency_ms: latency,
+        delay: audio.delay(),
     }
 }
 

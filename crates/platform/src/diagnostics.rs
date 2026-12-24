@@ -52,6 +52,35 @@ pub struct AudioFacts {
     pub channels: Option<u32>,
     /// Output latency as the shell reckons it, milliseconds.
     pub output_latency_ms: Option<f64>,
+    /// That latency's parts and what is taken off a press's time; `None`
+    /// where no output is known.
+    pub delay: Option<Delay>,
+}
+
+/// The parts a shell's output latency is made of, each as it is told to
+/// the shell, and `taken_off_ms`, what judging really takes off a press's
+/// time for them: the two differ where a browser's or a system's figures
+/// do not hold. Milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Delay {
+    /// Known once the output has played.
+    Unmeasured,
+    /// The browser's `baseLatency` and `outputLatency`.
+    Web {
+        base_ms: f64,
+        output_ms: f64,
+        taken_off_ms: f64,
+    },
+    /// CoreAudio's: the buffer, the safety offset, and the device's
+    /// latency with its stream's.
+    CoreAudio {
+        buffer_ms: f64,
+        safety_ms: f64,
+        device_ms: f64,
+        taken_off_ms: f64,
+    },
+    /// Another system's one figure, all it tells.
+    Whole { output_ms: f64, taken_off_ms: f64 },
 }
 
 /// What a shell tells the diagnostics.
