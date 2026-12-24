@@ -21,6 +21,10 @@
 
 use std::path::PathBuf;
 
+use ddi_log::redact::ACCOUNT_KEY;
+/// The folder beside the standalone profile's things that holds the other
+/// profiles' folders, in the configuration, data and cache folders alike.
+pub use ddi_log::redact::PROFILES;
 pub use ddi_platform::profile::Scope;
 
 /// Whose things a run opens.
@@ -48,13 +52,7 @@ impl std::fmt::Debug for Profile {
     }
 }
 
-/// The folder beside the standalone profile's things that holds the other
-/// profiles' folders, in the configuration, data and cache folders alike.
-pub const PROFILES: &str = "profiles";
 const GUEST_KEY: &str = "guest";
-/// What an account's folder's name starts with, its id in decimal after
-/// (`ddi_log::redact` leaves the id out of what is written).
-const ACCOUNT_KEY: &str = "account-";
 
 impl Profile {
     /// The profile's folder's name in [`PROFILES`]: none for the

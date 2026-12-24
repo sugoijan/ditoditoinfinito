@@ -98,26 +98,32 @@ pub fn record(record: &Record) -> Cow<'_, Record> {
     Cow::Owned(r)
 }
 
+/// The folder that holds the other profiles' folders, and what a platform
+/// account's folder's name in it starts with, its id in decimal after:
+/// here, where the id is left out of what is written ([`accountless`]),
+/// for desktop to name its folders by.
+pub const PROFILES: &str = "profiles";
+pub const ACCOUNT_KEY: &str = "account-";
+
 /// `text` with the id left out of each path in a platform account's
 /// profile's folder: `profiles/account-<digits>` (either separator, or a
 /// doubled one, as a path's `Debug` writes Windows') as
 /// `profiles/account-…`; nothing else changed.
 pub fn accountless(text: &str) -> Cow<'_, str> {
-    const MARK: &str = "account-";
-    if !text.contains(MARK) {
+    if !text.contains(ACCOUNT_KEY) {
         return Cow::Borrowed(text);
     }
     let mut out = String::new();
     let mut done = 0;
-    for (at, _) in text.match_indices(MARK) {
-        let digits = at + MARK.len();
+    for (at, _) in text.match_indices(ACCOUNT_KEY) {
+        let digits = at + ACCOUNT_KEY.len();
         let id = text[digits..]
             .bytes()
             .take_while(u8::is_ascii_digit)
             .count();
         let before = &text[..at];
         let folder = before.trim_end_matches(['/', '\\']);
-        if id > 0 && folder.len() < before.len() && folder.ends_with("profiles") {
+        if id > 0 && folder.len() < before.len() && folder.ends_with(PROFILES) {
             out.push_str(&text[done..digits]);
             out.push('…');
             done = digits + id;
