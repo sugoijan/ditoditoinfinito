@@ -58,15 +58,14 @@ pub(crate) fn before(next: Next, in_gesture: bool, host: Weak<RefCell<Host>>) ->
                 ),
                 None => route(next).to_hash(),
             };
-            // Another way taken meanwhile: nothing is asked.
-            if !crate::ui_host::navigate(&host, to) {
-                return;
-            }
-            if check.is_some() || next == Next::Multiplayer {
-                // No second live output beside the run's.
-                crate::select_preview::close();
-            }
-            PENDING.replace(check);
+            // Another way taken by then: nothing is asked.
+            crate::ui_host::navigate(&host, to, move || {
+                if check.is_some() || next == Next::Multiplayer {
+                    // No second live output beside the run's.
+                    crate::select_preview::close();
+                }
+                PENDING.replace(check);
+            });
         });
     }
     true

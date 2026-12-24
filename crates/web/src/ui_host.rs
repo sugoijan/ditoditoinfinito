@@ -226,6 +226,8 @@ pub(crate) struct Host {
     /// closing as it navigates): done once they are, or the pop, which
     /// Firefox carries out later, would undo it.
     navigate_after_pops: Option<String>,
+    /// What is done as the page goes where [`navigate`] sent it.
+    as_it_goes: Option<Box<dyn FnOnce()>>,
     /// The route this host runs on (`crate::router::route_path` as it was
     /// made): the history's entries of that route alone are its own.
     route: String,
@@ -546,18 +548,27 @@ pub(crate) fn broadcast_message_soon(host: Weak<RefCell<Host>>, message: Message
 
 /// `host`'s screen leaves for `route` from outside its events, by the way
 /// its own [`UiRequest::Navigate`] takes ([`ddi_ui::Ui::navigate`]).
-/// Whether it does.
-pub(crate) fn navigate(host: &Weak<RefCell<Host>>, route: String) -> bool {
+/// `as_it_goes` is called as the address changes, once the screen has
+/// left; never where it does not leave, or the page goes another way
+/// meanwhile.
+pub(crate) fn navigate(
+    host: &Weak<RefCell<Host>>,
+    route: String,
+    as_it_goes: impl FnOnce() + 'static,
+) {
     let Some(rc) = host.upgrade() else {
-        return false;
+        return;
     };
-    let leaves = rc
-        .try_borrow_mut()
-        .is_ok_and(|mut h| !h.closed && h.ui.navigate(route));
+    let leaves = rc.try_borrow_mut().is_ok_and(|mut h| {
+        let leaves = !h.closed && h.ui.navigate(route);
+        if leaves {
+            h.as_it_goes = Some(Box::new(as_it_goes));
+        }
+        leaves
+    });
     if leaves {
         wake(&rc);
     }
-    leaves
 }
 
 /// Puts `text` on the clipboard (inside the gesture that asked, as
@@ -785,6 +796,7 @@ fn new_host(
         pending_source: None,
         entries: Default::default(),
         navigate_after_pops: None,
+        as_it_goes: None,
         route: crate::router::route_path(),
         files_picked: 0,
         last_consumed: false,
@@ -1969,7 +1981,11 @@ impl Host {
             return;
         }
         if let Some(route) = self.navigate_after_pops.take() {
+            let as_it_goes = self.as_it_goes.take();
             crate::web::next_task(move || {
+                if let Some(f) = as_it_goes {
+                    f();
+                }
                 if route == "back" {
                     crate::router::back();
                 } else {
