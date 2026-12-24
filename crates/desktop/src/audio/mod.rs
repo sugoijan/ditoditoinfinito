@@ -365,10 +365,14 @@ impl Audio {
 
     /// From now on it stays on the output it is on (a play's as it
     /// starts): it only ever leaves one that is gone, for the system's
-    /// default.
+    /// default. One not open yet still opens where the choice says.
     pub fn hold(&mut self) {
         self.follows = false;
         self.looking = None;
+        // A choice taken up by the look let go: sound is away from it.
+        if self.live.is_some() {
+            self.tell_away();
+        }
     }
 
     /// While a play runs (`on`), the menus' output looks for nothing and

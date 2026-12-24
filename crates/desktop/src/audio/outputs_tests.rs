@@ -476,6 +476,84 @@ fn the_menus_leave_a_missing_output_and_come_back_but_not_during_a_play() {
     assert_eq!((moved, a.info().unwrap().device.as_str()), (1, "Headset"));
 }
 
+/// An output chosen just before a play starts, still looked for as it does
+/// (or found away long before): the play stays off it, whatever becomes of
+/// the default meanwhile, and that it is not used is said once.
+#[test]
+fn an_output_chosen_as_a_play_starts_is_not_the_play_s() {
+    const NOT_USED: &str = "the chosen sound output is not used";
+    let cap = ddi_log::testing::capture("info");
+    for away_before in [false, true] {
+        let made = system(&[SPEAKERS, HEADSET], None);
+        if away_before {
+            made.unplug(&HEADSET);
+            choose(Some(&HEADSET));
+        }
+        let mut a = menus(&made);
+        if away_before {
+            made.plug(&HEADSET);
+        } else {
+            choose(Some(&HEADSET));
+        }
+        a.checked = None;
+        a.tick();
+        assert!(a.looking());
+        a.hold();
+        assert!(!a.looking());
+        // Its own stream, not whichever was opened last.
+        let fail = |a: &Audio| {
+            let live = a.live.as_ref().expect("a stream");
+            live.shared.failed.store(true, Ordering::Relaxed);
+        };
+        // The default's stream fails, and is there again at once.
+        fail(&a);
+        assert!(second(&mut a));
+        assert_eq!((a.on.clone(), a.live.is_some()), (On::Default, true));
+        // It goes, and comes back.
+        made.unplug(&SPEAKERS);
+        fail(&a);
+        for _ in 0..3 {
+            second(&mut a);
+            assert_eq!((a.on.clone(), a.live.is_some()), (On::Default, false));
+        }
+        made.plug(&SPEAKERS);
+        assert!(second(&mut a));
+        assert_eq!(a.info().unwrap().device, "Speakers");
+        let said = said(&cap);
+        let told = said.iter().filter(|l| l.contains(NOT_USED)).count();
+        assert_eq!(told, 1, "{away_before}: {said:?}");
+    }
+}
+
+/// A play's output held before its device is open is not away from the
+/// chosen one: nothing is said, and it opens there.
+#[test]
+fn a_play_held_before_its_first_opening_is_on_the_chosen_output() {
+    let cap = ddi_log::testing::capture("info");
+    for on_a_thread in [true, false] {
+        let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+        let mut a = Audio::closed(1.0, made.clone());
+        let opened = on_a_thread.then(|| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            a.opening = Some(rx);
+            tx
+        });
+        a.hold();
+        assert!(!a.away && said(&cap).is_empty());
+        if let Some(tx) = opened {
+            let choice = a.choice.clone();
+            let opened = outputs::open_wanted(&*made, choice.as_ref(), 1.0, a.now());
+            assert!(tx.send(opened).is_ok());
+        }
+        assert!(second(&mut a));
+        assert_eq!((a.on.clone(), a.away), (on(&HEADSET), false));
+        let said = said(&cap);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("sound device opened"), "{said:?}");
+        assert_eq!(made.state().opened, [on(&HEADSET)]);
+    }
+}
+
 /// Found just before a play starts: let go, its stream closed whether it
 /// was open by then or not, and found again once the play is over.
 #[test]
