@@ -3,7 +3,7 @@
 //! the start menu's press to the output's report and the run's page, and
 //! its way on.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Weak;
 
 use ddi_ui::state::settings::Settings;
@@ -15,8 +15,11 @@ use crate::ui_host::Host;
 thread_local! {
     /// The check asked for, until it is over (the run's page needs one).
     static PENDING: RefCell<Option<Check>> = const { RefCell::new(None) };
-    /// Where the player goes once the output is known, while it is not.
-    static WAITING: Cell<Option<Next>> = const { Cell::new(None) };
+    /// Where the player goes once the output is known, while it is not,
+    /// and the start menu's host that leaves for it: the last press's, as
+    /// the page may have gone and come back since the wait's first.
+    static WAITING: RefCell<Option<(Next, Weak<RefCell<Host>>)>> =
+        const { RefCell::new(None) };
 }
 
 /// The run's mode in its page's address (`mode=`): of a page this game
@@ -41,10 +44,10 @@ pub(crate) fn before(next: Next, in_gesture: bool, host: Weak<RefCell<Host>>) ->
         return false;
     }
     crate::select_preview::gesture();
-    if WAITING.replace(Some(next)).is_none() {
+    if WAITING.replace(Some((next, host))).is_none() {
         wasm_bindgen_futures::spawn_local(async move {
             let output = crate::select_preview::output().await;
-            let Some(next) = WAITING.take() else {
+            let Some((next, host)) = WAITING.take() else {
                 return;
             };
             let check = Check::wanted(&Settings::cached(), output, next);
