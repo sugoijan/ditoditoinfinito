@@ -3406,6 +3406,9 @@ fn walk() -> BTreeSet<String> {
             h.push(sample::prompt_screen(&env, step));
             shown(&mut h, &mut found);
         }
+        for texts in super::sound_check::tests::walk(&env, &harness) {
+            checked(texts, &mut found);
+        }
         let mut h = harness();
         h.push(sample::results_screen(&env));
         shown(&mut h, &mut found);
@@ -3868,6 +3871,7 @@ fn every_options_row_is_a_message_or_data() {
                 facts,
                 offset: 0.01,
                 calibrated: true,
+                asked: None,
                 last_seen: 0.0,
             };
             let audio = |name: Option<&str>, link| {

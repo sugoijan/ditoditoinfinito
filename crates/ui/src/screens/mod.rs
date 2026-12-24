@@ -160,6 +160,7 @@ pub mod sample;
 pub mod select;
 pub mod select_dialogs;
 mod select_navigation;
+pub mod sound_check;
 pub mod stage;
 pub mod start;
 pub mod studio;

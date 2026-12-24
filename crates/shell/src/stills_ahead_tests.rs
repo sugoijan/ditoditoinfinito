@@ -218,6 +218,7 @@ fn what_no_still_reads_leaves_the_list_and_its_key_alone() {
         facts: None,
         offset: 0.0,
         calibrated: false,
+        asked: None,
         last_seen: seen,
     };
     let base = Settings {

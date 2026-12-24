@@ -167,3 +167,15 @@ platforms = ["web", "desktop"]
 desktop = ""
 web = ""
 play = true
+
+[[entry]]
+key = "sound.check"
+group = "TIMING"
+name = "Check the sound once"
+line = "The game asks for a short check by itself where the sound may be heard late: wireless headphones, or an output that says nothing of its delay. An experiment: from the start menu's Freeplay or Battle, before the next screen, once for each such output. It plays a beat for about 17 seconds to press along with, and one press skips it. A delay found is set for that output alone; the picture's delay, the songs' and Correct press timing stay as they are. An output that reports a short delay, or that was calibrated or set by hand, is never asked about."
+kind = "switch"
+default = false
+platforms = ["web", "desktop"]
+desktop = ""
+web = ""
+play = false

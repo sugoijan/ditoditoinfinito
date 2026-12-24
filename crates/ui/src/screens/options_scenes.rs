@@ -1467,6 +1467,8 @@ mod tests {
     /// Fixed`, round E5b, the same check giving 7822771645326922175; and
     /// for the settings' `sound_output: None`, the same check giving
     /// 8683320022319290374; and for the settings' `press_correction:
-    /// false`, the same check giving 6893846022142659446).
-    const PIN: u64 = 7802088494517353390;
+    /// false`, the same check giving 6893846022142659446; and for the
+    /// settings' `sound_check: false`, the same check giving
+    /// 7802088494517353390).
+    const PIN: u64 = 10182226858396156146;
 }

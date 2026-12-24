@@ -147,6 +147,9 @@ pub enum Switch {
     /// Presses corrected from the earlier plays
     /// ([`Settings::press_correction`]).
     PressCorrection,
+    /// The check of a sound output the game asks for
+    /// ([`Settings::sound_check`]).
+    SoundCheck,
 }
 
 /// The setting switch `key` is bound to (`None`: no such switch in code,
@@ -160,6 +163,7 @@ pub fn switch(key: &str) -> Option<Switch> {
         "log.json" => Switch::LogJson,
         "stills.ahead" => Switch::StillsAhead,
         "presses.correct" => Switch::PressCorrection,
+        "sound.check" => Switch::SoundCheck,
         _ => return None,
     })
 }
@@ -179,6 +183,7 @@ impl Switch {
             Switch::LogJson => s.log_json,
             Switch::StillsAhead => !s.stills_ahead_off,
             Switch::PressCorrection => s.press_correction,
+            Switch::SoundCheck => s.sound_check,
         }
     }
 
@@ -207,6 +212,7 @@ impl Switch {
             Switch::LogJson => s.log_json = on,
             Switch::StillsAhead => s.stills_ahead_off = !on,
             Switch::PressCorrection => s.press_correction = on,
+            Switch::SoundCheck => s.sound_check = on,
         }
         if Switch::ALL.contains(&self) {
             settings::forget_given(self);

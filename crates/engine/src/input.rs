@@ -173,6 +173,9 @@ pub struct LaneInput {
     pub bindings: Bindings,
     /// Controls currently down `(device, slot, control, lane pressed)`.
     held: Vec<(DeviceId, u32, String, u8)>,
+    /// The lane of the controls no lane is bound to (a test any key
+    /// answers); `None`: they do nothing.
+    pub unbound: Option<u8>,
 }
 
 impl LaneInput {
@@ -180,6 +183,7 @@ impl LaneInput {
         LaneInput {
             bindings,
             held: Vec::new(),
+            unbound: None,
         }
     }
 
@@ -196,7 +200,8 @@ impl LaneInput {
             }
             let lane = self
                 .bindings
-                .lane_of_slot(&raw.device, raw.slot, &raw.control)?;
+                .lane_of_slot(&raw.device, raw.slot, &raw.control)
+                .or(self.unbound)?;
             self.held
                 .push((raw.device.clone(), raw.slot, raw.control.clone(), lane));
             lane

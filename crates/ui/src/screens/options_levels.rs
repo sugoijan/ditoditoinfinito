@@ -362,6 +362,7 @@ pub(crate) mod tests {
             facts: None,
             offset: 0.01,
             calibrated: true,
+            asked: None,
             last_seen: 0.0,
         };
         let mut out = Vec::new();
@@ -762,6 +763,7 @@ pub(crate) mod tests {
             facts: None,
             offset: 0.02,
             calibrated: true,
+            asked: None,
             last_seen: 0.0,
         });
         assert!(!advanced_in_effect(&basic_only), "calibration is Basic's");

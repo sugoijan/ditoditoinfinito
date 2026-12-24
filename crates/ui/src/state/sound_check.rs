@@ -1,0 +1,378 @@
+//! The check of a sound output the game asks for by itself, once, where
+//! the sound may be heard late (an experiment, the experimental settings'
+//! `sound.check`, [`Settings::sound_check`], Off by default; every number
+//! and name PROPOSED): when it is asked ([`why`]), what is kept of the
+//! answer ([`Asked`], with the output's profile) and what a run changes
+//! ([`Check::settle`]): that output's sound offset, and nothing else.
+//!
+//! The run itself is [`ddi_engine::calibration::rough`]'s, its words
+//! `crate::screens::sound_check`'s.
+
+use ddi_engine::calibration::rough::{Measured, Verdict};
+use ddi_platform::{DeviceFacts, DeviceFingerprint};
+use serde::{Deserialize, Serialize};
+
+use super::settings::{Settings, audio_parts};
+
+/// An output that reports this much delay or more is asked about (whole
+/// milliseconds): the longer the report, the likelier it is not all of it.
+/// PROPOSED.
+pub const LATE_MS: u32 = 50;
+
+/// What came of asking about an output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Asked {
+    /// Its offset was set.
+    Set,
+    /// There was nothing to set.
+    Fine,
+    Skipped,
+    /// It ran without a result.
+    Failed,
+}
+
+/// Why an output is asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// It reports this many milliseconds of delay, [`LATE_MS`] or more.
+    Late(u32),
+    /// It reports none.
+    Unknown,
+}
+
+/// Why the output in use is asked about, if it is: nothing is known of it
+/// (never calibrated nor asked, no offset set by hand, for it or for every
+/// output), and what it reports is long, or nothing.
+pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
+    let known = settings
+        .audio_profile(&output.id)
+        .is_some_and(|p| p.calibrated || p.asked.is_some() || p.offset != 0.0);
+    if !settings.sound_check || known || settings.audio_offset != 0.0 {
+        return None;
+    }
+    // The web's own delay is in every output's report, so that one whose
+    // output says nothing is told by its id.
+    if audio_parts(&output.id).is_some_and(|(_, reported)| reported == 0) {
+        return Some(Why::Unknown);
+    }
+    match output.facts {
+        DeviceFacts::Audio { latency_ms, .. } if latency_ms >= LATE_MS => {
+            Some(Why::Late(latency_ms))
+        }
+        _ => None,
+    }
+}
+
+/// Where the player was going as they were asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Next {
+    /// Freeplay's song select.
+    Songs,
+    /// Battle's home.
+    Multiplayer,
+}
+
+/// A check asked for: of which output, why, and what follows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Check {
+    pub output: DeviceFingerprint,
+    pub why: Why,
+    pub next: Next,
+    /// A run was too uneven already: another is the last.
+    pub uneven: bool,
+}
+
+/// How a run ended, for the player.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum End {
+    /// The output's offset is now this (seconds).
+    Set(f64),
+    Fine,
+    Silent,
+    TooLate,
+    /// Too uneven; whether it may be tried once more.
+    Uneven {
+        again: bool,
+    },
+    /// The output changed during it: it measured neither.
+    DeviceChanged,
+}
+
+impl Check {
+    /// The check to run before going on to `next`, if the output in use
+    /// (`None`: no sound, or not known yet) is asked about.
+    pub fn wanted(
+        settings: &Settings,
+        output: Option<DeviceFingerprint>,
+        next: Next,
+    ) -> Option<Check> {
+        let output = output?;
+        Some(Check {
+            why: why(settings, &output)?,
+            output,
+            next,
+            uneven: false,
+        })
+    }
+
+    /// A run's measure taken into `settings` (save them): the offset of
+    /// the output it ran on (`ran_on`; not known: the one asked about) for
+    /// a result worth it, and that it was asked. Nothing at all where the
+    /// output changed meanwhile.
+    pub fn settle(
+        &mut self,
+        settings: &mut Settings,
+        measured: Measured,
+        ran_on: Option<&DeviceFingerprint>,
+        device_changed: bool,
+    ) -> End {
+        if device_changed {
+            return End::DeviceChanged;
+        }
+        // (It may have changed before the run.)
+        if let Some(output) = ran_on {
+            self.output = output.clone();
+        }
+        let output = self.output.clone();
+        let (end, asked) = match measured.verdict {
+            Verdict::Off => {
+                let offset = settings.audio_offset_for(Some(&output)) + measured.mean;
+                Settings::set_profile_offset(&mut settings.audio_profiles, &output, offset);
+                let now = settings.audio_offset_for(Some(&output));
+                (End::Set(now), Asked::Set)
+            }
+            Verdict::Fine => (End::Fine, Asked::Fine),
+            Verdict::Silent => (End::Silent, Asked::Failed),
+            Verdict::TooLate => (End::TooLate, Asked::Failed),
+            Verdict::Uneven => {
+                let again = !std::mem::replace(&mut self.uneven, true);
+                (End::Uneven { again }, Asked::Failed)
+            }
+        };
+        keep(settings, &output, asked);
+        end
+    }
+
+    /// Skipped, before a run or during one: kept (save the settings), but
+    /// never over what an earlier run came to.
+    pub fn skip(&self, settings: &mut Settings) {
+        let asked = settings
+            .audio_profile(&self.output.id)
+            .and_then(|p| p.asked);
+        if asked.is_none() {
+            keep(settings, &self.output, Asked::Skipped);
+        }
+    }
+}
+
+fn keep(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {
+    let initial = settings.audio_offset;
+    Settings::touch_profile(&mut settings.audio_profiles, output, initial).asked = Some(asked);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddi_platform::AudioLink;
+    use ddi_platform::devices::{desktop_audio_id, web_audio_id};
+
+    fn on() -> Settings {
+        Settings {
+            sound_check: true,
+            ..Settings::default()
+        }
+    }
+
+    fn web(base: u32, out: u32) -> DeviceFingerprint {
+        DeviceFingerprint::new(
+            web_audio_id(48_000, base, out),
+            DeviceFacts::Audio {
+                name: None,
+                rate: 48_000,
+                latency_ms: base + out,
+                link: Some(AudioLink::guess(out, base)),
+            },
+        )
+    }
+
+    fn desktop(name: &str, ms: u32) -> DeviceFingerprint {
+        DeviceFingerprint::new(
+            desktop_audio_id("CoreAudio", name, 44_100, (ms + 2) / 5 * 5),
+            DeviceFacts::Audio {
+                name: Some(name.into()),
+                rate: 44_100,
+                latency_ms: ms,
+                link: None,
+            },
+        )
+    }
+
+    fn measured(verdict: Verdict, mean: f64) -> Measured {
+        Measured {
+            verdict,
+            mean,
+            sd: 0.01,
+            hits: 15,
+            misses: 0,
+        }
+    }
+
+    fn check(output: &DeviceFingerprint) -> Check {
+        Check::wanted(&on(), Some(output.clone()), Next::Songs).expect("asked")
+    }
+
+    /// The first requirement: with the switch off nothing is asked, and
+    /// the settings are stored as they were before it.
+    #[test]
+    fn off_nothing_is_asked_nor_stored() {
+        let mut s = Settings::default();
+        assert!(!s.sound_check);
+        for output in [web(10, 200), web(10, 0), desktop("Headset", 205)] {
+            assert_eq!(why(&s, &output), None);
+            assert_eq!(Check::wanted(&s, Some(output.clone()), Next::Songs), None);
+            Settings::touch_profile(&mut s.audio_profiles, &output, 0.0);
+        }
+        let text = serde_json::to_string(&s).unwrap();
+        assert!(
+            !text.contains("sound_check") && !text.contains("asked"),
+            "{text}"
+        );
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(serde_json::to_string(&back).unwrap(), text);
+    }
+
+    #[test]
+    fn a_long_report_or_none_is_asked_about() {
+        let s = on();
+        for (output, want) in [
+            (web(10, 15), None),
+            (web(10, 35), None),
+            (web(10, 40), Some(Why::Late(50))),
+            (web(10, 160), Some(Why::Late(170))),
+            // Its own delay known, the output's not.
+            (web(10, 0), Some(Why::Unknown)),
+            (web(0, 0), Some(Why::Unknown)),
+            (desktop("Speakers", 12), None),
+            (desktop("Speakers", 49), None),
+            (desktop("Headset", 205), Some(Why::Late(205))),
+            (desktop("Odd", 0), Some(Why::Unknown)),
+            // Of no shell's form: nothing is known to be wrong.
+            (DeviceFingerprint::new("audio:x", "a test's"), None),
+        ] {
+            assert_eq!(why(&s, &output), want, "{}", output.id);
+        }
+        assert_eq!(Check::wanted(&s, None, Next::Songs), None, "no sound");
+    }
+
+    #[test]
+    fn an_output_with_an_answer_is_not_asked_about() {
+        let headset = desktop("Headset", 205);
+        // An offset set by hand for every output, or for this one.
+        let mut s = on();
+        s.audio_offset = 0.02;
+        assert_eq!(why(&s, &headset), None);
+        let mut s = on();
+        Settings::touch_profile(&mut s.audio_profiles, &headset, 0.0);
+        assert!(why(&s, &headset).is_some(), "only seen");
+        s.audio_profiles[0].offset = -0.01;
+        assert_eq!(why(&s, &headset), None);
+        // Calibrated to nothing.
+        let mut s = on();
+        Settings::set_profile_offset(&mut s.audio_profiles, &headset, 0.0);
+        assert_eq!(why(&s, &headset), None);
+        // Asked, whatever came of it; another output still is.
+        for asked in [Asked::Set, Asked::Fine, Asked::Skipped, Asked::Failed] {
+            let mut s = on();
+            keep(&mut s, &headset, asked);
+            let text = serde_json::to_string(&s).unwrap();
+            let s: Settings = serde_json::from_str(&text).unwrap();
+            assert_eq!(s.audio_profiles[0].asked, Some(asked));
+            assert_eq!(why(&s, &headset), None);
+            // Its report a little different at the next start.
+            assert_eq!(why(&s, &desktop("Headset", 198)), None);
+            assert!(why(&s, &desktop("Another", 205)).is_some());
+        }
+        // An answer of a later build is no answer, and loses no settings.
+        let mut s = on();
+        keep(&mut s, &headset, Asked::Fine);
+        let text = serde_json::to_string(&s)
+            .unwrap()
+            .replace("\"fine\"", "\"maybe\"");
+        let s: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            (s.audio_profiles.len(), s.audio_profiles[0].asked),
+            (1, None)
+        );
+    }
+
+    /// A result sets that output's sound offset, and nothing else.
+    #[test]
+    fn a_result_sets_the_output_s_offset_alone() {
+        let headset = desktop("Headset", 205);
+        let mut s = on();
+        let end =
+            check(&headset).settle(&mut s, measured(Verdict::Off, 0.15), Some(&headset), false);
+        assert_eq!(end, End::Set(0.15));
+        let p = &s.audio_profiles[0];
+        assert_eq!(
+            (p.offset, p.calibrated, p.asked),
+            (0.15, true, Some(Asked::Set))
+        );
+        let rest = Settings {
+            audio_profiles: Vec::new(),
+            ..s.clone()
+        };
+        assert_eq!(rest, on());
+        // Any other end sets no offset.
+        for (verdict, end, asked) in [
+            (Verdict::Fine, End::Fine, Asked::Fine),
+            (Verdict::Silent, End::Silent, Asked::Failed),
+            (Verdict::TooLate, End::TooLate, Asked::Failed),
+            (Verdict::Uneven, End::Uneven { again: true }, Asked::Failed),
+        ] {
+            let mut s = on();
+            let mut c = check(&headset);
+            assert_eq!(c.settle(&mut s, measured(verdict, 0.2), None, false), end);
+            let p = &s.audio_profiles[0];
+            assert_eq!((p.offset, p.calibrated, p.asked), (0.0, false, Some(asked)));
+            // Skipped after it: what it came to stays.
+            c.skip(&mut s);
+            assert_eq!(s.audio_profiles[0].asked, Some(asked));
+        }
+    }
+
+    #[test]
+    fn one_retry_after_an_uneven_run_and_none_kept_of_a_changed_output() {
+        let headset = desktop("Headset", 205);
+        let mut s = on();
+        let mut c = check(&headset);
+        let uneven = measured(Verdict::Uneven, 0.0);
+        assert_eq!(
+            c.settle(&mut s, uneven, None, false),
+            End::Uneven { again: true }
+        );
+        assert_eq!(
+            c.settle(&mut s, uneven, None, false),
+            End::Uneven { again: false }
+        );
+        // Tried again with a result: that is what is kept.
+        let mut s = on();
+        let mut c = check(&headset);
+        c.settle(&mut s, uneven, None, false);
+        assert_eq!(
+            c.settle(&mut s, measured(Verdict::Off, 0.1), None, false),
+            End::Set(0.1)
+        );
+        assert_eq!(s.audio_profiles[0].asked, Some(Asked::Set));
+
+        let mut s = on();
+        let end = check(&headset).settle(&mut s, measured(Verdict::Off, 0.1), None, true);
+        assert_eq!((end, s), (End::DeviceChanged, on()));
+        // Skipped: kept, and nothing set.
+        let mut s = on();
+        check(&headset).skip(&mut s);
+        let p = &s.audio_profiles[0];
+        assert_eq!((p.offset, p.asked), (0.0, Some(Asked::Skipped)));
+    }
+}

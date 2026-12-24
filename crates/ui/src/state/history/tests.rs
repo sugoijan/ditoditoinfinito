@@ -1350,6 +1350,7 @@ fn a_replay_is_drawn_as_played_on_this_devices_settings() {
         facts: None,
         offset: 0.05,
         calibrated: true,
+        asked: None,
         last_seen: 0.0,
     });
     here.sound_output = Some(crate::state::settings::SoundOutput {

@@ -21,5 +21,6 @@ pub mod room;
 pub mod select_view;
 pub mod settings;
 pub mod share_access;
+pub mod sound_check;
 pub mod sound_preview;
 pub mod twitch;

@@ -621,6 +621,16 @@ pub struct Settings {
         deserialize_with = "ddi_engine::lenient"
     )]
     pub press_correction: bool,
+    /// The game asks for a short check of a sound output that may be heard
+    /// late, once, from the start menu (an experiment, the experimental
+    /// settings' `sound.check`, Off by default:
+    /// `crate::state::sound_check`; every name PROPOSED). Left out of the
+    /// stored settings while Off.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub sound_check: bool,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
     /// what the next practice room starts with
@@ -1289,6 +1299,8 @@ pub const FIELD_FILTERS: [f32; 4] = [0.0, 0.4, 0.6, 0.8];
 
 /// Song offsets are clamped to this many seconds either way.
 pub const MAX_SONG_OFFSET: f64 = 1.0;
+/// The largest offset of a device, on each side, seconds.
+pub const MAX_DEVICE_OFFSET: f64 = 0.5;
 
 /// The computer's sound outputs, as the system listed them: those one can
 /// choose in Settings.
@@ -1339,6 +1351,15 @@ pub struct OffsetProfile {
     /// Whether a calibration run produced this value (as opposed to a copied
     /// or default one).
     pub calibrated: bool,
+    /// What came of the check the game asked for on this sound output
+    /// (`crate::state::sound_check`, an experiment): asked once, then
+    /// never again. Left out where it never was.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub asked: Option<crate::state::sound_check::Asked>,
     /// Last time this device was seen or calibrated (ms since epoch).
     pub last_seen: f64,
 }
@@ -1449,6 +1470,7 @@ impl Default for Settings {
             log_json: false,
             stills_ahead_off: false,
             press_correction: false,
+            sound_check: false,
             practice_roster: None,
             hosting: None,
             usage_stats: true,
@@ -2090,6 +2112,7 @@ impl Settings {
                     facts: Some(fp.facts.clone()),
                     offset: initial,
                     calibrated: false,
+                    asked: None,
                     last_seen: now,
                 });
                 profiles.len() - 1
@@ -2109,7 +2132,7 @@ impl Settings {
         offset: f64,
     ) {
         let p = Self::touch_profile(profiles, fp, offset);
-        p.offset = offset.clamp(-0.5, 0.5);
+        p.offset = offset.clamp(-MAX_DEVICE_OFFSET, MAX_DEVICE_OFFSET);
         p.calibrated = true;
     }
 
@@ -2274,7 +2297,7 @@ pub fn same_audio_device(a: &str, b: &str) -> bool {
 /// `audio:<rate>:<base>:<out>`, desktop's
 /// `audio:<host>:<device>:<rate>:<bucket>` (`ddi-desktop`'s
 /// `Audio::fingerprint`): everything before the last field, and it.
-fn audio_parts(id: &str) -> Option<(&str, i64)> {
+pub(crate) fn audio_parts(id: &str) -> Option<(&str, i64)> {
     let rest = id.strip_prefix("audio:")?;
     let (path, out) = rest.rsplit_once(':')?;
     // The web's form has its rate and base latency before it.
@@ -2313,6 +2336,7 @@ mod tests {
             facts: None,
             offset: 0.01,
             calibrated: true,
+            asked: None,
             last_seen: 0.0,
         };
         let list = vec![

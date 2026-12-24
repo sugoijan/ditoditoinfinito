@@ -804,6 +804,51 @@ pages-calibration-run-audio-hint = クリック音に合わせて、どれかの
 pages-calibration-run-combined-hint = 普段どおりにプレイしてください。自動で調整し、確かな値が出ると止まります。
     .advanced = 普段どおりにプレイしてください。自動で調整し、測定値が安定すると止まります。
 
+## The check of a sound output the game asks for.
+
+pages-sound-check-title = 音を確認しましょう
+
+pages-sound-check-what = { $input ->
+    [pad] クリック音が3回鳴って、1回休み、というリズムが流れます。クリックのたびに、どれかのボタンを押してください。
+    [touch] クリック音が3回鳴って、1回休み、というリズムが流れます。クリックのたびに、矢印のところをタップしてください。
+   *[keys] クリック音が3回鳴って、1回休み、というリズムが流れます。クリックのたびに、どれかのキーを押してください。
+}
+
+pages-sound-check-why = { $why ->
+    [late] { $device }。この出力で一度だけ確認します。出力遅延がこれほど長いと、報告された値が実際より短いことがよくあります。
+   *[unknown] { $device }。この出力で一度だけ確認します。出力遅延が報告されないため、遅れがあっても補正されません。
+}
+
+pages-sound-check-skip = スキップ
+
+pages-sound-check-go-on = 進む
+
+pages-sound-check-again = もう一度
+
+pages-sound-check-full = 詳しいキャリブレーション
+
+pages-sound-check-set = 完了しました。ここでは音が遅れて届くので、その分をゲームが補正します。
+
+pages-sound-check-set-early = 完了しました。ここでは音が思ったより早く届くので、その分をゲームが補正します。
+
+pages-sound-check-fine = 音に問題はありません。
+
+pages-sound-check-silent = 聞こえませんか？音量を確認してください。
+
+pages-sound-check-uneven = うまく合わせられなかったようです。もう一度試しますか？
+
+pages-sound-check-uneven-again = うまく合わせられなかったようです。何も変更していません。
+
+pages-sound-check-too-late = ここでは音がとても遅れて届いているようです。別のヘッドホンやスピーカーを試してください。
+
+pages-sound-check-device-changed = 途中で音の出力先が変わりました。もう一度試しますか？
+
+pages-sound-check-measured = 測定値 { $ms } ms、ばらつき { $spread } ms（クリック{ $clicks }回中{ $hits }回）
+
+pages-sound-check-offset = この出力の音声オフセットは{ $ms } msになりました。
+
+pages-sound-check-by-hand = 何も設定していません。音声オフセットは「設定 → サウンド」で±{ $ms } msまで手動で設定できます。
+
 ## The experimental settings screen.
 
 pages-experimental-title = 実験的な設定

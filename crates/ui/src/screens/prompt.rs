@@ -304,6 +304,13 @@ pub struct PromptState {
     /// muted by design; the sound tests' cards have it: their click track
     /// plays at the volume, round AD).
     pub without_volume: bool,
+    /// The check of a sound output the game asked for
+    /// (`super::sound_check`): what to press is said for the input in use,
+    /// and Back is Skip.
+    pub sound_check: bool,
+    /// Seconds the step's card shows before its first action is taken by
+    /// itself (nothing on it to decide); `None`: it waits.
+    pub card_ends: Option<f32>,
     pub version: u64,
 }
 
@@ -336,6 +343,7 @@ impl PromptState {
     pub fn set_step(&mut self, step: PromptStep) {
         if self.step != step {
             self.step = step;
+            self.card_ends = None;
             self.version += 1;
         }
     }
@@ -973,6 +981,15 @@ const SMALL: f32 = 13.0;
 /// A play option's row's height.
 const OPTION_ROW: f32 = 28.0;
 
+/// What leaves the prompt: Back, or the asked check's Skip.
+fn back_label(state: &PromptState) -> UiText {
+    if state.sound_check {
+        msg::pages::sound_check_skip()
+    } else {
+        msg::common::back()
+    }
+}
+
 /// The prompt's play options as tests read them (`id=value`).
 fn st_options(st: &PromptState) -> Vec<String> {
     st.options
@@ -1405,7 +1422,7 @@ impl PromptScreen {
             } else {
                 (
                     self.room_start_label().unwrap_or_else(msg::prompt::start),
-                    msg::common::back(),
+                    back_label(&state),
                     msg::prompt::hint_activate(),
                 )
             };
@@ -1530,7 +1547,14 @@ impl PromptScreen {
             c.push(left(title, 24.0, y));
             y += TITLE * 0.6 + 4.0;
         }
-        if !i.artist.is_empty() {
+        // The sound check's result says it all.
+        let result = state.sound_check && matches!(state.step, PromptStep::Card { .. });
+        if state.sound_check {
+            if !result {
+                let what = super::sound_check::what(cx.hints().source());
+                line(&mut c, "Artist", &what, BODY, 400, "Text", &mut y);
+            }
+        } else if !i.artist.is_empty() {
             line(&mut c, "Artist", &i.artist, BODY, 400, "Muted", &mut y);
         }
         if !i.chart.is_empty() {
@@ -1563,6 +1587,7 @@ impl PromptScreen {
         // A watched stage has no options: its watching line shows instead.
         let watched = i.watched;
         if !i.mods.is_empty()
+            && !result
             && (state.step != PromptStep::Ready || state.options.is_empty() || watched)
         {
             line(&mut c, "Mods", &i.mods, SMALL, 400, "Muted", &mut y);
@@ -1744,7 +1769,7 @@ impl PromptScreen {
         y += 14.0;
         // The step.
         let mut buttons: Vec<(String, String, &str)> = Vec::new();
-        let back = || ("Back".to_string(), msg::common::back().into(), "Button");
+        let back = || ("Back".to_string(), back_label(state).into(), "Button");
         match &state.step {
             // Not a card: the loading screen (`tree`).
             PromptStep::Loading => {}
@@ -2088,6 +2113,29 @@ impl PromptScreen {
             if let Some(d) = crate::hit::find_mut(root, &format!("LoadingDot{i}")) {
                 call(d, "diffusealpha", &[if i < dots { 1.0 } else { 0.0 }]);
             }
+        }
+    }
+
+    /// A card with nothing to decide goes on by itself
+    /// ([`PromptState::card_ends`]).
+    fn tick_card(&mut self, dt: f32, cx: &mut Cx) {
+        let first = {
+            let mut st = self.state.borrow_mut();
+            let Some(left) = st.card_ends.as_mut() else {
+                return;
+            };
+            *left -= dt;
+            if *left > 0.0 {
+                return;
+            }
+            st.card_ends = None;
+            match &st.step {
+                PromptStep::Card { actions, .. } => actions.first().map(|(id, _)| id.clone()),
+                _ => None,
+            }
+        };
+        if let Some(id) = first {
+            self.choose(PromptChoice::Action(id), cx);
         }
     }
 
@@ -2621,6 +2669,7 @@ impl Screen for PromptScreen {
                 && st.step == PromptStep::Ready
                 && !self.covered())
             || st.done
+            || st.card_ends.is_some()
             || self.counting().is_some()
             || self.room_gesture_animating()
             || (self.countdown == Countdown::Off && (st.countdown.is_some() || st.no_card))
@@ -2733,6 +2782,7 @@ impl Screen for PromptScreen {
         self.room_update(dt, root, cx);
         self.room_gesture_update(dt, root, cx);
         self.tick_countdown(dt, root, cx);
+        self.tick_card(dt, cx);
         self.volume.update(cx.time(), root, reduced);
         // Built again only while it moves: any other change bumps the
         // version, which builds the whole tree below.

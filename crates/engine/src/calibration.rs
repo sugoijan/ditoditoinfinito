@@ -11,6 +11,8 @@
 //! Once at least [`MIN_RESIDUAL`] counted hits after the last correction have
 //! a trimmed mean within noise, the test has converged.
 
+pub mod rough;
+
 /// Hits per adjustment round.
 pub const BATCH: usize = 8;
 /// Residual hits needed before convergence can be declared.

@@ -5372,6 +5372,7 @@ fn a_known_devices_dial_forgets_it() {
         facts: Some(ddi_platform::DeviceFacts::Described(id.into())),
         offset: 0.012,
         calibrated: true,
+        asked: None,
         last_seen: 0.0,
     };
     let settings = Settings {
@@ -5428,6 +5429,7 @@ fn the_devices_in_use_are_marked_among_the_known() {
         facts: None,
         offset: 0.012,
         calibrated,
+        asked: None,
         last_seen,
     };
     let settings = Settings {
@@ -5522,6 +5524,7 @@ fn a_default_offsets_dial_forgets_the_devices_of_its_kind() {
         facts: Some(ddi_platform::DeviceFacts::Described(id.into())),
         offset: 0.012,
         calibrated: true,
+        asked: None,
         last_seen: 0.0,
     };
     for (row, kind) in [("audio_offset", "audio"), ("visual_offset", "display")] {

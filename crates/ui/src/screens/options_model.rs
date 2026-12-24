@@ -4645,20 +4645,24 @@ impl DeviceMark {
 /// else from what its id says (a profile kept before), else its
 /// description as stored (data).
 pub(crate) fn device_name(p: &crate::state::settings::OffsetProfile) -> UiText {
+    use ddi_platform::DeviceFacts;
+    (p.facts.clone().and_then(facts_name))
+        .or_else(|| DeviceFacts::from_id(&p.id).and_then(facts_name))
+        .unwrap_or_else(|| UiText::data(&p.label))
+}
+
+/// A device by what its fingerprint says of it (`None`: a description
+/// alone).
+pub(crate) fn facts_name(facts: ddi_platform::DeviceFacts) -> Option<UiText> {
     use ddi_l10n::msg::devices as d;
     use ddi_platform::{AudioLink, DeviceFacts};
-    let facts = p
-        .facts
-        .clone()
-        .filter(|f| !matches!(f, DeviceFacts::Described(_)))
-        .or_else(|| DeviceFacts::from_id(&p.id));
-    match facts {
-        Some(DeviceFacts::Audio {
+    Some(match facts {
+        DeviceFacts::Audio {
             name,
             rate,
             latency_ms,
             link,
-        }) => {
+        } => {
             let khz = f64::from(rate) / 1000.0;
             match name {
                 // The device's own name, as the system gives it.
@@ -4675,13 +4679,13 @@ pub(crate) fn device_name(p: &crate::state::settings::OffsetProfile) -> UiText {
                 ),
             }
         }
-        Some(DeviceFacts::Display {
+        DeviceFacts::Display {
             name,
             width,
             height,
             scale_percent,
             refresh_hz,
-        }) => {
+        } => {
             // Sizes as strings: a pixel count is never grouped (1,920).
             let (w, h) = (width.to_string(), height.to_string());
             let scale = f64::from(scale_percent) / 100.0;
@@ -4691,8 +4695,8 @@ pub(crate) fn device_name(p: &crate::state::settings::OffsetProfile) -> UiText {
                 (None, None) => d::display(w, h, scale),
             }
         }
-        Some(DeviceFacts::Described(_)) | None => UiText::data(&p.label),
-    }
+        DeviceFacts::Described(_) => return None,
+    })
 }
 
 const SPEED_SOURCES: [Labeled<SpeedSource>; 2] = [
@@ -5029,6 +5033,7 @@ mod tests {
             facts: None,
             offset: 0.0,
             calibrated: false,
+            asked: None,
             last_seen: 0.0,
         };
         let profiles = [
