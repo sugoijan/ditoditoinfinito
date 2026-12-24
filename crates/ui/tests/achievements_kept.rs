@@ -850,11 +850,6 @@ fn told(cap: &ddi_log::testing::Capture) -> Vec<String> {
         .collect()
 }
 
-fn label(song: &str, l: ddi_chart::Difficulty) -> usize {
-    let mut charts = originals(song).into_iter();
-    charts.find(|c| c.1 == l).expect("a chart of that label").0
-}
-
 const EXPLORATION: [&str; 5] = [
     "FREEPLAY_CLEAR",
     "SONG_VARIETY",
@@ -872,19 +867,15 @@ fn fail_off(m: Made) -> Made {
 
 /// Every Freeplay goal is awarded once, at the play that earns it, and
 /// told once; the same plays made again award nothing, in this run or the
-/// next. Hidden and Sudden wants both in one play.
+/// next. Hidden and Sudden comes with the second of its two plays.
 #[test]
 fn every_goal_is_awarded_once_as_the_play_that_earns_it_ends() {
-    use ddi_chart::Difficulty as Label;
     let songs = bundled();
     let values = new_player();
     let store = Rc::new(MemoryPlayStore::default());
     let plays = run(&values, &store);
     let cap = ddi_log::testing::capture("debug");
-    let mut all = made_up(&songs);
-    let mut both = made("sweeteners", label("sweeteners", Label::Beginner));
-    both.options.appearance = Appearance::HiddenSudden;
-    all.push(both);
+    let all = made_up(&songs);
     for (i, m) in all.iter().enumerate() {
         let before = awarded();
         play_here(&plays, &songs, m, 1_000.0 * (i + 1) as f64);
@@ -899,7 +890,7 @@ fn every_goal_is_awarded_once_as_the_play_that_earns_it_ends() {
             ("MIRROR_CLEAR", o.transform.turn == Turn::Mirror),
             ("REVERSE_CLEAR", o.scroll.reverse),
             ("STEALTH_CLEAR", o.appearance == Appearance::Stealth),
-            ("HIDDEN_SUDDEN", o.appearance == Appearance::HiddenSudden),
+            ("HIDDEN_SUDDEN", o.appearance == Appearance::Sudden),
             ("FREEPLAY_CLEAR", i == 0),
             ("CHART_VARIETY", i == 9),
         ] {
@@ -1252,6 +1243,212 @@ fn a_hold_never_judged_is_none_of_hold_on_s() {
     assert_eq!(play(10, false, 2.5), (9, false));
 }
 
+/// `song`'s first original chart, cleared as `look`.
+fn looked(song: &str, look: Appearance) -> Made {
+    let mut m = made(song, originals(song)[0].0);
+    m.options.appearance = look;
+    m
+}
+
+/// The value the awards are kept in; null where nothing is.
+fn stored() -> serde_json::Value {
+    storage::get(Area::Local, KEY).map_or(serde_json::Value::Null, |t| {
+        serde_json::from_str(&t).unwrap()
+    })
+}
+
+/// How many charts are kept as cleared with Hidden, and with Sudden.
+fn halves() -> (usize, usize) {
+    let v = stored();
+    let half = |name: &str| v["hidden_sudden"][name].as_array().map_or(0, Vec::len);
+    (half("hidden"), half("sudden"))
+}
+
+fn has_hidden_sudden() -> bool {
+    awarded_ids().iter().any(|i| i == "HIDDEN_SUDDEN")
+}
+
+/// Hidden and Sudden is earned by two plays of a chart, in either order,
+/// as the second ends. The first is kept as a half, whatever becomes of
+/// the play: removed, the history forgotten, the game started again. It is
+/// no award, and never told.
+#[test]
+fn hidden_and_sudden_is_earned_by_two_plays() {
+    use Appearance::{Hidden, Sudden, Visible};
+    let songs = bundled();
+    let (a, b) = ("beatucada", "into-my-dream");
+    let said = |cap: &ddi_log::testing::Capture| {
+        let records = cap.records();
+        let ours = records.iter().filter(|r| r.target == "ddi::achievements");
+        ours.count()
+    };
+    for (first, second, half) in [(Hidden, Sudden, (1, 0)), (Sudden, Hidden, (0, 1))] {
+        for forgotten in [false, true] {
+            let values = new_player();
+            let store = Rc::new(MemoryPlayStore::default());
+            let plays = run(&values, &store);
+            let cap = ddi_log::testing::capture("debug");
+            // What the two charts earn plainly, first.
+            play_here(&plays, &songs, &looked(a, Visible), 100.0);
+            play_here(&plays, &songs, &looked(b, Visible), 200.0);
+            assert!(stored()["hidden_sudden"].is_null());
+            let ids = awarded_ids();
+            let records = said(&cap);
+            play_here(&plays, &songs, &looked(a, first), 1_000.0);
+            assert_eq!(halves(), half);
+            // The same half again changes nothing.
+            let kept = stored();
+            play_here(&plays, &songs, &looked(a, first), 2_000.0);
+            assert_eq!(stored(), kept);
+            // Another chart's other half does not go with it.
+            play_here(&plays, &songs, &looked(b, second), 3_000.0);
+            assert_eq!(halves(), (1, 1));
+            assert_eq!(awarded_ids(), ids);
+            assert_eq!(said(&cap), records, "a half is not told");
+            if forgotten {
+                plays.remove_all(|r| r.unwrap());
+            }
+            let plays = run(&values, &store);
+            assert_eq!(plays.history().is_empty(), forgotten);
+            assert_eq!(halves(), (1, 1));
+            play_here(&plays, &songs, &looked(a, second), 4_000.0);
+            let hs = ("HIDDEN_SUDDEN".to_string(), 4_000);
+            assert_eq!(awarded().iter().filter(|a| **a == hs).count(), 1);
+            assert_eq!(told(&cap).last().unwrap(), "HIDDEN_SUDDEN");
+            // Awarded, there is nothing left to remember.
+            let kept = stored();
+            let more = looked("some-things-must", first);
+            play_here(&plays, &songs, &more, 5_000.0);
+            assert_eq!(stored()["hidden_sudden"], kept["hidden_sudden"]);
+        }
+    }
+}
+
+/// Both at once are both halves.
+#[test]
+fn hidden_and_sudden_at_once_earns_it_alone() {
+    let songs = bundled();
+    let plays = run(&new_player(), &Default::default());
+    let both = looked("beatucada", Appearance::HiddenSudden);
+    play_here(&plays, &songs, &both, 1_000.0);
+    assert!(has_hidden_sudden());
+}
+
+/// A play that does not meet the goal's other conditions is no half: a
+/// failed one, one whose life ran out, a quit, an assisted one, the
+/// game's own, and one brought in, before or between the others.
+#[test]
+fn only_a_play_that_meets_the_goal_is_a_half() {
+    let songs = bundled();
+    let hidden = looked("beatucada", Appearance::Hidden);
+    let sudden = looked("beatucada", Appearance::Sudden);
+    let press = |press| Made {
+        press,
+        ..hidden.clone()
+    };
+    let mut assisted = hidden.clone();
+    assisted.options.transform.no_holds = true;
+    let mut plain = hidden.clone();
+    plain.options.appearance = Appearance::Visible;
+    let import = |plays: &Rc<Plays>, m: &Made| {
+        let (store, other) = history();
+        keep(&other, &songs, m, 500.0);
+        let mut import = PlayImport::new(Vec::new());
+        import.push(ddi_ui::state::history::export_lines(&entries(&store)).as_bytes());
+        import.finish();
+        plays.import(import.take(), |r| assert_eq!(r.unwrap(), (1, 0)));
+    };
+    for no_half in [
+        press(Press::Nothing),
+        fail_off(press(Press::Nothing)),
+        press(Press::Quit),
+        assisted,
+        Made {
+            autoplay: true,
+            ..hidden.clone()
+        },
+        plain,
+    ] {
+        let plays = run(&new_player(), &Default::default());
+        play_here(&plays, &songs, &no_half, 1_000.0);
+        assert!(stored()["hidden_sudden"].is_null(), "{no_half:?}");
+        play_here(&plays, &songs, &sudden, 2_000.0);
+        assert_eq!(halves(), (0, 1));
+        assert!(!has_hidden_sudden(), "{no_half:?}");
+    }
+    let plays = run(&new_player(), &Default::default());
+    play_here(&plays, &songs, &sudden, 1_000.0);
+    import(&plays, &hidden);
+    play_here(&plays, &songs, &sudden, 2_000.0);
+    assert_eq!(halves(), (0, 1));
+    assert!(!has_hidden_sudden());
+    // Its own second half, the import between them.
+    play_here(&plays, &songs, &hidden, 3_000.0);
+    assert!(has_hidden_sudden());
+}
+
+/// The halves beside what is stored already: a list written before there
+/// were any reads and gains them; what is there and not known stays, in
+/// the halves too; and where they do not read they are left as they are,
+/// and the goals awarded all the same.
+#[test]
+fn the_halves_are_added_to_what_is_stored() {
+    let songs = bundled();
+    let hidden = looked("beatucada", Appearance::Hidden);
+    let sudden = looked("beatucada", Appearance::Sudden);
+    let song = find_song(&songs, "beatucada");
+    let chart = chart_key("beatucada", song, hidden.index)
+        .digest
+        .to_string();
+    let every: Vec<_> = Rules::launch()
+        .goals()
+        .iter()
+        .filter(|g| g.id != GoalId::HiddenSudden)
+        .map(|g| serde_json::json!({"id": g.id.id(), "at": 5}))
+        .collect();
+    let list = |halves: Option<serde_json::Value>| {
+        let mut v = serde_json::json!({"version": 1, "awarded": every, "later": [7]});
+        if let Some(h) = halves {
+            v["hidden_sudden"] = h;
+        }
+        v
+    };
+    let after = |stored_before: &serde_json::Value, m: &Made| {
+        let plays = run(&new_player(), &Default::default());
+        storage::set(Area::Local, KEY, &stored_before.to_string()).unwrap();
+        play_here(&plays, &songs, m, 9_000.0);
+        stored()
+    };
+    let with_award = |mut v: serde_json::Value| {
+        let award = serde_json::json!({"id": "HIDDEN_SUDDEN", "at": 9_000});
+        v["awarded"].as_array_mut().unwrap().push(award);
+        v
+    };
+    let hidden_kept = list(Some(serde_json::json!({"hidden": [&chart], "sudden": []})));
+    assert_eq!(after(&list(None), &hidden), hidden_kept);
+    let both = serde_json::json!({"hidden": [&chart], "sudden": [&chart]});
+    assert_eq!(after(&hidden_kept, &sudden), with_award(list(Some(both))));
+    // Unknown entries and another half.
+    let odd = |sudden: serde_json::Value| {
+        let h = serde_json::json!({"hidden": ["x", 7, &chart], "tilted": ["y"], "sudden": sudden});
+        list(Some(h))
+    };
+    assert_eq!(
+        after(&odd(serde_json::json!([null])), &sudden),
+        with_award(odd(serde_json::json!([null, &chart])))
+    );
+    // Halves that do not read.
+    for h in [
+        serde_json::json!([1]),
+        serde_json::json!({"hidden": 3, "sudden": 4}),
+    ] {
+        let broken = list(Some(h));
+        assert_eq!(after(&broken, &hidden), broken);
+        let both = looked("beatucada", Appearance::HiddenSudden);
+        assert_eq!(after(&broken, &both), with_award(broken));
+    }
+}
+
 /// Plays brought in award nothing as they come. The next play made here
 /// that reaches its results, even a failed one, awards the exploration
 /// goals they count toward, and none of the modifiers' or the skill's.
@@ -1514,7 +1711,7 @@ fn what_the_list_holds_that_this_build_does_not_know_is_kept() {
     let songs = bundled();
     let values = new_player();
     let plays = run(&values, &Default::default());
-    let list = r#"{"version":1,"later":[7],"awarded":[{"id":"A_LATER_GOAL","at":5,"by":"x"},{"id":"FREEPLAY_CLEAR","at":6},3]}"#;
+    let list = r#"{"version":1,"later":[7],"awarded":[{"id":"A_LATER_GOAL","at":5,"by":"x"},{"id":"FREEPLAY_CLEAR","at":6},3],"hidden_sudden":{"hidden":["x"]}}"#;
     storage::set(Area::Local, KEY, list).unwrap();
     let mut m = made("beatucada", originals("beatucada")[0].0);
     m.options.transform.turn = Turn::Mirror;
@@ -1536,7 +1733,7 @@ fn what_the_list_holds_that_this_build_does_not_know_is_kept() {
 #[test]
 fn a_list_that_does_not_read_is_left_as_it_is() {
     let songs = bundled();
-    let m = made("beatucada", originals("beatucada")[0].0);
+    let m = looked("beatucada", Appearance::Hidden);
     for list in [
         "{nope",
         "[]",

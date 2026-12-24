@@ -9,19 +9,21 @@
 //! here, so the history is never asked for them: a kept play is asked as an
 //! imported one ([`Origin::Imported`]) and counts toward the exploration
 //! goals alone, which imports may earn. Hidden and Sudden is asked of the
-//! live play too, so only a play with both on at once earns it.
+//! live play too, and two plays of a chart may earn it, a half each: so a
+//! half is kept as its play ends ([`Halves`]). A half is no award, and is
+//! never told.
 //!
 //! Kept under [`KEY`] in the device's local storage: each goal awarded, by
-//! its stable id, and when. That is what makes an award happen once and
-//! outlive the plays behind it: a play removed, or the history forgotten,
-//! takes nothing back.
+//! its stable id, and when, and the halves. That is what makes an award
+//! happen once and outlive the plays behind it: a play removed, or the
+//! history forgotten, takes nothing back.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
 use ddi_achievements::play::{life_counts, life_ran_out};
-use ddi_achievements::{ClearFact, FreeplayPlay, GoalId, Group, Origin, Progress, Rules};
-use ddi_engine::{Appearance, FailType, Results, RulesetKey};
+use ddi_achievements::{ClearFact, FreeplayPlay, GoalId, Group, Halves, Origin, Progress, Rules};
+use ddi_engine::{FailType, Results, RulesetKey};
 use ddi_platform::storage::{self, Area};
 use serde_json::{Map, Value, json};
 
@@ -35,15 +37,20 @@ pub const KEY: &str = "ddi.achievements.v1";
 /// The version of the value under [`KEY`].
 const VERSION: u64 = 1;
 
+/// The field of the value that keeps the halves of Hidden and Sudden.
+const HALVES: &str = "hidden_sudden";
+
 /// Kept plays read from the store as one play ends, at most, to learn
 /// whether their life ran out ([`Lives`]).
 pub(super) const READ_AT_ONCE: usize = 4;
 
 /// The goals awarded, as stored: `{"version": 1, "awarded": [{"id":
 /// "FREEPLAY_CLEAR", "at": <milliseconds since the Unix epoch>}, …]}`, in
-/// the order they were awarded. The value itself, not a reading of it, so
-/// that what a later build wrote (a goal this one has not, another field)
-/// is written back as it was.
+/// the order they were awarded; and, once there is a half of Hidden and
+/// Sudden, `"hidden_sudden": {"hidden": [<chart digest>, …], "sudden":
+/// […]}`. The value itself, not a reading of it, so that what a later
+/// build wrote (a goal this one has not, another field) is written back as
+/// it was.
 struct Awarded(Map<String, Value>);
 
 impl Awarded {
@@ -81,7 +88,41 @@ impl Awarded {
             .collect()
     }
 
-    /// `new` awarded at `at` too, and the list stored.
+    /// The halves of Hidden and Sudden kept, those that read.
+    fn halves(&self) -> Halves {
+        let half = |name: &str| {
+            let charts = self.0.get(HALVES).and_then(|h| h.get(name)?.as_array());
+            charts
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c.as_str()?.parse().ok())
+                .collect()
+        };
+        Halves {
+            hidden: half("hidden"),
+            sudden: half("sudden"),
+        }
+    }
+
+    /// The `halves` not kept yet added. What is there in another shape is
+    /// left as it is, and nothing added to it.
+    fn add_halves(&mut self, halves: &Halves) {
+        let kept = self.halves();
+        for (name, now, kept) in [
+            ("hidden", &halves.hidden, &kept.hidden),
+            ("sudden", &halves.sudden, &kept.sudden),
+        ] {
+            let field = self.0.entry(HALVES).or_insert_with(|| json!({}));
+            let charts = field
+                .as_object_mut()
+                .map(|f| f.entry(name).or_insert_with(|| json!([])));
+            if let Some(charts) = charts.and_then(Value::as_array_mut) {
+                charts.extend(now.difference(kept).map(|c| Value::from(c.to_string())));
+            }
+        }
+    }
+
+    /// `new` awarded at `at` too, and the value stored.
     fn award(mut self, new: &[GoalId], at: f64) -> Result<(), &'static str> {
         if let Some(list) = self.0.get_mut("awarded").and_then(Value::as_array_mut) {
             list.extend(
@@ -134,7 +175,7 @@ fn may_have_run_out(ruleset: &RulesetKey) -> bool {
 
 /// What a kept play may count for: [`ClearFact`] as the history has it,
 /// in its order.
-type Fact<'a> = (ChartDigest, &'a str, &'a str, bool, Appearance);
+type Fact<'a> = (ChartDigest, &'a str, &'a str, bool);
 
 /// The clear a kept play is by its summary alone, if it is one.
 fn clear(s: &PlaySummary) -> Option<Fact<'_>> {
@@ -142,10 +183,7 @@ fn clear(s: &PlaySummary) -> Option<Fact<'_>> {
     if s.autoplay || s.ended != Ending::Finished || w.failed {
         return None;
     }
-    // Drawn only, and read by no goal the history is asked for: a summary
-    // kept before the options were is a clear all the same.
-    let look = s.options.map(|o| o.appearance).unwrap_or_default();
-    Some((s.chart.digest, &s.chart.song, &s.ruleset.id, w.assist, look))
+    Some((s.chart.digest, &s.chart.song, &s.ruleset.id, w.assist))
 }
 
 /// The history's clears: those that are, each once, and the plays that
@@ -172,13 +210,12 @@ fn clears<'a>(history: &'a History, lives: &Lives) -> (Vec<Fact<'a>>, Vec<(Fact<
     (sure, unsure)
 }
 
-fn kept((chart, song, ruleset, assisted, look): Fact<'_>) -> ClearFact {
+fn kept((chart, song, ruleset, assisted): Fact<'_>) -> ClearFact {
     ClearFact {
         chart,
         song: song.to_owned(),
         ruleset: ruleset.to_owned(),
         assisted,
-        look,
         imported: true,
     }
 }
@@ -212,7 +249,8 @@ impl Live<'_> {
 
 /// Awards what is earned now and was not before: by `live`, the play that
 /// just ended, and by the clears kept in `history`; stored, as awarded at
-/// `at` (milliseconds since the Unix epoch), before it is told. The kept
+/// `at` (milliseconds since the Unix epoch), before it is told, with the
+/// halves of Hidden and Sudden the play adds until that is awarded. The kept
 /// plays to read next ([`Lives::read`], then this again): those that would
 /// earn a goal if their life did not run out.
 pub(super) fn award(
@@ -225,13 +263,15 @@ pub(super) fn award(
         ddi_log::debug!(target: "ddi::achievements", why, "no goal awarded");
         Vec::new()
     };
-    let awarded = match Awarded::load() {
+    let mut awarded = match Awarded::load() {
         Ok(a) => a,
         Err(why) => return nothing(why),
     };
     let rules = Rules::launch();
+    let halves = awarded.halves();
     let mut progress = Progress {
         earned: awarded.goals(),
+        halves: halves.clone(),
         ..Progress::default()
     };
     let counting = |p: &Progress| {
@@ -249,11 +289,17 @@ pub(super) fn award(
     if let Some(live) = live {
         new.extend(progress.record_play(&rules, &live.play()));
     }
-    if !new.is_empty() {
+    let half = progress.halves != halves;
+    if half {
+        awarded.add_halves(&progress.halves);
+    }
+    if half || !new.is_empty() {
         new.sort_unstable();
         if let Err(why) = awarded.award(&new, at) {
             return nothing(why);
         }
+    }
+    if !new.is_empty() {
         let ids: Vec<&str> = new.iter().map(|g| g.id()).collect();
         ddi_log::debug!(target: "ddi::achievements", goals = %ids.join(","), "goals awarded");
     }

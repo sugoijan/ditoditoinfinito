@@ -4,7 +4,7 @@
 
 use ddi_achievements::play::check;
 use ddi_achievements::{
-    Boos, FreeplayPlay, GoalId, Group, Miss, Origin, Progress, Rules, Seat, Stage,
+    Boos, FreeplayPlay, GoalId, Group, Halves, Miss, Origin, Progress, Rules, Seat, Stage,
 };
 use ddi_chart::{ChartDigest, Difficulty as Label};
 use ddi_engine::rules::ddi::{self, DdiOptions, Difficulty, Lamp};
@@ -504,14 +504,23 @@ fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
         look: Appearance::Sudden,
         ..play()
     };
-    assert!(has(
-        &earned_by(&[hidden.clone(), sudden.clone()]),
-        GoalId::HiddenSudden
-    ));
-    assert!(!has(
-        &earned_by(std::slice::from_ref(&hidden)),
-        GoalId::HiddenSudden
-    ));
+    for halves in [[&hidden, &sudden], [&sudden, &hidden]] {
+        let mut p = Progress::default();
+        let rules = Rules::launch();
+        for _ in 0..2 {
+            let new = p.record_play(&rules, halves[0]);
+            assert!(!new.contains(&GoalId::HiddenSudden));
+        }
+        // The half alone is what the second play needs.
+        let mut later = Progress {
+            halves: p.halves,
+            ..Progress::default()
+        };
+        assert!(later.recheck(&rules).is_empty());
+        let new = later.record_play(&rules, halves[1]);
+        assert!(new.contains(&GoalId::HiddenSudden));
+        assert_eq!(later.count(&rules, GoalId::HiddenSudden), Some((1, 1)));
+    }
     // On two charts.
     let sudden_elsewhere = on(bundled(Label::Hard), sudden.clone());
     assert!(!has(
@@ -525,9 +534,20 @@ fn now_you_see_it_needs_hidden_and_sudden_on_one_chart_unassisted() {
     };
     assert_eq!(earns(GoalId::HiddenSudden, &assisted), Err(Miss::Assisted));
     assert!(!has(
-        &earned_by(&[hidden.clone(), assisted]),
+        &earned_by(&[hidden.clone(), assisted.clone()]),
         GoalId::HiddenSudden
     ));
+    // No half: assisted, not cleared, brought in.
+    let failed = FreeplayPlay {
+        cleared: false,
+        ..hidden.clone()
+    };
+    let brought = FreeplayPlay {
+        origin: Origin::Imported,
+        ..hidden.clone()
+    };
+    let none = earned_by(&[assisted, failed, brought]);
+    assert_eq!(none.halves, Halves::default());
     // Both at once is each (a rule of its own).
     let both = FreeplayPlay {
         look: Appearance::HiddenSudden,

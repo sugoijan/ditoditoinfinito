@@ -11,7 +11,8 @@
 //! The game asks as a Freeplay play reaches its results
 //! (`ddi_ui::state::achievements`): it builds a [`FreeplayPlay`] from the
 //! finished play ([`FreeplayPlay::of`]) and hands it to a [`Progress`] with
-//! the history's clears; what is newly earned comes back as goal ids.
+//! the history's clears and the halves of Hidden and Sudden it kept
+//! ([`Halves`]); what is newly earned comes back as goal ids.
 //! Nothing asks for the Battle goals yet: a stage's hook would build a
 //! [`Stage`] once the stage's placements are confirmed.
 
@@ -22,5 +23,5 @@ pub mod stage;
 
 pub use goals::{Boos, Goal, GoalId, Group, Rules};
 pub use play::{FreeplayPlay, Miss, Origin};
-pub use progress::{ClearFact, Progress};
+pub use progress::{ClearFact, Halves, Progress};
 pub use stage::{Seat, Stage};
