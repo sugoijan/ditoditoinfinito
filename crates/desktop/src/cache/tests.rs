@@ -657,3 +657,55 @@ fn a_profile_s_rooms_are_as_the_standalone_one_s() {
         assert_eq!(plan::rooms_folders(&root), folders);
     }
 }
+
+/// A link on the way to a profile's rooms leads the emptying of leftover
+/// ones nowhere: `profiles` itself a link is not looked into, and `rooms` a
+/// link in a profile's folder goes as itself. (A profile's folder that is a
+/// link: above.)
+#[cfg(unix)]
+#[test]
+fn a_link_on_the_way_to_a_profile_s_rooms_is_not_followed() {
+    use std::os::unix::fs::symlink;
+    for threaded in [true, false] {
+        // As the start of a run empties them (`crate::share::clear_stores`).
+        let empty = |root: &Path| {
+            for dir in plan::rooms_folders(root) {
+                super::discard_in(root, &dir, threaded).unwrap();
+            }
+            assert!(super::empty_trash(root, &|| false));
+        };
+
+        let root = folder("profiles-link/cache");
+        let outside = folder("profiles-link/outside");
+        let theirs = outside.join("guest/rooms/R/a");
+        file(&theirs, 1);
+        file(&root.join("rooms/R/a"), 1);
+        symlink(&outside, root.join("profiles")).unwrap();
+        assert_eq!(plan::rooms_folders(&root), [root.join("rooms")]);
+        empty(&root);
+        assert!(!root.join("rooms/R").exists(), "threaded {threaded}");
+        assert!(theirs.exists(), "threaded {threaded}");
+        // Named by hand, it is refused.
+        let through = root.join("profiles/guest/rooms");
+        assert!(super::discard_in(&root, &through, threaded).is_err());
+        assert!(theirs.exists(), "threaded {threaded}");
+
+        let root = folder("profile-rooms-link/cache");
+        let outside = folder("profile-rooms-link/outside");
+        let theirs = outside.join("R/a");
+        file(&theirs, 1);
+        std::fs::create_dir_all(root.join("profiles/guest")).unwrap();
+        let rooms = root.join("profiles/guest/rooms");
+        symlink(&outside, &rooms).unwrap();
+        assert_eq!(
+            plan::rooms_folders(&root),
+            [root.join("rooms"), rooms.clone()]
+        );
+        empty(&root);
+        assert!(
+            std::fs::symlink_metadata(&rooms).is_err(),
+            "the link itself went"
+        );
+        assert!(theirs.exists(), "threaded {threaded}");
+    }
+}

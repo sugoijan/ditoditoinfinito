@@ -1,15 +1,23 @@
 //! The launch resolves standalone whatever the run is given: a Steam
 //! launch's argument, the environment variables a Steam client sets for
-//! the games it starts, and files beside the executable named as an
-//! adapter library, Valve's runtime or an app id file would be. The
-//! profile is the standalone one and the platform's services are none.
-//! (Its own test executable: the environment it sets is its own.)
+//! the games it starts, and files beside the executable named as the
+//! adapter library is or once was, or as Valve's runtime or an app id file
+//! would be. The profile is the standalone one and the platform's services
+//! are none. (Its own test executable: the environment it sets is its own.)
 
 use std::path::Path;
 
 use ddi_desktop::launch::{self, Mode};
 use ddi_desktop::profile::{self, Profile};
 use ddi_platform::services::{self, Capabilities, Identity};
+
+/// The adapter library's file name on each system, as its contract has it
+/// (`ddi_services_abi::ADAPTER_FILE`; the game does not know that crate).
+const ADAPTERS: [&str; 3] = [
+    "libddi_services.dylib",
+    "libddi_services.so",
+    "ddi_services.dll",
+];
 
 #[test]
 fn a_steam_launch_s_signs_still_resolve_standalone() {
@@ -30,6 +38,14 @@ fn a_steam_launch_s_signs_still_resolve_standalone() {
         .parent()
         .unwrap()
         .to_path_buf();
+    let contract = Path::new(env!("CARGO_MANIFEST_DIR")).join("../services-abi/src/lib.rs");
+    let contract = std::fs::read_to_string(contract).unwrap();
+    for name in ADAPTERS {
+        assert!(
+            contract.contains(&format!("\"{name}\"")),
+            "{name} is the contract's name"
+        );
+    }
     let planted: Vec<_> = [
         "libddi_steam.dylib",
         "libddi_steam.so",
@@ -40,6 +56,7 @@ fn a_steam_launch_s_signs_still_resolve_standalone() {
         "steam_appid.txt",
     ]
     .iter()
+    .chain(&ADAPTERS)
     .map(|name| beside.join(name))
     .filter(|p| !p.exists())
     .collect();
@@ -100,9 +117,10 @@ fn literals(text: &str) -> Vec<String> {
 /// platform: every message of every language (`locales/`), and the
 /// string literals of the modules the platform services seam added to
 /// the game (the profile's inventory and resolver, the launch, the
-/// services' trait, the achievements' rules). The adapter's host, its
-/// contract and the fake adapter are not in the game. Not covered: the
-/// game's other modules and its dependencies, and text made at run time.
+/// services' trait, the achievements' rules and what the game keeps of
+/// them). The adapter's host, its contract and the fake adapter are not in
+/// the game. Not covered: the game's other modules and its dependencies,
+/// and text made at run time.
 #[test]
 fn the_game_s_new_text_does_not_name_the_platform() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -136,6 +154,7 @@ fn the_game_s_new_text_does_not_name_the_platform() {
         "crates/achievements/src/play.rs",
         "crates/achievements/src/progress.rs",
         "crates/achievements/src/stage.rs",
+        "crates/ui/src/state/achievements.rs",
     ] {
         let text = std::fs::read_to_string(root.join(module)).unwrap();
         for literal in literals(&text) {
