@@ -221,6 +221,7 @@ fn the_notices_fit_a_phone() {
 
 #[test]
 fn a_charts_plays_fit_a_phone() {
+    const MODS: &str = "C550 · mirror · hidden · no holds · little";
     let plays: Vec<PlayRow> = (0..12)
         .map(|i| PlayRow {
             id: format!("p{i}"),
@@ -228,11 +229,13 @@ fn a_charts_plays_fit_a_phone() {
             grade: "AAA".into(),
             score: "987,650".into(),
             ruleset: "DDI".into(),
+            mods: MODS.into(),
             ..Default::default()
         })
         .collect();
     let make = || PlaysDialog::new(env(), "Hard 9", None, plays.clone(), None);
-    assert_fits(make, &["Row0", "Close"]);
+    let h = assert_fits(make, &["Row0", "Close"]);
+    assert!(h.texts().iter().any(|t| t == MODS), "{:?}", h.texts());
 }
 
 #[test]

@@ -1455,12 +1455,8 @@ impl PlaysDialog {
             first.push(msg::plays_best().into());
         }
         let text = if chosen { "Text" } else { "Secondary" };
-        // What the score and the lamp keep of their lines: no more than
-        // they need where the row is narrow.
-        let upright = self.screen[1] > self.screen[0];
-        let [score_w, lamp_w] = if upright { [150.0, 90.0] } else { [190.0; 2] };
         let mut a = env.text("", &first.join(" · "), 13.0, 600, text);
-        look::ellipsized(&mut a, w - score_w);
+        look::ellipsized(&mut a, w - 190.0);
         // The options as played, as the history kept them.
         let mods: String = if r.mods.is_empty() {
             "—".into()
@@ -1468,7 +1464,9 @@ impl PlaysDialog {
             UiText::data(&r.mods).into()
         };
         let mut b = env.text("", &mods, 12.0, 400, "Muted");
-        look::ellipsized(&mut b, w - lamp_w);
+        // Upright, where the row is narrow, only the lamp's own room is left.
+        let upright = self.screen[1] > self.screen[0];
+        look::ellipsized(&mut b, w - if upright { 90.0 } else { 190.0 });
         // The ruleset's readouts.
         let score = if r.pending {
             format!("{} {} …", r.grade, r.score)
