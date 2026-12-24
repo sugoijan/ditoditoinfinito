@@ -30,6 +30,10 @@ pub(crate) fn shell(
     );
     let panel = env.component("Dialog", "Panel", &Spec::new(size, ""), "Panel", [x, y]);
     let mut t = env.text("Title", title, 18.0, 700, "Text");
+    // Upright, a song's or a pack's name in it may pass the panel.
+    if screen[1] > screen[0] {
+        look::ellipsized(&mut t, w - 48.0);
+    }
     t = left(t, x + 24.0, y + 30.0);
     (vec![dim, panel, t], [x, y])
 }
@@ -267,8 +271,7 @@ impl Screen for ConfirmDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 520.0_f32.min(screen[0] - 32.0);
         let body = wrap_lines(&self.body, w - 48.0, 14.0);
@@ -286,7 +289,7 @@ impl Screen for ConfirmDialog {
         buttons.push(("Confirm", self.yes.clone(), "DangerButton"));
         let per_row = buttons.len();
         c.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 180.0));
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {

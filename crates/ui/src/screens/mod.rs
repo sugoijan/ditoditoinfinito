@@ -70,6 +70,8 @@ pub mod data;
 pub mod dialog;
 #[cfg(test)]
 mod details_dialog_tests;
+#[cfg(test)]
+mod dialog_fit_tests;
 pub mod editor;
 pub mod editor_dialogs;
 pub mod editor_field;

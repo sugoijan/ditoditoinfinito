@@ -1,0 +1,130 @@
+//! The dialogs on a phone: held upright each is zoomed as the screens
+//! under it are ([`super::compact_fit`]), its panel and its buttons on
+//! the screen; on its side, and in a tall window that is no phone's, it
+//! is drawn as laid out.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::dialog::ConfirmDialog;
+
+use super::test_kit::env;
+use super::{COMPACT, DESIGN, compact_fit};
+use crate::testing::Harness;
+use crate::{PointerKind, Screen, TextMode};
+use ddi_actor::Drawn;
+
+const UPRIGHT: [f32; 2] = [390.0, 844.0];
+const SIDEWAYS: [f32; 2] = [844.0, 390.0];
+/// A tablet held upright: tall, on the full design.
+const TALL: [f32; 2] = [800.0, 1280.0];
+/// How high every dialog's button is, before its zoom.
+const BUTTON: f32 = 40.0;
+
+fn shown(size: [f32; 2], dialog: impl Screen + 'static) -> Harness {
+    let design = if size == TALL { DESIGN } else { COMPACT };
+    let mut h = Harness::new(design, size, 1.0, TextMode::Own);
+    h.push(dialog);
+    h.run(0.5);
+    h
+}
+
+fn within(inner: [f32; 4], outer: [f32; 4]) -> bool {
+    inner[0] >= outer[0] - 0.01
+        && inner[1] >= outer[1] - 0.01
+        && inner[2] <= outer[2] + 0.01
+        && inner[3] <= outer[3] + 0.01
+}
+
+/// The texts drawn: what each says and its box's left, baseline and right.
+fn texts(h: &Harness) -> Vec<(&str, [f32; 3])> {
+    h.drawn
+        .iter()
+        .filter_map(|d| match d {
+            Drawn::Text(t) => {
+                let [k, _, _, _, x, y] = t.transform;
+                Some((&*t.text, [x, y, x + t.metrics.advance * k]))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The dialog `make` makes, zoomed as the screens are with a phone upright
+/// and not zoomed elsewhere: its panel on the screen, each of `buttons`
+/// and every text in the panel; the upright one.
+fn assert_fits<S: Screen + 'static>(make: impl Fn() -> S, buttons: &[&str]) -> Harness {
+    assert_fits_in(make, buttons, &[SIDEWAYS, TALL])
+}
+
+/// [`assert_fits`], not zoomed in windows of the sizes `plain`.
+fn assert_fits_in<S: Screen + 'static>(
+    make: impl Fn() -> S,
+    buttons: &[&str],
+    plain: &[[f32; 2]],
+) -> Harness {
+    let check = |size: [f32; 2]| {
+        let h = shown(size, make());
+        let vp = h.ui.viewport().screen;
+        let (_, zoom, _) = compact_fit(&env(), vp);
+        let rect = |name: &str| {
+            h.ui.bounds(name)
+                .unwrap_or_else(|| panic!("{size:?}: no {name}"))
+        };
+        let [_, top, _, bottom] = rect(buttons[buttons.len() - 1]);
+        let drawn = (bottom - top) / BUTTON;
+        assert!(
+            (drawn - zoom).abs() < 0.001,
+            "{size:?}: zoomed {drawn}, not {zoom}"
+        );
+        let panel = rect("Panel");
+        let screen = [0.0, 0.0, vp.width, vp.height];
+        assert!(
+            within(panel, screen),
+            "{size:?}: the panel {panel:?} in {screen:?}"
+        );
+        let middle = (panel[0] + panel[2]) / 2.0;
+        assert!(
+            (middle - vp.width / 2.0).abs() < 0.01,
+            "{size:?}: the panel's middle at {middle}"
+        );
+        for name in buttons {
+            let b = rect(name);
+            assert!(
+                within(b, panel),
+                "{size:?}: {name} {b:?} in the panel {panel:?}"
+            );
+        }
+        for (text, [left, _, right]) in texts(&h) {
+            let inside = left >= panel[0] && right <= panel[2];
+            assert!(inside, "{size:?}: {text:?} {left}..{right} in {panel:?}");
+        }
+        (h, zoom)
+    };
+    for &size in plain {
+        assert_eq!(check(size).1, 1.0, "{size:?}");
+    }
+    let (h, zoom) = check(UPRIGHT);
+    assert!(zoom > 1.5, "{zoom}");
+    h
+}
+
+#[test]
+fn a_question_fits_a_phone() {
+    let answered = Rc::new(RefCell::new(0));
+    let make = || {
+        let answered = answered.clone();
+        ConfirmDialog::new(
+            env(),
+            "Delete the play history?",
+            "Deletes the 12 plays kept here, and the bests and lamps they give; it cannot be undone.",
+            "Delete",
+            Rc::new(move |_| *answered.borrow_mut() += 1),
+        )
+        .with_extra("Export first", Rc::new(|_| {}))
+    };
+    let mut h = assert_fits(make, &["Cancel", "Extra", "Confirm"]);
+    // Its buttons are where they are drawn.
+    h.tap(PointerKind::Touch, "Confirm");
+    assert_eq!(*answered.borrow(), 1);
+}
