@@ -325,24 +325,22 @@ fn marks_under(two: bool, mid: f32, row_h: f32) -> (f32, f32, f32) {
     (mid - half + 6.0, mid + half - 1.0 - side / 2.0, side)
 }
 
-/// How many of the things `widths` wide fit side by side in `room`, the
+/// How many of `count` icons `side` wide fit side by side in `room`, the
 /// last dropped first, with the count of those dropped (its words and
 /// their width, by `width`); none where not even that fits.
 fn fitting(
-    widths: &[f32],
+    count: usize,
+    side: f32,
     room: f32,
     width: impl Fn(&str) -> f32,
 ) -> Option<(usize, Option<(String, f32)>)> {
-    (0..=widths.len()).rev().find_map(|n| {
-        let more = (n < widths.len()).then(|| {
-            let text = String::from(m::marks_more(widths.len() - n));
+    (0..=count).rev().find_map(|n| {
+        let more = (n < count).then(|| {
+            let text = String::from(m::marks_more(count - n));
             let w = width(&text);
             (text, w)
         });
-        let all = widths[..n]
-            .iter()
-            .copied()
-            .chain(more.iter().map(|(_, w)| *w));
+        let all = std::iter::repeat_n(side, n).chain(more.iter().map(|(_, w)| *w));
         (spaced(all, ICON_GAP) <= room).then_some((n, more))
     })
 }
@@ -470,7 +468,7 @@ fn marks_drawn(
     let mut out = Vec::new();
     let mut at = x;
     let width = |t: &str| look::mono_width(t, ICON_MORE);
-    let (n, more) = fitting(&vec![side; marks.len()], room, width)?;
+    let (n, more) = fitting(marks.len(), side, room, width)?;
     for (k, &mark) in marks[..n].iter().enumerate() {
         let name = format!("Mark{k}");
         let middle = [at + side / 2.0, y];
@@ -1911,8 +1909,7 @@ pub(crate) fn standings_at(
     let moving = seen.iter().any(|&(_, a, b)| a != b) && moment.slide > 0.0 && moment.slide < 1.0;
     let order = drawing_order(&seen.iter().map(|&(_, a, b)| (a, b)).collect::<Vec<_>>());
     let mut line_actors = Vec::new();
-    // The local player's marks drawn as icons, and where their names go.
-    let mut icons = false;
+    // Where the names of the local player's marks go, once drawn as icons.
     let mut named_at = None;
     for (k, pos) in order.into_iter().map(|i| (seen[i].0, at(&seen[i]))) {
         let row = &rows[k];
@@ -2027,13 +2024,10 @@ pub(crate) fn standings_at(
         // of a tall line (all of them) or else the name's room. The line
         // makes room for them only where they are drawn.
         let mut marks_end = None;
-        let mut marks_actor = None;
-        let mut icons_from = None;
+        // The marks drawn, and their left end.
+        let mut drawn = beside;
         let mut name_above = mid - 5.0;
-        if let Some((a, from)) = beside {
-            marks_actor = Some(a);
-            icons_from = Some(from);
-        } else if let Some(draw) = marks_here {
+        if let Some(draw) = marks_here.filter(|_| drawn.is_none()) {
             let from = name_x + mark_w;
             let to = match end_of(Col::Judgments).filter(|_| two) {
                 Some(end) => end - counts_width(row) - 12.0,
@@ -2048,14 +2042,12 @@ pub(crate) fn standings_at(
                 name: Some([name_x, name_x + name_end.min(name_room), above]),
             };
             if let Some((a, end)) = marks_drawn(env, draw, &table.marks, &place) {
-                marks_actor = Some(a);
+                drawn = Some((a, from));
                 marks_end = Some(end);
                 (name_above, mark_y) = (above, at);
-                icons_from = Some(from);
             }
         }
-        if let (Some(from), Some(draw)) = (icons_from, marks_here) {
-            icons = true;
+        if let (Some((_, from)), Some(draw)) = (&drawn, marks_here) {
             // Over every line, once they are all drawn.
             named_at = Some((draw, from - NAMES_PAD, [ry, ry + row_h]));
         }
@@ -2116,7 +2108,7 @@ pub(crate) fn standings_at(
             }
         }
         // (Over the name: a tap on it is one on the icons under it.)
-        c.extend(marks_actor);
+        c.extend(drawn.map(|(a, _)| a));
         // The counts' line keeps clear of a mark under the name.
         let counts_from = if let Some(end) = marks_end {
             end + 8.0
@@ -2323,7 +2315,7 @@ pub(crate) fn standings_at(
         shown,
         first,
         more: more_at,
-        icons,
+        icons: named_at.is_some(),
     }
 }
 
