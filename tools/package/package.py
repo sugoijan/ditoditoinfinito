@@ -19,6 +19,7 @@ default package is signed as before; no Developer ID, no notarization).
 `dist` refuses a package with a file that names the builder's home folder,
 or the checkout or Cargo's home where those are elsewhere (`check_paths`)."""
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -535,6 +536,7 @@ def builders_folders(env, home=None, root=ROOT):
     return folders
 
 
+@functools.lru_cache
 def spelled(folder, encoding):
     """What finds `folder` in a file's bytes as text in `encoding` writes
     it: letters of either case, one separator or more of either kind
