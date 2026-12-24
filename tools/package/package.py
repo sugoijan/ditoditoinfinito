@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Package the desktop game (plan `packaging`).
 
+`build` builds the game a package is made of (target/package/desktop/ddi):
+the `desktop` profile's, with the builder's folders left out of what the
+binaries say of their source (`remapping`).
 `folder` makes the relocatable folder: the executable with its assets, the
 generated credits, the video decoder helper with its LGPL payload and the
 licenses.
@@ -12,7 +15,9 @@ the newest glibc its executables need in `PACKAGE.json` and the log;
 `--max-glibc X.Y` refuses one that needs a newer one. On macOS,
 `dist --hardened-runtime` signs the app and its helper ad hoc with the
 hardened runtime and `macos/ddi.entitlements` instead (off by default: the
-default package is signed as before; no Developer ID, no notarization)."""
+default package is signed as before; no Developer ID, no notarization).
+`dist` refuses a game or a helper that holds a path in the builder's home
+folder (`check_paths`)."""
 import argparse
 import hashlib
 import json
@@ -50,6 +55,55 @@ def run(command, env, capture=False, cwd=ROOT):
 
 def host_target():
     return subprocess.check_output(['rustc', '-vV'], text=True).split('host: ')[1].splitlines()[0]
+
+
+def remapping(env, root=ROOT):
+    """The compiler's flags that write where the sources were built as the
+    same names on every machine: this checkout `/ddi`, Cargo's home
+    `/cargo`, the standard library's sources as the library itself is
+    shipped, `/rustc/<commit>` (a toolchain with its sources installed
+    names those instead). A panic's place in the game's own crates is
+    relative already."""
+    def rustc(*asked):
+        return subprocess.check_output([env.get('RUSTC', 'rustc'), *asked], text=True, cwd=root, env=env)
+    commit = re.search(r'^commit-hash: (\w+)', rustc('-vV'), re.M).group(1)
+    sources = Path(rustc('--print', 'sysroot').strip()) / 'lib/rustlib/src/rust'
+    cargo_home = Path(root, env['CARGO_HOME']) if env.get('CARGO_HOME') else Path.home() / '.cargo'
+    # The last that matches is the one the compiler takes.
+    return [f'--remap-path-prefix={folder}={name}' for folder, name in
+            [(root, '/ddi'), (cargo_home, '/cargo'), (sources, f'/rustc/{commit}')]]
+
+
+def with_flags(command, env, target, flags):
+    """`command`, a Cargo build for this computer, and its environment with
+    `flags` for the compiler after those the build has already. Cargo reads
+    them from one place alone (`CARGO_ENCODED_RUSTFLAGS`, else `RUSTFLAGS`,
+    else its configuration's for the target, else `build.rustflags`), so
+    they go where they are; the configuration's for the target, which this
+    checkout's could be, Cargo joins itself."""
+    env = dict(env)
+    if 'CARGO_ENCODED_RUSTFLAGS' in env:
+        given = [flag for flag in env['CARGO_ENCODED_RUSTFLAGS'].split('\x1f') if flag]
+    elif 'RUSTFLAGS' in env:
+        given = env['RUSTFLAGS'].split()
+    else:
+        # A JSON list of strings is TOML too.
+        return command + ['--config', f'target.{target}.rustflags={json.dumps(flags, ensure_ascii=False)}'], env
+    env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(given + flags)
+    return command, env
+
+
+def build():
+    """The game to package, in a target folder of its own: `cargo run`'s
+    builds, whose binaries name this computer's folders, stay as they are,
+    and so does the video helper staged beside them."""
+    target_dir = ROOT / 'target/package'
+    env = dict(os.environ)
+    target = host_target()
+    command, env = with_flags(['cargo', 'build', '--locked', '-p', 'ddi', '--profile', 'desktop',
+                               '--target-dir', target_dir], env, target, remapping(env))
+    run(command, env)
+    return target_dir / 'desktop' / (EXE + ('.exe' if 'windows' in target else ''))
 
 
 def version():
@@ -434,10 +488,36 @@ def macos_app(source, app, hardened=False):
     return app
 
 
+def paths_in(data, folder):
+    """The paths in `folder` that `data`, a binary's bytes, holds, written
+    from `~` on, with either separator and letters of either case:
+    sorted, one of each."""
+    found = set()
+    for name in {str(folder), str(folder).replace('\\', '/')}:
+        for match in re.finditer(re.escape(name.encode()) + rb'([/\\][\x20-\x7e]{0,160})', data, re.I):
+            found.add('~' + match.group(1).decode())
+    return sorted(found)
+
+
+def check_paths(executables, home=None):
+    """Refuses executables holding a path in the builder's home folder:
+    whoever has the package would read the builder's name in it."""
+    home = home or Path.home()
+    if home == Path(home.anchor):
+        return
+    for executable in executables:
+        found = paths_in(executable.read_bytes(), home)
+        if found:
+            raise ValueError(f"{executable.name} holds {len(found)} paths in the builder's home folder, as "
+                             f'{", ".join(found[:3])}; build the game with `package.py build`')
+
+
 def check_app(executable, helper):
-    """The packaged game's headless checks: the helper's sandbox holds and
-    the game itself says what it is (no window, no sound device, no
-    network), from a scratch home."""
+    """The packaged game's headless checks: neither it nor the helper names
+    the builder's folders, the helper's sandbox holds and the game itself
+    says what it is (no window, no sound device, no network), from a
+    scratch home."""
+    check_paths([executable] + ([helper] if helper and helper.exists() else []))
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, DDI_HOME=home)
         if helper and helper.exists():
@@ -529,9 +609,10 @@ def dist(app, out_dir, without_video_helper=False, check=True, max_glibc=None, h
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
+    sub.add_parser('build', help='build the game to package and print where it is')
     for command in ['folder', 'dist']:
         p = sub.add_parser(command)
-        p.add_argument('--app', required=True, type=Path, help='the built executable (target/desktop/ddi)')
+        p.add_argument('--app', required=True, type=Path, help='the built executable (target/package/desktop/ddi, `build`\'s)')
         if command == 'folder':
             p.add_argument('--output', required=True, type=Path, help='a fresh directory')
         else:
@@ -546,7 +627,9 @@ def main():
                        help='refuse a Linux package whose executables need a newer glibc (by default the version is only recorded)')
     p = sub.add_parser('version', help="print the game's version (Cargo's)")
     args = parser.parse_args()
-    if args.command == 'folder':
+    if args.command == 'build':
+        print(build())
+    elif args.command == 'folder':
         print(folder(args.app, args.output, args.without_video_helper, args.max_glibc))
     elif args.command == 'dist':
         dist(args.app, args.output_dir, args.without_video_helper, not args.no_check, args.max_glibc,

@@ -321,5 +321,86 @@ class MacSigning(unittest.TestCase):
                 package.dist(Path(directory, 'ddi'), Path(directory, 'out'), hardened=True)
 
 
+class BuildersFolders(unittest.TestCase):
+    """No package names the folders of the computer it was built on: what
+    the build is told, and what the packaged binaries are asked. No
+    compiler runs."""
+
+    def test_the_build_s_sources_are_named_alike_everywhere(self):
+        package = load(HERE / 'package.py')
+        asked = {'-vV': 'rustc 1.2.3\nbinary: rustc\ncommit-hash: 0123abcd\nhost: x\n',
+                 '--print': '/home/me/.rustup/toolchains/stable\n'}
+        package.subprocess = types.SimpleNamespace(
+            check_output=lambda command, **_: asked[command[1]])
+        library = f"--remap-path-prefix={Path('/home/me/.rustup/toolchains/stable/lib/rustlib/src/rust')}=/rustc/0123abcd"
+        root = Path('/home/me/game')
+        for env, cargo in [({}, Path.home() / '.cargo'), ({'CARGO_HOME': '/opt/cargo'}, Path('/opt/cargo'))]:
+            self.assertEqual(package.remapping(env, root), [
+                f'--remap-path-prefix={root}=/ddi', f'--remap-path-prefix={cargo}=/cargo', library])
+
+    def test_the_build_keeps_the_flags_it_had(self):
+        import tomllib
+        package = load(HERE / 'package.py')
+        command, flags = ['cargo', 'build'], ['--remap-path-prefix=/home/a "b"\\ü=/ddi', '-Cx']
+        def told(env):
+            before = dict(env)
+            result = package.with_flags(command, env, 'some-target', flags)
+            self.assertEqual(env, before)
+            return result
+        # Cargo joins its configuration's with these.
+        plain, env = told({'PATH': 'x'})
+        self.assertEqual((plain[:3], env), (command + ['--config'], {'PATH': 'x'}))
+        self.assertEqual(tomllib.loads(plain[3]), {'target': {'some-target': {'rustflags': flags}}})
+        # An environment's replace the configuration's: these go after them.
+        self.assertEqual(told({'RUSTFLAGS': '-D  warnings'}),
+                         (command, {'RUSTFLAGS': '-D  warnings',
+                                    'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(['-D', 'warnings', *flags])}))
+        self.assertEqual(told({'RUSTFLAGS': '-Cno', 'CARGO_ENCODED_RUSTFLAGS': '--cfg\x1fa b'}),
+                         (command, {'RUSTFLAGS': '-Cno',
+                                    'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(['--cfg', 'a b', *flags])}))
+
+    def test_a_binary_naming_the_builder_s_home_is_refused(self):
+        package = load(HERE / 'package.py')
+        with tempfile.TemporaryDirectory() as directory:
+            game, helper = Path(directory, 'ddi'), Path(directory, 'ddi-video-helper')
+            home = Path('/Users/me')
+            clean = b'\x00/cargo/registry/src/a.rs\x00/Users/metoo/x\x00/Users/me\x00\xff'
+            game.write_bytes(clean)
+            helper.write_bytes(clean)
+            package.check_paths([game, helper], home)
+            leak = b'\x00/Users/me/.cargo/registry/src/a.rs\x00/users/ME/b\x01/Users/me/b\x00'
+            helper.write_bytes(clean + leak)
+            with self.assertRaises(ValueError) as refused:
+                package.check_paths([game, helper], home)
+            said = str(refused.exception)
+            self.assertIn("ddi-video-helper holds 2 paths in the builder's home folder, "
+                          'as ~/.cargo/registry/src/a.rs, ~/b;', said)
+            self.assertNotIn('/Users/', said)
+            # Everything is in a home that is the file system's root.
+            package.check_paths([helper], Path('/'))
+        for data in [rb'C:\Users\me\x.rs', b'c:/users/me/x.rs']:
+            self.assertEqual(len(package.paths_in(data, r'C:\Users\me')), 1)
+
+    @unittest.skipIf(sys.platform == 'win32', 'a shell script stands for the game')
+    def test_the_packaged_game_is_checked_for_them(self):
+        package = load(HERE / 'package.py')
+        with tempfile.TemporaryDirectory() as directory:
+            game, helper = Path(directory, 'game'), Path(directory, 'helper')
+            answer = "#!/bin/sh\necho '{\"iconVariant\":\"dev\"}'\n"
+            held = "#!/bin/sh\necho holds\n"
+            leak = f'# {Path.home()}/.cargo/a.rs\n'
+            for in_game, in_helper in [('', ''), (leak, ''), ('', leak)]:
+                game.write_text(answer + in_game)
+                helper.write_text(held + in_helper)
+                game.chmod(0o755)
+                helper.chmod(0o755)
+                with redirect_stderr(io.StringIO()):
+                    if in_game or in_helper:
+                        with self.assertRaisesRegex(ValueError, "builder's home folder"):
+                            package.check_app(game, helper)
+                    else:
+                        package.check_app(game, helper)
+
+
 if __name__ == '__main__':
     unittest.main()
