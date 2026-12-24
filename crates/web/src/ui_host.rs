@@ -1851,15 +1851,7 @@ impl Host {
                 }
                 // After our own entries' pops (`navigate_now`).
                 UiRequest::Navigate(route) => {
-                    if let Some(theme) = &self.theme {
-                        crate::router::save_view(
-                            self.ui.page_focused(),
-                            Some(&theme.env.state.borrow()),
-                            self.entries.busy(),
-                            true,
-                            &self.route,
-                        );
-                    }
+                    self.save_view(true);
                     if matches!(crate::router::Route::current(), crate::router::Route::Songs) {
                         crate::select_preview::close();
                     }
