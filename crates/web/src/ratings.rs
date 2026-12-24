@@ -166,20 +166,8 @@ fn rate(job: Job) {
             finish(id, Vec::new());
             return;
         };
-        // Given up since: another song may be on by now.
-        let given_up = STATE.with_borrow_mut(|s| {
-            if s.busy.as_ref().is_none_or(|(busy, _)| *busy != id) {
-                return true;
-            }
-            s.late = None;
-            s.written = written.clone();
-            false
-        });
-        if given_up {
-            return;
-        }
         // Written anew: each asked by its place in what was written.
-        let (charts_asked, estimates_asked): (Vec<usize>, Vec<usize>) = match written {
+        let (charts_asked, estimates_asked): (Vec<usize>, Vec<usize>) = match &written {
             Some(w) => {
                 let at = |want: &[usize]| -> Vec<usize> {
                     w.iter()
@@ -192,6 +180,18 @@ fn rate(job: Job) {
             }
             None => (job.charts.clone(), job.estimates.clone()),
         };
+        // Given up since: another song may be on by now.
+        let given_up = STATE.with_borrow_mut(|s| {
+            if s.busy.as_ref().is_none_or(|(busy, _)| *busy != id) {
+                return true;
+            }
+            s.late = None;
+            s.written = written;
+            false
+        });
+        if given_up {
+            return;
+        }
         let msg = Object::new();
         let set = |k: &str, v: &JsValue| {
             let _ = Reflect::set(&msg, &JsValue::from_str(k), v);
