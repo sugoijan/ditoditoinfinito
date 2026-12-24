@@ -7,17 +7,20 @@
 //! thread. One song at a time, only while an option wants ratings
 //! ([`kick`], at boot and on every route), none started while a play runs
 //! (`crate::history::set_playing`); the worker is started with the first
-//! song and ended once nothing has waited for [`IDLE_MS`].
+//! song and ended once nothing has waited for [`IDLE_MS`]. A song it
+//! never answers is given up in time, and the next is given to another
+//! ([`unanswered`]).
 //!
 //! `__DDI_DEBUG.ratings` says where it stands ([`debug_into`]).
 
 use std::cell::RefCell;
 
 use ddi_ui::state::ratings::{self, Job, Rated};
+use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect, WebAssembly};
 use wasm_bindgen::prelude::*;
 
-use crate::web::wasm_worker::Running;
+use crate::web::wasm_worker::{Running, answer_awaited};
 
 /// How often a song is looked for while none is being rated, ms.
 const TICK_MS: u32 = 400;
@@ -38,6 +41,10 @@ struct State {
     /// The song being read or rated, and its message once read (sent when
     /// the worker is ready).
     busy: Option<(u32, String)>,
+    /// Its answer's timer ([`answer_awaited`]), from when it was sent: none
+    /// while it is read, or waits for the worker to be ready (which has a
+    /// time of its own, [`READY_MS`]).
+    late: Option<Timeout>,
     /// Where the song being rated is no simfile (a Dancing☆Onigiri work,
     /// an FFR level): its charts as written for the worker, each one's
     /// place in the song and digest (`ratings::rating_simfile`).
@@ -84,7 +91,7 @@ pub(crate) fn kick() {
 }
 
 fn schedule(ms: u32) {
-    gloo::timers::callback::Timeout::new(ms, tick).forget();
+    Timeout::new(ms, tick).forget();
 }
 
 /// Takes the next song where none is being rated, and ends the worker
@@ -187,7 +194,11 @@ fn rate(job: Job) {
             return;
         }
         let posted = STATE.with_borrow_mut(|s| match &s.worker {
-            Some(w) if w.ready => Some(w.worker.post_message(&msg).is_ok()),
+            Some(w) if w.ready => {
+                let sent = w.worker.post_message(&msg).is_ok();
+                s.late = Some(answer_awaited(unanswered));
+                Some(sent)
+            }
             Some(_) => {
                 s.queued = Some(msg.clone());
                 None
@@ -208,6 +219,7 @@ fn finish(id: u32, rated: Vec<Rated>) {
             let song = song.clone();
             s.busy = None;
             s.queued = None;
+            s.late = None;
             s.last_busy = now();
             Some((song, s.written.take()))
         }
@@ -290,12 +302,32 @@ fn lost(why: &str) {
     }
 }
 
+/// The song sent had no answer in time: its worker is ended, stuck on it,
+/// and it alone keeps its own numbers this session; the next song starts
+/// a worker anew ([`tick`]).
+fn unanswered() {
+    let id = STATE.with_borrow_mut(|s| {
+        s.worker = None;
+        s.busy.as_ref().map(|(id, _)| *id)
+    });
+    ddi_log::warn!(
+        target: "ddi::ratings",
+        "the rating worker did not answer in time: a song keeps its own numbers"
+    );
+    if let Some(id) = id {
+        finish(id, Vec::new());
+    }
+}
+
 /// What the worker said.
 fn heard(data: JsValue) {
     let get = |k: &str| Reflect::get(&data, &JsValue::from_str(k)).ok();
     if get("ready").is_some_and(|v| v.is_truthy()) {
         let lost_message = STATE.with_borrow_mut(|s| {
             let queued = s.queued.take();
+            if queued.is_some() {
+                s.late = Some(answer_awaited(unanswered));
+            }
             s.worker
                 .as_mut()
                 .is_some_and(|w| !w.now_ready(queued.as_slice()))

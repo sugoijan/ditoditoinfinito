@@ -4,8 +4,10 @@
 //! them, the worker's own script, which loads wasm-bindgen's glue and
 //! starts the module the page sends, and that module fetched and
 //! compiled; and the worker started and hooked ([`spawn`]) and kept
-//! until dropped ([`Running`]).
+//! until dropped ([`Running`]). The rating worker's answers are waited
+//! for alike too ([`answer_awaited`]).
 
+use gloo::timers::callback::Timeout;
 use js_sys::{Object, Reflect, Uint8Array, WebAssembly};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -113,7 +115,7 @@ pub(crate) struct Running {
     pub(crate) ready: bool,
     /// Its start's timer ([`Running::ready_within`]): kept here, so it
     /// goes once the worker is ready and with the worker itself.
-    late: Option<gloo::timers::callback::Timeout>,
+    late: Option<Timeout>,
     _on_message: Closure<dyn FnMut(MessageEvent)>,
     _on_error: Closure<dyn FnMut(Event)>,
 }
@@ -125,7 +127,7 @@ impl Running {
     /// started after it (review 9: each user kept a count of its own for
     /// that, and one had none).
     pub(crate) fn ready_within(mut self, ms: u32, on_late: impl FnOnce() + 'static) -> Running {
-        self.late = Some(gloo::timers::callback::Timeout::new(ms, on_late));
+        self.late = Some(Timeout::new(ms, on_late));
         self
     }
 
@@ -136,6 +138,26 @@ impl Running {
         self.late = None;
         queued.iter().all(|m| self.worker.post_message(m).is_ok())
     }
+}
+
+/// How long the rating worker may take to answer what it was sent, ms
+/// (PROPOSED): past it the worker is taken for lost. No less than 30 s,
+/// nor than twenty times the longest measured, in headless Chrome on a
+/// Mac: 0.11 s from sent to answered for a chart's expectation (every
+/// bundled Single chart, 0.08 s of it the worker's, on the one with the
+/// most notes, 831), and 0.03 s of the worker's for a song's ratings (the
+/// bundled songs imported, six charts at most). Twice the 30 s, for a
+/// device far slower and an imported song far longer: a wait too short
+/// fails an answer that would have come (a chart's expectation is asked
+/// for again at every prompt, a song keeps its own numbers for the
+/// session), one too long costs nothing a play waits for.
+const ANSWER_MS: u32 = 60_000;
+
+/// The timer of a message sent to the rating worker now: `on_late` is
+/// called if its answer has not come in [`ANSWER_MS`], never once the
+/// timer is dropped (as the answer comes, or the worker is lost).
+pub(crate) fn answer_awaited(on_late: impl FnOnce() + 'static) -> Timeout {
+    Timeout::new(ANSWER_MS, on_late)
 }
 
 impl Drop for Running {

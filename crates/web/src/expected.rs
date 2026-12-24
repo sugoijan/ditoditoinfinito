@@ -33,7 +33,7 @@ use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
-use crate::web::wasm_worker::Running;
+use crate::web::wasm_worker::{Running, answer_awaited};
 
 /// How long the worker stays once nothing waits, ms.
 const IDLE_MS: u32 = 10_000;
@@ -44,16 +44,6 @@ const READY_MS: u32 = 25_000;
 /// How long the worker's files may take to be fetched and compiled, ms
 /// (0.6 MB, on a slow connection).
 const FETCH_MS: u32 = 60_000;
-
-/// How long a chart sent may wait for its answer, ms: past it the worker
-/// is taken for lost. No less than 30 s, nor than twenty times the
-/// longest measured: 0.11 s from sent to answered over every bundled
-/// Single chart (headless Chrome on a Mac), 0.08 s of it the worker's,
-/// on the one with the most notes (831). Twice the 30 s, for a device
-/// far slower and an imported chart far longer: a wait too short fails a
-/// chart that would have come and asks for it again at every prompt,
-/// one too long costs nothing a play waits for.
-const ANSWER_MS: u32 = 60_000;
 
 /// What the worker is asked to make.
 enum What {
@@ -66,7 +56,7 @@ enum What {
 /// A chart, or a song for the level, asked of the worker.
 struct Asked {
     what: What,
-    /// Its answer's timer ([`ANSWER_MS`]), from when it was sent: none
+    /// Its answer's timer ([`answer_awaited`]), from when it was sent: none
     /// while it waits for the worker to be ready, which has times of its
     /// own ([`FETCH_MS`], [`READY_MS`]).
     late: Option<Timeout>,
@@ -220,7 +210,7 @@ fn send(what: What, msg: Object) {
         Some(w) if w.ready => {
             let sent = w.worker.post_message(&msg).is_ok();
             if let Some(asked) = s.asked.get_mut(&id) {
-                asked.late = Some(answer_awaited());
+                asked.late = Some(answer_awaited(unanswered));
             }
             sent
         }
@@ -238,11 +228,9 @@ fn send(what: What, msg: Object) {
     }
 }
 
-/// The timer of a chart sent now.
-fn answer_awaited() -> Timeout {
-    Timeout::new(ANSWER_MS, || {
-        lost("the rating worker did not answer in time");
-    })
+/// What was sent had no answer in time.
+fn unanswered() {
+    lost("the rating worker did not answer in time");
 }
 
 /// Fetches the worker's files, then starts it.
@@ -361,7 +349,7 @@ fn heard(data: JsValue) {
             let queued = std::mem::take(&mut s.queued);
             // Every chart asked so far is one of these, sent now.
             for asked in s.asked.values_mut() {
-                asked.late = Some(answer_awaited());
+                asked.late = Some(answer_awaited(unanswered));
             }
             s.worker.as_mut().is_some_and(|w| !w.now_ready(&queued))
         });
