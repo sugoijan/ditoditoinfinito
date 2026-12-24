@@ -2660,17 +2660,59 @@ fn a_win_is_not_said_with_the_line_the_play_s_end_was_told_with() {
             let r = run(&Rules::default(), &p, Place::Stage, &moments);
             let what = format!("{win} at {at}: {:?}", r.trace);
             assert_eq!(r.trace[0].fate, Fate::Said, "{what}");
-            let said = matches!(r.trace[1].fate, Fate::Said | Fate::WaitedThenSaid);
-            let line = r.trace[1].line.as_deref().filter(|_| said);
-            assert_eq!(line, says, "{what}");
-            let told = matches!(
-                r.trace[1].steps.last(),
-                Some(Step::Dropped {
-                    reason: Reason::OutcomeTold { by: Some(0) },
-                    ..
-                })
+            assert_eq!(line_said(&r.trace[1]), says, "{what}");
+            assert_eq!(told_by_the_first(&r.trace[1]), says.is_none(), "{what}");
+        }
+    }
+}
+
+/// The line `e` was said with, if it was said.
+fn line_said(e: &Entry) -> Option<&str> {
+    let said = matches!(e.fate, Fate::Said | Fate::WaitedThenSaid);
+    e.line.as_deref().filter(|_| said)
+}
+
+/// Whether `e` was dropped as the first entry had told the outcome.
+fn told_by_the_first(e: &Entry) -> bool {
+    matches!(
+        e.steps.last(),
+        Some(Step::Dropped {
+            reason: Reason::OutcomeTold { by: Some(0) },
+            ..
+        })
+    )
+}
+
+/// The same where the settling line is a play outcome kind's own, fallen
+/// back on: out of the stage in a pack without `battle eliminated`, after
+/// the play's end was told with `gameplay failed`. Told with another
+/// line, the settling one is said; in a pack with a line for it, too.
+#[test]
+fn a_settling_line_fallen_back_on_the_play_s_own_is_not_said_after_it() {
+    const FAILED: &str = "gameplay failed";
+    const ELIMINATED: &str = "battle eliminated";
+    let mut without = pack(false);
+    without.lines.push(line(FAILED, 1.8, 1.2));
+    without
+        .fallbacks
+        .insert(ELIMINATED.into(), vec![FAILED.into()]);
+    let mut with = without.clone();
+    with.lines.push(line(ELIMINATED, 1.8, 1.2));
+    for (pack, end, says) in [
+        (&without, "failed", None),
+        (&without, "cleared", Some(FAILED)),
+        (&with, "failed", Some(ELIMINATED)),
+    ] {
+        for at in [30.4, 40.0] {
+            let moments = [m(30.0, end), m(at, "eliminated")];
+            let r = run(&Rules::default(), pack, Place::Stage, &moments);
+            let what = format!("{end}, then out at {at}: {:?}", r.trace);
+            assert!(
+                matches!(r.trace[0].fate, Fate::Said | Fate::SaidThenCut),
+                "{what}"
             );
-            assert_eq!(told, says.is_none(), "{what}");
+            assert_eq!(line_said(&r.trace[1]), says, "{what}");
+            assert_eq!(told_by_the_first(&r.trace[1]), says.is_none(), "{what}");
         }
     }
 }

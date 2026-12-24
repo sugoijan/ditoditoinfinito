@@ -873,13 +873,18 @@ impl<'a> Director<'a> {
     /// knockout: "Knockout!" once).
     fn outcome_told(&self, kind: &Kind, line: &str) -> Option<usize> {
         if self.place != Place::Stage {
-            None
-        } else if self.rules.tells_play_outcome(kind, line) {
-            self.settled
-        } else {
-            let (by, told) = self.play_told.as_ref()?;
-            (kind.has(Tag::Settles) && told == line).then_some(*by)
+            return None;
         }
+        let settled = self
+            .settled
+            .filter(|_| self.rules.tells_play_outcome(kind, line));
+        // Asked of the play's own line too: a settling moment may have
+        // fallen back on it.
+        let told = self
+            .play_told
+            .as_ref()
+            .filter(|(_, told)| kind.has(Tag::Settles) && told == line);
+        settled.or(told.map(|&(by, _)| by))
     }
 
     fn cooling_kind(&self, kind: &Kind, t: f64) -> Option<f64> {
