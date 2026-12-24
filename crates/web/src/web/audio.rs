@@ -507,8 +507,6 @@ impl WebAudio {
     }
 }
 
-/// Decoding and starting on a context, detached from [`WebAudio`] so a
-/// decode in flight holds no borrow of it.
 /// Waits until an output's latency is `known`, no longer than
 /// [`WebAudio::wait_for_latency`] says.
 pub(crate) async fn until_latency(known: impl Fn() -> bool) {
@@ -522,6 +520,8 @@ pub(crate) async fn until_latency(known: impl Fn() -> bool) {
     }
 }
 
+/// Decoding and starting on a context, detached from [`WebAudio`] so a
+/// decode in flight holds no borrow of it.
 #[derive(Clone)]
 pub(crate) struct AudioDecoder {
     /// What decodes: the live context, or an offline one.
