@@ -576,17 +576,14 @@ fn spec_in(
                         .to_string(),
                     _ => label.clone(),
                 };
+                let picture = if pump && key.is_none() {
+                    borrowed(model.preview_settings_with(id, i))
+                } else {
+                    shown(model.preview_settings_with(id, i), ARROWS_PICTURE)
+                };
                 spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
                     label,
-                    note,
-                    key: String::new(),
-                    picture: if pump && key.is_none() {
-                        borrowed(model.preview_settings_with(id, i))
-                    } else {
-                        shown(model.preview_settings_with(id, i), ARROWS_PICTURE)
-                    },
+                    ..Tile::of(&main, i, note, picture)
                 });
             }
         }
@@ -595,18 +592,12 @@ fn spec_in(
             spec.picture = PARAM_PICTURE;
             spec.columns = 3;
             spec.live = Liveness::All;
-            for (i, label) in main.values().iter().enumerate() {
+            for i in 0..main.values().len() {
                 if !make.wants(&main, i) {
                     continue;
                 }
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: shown(model.preview_settings_with(id, i), PARAM_PICTURE),
-                });
+                let picture = shown(model.preview_settings_with(id, i), PARAM_PICTURE);
+                spec.tiles.push(Tile::of(&main, i, String::new(), picture));
             }
         }
         Kind::Behind => {
@@ -639,26 +630,18 @@ fn spec_in(
                 if !make.wants(&bright, i) {
                     continue;
                 }
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: bright.values()[i].clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: still("bg_brightness", i),
-                });
+                let picture = still("bg_brightness", i);
+                spec.tiles
+                    .push(Tile::of(&bright, i, String::new(), picture));
             }
-            for (i, label) in filter.values().iter().enumerate() {
+            for i in 0..filter.values().len() {
                 if !make.wants(&filter, i) {
                     continue;
                 }
+                let picture = still("field_filter", i);
                 spec.tiles.push(Tile {
                     group: 1,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: still("field_filter", i),
+                    ..Tile::of(&filter, i, String::new(), picture)
                 });
             }
         }
@@ -674,7 +657,7 @@ fn spec_in(
             // The rows some choice changes: marked in every tile alike.
             let single = Layout::dance_single();
             let rows = Rc::new(rows_changed(&notes, &cuts, &single));
-            for ((i, label), mut settings) in main.values().iter().enumerate().zip(previews) {
+            for (i, mut settings) in previews.into_iter().enumerate() {
                 if !make.wants(&main, i) {
                     continue;
                 }
@@ -692,34 +675,21 @@ fn spec_in(
                         mark_phrase(env, mark, &phrase, &notes, &kept, &rows, 4, size)
                     }) as super::chooser::DrawFn
                 };
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: StillPicture::field_alone(settings, phrase, Some(over)),
-                });
+                let picture = StillPicture::field_alone(settings, phrase, Some(over));
+                spec.tiles.push(Tile::of(&main, i, String::new(), picture));
             }
         }
         Kind::Words => {
             spec.picture = [290.0, 400.0];
             spec.columns = 4;
-            for (i, label) in main.values().iter().enumerate() {
+            for i in 0..main.values().len() {
                 if !make.wants(&main, i) {
                     continue;
                 }
                 let words = model.preview_settings_with(id, i).judgment_words.words();
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: Picture::Drawn(Rc::new(move |env, size, _| {
-                        draw_words(env, words, size)
-                    })),
-                });
+                let picture =
+                    Picture::Drawn(Rc::new(move |env, size, _| draw_words(env, words, size)));
+                spec.tiles.push(Tile::of(&main, i, String::new(), picture));
             }
         }
         Kind::Touch => {
@@ -746,18 +716,15 @@ fn spec_in(
                     ..one(rid, r.index)
                 });
                 let layout = super::options_touch::layout_for(rid, &model.settings.style);
-                for (i, label) in r.values().iter().enumerate() {
+                for i in 0..r.values().len() {
                     if !make.wants(&r, i) {
                         continue;
                     }
                     let s = model.preview_settings_with(rid, i);
+                    let picture = super::options_touch::picture(rid, s, &layout);
                     spec.tiles.push(Tile {
                         group: g,
-                        value: i,
-                        label: label.clone(),
-                        note: String::new(),
-                        key: String::new(),
-                        picture: super::options_touch::picture(rid, s, &layout),
+                        ..Tile::of(&r, i, String::new(), picture)
                     });
                 }
             }
@@ -777,25 +744,16 @@ fn spec_in(
             } else {
                 Liveness::Focused
             };
-            for (i, label) in main.values().iter().enumerate() {
+            for i in 0..main.values().len() {
                 if !make.wants(&main, i) {
                     continue;
                 }
                 let mut settings = model.preview_settings_with(id, i);
                 settings.style = "dance-single".into();
                 settings.reverse = false;
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: StillPicture::field_alone(
-                        settings,
-                        travel(4, TRAVEL_PICTURE),
-                        None,
-                    ),
-                });
+                let phrase = travel(4, TRAVEL_PICTURE);
+                let picture = StillPicture::field_alone(settings, phrase, None);
+                spec.tiles.push(Tile::of(&main, i, String::new(), picture));
             }
         }
         Kind::Cursor => {
@@ -814,22 +772,16 @@ fn spec_in(
                 style: Some(at(&row, v).cursor_style),
                 size: None,
             }));
-            for (i, label) in main.values().iter().enumerate() {
+            for i in 0..main.values().len() {
                 if !make.wants(&main, i) {
                     continue;
                 }
                 let s = model.preview_settings_with(id, i);
                 let (style, size) = (s.cursor_style, s.cursor_size);
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture: Picture::Moving(Rc::new(move |env, picture, seconds, cx| {
-                        draw_cursor(env, style, size, picture, seconds, cx)
-                    })),
-                });
+                let picture = Picture::Moving(Rc::new(move |env, picture, seconds, cx| {
+                    draw_cursor(env, style, size, picture, seconds, cx)
+                }));
+                spec.tiles.push(Tile::of(&main, i, String::new(), picture));
             }
         }
         Kind::Generated => {
@@ -840,7 +792,7 @@ fn spec_in(
             spec.picture = [300.0, 169.0];
             spec.columns = 3;
             spec.live = Liveness::Focused;
-            for (i, label) in main.values().iter().enumerate() {
+            for i in 0..main.values().len() {
                 if !make.wants(&main, i) {
                     continue;
                 }
@@ -851,14 +803,7 @@ fn spec_in(
                     settings.generated_background = GeneratedBackground::Field;
                 }
                 let picture = StillPicture::generated(settings);
-                spec.tiles.push(Tile {
-                    group: 0,
-                    value: i,
-                    label: label.clone(),
-                    note: String::new(),
-                    key: String::new(),
-                    picture,
-                });
+                spec.tiles.push(Tile::of(&main, i, String::new(), picture));
             }
         }
         Kind::Switch(_) | Kind::Dial | Kind::Explained | Kind::Pictures => return None,
