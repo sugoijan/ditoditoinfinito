@@ -1,5 +1,9 @@
 //! The check of a sound output from the start menu to where the player was
-//! going, on a made-up list of outputs (no device, no GPU, no window).
+//! going, on a made-up list of outputs (no device, no GPU, no window) and a
+//! clock the tests step.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use ddi_platform::{DeviceId, RawInput};
 use ddi_ui::event::{KeyEvent, UiEvent};
@@ -16,7 +20,7 @@ const BATTLE: &str = "multiplayer";
 
 /// The game opened on the start menu with its sound on `sound`, the switch
 /// on or off, presses by the autoplayer `bias` seconds late.
-fn game(made: &std::sync::Arc<Made>, sound: Audio, on: bool, bias: Option<f64>) -> Rig {
+fn game(made: &Arc<Made>, sound: Audio, on: bool, bias: Option<f64>) -> Rig {
     crate::audio::set_headless(true);
     let songs = crate::songs::Songs::new(Vec::new());
     // The offer of other games' folders looks for them on this machine.
@@ -37,8 +41,15 @@ fn game(made: &std::sync::Arc<Made>, sound: Audio, on: bool, bias: Option<f64>) 
     shell.play.headless = true;
     shell.play.outputs = Some(made.clone());
     shell.play.display = Some(DeviceFingerprint::new("display:d", "d"));
+    let clock = Arc::new(AtomicU64::new(1_000_000_000));
+    let c = clock.clone();
+    shell.play.test_clock = Some(Arc::new(move || c.load(Ordering::SeqCst)));
     shell.ui.update(0.5);
-    let mut rig = Rig { shell, env };
+    let mut rig = Rig {
+        shell,
+        env,
+        clock: Some(clock),
+    };
     // The title's first press: its menu.
     key(&mut rig, "Enter");
     rig
@@ -169,7 +180,7 @@ fn a_skip_goes_on_and_is_kept() {
                 device: DeviceId::Keyboard,
                 control: "Escape".into(),
                 pressed: true,
-                host_time: crate::clock::now(),
+                host_time: rig.now(),
                 slot: 0,
             });
             rig.play_on();

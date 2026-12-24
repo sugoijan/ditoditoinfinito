@@ -1576,7 +1576,7 @@ impl Host {
         let master = self.master.unwrap_or(1.0);
         #[cfg(test)]
         if let Some(made) = &self.outputs {
-            return crate::audio::outputs_tests::play(made);
+            return crate::audio::outputs_tests::play_at(made, self.test_clock.clone());
         }
         match &self.test_clock {
             Some(c) => Audio::headless(master, Some(c.clone())),

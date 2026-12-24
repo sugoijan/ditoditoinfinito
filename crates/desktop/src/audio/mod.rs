@@ -550,16 +550,22 @@ impl Audio {
         let mut audio = Audio::silent(master);
         audio.headless = true;
         audio.error = Some("no output (headless)".into());
+        audio.run_on(clock);
+        audio
+    }
+
+    /// `clock`, when given, stands for the host clock from here on (before
+    /// anything opens), the timeline at 0 now.
+    fn run_on(&mut self, clock: Option<HostClock>) {
         if let Some(c) = &clock {
-            audio.timeline.set(Reading {
+            self.timeline.set(Reading {
                 frame: 0,
                 heard_ns: c() as i64,
                 latency_ns: 0,
                 rate: 48_000,
             });
         }
-        audio.clock = clock;
-        audio
+        self.clock = clock;
     }
 
     /// The host clock now, nanoseconds.

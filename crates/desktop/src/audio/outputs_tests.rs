@@ -214,7 +214,15 @@ pub(crate) fn choose(o: Option<&Out>) {
 
 /// A play's output, and the menus'.
 pub(crate) fn play(made: &Arc<Made>) -> Audio {
-    Audio::on_system(1.0, made.clone())
+    play_at(made, None)
+}
+
+/// [`play`], `clock`, when given, its host clock.
+pub(crate) fn play_at(made: &Arc<Made>, clock: Option<HostClock>) -> Audio {
+    let mut a = Audio::closed(1.0, made.clone());
+    a.run_on(clock);
+    a.reopen();
+    a
 }
 
 pub(crate) fn menus(made: &Arc<Made>) -> Audio {

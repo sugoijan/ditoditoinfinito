@@ -1,6 +1,9 @@
 //! The sound output a play is on, through its prompt, its start and its
 //! end, on a made-up list of outputs (no device, no GPU, no window).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use ddi_ui::state::settings::Settings;
 
 use super::*;
@@ -13,6 +16,9 @@ const HUNG: std::time::Duration = std::time::Duration::from_secs(300);
 pub(super) struct Rig {
     pub(super) shell: Shell,
     pub(super) env: Env,
+    /// Its plays' clock (`Host::test_clock`), nanoseconds, which
+    /// [`Rig::play_on`] moves on; the host's where there is none.
+    pub(super) clock: Option<Arc<AtomicU64>>,
 }
 
 impl Rig {
@@ -31,7 +37,11 @@ impl Rig {
         shell.play.outputs = Some(made.clone());
         shell.play.display = Some(DeviceFingerprint::new("display:d", "d"));
         *shell.play.requested.borrow_mut() = Some(Request::song("beatucada", 2, true));
-        Rig { shell, env }
+        Rig {
+            shell,
+            env,
+            clock: None,
+        }
     }
 
     /// The prompt polled until `done`.
@@ -74,14 +84,31 @@ impl Rig {
         *at = at.checked_sub(SOUND_WAIT).expect("a machine up for longer");
     }
 
-    /// The play stepped on the host's clock until it is over.
+    /// The time its plays are at.
+    pub(super) fn now(&self) -> HostTime {
+        (self.clock.as_ref()).map_or_else(crate::clock::now, |c| {
+            HostTime(c.load(Ordering::SeqCst) as f64 / 1e9)
+        })
+    }
+
+    /// The play stepped until it is over, a few milliseconds of its clock
+    /// at a time: waited for on the host's, at once on the rig's own.
+    #[track_caller]
     pub(super) fn play_on(&mut self) {
+        const STEP: std::time::Duration = std::time::Duration::from_millis(5);
+        let began = self.now().0;
         while self.shell.play.playing() {
-            let now = crate::clock::now();
+            match &self.clock {
+                Some(c) => {
+                    c.fetch_add(STEP.as_nanos() as u64, Ordering::SeqCst);
+                }
+                None => std::thread::sleep(STEP),
+            }
+            let now = self.now();
             self.shell
                 .play
                 .step_play(now, &mut self.shell.ui, &self.env);
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            assert!(now.0 - began < HUNG.as_secs_f64(), "the play never ends");
         }
     }
 
