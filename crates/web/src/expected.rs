@@ -34,14 +34,9 @@ use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
+use crate::ratings::{IDLE_MS, READY_MS};
 use crate::songs::Library;
 use crate::web::wasm_worker::{Running, answer_awaited, files_awaited};
-
-/// How long the worker stays once nothing waits, ms.
-const IDLE_MS: u32 = 10_000;
-
-/// How long the worker may take to say it is ready, ms.
-const READY_MS: u32 = 25_000;
 
 /// What the worker is asked to make.
 enum What {

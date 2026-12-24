@@ -26,11 +26,12 @@ use crate::web::wasm_worker::{Running, answer_awaited, files_awaited};
 /// How often a song is looked for while none is being rated, ms.
 const TICK_MS: u32 = 400;
 
-/// How long the worker stays once nothing waits, ms.
-const IDLE_MS: f64 = 10_000.0;
+/// How long the worker stays once nothing waits, ms (this one and the
+/// expectations', `crate::expected`).
+pub(crate) const IDLE_MS: u32 = 10_000;
 
-/// How long the worker may take to say it is ready, ms.
-const READY_MS: u32 = 25_000;
+/// How long the worker may take to say it is ready, ms (either one).
+pub(crate) const READY_MS: u32 = 25_000;
 
 #[derive(Default)]
 struct State {
@@ -113,7 +114,7 @@ fn tick() {
         rate(job);
     }
     STATE.with_borrow_mut(|s| {
-        if s.busy.is_none() && s.worker.is_some() && now() - s.last_busy > IDLE_MS {
+        if s.busy.is_none() && s.worker.is_some() && now() - s.last_busy > f64::from(IDLE_MS) {
             s.worker = None;
         }
     });
