@@ -144,9 +144,24 @@ pub(super) fn look(
 /// The machine's outputs, through cpal's default host.
 pub(crate) struct Cpal;
 
-/// ALSA's name for the system's default, and its sink for nothing: no
-/// outputs to list beside the default.
-const ALSA_NOT_LISTED: [&str; 2] = ["alsa:default", "alsa:null"];
+/// Whether the output with this id is listed for the player to choose.
+/// ALSA lists a card once for each way of opening it. Those that open the
+/// hardware itself take one stream, and the game has two at a time (a
+/// play's beside the menus'), so the second would be refused: only the
+/// ways that share a card are listed. Nor are ALSA's name for the system's
+/// default, listed already, and its sink for nothing.
+fn listed(id: &str) -> bool {
+    let Some(pcm) = id.strip_prefix("alsa:") else {
+        return true;
+    };
+    let way = pcm.split(':').next().unwrap_or(pcm);
+    !matches!(pcm, "default" | "null")
+        && !matches!(
+            way,
+            "hw" | "plughw" | "front" | "rear" | "center_lfe" | "side" | "iec958" | "hdmi"
+        )
+        && !way.starts_with("surround")
+}
 
 impl Cpal {
     fn device(on: &On) -> Result<cpal::Device, String> {
@@ -178,8 +193,10 @@ impl System for Cpal {
             .map_err(|e| e.to_string())?
             .filter_map(|d| {
                 let id = d.id().ok()?.to_string();
-                let name = device_name(&d);
-                (!ALSA_NOT_LISTED.contains(&id.as_str())).then_some(SoundOutput { id, name })
+                listed(&id).then(|| SoundOutput {
+                    name: device_name(&d),
+                    id,
+                })
             })
             .collect();
         Ok(Listing {
@@ -222,5 +239,48 @@ impl System for Cpal {
                 e.strip_prefix(&named).unwrap_or(&e).to_string()
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::listed;
+
+    /// Of ALSA's ways of opening a card, those that share it are listed;
+    /// every other system's outputs all are.
+    #[test]
+    fn only_outputs_that_take_more_than_one_stream_are_listed() {
+        for id in [
+            "alsa:sysdefault:CARD=PCH",
+            "alsa:default:CARD=PCH",
+            "alsa:dmix:CARD=PCH,DEV=0",
+            "alsa:pipewire",
+            "alsa:pulse",
+            "alsa:hwmix",
+            "coreaudio:hw:0",
+            "coreaudio:BuiltInSpeakerDevice",
+            "wasapi:{0.0.0.00000000}.{front}",
+            "pipewire:surround51",
+            "",
+        ] {
+            assert!(listed(id), "{id}");
+        }
+        for id in [
+            "alsa:default",
+            "alsa:null",
+            "alsa:hw:CARD=PCH,DEV=0",
+            "alsa:hw:CARD=0,DEV=0",
+            "alsa:plughw:CARD=0,DEV=3",
+            "alsa:front:CARD=PCH,DEV=0",
+            "alsa:rear:CARD=PCH,DEV=0",
+            "alsa:center_lfe:CARD=PCH,DEV=0",
+            "alsa:side:CARD=PCH,DEV=0",
+            "alsa:surround21:CARD=PCH,DEV=0",
+            "alsa:surround71:CARD=PCH,DEV=0",
+            "alsa:iec958:CARD=PCH,DEV=0",
+            "alsa:hdmi:CARD=NVidia,DEV=1",
+        ] {
+            assert!(!listed(id), "{id}");
+        }
     }
 }

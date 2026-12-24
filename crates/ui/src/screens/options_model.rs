@@ -5761,9 +5761,9 @@ mod tests {
         m.world.outputs = Outputs {
             default: Some("Default Audio Device".into()),
             list: vec![
-                alsa("hw:CARD=PCH,DEV=0"),
-                alsa("front:CARD=PCH,DEV=0"),
-                alsa("surround51:CARD=PCH,DEV=0"),
+                alsa("sysdefault:CARD=PCH"),
+                alsa("dmix:CARD=PCH,DEV=0"),
+                alsa("usbstream:CARD=PCH"),
             ],
             listed: true,
         };
@@ -5779,19 +5779,19 @@ mod tests {
         let third = format!("{CARD} (3)");
         let mut all = vec![
             said("System default", "Default Audio Device"),
-            said(&second, "hw:CARD=PCH,DEV=0"),
-            said(CARD, "front:CARD=PCH,DEV=0"),
-            said(&third, "surround51:CARD=PCH,DEV=0"),
+            said(&second, "sysdefault:CARD=PCH"),
+            said(CARD, "dmix:CARD=PCH,DEV=0"),
+            said(&third, "usbstream:CARD=PCH"),
         ];
         assert_eq!(tiles(&m), all);
         assert_eq!(m.change(SOUND_OUTPUT, 3), Some(Effect::Plain));
         let note = |m: &OptionsModel| find(&m.data(), SOUND_OUTPUT).note.clone();
-        assert_eq!(note(&m), "surround51:CARD=PCH,DEV=0");
+        assert_eq!(note(&m), "usbstream:CARD=PCH");
         // Stored as ever: its id and its name.
         let stored = serde_json::to_value(&m.settings).unwrap()["sound_output"].clone();
         assert_eq!(
             stored,
-            serde_json::json!({ "id": "alsa:surround51:CARD=PCH,DEV=0", "name": CARD })
+            serde_json::json!({ "id": "alsa:usbstream:CARD=PCH", "name": CARD })
         );
         m.world.outputs.list.pop();
         all[3].1 = "Not connected".into();

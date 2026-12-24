@@ -1294,7 +1294,7 @@ pub struct SoundOutput {
 }
 
 impl SoundOutput {
-    /// ALSA's own name for it (`surround51:CARD=PCH,DEV=0`), where the
+    /// ALSA's own name for it (`sysdefault:CARD=PCH`), where the
     /// system's sound is ALSA (Linux): a card is listed once for each way
     /// of opening it, all by the card's name, and this tells them apart.
     pub fn alsa_name(&self) -> Option<&str> {
