@@ -1464,6 +1464,8 @@ mod tests {
     /// with that field taken out, 17220161622253668630; and for the
     /// settings' `stage_results: Split`, round RT, the same check giving
     /// 7425179706984375452; and for the settings' `announcer_remarks:
-    /// Fixed`, round E5b, the same check giving 7822771645326922175).
-    const PIN: u64 = 8683320022319290374;
+    /// Fixed`, round E5b, the same check giving 7822771645326922175; and
+    /// for the settings' `sound_output: None`, the same check giving
+    /// 8683320022319290374).
+    const PIN: u64 = 6893846022142659446;
 }
