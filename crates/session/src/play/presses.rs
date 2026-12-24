@@ -10,6 +10,21 @@
 //! ([`Presses::judged_to`]), so that an edge has the same room to arrive
 //! late as in any play (`ddi_engine::player::JUDGE_LAG`). The clock, what
 //! is drawn and the sound know nothing of it.
+//!
+//! That time goes by the kinds that pressed so far, so that with one kind
+//! in play nothing waits. A kind that joins with a lesser correction may
+//! so find the play judged past its first presses' corrected times: they
+//! are judged late, at the time judged then
+//! (`ddi_engine::player::Results::late_edges`), by
+//!
+//! - the corrections' difference less the time since the other kind's last
+//!   edge (judged at its own time, ahead of the lag), or
+//! - with none so near, the difference less the lag at most: nothing where
+//!   the kinds are no further apart than that.
+//!
+//! So by less than twice `ddi_ui::state::presses::CAP`, 60 ms, and only
+//! until the difference has passed since. No edge is lost or judged twice,
+//! and the time judged to waits there, never going back.
 
 use std::collections::VecDeque;
 
@@ -31,6 +46,8 @@ pub(super) struct Presses {
     lanes: Vec<(Option<PressKind>, f64)>,
     /// The least correction of the devices that pressed so far.
     least: Option<f64>,
+    /// The latest time the play was judged to ([`Presses::judged_to`]).
+    judged_to: f64,
     /// Edges not judged yet, in the order of their corrected times: the
     /// judge only moves forward, so with two kinds in play an edge moved
     /// later waits for what the other kind may still press before it.
@@ -56,6 +73,7 @@ impl Presses {
             hits: Default::default(),
             lanes: vec![(None, f64::NEG_INFINITY); lanes],
             least: None,
+            judged_to: f64::NEG_INFINITY,
             waiting: VecDeque::new(),
         }
     }
@@ -80,15 +98,25 @@ impl Presses {
         self.waiting.insert(place, (lane.0, ev));
     }
 
-    /// Where the play is judged to at host second `now`: no edge still to
-    /// come is moved before it.
-    pub fn judged_to(&self, now: f64) -> f64 {
+    /// The time before which no edge still to come of the kinds that
+    /// pressed so far is moved, at host second `now`.
+    fn settled(&self, now: f64) -> f64 {
         now + self.least.unwrap_or_else(|| self.by.least())
+    }
+
+    /// Where the play is judged to at host second `now`: no edge still to
+    /// come of the kinds that pressed so far is moved before it; one of a
+    /// kind still to join may be (the module's doc says by how much).
+    /// It never goes back: as a kind joins with a lesser correction it
+    /// waits, so that a quit comes after every press judged.
+    pub fn judged_to(&mut self, now: f64) -> f64 {
+        self.judged_to = self.judged_to.max(self.settled(now));
+        self.judged_to
     }
 
     /// The next edge due at host second `now`.
     pub fn due(&mut self, now: f64) -> Option<(Option<PressKind>, InputEvent)> {
-        let to = self.judged_to(now);
+        let to = self.settled(now);
         self.waiting.pop_front_if(|(_, w)| w.host_time.0 <= to)
     }
 

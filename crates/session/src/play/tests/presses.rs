@@ -299,6 +299,141 @@ fn each_kind_is_corrected_by_its_own() {
     assert!(facts.presses.iter().all(|p| p.by == 0.0));
 }
 
+/// Presses of a keyboard corrected by `key` seconds, then a pad's by `pad`,
+/// on nothing but the times given (host seconds after [`FIRST`], a frame's
+/// at 60 a second), the keyboard's on lane 0 and the pad's on the last.
+/// How late each was judged against its corrected time, the keyboard's
+/// first, and every song second the play was judged to, in order.
+const FIRST: f64 = START + 2.0;
+fn joined(key: f64, pad: f64, keys: &[f64], pads: &[f64]) -> ([Vec<f64>; 2], Vec<f64>) {
+    let song = bundled("beatucada");
+    let settings = Settings::default();
+    let (lane_keys, buttons, test_pad) = controls(&song, &settings);
+    let clock: Clock = Rc::new(RefCell::new(START));
+    let mut inputs = FakeInputs::new(&clock);
+    inputs.pads.push(test_pad);
+    for (i, &at) in keys.iter().enumerate() {
+        inputs.key(FIRST + at, &lane_keys[0], i % 2 == 0);
+    }
+    let last = buttons.len() - 1;
+    for (i, &at) in pads.iter().enumerate() {
+        inputs.press_test_pad(HostTime(FIRST + at), &buttons[last], i % 2 == 0);
+    }
+    let mut s = start(&song, &settings, &clock, inputs, |c| {
+        c.presses = on(key, pad)
+    });
+    let to = Rc::new(RefCell::new(Vec::new()));
+    let seen = to.clone();
+    s.announcer.observe = Some(Box::new(move |_, _, t| seen.borrow_mut().push(t)));
+    while *clock.borrow() < FIRST + 3.0 {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        s.tick(HostTime(*clock.borrow()));
+    }
+    let late = |lane: usize, by: f64, came: &[f64]| -> Vec<f64> {
+        let judged: Vec<f64> = (s.player.log().inputs.iter())
+            .filter(|i| usize::from(i.lane) == lane)
+            .map(|i| i.time)
+            .collect();
+        assert_eq!(judged.len(), came.len(), "each edge judged once");
+        (judged.iter().zip(came))
+            .map(|(at, came)| at - (FIRST - HEARD + came + by))
+            .collect()
+    };
+    let late = [late(0, key, keys), late(last, pad, pads)];
+    let to = to.borrow().clone();
+    (late, to)
+}
+
+/// The kind that joins a play with the lesser correction may find it
+/// judged past its presses' corrected times: they count at the time judged
+/// then. At most by the corrections' difference less the time since the
+/// other kind's last edge; with none so near, by the difference less the
+/// judge's lag. So 60 ms at the most, and nothing where the kinds lie no
+/// further apart than the lag and are not pressed together. No edge is
+/// judged twice or lost, and none of the kind that was there is late.
+#[test]
+fn a_kind_that_joins_is_judged_late_by_the_corrections_difference_at_most() {
+    let lag = ddi_engine::player::JUDGE_LAG;
+    // Just before a frame, so that the next edge is in a later one.
+    let key_at = 59.99 / 60.0;
+    let mut most: f64 = 0.0;
+    for (key, pad) in [(30.0, -30.0), (20.0, -20.0), (15.0, -15.0), (10.0, 0.0)] {
+        let (key, pad) = (ms(key), ms(pad));
+        let gap = key - pad;
+        for after in [1.0, 5.0, 16.0, 25.0, 40.0, 55.0, 70.0, 200.0].map(ms) {
+            let since = [after, after + 0.01, after + 0.1, after + 0.2];
+            let ([keys, pads], _) = joined(
+                key,
+                pad,
+                &[0.2, 0.3, key_at, key_at + 0.3],
+                &since.map(|s| key_at + s),
+            );
+            assert!(keys.iter().all(|l| l.abs() < 3e-6), "{keys:?}");
+            for (since, late) in since.into_iter().zip(&pads) {
+                let by_key = (gap - since).max(0.0);
+                let by_time = (gap - lag).max(0.0);
+                let what = format!("{gap} {after} {since}: {pads:?}");
+                assert!(*late > by_key - 3e-6, "{what}");
+                assert!(*late < by_key.max(by_time) + 3e-6, "{what}");
+            }
+            // On time from a gap after the key press and its own first.
+            assert!(pads[2..].iter().all(|l| l.abs() < 3e-6), "{pads:?}");
+            most = most.max(pads[0]);
+        }
+    }
+    assert!((most - ms(59.0)).abs() < 3e-6, "{most}");
+    // The kind that joins with the greater correction is never late.
+    for after in [1.0, 16.0, 40.0].map(ms) {
+        let (late, _) = joined(ms(-30.0), ms(30.0), &[0.2, key_at], &[key_at + after]);
+        assert!(late.iter().flatten().all(|l| l.abs() < 3e-6), "{late:?}");
+    }
+}
+
+/// The time a play is judged to never goes back, where a kind joins with a
+/// lesser correction too.
+#[test]
+fn a_kind_that_joins_never_takes_the_judged_time_back() {
+    let key_at = 59.99 / 60.0;
+    let (_, to) = joined(ms(30.0), ms(-30.0), &[key_at], &[key_at + 0.005]);
+    let back: Vec<_> = to.windows(2).filter(|w| w[0] > w[1]).collect();
+    assert!(to.len() > 100 && back.is_empty(), "{back:?}");
+}
+
+/// A quit as a kind joins comes no earlier than the last press judged, so
+/// the play kept has every press it was judged by and replays the same.
+#[test]
+fn a_quit_as_a_kind_joins_replays_the_same() {
+    let song = bundled("beatucada");
+    let settings = Settings::default();
+    let clock: Clock = Rc::new(RefCell::new(START));
+    let (_, buttons, _) = controls(&song, &settings);
+    let press = script(&song, &settings)[20].press;
+    let by = ms(30.0);
+    let mut inputs = pressed(
+        &song,
+        &settings,
+        &clock,
+        |_| PressKind::Keyboard,
+        |_| -by,
+        press + 0.001,
+    );
+    let key = HEARD + press - by;
+    inputs.queued.retain(|r| r.host_time.0 <= key);
+    inputs.press_test_pad(HostTime(key + 0.02), &buttons[0], true);
+    for (at, down) in [(key - 0.2, true), (key - 0.1, false), (key + 0.021, true)] {
+        inputs.key(at, "Escape", down);
+    }
+    let mut s = start(&song, &settings, &clock, inputs, |c| {
+        c.presses = on(by, -by)
+    });
+    let Some(SessionEvent::Aborted { results, facts }) = run(&mut s, &clock, 60.0, 200.0) else {
+        panic!("not quit");
+    };
+    let last = facts.log.inputs.last().unwrap().time;
+    assert!(facts.log.end.unwrap() >= last, "{:?} {last}", facts.log.end);
+    same_again(&song, &results, &facts);
+}
+
 /// A lane held by one kind and let go by another: its edges stay in the
 /// order they came, whatever each kind's correction.
 #[test]

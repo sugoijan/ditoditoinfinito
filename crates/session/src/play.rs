@@ -2129,7 +2129,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             self.stop_voice();
             self.audio.stop_all();
             // The play ends here, judged to now (`Player::quit_at`).
-            let end = self.player.judge_time(self.judged_to(host_now.0));
+            let judged_host = self.judged_to(host_now.0);
+            let end = self.player.judge_time(judged_host);
             self.player.quit_at(end);
             Some(self.ended(Ended::Aborted))
         } else if self.restarted {
@@ -2734,8 +2735,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
 
     /// The host time the play is judged to at host second `host`: the same,
     /// or as its corrected presses have it ([`Presses::judged_to`]).
-    fn judged_to(&self, host: f64) -> HostTime {
-        HostTime(self.presses.as_ref().map_or(host, |p| p.judged_to(host)))
+    fn judged_to(&mut self, host: f64) -> HostTime {
+        HostTime(self.presses.as_mut().map_or(host, |p| p.judged_to(host)))
     }
 
     fn note_device(&mut self, device: &DeviceId) {
