@@ -18,7 +18,6 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use ddi_desktop::gpu;
 use ddi_desktop::play::host::Host;
 use ddi_desktop::play::{Request, replays};
 use ddi_desktop::plays::FilePlayStore;
@@ -123,7 +122,6 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     ddi_desktop::library::set_extra_folders(std::slice::from_ref(&root));
     settings(Some(ddi_library::announcer::BUILT_IN));
 
-    let (device, queue) = gpu::device(&adapter).unwrap();
     let (ui, env) = common::ui::theme("select", common::ui::lowercase(), SIZE, false);
     let plays_dir = scratch("announcer-log-plays");
     let store = FilePlayStore::new(plays_dir.clone());
@@ -131,7 +129,7 @@ fn a_kept_play_and_its_replay_say_the_same_lines() {
     plays.load(|r| r.unwrap());
     let host = Host::new(Rc::default(), Some(plays.clone()));
     let said = common::said::Said::new();
-    let mut rig = common::rig::FlowRig::new(host, ui, env, &device, &queue, SIZE);
+    let mut rig = common::rig::Rig::new(&adapter, SIZE, ui, env, host);
     rig.ui.update(0.5);
 
     // Ours: a play, kept with its log.

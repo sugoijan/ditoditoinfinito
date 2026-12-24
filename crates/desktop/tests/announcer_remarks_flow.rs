@@ -15,7 +15,6 @@ mod common;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use ddi_desktop::gpu;
 use ddi_desktop::play::Request;
 use ddi_desktop::play::host::Host;
 use ddi_desktop::plays::FilePlayStore;
@@ -153,7 +152,6 @@ fn a_freeplay_play_is_read_against_its_usual_when_chosen() {
     let digest = song.chart_digest(CHART);
     let chosen = settings(AnnouncerRemarks::Hybrid);
 
-    let (device, queue) = gpu::device(&adapter).unwrap();
     let (ui, env) = common::ui::theme("select", common::ui::lowercase(), SIZE, false);
     let plays_dir = scratch("announcer-remarks-plays");
     let store = FilePlayStore::new(plays_dir.clone());
@@ -163,7 +161,7 @@ fn a_freeplay_play_is_read_against_its_usual_when_chosen() {
     // A person's presses (not an autoplay): a step in 60 missed.
     host.seat = Some((digest, Rc::new(presses(&song, &chosen, 60))));
     let said = common::said::Said::new();
-    let mut rig = common::rig::FlowRig::new(host, ui, env, &device, &queue, SIZE);
+    let mut rig = common::rig::Rig::new(&adapter, SIZE, ui, env, host);
     rig.ui.update(0.5);
     let decided = |said: &common::said::Said, field: &str| {
         said.field("the remarks are read against a rule", field)
