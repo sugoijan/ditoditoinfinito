@@ -3640,6 +3640,7 @@ impl GameCanvas {
             video_off: *video_stopped,
             video_trouble: video_trouble.as_ref(),
             save_error,
+            presses: game.map(|g| g.kept_presses()).unwrap_or_default(),
             hand_gone: game.is_some_and(|g| g.hand_gone()),
             replay: kept.as_ref().map(|r| ReplayShown {
                 replay: r,

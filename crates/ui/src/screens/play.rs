@@ -18,7 +18,7 @@ use ddi_engine::{
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{mods as mm, results as rm};
 
-use crate::state::history::{Lamp, Replay, ReplayCheck};
+use crate::state::history::{KeptPress, Lamp, Replay, ReplayCheck};
 use crate::state::settings::Settings;
 
 use super::data::{
@@ -959,6 +959,20 @@ pub fn results_notes(
 /// (`ddi_session::hand_load`), as the video's note says of a movie.
 pub fn hand_off_note() -> String {
     rm::note_hand_dropped_frames().into()
+}
+
+/// The notes under a play's results on the correction its presses had, at
+/// the Advanced level alone: one a kind of device corrected
+/// (`crate::state::presses`).
+pub fn press_notes(presses: &[KeptPress]) -> Vec<String> {
+    presses
+        .iter()
+        .filter(|p| p.by != 0.0 && ddi_l10n::advanced())
+        .map(|p| {
+            let ms = super::results::signed(p.by * 1000.0, 1);
+            rm::note_presses_corrected(p.kind.name(), ms).into()
+        })
+        .collect()
 }
 
 /// The results' song offset editor's action: song `id`'s offset saved

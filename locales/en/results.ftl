@@ -326,6 +326,19 @@ results-note-video-decoder-behind = Video was turned off for this song: the deco
 # frames with it on; Options has the hand's setting.
 results-note-hand-dropped-frames = The dancing hand was turned off for this song: frames were being dropped (Settings).
 
+# The play's presses were each counted a little later or earlier than they
+# came, as the player's earlier plays suggested (an experiment, off by
+# default); shown with advanced options alone, one line for each kind of
+# device corrected.
+# Variables:
+#   $kind (String) - what was pressed: "keyboard", "pad" (controllers and dance pads) or "touch"
+#   $ms (String) - by how many milliseconds, with its sign ("+9.0": counted that much later than they came; "−4.5": earlier)
+results-note-presses-corrected = { $kind ->
+    [keyboard] Keyboard presses were corrected by { $ms } ms, going by your recent plays.
+    [touch] Touches were corrected by { $ms } ms, going by your recent plays.
+   *[pad] Controller presses were corrected by { $ms } ms, going by your recent plays.
+}
+
 # A background video could not play; the song's picture showed instead.
 # Variables:
 #   $name (String) - the video's file name

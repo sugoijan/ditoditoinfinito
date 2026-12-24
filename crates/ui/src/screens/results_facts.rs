@@ -7,11 +7,11 @@
 use ddi_chart::Layout;
 use ddi_engine::{Results, Ruleset};
 
-use crate::state::history::{Replay, ReplayCheck};
+use crate::state::history::{KeptPress, Replay, ReplayCheck};
 use crate::state::room::{SharedRoom, StageMark, StageOrder};
 
 use super::data::{ResultsData, ResultsKind, SongEntry};
-use super::play::{PlayInfo, hand_off_note, mark_replay, results_data, results_notes};
+use super::play::{PlayInfo, hand_off_note, mark_replay, press_notes, results_data, results_notes};
 use super::results::{OffsetFn, ResultsScreen};
 
 /// The solo CPU a play was (plan `cpu-player`), as its results
@@ -69,6 +69,9 @@ pub struct Finished<'a> {
     pub video_trouble: Option<&'a ddi_platform::video::VideoTrouble>,
     /// What the storage said when the play could not be kept.
     pub save_error: Option<&'a str>,
+    /// How its presses were corrected from the earlier plays, by kind of
+    /// device (an experiment; a replay's are its record's).
+    pub presses: Vec<KeptPress>,
     /// The dancing hand was turned off for the rest of the play.
     pub hand_gone: bool,
     pub replay: Option<ReplayShown<'a>>,
@@ -89,7 +92,8 @@ pub struct ResultsPlan {
 
 /// The results of the play `f` ([`ResultsPlan`]). Its notes, in order:
 /// the shell's own, the scripts stopped, the video's and the storage's
-/// and a replay's ([`results_notes`]), the hand gone, the CPU described;
+/// and a replay's ([`results_notes`]), the hand gone, the presses
+/// corrected ([`press_notes`]), the CPU described;
 /// a stage's mark before them all, and a replay's when and a final
 /// attack's draw before that.
 pub fn plan(f: Finished) -> ResultsPlan {
@@ -105,6 +109,10 @@ pub fn plan(f: Finished) -> ResultsPlan {
     if f.hand_gone {
         notes.push(hand_off_note());
     }
+    notes.extend(press_notes(match &f.replay {
+        Some(r) => &r.replay.record.presses,
+        None => &f.presses,
+    }));
     if let Some(cpu) = &f.cpu {
         notes.push(super::prompt::cpu_description_at(
             cpu.level,
@@ -233,6 +241,7 @@ mod tests {
             video_off: None,
             video_trouble: None,
             save_error: None,
+            presses: Vec::new(),
             hand_gone: false,
             replay: None,
             cpu: None,
@@ -289,6 +298,47 @@ mod tests {
             rm::note_hand_dropped_frames().into(),
         ];
         assert_eq!(plan.data.notes, want);
+    }
+
+    /// The presses corrected: a line for each kind that was, at the
+    /// Advanced level alone.
+    #[test]
+    fn corrected_presses_are_told_at_the_advanced_level_alone() {
+        use crate::state::presses::PressKind;
+        let (r, rules, layout) = (results(), presets::itg(), Layout::builtin("dance-single").unwrap());
+        let kept = |kind, by| KeptPress {
+            kind,
+            by,
+            hits: 30,
+            mean: 0.0,
+        };
+        let notes = |presses: &[KeptPress]| {
+            plan(Finished {
+                presses: presses.to_vec(),
+                ..finished(&r, &rules, &layout)
+            })
+            .data
+            .notes
+        };
+        let presses = [
+            kept(PressKind::Keyboard, 0.009),
+            kept(PressKind::Pad, -0.0045),
+            kept(PressKind::Touch, 0.0),
+        ];
+        let was = ddi_l10n::advanced();
+        ddi_l10n::set_advanced(false);
+        assert!(notes(&presses).is_empty());
+        ddi_l10n::set_advanced(true);
+        let told = notes(&presses);
+        assert!(notes(&[]).is_empty());
+        ddi_l10n::set_advanced(was);
+        assert_eq!(
+            told,
+            [
+                "Keyboard presses were corrected by +9.0 ms, going by your recent plays.",
+                "Controller presses were corrected by −4.5 ms, going by your recent plays.",
+            ]
+        );
     }
 
     /// The solo CPU: described last, Retry, no offset.

@@ -4280,6 +4280,7 @@ fn moved_screens_show_no_text_written_in_code() {
                 data.notes = vec![
                     ddi_l10n::msg::results::note_practice("1:35").into(),
                     ddi_l10n::msg::results::note_rejudged("ITG", "DDI").into(),
+                    ddi_l10n::msg::results::note_presses_corrected("keyboard", "+9.0").into(),
                 ];
             }
             if replay {

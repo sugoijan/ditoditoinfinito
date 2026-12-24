@@ -271,6 +271,14 @@ impl GameLoop {
         self.session.as_ref().and_then(|s| s.charts_played())
     }
 
+    /// How the play's presses were corrected (`PlaySession::kept_presses`).
+    pub(crate) fn kept_presses(&self) -> Vec<ddi_ui::state::history::KeptPress> {
+        self.session
+            .as_ref()
+            .map(|s| s.kept_presses())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn drawn_by_final_attack(&self) -> bool {
         self.session
             .as_ref()

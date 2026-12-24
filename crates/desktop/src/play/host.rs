@@ -2876,6 +2876,7 @@ impl Host {
             video_off,
             video_trouble: video_trouble.as_ref(),
             save_error: save_error.as_deref(),
+            presses: play.session.kept_presses(),
             hand_gone: r
                 .view
                 .as_ref()
@@ -3051,6 +3052,7 @@ impl Host {
             video_off: None,
             video_trouble: None,
             save_error: None,
+            presses: Vec::new(),
             hand_gone: false,
             replay: Some(ReplayShown {
                 replay: &rp,

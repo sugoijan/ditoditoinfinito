@@ -114,6 +114,12 @@ results-note-video-dropped-frames = フレーム落ちしていたため、こ�
 
 results-note-hand-dropped-frames = フレーム落ちしていたため、この曲の踊る手をオフにしました（設定）。
 
+results-note-presses-corrected = { $kind ->
+    [keyboard] 最近のプレイをもとに、キーボードの入力タイミングを{ $ms } ms補正しました。
+    [touch] 最近のプレイをもとに、タッチの入力タイミングを{ $ms } ms補正しました。
+   *[pad] 最近のプレイをもとに、コントローラーの入力タイミングを{ $ms } ms補正しました。
+}
+
 results-note-video-decoder-behind = デコーダーが追いつかなかったため、この曲の動画をオフにしました（設定）。
 
 results-note-video-trouble = 動画「{ $name }」を再生できませんでした：{ $problem }。曲の背景を表示しました。
