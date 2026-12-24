@@ -1336,7 +1336,6 @@ mod tests {
         assert_eq!(next(), None);
     }
 
-    /// Round Z1: what song select says in the radar's place.
     /// A song whose read does not end in time waits behind the others,
     /// whatever is focused or picked, is still said to come, and fails at
     /// its last try alone; rated on a later one, it was never failed.
@@ -1397,6 +1396,7 @@ mod tests {
         assert_eq!((status().pending, status().rating), (0, None));
     }
 
+    /// Round Z1: what song select says in the radar's place.
     #[test]
     fn a_chart_stands_rated_rating_or_unrated() {
         reset();
