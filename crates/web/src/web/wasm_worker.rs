@@ -4,8 +4,8 @@
 //! them, the worker's own script, which loads wasm-bindgen's glue and
 //! starts the module the page sends, and that module fetched and
 //! compiled; and the worker started and hooked ([`spawn`]) and kept
-//! until dropped ([`Running`]). The rating worker's answers are waited
-//! for alike too ([`answer_awaited`]).
+//! until dropped ([`Running`]). The rating worker's files and answers are
+//! waited for alike too ([`files_awaited`], [`answer_awaited`]).
 
 use gloo::timers::callback::Timeout;
 use js_sys::{Object, Reflect, Uint8Array, WebAssembly};
@@ -146,6 +146,17 @@ impl Drop for Running {
         self.worker.set_onerror(None);
         self.worker.terminate();
     }
+}
+
+/// How long the rating worker's files may take to be fetched and
+/// compiled, ms (0.6 MB, on a slow connection).
+const FILES_MS: u32 = 60_000;
+
+/// The timer of the rating worker's files, asked for now: `on_late` is
+/// called if they are not there in [`FILES_MS`], never once the timer is
+/// dropped (as they come, or their fetch fails).
+pub(crate) fn files_awaited(on_late: impl FnOnce() + 'static) -> Timeout {
+    Timeout::new(FILES_MS, on_late)
 }
 
 /// How long the rating worker may take to answer what it was sent, ms

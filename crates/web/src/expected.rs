@@ -35,17 +35,13 @@ use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
 use crate::songs::Library;
-use crate::web::wasm_worker::{Running, answer_awaited};
+use crate::web::wasm_worker::{Running, answer_awaited, files_awaited};
 
 /// How long the worker stays once nothing waits, ms.
 const IDLE_MS: u32 = 10_000;
 
 /// How long the worker may take to say it is ready, ms.
 const READY_MS: u32 = 25_000;
-
-/// How long the worker's files may take to be fetched and compiled, ms
-/// (0.6 MB, on a slow connection).
-const FETCH_MS: u32 = 60_000;
 
 /// What the worker is asked to make.
 enum What {
@@ -60,7 +56,7 @@ struct Asked {
     what: What,
     /// Its answer's timer ([`answer_awaited`]), from when it was sent: none
     /// while it waits for the worker to be ready, which has times of its
-    /// own ([`FETCH_MS`], [`READY_MS`]).
+    /// own ([`files_awaited`], [`READY_MS`]).
     late: Option<Timeout>,
 }
 
@@ -69,7 +65,7 @@ struct Start {
     /// Its number, so that files that come once it was given up start
     /// nothing.
     n: u32,
-    /// Its timer ([`FETCH_MS`]), kept here so it goes with it.
+    /// Its timer ([`files_awaited`]), kept here so it goes with it.
     _late: Timeout,
 }
 
@@ -270,7 +266,7 @@ fn start() {
         s.next = s.next.wrapping_add(1);
         s.starting = Some(Start {
             n: s.next,
-            _late: Timeout::new(FETCH_MS, || {
+            _late: files_awaited(|| {
                 lost("the rating worker was not fetched in time");
             }),
         });

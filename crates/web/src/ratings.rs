@@ -9,7 +9,8 @@
 //! (`crate::history::set_playing`); the worker is started with the first
 //! song and ended once nothing has waited for [`IDLE_MS`]. A song it
 //! never answers is given up in time, and the next is given to another
-//! ([`unanswered`]).
+//! ([`unanswered`]); where the worker's files never come, no more is
+//! rated this session ([`lost`]).
 //!
 //! `__DDI_DEBUG.ratings` says where it stands ([`debug_into`]).
 
@@ -20,7 +21,7 @@ use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect, WebAssembly};
 use wasm_bindgen::prelude::*;
 
-use crate::web::wasm_worker::{Running, answer_awaited};
+use crate::web::wasm_worker::{Running, answer_awaited, files_awaited};
 
 /// How often a song is looked for while none is being rated, ms.
 const TICK_MS: u32 = 400;
@@ -41,9 +42,10 @@ struct State {
     /// The song being read or rated, and its message once read (sent when
     /// the worker is ready).
     busy: Option<(u32, String)>,
-    /// Its answer's timer ([`answer_awaited`]), from when it was sent: none
-    /// while it is read, or waits for the worker to be ready (which has a
-    /// time of its own, [`READY_MS`]).
+    /// Its timer: while the worker's files are fetched for it theirs
+    /// ([`files_awaited`]), from when it was sent its answer's
+    /// ([`answer_awaited`]); none while it is read, or waits for the worker
+    /// to be ready (which has a time of its own, [`READY_MS`]).
     late: Option<Timeout>,
     /// Where the song being rated is no simfile (a Dancing☆Onigiri work,
     /// an FFR level): its charts as written for the worker, each one's
@@ -264,10 +266,20 @@ async fn ensure_worker() -> Result<(), String> {
     if STATE.with_borrow(|s| s.worker.is_some()) {
         return Ok(());
     }
-    let (module, glue, wasm, boot) = worker_parts().await?;
-    if STATE.with_borrow(|s| s.worker.is_some()) {
-        return Ok(());
+    STATE.with_borrow_mut(|s| {
+        s.late = Some(files_awaited(|| {
+            lost("the rating worker was not fetched in time");
+        }));
+    });
+    let parts = worker_parts().await;
+    // Given up since: files that come later start nothing.
+    if let Some(why) = STATE.with_borrow_mut(|s| {
+        s.late = None;
+        s.broken.clone()
+    }) {
+        return Err(why);
     }
+    let (module, glue, wasm, boot) = parts?;
     let running = crate::web::wasm_worker::spawn(
         &boot,
         &glue,
@@ -289,8 +301,8 @@ async fn ensure_worker() -> Result<(), String> {
     Ok(())
 }
 
-/// The worker is gone: what it had keeps its numbers, and no more is
-/// rated this session.
+/// The worker is gone, or never came: what it had keeps its numbers, and
+/// no more is rated this session (each song would wait for it again).
 fn lost(why: &str) {
     STATE.with_borrow_mut(|s| s.broken = Some(why.to_string()));
     end_worker();
