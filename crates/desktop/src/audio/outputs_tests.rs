@@ -12,13 +12,18 @@ use super::*;
 /// A made-up output.
 #[derive(Clone, Debug)]
 pub(crate) struct Out {
-    id: &'static str,
+    pub(crate) id: &'static str,
     pub(crate) name: &'static str,
-    rate: u32,
+    pub(crate) rate: u32,
     /// The latency the system says of it, frames.
-    frames: u32,
+    pub(crate) frames: u32,
     /// It is there, and would not open.
-    refuses: bool,
+    pub(crate) refuses: bool,
+    /// Its streams do not call back until [`Made::warm`].
+    pub(crate) cold: bool,
+    /// The system says nothing of its latency before it plays (as outside
+    /// CoreAudio): its first callback does.
+    pub(crate) silent: bool,
 }
 
 #[derive(Default)]
@@ -32,8 +37,9 @@ struct State {
     opened: Vec<On>,
     latencies: Vec<On>,
     looked: usize,
-    /// The stream opened last, as its audio thread would have it.
-    last: Option<Arc<Shared>>,
+    /// The stream opened last, as its audio thread would have it, and
+    /// its output.
+    last: Option<(Arc<Shared>, Out)>,
 }
 
 /// The made-up system.
@@ -48,8 +54,25 @@ impl Made {
     /// The stream opened last fails, as an unplugged device's does.
     pub(crate) fn fail(&self) {
         let s = self.state();
-        let last = s.last.as_ref().expect("a stream");
+        let (last, _) = s.last.as_ref().expect("a stream");
         last.failed.store(true, Ordering::Relaxed);
+    }
+
+    /// The stream opened last, of a cold output, calls back for the first
+    /// time, and so says its latency.
+    pub(crate) fn warm(&self) {
+        let s = self.state();
+        let (last, out) = s.last.as_ref().expect("a stream");
+        assert_eq!(last.callbacks.load(Ordering::Relaxed), 0, "running already");
+        let mut r = last.published.read().expect("seeded");
+        r.latency_ns = (f64::from(out.frames) / f64::from(out.rate) * 1e9) as i64;
+        last.published.write(&r);
+        made_up_call(last);
+    }
+
+    /// How many streams were asked for.
+    pub(crate) fn opened(&self) -> usize {
+        self.state().opened.len()
     }
 
     pub(crate) fn unplug(&self, o: &Out) {
@@ -97,7 +120,7 @@ impl System for Made {
     fn latency(&self, on: &On) -> Option<hal::Latency> {
         let mut s = self.state();
         s.latencies.push(on.clone());
-        s.at(on).map(|o| hal::Latency {
+        s.at(on).filter(|o| !o.silent).map(|o| hal::Latency {
             frames: o.frames,
             rate: f64::from(o.rate),
             safety: 0,
@@ -118,8 +141,9 @@ impl System for Made {
         if out.refuses {
             return Err("busy".into());
         }
-        let live = made_up(out.name, out.rate, now, hal);
-        s.last = Some(live.shared.clone());
+        let how = (!out.cold, !out.silent);
+        let live = made_up(out.name, out.rate, now, hal, how);
+        s.last = Some((live.shared.clone(), out));
         Ok(live)
     }
 }
@@ -130,6 +154,8 @@ pub(crate) const SPEAKERS: Out = Out {
     rate: 48_000,
     frames: 480,
     refuses: false,
+    cold: false,
+    silent: false,
 };
 pub(crate) const HEADSET: Out = Out {
     id: "test:headset",
@@ -137,6 +163,8 @@ pub(crate) const HEADSET: Out = Out {
     rate: 44_100,
     frames: 8_820,
     refuses: false,
+    cold: false,
+    silent: false,
 };
 /// Another headset of the same make.
 const TWIN: Out = Out {
@@ -145,6 +173,8 @@ const TWIN: Out = Out {
     rate: 96_000,
     frames: 960,
     refuses: false,
+    cold: false,
+    silent: false,
 };
 
 pub(crate) fn output(o: &Out) -> SoundOutput {
@@ -282,6 +312,51 @@ fn a_chosen_output_is_opened_with_its_own_latency_whatever_the_default_does() {
         assert_eq!(s.opened, [on(&HEADSET), on(&HEADSET)]);
         assert!(s.latencies.len() >= 8);
         assert!(s.latencies.iter().all(|l| *l == on(&HEADSET)));
+    }
+}
+
+/// The offsets are kept by the fingerprint: the one of a stream that has
+/// not called back is the one it has once it runs, or there is none.
+#[test]
+fn a_stream_opened_is_known_before_it_runs_as_it_is_then_or_not_at_all() {
+    for out in [SPEAKERS, HEADSET, TWIN] {
+        let cold = Out { cold: true, ..out };
+        let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&cold));
+        made.state().there = vec![cold.clone()];
+        let a = play(&made);
+        assert!(!a.running() && !a.has_run() && a.fingerprint().is_none());
+        let before = a.opened_fingerprint().expect("its latency is known");
+        made.warm();
+        assert!(a.running() && a.has_run());
+        assert_eq!(a.fingerprint(), Some(before.clone()));
+        assert_eq!(a.opened_fingerprint(), Some(before));
+        // Elsewhere only playing says it: nothing before, though the
+        // clock goes on at the latency of the output it left.
+        let made = system(&[SPEAKERS], Some(&out));
+        let mut a = menus(&made);
+        a.live.as_ref().unwrap().shared.published.write(&Reading {
+            frame: 48_000,
+            heard_ns: crate::clock::now_ns() as i64,
+            latency_ns: 70_000_000,
+            rate: 48_000,
+        });
+        let silent = Out {
+            silent: true,
+            ..cold
+        };
+        made.state().there = vec![silent];
+        made.fail();
+        assert!(second(&mut a));
+        assert_eq!(a.on, on(&out));
+        assert!((a.now().output_latency - 0.07).abs() < 1e-6);
+        assert!(!a.running() && a.opened_fingerprint().is_none());
+        made.warm();
+        let bucket = (f64::from(out.frames) / f64::from(out.rate) * 200.0).round() * 5.0;
+        assert_eq!(
+            fingerprint(&a),
+            format!("audio:Test:{}:{}:{bucket}", out.name, out.rate)
+        );
+        assert_eq!(a.opened_fingerprint(), a.fingerprint());
     }
 }
 

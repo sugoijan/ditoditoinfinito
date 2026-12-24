@@ -38,9 +38,10 @@ use super::view::{Formats, Rgba, View};
 use super::{Ended, Feed, Play, Request};
 use crate::audio::Audio;
 
-/// How long the prompt waits for the play's sound to run before it
-/// offers Start anyway (a device that never calls back: the play then
-/// stops as interrupted).
+/// How long the prompt waits for the play's sound to run, from its
+/// opening and from each move to another output, before it offers Start
+/// anyway (a device that never calls back: the play then stops as
+/// interrupted).
 const SOUND_WAIT: Duration = Duration::from_secs(3);
 /// How long Start waits for the song's pictures (a slow disk, a large
 /// image): then it plays with those read so far.
@@ -1671,12 +1672,17 @@ impl Host {
             ));
         }
         // An output chosen by hand that comes back, or goes, while the
-        // prompt waits: the play runs on the one that is there.
-        if let Some((a, _)) = &mut r.audio
+        // prompt waits: the play runs on the one that is there, and Start
+        // waits for its sound to run as it did for the first's. One that
+        // fails again and again before it ever runs has the one wait.
+        if let Some((a, at)) = &mut r.audio
             && a.has_choice()
         {
             a.follow();
-            a.tick();
+            let (on, ran) = (a.output().clone(), a.has_run());
+            if a.tick() && (ran || *a.output() != on) {
+                *at = Instant::now();
+            }
         }
         // The song's scripts: their files read on threads, their Lua run
         // here a turn a poll (the prompt keeps drawing).
@@ -2153,9 +2159,16 @@ impl Host {
         // may be another for a moment, where one chosen by hand went or
         // came back.
         audio.hold();
-        if audio.has_choice() {
-            (self.watcher).probe(audio.fingerprint(), self.display.clone());
-        }
+        // Its stream may not have called back yet (Start waits for that a
+        // while only, [`SOUND_WAIT`]): known by what its opening said, and
+        // where that is not enough, by nothing: the default offset, never
+        // the one of the output seen last.
+        let known = !audio.has_choice() || {
+            let output = audio.opened_fingerprint();
+            let known = output.is_some();
+            self.watcher.probe(output, self.display.clone());
+            known
+        };
         {
             let mut f = self.feed.borrow_mut();
             f.interrupted = false;
@@ -2227,7 +2240,7 @@ impl Host {
             settings,
             audio,
             self.feed.clone(),
-            self.watcher.for_play(),
+            known.then(|| self.watcher.for_play()).flatten(),
             refresh,
             r.play_seed,
         ) {

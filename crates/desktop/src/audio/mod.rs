@@ -765,16 +765,30 @@ impl Audio {
         let live = self.live.as_ref()?;
         let latency = nominal_latency_ms(live, self.hal)
             .unwrap_or_else(|| self.now().output_latency * 1000.0);
-        let bucket = (latency / 5.0).round() as u32 * 5;
-        Some(DeviceFingerprint::new(
-            ddi_platform::devices::desktop_audio_id(live.host, &live.device, live.rate, bucket),
-            ddi_platform::DeviceFacts::Audio {
-                name: Some(live.device.clone()),
-                rate: live.rate,
-                latency_ms: latency.round().max(0.0) as u32,
-                link: None,
-            },
-        ))
+        Some(identity(live, latency))
+    }
+
+    /// [`Audio::fingerprint`], and where the stream opened has not called
+    /// back yet, the one it will have: made of the same readings, so an
+    /// offset kept for its output is found by it. `None` where its latency
+    /// is known only once it plays (outside CoreAudio) and it has not:
+    /// what [`Audio::now`] says until then is the latency of the output
+    /// before it.
+    pub fn opened_fingerprint(&self) -> Option<DeviceFingerprint> {
+        self.fingerprint().or_else(|| {
+            let live = self.live.as_ref()?;
+            Some(identity(live, nominal_latency_ms(live, self.hal)?))
+        })
+    }
+
+    /// The output the stream is on.
+    pub fn output(&self) -> &On {
+        &self.on
+    }
+
+    /// Whether the stream open now has ever called back.
+    pub fn has_run(&self) -> bool {
+        (self.live.as_ref()).is_some_and(|l| l.shared.callbacks.load(Ordering::Relaxed) > 0)
     }
 
     /// What the stream is.
@@ -1060,6 +1074,21 @@ impl AudioBackend for Audio {
     }
 }
 
+/// The device profile's identity of an output: `live`'s, at `latency`
+/// milliseconds.
+fn identity(live: &Live, latency: f64) -> DeviceFingerprint {
+    let bucket = (latency / 5.0).round() as u32 * 5;
+    DeviceFingerprint::new(
+        ddi_platform::devices::desktop_audio_id(live.host, &live.device, live.rate, bucket),
+        ddi_platform::DeviceFacts::Audio {
+            name: Some(live.device.clone()),
+            rate: live.rate,
+            latency_ms: latency.round().max(0.0) as u32,
+            link: None,
+        },
+    )
+}
+
 /// The stream's nominal latency, milliseconds, as the device profiles
 /// take it: on CoreAudio its buffer, the safety offset and the HAL's
 /// latencies; `None` elsewhere (cpal's `playback − callback`, known once
@@ -1202,16 +1231,24 @@ fn open(
 }
 
 /// TESTS ONLY: a stream on no device, named `device`, as [`open`]'s is
-/// before its first callback, but running.
+/// before its first callback; `runs`: but running. `host_clock`: its
+/// clock read as CoreAudio's is.
 #[cfg(test)]
-fn made_up(device: &str, rate: u32, now: ClockSample, hal: Option<hal::Latency>) -> Live {
+fn made_up(
+    device: &str,
+    rate: u32,
+    now: ClockSample,
+    hal: Option<hal::Latency>,
+    (runs, host_clock): (bool, bool),
+) -> Live {
     let shared = Arc::new(Shared {
         hal_ns: AtomicI64::new(hal.map_or(-1, |h| h.nanos())),
-        last_entry: AtomicU64::new(u64::MAX),
-        callbacks: AtomicU64::new(1),
         ..Shared::default()
     });
     shared.published.write(&seeded(now, rate));
+    if runs {
+        made_up_call(&shared);
+    }
     Live {
         _stream: None,
         rate,
@@ -1222,8 +1259,20 @@ fn made_up(device: &str, rate: u32, now: ClockSample, hal: Option<hal::Latency>)
         commands: rtrb::RingBuffer::new(RING).0,
         returned: rtrb::RingBuffer::new(RETURNED).1,
         shared,
-        timebase: Timebase::Host { offset_ns: 0 },
+        timebase: if host_clock {
+            Timebase::Host { offset_ns: 0 }
+        } else {
+            Timebase::Anchored
+        },
     }
+}
+
+/// TESTS ONLY: a [`made_up`] stream's first callback, and running from
+/// then on.
+#[cfg(test)]
+fn made_up_call(shared: &Shared) {
+    shared.last_entry.store(u64::MAX, Ordering::Relaxed);
+    shared.callbacks.fetch_add(1, Ordering::Relaxed);
 }
 
 /// The stream's clock less the host's, nanoseconds, from the tightest of
