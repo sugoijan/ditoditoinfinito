@@ -13,7 +13,7 @@ use ddi_engine::calibration::rough::{Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint};
 use serde::{Deserialize, Serialize};
 
-use super::settings::{Settings, audio_parts, same_audio_device};
+use super::settings::{OffsetProfile, Settings, audio_parts, same_audio_device};
 
 /// An output that reports this much delay or more is asked about (whole
 /// milliseconds): the longer the report, the likelier it is not all of it.
@@ -213,7 +213,7 @@ impl Check {
 }
 
 /// What the web's sound context says of the output it plays on.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub struct Heard {
     pub running: bool,
     /// The output's delay (seconds; 0: not said yet); `None` in a browser
@@ -263,17 +263,21 @@ pub fn found_right(settings: &mut Settings, output: &DeviceFingerprint) -> bool 
     keeps
 }
 
-fn keep(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {
+fn keep<'a>(
+    settings: &'a mut Settings,
+    output: &DeviceFingerprint,
+    asked: Asked,
+) -> &'a mut OffsetProfile {
     let initial = settings.audio_offset;
-    Settings::touch_profile(&mut settings.audio_profiles, output, initial).asked = Some(asked);
+    let p = Settings::touch_profile(&mut settings.audio_profiles, output, initial);
+    p.asked = Some(asked);
+    p
 }
 
 /// [`keep`] under the id an output had before its report came: never the
 /// output seen last, which is the one that reported.
 fn keep_unreported(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {
-    let initial = settings.audio_offset;
-    let p = Settings::touch_profile(&mut settings.audio_profiles, output, initial);
-    (p.asked, p.last_seen) = (Some(asked), 0.0);
+    keep(settings, output, asked).last_seen = 0.0;
 }
 
 #[cfg(test)]
