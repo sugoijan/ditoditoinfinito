@@ -614,11 +614,12 @@ impl Player {
     /// Moves things on: the settle wait, the decode, the loops, the
     /// device. When to call again (`None`: on the next event).
     pub fn tick(&mut self) -> Option<Instant> {
-        let pending = self.audio.pending() || self.audio.looking();
-        if self.audio.tick() && pending {
-            // The device in (`Audio::deferred`), or sound moved to the
-            // output chosen: the preview that played into nothing
-            // meanwhile, or on the output left, starts again.
+        if self.audio.tick() && self.audio.info().is_some() {
+            // The device in (`Audio::deferred`), opened again after it
+            // failed, or sound moved to another output: the preview that
+            // played into nothing meanwhile, or on the stream gone,
+            // starts again. (With no output at all, tried again every
+            // second, there is nothing to start it on.)
             self.loaded = None;
             self.playing = None;
             self.refind();
@@ -1276,6 +1277,57 @@ mod tests {
         assert!(p.playing.is_none() && p.job.is_some());
         until(&mut p, |p| p.playing.is_some());
         assert_eq!(p.loaded.as_ref().unwrap().sound.rate, p.audio.sample_rate());
+    }
+
+    /// The stream it played on failed and was opened again: the preview
+    /// starts again there at once, decoded for it, not at its next loop.
+    /// With no output at all, tried again every second, nothing is decoded
+    /// meanwhile, and it starts on the one that comes.
+    #[test]
+    fn a_preview_starts_again_once_its_stream_is_opened_again() {
+        use crate::audio::outputs_tests::{HEADSET, SPEAKERS, due, menus, system};
+        let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+        let mut p = Player::with(menus(&made), PreviewSong::bundled);
+        // The sound it plays, once it plays.
+        let played = |p: &mut Player| {
+            while p.playing.is_none() {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            p.loaded.as_ref().expect("decoded").sound.clone()
+        };
+        // The next second's look at the output.
+        let second = |p: &mut Player| {
+            due(&mut p.audio);
+            p.tick();
+        };
+        p.select(Some("sweeteners"));
+        let mut sound = played(&mut p);
+        // The headset goes (on the speakers from here), then the speakers'
+        // stream alone fails (opened again there).
+        made.unplug(&HEADSET);
+        for _ in 0..2 {
+            made.fail();
+            second(&mut p);
+            assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
+            let again = played(&mut p);
+            assert!(!Arc::ptr_eq(&sound, &again), "started again");
+            assert_eq!(again.rate, p.audio.sample_rate());
+            sound = again;
+        }
+        // No output left: nothing to start it on.
+        made.unplug(&SPEAKERS);
+        made.fail();
+        for _ in 0..3 {
+            second(&mut p);
+            assert!(p.audio.info().is_none());
+            assert!(!p.loading());
+            assert!(Arc::ptr_eq(&sound, &played(&mut p)), "nothing decoded");
+        }
+        made.plug(&SPEAKERS);
+        second(&mut p);
+        assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
+        assert!(!Arc::ptr_eq(&sound, &played(&mut p)), "started on it");
     }
 
     /// A dial's preview asked while the device is still being opened

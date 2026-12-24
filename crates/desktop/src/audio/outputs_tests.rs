@@ -223,10 +223,15 @@ pub(crate) fn menus(made: &Arc<Made>) -> Audio {
     a
 }
 
+/// A second has gone by: the next tick looks at the output.
+pub(crate) fn due(a: &mut Audio) {
+    a.checked = None;
+}
+
 /// The next second's tick, with whatever it looks for found: whether
 /// sound moved.
 pub(crate) fn second(a: &mut Audio) -> bool {
-    a.checked = None;
+    due(a);
     let mut moved = a.tick();
     while a.looking() {
         std::thread::yield_now();

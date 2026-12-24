@@ -21,8 +21,8 @@
 //! When the device goes (unplugged) or, outside macOS, the default
 //! output changes, the stream is opened again on the new default within
 //! a second ([`Audio::tick`]); its timeline goes on from where the old
-//! one was. Sounds playing then stop (a preview starts again on its
-//! next loop). On macOS the system moves the stream itself and only the
+//! one was. Sounds playing then stop (song select's preview starts
+//! again). On macOS the system moves the stream itself and only the
 //! latencies are read again.
 //!
 //! That is where the player leaves the output to the system. An output
