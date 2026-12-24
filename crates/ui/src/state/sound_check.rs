@@ -126,8 +126,8 @@ fn answered(p: &OffsetProfile) -> bool {
 }
 
 /// The devices of `profiles`, sound outputs or displays, that a player
-/// knows, with their places: all but the unreported twins, which hold this
-/// check's mark alone beside the profile of the output that reported.
+/// knows, with their places: all but the unreported twins, which hold
+/// nothing of their own beside the profile of the output that reported.
 pub fn devices(profiles: &[OffsetProfile]) -> impl Iterator<Item = (usize, &OffsetProfile)> {
     let nothing_said = |p: &OffsetProfile| unreported(&p.id, p.facts.as_ref());
     let twin = move |p: &OffsetProfile| {
@@ -736,7 +736,7 @@ mod tests {
             false,
         );
         assert_eq!(s.audio_offset_for(Some(&web(10, 200))), 0.15);
-        for speakers in [web(10, 0), web(10, 5), web(10, 10)] {
+        for speakers in [web(10, 10), web(10, 5), web(10, 0)] {
             assert_eq!(s.audio_offset_for(Some(&speakers)), 0.0, "{}", speakers.id);
         }
     }
