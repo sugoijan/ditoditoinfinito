@@ -46,7 +46,7 @@ impl Made {
     }
 
     /// The stream opened last fails, as an unplugged device's does.
-    fn fail(&self) {
+    pub(crate) fn fail(&self) {
         let s = self.state();
         let last = s.last.as_ref().expect("a stream");
         last.failed.store(true, Ordering::Relaxed);
@@ -171,14 +171,14 @@ pub(crate) fn system(there: &[Out], choice: Option<&Out>) -> Arc<Made> {
 }
 
 /// The choice in the settings, as Settings stores it.
-fn choose(o: Option<&Out>) {
+pub(crate) fn choose(o: Option<&Out>) {
     let mut s = Settings::load();
     s.sound_output = o.map(output);
     s.save();
 }
 
 /// A play's output, and the menus'.
-fn play(made: &Arc<Made>) -> Audio {
+pub(crate) fn play(made: &Arc<Made>) -> Audio {
     Audio::on_system(1.0, made.clone())
 }
 
@@ -190,7 +190,7 @@ pub(crate) fn menus(made: &Arc<Made>) -> Audio {
 
 /// The next second's tick, with whatever it looks for found: whether
 /// sound moved.
-fn second(a: &mut Audio) -> bool {
+pub(crate) fn second(a: &mut Audio) -> bool {
     a.checked = None;
     let mut moved = a.tick();
     while a.looking() && !a.quiet {

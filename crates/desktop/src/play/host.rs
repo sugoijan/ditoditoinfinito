@@ -386,6 +386,9 @@ pub struct Host {
     /// Plays on no device with this clock (tests): `None` opens the
     /// output (or none under `--silent`).
     pub test_clock: Option<crate::audio::HostClock>,
+    /// A test's made-up sound outputs the plays open.
+    #[cfg(test)]
+    outputs: Option<std::sync::Arc<crate::audio::outputs_tests::Made>>,
     /// The dancing hand's work budget measured on this clock (tests: the
     /// play's frames faster than real time, the same whatever the
     /// machine's load, as the shell's hand tests run it); `None`: real
@@ -494,6 +497,8 @@ impl Default for Host {
             graphics: String::new(),
             present_at: None,
             test_clock: None,
+            #[cfg(test)]
+            outputs: None,
             test_seconds: None,
             load_ms: 0.0,
             master: None,
@@ -1493,6 +1498,10 @@ impl Host {
         // The music plays at the settings' volume (the session's), under
         // a master at 1 (as the web's), or at `--volume`.
         let master = self.master.unwrap_or(1.0);
+        #[cfg(test)]
+        if let Some(made) = &self.outputs {
+            return crate::audio::outputs_tests::play(made);
+        }
         match &self.test_clock {
             Some(c) => Audio::headless(master, Some(c.clone())),
             None => Audio::new(master),
@@ -3266,3 +3275,7 @@ fn touch_look() -> ddi_shell::touch_controls::Look {
         .and_then(|v| ddi_shell::touch_controls::Look::from_name(&v))
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+#[path = "host_outputs_tests.rs"]
+mod outputs_tests;
