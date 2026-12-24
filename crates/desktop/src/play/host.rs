@@ -2165,8 +2165,8 @@ impl Host {
         // that one, else by nothing: the default offset, never another's.
         let known = !audio.has_choice() || {
             let output = audio.opened_fingerprint().or_else(|| {
-                let seen = &self.watcher.last.as_ref()?.audio;
-                audio.is_on(seen).then(|| seen.clone())
+                let seen = self.watcher.last.clone()?.audio;
+                audio.is_on(&seen).then_some(seen)
             });
             let known = output.is_some();
             self.watcher.probe(output, self.display.clone());
