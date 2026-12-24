@@ -80,6 +80,7 @@ pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
         End::Uneven { again: true } => m::sound_check_uneven(),
         End::Uneven { again: false } => m::sound_check_uneven_again(),
         End::DeviceChanged => m::sound_check_device_changed(),
+        End::NotNeeded => m::sound_check_not_needed(),
     };
     let mut lines: Vec<(String, String)> = Vec::new();
     if advanced {
@@ -102,7 +103,7 @@ pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
     }
     let button = |id: &str, label: UiText| (id.to_string(), label.into());
     let mut actions = match end {
-        End::Set(_) | End::Fine | End::Uneven { again: false } => {
+        End::Set(_) | End::Fine | End::Uneven { again: false } | End::NotNeeded => {
             vec![button(ON, m::sound_check_go_on())]
         }
         End::TooLate => vec![
@@ -159,6 +160,7 @@ pub(super) mod tests {
             why,
             next: Next::Songs,
             uneven: false,
+            not_needed: false,
         }
     }
 
@@ -177,7 +179,7 @@ pub(super) mod tests {
         state.set_info(info(check, Badge::None));
     }
 
-    const ENDS: [(End, f64); 9] = [
+    const ENDS: [(End, f64); 10] = [
         (End::Set(0.152), 0.152),
         (End::Set(-0.1), -0.1),
         (End::Fine, 0.011),
@@ -186,6 +188,7 @@ pub(super) mod tests {
         (End::Uneven { again: true }, 0.03),
         (End::Uneven { again: false }, 0.03),
         (End::DeviceChanged, 0.1),
+        (End::NotNeeded, 0.045),
         (End::Set(0.5), 0.29),
     ];
 
@@ -333,6 +336,7 @@ pub(super) mod tests {
             (End::Uneven { again: true }, &[AGAIN, ON]),
             (End::Uneven { again: false }, &[ON]),
             (End::DeviceChanged, &[AGAIN, ON]),
+            (End::NotNeeded, &[ON]),
         ] {
             let mut st = PromptState::default();
             show_end(&mut st, end, &measured(0.1));

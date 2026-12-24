@@ -843,6 +843,8 @@ pages-sound-check-too-late = ここでは音がとても遅れて届いている
 
 pages-sound-check-device-changed = 途中で音の出力先が変わりました。もう一度試しますか？
 
+pages-sound-check-not-needed = 今の音の出力先は確認の必要がありません。何も変更していません。
+
 pages-sound-check-measured = 測定値 { $ms } ms、ばらつき { $spread } ms（クリック{ $clicks }回中{ $hits }回）
 
 pages-sound-check-offset = この出力の音声オフセットは{ $ms } msになりました。

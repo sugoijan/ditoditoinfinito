@@ -112,6 +112,45 @@ fn a_late_output_is_checked_once_on_the_way_to_song_select() {
     assert_eq!(rig.shell.play.prompt_step(), None);
 }
 
+/// The output asked about goes while its card is up, and the run is on one
+/// that is not to be asked about: nothing is set nor kept of either, no
+/// other try is offered, and the one gone is asked about when it is back.
+#[test]
+fn a_run_on_an_output_that_needs_no_check_changes_nothing() {
+    let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+    let mut rig = game(&made, menus(&made), true, Some(0.150));
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), "play-prompt");
+    rig.until(|h| h.prompt_ready());
+    made.unplug(&HEADSET);
+    made.fail();
+    rig.until(|h| {
+        h.play_fingerprint()
+            .is_some_and(|f| f.id.contains(":Speakers:"))
+            && h.prompt_ready()
+    });
+    key(&mut rig, "Enter");
+    rig.until(|h| h.playing());
+    assert!(rig.offsets_of().contains(":Speakers:"));
+    rig.play_on();
+    let Some(PromptStep::Card { actions, .. }) = rig.shell.play.prompt_step() else {
+        panic!("{:?}", rig.shell.play.prompt_step());
+    };
+    let ids: Vec<&str> = actions.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, [check_card::ON], "no other try");
+    rig.shell.ui.update(0.5);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), SONGS);
+    for out in [&HEADSET, &SPEAKERS] {
+        assert_eq!(asked(out), (None, 0.0, false), "{}", out.name);
+    }
+
+    made.plug(&HEADSET);
+    let mut rig = game(&made, menus(&made), true, None);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), "play-prompt", "back, and asked about");
+}
+
 /// Escape on the card, on the way to Battle, and one press of it in the
 /// run: on at once, never asked again.
 #[test]

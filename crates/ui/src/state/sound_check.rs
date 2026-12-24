@@ -3,7 +3,8 @@
 //! `sound.check`, [`Settings::sound_check`], Off by default; every number
 //! and name PROPOSED): when it is asked ([`why`]), what is kept of the
 //! answer ([`Asked`], with the output's profile) and what a run changes
-//! ([`Check::settle`]): that output's sound offset, and nothing else.
+//! ([`Check::settle`]): that output's sound offset, and nothing else, and
+//! nothing at all of another output that is known already.
 //!
 //! The run itself is [`ddi_engine::calibration::rough`]'s, its words
 //! `crate::screens::sound_check`'s.
@@ -12,7 +13,7 @@ use ddi_engine::calibration::rough::{Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint};
 use serde::{Deserialize, Serialize};
 
-use super::settings::{Settings, audio_parts};
+use super::settings::{Settings, audio_parts, same_audio_device};
 
 /// An output that reports this much delay or more is asked about (whole
 /// milliseconds): the longer the report, the likelier it is not all of it.
@@ -81,6 +82,8 @@ pub struct Check {
     pub next: Next,
     /// A run was too uneven already: another is the last.
     pub uneven: bool,
+    /// A run came to [`End::NotNeeded`]: the way on is no skip.
+    pub not_needed: bool,
 }
 
 /// How a run ended, for the player.
@@ -97,6 +100,9 @@ pub enum End {
     },
     /// The output changed during it: it measured neither.
     DeviceChanged,
+    /// It was on another output than the one asked about, one that is not
+    /// to be asked about ([`why`]): nothing set, nothing kept.
+    NotNeeded,
 }
 
 impl Check {
@@ -113,13 +119,15 @@ impl Check {
             output,
             next,
             uneven: false,
+            not_needed: false,
         })
     }
 
     /// A run's measure taken into `settings` (save them): the offset of
     /// the output it ran on (`ran_on`; not known: the one asked about) for
     /// a result worth it, and that it was asked. Nothing at all where the
-    /// output changed meanwhile.
+    /// output changed meanwhile, nor where it had changed before the run
+    /// to one that is not to be asked about ([`why`]).
     pub fn settle(
         &mut self,
         settings: &mut Settings,
@@ -130,8 +138,12 @@ impl Check {
         if device_changed {
             return End::DeviceChanged;
         }
-        // (It may have changed before the run.)
         if let Some(output) = ran_on {
+            let asked_about = same_audio_device(&output.id, &self.output.id);
+            if !asked_about && why(settings, output).is_none() {
+                self.not_needed = true;
+                return End::NotNeeded;
+            }
             self.output = output.clone();
         }
         let output = self.output.clone();
@@ -155,12 +167,13 @@ impl Check {
     }
 
     /// Skipped, before a run or during one: kept (save the settings), but
-    /// never over what an earlier run came to.
+    /// never over what an earlier run came to, nor after one there was no
+    /// need of.
     pub fn skip(&self, settings: &mut Settings) {
         let asked = settings
             .audio_profile(&self.output.id)
             .and_then(|p| p.asked);
-        if asked.is_none() {
+        if asked.is_none() && !self.not_needed {
             keep(settings, &self.output, Asked::Skipped);
         }
     }
@@ -340,6 +353,43 @@ mod tests {
             c.skip(&mut s);
             assert_eq!(s.audio_profiles[0].asked, Some(asked));
         }
+    }
+
+    /// The output asked about went before the run, which was on another:
+    /// one that is not to be asked about itself is left as it is, and
+    /// neither has a mark, not of the way on either; one that is has the
+    /// run's answer.
+    #[test]
+    fn a_run_on_another_output_leaves_a_known_one_alone() {
+        let headset = desktop("Headset", 205);
+        let other = desktop("Another", 205);
+        let mut calibrated = on();
+        Settings::set_profile_offset(&mut calibrated.audio_profiles, &other, 0.045);
+        let mut by_hand = on();
+        Settings::touch_profile(&mut by_hand.audio_profiles, &other, 0.0).offset = -0.01;
+        let mut skipped = on();
+        keep(&mut skipped, &other, Asked::Skipped);
+        for (settings, ran_on) in [
+            (calibrated, &other),
+            (by_hand, &other),
+            (skipped, &other),
+            (on(), &desktop("Speakers", 12)),
+        ] {
+            for verdict in [Verdict::Off, Verdict::Fine, Verdict::Silent] {
+                let mut s = settings.clone();
+                let mut c = check(&headset);
+                let end = c.settle(&mut s, &measured(verdict, 0.045), Some(ran_on), false);
+                assert_eq!((end, &s), (End::NotNeeded, &settings), "{verdict:?}");
+                c.skip(&mut s);
+                assert_eq!(s, settings, "on, kept as no skip");
+            }
+        }
+        let mut s = on();
+        let end = check(&headset).settle(&mut s, &measured(Verdict::Off, 0.1), Some(&other), false);
+        assert_eq!(end, End::Set(0.1));
+        assert_eq!(s.audio_profiles.len(), 1);
+        assert_eq!(s.audio_profiles[0].asked, Some(Asked::Set));
+        assert!(why(&s, &headset).is_some(), "asked about when it is back");
     }
 
     #[test]

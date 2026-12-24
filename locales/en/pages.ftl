@@ -1399,6 +1399,10 @@ pages-sound-check-too-late = The sound seems to arrive very late here. Try other
 # Another sound output came into use during the run, so it says nothing.
 pages-sound-check-device-changed = Your sound moved to another device on the way. Try again?
 
+# The sound output asked about was gone before the run, and the one in use
+# is known already (or not one to ask about), so nothing came of the run.
+pages-sound-check-not-needed = Your sound is on a device that needs no check. Nothing was changed.
+
 # Shown with Show advanced options On, under the result.
 # Variables:
 #   $hits (Number) - how many clicks had a press
