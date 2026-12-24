@@ -148,21 +148,23 @@ fn heard(audio: &WebAudio) -> Heard {
 }
 
 /// The output the context made in this gesture ([`gesture`]) plays on,
-/// once it runs and says its latency (a moment; what one context never
-/// says is waited for once); `None` where it does not run.
+/// once it runs and says its latency (a moment; what one context does not
+/// do is waited for once); `None` where none runs.
 pub(crate) async fn output() -> Option<ddi_platform::DeviceFingerprint> {
     crate::web::audio::until_latency(|| {
         STATE.with(|s| {
             let s = s.borrow();
-            s.audio.as_ref().is_some_and(|a| s.wait.over(heard(a)))
+            s.wait.over(s.audio.as_ref().map(heard))
         })
     })
     .await;
     STATE.with(|s| {
         let s = &mut *s.borrow_mut();
-        let audio = s.audio.as_ref()?;
-        s.wait.ended(heard(audio));
-        audio.running().then(|| audio.fingerprint())
+        s.wait.ended(s.audio.as_ref().map(heard));
+        s.audio
+            .as_ref()
+            .filter(|a| a.running())
+            .map(WebAudio::fingerprint)
     })
 }
 

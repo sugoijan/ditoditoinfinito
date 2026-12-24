@@ -221,23 +221,31 @@ pub struct Heard {
     pub delay: Option<f64>,
 }
 
+impl Heard {
+    /// It runs, and has said the delay it has to say.
+    fn says_all(&self) -> bool {
+        self.running && self.delay.is_none_or(|d| d > 0.0)
+    }
+}
+
 /// The web's wait for one sound context to run and say its output's delay,
-/// before the output is looked at.
+/// before the output is looked at. What it waited for in vain it does not
+/// wait for again.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wait {
-    /// The last one ended without a delay said.
-    in_vain: bool,
+    /// Whether the context ran as the last wait ended in vain.
+    ran_in_vain: Option<bool>,
 }
 
 impl Wait {
-    /// Whether there is nothing more to wait for.
-    pub fn over(&self, heard: Heard) -> bool {
-        heard.running && (self.in_vain || heard.delay.is_none_or(|d| d > 0.0))
+    /// Whether there is nothing more to wait for (`None`: no context).
+    pub fn over(&self, heard: Option<Heard>) -> bool {
+        heard.is_none_or(|h| h.says_all() || self.ran_in_vain == Some(h.running))
     }
 
     /// The wait ended (over, or as long as it may be) with this.
-    pub fn ended(&mut self, heard: Heard) {
-        self.in_vain = heard.running && heard.delay == Some(0.0);
+    pub fn ended(&mut self, heard: Option<Heard>) {
+        self.ran_in_vain = heard.filter(|h| !h.says_all()).map(|h| h.running);
     }
 }
 
@@ -530,22 +538,41 @@ mod tests {
     /// not waited for again, and no other context is taken to be the same.
     #[test]
     fn a_wait_for_a_delay_ends_with_it() {
-        let says = |delay| Heard {
-            running: true,
-            delay,
+        let says = |delay| {
+            Some(Heard {
+                running: true,
+                delay,
+            })
         };
         let mut wait = Wait::default();
         assert!(!wait.over(says(Some(0.0))));
         assert!(wait.over(says(Some(0.03))));
         assert!(wait.over(says(None)), "a browser that has none to say");
-        assert!(!wait.over(Heard {
-            running: false,
-            delay: None
-        }));
         wait.ended(says(Some(0.0)));
         assert!(wait.over(says(Some(0.0))), "waited for already");
         wait.ended(says(Some(0.03)));
         assert!(!wait.over(says(Some(0.0))), "it does say one");
+    }
+
+    /// Nothing is waited for without a context, and one that does not run
+    /// is waited for once: not again while it does not, but for its delay
+    /// once it does.
+    #[test]
+    fn a_wait_for_a_context_that_does_not_run_is_not_made_twice() {
+        let context = |running, delay| Some(Heard { running, delay });
+        let mut wait = Wait::default();
+        assert!(wait.over(None), "none could be made");
+        for delay in [None, Some(0.0)] {
+            wait = Wait::default();
+            assert!(!wait.over(context(false, delay)), "it may be starting");
+            wait.ended(context(false, delay));
+            assert!(wait.over(context(false, delay)), "it did not");
+            assert!(!wait.over(context(true, Some(0.0))), "it runs now");
+            assert!(wait.over(context(true, Some(0.03))));
+        }
+        // Resumed after a wait that ran out as it ran: it is starting.
+        wait.ended(context(true, Some(0.0)));
+        assert!(!wait.over(context(false, Some(0.0))));
     }
 
     #[test]
