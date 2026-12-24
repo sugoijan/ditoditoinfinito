@@ -595,15 +595,18 @@ def paths_in(data, folders):
         places = {}
         for folder, name in folders:
             for match in spelled(folder, encoding).finditer(data):
-                places.setdefault(match.start(), (match.end(), name))
+                places.setdefault(match.start(), []).append((match.end(), name))
         # Each up to where the next begins: what is said of one says no
         # other whole.
         for start, following in zip(sorted(places), [*sorted(places)[1:], len(data)]):
-            end, name = places[start]
-            rest = data[end:max(end, min(following, end + 160 * width))].decode(encoding, 'replace')
-            # Another folder's name that begins like this one's.
-            if not re.match(r'[\w-]|\.\w', rest):
-                found.add(name + re.match(r'([/\\][\x20-\x7e]*)?', rest).group())
+            # One folder's name may begin another's: the longest that is
+            # there whole says it.
+            for end, name in sorted(places[start], reverse=True):
+                rest = data[end:max(end, min(following, end + 160 * width))].decode(encoding, 'replace')
+                # Another folder's name that begins like this one's.
+                if not re.match(r'[\w-]|\.\w', rest):
+                    found.add(name + re.match(r'([/\\][\x20-\x7e]*)?', rest).group())
+                    break
     return sorted(found)
 
 

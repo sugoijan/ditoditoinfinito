@@ -6,6 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 from pathlib import Path
 import shutil
@@ -500,6 +501,25 @@ class BuildersFolders(unittest.TestCase):
                 (r'C:\Users\me', '/c/Users/metoo')]:
             for encoding in ['utf-8', 'utf-16-le']:
                 self.assertEqual(package.paths_in(f'\0{text}\0'.encode(encoding), [(home, '~')]), [], text)
+
+    def test_a_folder_beside_one_whose_name_begins_its_own_is_seen(self):
+        package = load(HERE / 'package.py')
+        home, checkout, cargo = ('/home/dev', '~'), ('/home/dev2/ddi', '<checkout>'), ('/home/dev-cargo', '<cargo>')
+        for folders in itertools.permutations([home, checkout, cargo]):
+            for text, said in [
+                    ('/home/dev2/ddi/crates/app/src/main.rs', ['<checkout>/crates/app/src/main.rs']),
+                    ('/home/dev-cargo/registry/a.rs', ['<cargo>/registry/a.rs']),
+                    ('/home/dev/a.rs', ['~/a.rs']),
+                    # Nobody's, though the home's name begins it.
+                    ('/home/dev2/other', []),
+                    ('/home/dev2/ddi2/a.rs', [])]:
+                for encoding in ['utf-8', 'utf-16-le']:
+                    self.assertEqual(package.paths_in(f'\0{text}\0'.encode(encoding), folders), said,
+                                     (text, encoding, folders))
+        # One in another is said by the longer of the two.
+        for folders in itertools.permutations([('/opt/cargo', '<cargo>'), ('/opt/cargo/src/ddi', '<checkout>')]):
+            self.assertEqual(package.paths_in(b'/opt/cargo/src/ddi/a.rs', folders), ['<checkout>/a.rs'])
+            self.assertEqual(package.paths_in(b'/opt/cargo/src/ddi2/a.rs', folders), ['<cargo>/src/ddi2/a.rs'])
 
     def test_the_folders_looked_for_are_the_builder_s(self):
         package = load(HERE / 'package.py')
