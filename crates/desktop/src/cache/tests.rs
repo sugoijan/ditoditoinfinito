@@ -589,3 +589,71 @@ fn writes_close_together_are_one_pass_and_clear_or_measure_never_wait() {
     assert_eq!(asks, [Ask::Written]);
     drop(tx);
 }
+
+/// Another profile's rooms' stores are what the standalone one's are:
+/// counted, never gone to keep the cap, emptied store by store, one
+/// another process uses kept. Nothing else in a profile's folder, nor a
+/// folder that is no profile's, is counted or touched.
+#[test]
+fn a_profile_s_rooms_are_as_the_standalone_one_s() {
+    let root = folder("profiles");
+    let rooms = [
+        "rooms",
+        "profiles/account-76001/rooms",
+        "profiles/guest/rooms",
+    ];
+    for (n, at) in rooms.iter().enumerate() {
+        file(&root.join(at).join("left/S/0/song/a"), 1000 << n);
+        file(&root.join(at).join("theirs/S/0/song/a"), 10);
+    }
+    let others = [
+        "profiles/account-76001/notes",
+        "profiles/guest/movies/m.mp4",
+        "profiles/account-01/rooms/R/a",
+        "profiles/other/rooms/R/a",
+        "profiles/rooms/R/a",
+        "profiles/loose",
+    ];
+    for f in others {
+        file(&root.join(f), 5000);
+    }
+    let folders = rooms.map(|r| root.join(r));
+    assert_eq!(plan::rooms_folders(&root), folders);
+    let units: Vec<_> = plan::scan(&root);
+    for (n, at) in folders.iter().enumerate() {
+        let u = units.iter().find(|u| u.path == *at).expect("counted");
+        assert_eq!((u.kind, u.bytes), (Kind::RoomStores, (1000 << n) + 10));
+    }
+    assert_eq!(units.len(), rooms.len(), "{units:?}");
+    let d = pass(&root, Some(0), NOW);
+    assert_eq!((d.freed, d.used, d.kept), (0, 7030, 7030));
+    for at in &folders {
+        let lock = at.join("theirs").join(plan::USERS);
+        let theirs = std::fs::File::create(&lock).unwrap();
+        theirs.lock_shared().unwrap();
+        assert!(super::discard_in(&root, at, false).unwrap());
+        assert!(!at.join("left").exists());
+        assert!(at.join("theirs/S/0/song/a").exists());
+        drop(theirs);
+        // As `another_process_s_use_keeps_what_it_uses` waits.
+        for _ in 0..10 {
+            assert!(crate::os::lock_comes_free(&lock));
+            super::discard_in(&root, at, false).unwrap();
+            if !at.join("theirs").exists() {
+                break;
+            }
+        }
+        assert!(!at.join("theirs").exists());
+    }
+    for f in others {
+        assert!(root.join(f).exists(), "{f}");
+    }
+    // A profile's folder that is a link is not the cache's to read.
+    #[cfg(unix)]
+    {
+        let outside = folder("profiles-outside");
+        file(&outside.join("rooms/R/a"), 1);
+        std::os::unix::fs::symlink(&outside, root.join("profiles/account-9")).unwrap();
+        assert_eq!(plan::rooms_folders(&root), folders);
+    }
+}

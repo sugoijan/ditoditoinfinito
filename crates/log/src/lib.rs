@@ -288,12 +288,14 @@ fn thread_name() -> Option<Arc<str>> {
     }
 }
 
-/// `record` to this thread's capture where it captures, else to every
-/// writer; never again from inside a writer.
-pub(crate) fn dispatch(record: Record) {
+/// `record`, without the id a profile's folder has in its name
+/// ([`redact::accountless`]), to this thread's capture where it captures,
+/// else to every writer; never again from inside a writer.
+pub(crate) fn dispatch(mut record: Record) {
     if WRITING.get() {
         return;
     }
+    redact::forget_accounts(&mut record);
     if testing::take(&record) {
         return;
     }

@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// Who is playing, as the platform says.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Copy, Clone, PartialEq, Eq, Hash)]
 pub enum Identity {
     /// No platform tells players apart: the web, the standalone game.
     None,
@@ -20,6 +20,21 @@ pub enum Identity {
     Known { account: u64, generation: u32 },
     /// The platform should know the player and cannot say now.
     Unknown,
+}
+
+/// A known account's without its id, which is the player's own business:
+/// never in a record or in what is printed.
+impl std::fmt::Debug for Identity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Identity::None => f.write_str("None"),
+            Identity::Known { generation, .. } => f
+                .debug_struct("Known")
+                .field("generation", generation)
+                .finish_non_exhaustive(),
+            Identity::Unknown => f.write_str("Unknown"),
+        }
+    }
 }
 
 /// What a platform's services can do now. All off is the game alone.
@@ -153,6 +168,17 @@ pub fn current() -> Rc<dyn Services> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_account_s_id_is_not_printed() {
+        let known = Identity::Known {
+            account: 76_001,
+            generation: 3,
+        };
+        assert_eq!(format!("{known:?}"), "Known { generation: 3, .. }");
+        assert_eq!(format!("{:?}", Identity::Unknown), "Unknown");
+        assert_eq!(format!("{:?}", Identity::None), "None");
+    }
 
     #[test]
     fn no_services_offer_nothing_and_take_nothing() {

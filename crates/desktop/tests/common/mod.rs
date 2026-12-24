@@ -8,7 +8,7 @@
 //! the server's shares faked on a loopback port ([`shares`]); a song
 //! played offscreen ([`offscreen_play`]); Find songs' plugins, presses
 //! and waits ([`sources`]) and a window's run over found songs
-//! ([`find`]); a song's scripts loaded in turns ([`script_turns`]);
+//! ([`find`]); a play kept as a file and a folder's listing ([`kept`]); a song's scripts loaded in turns ([`script_turns`]);
 //! Settings' window offscreen ([`settings`]); what was said, read from
 //! the records ([`said`]); a battle stage's results ([`stage`]); and the
 //! pictures kept ([`shot`]).
@@ -16,6 +16,7 @@
 
 pub mod find;
 pub mod gpu;
+pub mod kept;
 pub mod offscreen_play;
 pub mod online;
 pub mod practice;

@@ -211,7 +211,6 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/preview_movie.rs", "kind = e.kind()", Kind),
     ("desktop/src/room.rs", "stage = order.number", Number),
     ("desktop/src/share.rs", r#"folder = "cache:rooms/…""#, Kind),
-    ("desktop/src/share.rs", r#"folder = "cache:rooms""#, Kind),
     ("desktop/src/share.rs", "song = n", Number),
     ("desktop/src/shell.rs", "why = line", Kind),
     ("desktop/src/shell.rs", "pacing = self.pacer.mode().name()", Kind),

@@ -1,5 +1,5 @@
 //! The play history on desktop (plan `play-history`, step 6):
-//! two files a play in `plays/` next to `storage.json`. `<id>.json` holds
+//! two files a play in the profile's `plays/`. `<id>.json` holds
 //! the play as played, written once and never again (the export's line
 //! without the summary: the record as JSON, the log and the timing in
 //! base64); `<id>.summary.json` holds its summary, rewritten when the play
@@ -11,15 +11,6 @@
 use std::path::{Path, PathBuf};
 
 use ddi_platform::history::{PlayEntry, PlayStore, Reply};
-
-/// `plays/` in the configuration folder (beside `storage.json`).
-pub fn default_dir() -> Option<PathBuf> {
-    Some(
-        crate::store::default_path()?
-            .parent()?
-            .join(crate::profile::PLAYS_FOLDER),
-    )
-}
 
 const SUMMARY: &str = ".summary.json";
 const RAW: &str = ".json";

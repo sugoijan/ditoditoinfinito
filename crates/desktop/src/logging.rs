@@ -14,7 +14,8 @@
 //! written relative to the data, configuration or cache folder
 //! ([`relative`]); and what nobody wrote so (a dependency's record) is
 //! kept by the ring and the file with those folders and the home folder
-//! named ([`name_places`], `ddi_log::redact`), stderr showing it as made.
+//! named ([`name_places`], `ddi_log::redact`), stderr showing it as made,
+//! but for the id in a profile's folder's name, which no writer is given.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -334,13 +335,16 @@ pub fn file_shown() -> Option<String> {
 }
 
 /// `path` as a record may carry it: relative to the cache, data or
-/// configuration folder it is in (`cache:logs/…`); a path outside them is
-/// never written. A [`Said`]: desktop's word for a path, beside the
+/// configuration folder it is in (`cache:logs/…`), a platform account's
+/// folder without its id (`data:profiles/account-…/plays`); a path
+/// outside them is never written. A [`Said`]: desktop's word for a path, beside the
 /// `said` modules' (round S6C).
 pub fn relative(path: &Path) -> Said<'static> {
     for (name, base) in folders() {
         if let Some(rest) = base.as_deref().and_then(|b| path.strip_prefix(b).ok()) {
-            return Said::decided(format!("{name}:{}", rest.to_string_lossy().replace('\\', "/")));
+            let rest = rest.to_string_lossy().replace('\\', "/");
+            let rest = ddi_log::redact::accountless(&rest);
+            return Said::decided(format!("{name}:{rest}"));
         }
     }
     Said::ours("(outside the game's folders)")

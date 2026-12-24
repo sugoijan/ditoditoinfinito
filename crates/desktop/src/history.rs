@@ -23,6 +23,7 @@ use ddi_ui::state::history::{
 };
 
 use crate::plays::FilePlayStore;
+use crate::profile::{Personal, Profile};
 
 /// The app's folder's name in the platform's folders.
 pub const APP_FOLDER: &str = if cfg!(target_os = "linux") {
@@ -32,9 +33,9 @@ pub const APP_FOLDER: &str = if cfg!(target_os = "linux") {
 };
 
 /// `plays/` in the data folder: the profile's
-/// ([`crate::profile::Personal::Plays`]).
+/// ([`Personal::Plays`]).
 pub fn plays_dir() -> Option<PathBuf> {
-    crate::profile::personal(crate::profile::Personal::Plays)
+    crate::profile::personal(Personal::Plays)
 }
 
 /// What moving the plays did.
@@ -95,10 +96,15 @@ pub fn move_plays(old: &Path, new: &Path) -> std::io::Result<Moved> {
 /// The history, read on a thread ([`poll`] takes it), and what works its
 /// stale plays out again.
 pub fn open() -> Option<(Rc<Plays>, Rework)> {
-    let dir = plays_dir()?;
-    // Linux's config and data folders differ: plays move before anything
-    // records.
-    if let Some(old) = crate::plays::default_dir()
+    open_in(crate::profile::current())
+}
+
+/// [`open`] of `profile`'s history.
+pub fn open_in(profile: Profile) -> Option<(Rc<Plays>, Rework)> {
+    let dir = crate::profile::personal_in(profile, Personal::Plays)?;
+    // Linux's config and data folders differ: the standalone profile's
+    // plays move before anything records.
+    if let Some(old) = crate::profile::old_plays_in(profile)
         && old != dir
     {
         match move_plays(&old, &dir) {

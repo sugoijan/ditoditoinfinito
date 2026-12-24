@@ -48,6 +48,7 @@ use ddi_ui::state::settings::Settings;
 
 use crate::audio::{Audio, Sound};
 use crate::play::load::Loading;
+use crate::profile::{Personal, Profile, personal_in};
 
 use crate::songs::Songs;
 
@@ -116,21 +117,32 @@ pub fn save(song: &Song, file: &Path, backup: bool) -> Result<(), String> {
     crate::paths::write_whole(file, text.as_bytes()).map_err(|e| e.to_string())
 }
 
-/// The autosaves in folder `dir` (the data folder): a song's own in
+/// A profile's autosaves, in the data folder: a song's own in
 /// `editor-autosave/<name>.json`, the one slot of earlier builds
 /// `editor-autosave.json`.
-pub struct Autosaves(pub PathBuf);
+pub struct Autosaves {
+    songs: PathBuf,
+    old: PathBuf,
+}
 
 impl Autosaves {
-    /// The data folder's.
+    /// The run's profile's.
     fn here() -> Option<Autosaves> {
-        crate::paths::data_dir().map(Autosaves)
+        Autosaves::of(crate::profile::current())
+    }
+
+    /// `profile`'s.
+    pub fn of(profile: Profile) -> Option<Autosaves> {
+        Some(Autosaves {
+            songs: personal_in(profile, Personal::Autosaves)?,
+            old: personal_in(profile, Personal::OldAutosave)?,
+        })
     }
 
     fn path(&self, slot: &Slot) -> PathBuf {
         match slot {
-            Slot::Legacy => self.0.join("editor-autosave.json"),
-            Slot::Song(name) => self.0.join("editor-autosave").join(format!("{name}.json")),
+            Slot::Legacy => self.old.clone(),
+            Slot::Song(name) => self.songs.join(format!("{name}.json")),
         }
     }
 }
@@ -522,7 +534,11 @@ mod tests {
     /// leaves them, and the one file of earlier builds is still read.
     #[test]
     fn another_song_left_or_saved_keeps_this_song_s_autosave() {
-        let slots = Autosaves(scratch("autosaves"));
+        let dir = scratch("autosaves");
+        let slots = Autosaves {
+            songs: dir.join("editor-autosave"),
+            old: dir.join("editor-autosave.json"),
+        };
         let mut e = Editor::new_song(Some("a.ogg".into()), "A");
         e.mark_saved();
         e.toggle_at(1, ddi_chart::Tick::from_beats(2));
@@ -531,7 +547,7 @@ mod tests {
         assert_eq!(autosave::load(&slots, "pack:a").unwrap().song, *e.song());
         // Earlier builds' one file, of another song.
         let old = serde_json::to_string(&e.autosave("pack:c", 1.0)).unwrap();
-        std::fs::write(slots.0.join("editor-autosave.json"), old).unwrap();
+        std::fs::write(&slots.old, old).unwrap();
         autosave::forget(&slots, "pack:b");
         assert!(autosave::load(&slots, "pack:c").is_some());
         autosave::forget(&slots, "pack:a");

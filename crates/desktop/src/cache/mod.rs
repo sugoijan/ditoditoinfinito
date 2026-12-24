@@ -410,7 +410,9 @@ pub(crate) fn discard_in(root: &Path, dir: &Path, threaded: bool) -> std::io::Re
     plain_way(root, dir)?;
     // The rooms' stores one by one: a store another process uses (a
     // bot's, beside the app) is kept.
-    if dir == root.join(plan::ROOMS) && std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+    if plan::rooms_folders(root).iter().any(|r| r == dir)
+        && std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir())
+    {
         let mut any = false;
         let mut failed = None;
         for e in std::fs::read_dir(dir)?.flatten() {
