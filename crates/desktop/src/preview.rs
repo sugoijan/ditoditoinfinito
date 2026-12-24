@@ -618,11 +618,15 @@ impl Player {
             // The device in (`Audio::deferred`), opened again after it
             // failed, or sound moved to another output: the preview that
             // played into nothing meanwhile, or on the stream gone,
-            // starts again. (With no output at all, tried again every
-            // second, there is nothing to start it on.)
+            // starts again, and so does a dial's or a chooser's. (With no
+            // output at all, tried again every second, there is nothing to
+            // start it on.)
             self.loaded = None;
             self.playing = None;
             self.refind();
+            if let Some(m) = &mut self.mix {
+                m.mix.start_over();
+            }
         }
         let now = Instant::now();
         // Looked at again soon while the device is being opened.
@@ -1328,6 +1332,77 @@ mod tests {
         second(&mut p);
         assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
         assert!(!Arc::ptr_eq(&sound, &played(&mut p)), "started on it");
+    }
+
+    /// The same of a dial's preview, song select's stopped under it: from
+    /// its first loop, at the level it has now, on the stream opened after
+    /// its own failed, on another output, and on the one that comes after
+    /// none at all.
+    #[test]
+    fn a_dials_preview_starts_again_once_its_stream_is_opened_again() {
+        use crate::audio::outputs_tests::{HEADSET, SPEAKERS, due, menus, system};
+        use ddi_ui::state::sound_preview::{Levels, mix};
+        let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+        let mut p = Player::with(menus(&made), PreviewSong::bundled);
+        let mut levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        let song = PreviewSong::bundled("sweeteners");
+        assert!(p.preview(Some(mix()), levels, song, None));
+        // When each first loop's music was given to the mixer.
+        let starts = |p: &Player| -> Vec<f64> {
+            p.given()
+                .iter()
+                .filter_map(|l| {
+                    l.strip_prefix("loop 0 music at ")?
+                        .split(' ')
+                        .next()?
+                        .parse()
+                        .ok()
+                })
+                .collect()
+        };
+        while starts(&p).is_empty() {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        levels.volume = 0.25;
+        p.preview_levels(levels);
+        // The next second's look at the output, and what started in it:
+        // nothing before it.
+        let started = |p: &mut Player| {
+            let before = starts(p).len();
+            let at = p.audio.context_time();
+            due(&mut p.audio);
+            p.tick();
+            let after = starts(p);
+            // (The record keeps milliseconds.)
+            assert!(
+                after[before..].iter().all(|&t| t > at - 0.001),
+                "{after:?} from {at}"
+            );
+            after.len() - before
+        };
+        made.unplug(&HEADSET);
+        for _ in 0..2 {
+            made.fail();
+            assert_eq!(started(&mut p), 1, "{:?}", p.given());
+            assert_eq!(p.audio.info().unwrap().device, SPEAKERS.name);
+            while p.heard().is_none() {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(p.heard().unwrap().levels.volume, 0.25);
+        }
+        made.unplug(&SPEAKERS);
+        made.fail();
+        for _ in 0..3 {
+            assert_eq!(started(&mut p), 0, "no output to start it on");
+        }
+        made.plug(&SPEAKERS);
+        assert_eq!(started(&mut p), 1, "{:?}", p.given());
+        assert!(p.playing.is_none(), "song select's stays stopped");
     }
 
     /// A dial's preview asked while the device is still being opened
