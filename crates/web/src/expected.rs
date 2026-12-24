@@ -86,6 +86,9 @@ struct State {
     /// The worker running, its start's timer with it
     /// (`Running::ready_within`).
     worker: Option<Running>,
+    /// The timer that ends it, where nothing waits ([`IDLE_MS`]): one,
+    /// gone as anything is asked.
+    idle: Option<Timeout>,
     starting: Option<Start>,
     /// Sent or waiting to be, by its message's id.
     asked: HashMap<u32, Asked>,
@@ -207,6 +210,7 @@ async fn level_text_of(id: &str, job: &Job) -> Option<(String, String)> {
 /// where there is none.
 fn send(what: What, msg: Object) {
     let id = STATE.with_borrow_mut(|s| {
+        s.idle = None;
         s.next = s.next.wrapping_add(1);
         s.asked.insert(s.next, Asked { what, late: None });
         s.next
@@ -289,6 +293,7 @@ fn start() {
 fn lost(why: &'static str) {
     let (ran, asked) = STATE.with_borrow_mut(|s| {
         let ran = s.worker.take().is_some_and(|w| w.ready);
+        s.idle = None;
         s.starting = None;
         s.queued.clear();
         (
@@ -325,16 +330,19 @@ fn failed(charts: &[ChartDigest], why: &'static str) {
     }
 }
 
-/// Ends the worker where nothing has been asked since.
+/// Where nothing waits now, ends the worker in [`IDLE_MS`] unless
+/// something is asked before.
 fn idle_later() {
-    Timeout::new(IDLE_MS, || {
-        STATE.with_borrow_mut(|s| {
-            if s.asked.is_empty() && s.starting.is_none() {
-                s.worker = None;
-            }
-        });
-    })
-    .forget();
+    STATE.with_borrow_mut(|s| {
+        if s.asked.is_empty() {
+            s.idle = Some(Timeout::new(IDLE_MS, || {
+                STATE.with_borrow_mut(|s| {
+                    s.idle = None;
+                    s.worker = None;
+                });
+            }));
+        }
+    });
 }
 
 /// Chart `digest`'s expectation failed (`why`, as [`failed`]'s) for a
@@ -406,9 +414,7 @@ fn heard(data: JsValue) {
     } else {
         gave_up(digest, "the worker's answer did not read");
     }
-    if STATE.with_borrow(|s| s.asked.is_empty()) {
-        idle_later();
-    }
+    idle_later();
 }
 
 /// The worker's answer `data` to the level's `job`: its charts' curves (one
@@ -438,9 +444,7 @@ fn placed(job: &Job, data: &JsValue) {
         .collect();
     level::done(job, &made);
     make_level();
-    if STATE.with_borrow(|s| s.asked.is_empty()) {
-        idle_later();
-    }
+    idle_later();
 }
 
 /// Ten flat arrays of `points, most, trend_sd` as the levels.
