@@ -772,6 +772,67 @@ fn a_checkpoint_still_to_run_as_the_cpu_goes_out_counts_for_the_knockout() {
     assert_eq!(marks.first(), Some(&BattleMark::Knockout), "{marks:?}");
 }
 
+/// The same wait, and the winner's own gauge empties during it (nearly
+/// out, their last press comes too late for its note): having won, they
+/// are still in, so the checkpoint runs in the next frame and the win's
+/// line is said then, not a second later.
+#[test]
+fn a_winner_s_gauge_emptying_while_a_checkpoint_is_due_holds_no_line() {
+    /// The checkpoint, the only note the last press can be for, and that
+    /// press, past the note's last moment.
+    const CHECKPOINT: f64 = 10.5;
+    const LAST_NOTE: f64 = CHECKPOINT - 0.093_75;
+    const LAST_PRESS: f64 = CHECKPOINT + 0.024;
+    /// The autoplayer's presses kept from the start: the misses after
+    /// them leave life for one miss less than there are.
+    const PRESSES: usize = 20;
+    let song = bundled("some-things-must");
+    let challenge = song
+        .charts
+        .iter()
+        .position(|c| {
+            c.layout == "dance-single" && c.difficulty == ddi_chart::Difficulty::Challenge
+        })
+        .unwrap();
+    let mut room = attacks_room_seeded(1, 1, 50);
+    let order = begin_at(&song, &mut room, &mut 0, challenge);
+    let (mut s, clock) = stage_session(&song, &order, true, &[]);
+    let presses = &mut s.auto.as_mut().unwrap().events;
+    let last = *presses
+        .iter()
+        .find(|p| (p.press - LAST_NOTE).abs() < 0.001)
+        .unwrap();
+    presses.truncate(PRESSES);
+    presses.push(ddi_engine::autoplay::Press {
+        press: LAST_PRESS,
+        release: LAST_PRESS + 0.05,
+        ..last
+    });
+    let line_told = |s: &PlaySession<FakeAudio, FakeInputs>| {
+        let line = ddi_library::announcer::Battle::LastOneStanding;
+        s.battle_told().iter().any(|t| t.event == line)
+    };
+    let won = loop {
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        assert!(s.tick(HostTime(now)).1.is_none(), "the stage ended");
+        if s.battle().unwrap().won() {
+            break now;
+        }
+    };
+    // Won with the checkpoint still to run, the gauge not empty yet.
+    let b = s.battle().unwrap();
+    let out = b.opponent_player(0).unwrap().gauge_failed_at().unwrap();
+    assert!((CHECKPOINT..CHECKPOINT + 0.03).contains(&out), "{out}");
+    assert!(b.checkpoint_due_by(out) && !line_told(&s));
+    assert_eq!(s.player.gauge_failed_at(), None);
+    *clock.borrow_mut() += 1.0 / 60.0;
+    s.tick(HostTime(won + 1.0 / 60.0));
+    // Emptied in the very next frame, which says the line.
+    assert!(s.player.gauge_failed_at().is_some() && !s.player.failed());
+    assert!(!s.battle().unwrap().checkpoint_due_by(out) && line_told(&s));
+}
+
 /// A stage of three or more: the last one standing is said, though the
 /// player's attack knocked the last one out, and the mark is dropped at
 /// the end (review 8): seven one-star CPUs on Hard, as the first test's.

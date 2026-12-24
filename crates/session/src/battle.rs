@@ -1700,16 +1700,20 @@ impl Battle {
         if self.remote_live.is_some() {
             return self.advance_live(t, Some(human), judged);
         }
+        // The decided winner finishing the song stays in, their gauge
+        // emptied or not, as a CPU that won does ([`Seat::out_at`]): a
+        // checkpoint still due from before the decision runs.
+        let won = self.won();
         if let Some(a) = self.attacks.as_mut() {
             a.judged(self.setup.me, judged);
-            if let Some(at) = human.gauge_failed_at() {
+            if let Some(at) = human.gauge_failed_at().filter(|_| !won) {
                 a.out_at(self.setup.me, at);
             }
         }
         self.step_cpus(t);
         // Out of the stage (by life, or left): nothing more is put into
         // their play.
-        if self.me_in(human) {
+        if won || self.me_in(human) {
             self.run_attacks(Some(human));
         } else {
             self.run_attacks(None);
@@ -1965,8 +1969,8 @@ impl Battle {
     /// The attack checkpoints every competitor still in has been judged
     /// past (the slowest judge decides, whatever the frames; one whose
     /// play is over has been judged to its end), and their commitments
-    /// delivered: into `human`'s play where it is given (not after the
-    /// play: it is out then), into a CPU's and onto its field.
+    /// delivered: into `human`'s play where it is given (while they are
+    /// in: not once out, nor after the play), into a CPU's and onto its field.
     fn run_attacks(&mut self, mut human: Option<&mut Player>) {
         let Some(a) = self.attacks.as_mut() else {
             return;
@@ -1981,7 +1985,6 @@ impl Battle {
         };
         let until = human
             .as_deref()
-            .filter(|h| h.gauge_failed_at().is_none())
             .map(judged_to)
             .into_iter()
             .chain(
