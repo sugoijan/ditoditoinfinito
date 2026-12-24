@@ -703,6 +703,35 @@ fn the_sound_outputs_are_listed_and_the_one_chosen_plays() {
     assert_eq!(choose(0).as_deref(), Some(SPEAKERS.name));
 }
 
+/// A reset of the settings puts the log's level back at once, as it does
+/// the rest.
+#[cfg(test)]
+#[test]
+fn the_log_follows_a_reset_of_the_settings() {
+    use ddi_ui::state::settings::LogLevel;
+    crate::logging::install();
+    let default = Settings::default().log_level.name();
+    let (default, _) =
+        crate::logging::filter_for(default, crate::logging::given(), crate::start_log::on());
+    for reset in [Reset::Settings, Reset::Everything] {
+        let settings = Settings {
+            log_level: LogLevel::Debug,
+            ..Settings::default()
+        };
+        crate::logging::follow(&settings);
+        settings.save();
+        let env = Env::new(
+            Rc::new(ddi_theme::Infinito::new()),
+            Rc::new(|s: &str| s.to_string()),
+        );
+        let (_screen, shared) = screen(&env, None, None);
+        assert_eq!(shared.model.borrow().settings.log_level, LogLevel::Debug);
+        shared.model.borrow_mut().reset(&reset);
+        Desktop(shared.clone()).changed(&shared.model.borrow());
+        assert_eq!(ddi_log::filter(), default);
+    }
+}
+
 /// A listing that fails keeps what was listed, and names no output.
 #[cfg(test)]
 #[test]
@@ -1090,6 +1119,8 @@ impl OptionsPlatform for Desktop {
         if let Some(sound) = &self.0.sound {
             sound.borrow_mut().audio.settings_changed();
         }
+        // The log's level, file and form, which a reset changes too.
+        crate::logging::follow(&model.settings);
     }
 
     /// The outputs there are now, listed again as their row is opened.
