@@ -31,11 +31,12 @@ const TICK_MS: u32 = 400;
 /// expectations', `crate::expected`).
 pub(crate) const IDLE_MS: u32 = 10_000;
 
-/// How long a song may take to be read for its rating, ms (PROPOSED): as
-/// long as the worker may take to answer it (`answer_awaited`). A read
-/// may wait for ever: the database's opening on another tab, a kept
-/// folder's file, a share's download.
-const READ_MS: u32 = 60_000;
+/// How long a song may take to be read for its rating, or for the
+/// player's level (`crate::expected`), ms (PROPOSED): as long as the
+/// worker may take to answer it (`answer_awaited`). A read may wait for
+/// ever: the database's opening on another tab, a kept folder's file, a
+/// share's download.
+pub(crate) const READ_MS: u32 = 60_000;
 
 /// How long the worker may take to say it is ready, ms (either one).
 pub(crate) const READY_MS: u32 = 25_000;
