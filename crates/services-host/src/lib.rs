@@ -301,7 +301,7 @@ enum Phase {
 }
 
 /// What the host keeps of the adapter's word.
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct State {
     phase: Phase,
     /// The player's account; `None` unknown.
@@ -327,6 +327,40 @@ struct State {
     events: VecDeque<Event>,
     /// Events dropped past [`EVENTS_MOST`].
     dropped: u64,
+}
+
+/// Without the accounts' ids, which are the player's own business: never
+/// in a record or in what is printed. Whether one is known is said.
+impl std::fmt::Debug for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let State {
+            phase,
+            account,
+            named: _,
+            doubted,
+            generation,
+            overlay,
+            bits,
+            pending,
+            done,
+            forgotten,
+            events,
+            dropped,
+        } = self;
+        f.debug_struct("State")
+            .field("phase", phase)
+            .field("known", &account.is_some())
+            .field("doubted", doubted)
+            .field("generation", generation)
+            .field("overlay", overlay)
+            .field("bits", bits)
+            .field("pending", pending)
+            .field("done", done)
+            .field("forgotten", forgotten)
+            .field("events", events)
+            .field("dropped", dropped)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Appends `item`, the oldest dropped where [`REQUESTS_MOST`] are kept:
@@ -864,6 +898,22 @@ mod tests {
         state.done.push_back((2, true));
         state.account(9, 2);
         assert!(state.pending.is_empty() && state.done.is_empty());
+    }
+
+    /// Neither the account known nor the one named under its generation.
+    #[test]
+    fn what_is_kept_says_no_account_in_a_debug_text() {
+        let mut state = State::default();
+        state.account(76_001, 1);
+        let known = format!("{state:?}");
+        assert!(known.contains("known: true"), "{known}");
+        state.account(0, 1);
+        let unknown = format!("{state:?}");
+        assert_eq!(state.named, Some(76_001));
+        assert!(unknown.contains("known: false"), "{unknown}");
+        for said in [known, unknown] {
+            assert!(!said.contains("76001"), "{said}");
+        }
     }
 
     #[test]

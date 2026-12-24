@@ -174,7 +174,7 @@ pub struct Request {
 
 /// Something the adapter tells the game.
 #[repr(C)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Copy, Clone, Default, PartialEq, Eq)]
 pub struct Event {
     pub kind: u32,
     /// The account generation it belongs to; not read where it belongs to
@@ -183,6 +183,26 @@ pub struct Event {
     pub request: u64,
     pub account: u64,
     pub value: i64,
+}
+
+/// Without the account's id, which is the player's own business: never in
+/// a record or in what is printed.
+impl std::fmt::Debug for Event {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Event {
+            kind,
+            generation,
+            request,
+            account: _,
+            value,
+        } = self;
+        f.debug_struct("Event")
+            .field("kind", kind)
+            .field("generation", generation)
+            .field("request", request)
+            .field("value", value)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What every table begins with, whatever its version: all the game reads
@@ -251,3 +271,23 @@ const _: () = assert!(
 const _: () = assert!(
     offset_of!(Table, size) == 0 && offset_of!(Table, major) == 4 && offset_of!(Table, minor) == 6
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_event_s_debug_text_says_no_account() {
+        let e = Event {
+            kind: event::ACCOUNT,
+            generation: 2,
+            request: 3,
+            account: 76_001,
+            value: 4,
+        };
+        assert_eq!(
+            format!("{e:?}"),
+            "Event { kind: 1, generation: 2, request: 3, value: 4, .. }"
+        );
+    }
+}
