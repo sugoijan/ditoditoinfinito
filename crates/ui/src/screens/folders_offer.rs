@@ -11,7 +11,7 @@ use ddi_l10n::UiText;
 use ddi_l10n::msg::pages as pm;
 
 use super::Env;
-use super::dialog::{button_rows, dialog_body, dialog_root, shell, wrap_lines};
+use super::dialog::{button_rows, dialog_body, fitted_dialog, shell, wrap_lines};
 use crate::nav::{Focusable, MenuAction};
 use crate::screen::{Cx, Handled, Input, Screen};
 
@@ -69,8 +69,7 @@ impl Screen for FoldersOfferDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 600.0_f32.min(screen[0] - 32.0);
         let lines = self.lines(w - 48.0);
@@ -87,7 +86,7 @@ impl Screen for FoldersOfferDialog {
             ),
         ];
         c.extend(button_rows(&env, &buttons, 2, [x, y, w, h], 180.0));
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {

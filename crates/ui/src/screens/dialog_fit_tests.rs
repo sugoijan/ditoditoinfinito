@@ -10,6 +10,7 @@ use super::data::{
     ImportReportView, ImportView, Notice, PackEntry, PlayRow, ShareRow, SharesState, SharesView,
 };
 use super::dialog::ConfirmDialog;
+use super::folders_offer::FoldersOfferDialog;
 use super::online_home::SignInDialog;
 use super::options_dialogs::{KeyDialog, SharesDialog, TokenDialog};
 use super::select_dialogs::{
@@ -285,6 +286,13 @@ fn the_shares_fit_a_phone() {
         )
     };
     assert_fits(make, &["Row0", "Close"]);
+}
+
+#[test]
+fn the_folders_offer_fits_a_narrow_window() {
+    let folders = vec!["/Applications/ITGmania/Songs".into()];
+    let make = || FoldersOfferDialog::new(env(), folders.clone(), Rc::new(|_, _| {}));
+    assert_fits(make, &["Decline", "Add"]);
 }
 
 #[test]
