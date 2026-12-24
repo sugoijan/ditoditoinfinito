@@ -144,6 +144,9 @@ pub enum Switch {
     /// Settings' pictures drawn ahead ([`Settings::stills_ahead_off`],
     /// stored inverted; round PL).
     StillsAhead,
+    /// Presses corrected from the earlier plays
+    /// ([`Settings::press_correction`]).
+    PressCorrection,
 }
 
 /// The setting switch `key` is bound to (`None`: no such switch in code,
@@ -156,6 +159,7 @@ pub fn switch(key: &str) -> Option<Switch> {
         "log.file" => Switch::LogFile,
         "log.json" => Switch::LogJson,
         "stills.ahead" => Switch::StillsAhead,
+        "presses.correct" => Switch::PressCorrection,
         _ => return None,
     })
 }
@@ -174,16 +178,17 @@ impl Switch {
             Switch::LogFile => !s.log_file_off,
             Switch::LogJson => s.log_json,
             Switch::StillsAhead => !s.stills_ahead_off,
+            Switch::PressCorrection => s.press_correction,
         }
     }
 
     /// What an address gave for the page, where it did
-    /// ([`settings::given`]; none gives the log file).
+    /// ([`settings::given`]; [`Switch::ALL`] alone may be).
     pub fn given(self) -> Option<bool> {
-        match self {
-            Switch::LogFile | Switch::LogJson | Switch::StillsAhead => None,
-            w => settings::given(w),
-        }
+        Switch::ALL
+            .contains(&self)
+            .then(|| settings::given(self))
+            .flatten()
     }
 
     /// In effect: the address's for the page, else as stored.
@@ -201,8 +206,9 @@ impl Switch {
             Switch::LogFile => s.log_file_off = !on,
             Switch::LogJson => s.log_json = on,
             Switch::StillsAhead => s.stills_ahead_off = !on,
+            Switch::PressCorrection => s.press_correction = on,
         }
-        if !matches!(self, Switch::LogFile | Switch::LogJson | Switch::StillsAhead) {
+        if Switch::ALL.contains(&self) {
             settings::forget_given(self);
         }
     }
@@ -420,7 +426,8 @@ mod tests {
             assert_eq!(value(&defaults, e), e.default(), "{}", e.key);
             assert!(e.web || e.desktop, "{} is somewhere", e.key);
             assert!(!e.name.is_empty() && !e.line.is_empty(), "{}", e.key);
-            assert!(!e.play, "{}: none changes a play today", e.key);
+            // The one that changes a play.
+            assert_eq!(e.play, e.key == "presses.correct", "{}", e.key);
             // Its own field, and no other.
             let mut s = Settings::default();
             set(&mut s, e.key, other);

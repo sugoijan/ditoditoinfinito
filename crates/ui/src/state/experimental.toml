@@ -155,3 +155,15 @@ platforms = ["web", "desktop"]
 desktop = ""
 web = ""
 play = false
+
+[[entry]]
+key = "presses.correct"
+group = "TIMING"
+name = "Correct press timing"
+line = "Adjusts the timing of your presses a little from your recent plays. An experiment, in the songs you play yourself outside multiplayer: the game learns how early or late you usually press, separately for the keyboard, controllers and touch, and counts each press that much later or earlier, 30 ms at most. The arrows, the music and your calibration stay as they are. It starts once five plays were made with the same kind of device. The plays are kept and count toward your bests as ever; with Show advanced options On, their results say how much the presses were corrected."
+kind = "switch"
+default = false
+platforms = ["web", "desktop"]
+desktop = ""
+web = ""
+play = true
