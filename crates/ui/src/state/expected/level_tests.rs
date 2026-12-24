@@ -240,6 +240,34 @@ fn a_song_not_read_in_time_is_asked_for_again_after_the_others() {
     }
 }
 
+/// A song read after all is as any other again: another chart of it first
+/// played later waits behind no other song, and has all its tries.
+#[test]
+fn a_song_read_after_all_is_no_longer_put_off() {
+    let mut plays = first_plays(2, 0.75);
+    let h = history(plays.clone());
+    let mut c = Curves::default();
+    let job = c.next(&h).unwrap();
+    assert_eq!(job.song, "s2");
+    assert!(c.put_off(&job));
+    let mut c = made(c, &h);
+    let mut another = play(4, 4.0, 0.75);
+    another.chart.song = "s2".into();
+    plays.extend([play(3, 3.0, 0.75), another]);
+    let h = history(plays);
+    for tries in 1..=READ_TRIES {
+        let job = c.next(&h).unwrap();
+        assert_eq!(job.song, "s2");
+        assert_eq!(c.put_off(&job), tries < READ_TRIES);
+        if tries == 1 {
+            let job = c.next(&h).unwrap();
+            assert_eq!(job.song, "s3");
+            c.done(&job, &[(ChartDigest(3), Some(curve()))]);
+        }
+    }
+    assert_eq!(c.next(&h), None);
+}
+
 /// A play kept counts with nothing made again where its own expectation
 /// was made for it; with no choice, no worker or a play running, nothing
 /// is asked for.
