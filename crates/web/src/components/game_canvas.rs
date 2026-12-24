@@ -62,6 +62,7 @@ use ddi_ui::screens::prompt::{
     SharedPrompt,
 };
 use ddi_ui::screens::prompt_options::{PlayOptions, PlayOverrides};
+use ddi_ui::screens::sound_check as check_card;
 use ddi_ui::state::history::Refusal;
 
 /// How long after the results' Retry a start is not taken (ms).
@@ -424,6 +425,9 @@ pub(crate) struct GameCanvas {
     /// The running context song select handed over, until the music
     /// decodes on it ([`GameCanvas::predecode`]).
     early_audio: Option<WebAudio>,
+    /// The check of a sound output this page is for
+    /// (`crate::sound_check`).
+    check: Option<ddi_ui::state::sound_check::Check>,
     /// The music decodes before Start.
     predecoding: bool,
     /// Start came before the song or the GPU was there: the context made
@@ -639,6 +643,14 @@ impl PromptShell {
             }
             PromptChoice::Retry => send(Msg::Retry),
             PromptChoice::Calibrate => send(Msg::Calibrate),
+            // The sound check's Try again: its run at once, as Start.
+            PromptChoice::Action(id)
+                if id == check_card::AGAIN && self.state.borrow().sound_check =>
+            {
+                send(Msg::Retry);
+                self.state.borrow_mut().set_step(PromptStep::Ready);
+                self.choose(PromptChoice::Start, cx);
+            }
             PromptChoice::Action(id) => send(Msg::CardAction(id)),
             // This play's options, at once; the page readies what they
             // change.
@@ -851,6 +863,11 @@ impl Component for GameCanvas {
         ) {
             prompt_state.borrow_mut().set_without_volume(true);
         }
+        let check = match &ctx.props().source {
+            SongSource::Calibration(mode) => crate::sound_check::pending(mode.id()),
+            _ => None,
+        };
+        prompt_state.borrow_mut().sound_check = check.is_some();
         // Song select's context, for this play (not a replay's).
         let early_audio = match &ctx.props().source {
             SongSource::Song { id, chart } if ctx.props().replay.is_none() => {
@@ -966,6 +983,7 @@ impl Component for GameCanvas {
             noteskin: None,
             skin_loading: false,
             early_audio,
+            check,
             predecoding: false,
             options,
             applied: PlayOverrides::default(),
@@ -1490,7 +1508,9 @@ impl GameCanvas {
                 if let Some(game) = self.game.borrow_mut().as_mut() {
                     game.clear_session();
                 }
-                back_route(ctx.props()).return_to();
+                if !self.leave_check() {
+                    back_route(ctx.props()).return_to();
+                }
                 false
             }
             Msg::Begin(audio, from_pad) => {
@@ -1709,7 +1729,9 @@ impl GameCanvas {
                     if let Some(game) = self.game.borrow_mut().as_mut() {
                         game.clear_session();
                     }
-                    back_route(ctx.props()).return_to();
+                    if !self.leave_check() {
+                        back_route(ctx.props()).return_to();
+                    }
                     true
                 }
             }
@@ -1779,6 +1801,16 @@ impl GameCanvas {
                 false
             }
             Msg::CardAction(id) => match id.as_str() {
+                check_card::ON => {
+                    self.leave_check();
+                    false
+                }
+                check_card::CALIBRATE => {
+                    if let Some(check) = &self.check {
+                        crate::sound_check::leave(check, Some(Route::Calibrate));
+                    }
+                    false
+                }
                 "again" => self.handle(ctx, Msg::Retry),
                 "songs" => {
                     match &ctx.props().source {
@@ -3013,6 +3045,10 @@ impl GameCanvas {
             }
             (_, Stage::Decoding | Stage::Waiting { .. }) => PromptStep::Loading,
             (_, Stage::Interrupted) => PromptStep::Interrupted,
+            // Its result, as it was put there (`Self::show_check`).
+            (_, Stage::Finished { .. }) if self.check.is_some() => {
+                self.prompt_state.borrow().step.clone()
+            }
             (_, Stage::Error(e)) => PromptStep::Error(e.sentence().into()),
             (
                 _,
@@ -3059,6 +3095,9 @@ impl GameCanvas {
     /// mods it will play with.
     fn prompt_info(&self, ctx: &Context<Self>) -> PromptInfo {
         let props = ctx.props();
+        if let Some(check) = &self.check {
+            return check_card::info(check, Badge::new(false, props.auto));
+        }
         let mut info = match (&self.song, &props.source) {
             (Status::Ready(song), SongSource::Song { chart, .. }) => PromptInfo {
                 timing: self.timing_hint(ctx),
@@ -3404,10 +3443,13 @@ impl GameCanvas {
             self.record_play(ctx, id, *chart, &results, facts);
         }
         self.check_replay(&results);
+        self.show_check(device_changed);
         // A calibration run: its correction applied where it means
         // something, a line for the menu, then the guided flow's next
         // test or the menu (no card: `quiet-calibration.md`).
-        if let (SongSource::Calibration(mode), Some(o)) = (&ctx.props().source, &calibration) {
+        if self.check.is_none()
+            && let (SongSource::Calibration(mode), Some(o)) = (&ctx.props().source, &calibration)
+        {
             let mut settings = Settings::load();
             let settled = ddi_session::calibration::settle(
                 o,
@@ -3461,6 +3503,39 @@ impl GameCanvas {
                 self.show_results(ctx);
             }
         }
+        true
+    }
+
+    /// The sound check's run is over: what it measured settled and kept,
+    /// and its card.
+    fn show_check(&mut self, device_changed: bool) {
+        let measured = self.game.borrow().as_ref().and_then(|g| g.rough());
+        let (Some(check), Some(measured)) = (self.check.as_mut(), measured) else {
+            return;
+        };
+        let mut settings = Settings::load();
+        let ran_on = self.devices.as_ref().map(|d| &d.audio);
+        let end = check.settle(&mut settings, measured, ran_on, device_changed);
+        settings.save();
+        self.settings = settings;
+        calibration::log_check(&measured, end);
+        check_card::show_end(&mut self.prompt_state.borrow_mut(), end, Some(&measured));
+    }
+
+    /// This page's sound check left for where the player was going, from
+    /// its card or its run: skipped, unless a run said something already.
+    /// (One that could not start was not the player's to skip.) Whether
+    /// there is one.
+    fn leave_check(&self) -> bool {
+        let Some(check) = &self.check else {
+            return false;
+        };
+        if !matches!(self.stage, Stage::Error(_)) {
+            let mut settings = Settings::load();
+            check.skip(&mut settings);
+            settings.save();
+        }
+        crate::sound_check::leave(check, None);
         true
     }
 

@@ -32,7 +32,12 @@ impl Route {
         multiplayer_params(&hash, at_load);
         lang_switch(&hash);
         settings_address(&hash);
-        Route::parse(&hash)
+        let route = Route::parse(&hash);
+        if at_load && crate::sound_check::is_left_over(&route) {
+            replace_here(&Route::Home.to_hash());
+            return Route::Home;
+        }
+        route
     }
 
     pub(crate) fn navigate(&self) {
@@ -75,6 +80,13 @@ pub(crate) fn replace_here(next: &str) {
     put_trail(&state, &t);
     let _ = history.replace_state_with_url(&state, "", Some(next));
     history_changed();
+}
+
+/// Goes to `next` in the current entry's place, its way back kept: the
+/// browser's Back never comes to the page left.
+pub(crate) fn replace(next: &str) {
+    replace_here(next);
+    changed();
 }
 
 /// The names of the testing parameters kept for the session.

@@ -271,6 +271,11 @@ impl GameLoop {
         self.session.as_ref().and_then(|s| s.charts_played())
     }
 
+    /// What the sound check's run measured (`PlaySession::rough`).
+    pub(crate) fn rough(&self) -> Option<ddi_engine::calibration::rough::Measured> {
+        self.session.as_ref().and_then(|s| s.rough())
+    }
+
     /// How the play's presses were corrected (`PlaySession::kept_presses`).
     pub(crate) fn kept_presses(&self) -> Vec<ddi_ui::state::history::KeptPress> {
         self.session

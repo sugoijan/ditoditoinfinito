@@ -347,7 +347,10 @@ impl App {
                 "div",
                 game_canvas::Props {
                     restart,
-                    source: SongSource::Calibration(crate::calibration::CalMode::parse(mode)),
+                    source: SongSource::Calibration(match crate::sound_check::pending(mode) {
+                        Some(_) => crate::calibration::CalMode::Rough,
+                        None => crate::calibration::CalMode::parse(mode),
+                    }),
                     auto: *auto,
                     cpu: None,
                     auto_pad: false,

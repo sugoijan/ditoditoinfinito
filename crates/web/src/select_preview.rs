@@ -132,6 +132,32 @@ pub(crate) fn gesture() {
     }
 }
 
+/// The output the context made in this gesture ([`gesture`]) plays on,
+/// once it runs and says its latency (a moment; a browser that never says
+/// one is waited for once); `None` where it does not run.
+pub(crate) async fn output() -> Option<ddi_platform::DeviceFingerprint> {
+    thread_local! {
+        static NEVER_SAID: Cell<bool> = const { Cell::new(false) };
+    }
+    let of = |read: fn(&WebAudio) -> bool| {
+        STATE.with(|s| {
+            s.borrow()
+                .audio
+                .as_ref()
+                .is_some_and(|a| a.running() && read(a))
+        })
+    };
+    crate::web::audio::until_latency(|| of(|a| NEVER_SAID.get() || a.output_latency() > 0.0)).await;
+    NEVER_SAID.set(of(|a| a.output_latency() == 0.0));
+    STATE.with(|s| {
+        let s = s.borrow();
+        s.audio
+            .as_ref()
+            .filter(|a| a.running())
+            .map(WebAudio::fingerprint)
+    })
+}
+
 pub(crate) fn set_volume(volume: f32) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();

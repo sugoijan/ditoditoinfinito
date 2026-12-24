@@ -181,6 +181,17 @@ impl PagePage {
                     false,
                     Rc::new(|choice, cx| {
                         use ddi_ui::screens::start::Choice;
+                        use ddi_ui::state::sound_check::Next;
+                        // The sound output's check first, where it may be
+                        // asked for: it goes on itself.
+                        let next = match choice {
+                            Choice::Singleplayer => Some(Next::Songs),
+                            Choice::Multiplayer => Some(Next::Multiplayer),
+                            _ => None,
+                        };
+                        if next.is_some_and(|n| crate::sound_check::before(n, cx.in_gesture())) {
+                            return;
+                        }
                         let route = match choice {
                             Choice::Multiplayer => Route::Multiplayer,
                             Choice::Singleplayer => {

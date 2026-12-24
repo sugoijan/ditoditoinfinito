@@ -388,7 +388,7 @@ impl WebAudio {
     }
 
     /// Hardware/OS delay after the audio leaves the graph.
-    fn output_latency(&self) -> f64 {
+    pub(crate) fn output_latency(&self) -> f64 {
         self.latency_property("outputLatency")
     }
 
@@ -406,14 +406,7 @@ impl WebAudio {
     /// sixteen of them would hold up the music's decode of a stage that
     /// starts while the page is hidden (2026-11-17); it waits one then.
     pub(crate) async fn wait_for_latency(&self) {
-        let now = crate::web::clock::PerformanceClock::now_ms;
-        let start = now();
-        for _ in 0..16 {
-            if self.output_latency() > 0.0 || now() - start >= 800.0 {
-                break;
-            }
-            gloo::timers::future::TimeoutFuture::new(50).await;
-        }
+        until_latency(|| self.output_latency() > 0.0).await;
         self.tell_output();
     }
 
@@ -514,6 +507,19 @@ impl WebAudio {
 
 /// Decoding and starting on a context, detached from [`WebAudio`] so a
 /// decode in flight holds no borrow of it.
+/// Waits until an output's latency is `known`, no longer than
+/// [`WebAudio::wait_for_latency`] says.
+pub(crate) async fn until_latency(known: impl Fn() -> bool) {
+    let now = crate::web::clock::PerformanceClock::now_ms;
+    let start = now();
+    for _ in 0..16 {
+        if known() || now() - start >= 800.0 {
+            break;
+        }
+        gloo::timers::future::TimeoutFuture::new(50).await;
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct AudioDecoder {
     /// What decodes: the live context, or an offline one.
