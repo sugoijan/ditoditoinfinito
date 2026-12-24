@@ -32,7 +32,7 @@ use crate::state::bind::Bound;
 use crate::state::settings::{
     AnnouncerLines, BUILT_IN_ANNOUNCER, BUNDLED, BackgroundFrame, CenterVersions, CursorStyle, FIELD_FILTERS, GeneratedBackground,
     ChartRatings, Graphics, INFINITO, OpponentFields, RoomAhead, PadBindings, Palette, ParamValue, ReducedMotion, START_COUNTDOWNS,
-    JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, StageResults, VideoMode, slider_to_volume,
+    JudgmentWords, Level, SONG_END_FADES, ScoreDisplay, Settings, SongEnding, SoundOutput, StageResults, VideoMode, slider_to_volume,
     volume_to_slider,
 };
 use ddi_l10n::UiText;
@@ -85,6 +85,20 @@ impl SystemMotion {
     pub fn reduces(self) -> bool {
         self == SystemMotion::Known(true)
     }
+}
+
+/// The sound output's row.
+pub const SOUND_OUTPUT: &str = "sound_output";
+
+/// One of the sound outputs' row's choices
+/// ([`OptionsModel::output_choices`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutputChoice {
+    /// `None`: the system's default.
+    pub output: Option<SoundOutput>,
+    pub label: String,
+    /// Under its name on its tile, and on the row's card where chosen.
+    pub note: String,
 }
 
 /// What the shell knows.
@@ -162,9 +176,23 @@ pub struct World {
     pub sections: Vec<OptionSection>,
     /// The system's reduced motion (round PX-M).
     pub system_motion: SystemMotion,
+    /// The computer's sound outputs (desktop), listed on a thread as
+    /// Settings opens and as their row's choices do.
+    pub outputs: Outputs,
     /// Counts its copies ([`WORLD_COPIES`]), for the tests that count them.
     #[cfg(test)]
     pub(crate) copies: WorldCopies,
+}
+
+/// The sound outputs one can choose, as the system gave them last.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Outputs {
+    /// The system's default's name now, where it has one.
+    pub default: Option<String>,
+    pub list: Vec<SoundOutput>,
+    /// Whether [`Outputs::list`] was read at all: before, an output
+    /// chosen that is not in it is not said to be missing.
+    pub listed: bool,
 }
 
 /// A [`World`]'s copies counted on this thread ([`WORLD_COPIES`]).
@@ -214,6 +242,7 @@ impl World {
             twitch,
             sections,
             system_motion,
+            outputs,
             #[cfg(test)]
                 copies: _,
         } = self;
@@ -242,6 +271,7 @@ impl World {
             && *privacy_signal == o.privacy_signal
             && *twitch == o.twitch
             && *system_motion == o.system_motion
+            && *outputs == o.outputs
             && *sections == o.sections
     }
 
@@ -1790,7 +1820,65 @@ impl OptionsModel {
             m::mine_sound_description(),
         ));
         v.extend(self.announcer_rows());
+        // Desktop's alone: a browser plays where the system says.
+        if self.world.platform == Platform::Desktop {
+            let choices = self.output_choices();
+            let at = choices
+                .iter()
+                .position(|c| c.output.as_ref().map(|o| &o.id) == s.sound_output.as_ref().map(|o| &o.id))
+                .unwrap_or(0);
+            let note = choices[at].note.clone();
+            let mut output = row(
+                SOUND_OUTPUT,
+                m::sound_output(),
+                OptionKind::Choices(choices.into_iter().map(|c| c.label).collect()),
+                at,
+                m::sound_output_description(),
+            );
+            output.note = note;
+            v.push(output);
+        }
         part("Sound", v)
+    }
+
+    /// The sound outputs [`SOUND_OUTPUT`]'s row offers, in its order: the
+    /// system's default (with the name of the one it is now), those
+    /// listed, and the one chosen where it is not among them (said to be
+    /// missing once they were listed). Outputs of one name are told apart
+    /// by a number, the second one 2, in their ids' order, so that the
+    /// system listing them in another order changes no name.
+    pub fn output_choices(&self) -> Vec<OutputChoice> {
+        let Outputs {
+            default,
+            list,
+            listed,
+        } = &self.world.outputs;
+        let chosen = self.settings.sound_output.as_ref();
+        let missing = chosen.filter(|c| list.iter().all(|o| o.id != c.id));
+        let all: Vec<&SoundOutput> = list.iter().chain(missing).collect();
+        let label = |o: &SoundOutput| -> String {
+            let before = all.iter().filter(|a| a.name == o.name && a.id < o.id).count();
+            if before == 0 {
+                UiText::data(&o.name).into()
+            } else {
+                m::sound_output_numbered(o.name.as_str(), before + 1).into()
+            }
+        };
+        let system = OutputChoice {
+            output: None,
+            label: m::sound_output_default().into(),
+            note: default.as_deref().map_or_else(String::new, |d| UiText::data(d).into()),
+        };
+        let outputs = all.iter().map(|&o| OutputChoice {
+            output: Some(o.clone()),
+            label: label(o),
+            note: if *listed && missing.is_some_and(|m| m.id == o.id) {
+                m::sound_output_missing().into()
+            } else {
+                String::new()
+            },
+        });
+        std::iter::once(system).chain(outputs).collect()
     }
 
     /// The announcer, its volume, and removing it (the web's, imported).
@@ -3341,6 +3429,11 @@ impl OptionsModel {
             "volume" => s.volume = slider_to_volume(i as f32 / 100.0),
             "assist_clap" => s.assist_clap = on,
             "mine_sound" => s.mine_sound = on,
+            SOUND_OUTPUT => {
+                if let Some(c) = self.output_choices().into_iter().nth(i) {
+                    self.settings.sound_output = c.output;
+                }
+            }
             "announcer" => {
                 if let Some((k, _)) = self.world.announcers.get(i) {
                     // A voice chosen over a stored Off: its lines still
@@ -5580,6 +5673,101 @@ mod tests {
         assert_eq!(m.settings.announcer.as_deref(), Some("ddr 1st mix"));
         m.reset(&Reset::Songs);
         assert_eq!(m.settings.announcer.as_deref(), Some(BUILT_IN_ANNOUNCER));
+    }
+
+    /// Desktop's sound output row: the system's default (with the name of
+    /// the one it is), each output listed, the one chosen kept by its id
+    /// and said to be missing where it is.
+    #[test]
+    fn the_sound_output_is_chosen_from_those_listed() {
+        let row = |m: &OptionsModel| {
+            let rows = m.data_at(Level::Advanced);
+            let row = rows.sections.iter().flat_map(|s| &s.options).find(|o| o.id == SOUND_OUTPUT);
+            row.cloned()
+        };
+        let mut m = model();
+        m.world.outputs = super::super::options_levels::tests::outputs();
+        // The web keeps the value and shows no row.
+        assert_eq!(row(&m), None);
+        m.world.platform = Platform::Desktop;
+        let first = row(&m).unwrap();
+        assert_eq!(first.level, Level::Advanced);
+        // Two of one name told apart, in their ids' order.
+        assert_eq!(first.values(), ["System default", "Speakers", "USB Audio (2)", "USB Audio"]);
+        assert_eq!((first.index, first.note.as_str(), first.changed()), (0, "Speakers", false));
+        // Never at Basic.
+        let basic = m.data_at(Level::Basic);
+        assert!(!basic.sections.iter().flat_map(|s| &s.options).any(|o| o.id == SOUND_OUTPUT));
+
+        assert_eq!(m.change(SOUND_OUTPUT, 3), Some(Effect::Plain));
+        let chosen = SoundOutput {
+            id: "test:usb-a".into(),
+            name: "USB Audio".into(),
+        };
+        assert_eq!(m.settings.sound_output.as_ref(), Some(&chosen));
+        assert_eq!(Settings::load().sound_output.as_ref(), Some(&chosen));
+        let at = row(&m).unwrap();
+        assert_eq!((at.index, at.note.as_str(), at.changed()), (3, "", true));
+        // Listed in another order: the same one, by the same names.
+        m.world.outputs.list.reverse();
+        let at = row(&m).unwrap();
+        assert_eq!(at.values(), ["System default", "USB Audio", "USB Audio (2)", "Speakers"]);
+        assert_eq!(at.index, 1);
+        // Gone: kept, last, and said to be missing; its twin is not taken
+        // for it.
+        m.world.outputs.list.retain(|o| o.id != chosen.id);
+        let gone = row(&m).unwrap();
+        assert_eq!(gone.values(), ["System default", "USB Audio (2)", "Speakers", "USB Audio"]);
+        assert_eq!((gone.index, gone.note.as_str()), (3, "Not connected"));
+        assert_eq!(m.change(SOUND_OUTPUT, 3), None);
+        assert_eq!(m.change(SOUND_OUTPUT, 9), None);
+        assert_eq!(m.settings.sound_output.as_ref(), Some(&chosen));
+        // Not listed yet (or listing fails): not said to be missing.
+        m.world.outputs = Outputs::default();
+        let before = row(&m).unwrap();
+        assert_eq!(before.values(), ["System default", "USB Audio"]);
+        assert_eq!((before.index, before.note.as_str()), (1, ""));
+
+        assert_eq!(m.change(SOUND_OUTPUT, 0), Some(Effect::Plain));
+        assert_eq!(m.settings.sound_output, None);
+        assert_eq!(row(&m).unwrap().note, "");
+        // The section's Reset, the settings' reset.
+        m.world.outputs = super::super::options_levels::tests::outputs();
+        for reset in [Reset::Advanced("Sound".into()), Reset::Settings] {
+            m.settings.level = Level::Advanced;
+            m.change(SOUND_OUTPUT, 1);
+            assert!(m.settings.sound_output.is_some());
+            m.reset(&reset);
+            assert_eq!(m.settings.sound_output, None, "{reset:?}");
+        }
+    }
+
+    /// Its choices open as tiles, every one however many, with what each
+    /// says under its name.
+    #[test]
+    fn every_sound_output_has_a_tile() {
+        use super::super::options_choosers::{WORDS_MOST, words};
+        let mut m = model();
+        m.world.platform = Platform::Desktop;
+        m.world.outputs.default = Some("Output 7".into());
+        m.world.outputs.listed = true;
+        for i in 0..WORDS_MOST + 20 {
+            m.world.outputs.list.push(SoundOutput {
+                id: format!("test:{i}"),
+                name: format!("Output {i}"),
+            });
+        }
+        m.settings.sound_output = Some(SoundOutput {
+            id: "test:gone".into(),
+            name: "Gone".into(),
+        });
+        let spec = words(&m, SOUND_OUTPUT).unwrap();
+        assert_eq!(spec.tiles.len(), WORDS_MOST + 22);
+        let said = |i: usize| (spec.tiles[i].label.as_str(), spec.tiles[i].note.as_str());
+        assert_eq!(said(0), ("System default", "Output 7"));
+        assert_eq!(said(1), ("Output 0", ""));
+        assert_eq!(said(WORDS_MOST + 21), ("Gone", "Not connected"));
+        assert_eq!(spec.groups[0].chosen, WORDS_MOST + 21);
     }
 
     #[test]

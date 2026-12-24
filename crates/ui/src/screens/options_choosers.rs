@@ -345,6 +345,9 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
 /// and plus on the card).
 pub const WORDS_MOST: usize = 40;
 
+/// A sound output's tile's width.
+const OUTPUT_TILE: f32 = 260.0;
+
 /// The chooser a row without pictures opens (round ST2, the interim before
 /// the Dial and Explained kinds): its choices as plain tiles of words,
 /// none where it has fewer than two.
@@ -364,6 +367,15 @@ fn words_in(model: &OptionsModel, id: &str, rows: &[OptionDef], live: bool) -> O
     let row = rows.iter().find(|r| r.is_home(id))?.clone();
     if matches!(row.kind, super::data::OptionKind::Actions(_)) || row.values().len() < 2 {
         return None;
+    }
+    // The sound outputs: every one, and wide, as their names are long.
+    if id == super::options_model::SOUND_OUTPUT {
+        let choices = model.output_choices();
+        let tiles = (choices.into_iter().enumerate())
+            .take(row.values().len())
+            .map(|(i, c)| Tile::of(&row, i, c.note, Picture::words()))
+            .collect();
+        return Some(Spec::of_row(&row, tiles, [OUTPUT_TILE, 0.0], 0));
     }
     let n = row.values().len();
     let mut shown: Vec<usize> = if n <= WORDS_MOST {

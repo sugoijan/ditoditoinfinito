@@ -586,6 +586,25 @@ options-visual-offset-description = For displays without a profile. Positive: ar
 options-audio-offset-in-use = In use now (new output)
 options-visual-offset-in-use = In use now (new display)
 
+# A row of Settings → Sound on desktop, first under Known devices: which
+# of the computer's sound outputs (speakers, headphones, a screen) the
+# game plays on.
+options-sound-output = Sound output
+options-sound-output-description = Where the game's sound plays: the output the system uses, or always the one you choose. While the one you choose is not connected, the system's plays instead, and the game goes back to yours between songs.
+
+# Its first choice: whichever output the system uses. That one's name is
+# under it.
+options-sound-output-default = System default
+
+# Under the name of the output chosen, while the computer does not have it.
+options-sound-output-missing = Not connected
+
+# The name of an output that another one has too: the second one 2.
+# Variables:
+#   $name (String) - the output's name, as the system gives it ("USB Audio")
+#   $number (Number) - its number among those of that name (2, 3…)
+options-sound-output-numbered = { $name } ({ $number })
+
 # A sound output the game has met, with its offset.
 # Variables:
 #   $device (String) - the output, as devices-audio* word it ("48 kHz · ~10 ms output latency")

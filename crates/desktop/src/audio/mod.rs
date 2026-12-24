@@ -41,7 +41,7 @@ pub mod hal;
 pub mod mixer;
 pub mod outputs;
 #[cfg(test)]
-mod outputs_tests;
+pub(crate) mod outputs_tests;
 
 use std::cell::Cell;
 use std::sync::Arc;
@@ -366,7 +366,7 @@ impl Audio {
     /// `None` where no device is ever opened.
     pub fn lister(
         &self,
-    ) -> Option<impl FnOnce() -> Result<outputs::Listing, String> + Send + 'static> {
+    ) -> Option<impl FnOnce() -> Result<outputs::Listing, String> + Send + use<>> {
         let system = self.system.clone()?;
         Some(move || system.list())
     }

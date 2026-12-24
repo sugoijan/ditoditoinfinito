@@ -494,6 +494,7 @@ full-Desktop-ddi	Advanced	announcer.studio	Basic	Your own announcer	Make one…	
 full-Desktop-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
 full-Desktop-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	d585ad1fdefaf385	in Sound
 full-Desktop-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	bdeb25369dedb35f	in Sound
+full-Desktop-ddi	Advanced	sound_output	Advanced	Sound output	System default|Speakers|USB Audio (2)|USB Audio	0	Some(0)	c64fb81ce962c7fb	in Sound
 full-Desktop-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	59977779e3cc9281	in Sound
 full-Desktop-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	4ef2ddaec18315cd	in Sound
 full-Desktop-ddi	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	66b0ac1e5d6f5204	in Controls
@@ -715,6 +716,7 @@ full-Desktop-itg	Advanced	announcer.studio	Basic	Your own announcer	Make one…	
 full-Desktop-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
 full-Desktop-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	b43f3a30bcef547e	in Sound
 full-Desktop-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	a158c83543b3cf1c	in Sound
+full-Desktop-itg	Advanced	sound_output	Advanced	Sound output	System default|Speakers|USB Audio (2)|USB Audio	0	Some(0)	ac251723b902f258	in Sound
 full-Desktop-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	64f9882df56904fa	in Sound
 full-Desktop-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	fdae8d4cfb257186	in Sound
 full-Desktop-itg	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	d31651867aeda48f	in Controls
@@ -1122,6 +1124,7 @@ new-Desktop	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	Non
 new-Desktop	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Sound
 new-Desktop	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	b438ad5df150a808	in Sound
 new-Desktop	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	ebfc82b3fd037bf4	in Sound
+new-Desktop	Advanced	sound_output	Advanced	Sound output	System default	0	Some(0)	-	in Sound
 new-Desktop	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	1e1de1cbfa6df3c7	in Controls
 new-Desktop	Advanced	bind.any	Basic	Any device	Bind…	0	None	-	in Controls
 new-Desktop	Advanced	keys	Basic	Keyboard	Bind|Reset keys	0	None	-	in Controls

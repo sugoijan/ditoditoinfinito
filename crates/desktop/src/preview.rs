@@ -1252,6 +1252,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Sound moved to the output chosen in Settings: the preview that
+    /// played on the one left starts again there.
+    #[test]
+    fn a_preview_starts_again_on_the_output_chosen() {
+        use crate::audio::outputs_tests::{HEADSET, SPEAKERS, menus, output, system};
+        use ddi_ui::state::settings::Settings;
+        let made = system(&[SPEAKERS, HEADSET], None);
+        let mut p = Player::with(menus(&made), PreviewSong::bundled);
+        let until = |p: &mut Player, done: fn(&Player) -> bool| {
+            while !done(p) {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        p.select(Some("sweeteners"));
+        until(&mut p, |p| p.playing.is_some());
+        let mut s = Settings::load();
+        s.sound_output = Some(output(&HEADSET));
+        s.save();
+        p.audio.settings_changed();
+        until(&mut p, |p| p.audio.info().unwrap().device == HEADSET.name);
+        assert!(p.playing.is_none() && p.job.is_some());
+        until(&mut p, |p| p.playing.is_some());
+        assert_eq!(p.loaded.as_ref().unwrap().sound.rate, p.audio.sample_rate());
+    }
+
     /// A dial's preview asked while the device is still being opened
     /// (round DS-A: `Audio::deferred`) starts once it is in, from its
     /// first loop, nothing scheduled into the device meanwhile.

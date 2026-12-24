@@ -11,9 +11,9 @@ use super::*;
 
 /// A made-up output.
 #[derive(Clone, Debug)]
-struct Out {
+pub(crate) struct Out {
     id: &'static str,
-    name: &'static str,
+    pub(crate) name: &'static str,
     rate: u32,
     /// The latency the system says of it, frames.
     frames: u32,
@@ -38,7 +38,7 @@ struct State {
 
 /// The made-up system.
 #[derive(Default)]
-struct Made(Mutex<State>);
+pub(crate) struct Made(Mutex<State>);
 
 impl Made {
     fn state(&self) -> MutexGuard<'_, State> {
@@ -52,8 +52,12 @@ impl Made {
         last.failed.store(true, Ordering::Relaxed);
     }
 
-    fn unplug(&self, id: &str) {
-        self.state().there.retain(|o| o.id != id);
+    pub(crate) fn unplug(&self, o: &Out) {
+        self.state().there.retain(|t| t.id != o.id);
+    }
+
+    pub(crate) fn plug(&self, o: &Out) {
+        self.state().there.push(o.clone());
     }
 }
 
@@ -120,14 +124,14 @@ impl System for Made {
     }
 }
 
-const SPEAKERS: Out = Out {
+pub(crate) const SPEAKERS: Out = Out {
     id: "test:speakers",
     name: "Speakers",
     rate: 48_000,
     frames: 480,
     refuses: false,
 };
-const HEADSET: Out = Out {
+pub(crate) const HEADSET: Out = Out {
     id: "test:headset",
     name: "Headset",
     rate: 44_100,
@@ -143,7 +147,7 @@ const TWIN: Out = Out {
     refuses: false,
 };
 
-fn output(o: &Out) -> SoundOutput {
+pub(crate) fn output(o: &Out) -> SoundOutput {
     SoundOutput {
         id: o.id.into(),
         name: o.name.into(),
@@ -156,7 +160,7 @@ fn on(o: &Out) -> On {
 
 /// The outputs `there`, the first the system's default, with `choice` in
 /// the settings.
-fn system(there: &[Out], choice: Option<&Out>) -> Arc<Made> {
+pub(crate) fn system(there: &[Out], choice: Option<&Out>) -> Arc<Made> {
     storage::install(Rc::new(MemoryStore::default()));
     choose(choice);
     Arc::new(Made(Mutex::new(State {
@@ -178,7 +182,7 @@ fn play(made: &Arc<Made>) -> Audio {
     Audio::on_system(1.0, made.clone())
 }
 
-fn menus(made: &Arc<Made>) -> Audio {
+pub(crate) fn menus(made: &Arc<Made>) -> Audio {
     let mut a = play(made);
     a.follow();
     a
@@ -303,7 +307,7 @@ fn missing_at_the_start_the_default_plays_until_it_is_there() {
         assert_eq!(s.opened, [On::Default]);
         assert!((3..=5).contains(&s.looked), "{}", s.looked);
     }
-    made.state().there.push(HEADSET);
+    made.plug(&HEADSET);
     let before = a.now();
     let moved = (0..LOOK_AGAIN).filter(|_| second(&mut a)).count();
     assert_eq!(moved, 1, "taken once it is there");
@@ -318,7 +322,7 @@ fn unplugged_during_a_play_it_plays_on_the_default_and_the_next_play_is_back() {
     let mut a = play(&made);
     a.hold();
     assert!(!second(&mut a));
-    made.unplug(HEADSET.id);
+    made.unplug(&HEADSET);
     made.fail();
     let before = a.now();
     // Told, so the play stops as interrupted; the timeline goes on.
@@ -327,7 +331,7 @@ fn unplugged_during_a_play_it_plays_on_the_default_and_the_next_play_is_back() {
     assert_eq!(fingerprint(&a), "audio:Test:Speakers:48000:15");
     // Back while the play still runs: not taken, not even looked for,
     // nor where the default's own stream fails.
-    made.state().there.push(HEADSET);
+    made.plug(&HEADSET);
     let looked = made.state().looked;
     for _ in 0..10 {
         assert!(!second(&mut a));
@@ -359,11 +363,11 @@ fn the_menus_leave_a_missing_output_and_come_back_but_not_during_a_play() {
     let mut a = menus(&made);
     // Its failure while a play runs: on the default, nothing looked for.
     a.set_quiet(true);
-    made.unplug(HEADSET.id);
+    made.unplug(&HEADSET);
     made.fail();
     assert!(second(&mut a));
     assert_eq!(a.info().unwrap().device, "Speakers");
-    made.state().there.push(HEADSET);
+    made.plug(&HEADSET);
     for _ in 0..10 {
         assert!(!second(&mut a));
     }
@@ -379,7 +383,7 @@ fn the_menus_leave_a_missing_output_and_come_back_but_not_during_a_play() {
 fn an_output_found_as_a_play_starts_waits_for_its_end() {
     let made = system(&[SPEAKERS], Some(&HEADSET));
     let mut a = menus(&made);
-    made.state().there.push(HEADSET);
+    made.plug(&HEADSET);
     a.checked = None;
     a.tick();
     assert!(a.looking());
@@ -445,7 +449,7 @@ fn a_choice_made_in_settings_moves_the_menus_and_no_play() {
     // From a chosen output to one that is gone by then: the default.
     choose(Some(&HEADSET));
     assert!(second(&mut m));
-    made.unplug(TWIN.id);
+    made.unplug(&TWIN);
     choose(Some(&TWIN));
     assert!(second(&mut m));
     assert_eq!(m.on, On::Default);
@@ -455,9 +459,9 @@ fn a_choice_made_in_settings_moves_the_menus_and_no_play() {
 #[test]
 fn a_choice_changed_while_it_is_looked_for_wins() {
     let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&HEADSET));
-    made.unplug(HEADSET.id);
+    made.unplug(&HEADSET);
     let mut a = menus(&made);
-    made.state().there.push(HEADSET);
+    made.plug(&HEADSET);
     a.checked = None;
     a.tick();
     assert!(a.looking());

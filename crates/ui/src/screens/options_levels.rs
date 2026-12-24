@@ -93,6 +93,7 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("sample", Basic),
     ("assist_clap", Basic),
     ("mine_sound", Advanced),
+    ("sound_output", Advanced),
     ("announcer", Basic),
     ("announcer_lines", Basic),
     ("announcer.language", Basic),
@@ -232,10 +233,9 @@ pub fn level_of(id: &str) -> Option<Level> {
 pub fn advanced_in_effect(s: &Settings) -> bool {
     use super::options_model::{OptionsModel, World};
     // The rows are the web's world's (`World::default()`), on desktop
-    // too: no Advanced row is desktop's alone with an effect today. One
-    // added (a row only `Platform::Desktop` makes) would be missed here
-    // for desktop's settings unless it is checked directly below, as the
-    // pump skin and the skins' and announcers' values are.
+    // too: a row only `Platform::Desktop` makes (the sound output) is
+    // missed here for desktop's settings unless it is checked directly
+    // below, as the pump skin and the skins' and announcers' values are.
     let model = OptionsModel::new(
         Settings {
             level: Advanced,
@@ -260,7 +260,11 @@ pub fn advanced_in_effect(s: &Settings) -> bool {
             .keys()
             .any(|k| k != ddi_library::announcer::pool::LANGUAGE)
     });
-    row_changed || s.pump_noteskin.is_some() || skin_values || announcer_values
+    row_changed
+        || s.pump_noteskin.is_some()
+        || s.sound_output.is_some()
+        || skin_values
+        || announcer_values
 }
 
 #[cfg(test)]
@@ -317,6 +321,23 @@ pub(crate) mod tests {
     /// from here on), never stored: its rows show and its switch counts
     /// among the experimental settings changed, as in any Options showing
     /// them.
+    /// A made-up computer's sound outputs, two of one name.
+    pub(crate) fn outputs() -> crate::screens::options_model::Outputs {
+        let output = |id: &str, name: &str| crate::state::settings::SoundOutput {
+            id: id.into(),
+            name: name.into(),
+        };
+        crate::screens::options_model::Outputs {
+            default: Some("Speakers".into()),
+            list: vec![
+                output("test:speakers", "Speakers"),
+                output("test:usb-b", "USB Audio"),
+                output("test:usb-a", "USB Audio"),
+            ],
+            listed: true,
+        }
+    }
+
     pub(crate) fn fullest() -> Vec<OptionsModel> {
         use ddi_library::announcer::Kept;
         crate::state::settings::give_sharing(Some(true));
@@ -363,6 +384,7 @@ pub(crate) mod tests {
                         index: 0,
                         standard: true,
                     }],
+                    outputs: outputs(),
                     ..World::default()
                 };
                 let settings = Settings {
@@ -744,7 +766,13 @@ pub(crate) mod tests {
             last_seen: 0.0,
         });
         assert!(!advanced_in_effect(&basic_only), "calibration is Basic's");
-        let changed: [fn(&mut Settings); 16] = [
+        let changed: [fn(&mut Settings); 17] = [
+            |s| {
+                s.sound_output = Some(crate::state::settings::SoundOutput {
+                    id: "test:one".into(),
+                    name: "Output One".into(),
+                })
+            },
             |s| s.transform.turn = ddi_engine::Turn::Mirror,
             |s| s.ruleset = "itg".into(),
             |s| s.audio_offset = 0.01,

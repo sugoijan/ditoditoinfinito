@@ -85,6 +85,10 @@ pub trait OptionsPlatform {
     /// A setting changed: what the platform shows of the settings
     /// follows them.
     fn changed(&self, _model: &OptionsModel) {}
+    /// The choices of row `id` are being opened: what they are read from
+    /// may be read again (desktop's sound outputs), the rows following it
+    /// through the feed when it comes.
+    fn choosing(&self, _id: &str) {}
     /// Reduced motion may have changed: followed at once.
     fn motion(&self, _model: &OptionsModel) {}
     /// Goes to another screen.
@@ -578,6 +582,7 @@ fn call_with(
             // Its chooser of pictures, its On/Off tiles or its dial (round
             // ST4); a row without pictures its choices as plain tiles of
             // words (round ST2's interim chooser).
+            platform.choosing(&id);
             let entry = super::options_choosers::entry(&model.borrow(), &id);
             match entry {
                 Some(super::options_choosers::Entry::Tiles(spec)) => {

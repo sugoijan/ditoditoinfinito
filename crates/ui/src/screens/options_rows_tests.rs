@@ -34,7 +34,9 @@
 //! → Stage results' row added after Dancing hand in Battle at Advanced,
 //! nothing else of it touched; then General → Troubleshooting's
 //! Diagnostics row added after Autoplay demo at Advanced, nothing else of
-//! it touched;
+//! it touched; on 2026-12-24 desktop's Sound output row added (`in Sound`,
+//! where the model makes it, after the announcer's) at Advanced, nothing
+//! else of it touched;
 //! write it again only on purpose, for a change that adds,
 //! removes or renames a row or changes its level: `DDI_WRITE_OPTIONS_ROWS=<file> cargo test -p
 //! ddi-ui --lib options_rows_tests`.
