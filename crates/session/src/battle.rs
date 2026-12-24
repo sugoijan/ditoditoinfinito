@@ -3195,9 +3195,8 @@ impl Battle {
     /// clock the attacks are timed on (song µs: the ledger's, the room's
     /// online), where this device knows it: a CPU judged here, exactly; a
     /// person by their live stream's end (`StreamEnd::Out`, on the
-    /// room's clock) or, under Play on, its failed moment (on their own
-    /// clock, put back on the room's by their stream's shift), none while
-    /// their stream has not said either. A forfeit or a dropped
+    /// room's clock) or, under Play on, its failed moment (on the same),
+    /// none while their stream has not said either. A forfeit or a dropped
     /// connection is not going out.
     fn out_us_of(&self, p: ParticipantId) -> Option<i64> {
         use attacks::micros;
@@ -3212,7 +3211,7 @@ impl Battle {
             .find(|r| r.participant == p)?;
         match r.end {
             Some(ddi_room::live::StreamEnd::Out { at_us }) => Some(at_us),
-            _ => r.feed.failed_at().map(|t| micros(t) + r.shift_us),
+            _ => r.failed_us,
         }
     }
 

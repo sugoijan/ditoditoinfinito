@@ -750,6 +750,9 @@ struct Won {
     said: Vec<String>,
     shown: bool,
     early: bool,
+    /// When Bob went out, as her marks' facts have it at the end (room
+    /// song µs).
+    bob_out_us: Option<i64>,
     /// From the frame she had the room's decision to the one the win's
     /// line was told in (seconds).
     waited: f64,
@@ -761,13 +764,29 @@ struct Won {
 /// messages to the room are; `held_ms`: how late the room's first news
 /// after its decision reaches her.
 fn won_by_alice(song: &Song, outs: &[Option<i64>], up_ms: u64, held_ms: Option<u64>) -> Won {
+    let others = outs
+        .iter()
+        .map(|&out| Scripted::new(song, 0, 200_000, out))
+        .collect();
+    alice_against(song, others, ddi_room::AtEasiest::Out, up_ms, held_ms)
+}
+
+/// [`won_by_alice`] against the scripted `others`, `life_out` what a life
+/// that runs out does.
+fn alice_against(
+    song: &Song,
+    mut others: Vec<Scripted>,
+    life_out: ddi_room::AtEasiest,
+    up_ms: u64,
+    held_ms: Option<u64>,
+) -> Won {
     let people = [
         ("alice", Intent::Play),
         ("bob", Intent::Play),
         ("carol", Intent::Play),
     ];
-    let r = Room::new(&people[..=outs.len()], None);
-    for i in 0..=outs.len() {
+    let r = Room::new(&people[..=others.len()], None);
+    for i in 0..=others.len() {
         r.server.borrow_mut().set_latency(
             ddi_room::ParticipantId(i as u64 + 1),
             Latency {
@@ -782,7 +801,7 @@ fn won_by_alice(song: &Song, outs: &[Option<i64>], up_ms: u64, held_ms: Option<u
     r.run(2.0);
     let mut rules = r.rooms[0].borrow().rules().clone();
     rules.charts = ddi_room::Charts::AsPicked;
-    rules.set_life_out(ddi_room::AtEasiest::Out);
+    rules.set_life_out(life_out);
     r.rooms[0].borrow_mut().save_rules(rules).unwrap();
     let mut orders = pick_and_ready(&r, song, true, 0);
     let stage = orders[0].as_ref().unwrap().stage;
@@ -795,10 +814,6 @@ fn won_by_alice(song: &Song, outs: &[Option<i64>], up_ms: u64, held_ms: Option<u
         "battle mark knockout",
     ]));
     let zero = r.rooms[0].borrow().song_zero_at(stage).unwrap();
-    let mut others: Vec<_> = outs
-        .iter()
-        .map(|&out| Scripted::new(song, 0, 200_000, out))
-        .collect();
     let (mut held, mut decided, mut told) = (held_ms, None, None);
     let mut ended = play_out(&r, &mut plays, 200.0, |t, plays| {
         for (other, room) in others.iter_mut().zip(&r.rooms[1..]) {
@@ -849,6 +864,13 @@ fn won_by_alice(song: &Song, outs: &[Option<i64>], up_ms: u64, held_ms: Option<u
             .marks
             .contains(&ddi_library::announcer::BattleMark::Knockout),
         early: alice.confirmed_early,
+        bob_out_us: plays[0]
+            .battle()
+            .unwrap()
+            .mark_facts(&plays[0].player)
+            .sent
+            .first()
+            .and_then(|x| x.out_us),
         waited: told
             .zip(decided)
             .map_or(f64::NAN, |(told, decided)| told - decided),
@@ -926,6 +948,31 @@ fn a_win_online_waits_a_second_at_most_and_only_in_a_stage_of_two() {
     assert_eq!(three.said, ["battle last one standing"]);
     assert!(three.shown);
     assert_eq!(three.waited, 0.0);
+}
+
+/// Under Play on a failed player streams on, and what Alice's device
+/// reckons of their song clock's shift moves with their later taps: when
+/// they failed stays the room's time their stream said, so an attack that
+/// was still active then stays a knockout.
+#[test]
+fn a_failure_played_on_keeps_its_time_as_the_stream_goes_on() {
+    use ddi_room::live::MomentKind;
+    let song = bundled("beatucada");
+    let (_, clear) = won_by_alice(&song, &[None], 20, None).attack.unwrap();
+    let failed = clear - 2;
+    let mut bob = Scripted::new(&song, 0, 100_000, None);
+    let at = bob.moments.partition_point(|m| i64::from(m.at_ms) < failed);
+    for m in &mut bob.moments[at..] {
+        m.at_ms += 40;
+        m.life_ppm = 0;
+    }
+    let mut fail = bob.moments[at];
+    fail.at_ms = failed as i32;
+    fail.kind = MomentKind::Failed;
+    bob.moments.insert(at, fail);
+    let w = alice_against(&song, vec![bob], ddi_room::AtEasiest::PlayOn, 20, None);
+    assert_eq!(w.bob_out_us, Some(failed * 1_000));
+    assert!(w.shown, "{:?}", w.said);
 }
 
 /// A member who watches gets the live stage: the music from the room's
