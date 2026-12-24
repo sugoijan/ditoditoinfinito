@@ -6,8 +6,6 @@
 //! a stream on it. [`Cpal`] is the machine's; the tests' is a made-up
 //! list, so no rule needs a sound device to be tried.
 
-use std::str::FromStr;
-
 use cpal::traits::{DeviceTrait, HostTrait};
 use ddi_platform::ClockSample;
 use ddi_ui::state::settings::SoundOutput;
@@ -170,9 +168,13 @@ impl Cpal {
             On::Default => host
                 .default_output_device()
                 .ok_or_else(|| "no audio output device".into()),
-            On::Chosen(id) => cpal::DeviceId::from_str(id)
+            // By the id it was listed with. (cpal's own search by id adds a
+            // device number to an ALSA name without one, and so never finds
+            // `sysdefault:CARD=…`.)
+            On::Chosen(id) => host
+                .devices()
                 .ok()
-                .and_then(|id| host.device_by_id(&id))
+                .and_then(|mut all| all.find(|d| d.id().is_ok_and(|d| d.to_string() == *id)))
                 .ok_or_else(|| "the chosen output is not there".into()),
         }
     }
