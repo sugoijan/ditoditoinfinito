@@ -76,6 +76,11 @@ impl Made {
         self.state().opened.len()
     }
 
+    /// Whether the stream opened last is still held by someone.
+    fn last_is_open(&self) -> bool {
+        (self.state().last.as_ref()).is_some_and(|(s, _)| Arc::strong_count(s) > 1)
+    }
+
     pub(crate) fn unplug(&self, o: &Out) {
         self.state().there.retain(|t| t.id != o.id);
     }
@@ -223,7 +228,7 @@ pub(crate) fn menus(made: &Arc<Made>) -> Audio {
 pub(crate) fn second(a: &mut Audio) -> bool {
     a.checked = None;
     let mut moved = a.tick();
-    while a.looking() && !a.quiet {
+    while a.looking() {
         std::thread::yield_now();
         moved |= a.tick();
     }
@@ -471,23 +476,36 @@ fn the_menus_leave_a_missing_output_and_come_back_but_not_during_a_play() {
     assert_eq!((moved, a.info().unwrap().device.as_str()), (1, "Headset"));
 }
 
-/// Found just before a play starts: taken in once the play is over.
+/// Found just before a play starts: let go, its stream closed whether it
+/// was open by then or not, and found again once the play is over.
 #[test]
-fn an_output_found_as_a_play_starts_waits_for_its_end() {
-    let made = system(&[SPEAKERS], Some(&HEADSET));
-    let mut a = menus(&made);
-    made.plug(&HEADSET);
-    a.checked = None;
-    a.tick();
-    assert!(a.looking());
-    a.set_quiet(true);
-    for _ in 0..5 {
-        assert!(!second(&mut a));
+fn an_output_found_as_a_play_starts_is_let_go_until_its_end() {
+    for open_by_then in [true, false] {
+        let made = system(&[SPEAKERS], Some(&HEADSET));
+        let mut a = menus(&made);
+        made.plug(&HEADSET);
+        a.checked = None;
+        a.tick();
+        assert!(a.looking());
+        while open_by_then && made.opened() < 2 {
+            std::thread::yield_now();
+        }
+        a.set_quiet(true);
+        // Nothing to wake for, and nothing beside the play's stream.
+        assert!(!a.looking());
+        while made.opened() < 2 || made.last_is_open() {
+            std::thread::yield_now();
+        }
+        for _ in 0..5 {
+            assert!(!second(&mut a));
+            a.set_quiet(true);
+        }
+        assert_eq!(made.opened(), 2);
+        assert_eq!(a.info().unwrap().device, "Speakers");
+        a.set_quiet(false);
+        assert!(second(&mut a));
+        assert_eq!(a.info().unwrap().device, "Headset");
     }
-    assert_eq!(a.info().unwrap().device, "Speakers");
-    a.set_quiet(false);
-    assert!(second(&mut a));
-    assert_eq!(a.info().unwrap().device, "Headset");
 }
 
 #[test]

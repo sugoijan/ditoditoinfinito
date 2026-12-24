@@ -372,9 +372,15 @@ impl Audio {
     }
 
     /// While a play runs (`on`), the menus' output looks for nothing and
-    /// moves nowhere: no device is opened beside the play's.
+    /// moves nowhere: no device is opened beside the play's. One being
+    /// opened as the play starts is let go, its stream closed (here, or on
+    /// its thread where it is still at it; either may), and looked for
+    /// again after the play.
     pub fn set_quiet(&mut self, on: bool) {
         self.quiet = on;
+        if on && self.looking.take().is_some() {
+            self.wait = 0;
+        }
     }
 
     /// Whether an output is chosen by hand.
@@ -902,7 +908,7 @@ impl Audio {
         let Some(system) = self.system.clone() else {
             return false;
         };
-        if !self.quiet && self.take_look() {
+        if self.take_look() {
             return true;
         }
         let rerouted = self
