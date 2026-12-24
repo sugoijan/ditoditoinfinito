@@ -127,7 +127,14 @@ pub enum Step {
     Downloading,
     Reading,
     Converting,
+    /// Of converting: the songs' music, their charts' timing, their
+    /// pictures.
+    ConvertingMusic,
+    WorkingOutTiming,
+    MakingPictures,
     Checking,
+    /// Of checking: the converted charts against the source's own.
+    ComparingCharts,
     /// Adding what was fetched to the player's library (a source that
     /// keeps its songs in a store of its own).
     Saving,
@@ -418,7 +425,11 @@ fn step_text(step: Option<Step>) -> UiText {
         Some(Step::Downloading) | None => m::step_downloading(),
         Some(Step::Reading) => m::step_reading(),
         Some(Step::Converting) => m::step_converting(),
+        Some(Step::ConvertingMusic) => m::step_converting_music(),
+        Some(Step::WorkingOutTiming) => m::step_working_out_timing(),
+        Some(Step::MakingPictures) => m::step_making_pictures(),
         Some(Step::Checking) => m::step_checking(),
+        Some(Step::ComparingCharts) => m::step_comparing_charts(),
         Some(Step::Saving) => m::step_saving(),
     }
 }
@@ -1187,6 +1198,24 @@ mod tests {
             details[3].contains(m::played_gone().as_str()),
             "{details:?}"
         );
+    }
+
+    /// The finer steps say more than converting and checking do.
+    #[test]
+    fn the_finer_steps_have_words_of_their_own() {
+        let steps = [
+            Step::Converting,
+            Step::ConvertingMusic,
+            Step::WorkingOutTiming,
+            Step::MakingPictures,
+            Step::Checking,
+            Step::ComparingCharts,
+        ];
+        let words: std::collections::BTreeSet<_> = steps
+            .iter()
+            .map(|s| step_text(Some(*s)).as_str().to_string())
+            .collect();
+        assert_eq!(words.len(), steps.len(), "{words:?}");
     }
 
     #[test]
