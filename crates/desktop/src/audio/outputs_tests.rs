@@ -573,11 +573,7 @@ fn the_log_names_no_output_but_the_one_opened() {
     for _ in 0..10 {
         second(&mut a);
     }
-    let said: Vec<String> = cap
-        .take()
-        .iter()
-        .map(ddi_log::testing::plain_line)
-        .collect();
+    let said = said(&cap);
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[0].contains("sound device opened") && said[0].contains("device=Speakers"));
     assert!(said[1].contains("the chosen sound output is not used"));
@@ -587,6 +583,83 @@ fn the_log_names_no_output_but_the_one_opened() {
             .any(|l| l.contains("Headset") || l.contains("test:")),
         "{said:?}"
     );
+}
+
+/// The records since asked last, as lines.
+fn said(cap: &ddi_log::testing::Capture) -> Vec<String> {
+    (cap.take().iter())
+        .map(|r| {
+            let line = ddi_log::testing::plain_line(r);
+            // Its time and target left out.
+            line.trim_start_matches(|c: char| !c.is_ascii_uppercase())
+                .replace("ddi::audio: ", "")
+        })
+        .collect()
+}
+
+/// Outputs that are there and refuse, tried again every second: each said
+/// once, by which it is, until it refuses for another reason or sound was
+/// back where it belongs.
+#[test]
+fn outputs_that_refuse_are_said_once_each() {
+    let cap = ddi_log::testing::capture("info");
+    let refusing = |o: Out| Out { refuses: true, ..o };
+    let made = system(&[refusing(SPEAKERS), refusing(HEADSET)], Some(&HEADSET));
+    let mut a = menus(&made);
+    for _ in 0..10 {
+        second(&mut a);
+    }
+    assert_eq!(made.opened(), 22, "both tried again each second");
+    let once = [
+        "WARN  the chosen sound output did not open error=busy",
+        "WARN  no sound device opened error=\"Speakers: busy\"",
+        "INFO  the chosen sound output is not used: the system's default is, until it can be",
+    ];
+    assert_eq!(said(&cap), once);
+    // The default plays: the chosen one tried every minute, no news.
+    made.state().there[0].refuses = false;
+    for _ in 0..3 * REFUSED_AGAIN {
+        second(&mut a);
+    }
+    let tried = made.opened();
+    let news = said(&cap);
+    assert!(tried > 24 && news.len() == 1, "{tried} {news:?}");
+    assert!(news[0].starts_with("INFO  sound device opened") && news[0].contains("Speakers"));
+    // Sound was on it, and it refuses again: news.
+    made.state().there[1].refuses = false;
+    while a.on != on(&HEADSET) {
+        second(&mut a);
+    }
+    said(&cap);
+    made.state().there[1].refuses = true;
+    made.fail();
+    assert!(second(&mut a));
+    assert_eq!(said(&cap)[0], once[0]);
+}
+
+/// The system's default that refuses is said as itself, not as the chosen
+/// one.
+#[test]
+fn which_of_the_two_refused_is_said() {
+    let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&HEADSET));
+    let mut a = menus(&made);
+    made.state().there[0].refuses = true;
+    made.state().there[2].refuses = true;
+    let cap = ddi_log::testing::capture("info");
+    // Another one chosen, and nothing but the old one opens.
+    choose(Some(&TWIN));
+    second(&mut a);
+    let refused = [
+        "WARN  the chosen sound output did not open error=busy",
+        "WARN  the system's default sound output did not open error=busy",
+    ];
+    assert_eq!(said(&cap), refused);
+    // Back to the system's default, which still refuses: nothing new.
+    choose(None);
+    for _ in 0..2 * REFUSED_AGAIN {
+        second(&mut a);
+    }
+    assert_eq!((said(&cap), a.on.clone()), (vec![], on(&HEADSET)));
 }
 
 /// Without a device to open (`--silent`, tests) there is nothing to list

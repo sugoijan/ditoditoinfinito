@@ -79,14 +79,30 @@ impl std::fmt::Display for Unopened {
     }
 }
 
-/// An output opened: which, its latency read before it, its stream.
-pub(super) type Opened<E = String> = (On, Option<hal::Latency>, Result<Live, E>);
+/// An output that is there and would not open: which, and the system's
+/// words, without its name.
+pub(super) type Refusal = (On, String);
 
-/// `on` opened, its latency read first.
-fn opened(system: &dyn System, on: On, master: f32, now: ClockSample) -> Opened<Unopened> {
-    let hal = system.latency(&on);
-    let live = system.open(&on, master, now, hal);
-    (on, hal, live)
+/// An output opened.
+pub(super) struct Opened {
+    pub on: On,
+    /// Its latency, read before it.
+    pub hal: Option<hal::Latency>,
+    pub live: Result<Live, String>,
+    /// The chosen one, where this is the default in its place because it
+    /// would not open.
+    pub refused: Option<Refusal>,
+}
+
+/// `on`'s latency, read first, and its stream.
+fn opened(
+    system: &dyn System,
+    on: &On,
+    master: f32,
+    now: ClockSample,
+) -> (Option<hal::Latency>, Result<Live, Unopened>) {
+    let hal = system.latency(on);
+    (hal, system.open(on, master, now, hal))
 }
 
 /// The chosen output opened, or the system's default where none is
@@ -97,20 +113,43 @@ pub(super) fn open_wanted(
     master: f32,
     now: ClockSample,
 ) -> Opened {
+    let mut refused = None;
     if let Some(c) = choice {
-        match opened(system, On::Chosen(c.id.clone()), master, now) {
-            (on, hal, Ok(live)) => return (on, hal, Ok(live)),
-            (_, _, Err(Unopened::Refused { why, .. })) => tell_refused(&why),
-            (_, _, Err(Unopened::Missing)) => {}
+        let on = On::Chosen(c.id.clone());
+        match opened(system, &on, master, now) {
+            (hal, Ok(live)) => {
+                return Opened {
+                    on,
+                    hal,
+                    live: Ok(live),
+                    refused,
+                };
+            }
+            (_, Err(Unopened::Refused { why, .. })) => refused = Some((on, why)),
+            (_, Err(Unopened::Missing)) => {}
         }
     }
-    let (on, hal, live) = opened(system, On::Default, master, now);
-    (on, hal, live.map_err(|e| e.to_string()))
+    let (hal, live) = opened(system, &On::Default, master, now);
+    Opened {
+        on: On::Default,
+        hal,
+        live: live.map_err(|e| e.to_string()),
+        refused,
+    }
 }
 
-/// The chosen output is there and would not open.
-pub(super) fn tell_refused(error: &str) {
-    ddi_log::warn!(target: "ddi::audio", error, "the chosen sound output did not open");
+/// An output is there and would not open: said by which of the two it is,
+/// never by its name ([`super::Audio`] says it once).
+pub(super) fn tell_refused((on, error): &Refusal) {
+    let error = error.as_str();
+    match on {
+        On::Chosen(_) => {
+            ddi_log::warn!(target: "ddi::audio", error, "the chosen sound output did not open");
+        }
+        On::Default => {
+            ddi_log::warn!(target: "ddi::audio", error, "the system's default sound output did not open");
+        }
+    }
 }
 
 /// What looking for the chosen output found ([`look`]).
@@ -118,8 +157,8 @@ pub(super) fn tell_refused(error: &str) {
 pub(super) struct Look {
     /// Another output to move to, opened.
     pub opened: Option<(On, Option<hal::Latency>, Live)>,
-    /// The chosen output is there and would not open: why.
-    pub refused: Option<String>,
+    /// Those that are there and would not open.
+    pub refused: Vec<Refusal>,
 }
 
 /// Looks for where sound belongs for `choice` while it plays on `on`,
@@ -138,13 +177,13 @@ pub(super) fn look(
         if want == *on {
             return true;
         }
-        match opened(system, want, master, now) {
-            (on, hal, Ok(live)) => {
-                found.opened = Some((on, hal, live));
+        match opened(system, &want, master, now) {
+            (hal, Ok(live)) => {
+                found.opened = Some((want, hal, live));
                 return true;
             }
-            (_, _, Err(Unopened::Refused { why, .. })) => found.refused = Some(why),
-            (_, _, Err(Unopened::Missing)) => {}
+            (_, Err(Unopened::Refused { why, .. })) => found.refused.push((want, why)),
+            (_, Err(Unopened::Missing)) => {}
         }
         false
     };

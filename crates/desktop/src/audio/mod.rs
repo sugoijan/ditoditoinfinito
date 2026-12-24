@@ -55,7 +55,7 @@ use ddi_ui::state::settings::{Settings, SoundOutput};
 use self::clock::{Callback, ClockMath, Published, Reading, Timebase};
 use self::mixer::{Command, Mixer, Voice};
 pub use self::mixer::{Event, Pcm, Sound};
-use self::outputs::{Cpal, Look, On, Opened, System, device_name};
+use self::outputs::{Cpal, Look, On, Opened, Refusal, System, device_name};
 
 /// The buffer asked for, frames (about 5 ms at 48 kHz).
 const BUFFER_FRAMES: u32 = 256;
@@ -171,6 +171,9 @@ pub struct Audio {
     wait: u32,
     /// An output is chosen and sound is on the system's default instead.
     away: bool,
+    /// The outputs said to be there and not open, by why, since sound was
+    /// last where it belongs ([`Audio::tell_refused`]).
+    refused: Vec<Refusal>,
     /// Plays with no device ([`Audio::headless`]): running, silent, its
     /// timeline the host clock's (or `clock`'s).
     headless: bool,
@@ -280,7 +283,12 @@ impl Audio {
         let (tx, rx) = std::sync::mpsc::channel::<Opened>();
         audio.opening = Some(rx);
         (audio, move || {
-            let _ = tx.send((On::Default, None, Err("no output (a test's)".into())));
+            let _ = tx.send(Opened {
+                on: On::Default,
+                hal: None,
+                live: Err("no output (a test's)".into()),
+                refused: None,
+            });
         })
     }
 
@@ -294,27 +302,47 @@ impl Audio {
         let Some(rx) = &self.opening else {
             return false;
         };
-        let (on, hal, opened) = match rx.try_recv() {
+        let opened = match rx.try_recv() {
             Ok(o) => o,
             Err(std::sync::mpsc::TryRecvError::Empty) => return false,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => (
-                On::Default,
-                None,
-                Err("the sound device's thread ended".into()),
-            ),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Opened {
+                on: On::Default,
+                hal: None,
+                live: Err("the sound device's thread ended".into()),
+                refused: None,
+            },
         };
         self.opening = None;
-        self.take_in((on, hal, opened));
+        self.take_in(opened);
         true
     }
 
     /// An output opened is the one sound is on from here.
-    fn take_in(&mut self, (on, hal, opened): Opened) {
-        self.on = on;
-        self.hal = hal;
-        self.opened(opened);
+    fn take_in(&mut self, o: Opened) {
+        self.tell_refused(o.refused);
+        self.on = o.on;
+        self.hal = o.hal;
+        self.opened(o.live);
         self.checked = Some(Instant::now());
         self.tell_away();
+        if self.live.is_some() && self.on == On::of(self.choice.as_ref()) {
+            self.refused.clear();
+        }
+    }
+
+    /// Outputs that are there and would not open, each said once: tried
+    /// again every second while nothing opens, and every minute beside a
+    /// default that plays, they are said again only for another reason, or
+    /// once sound was where it belongs meanwhile.
+    fn tell_refused(&mut self, refused: impl IntoIterator<Item = Refusal>) {
+        for r in refused {
+            if self.refused.contains(&r) {
+                continue;
+            }
+            outputs::tell_refused(&r);
+            self.refused.retain(|(on, _)| *on != r.0);
+            self.refused.push(r);
+        }
     }
 
     /// Whether sound is away from the chosen output, said once as that
@@ -421,8 +449,8 @@ impl Audio {
             Err(std::sync::mpsc::TryRecvError::Disconnected) => Look::default(),
         };
         self.looking = None;
-        if let Some(e) = &look.refused {
-            outputs::tell_refused(e);
+        if !look.refused.is_empty() {
+            self.tell_refused(look.refused);
             self.wait = REFUSED_AGAIN;
         }
         // Chosen again meanwhile: looked for anew.
@@ -435,7 +463,12 @@ impl Audio {
             return false;
         };
         self.close();
-        self.take_in((on, hal, Ok(live)));
+        self.take_in(Opened {
+            on,
+            hal,
+            live: Ok(live),
+            refused: None,
+        });
         // The volume may have moved while it was opened.
         self.set_master_volume(self.master);
         true
@@ -499,6 +532,7 @@ impl Audio {
             looking: None,
             wait: 0,
             away: false,
+            refused: Vec::new(),
             headless: false,
             clock: None,
             opening: None,
