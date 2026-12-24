@@ -1830,7 +1830,14 @@ impl PromptScreen {
                 lines,
                 actions,
             } => {
-                line(&mut c, "Status", heading, BODY + 3.0, 700, "Text", &mut y);
+                let size = BODY + 3.0;
+                let wraps = wrap_lines(heading, room_at(y), size).len() > 1;
+                line(&mut c, "Status", heading, size, 700, "Text", &mut y);
+                // Its own lines stand further apart than the first under it
+                // would from the last.
+                if wraps && !lines.is_empty() {
+                    y += 8.0;
+                }
                 for (k, (l, color)) in lines.iter().enumerate() {
                     line(&mut c, &format!("Line{k}."), l, BODY, 400, color, &mut y);
                 }
@@ -3759,6 +3766,35 @@ mod tests {
                 (PromptChoice::Action("again".into()), true)
             ]
         );
+    }
+
+    /// A card's lines stand clear of a heading that wraps, further than its
+    /// own lines are apart; under one of a line, where they always were.
+    #[test]
+    fn a_cards_lines_stand_clear_of_a_wrapped_heading() {
+        let gaps = |heading: &str| {
+            let state = SharedPrompt::default();
+            state.borrow_mut().set_step(PromptStep::Card {
+                heading: heading.into(),
+                lines: vec![("Measured.".into(), "Muted".into())],
+                actions: vec![("on".into(), "Go on".into())],
+            });
+            let (h, _) = prompt(&state);
+            let mid = |name: &str| h.ui.bounds(name).map(|b| (b[1] + b[3]) / 2.0);
+            let heads: Vec<f32> = (0..).map_while(|i| mid(&format!("Status{i}"))).collect();
+            let line = mid("Line0.0").expect("the line");
+            let last = heads[heads.len() - 1];
+            (heads.len(), last - heads[0], line - last)
+        };
+        let (lines, _, below) = gaps("Your sound is fine.");
+        assert_eq!(lines, 1);
+        let always = (BODY + 3.0 + BODY) * 0.65;
+        assert!((below - always).abs() < 1.0, "{below} for {always}");
+        let long =
+            "Done. Your sound arrives sooner than expected here, and the game allows for it.";
+        let (lines, apart, below) = gaps(long);
+        assert_eq!(lines, 2);
+        assert!(below > apart + 4.0, "{below} under lines {apart} apart");
     }
 
     /// A prompt counting down from `seconds`.
