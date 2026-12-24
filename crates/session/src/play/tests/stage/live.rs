@@ -996,6 +996,34 @@ fn a_failure_played_on_keeps_its_time_as_the_stream_goes_on() {
     }
 }
 
+/// A stage the room decides after the end moment of Alice's play, while
+/// that still runs: the knockout was fixed as her marks were read there,
+/// so the win's line is said in the frame of the decision and as the mark
+/// has it, never held for news that comes after her play's end. Bob going
+/// out after her last note, then failed long before under Play on.
+#[test]
+fn a_win_online_decided_after_the_marks_were_read_waits_for_nothing() {
+    use ddi_room::AtEasiest;
+    let song = bundled("beatucada");
+    let (_, clear) = won_by_alice(&song, &[None], 20, None).attack.unwrap();
+    let last = song.charts[0].notes.last().unwrap().tick;
+    let last = (song.charts[0].timing(&song).seconds_at(last) * 1_000.0) as i64;
+    let end = last + 290;
+    let out = Scripted::new(&song, 0, 200_000, Some(end));
+    let failed = failed_on(&song, clear - 2, end);
+    let cases = [
+        (out, AtEasiest::Out, "battle last one standing", false),
+        (failed, AtEasiest::PlayOn, "battle mark knockout", true),
+    ];
+    for (bob, life_out, line, shown) in cases {
+        let w = alice_against(&song, vec![bob], life_out, 20, Some(3_000));
+        assert!(w.early && w.read_first, "{line}");
+        assert_eq!(w.waited, 0.0, "{line}: {:?}", w.said);
+        assert_eq!(w.said.last().map(String::as_str), Some(line));
+        assert_eq!(w.shown, shown);
+    }
+}
+
 /// A member who watches gets the live stage: the music from the room's
 /// instant, every competitor's field fed by the frames (a second behind),
 /// the room's attacks between them; nothing of their own is streamed.

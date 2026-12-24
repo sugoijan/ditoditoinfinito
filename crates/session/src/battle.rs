@@ -1506,12 +1506,14 @@ impl Battle {
     /// where it was one, by the knockout mark's own rule, read once for
     /// both ([`Battle::marks_now`]). Online it waits until this device
     /// knows ([`Battle::knockout_known`]), [`KNOCKOUT_WAIT`] at most, or
-    /// is said now with what is known (`last`).
+    /// is said now with what is known (`last`); once the marks are read
+    /// ([`Battle::read_marks`]) it goes by them and waits for nothing.
     fn say_win(&mut self, last: bool) {
         let Some(win) = self.held_win else {
             return;
         };
-        if !last && self.now - win.since < KNOCKOUT_WAIT && !self.knockout_known(win.other) {
+        let known = last || self.knockout.is_some() || self.knockout_known(win.other);
+        if !known && self.now - win.since < KNOCKOUT_WAIT {
             return;
         }
         self.held_win = None;
