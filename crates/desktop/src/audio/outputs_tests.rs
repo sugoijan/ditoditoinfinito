@@ -370,6 +370,30 @@ fn a_stream_opened_is_known_before_it_runs_as_it_is_then_or_not_at_all() {
     }
 }
 
+/// A stream whose latency nothing says yet is told from another output's
+/// by its device and its rate.
+#[test]
+fn a_stream_that_has_not_run_is_known_to_be_on_an_output_seen_before() {
+    let outs = [SPEAKERS, HEADSET, TWIN];
+    let seen = outs.clone().map(|o| {
+        let a = play(&system(&[o], None));
+        a.fingerprint().expect("running")
+    });
+    for (i, out) in outs.into_iter().enumerate() {
+        let cold = Out {
+            cold: true,
+            silent: true,
+            ..out
+        };
+        let a = play(&system(&[cold], None));
+        assert!(a.opened_fingerprint().is_none());
+        for (j, seen) in seen.iter().enumerate() {
+            assert_eq!(a.is_on(seen), i == j, "{seen:?}");
+        }
+    }
+    assert!(!Audio::silent(1.0).is_on(&seen[0]));
+}
+
 #[test]
 fn two_outputs_of_one_name_are_opened_by_their_ids() {
     let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&TWIN));

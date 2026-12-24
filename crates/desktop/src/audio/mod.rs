@@ -817,6 +817,16 @@ impl Audio {
         })
     }
 
+    /// Whether the stream open now, running or not, is on the output `seen`
+    /// is of: the same host, device and rate. `seen`'s latency is taken as
+    /// this stream's.
+    pub fn is_on(&self, seen: &DeviceFingerprint) -> bool {
+        let ddi_platform::DeviceFacts::Audio { latency_ms, .. } = seen.facts else {
+            return false;
+        };
+        (self.live.as_ref()).is_some_and(|l| identity(l, latency_ms.into()) == *seen)
+    }
+
     /// The output the stream is on.
     pub fn output(&self) -> &On {
         &self.on

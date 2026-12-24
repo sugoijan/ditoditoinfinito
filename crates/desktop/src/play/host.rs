@@ -2161,10 +2161,13 @@ impl Host {
         audio.hold();
         // Its stream may not have called back yet (Start waits for that a
         // while only, [`SOUND_WAIT`]): known by what its opening said, and
-        // where that is not enough, by nothing: the default offset, never
-        // the one of the output seen last.
+        // where that is not enough, as the output seen last where it is on
+        // that one, else by nothing: the default offset, never another's.
         let known = !audio.has_choice() || {
-            let output = audio.opened_fingerprint();
+            let output = audio.opened_fingerprint().or_else(|| {
+                let seen = &self.watcher.last.as_ref()?.audio;
+                audio.is_on(seen).then(|| seen.clone())
+            });
             let known = output.is_some();
             self.watcher.probe(output, self.display.clone());
             known

@@ -233,6 +233,59 @@ fn a_play_is_never_at_the_offset_of_an_output_it_is_not_on() {
     }
 }
 
+/// Outside CoreAudio nothing says a stream's latency before it plays:
+/// opened on the output seen last, the play is at that one's offset all the
+/// same; on another, at the default one.
+#[test]
+fn a_play_before_its_first_callback_is_at_the_offset_of_the_output_seen_last_if_on_it() {
+    let headset = Out {
+        cold: true,
+        silent: true,
+        ..HEADSET
+    };
+    for on_it in [true, false] {
+        let made = system(&[SPEAKERS], Some(&HEADSET));
+        if on_it {
+            made.plug(&headset);
+        }
+        let mut rig = Rig::new(&made);
+        rig.until(|h| opened_on(h, if on_it { "Headset" } else { "Speakers" }));
+        if on_it {
+            made.warm();
+        }
+        // Seen by the devices' watcher, and calibrated.
+        let seen = rig.shell.play.play_fingerprint().expect("running");
+        let display = rig.shell.play.display.clone();
+        (rig.shell.play.watcher).probe(Some(seen.clone()), display.clone());
+        let mut s = Settings::load();
+        Settings::touch_profile(&mut s.audio_profiles, &seen, 0.0).offset = 0.08;
+        s.save();
+        // The headset's stream opened anew, or for the first time.
+        let opened = made.opened();
+        if on_it {
+            made.fail();
+        } else {
+            made.plug(&headset);
+        }
+        rig.until(|h| made.opened() > opened && opened_on(h, "Headset"));
+        rig.wait_out_the_sound();
+        rig.start();
+        assert!(rig.shell.play.play_fingerprint().is_none());
+        let play = rig.shell.play.running().expect("playing");
+        let devices = play.session.devices.clone().map(|d| d.audio);
+        assert_eq!(devices, on_it.then_some(seen));
+        let s = Settings::load();
+        let offset = if on_it { 0.08 } else { s.audio_offset };
+        assert_eq!(s.audio_offset_for(devices.as_ref()), offset);
+        // It runs a moment later: a change of devices only where it is one.
+        made.warm();
+        let running = rig.shell.play.play_fingerprint();
+        assert!(running.is_some());
+        let changed = rig.shell.play.watcher.probe(running, display);
+        assert_eq!(changed, !on_it);
+    }
+}
+
 /// An output that opens and fails before it ever runs, again and again,
 /// does not hold Start back for ever.
 #[test]
