@@ -171,6 +171,9 @@ pub fn correction(centers: &[f64]) -> f64 {
 /// - a player who presses `lead` after that is judged at a center of
 ///   `lead - visual`;
 /// - `lead` is theirs whatever the offset, so `center + then - now`.
+///
+/// This holds at a music rate of 1, which is every play's today: a play at
+/// another rate would take the visual offset divided by the rate.
 fn center_now(center: f64, then: f64, now: f64) -> f64 {
     center + (then - now)
 }
