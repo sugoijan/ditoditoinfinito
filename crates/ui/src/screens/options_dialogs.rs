@@ -14,9 +14,7 @@ use ddi_platform::DeviceId;
 
 use super::code_plate::{self, Copied};
 use super::data::SharesState;
-use super::dialog::{
-    button_rows, dialog_body, dialog_root, fitted_dialog, shell, wrap_lines,
-};
+use super::dialog::{button_rows, dialog_body, fitted_dialog, shell, wrap_lines};
 use super::options_shell::{SHARES_CHANGED, SharesFeed};
 use super::select_dialogs::{PAGED_ROW, Paged, PagedRows, button_lines, place_button_lines};
 use super::{Env, left};
@@ -77,8 +75,7 @@ impl Screen for TokenDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        let screen = [vp.width, vp.height];
+        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 520.0_f32.min(screen[0] - 32.0);
         let body = wrap_lines(&m::token_body(), w - 48.0, 14.0);
@@ -96,7 +93,7 @@ impl Screen for TokenDialog {
         c.extend(button_rows(&env, &buttons, 2, [x, y, w, h], 180.0));
         env.state.borrow_mut().page_items =
             vec!["TokenField".into(), "Cancel".into(), "Save".into()];
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -254,6 +251,10 @@ impl SharesDialog {
         let pack = UiText::data(if s.pack.is_empty() { &s.id } else { &s.pack });
         let mut title = env.text(&format!("Row{i}.Pack"), &pack, 15.0, 600, "Text");
         title.decoration = true;
+        // Upright, a long name may pass the row.
+        if self.screen[1] > self.screen[0] {
+            look::ellipsized(&mut title, w - 24.0);
+        }
         let mut line = env.text(&format!("Row{i}.Detail"), &detail, 12.0, 400, "Muted");
         line.decoration = true;
         out.push(left(title, x + 12.0, y + 14.0));
@@ -278,8 +279,8 @@ impl Screen for SharesDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        let scale;
+        (self.screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         self.now = cx.clock();
         let env = self.env.clone();
         let w = 720.0_f32.min(self.screen[0] - 32.0);
@@ -367,7 +368,7 @@ impl Screen for SharesDialog {
         if !std::mem::replace(&mut self.focused, true) {
             cx.focus("Close");
         }
-        dialog_root(children)
+        fitted_dialog(children, self.screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -893,6 +894,7 @@ pub struct KeyDialog {
     holds: Holds,
     message: Option<String>,
     screen: [f32; 2],
+    scale: f32,
 }
 
 impl KeyDialog {
@@ -906,6 +908,7 @@ impl KeyDialog {
             holds: Holds::default(),
             message: None,
             screen: super::DESIGN,
+            scale: 1.0,
         }
     }
 
@@ -971,7 +974,7 @@ impl KeyDialog {
             c.push(left(a, x + 24.0, y + 90.0));
         }
         c.push(super::dialog::foot_button(&env, "Cancel", &common::cancel(), [x, y, w, h]));
-        dialog_root(c)
+        fitted_dialog(c, self.screen, h, self.scale)
     }
 }
 
@@ -1001,8 +1004,7 @@ impl Screen for KeyDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let vp = cx.viewport().screen;
-        self.screen = [vp.width, vp.height];
+        (self.screen, self.scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
         self.tree()
     }
 

@@ -6,9 +6,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use super::data::{ImportReportView, ImportView, Notice, PackEntry, PlayRow};
+use super::data::{
+    ImportReportView, ImportView, Notice, PackEntry, PlayRow, ShareRow, SharesState, SharesView,
+};
 use super::dialog::ConfirmDialog;
-
+use super::options_dialogs::{KeyDialog, SharesDialog, TokenDialog};
 use super::select_dialogs::{
     ImportDialog, Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
 };
@@ -234,4 +236,52 @@ fn a_charts_plays_fit_a_phone() {
 #[test]
 fn the_volume_fits_a_phone() {
     assert_fits(|| VolumeDialog::new(env(), None), &["Close"]);
+}
+
+#[test]
+fn the_sharing_token_fits_a_phone() {
+    let make = || TokenDialog::new(env(), "", Rc::new(|_, _| {}));
+    assert_fits(make, &["TokenField", "Cancel", "Save"]);
+}
+
+#[test]
+fn a_keys_prompt_fits_a_phone() {
+    assert_fits(
+        || KeyDialog::new(env(), "Left", Rc::new(|_, _| {})),
+        &["Cancel"],
+    );
+}
+
+#[test]
+fn the_shares_fit_a_phone() {
+    let shares: Vec<ShareRow> = (0..12)
+        .map(|i| ShareRow {
+            link: format!("https://example.org/#/s/{i}"),
+            summary: ddi_library::share::ShareSummary {
+                id: format!("s{i}"),
+                pack: "A pack with a long name that somebody typed one evening".into(),
+                songs: 14,
+                bytes: 1.2e8,
+                created_at: 0,
+                expires_at: None,
+                finished: true,
+                mine: true,
+            },
+        })
+        .collect();
+    let make = || {
+        let feed = SharesView {
+            state: SharesState::Ready,
+            admin: false,
+            shares: shares.clone(),
+            error: None,
+        };
+        SharesDialog::new(
+            env(),
+            Rc::new(RefCell::new(feed)),
+            Rc::new(|_| {}),
+            Rc::new(|_, _| false),
+        )
+    };
+    assert_fits(make, &["Row0", "Close"]);
 }
