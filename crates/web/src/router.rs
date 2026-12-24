@@ -468,16 +468,11 @@ fn hash() -> String {
         .unwrap_or_else(|| "#/".into())
 }
 
-/// The address's route without its parameters (`#/options`; the start
-/// menu's `#`, however its address is written): what a page runs on for
-/// as long as it is shown.
-pub(crate) fn route_path() -> String {
-    hash()
-        .split('?')
-        .next()
-        .unwrap_or("")
-        .trim_end_matches('/')
-        .to_string()
+/// The page the address names now ([`Route::page`]: `#/settings`, its
+/// parameters left out and however it is written): what a page runs on
+/// for as long as it is shown.
+pub(crate) fn current_page() -> Route {
+    Route::page(&hash())
 }
 
 fn trail() -> ddi_ui::navigation::RouteTrail {
@@ -666,7 +661,7 @@ thread_local! {
     static SAVES: std::cell::RefCell<ddi_ui::back_stack::ViewSaves> =
         std::cell::RefCell::new(Default::default());
     /// With the route it is of ([`save_view`]'s).
-    static HELD: std::cell::RefCell<Option<(Saved, String)>> =
+    static HELD: std::cell::RefCell<Option<(Saved, Route)>> =
         const { std::cell::RefCell::new(None) };
     static ON_HIDE: std::cell::RefCell<Option<gloo::events::EventListener>> =
         const { std::cell::RefCell::new(None) };
@@ -686,7 +681,7 @@ pub(crate) fn history_changed() {
 /// once (before a navigation, a dialog's entry pushed); never while a
 /// `go` of ours is on its way (`busy`, `ddi_ui::back_stack::Entries`); and
 /// what is held when the page goes away. Only into an entry of `route`,
-/// the page's own ([`route_path`] as it was made): the browser's Back to
+/// the page's own ([`current_page`] as it was made): the browser's Back to
 /// another route's entry replaces the page at the `hashchange`, a task
 /// after the `popstate` in Firefox, and a frame of the page being left
 /// came between the two and wrote its focus over the one kept there (the
@@ -696,7 +691,7 @@ pub(crate) fn save_view(
     theme: Option<&ddi_ui::screens::ThemeState>,
     busy: bool,
     must: bool,
-    route: &str,
+    route: &Route,
 ) {
     let options = theme
         .filter(|t| t.screen == "options")
@@ -712,7 +707,7 @@ pub(crate) fn save_view(
     }
     // Asked only once something changed: no frame at rest reads the
     // address.
-    if route_path() != route {
+    if current_page() != *route {
         HELD.with_borrow_mut(|h| *h = None);
         return;
     }
@@ -720,14 +715,14 @@ pub(crate) fn save_view(
         .and_then(|w| w.performance())
         .map_or(0.0, |p| p.now() / 1000.0);
     if !SAVES.with_borrow_mut(|s| s.may_write(t, busy, must)) {
-        HELD.with_borrow_mut(|h| *h = Some((now, route.to_string())));
+        HELD.with_borrow_mut(|h| *h = Some((now, route.clone())));
         ON_HIDE.with_borrow_mut(|l| {
             if l.is_none()
                 && let Some(w) = web_sys::window()
             {
                 *l = Some(gloo::events::EventListener::new(&w, "pagehide", |_| {
                     if let Some((held, route)) = HELD.with_borrow_mut(Option::take)
-                        && route_path() == route
+                        && current_page() == route
                     {
                         write_view(held);
                     }

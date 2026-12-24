@@ -228,9 +228,9 @@ pub(crate) struct Host {
     navigate_after_pops: Option<String>,
     /// What is done as the page goes where [`navigate`] sent it.
     as_it_goes: Option<Box<dyn FnOnce()>>,
-    /// The route this host runs on (`crate::router::route_path` as it was
-    /// made): the history's entries of that route alone are its own.
-    route: String,
+    /// The route this host runs on (`crate::router::current_page` as it
+    /// was made): the history's entries of that route alone are its own.
+    route: crate::router::Route,
     files_picked: u32,
     last_consumed: bool,
     /// The pointer's shape the screen asked for (`screen::set_shape`,
@@ -797,7 +797,7 @@ fn new_host(
         entries: Default::default(),
         navigate_after_pops: None,
         as_it_goes: None,
-        route: crate::router::route_path(),
+        route: crate::router::current_page(),
         files_picked: 0,
         last_consumed: false,
         cursor: "default",
@@ -1465,7 +1465,7 @@ fn listen(
         // the browser's Back out of a dialog.
         let route = host.borrow().route.clone();
         out.push(EventListener::new(&window, "popstate", move |_| {
-            if crate::router::route_path() != route {
+            if crate::router::current_page() != route {
                 return;
             }
             let Some(h) = weak.upgrade() else { return };
