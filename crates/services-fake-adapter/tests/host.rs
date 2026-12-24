@@ -660,24 +660,14 @@ fn a_refusal_names_no_path() {
         let shut = scratch("shut");
         std::fs::copy(built(), shut.join(ADAPTER_FILE)).unwrap();
         std::fs::set_permissions(&*shut, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // Whether the system keeps this process from the file at all,
-        // asked as the host asks: an administrator's (a container's
-        // root) it lets look anyway, and what the load then meets is
-        // the system's to say.
-        let kept_out = std::fs::symlink_metadata(shut.join(ADAPTER_FILE))
-            .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
-        let refused = Adapter::load(&shut).err();
-        if kept_out {
-            assert_eq!(
-                refused,
-                Some(LoadError::Open(Cause::Io(
-                    std::io::ErrorKind::PermissionDenied
-                )))
-            );
-        }
-        // Let in and loaded: nothing said, so nothing to read.
-        if kept_out || refused.is_some() {
-            errors.push(refused);
+        match Adapter::load(&shut) {
+            Err(refused) => {
+                let denied = Cause::Io(std::io::ErrorKind::PermissionDenied);
+                assert_eq!(refused, LoadError::Open(denied));
+                errors.push(Some(refused));
+            }
+            // An administrator (a container's root) is let in all the same.
+            Ok(_) => assert!(shut.join(ADAPTER_FILE).exists(), "loaded, yet kept out"),
         }
     }
     // Where the system loads another file, or would.
