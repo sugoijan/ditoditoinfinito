@@ -46,6 +46,7 @@ use std::rc::Rc;
 
 use std::collections::BTreeSet;
 
+use crate::state::achievements::{OwnStage, award_stage};
 use crate::state::settings::TickSettings;
 use ddi_library::announcer::BattleMark;
 use ddi_library::share::ShareError;
@@ -1622,6 +1623,10 @@ pub struct RoomClient {
     /// play's end read them ([`RoomClient::set_stage_marks`], round A1):
     /// this device's alone, never reported.
     marks: BTreeMap<StageId, Vec<BattleMark>>,
+    /// The local player's own play of each stage played here, until the
+    /// Battle goals are asked of it: `None` from then on
+    /// ([`RoomClient::set_own_stage`]).
+    own_stages: BTreeMap<StageId, Option<OwnStage>>,
     /// The question before leaving is open on a screen of this room
     /// ([`RoomClient::asking_leave`]).
     asking: Rc<std::cell::Cell<bool>>,
@@ -2433,6 +2438,7 @@ impl RoomClient {
             details: BTreeMap::new(),
             summaries: BTreeMap::new(),
             marks: BTreeMap::new(),
+            own_stages: BTreeMap::new(),
             asking: Rc::default(),
             elsewhere_told: std::cell::Cell::new(None),
             asking_end: std::cell::Cell::new(false),
@@ -6207,6 +6213,32 @@ impl RoomClient {
         }
     }
 
+    /// The local player's own play of `stage`, as it ended here: the Battle
+    /// goals are asked of it (`state::achievements`) as soon as the room
+    /// has confirmed the stage's result, once however often it is told.
+    /// This device's alone: nothing is sent to the room.
+    pub fn set_own_stage(&mut self, stage: StageId, own: OwnStage) {
+        self.own_stages.entry(stage).or_insert(Some(own));
+        self.ask_goals();
+    }
+
+    /// The Battle goals asked of each stage played here whose result is
+    /// confirmed by now and that was not asked yet.
+    fn ask_goals(&mut self) {
+        let mut asked = Vec::new();
+        for (&stage, own) in &self.own_stages {
+            if let Some(own) = own
+                && let Some(result) = self.confirmed_result(stage)
+            {
+                award_stage(own, self.me, result);
+                asked.push(stage);
+            }
+        }
+        for stage in asked {
+            self.own_stages.insert(stage, None);
+        }
+    }
+
     /// Whether the local player earned battle marks in `stage` (its
     /// table's `marks`, without building the table).
     pub fn stage_marks(&self, stage: StageId) -> bool {
@@ -6245,12 +6277,13 @@ impl RoomClient {
     /// Whether the room confirmed stage `stage`'s result (its table's
     /// `confirmed`, without building the table).
     pub fn stage_confirmed(&self, stage: StageId) -> bool {
-        self.match_of(stage).is_some_and(|(m, index, _)| {
-            m.stages[index]
-                .play
-                .as_ref()
-                .is_some_and(|p| p.result.is_some())
-        })
+        self.confirmed_result(stage).is_some()
+    }
+
+    /// Stage `stage`'s result, once the room confirmed it.
+    fn confirmed_result(&self, stage: StageId) -> Option<&ddi_room::StageResult> {
+        let (m, index, _) = self.match_of(stage)?;
+        m.stages[index].play.as_ref()?.result.as_ref()
     }
 
     /// Whether stage `stage`'s match has one stage and no more (its table's
@@ -7005,6 +7038,7 @@ impl RoomClient {
                 l.authority.live_mut().set_me(id);
             }
         }
+        self.ask_goals();
         answer
     }
 

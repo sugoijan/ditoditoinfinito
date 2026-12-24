@@ -14,7 +14,7 @@ use super::{
     Asks, ChartDigest, History, Imported, Judged, PlayEntry, PlayLog, PlayRecord, PlayStore,
     PlaySummary, new_entry, rework,
 };
-use crate::state::achievements::{self, Live, Lives, Owed};
+use crate::state::achievements::{self, Live, Lives};
 use crate::state::presses::{Centers, Corrections};
 use crate::state::settings::{RuleChoice, Settings};
 
@@ -32,10 +32,8 @@ pub struct Plays {
     /// Bumped on every change, for views to notice.
     generation: Cell<u64>,
     /// What the achievements learnt of the plays' life this run
-    /// (`state::achievements`), and what they earned that the store has
-    /// not taken yet.
+    /// (`state::achievements`).
     lives: Lives,
-    owed: Owed,
     /// How the newest plays' presses were timed (`state::presses`), as
     /// far as they are read.
     presses: Centers,
@@ -51,7 +49,6 @@ impl Plays {
             unmatched: RefCell::new(HashSet::new()),
             generation: Cell::new(0),
             lives: Lives::default(),
-            owed: Owed::default(),
             presses: Centers::default(),
         })
     }
@@ -201,7 +198,7 @@ impl Plays {
 
     /// Awards what is earned as of `at` ([`achievements::award`]).
     fn award(&self, live: Option<Live<'_>>, at: f64) -> Vec<String> {
-        achievements::award(live, &self.history(), &self.lives, &self.owed, at)
+        achievements::award(live, &self.history(), &self.lives, at)
     }
 
     /// Reads whether the kept plays `ids` ran out of life, and awards what

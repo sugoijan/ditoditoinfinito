@@ -4,6 +4,12 @@
 //! shells call), and kept. Nothing of it is shown, said or sounded: a
 //! debug record names what was awarded.
 //!
+//! The Battle goals are asked of a stage played here ([`OwnStage`], from
+//! the play's results) once its room has confirmed the placements, CPU
+//! practice's and an online room's alike
+//! ([`super::room::RoomClient::set_own_stage`]): once a stage, and never
+//! of one watched, which has no play of the player's.
+//!
 //! The goals of one play (the modifiers' and the skill's) are asked of the
 //! live play alone. Nothing kept tells an imported play from one played
 //! here, so the history is never asked for them: a kept play is asked as an
@@ -20,7 +26,7 @@
 //!
 //! "Stored" is the store's word. The web's refuses at once where the
 //! browser's storage is full: what it would not take is held for this run
-//! ([`Owed`]) and goes with the next award. The desktop's answers before
+//! ([`Owed`]) and goes with the next award, a play's or a stage's. The desktop's answers before
 //! its thread has written the file: what a full disk refuses then is in
 //! its memory alone, written with every later change, and lost with the
 //! run if none succeeds. Only [`storage::flush`] says whether it is on the
@@ -30,9 +36,13 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
 use ddi_achievements::play::{life_counts, life_ran_out};
-use ddi_achievements::{ClearFact, FreeplayPlay, GoalId, Group, Halves, Origin, Progress, Rules};
+pub use ddi_achievements::Origin;
+use ddi_achievements::{
+    ClearFact, FreeplayPlay, GoalId, Group, Halves, Progress, Rules, Seat, Stage,
+};
 use ddi_engine::{FailType, Results, RulesetKey};
 use ddi_platform::storage::{self, Area};
+use ddi_room::{Finish, ParticipantId, Placement, StageResult};
 use serde_json::{Map, Value, json};
 
 use super::history::{
@@ -128,7 +138,7 @@ impl Awarded {
 
     /// `new` awarded too, each with when, and the value handed to the
     /// store.
-    fn award(mut self, new: &[(GoalId, f64)]) -> Result<(), &'static str> {
+    fn award(&mut self, new: &[(GoalId, f64)]) -> Result<(), &'static str> {
         if let Some(list) = self.0.get_mut("awarded").and_then(Value::as_array_mut) {
             list.extend(
                 new.iter()
@@ -139,12 +149,21 @@ impl Awarded {
     }
 }
 
-/// What plays of this run earned and the store refused: the goals, each
-/// with when, and the halves. Neither can be worked out again from the
-/// history (the module's doc), so they are held, untold, until an award is
-/// stored.
+/// What plays and stages of this run earned and the store refused: the
+/// goals, each with when, and the halves. Neither can be worked out again
+/// from the history (the module's doc), so they are held, untold, until an
+/// award is stored.
 #[derive(Default)]
-pub(super) struct Owed(RefCell<(Vec<(GoalId, f64)>, Halves)>);
+struct Owed {
+    goals: Vec<(GoalId, f64)>,
+    halves: Halves,
+}
+
+thread_local! {
+    /// The run's, beside the store it waits for ([`storage`] is the
+    /// thread's too).
+    static OWED: RefCell<Owed> = RefCell::default();
+}
 
 /// Whether kept plays' life ran out, where their summaries do not say:
 /// learnt from the plays made here as they end and from the others'
@@ -259,75 +278,111 @@ impl Live<'_> {
     }
 }
 
+/// The goals asked once, of a play or a stage: what was awarded before, and
+/// what is owed, until [`Asking::award`] hands the store what is new.
+struct Asking {
+    awarded: Awarded,
+    progress: Progress,
+    /// The halves as stored.
+    stored: Halves,
+    /// The goals owed that are not in the list.
+    owed: Vec<(GoalId, f64)>,
+}
+
+impl Asking {
+    /// `None`, and why in the log, where the list is not taken.
+    fn begin() -> Option<Asking> {
+        let awarded = Awarded::load().map_err(nothing).ok()?;
+        let mut progress = Progress {
+            earned: awarded.goals(),
+            halves: awarded.halves(),
+            ..Progress::default()
+        };
+        let stored = progress.halves.clone();
+        // In the list all the same where the store said no and kept it.
+        let mut owed = OWED.take();
+        owed.goals.retain(|(g, _)| progress.earned.insert(*g));
+        progress.halves.hidden.extend(owed.halves.hidden);
+        progress.halves.sudden.extend(owed.halves.sudden);
+        Some(Asking {
+            awarded,
+            progress,
+            stored,
+            owed: owed.goals,
+        })
+    }
+
+    /// The `earned` goals awarded as of `at`, with what was owed and the
+    /// halves not stored yet: taken by the store before they are told.
+    /// Whether it took them; what it does not take is owed.
+    fn award(&mut self, mut earned: Vec<GoalId>, at: f64) -> bool {
+        earned.sort_unstable();
+        let mut new = std::mem::take(&mut self.owed);
+        new.extend(earned.into_iter().map(|g| (g, at)));
+        let halves = Halves {
+            hidden: &self.progress.halves.hidden - &self.stored.hidden,
+            sudden: &self.progress.halves.sudden - &self.stored.sudden,
+        };
+        let half = halves != Halves::default();
+        if half {
+            self.awarded.add_halves(&halves);
+        }
+        if (half || !new.is_empty())
+            && let Err(why) = self.awarded.award(&new)
+        {
+            OWED.set(Owed { goals: new, halves });
+            nothing(why);
+            return false;
+        }
+        if !new.is_empty() {
+            let ids: Vec<&str> = new.iter().map(|(g, _)| g.id()).collect();
+            ddi_log::debug!(target: "ddi::achievements", goals = %ids.join(","), "goals awarded");
+        }
+        true
+    }
+}
+
+/// Why nothing was awarded, in the log.
+fn nothing(why: &'static str) {
+    ddi_log::debug!(target: "ddi::achievements", why, "no goal awarded");
+}
+
 /// Awards what is earned now and was not before: by `live`, the play that
 /// just ended, and by the clears kept in `history`; taken by the store, as
 /// awarded at `at` (milliseconds since the Unix epoch), before it is told,
 /// with the halves of Hidden and Sudden the play adds until that is
-/// awarded, and with what was `owed` from before. What the store does not
-/// take is owed. The kept plays to read next ([`Lives::read`], then this
-/// again): those that would earn a goal if their life did not run out.
+/// awarded, and with what was owed from before ([`Owed`]). The kept plays
+/// to read next ([`Lives::read`], then this again): those that would earn a
+/// goal if their life did not run out.
 pub(super) fn award(
     live: Option<Live<'_>>,
     history: &History,
     lives: &Lives,
-    owed: &Owed,
     at: f64,
 ) -> Vec<String> {
-    let nothing = |why: &'static str| {
-        ddi_log::debug!(target: "ddi::achievements", why, "no goal awarded");
-        Vec::new()
-    };
-    let mut awarded = match Awarded::load() {
-        Ok(a) => a,
-        Err(why) => return nothing(why),
+    let Some(mut asking) = Asking::begin() else {
+        return Vec::new();
     };
     let rules = Rules::launch();
-    let mut progress = Progress {
-        earned: awarded.goals(),
-        halves: awarded.halves(),
-        ..Progress::default()
-    };
-    let stored = progress.halves.clone();
-    // In the list all the same where the store said no and kept it.
-    let (mut new, halves) = owed.0.take();
-    new.retain(|(g, _)| progress.earned.insert(*g));
-    progress.halves.hidden.extend(halves.hidden);
-    progress.halves.sudden.extend(halves.sudden);
     let counting = |p: &Progress| {
         let mut goals = rules.goals().iter();
         goals.any(|g| g.group == Group::Exploration && !p.earned.contains(&g.id))
     };
     let mut unsure = Vec::new();
     let mut earned = Vec::new();
-    if counting(&progress) {
+    if counting(&asking.progress) {
         let (sure, rest) = clears(history, lives);
-        progress.clears = sure.into_iter().map(kept).collect();
+        asking.progress.clears = sure.into_iter().map(kept).collect();
         unsure = rest;
-        earned = progress.recheck(&rules);
+        earned = asking.progress.recheck(&rules);
     }
     if let Some(live) = live {
-        earned.extend(progress.record_play(&rules, &live.play()));
+        earned.extend(asking.progress.record_play(&rules, &live.play()));
     }
-    earned.sort_unstable();
-    new.extend(earned.into_iter().map(|g| (g, at)));
-    let fresh = Halves {
-        hidden: &progress.halves.hidden - &stored.hidden,
-        sudden: &progress.halves.sudden - &stored.sudden,
-    };
-    let half = fresh != Halves::default();
-    if half {
-        awarded.add_halves(&fresh);
+    if !asking.award(earned, at) {
+        return Vec::new();
     }
-    if (half || !new.is_empty())
-        && let Err(why) = awarded.award(&new)
-    {
-        owed.0.replace((new, fresh));
-        return nothing(why);
-    }
-    if !new.is_empty() {
-        let ids: Vec<&str> = new.iter().map(|(g, _)| g.id()).collect();
-        ddi_log::debug!(target: "ddi::achievements", goals = %ids.join(","), "goals awarded");
-    }
+    let mut progress = asking.progress;
     let mut read = Vec::new();
     if !unsure.is_empty() && counting(&progress) {
         progress.clears.extend(unsure.iter().map(|u| kept(u.0)));
@@ -339,6 +394,81 @@ pub(super) fn award(
         }
     }
     read
+}
+
+/// The player's own play of a Battle stage, as far as only this device
+/// knows it: what the goals read beside the room's confirmed placements.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnStage {
+    pub origin: Origin,
+    /// The stage was played with attacks.
+    pub attacks: bool,
+    /// The shocks sent into the play, stepped on and avoided
+    /// ([`Results::battle_mines`]).
+    pub shocks_hit: u32,
+    pub shocks_avoided: u32,
+    /// [`Results::assist`].
+    pub assisted: bool,
+}
+
+impl OwnStage {
+    /// From the play's `results` as it ended.
+    pub fn of(origin: Origin, attacks: bool, results: &Results) -> OwnStage {
+        let shocks = results.battle_mines.unwrap_or_default();
+        OwnStage {
+            origin,
+            attacks,
+            shocks_hit: shocks.hit,
+            shocks_avoided: shocks.avoided,
+            assisted: results.assist,
+        }
+    }
+
+    /// The stage as the goals read it, `me` the player among the room's
+    /// confirmed `placements`: the places, the forfeits and who went out
+    /// are the room's word, the player's own too.
+    fn stage(&self, me: ParticipantId, placements: &[Placement]) -> Stage {
+        let own = placements.iter().find(|p| p.participant == me);
+        Stage {
+            origin: self.origin,
+            confirmed: true,
+            attacks: self.attacks,
+            own: Seat {
+                shocks_hit: self.shocks_hit,
+                shocks_avoided: self.shocks_avoided,
+                assisted: self.assisted,
+                ..own.map(seat).unwrap_or_default()
+            },
+            others: placements
+                .iter()
+                .filter(|p| p.participant != me)
+                .map(seat)
+                .collect(),
+        }
+    }
+}
+
+/// A confirmed placement as the goals read it. A seat that failed and
+/// played on (`Finish::Failed`) is out: its life ran out.
+fn seat(p: &Placement) -> Seat {
+    Seat {
+        place: Some(p.place.into()),
+        forfeit: p.finish == Finish::Forfeit,
+        out: matches!(p.finish, Finish::Eliminated | Finish::Failed),
+        ..Seat::default()
+    }
+}
+
+/// Awards the Battle goals the player `me` earns by `own`, their play of a
+/// stage whose `result` the room confirmed, and what was owed from before,
+/// as of now.
+pub(super) fn award_stage(own: &OwnStage, me: ParticipantId, result: &StageResult) {
+    let Some(mut asking) = Asking::begin() else {
+        return;
+    };
+    let stage = own.stage(me, &result.placements);
+    let earned = asking.progress.record_stage(&Rules::launch(), &stage);
+    asking.award(earned, storage::now_ms());
 }
 
 #[cfg(test)]
@@ -373,3 +503,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "achievements_tests.rs"]
+mod stage_tests;
