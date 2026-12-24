@@ -773,6 +773,12 @@ fn won_by_alice(song: &Song, outs: &[Option<i64>], up_ms: u64, held_ms: Option<u
     alice_against(song, others, ddi_room::AtEasiest::Out, up_ms, held_ms)
 }
 
+/// Song ms of the last note of that stage's chart.
+fn last_note_ms(song: &Song) -> i64 {
+    let last = song.charts[0].notes.last().unwrap().tick;
+    (song.charts[0].timing(song).seconds_at(last) * 1_000.0) as i64
+}
+
 /// [`won_by_alice`] against the scripted `others`, `life_out` what a life
 /// that runs out does.
 fn alice_against(
@@ -944,8 +950,7 @@ fn a_win_online_waits_a_second_at_most_and_only_in_a_stage_of_two() {
     // Her own play ends inside that second: said there, before its end's
     // line (the stage's outcome told, cleared is not). (Bob is out between
     // two of the room's ticks: at one, its news goes with its decision.)
-    let last = song.charts[0].notes.last().unwrap().tick;
-    let last = (song.charts[0].timing(&song).seconds_at(last) * 1_000.0) as i64;
+    let last = last_note_ms(&song);
     let end = won_by_alice(&song, &[Some(last - 350)], 20, Some(3_000));
     assert_eq!(end.said, ["battle last one standing"]);
     assert!(!end.shown);
@@ -1006,8 +1011,7 @@ fn a_win_online_decided_after_the_marks_were_read_waits_for_nothing() {
     use ddi_room::AtEasiest;
     let song = bundled("beatucada");
     let (_, clear) = won_by_alice(&song, &[None], 20, None).attack.unwrap();
-    let last = song.charts[0].notes.last().unwrap().tick;
-    let last = (song.charts[0].timing(&song).seconds_at(last) * 1_000.0) as i64;
+    let last = last_note_ms(&song);
     let end = last + 290;
     let out = Scripted::new(&song, 0, 200_000, Some(end));
     let failed = failed_on(&song, clear - 2, end);

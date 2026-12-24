@@ -299,12 +299,14 @@ fn each_kind_is_corrected_by_its_own() {
     assert!(facts.presses.iter().all(|p| p.by == 0.0));
 }
 
+/// The host second the times given to [`joined`] count from.
+const FIRST: f64 = START + 2.0;
+
 /// Presses of a keyboard corrected by `key` seconds, then a pad's by `pad`,
 /// on nothing but the times given (host seconds after [`FIRST`], a frame's
 /// at 60 a second), the keyboard's on lane 0 and the pad's on the last.
 /// How late each was judged against its corrected time, the keyboard's
 /// first, and every song second the play was judged to, in order.
-const FIRST: f64 = START + 2.0;
 fn joined(key: f64, pad: f64, keys: &[f64], pads: &[f64]) -> ([Vec<f64>; 2], Vec<f64>) {
     let song = bundled("beatucada");
     let settings = Settings::default();
@@ -399,41 +401,6 @@ fn a_kind_that_joins_never_takes_the_judged_time_back() {
     assert!(to.len() > 100 && back.is_empty(), "{back:?}");
 }
 
-/// A quit as a kind joins comes no earlier than the last press judged, so
-/// the play kept has every press it was judged by and replays the same.
-#[test]
-fn a_quit_as_a_kind_joins_replays_the_same() {
-    let song = bundled("beatucada");
-    let settings = Settings::default();
-    let clock: Clock = Rc::new(RefCell::new(START));
-    let (_, buttons, _) = controls(&song, &settings);
-    let press = script(&song, &settings)[20].press;
-    let by = ms(30.0);
-    let mut inputs = pressed(
-        &song,
-        &settings,
-        &clock,
-        |_| PressKind::Keyboard,
-        |_| -by,
-        press + 0.001,
-    );
-    let key = HEARD + press - by;
-    inputs.queued.retain(|r| r.host_time.0 <= key);
-    inputs.press_test_pad(HostTime(key + 0.02), &buttons[0], true);
-    for (at, down) in [(key - 0.2, true), (key - 0.1, false), (key + 0.021, true)] {
-        inputs.key(at, "Escape", down);
-    }
-    let mut s = start(&song, &settings, &clock, inputs, |c| {
-        c.presses = on(by, -by)
-    });
-    let Some(SessionEvent::Aborted { results, facts }) = run(&mut s, &clock, 60.0, 200.0) else {
-        panic!("not quit");
-    };
-    let last = facts.log.inputs.last().unwrap().time;
-    assert!(facts.log.end.unwrap() >= last, "{:?} {last}", facts.log.end);
-    same_again(&song, &results, &facts);
-}
-
 /// A lane held by one kind and let go by another: its edges stay in the
 /// order they came, whatever each kind's correction.
 #[test]
@@ -463,36 +430,48 @@ fn a_lane_passed_between_kinds_keeps_its_order() {
     assert_eq!(out, want);
 }
 
-/// A quit right after a press moved later: the replay quits after it too.
+/// A quit comes no earlier than the last press judged, so the play kept
+/// has every press it was judged by and replays the same: right after a
+/// press moved later, and as a pad joins with a lesser correction.
 #[test]
 fn a_quit_just_after_a_corrected_press_replays_the_same() {
     let song = bundled("beatucada");
     let settings = Settings::default();
-    let clock: Clock = Rc::new(RefCell::new(START));
     let press = script(&song, &settings)[20].press;
     let by = ms(30.0);
-    let mut inputs = pressed(
-        &song,
-        &settings,
-        &clock,
-        |_| PressKind::Keyboard,
-        |_| -by,
-        press + 0.001,
-    );
-    let quit = HEARD + press - by + 0.004;
-    inputs.queued.retain(|r| r.host_time.0 <= quit);
-    for (at, down) in [(quit - 0.2, true), (quit - 0.1, false), (quit, true)] {
-        inputs.key(at, "Escape", down);
+    let key = HEARD + press - by;
+    // The pad's first press and the quit, seconds after the key's.
+    for (joins, quit) in [(None, 0.004), (Some(0.02), 0.021)] {
+        let clock: Clock = Rc::new(RefCell::new(START));
+        let mut inputs = pressed(
+            &song,
+            &settings,
+            &clock,
+            |_| PressKind::Keyboard,
+            |_| -by,
+            press + 0.001,
+        );
+        let quit = key + quit;
+        inputs.queued.retain(|r| r.host_time.0 <= quit);
+        if let Some(after) = joins {
+            let (_, buttons, _) = controls(&song, &settings);
+            inputs.press_test_pad(HostTime(key + after), &buttons[0], true);
+        }
+        for (at, down) in [(quit - 0.2, true), (quit - 0.1, false), (quit, true)] {
+            inputs.key(at, "Escape", down);
+        }
+        let mut s = start(&song, &settings, &clock, inputs, |c| {
+            c.presses = on(by, -by)
+        });
+        let Some(SessionEvent::Aborted { results, facts }) = run(&mut s, &clock, 60.0, 200.0)
+        else {
+            panic!("not quit");
+        };
+        let last = facts.log.inputs.last().unwrap().time;
+        assert!(last > press - 3e-6 && facts.log.end.unwrap() >= last);
+        assert_eq!(facts.presses.len(), 1 + usize::from(joins.is_some()));
+        same_again(&song, &results, &facts);
     }
-    let mut s = start(&song, &settings, &clock, inputs, |c| {
-        c.presses = on(by, 0.0)
-    });
-    let Some(SessionEvent::Aborted { results, facts }) = run(&mut s, &clock, 60.0, 200.0) else {
-        panic!("not quit");
-    };
-    let last = facts.log.inputs.last().unwrap().time;
-    assert!((last - press).abs() < 3e-6 && facts.log.end.unwrap() >= last);
-    same_again(&song, &results, &facts);
 }
 
 /// What is drawn follows the clock alone: before anything is judged, the
