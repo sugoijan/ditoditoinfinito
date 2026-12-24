@@ -369,6 +369,18 @@ impl Library {
             .chain(self.imported.iter().map(|s| &s.entry))
     }
 
+    /// The first song with a chart of one of these contents
+    /// ([`find_by_digest`]).
+    pub(crate) fn id_by_digest(&self, digests: &[ddi_chart::ChartDigest]) -> Option<String> {
+        self.entries()
+            .find(|e| {
+                e.charts
+                    .iter()
+                    .any(|c| c.digest.is_some_and(|d| digests.contains(&d)))
+            })
+            .map(|e| e.id.clone())
+    }
+
     /// The song `id`.
     pub(crate) fn entry(&self, id: &str) -> Option<&ManifestEntry> {
         self.entries().find(|e| e.id == id)
@@ -1089,15 +1101,7 @@ async fn fill_digests(found: &Found, song: &Song) {
 /// digests the song list keeps): where plays of a song id that is gone (a
 /// pack imported again from another folder) find their chart.
 pub(crate) async fn find_by_digest(digests: &[ddi_chart::ChartDigest]) -> Option<String> {
-    let library = Library::load().await.ok()?;
-    library
-        .entries()
-        .find(|e| {
-            e.charts
-                .iter()
-                .any(|c| c.digest.is_some_and(|d| digests.contains(&d)))
-        })
-        .map(|e| e.id.clone())
+    Library::load().await.ok()?.id_by_digest(digests)
 }
 
 /// An imported song's simfile, its text and extension, for the rating

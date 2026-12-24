@@ -25,6 +25,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use ddi_chart::{ChartDigest, Song};
 use ddi_ui::state::expected::level::{self, Curve, Job};
@@ -33,6 +34,7 @@ use gloo::timers::callback::Timeout;
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
+use crate::songs::Library;
 use crate::web::wasm_worker::{Running, answer_awaited};
 
 /// How long the worker stays once nothing waits, ms.
@@ -90,6 +92,9 @@ struct State {
     /// The level's songs made, and the worker's time making them, ms.
     level_made: u32,
     level_ms: f64,
+    /// The library as the level's run first looked a song up in it by
+    /// content ([`run_library`]): gone with the run.
+    library: Option<Rc<Library>>,
 }
 
 thread_local! {
@@ -128,27 +133,37 @@ pub(crate) fn set_playing(on: bool) {
     make_level();
 }
 
-/// The next song the player's level wants (`level::next`: none where the
-/// choice asks for no level) read and sent to the worker. Called as the
-/// history changes, a page shows, a play ends and an answer comes.
+/// The curves the player's level wants made, one song after another
+/// ([`next_level`]; none where the choice asks for no level). Called as
+/// the history changes, a page shows and a play ends or begins: the
+/// library is read anew from here on.
 pub(crate) fn make_level() {
-    if !level::wanted() {
-        return;
+    STATE.with_borrow_mut(|s| s.library = None);
+    if level::wanted() {
+        next_level();
     }
+}
+
+/// The next song of the level's run (`level::next`) read and sent to the
+/// worker, whose answer calls this again; the run over where there is
+/// none.
+fn next_level() {
     let plays = crate::history::plays();
     let Some(job) = level::next(&plays.history(), plays.loaded(), PLAYING.get()) else {
+        STATE.with_borrow_mut(|s| s.library = None);
         return;
     };
     wasm_bindgen_futures::spawn_local(async move {
         let text = level_text(&job).await;
         if PLAYING.get() {
             level::give_back(&job);
+            STATE.with_borrow_mut(|s| s.library = None);
             return;
         }
         let Some((text, ext)) = text else {
             // Not read: its charts left out, and the next song's turn.
             level::done(&job, &[]);
-            make_level();
+            next_level();
             return;
         };
         let msg = Object::new();
@@ -176,12 +191,28 @@ async fn level_text(job: &Job) -> Option<(String, String)> {
         tried = level_text_of(&job.song, job).await;
     }
     if tried.is_none()
-        && let Some(id) = crate::songs::find_by_digest(&job.digests).await
+        && let Some(library) = run_library().await
+        && let Some(id) = library.id_by_digest(&job.digests)
         && id != job.song
     {
         tried = level_text_of(&id, job).await;
     }
     tried
+}
+
+/// The library, read once for the level's run (every record of it, for
+/// each song gone, before): a song imported since is not found until the
+/// next run ([`make_level`]). One whose imported songs did not read is
+/// not kept.
+async fn run_library() -> Option<Rc<Library>> {
+    if let Some(library) = STATE.with_borrow(|s| s.library.clone()) {
+        return Some(library);
+    }
+    let library = Rc::new(Library::load().await.ok()?);
+    if library.imported_error.is_none() {
+        STATE.with_borrow_mut(|s| s.library = Some(library.clone()));
+    }
+    Some(library)
 }
 
 async fn level_text_of(id: &str, job: &Job) -> Option<(String, String)> {
@@ -431,7 +462,7 @@ fn placed(job: &Job, data: &JsValue) {
         })
         .collect();
     level::done(job, &made);
-    make_level();
+    next_level();
     idle_later();
 }
 
