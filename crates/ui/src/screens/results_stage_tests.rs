@@ -2102,7 +2102,11 @@ fn a_press_on_a_tab_changes_it_while_the_lines_move() {
             let (_h, log) = split_timeline(&env, room, order, false, Some((at, press)), at + 1);
             assert_eq!(frame_of(&log, "Pressed"), Some(at), "{case}: {log:?}");
             let v = view(&env);
-            assert_eq!((v.tab, v.reorder.as_str()), (to, "after"), "{case}, {press}");
+            assert_eq!(
+                (v.tab, v.reorder.as_str()),
+                (to, "after"),
+                "{case}, {press}"
+            );
         }
         // By a key too: Left from the last stage's Standings.
         if case == "the last stage" {

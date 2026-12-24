@@ -2971,11 +2971,11 @@ impl ResultsScreen {
             .is_some_and(|sm| matches!(sm.auto, Auto::Pending(Some(_))))
     }
 
-    /// Whether `input` is a press on a tab or a key that changes it
-    /// (round RT), which does what it says over a reveal or a reorder it
-    /// skips too, whichever tab shows (the match's last stage opens on the
-    /// Standings, with no move to come); the view's move to the Standings,
-    /// where it is still to come, is stopped by it.
+    /// Whether `input` is a press on a tab or a key that changes it (round
+    /// RT): it then does what it says as well as skipping the reveal or the
+    /// reorder, on whichever tab the results opened (the match's last stage
+    /// opens on the Standings). The view's move to the Standings, where one
+    /// is still to come, is stopped by it.
     pub(super) fn stage_tab_press(&mut self, input: &Input, cx: &Cx) -> bool {
         let Some(sm) = &mut self.stage else {
             return false;
