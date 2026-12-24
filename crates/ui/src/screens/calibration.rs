@@ -21,6 +21,7 @@ use super::page::{Block, PAGE_CHANGED, PageDoc, PageFeed, PageTitle};
 use crate::message::Message;
 use crate::screen::Cx;
 use crate::state::settings::Settings;
+use crate::state::sound_check;
 
 /// The tests, as the run's route names them.
 pub const MODES: [&str; 3] = ["visual", "audio", "combined"];
@@ -166,7 +167,7 @@ pub fn doc(settings: &Settings, max_ms: f64, last: &[String], in_use: &InUse) ->
         } else {
             b.push(Block::Muted(pm::calibration_per_device().into()));
             let yes_no = |calibrated: bool| if calibrated { "yes" } else { "no" };
-            for p in &s.audio_profiles {
+            for (_, p) in sound_check::devices(&s.audio_profiles) {
                 b.push(Block::Text(
                     pm::calibration_audio_device(device_name(p), ms(p.offset), yes_no(p.calibrated))
                         .into(),

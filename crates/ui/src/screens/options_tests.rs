@@ -5511,6 +5511,72 @@ fn the_devices_in_use_are_marked_among_the_known() {
     );
 }
 
+/// An output's unreported twin, which holds the sound check's mark alone
+/// (`crate::state::sound_check`), is no device of the list, nor of
+/// calibration's page and the default's Forget; it is one while it is the
+/// one in use, and an output that never says a delay is one like any other.
+#[test]
+fn an_outputs_unreported_twin_is_not_listed() {
+    use crate::screens::calibration::{InUse, doc, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    use crate::state::sound_check::Asked;
+    let known = |id: &str, asked: Option<Asked>, calibrated: bool| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset: 0.0,
+        calibrated,
+        asked,
+        last_seen: 0.0,
+    };
+    let twin = known("audio:CoreAudio:Headset:44100:0", Some(Asked::Set), false);
+    let settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            twin.clone(),
+            known("audio:CoreAudio:Headset:44100:205", Some(Asked::Set), true),
+            // Asked about as it says nothing, ever.
+            known("audio:CoreAudio:Odd:44100:0", Some(Asked::Fine), false),
+            // Only seen, with no check.
+            known("audio:CoreAudio:Speakers:44100:0", None, false),
+            known("audio:CoreAudio:Speakers:44100:60", Some(Asked::Fine), false),
+            // Calibrated as it said nothing.
+            known("audio:CoreAudio:TV:44100:0", Some(Asked::Set), true),
+            known("audio:CoreAudio:TV:44100:60", Some(Asked::Set), true),
+        ],
+        ..Settings::default()
+    };
+    let listed = |settings: &Settings| {
+        let data = OptionsModel::new(settings.clone(), World::default()).data_at(Level::Advanced);
+        (data.sections.iter().flat_map(|s| &s.options))
+            .filter(|o| o.id.starts_with("profile.audio."))
+            .map(|o| (o.id["profile.audio.".len()..].parse().expect("a place"), o.current))
+            .collect::<std::collections::BTreeMap<usize, bool>>()
+    };
+    let places = |on: Option<usize>, all: std::ops::Range<usize>| {
+        all.map(|i| (i, on == Some(i))).collect::<std::collections::BTreeMap<usize, bool>>()
+    };
+    set_in_use(InUse::default());
+    assert_eq!(listed(&settings), places(None, 1..7));
+    set_in_use(InUse {
+        audio: Some(twin.id.clone()),
+        display: None,
+    });
+    assert_eq!(listed(&settings), places(Some(0), 0..7));
+    set_in_use(InUse::default());
+    // Calibration's page, at Advanced.
+    let lines = |s: &Settings| {
+        let doc = ddi_l10n::at_level(true, || doc(s, 250.0, &[], &InUse::default()));
+        let text = format!("{:?}", doc.blocks);
+        text.matches("Audio: Headset").count()
+    };
+    assert_eq!(lines(&settings), 1);
+    // The output it is of forgotten: a device like any other, to forget too.
+    let mut alone = settings;
+    alone.audio_profiles.truncate(1);
+    assert_eq!((listed(&alone), lines(&alone)), (places(None, 0..1), 1));
+}
+
 /// A default offset's dial has Forget (round PX-J) where the game knows
 /// devices of its kind: every one of them forgotten, so that each plays
 /// on the default, the devices of the other kind and the defaults kept,

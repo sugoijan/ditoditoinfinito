@@ -45,6 +45,7 @@ use super::frame;
 use super::options_cards_art::{alpha, piece};
 use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
+use crate::state::sound_check;
 
 /// What a dial's spec is made from: its row's id, key
 /// ([`super::options_room::rule_key`]) and values, and the settings each
@@ -163,7 +164,7 @@ pub(super) fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::Optio
     // device's own Forget stays in its dial). None where the game knows
     // none.
     let known = match id {
-        "audio_offset" => model.settings.audio_profiles.len(),
+        "audio_offset" => sound_check::devices(&model.settings.audio_profiles).count(),
         "visual_offset" => model.settings.display_profiles.len(),
         _ => 0,
     };

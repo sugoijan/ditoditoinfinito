@@ -36,6 +36,7 @@ use crate::state::settings::{
     START_COUNTDOWNS, ScoreDisplay, Settings, SongEnding, SoundOutput, SoundOutputs, StageResults,
     VideoMode, slider_to_volume, volume_to_slider,
 };
+use crate::state::sound_check;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, options as m};
 use ddi_library::announcer::pool::{self, LanguageChoice, Offered};
@@ -1740,7 +1741,12 @@ impl OptionsModel {
             ("audio", &s.audio_profiles, audio),
             ("display", &s.display_profiles, display),
         ] {
+            let known: Vec<usize> = sound_check::devices(list).map(|(i, _)| i).collect();
             for (i, p) in list.iter().enumerate() {
+                let marked = matches!(mark, DeviceMark::Now(n) | DeviceMark::Last(n) if n == i);
+                if !marked && !known.contains(&i) {
+                    continue;
+                }
                 let kept = if p.calibrated {
                     m::profile_calibrated()
                 } else {

@@ -83,7 +83,7 @@ pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
     }
     // The web's own delay is in every output's report, so that one whose
     // output says nothing is told by its id.
-    if unreported(output) {
+    if says_nothing(output) {
         return Some(Why::Unknown);
     }
     match output.facts {
@@ -94,16 +94,20 @@ pub fn why(settings: &Settings, output: &DeviceFingerprint) -> Option<Why> {
     }
 }
 
-/// Whether `output` says no delay of its own: its id's is 0, which is one
+/// Whether an output says no delay of its own: its id's is 0, which is one
 /// under 2.5 ms too, and its facts, where they are the output's alone
 /// (desktop's, which name it), say none either. (The web's have the web's
 /// own delay in them, and the output's no finer than the id.)
-fn unreported(output: &DeviceFingerprint) -> bool {
+fn unreported(id: &str, facts: Option<&DeviceFacts>) -> bool {
     let says = matches!(
-        output.facts,
-        DeviceFacts::Audio { name: Some(_), latency_ms, .. } if latency_ms > 0
+        facts,
+        Some(DeviceFacts::Audio { name: Some(_), latency_ms, .. }) if *latency_ms > 0
     );
-    !says && audio_parts(&output.id).is_some_and(|(_, said)| said == 0)
+    !says && audio_parts(id).is_some_and(|(_, said)| said == 0)
+}
+
+fn says_nothing(output: &DeviceFingerprint) -> bool {
+    unreported(&output.id, Some(&output.facts))
 }
 
 /// An audio id but for the delay it says.
@@ -114,16 +118,33 @@ fn path(id: &str) -> Option<&str> {
 /// Whether something is known of `output`: calibrated, asked about, or an
 /// offset set by hand, for it or for every output.
 fn known(settings: &Settings, output: &DeviceFingerprint) -> bool {
-    settings.audio_offset != 0.0
-        || settings
-            .audio_profile(&output.id)
-            .is_some_and(|p| p.calibrated || p.asked.is_some() || p.offset != 0.0)
+    settings.audio_offset != 0.0 || settings.audio_profile(&output.id).is_some_and(answered)
+}
+
+fn answered(p: &OffsetProfile) -> bool {
+    p.calibrated || p.asked.is_some() || p.offset != 0.0
+}
+
+/// The devices of `profiles`, sound outputs or displays, that a player
+/// knows, with their places: all but the unreported twins, which hold this
+/// check's mark alone beside the profile of the output that reported.
+pub fn devices(profiles: &[OffsetProfile]) -> impl Iterator<Item = (usize, &OffsetProfile)> {
+    let nothing_said = |p: &OffsetProfile| unreported(&p.id, p.facts.as_ref());
+    let twin = move |p: &OffsetProfile| {
+        p.asked.is_some()
+            && !p.calibrated
+            && nothing_said(p)
+            && (profiles.iter()).any(|other| {
+                !nothing_said(other) && answered(other) && path(&other.id) == path(&p.id)
+            })
+    };
+    (profiles.iter().enumerate()).filter(move |(_, p)| !twin(p))
 }
 
 /// Whether `now` is the output `before` was, whose report had not come
 /// then (a wireless one waking up): the same but for the delay it says.
 fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
-    unreported(before) && !unreported(now) && path(&before.id) == path(&now.id)
+    says_nothing(before) && !says_nothing(now) && path(&before.id) == path(&now.id)
 }
 
 /// Whether plays on `a` and on `b` go by two profiles.
@@ -331,7 +352,7 @@ fn keep<'a>(
 ) -> &'a mut OffsetProfile {
     let initial = settings.audio_offset_for(Some(output));
     let profiles = &mut settings.audio_profiles;
-    let p = if unreported(output) {
+    let p = if says_nothing(output) {
         Settings::touch_exact_profile(profiles, output, initial)
     } else {
         Settings::touch_profile(profiles, output, initial)
