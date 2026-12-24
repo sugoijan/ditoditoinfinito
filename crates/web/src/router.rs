@@ -496,7 +496,9 @@ pub(crate) fn push_guard(key: &str) -> bool {
     let state = history_state();
     put_trail(&state, &trail().push(hash()));
     let _ = js_sys::Reflect::set(&state, &key.into(), &true.into());
-    history.push_state_with_url(&state, "", None).is_ok()
+    let pushed = history.push_state_with_url(&state, "", None).is_ok();
+    history_changed();
+    pushed
 }
 
 fn put_trail(state: &js_sys::Object, trail: &ddi_ui::navigation::RouteTrail) {
@@ -652,7 +654,7 @@ type Saved = (u64, Option<String>, Option<(String, String, f32)>);
 
 thread_local! {
     /// Bumped each time the history's entry may have changed: a visit, a
-    /// return, a pop, a hash change, a dialog's marker.
+    /// return, a pop, a hash change, a dialog's marker, a guard.
     static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static SAVED: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
     /// When the view is written (`ddi_ui::back_stack::ViewSaves`: four
@@ -660,9 +662,7 @@ thread_local! {
     /// page's going away, which writes it.
     static SAVES: std::cell::RefCell<ddi_ui::back_stack::ViewSaves> =
         std::cell::RefCell::new(Default::default());
-    /// With the route it is of ([`save_view`]'s).
-    static HELD: std::cell::RefCell<Option<(Saved, Route)>> =
-        const { std::cell::RefCell::new(None) };
+    static HELD: std::cell::RefCell<Option<Saved>> = const { std::cell::RefCell::new(None) };
     static ON_HIDE: std::cell::RefCell<Option<gloo::events::EventListener>> =
         const { std::cell::RefCell::new(None) };
 }
@@ -680,9 +680,10 @@ pub(crate) fn history_changed() {
 /// frame it may be, so the view at rest is always written; `must`, at
 /// once (before a navigation, a dialog's entry pushed); never while a
 /// `go` of ours is on its way (`busy`, `ddi_ui::back_stack::Entries`); and
-/// what is held when the page goes away. Only into an entry of `route`,
-/// the page's own ([`current_page`] as it was made): the browser's Back to
-/// another route's entry replaces the page at the `hashchange`, a task
+/// what is held when the page goes away, into the entry it was held for
+/// alone. Only into an entry of `route`, the page's own
+/// ([`current_page`] as it was made): the browser's Back to another
+/// route's entry replaces the page at the `hashchange`, a task
 /// after the `popstate` in Firefox, and a frame of the page being left
 /// came between the two and wrote its focus over the one kept there (the
 /// start menu then came back with no choice focused).
@@ -715,14 +716,17 @@ pub(crate) fn save_view(
         .and_then(|w| w.performance())
         .map_or(0.0, |p| p.now() / 1000.0);
     if !SAVES.with_borrow_mut(|s| s.may_write(t, busy, must)) {
-        HELD.with_borrow_mut(|h| *h = Some((now, route.clone())));
+        HELD.with_borrow_mut(|h| *h = Some(now));
         ON_HIDE.with_borrow_mut(|l| {
             if l.is_none()
                 && let Some(w) = web_sys::window()
             {
                 *l = Some(gloo::events::EventListener::new(&w, "pagehide", |_| {
-                    if let Some((held, route)) = HELD.with_borrow_mut(Option::take)
-                        && current_page() == route
+                    // Not once the history may stand on another entry
+                    // (a Back with no frame since), be it the page's own
+                    // too: Settings' home under one of its sections.
+                    if let Some(held) = HELD.with_borrow_mut(Option::take)
+                        && held.0 == GENERATION.with(|g| g.get())
                     {
                         write_view(held);
                     }
