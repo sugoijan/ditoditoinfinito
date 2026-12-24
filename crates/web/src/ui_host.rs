@@ -1851,7 +1851,7 @@ impl Host {
                 UiRequest::Navigate(route) => {
                     if let Some(theme) = &self.theme {
                         crate::router::save_view(
-                            self.ui.focused(),
+                            self.ui.page_focused(),
                             Some(&theme.env.state.borrow()),
                             self.entries.busy(),
                             true,
@@ -1995,6 +1995,23 @@ impl Host {
         }
     }
 
+    /// The page's view kept in the history's entry
+    /// ([`crate::router::save_view`]; `must`, at once). The focus is the
+    /// page's own screen's, never its dialog's: a dialog's entry is a
+    /// copy of its page's, and a page made on either looks for the name
+    /// among its own (the start menu, `crate::router::saved_focus`).
+    fn save_view(&self, must: bool) {
+        if let Some(theme) = &self.theme {
+            crate::router::save_view(
+                self.ui.page_focused(),
+                Some(&theme.env.state.borrow()),
+                self.entries.busy(),
+                must,
+                &self.route,
+            );
+        }
+    }
+
     /// A history entry for each layer over the first, so Back closes it;
     /// entries of layers closed otherwise go back quietly.
     fn sync_history(&mut self) {
@@ -2030,16 +2047,8 @@ impl Host {
             + self.ui.back_steps();
         let step = self.entries.sync(depth, now);
         // The view held back written into the entry being left first.
-        if !step.push.is_empty()
-            && let Some(theme) = &self.theme
-        {
-            crate::router::save_view(
-                self.ui.focused(),
-                Some(&theme.env.state.borrow()),
-                false,
-                true,
-                &self.route,
-            );
+        if !step.push.is_empty() {
+            self.save_view(true);
         }
         for mark in step.push {
             let marker = crate::router::history_state();
@@ -2131,16 +2140,8 @@ impl Host {
                 crate::boot::entrance_done();
             }
         }
-        if !self.embedded
-            && let Some(theme) = &self.theme
-        {
-            crate::router::save_view(
-                self.ui.focused(),
-                Some(&theme.env.state.borrow()),
-                self.entries.busy(),
-                false,
-                &self.route,
-            );
+        if !self.embedded {
+            self.save_view(false);
         }
         let frame_requests = self.ui.take_requests();
         self.run(frame_requests);

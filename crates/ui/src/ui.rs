@@ -2139,6 +2139,18 @@ impl Ui {
         self.layer(id)?.focused.as_deref()
     }
 
+    /// The focused actor of the page's own screen, the first one, under
+    /// whatever screen or dialog is over it: what a shell keeps to come
+    /// back to the page by ([`Ui::focused`] is the top dialog's while one
+    /// is open).
+    pub fn page_focused(&self) -> Option<&str> {
+        self.layers
+            .iter()
+            .find(|l| !l.chrome && !l.overlay)?
+            .focused
+            .as_deref()
+    }
+
     /// Whether the focus ring shows (after a key or pad press, until the
     /// pointer is used).
     pub fn focus_ring_shown(&self) -> bool {
