@@ -9,7 +9,8 @@
 //! which includes this file by its path. It lives with `ddi-ui`, whose
 //! history it reads (`state::history`) and which the study already takes
 //! for its tests. What is here both use: one that only one of them needs
-//! stays in that one.
+//! stays in that one. Desktop's tests make up their plays' records with it
+//! too (`crates/desktop/tests/common/kept.rs`).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

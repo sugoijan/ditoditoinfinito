@@ -15,17 +15,17 @@ mod common;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use common::kept::log_of;
+use common::kept::made_up::{chart_key, made_up_record};
 use ddi_desktop::play::Request;
 use ddi_desktop::play::host::Host;
 use ddi_desktop::plays::FilePlayStore;
-use ddi_engine::history::{LoggedInput, PlayLog};
+use ddi_engine::history::PlayLog;
 use ddi_platform::history::play_id;
 use ddi_platform::storage::{self, MemoryStore};
 use ddi_session::play::SessionConfig;
 use ddi_ui::state::expected::{self, Known};
-use ddi_ui::state::history::{
-    ChartKey, Ending, JUDGE_VERSION, PlayRecord, PlaySetup, Plays, RECORD_VERSION, replay,
-};
+use ddi_ui::state::history::{Ending, PlayRecord, Plays, replay};
 use ddi_ui::state::settings::{AnnouncerRemarks, Settings};
 
 const SIZE: [u32; 2] = [640, 360];
@@ -64,28 +64,9 @@ fn presses(song: &ddi_chart::Song, settings: &Settings, miss: usize) -> PlayLog 
     let config = SessionConfig::from_settings(settings, false, None);
     let (rules, options) = config.player_spec(song, CHART, settings).unwrap();
     let p = ddi_engine::player::Player::new(song, CHART, rules.fresh(), options);
-    let mut inputs = Vec::new();
-    for (i, p) in ddi_engine::autoplay::script(p.judge().notes(), 0.0)
-        .into_iter()
-        .enumerate()
-    {
-        if i % miss == 1 {
-            continue;
-        }
-        for (time, pressed) in [(p.press, true), (p.release, false)] {
-            inputs.push(LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            });
-        }
-    }
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
-    PlayLog {
-        start: 0.0,
-        inputs,
-        ..Default::default()
-    }
+    let script = ddi_engine::autoplay::script(p.judge().notes(), 0.0);
+    let pressed = (script.into_iter().enumerate()).filter(|(i, _)| i % miss != 1);
+    log_of(pressed.map(|(_, p)| p))
 }
 
 /// Two finished plays of [`CHART`] under `settings`'s rules, made up and
@@ -98,26 +79,11 @@ fn made_up_history(plays: &Rc<Plays>, song: &ddi_chart::Song, settings: &Setting
         let log = presses(song, settings, miss);
         let results = replay(song, CHART, &key, &options, &log);
         assert!(!results.failed);
+        let chart = chart_key("beatucada", song, CHART);
+        let time = 1_760_000_000_000.0 + i as f64;
         let record = PlayRecord {
-            version: RECORD_VERSION,
-            chart: ChartKey {
-                song: "beatucada".into(),
-                digest: song.chart_digest(CHART),
-                index: CHART as u32,
-            },
-            ruleset: key.clone(),
-            options,
-            song_offset: 0.0,
-            setup: PlaySetup::default(),
             settings: serde_json::json!({ "speed": 2.5 }),
-            ended: Ending::Finished,
-            autoplay: None,
-            time: 1_760_000_000_000.0 + i as f64,
-            app_version: "0.1.0".into(),
-            judge_version: JUDGE_VERSION,
-            origin: None,
-            announcer: None,
-            remarks: None,
+            ..made_up_record(chart, &key, options, Ending::Finished, false, time)
         };
         plays
             .record(

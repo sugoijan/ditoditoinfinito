@@ -16,15 +16,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use common::kept::log_of;
+use common::kept::made_up::{chart_key, made_up_record};
 use ddi_desktop::history::Rework;
 use ddi_desktop::plays::FilePlayStore;
 use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::presets;
 use ddi_platform::history::{PlayEntry, PlayStore, play_id};
-use ddi_ui::state::history::{
-    ChartKey, Ending, ImportReport, JUDGE_VERSION, LoggedInput, PlayLog, PlayRecord, PlaySetup,
-    Plays, RECORD_VERSION, replay,
-};
+use ddi_ui::state::history::{Ending, ImportReport, PlayRecord, Plays, replay};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -100,49 +99,18 @@ fn keep_plays(plays: &Rc<Plays>, of: &[(usize, f64, &str)]) {
             rules.build(&song.charts[chart]),
             PlayOptions::default(),
         );
-        let mut inputs = Vec::new();
-        for p in ddi_engine::autoplay::script(player.judge().notes(), bias) {
-            for (time, pressed) in [(p.press, true), (p.release, false)] {
-                inputs.push(LoggedInput {
-                    time,
-                    lane: p.lane,
-                    pressed,
-                });
-            }
-        }
-        inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
-        let log = PlayLog {
-            start: 0.0,
-            inputs,
-            ..Default::default()
-        };
-        let results = replay(&song, chart, &rules, &PlayOptions::default(), &log);
-        let digest = if id == "beatucada" {
-            song.chart_digest(chart)
-        } else {
+        let log = log_of(ddi_engine::autoplay::script(player.judge().notes(), bias));
+        let options = PlayOptions::default();
+        let results = replay(&song, chart, &rules, &options, &log);
+        let mut key = chart_key(id, &song, chart);
+        if id != "beatucada" {
             // Another chart's notes: not found under any song here.
-            ddi_chart::ChartDigest(0x5eed)
-        };
+            key.digest = ddi_chart::ChartDigest(0x5eed);
+        }
+        let time = 1_760_000_000_000.0 + i as f64;
         let record = PlayRecord {
-            version: RECORD_VERSION,
-            chart: ChartKey {
-                song: id.into(),
-                digest,
-                index: chart as u32,
-            },
-            ruleset: rules.clone(),
-            options: PlayOptions::default(),
-            song_offset: 0.0,
-            setup: PlaySetup::default(),
             settings: serde_json::json!({ "speed": 2.5, "kept_as_stored": true }),
-            ended: Ending::Finished,
-            autoplay: None,
-            time: 1_760_000_000_000.0 + i as f64,
-            app_version: "0.1.0".into(),
-            judge_version: JUDGE_VERSION,
-            origin: None,
-            announcer: None,
-            remarks: None,
+            ..made_up_record(key, &rules, options, Ending::Finished, false, time)
         };
         let id = play_id(record.time, 0xab + i as u32);
         plays

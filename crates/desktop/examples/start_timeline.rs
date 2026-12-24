@@ -29,6 +29,11 @@ use std::time::{Duration, Instant};
 
 use ddi_desktop::{Prepared, gpu, start_log};
 
+/// The tests' made-up plays (`--make-plays`).
+#[path = "../tests/common/kept.rs"]
+#[allow(dead_code)]
+mod kept;
+
 fn main() {
     start_log::init();
     if std::env::var_os("DDI_HOME").is_none_or(|h| h.is_empty()) {
@@ -158,59 +163,25 @@ fn main() {
 fn make_plays(n: usize) {
     use ddi_engine::player::{PlayOptions, Player};
     use ddi_platform::history::{PlayStore, play_id};
-    use ddi_ui::state::history::{
-        ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayLog, PlayRecord, PlaySetup,
-        RECORD_VERSION, new_entry, replay,
-    };
+    use ddi_ui::state::history::{Ending, new_entry, replay};
+    use kept::log_of;
+    use kept::made_up::{chart_key, made_up_record};
     let entry = ddi_desktop::library::bundled()
         .into_iter()
         .next()
         .expect("the bundled songs' index (`cargo run -p xtask -- gen-songs`)");
     let song = ddi_desktop::play::load::read_chart(&entry.id).expect("its chart");
     let rules = ddi_engine::rules::presets::ddi().key();
-    let digest = song.chart_digest(0);
-    let player = Player::new(&song, 0, rules.build(&song.charts[0]), PlayOptions::default());
-    let mut inputs = Vec::new();
-    for p in ddi_engine::autoplay::script(player.judge().notes(), 0.012) {
-        for (time, pressed) in [(p.press, true), (p.release, false)] {
-            inputs.push(LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            });
-        }
-    }
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
-    let log = PlayLog {
-        start: 0.0,
-        inputs,
-        ..Default::default()
-    };
-    let results = replay(&song, 0, &rules, &PlayOptions::default(), &log);
+    let options = PlayOptions::default();
+    let player = Player::new(&song, 0, rules.build(&song.charts[0]), options);
+    let log = log_of(ddi_engine::autoplay::script(player.judge().notes(), 0.012));
+    let results = replay(&song, 0, &rules, &options, &log);
     let dir = ddi_desktop::history::plays_dir().expect("a data folder");
     let store = ddi_desktop::plays::FilePlayStore::new(dir.clone());
     for i in 0..n {
-        let record = PlayRecord {
-            version: RECORD_VERSION,
-            chart: ChartKey {
-                song: entry.id.clone(),
-                digest,
-                index: 0,
-            },
-            ruleset: rules.clone(),
-            options: PlayOptions::default(),
-            song_offset: 0.0,
-            setup: PlaySetup::default(),
-            settings: serde_json::Value::Null,
-            ended: Ending::Finished,
-            autoplay: None,
-            time: 1_700_000_000_000.0 + i as f64 * 60_000.0,
-            app_version: "0.1.0".into(),
-            judge_version: JUDGE_VERSION,
-            origin: None,
-            announcer: None,
-            remarks: None,
-        };
+        let chart = chart_key(&entry.id, &song, 0);
+        let time = 1_700_000_000_000.0 + i as f64 * 60_000.0;
+        let record = made_up_record(chart, &rules, options, Ending::Finished, false, time);
         let (entry, _) = new_entry(play_id(record.time, i as u32), &record, &log, &results)
             .expect("a play's entry");
         store.append(entry, Box::new(|r| r.expect("a play written")));

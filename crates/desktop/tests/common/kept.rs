@@ -1,15 +1,40 @@
-//! A play kept as a file, and what is in a folder.
+//! A made-up play's log and record ([`made_up`], the kept plays' tools'),
+//! a play kept as a file, and what is in a folder.
 
 use std::path::{Path, PathBuf};
 
 use ddi_desktop::plays::FilePlayStore;
+use ddi_engine::autoplay::Press;
 use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::presets;
 use ddi_platform::history::{PlayStore, play_id};
-use ddi_ui::state::history::{
-    ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayLog, PlayRecord, PlaySetup, RECORD_VERSION,
-    new_entry, replay,
-};
+use ddi_ui::state::history::{Ending, LoggedInput, PlayLog, new_entry, replay};
+
+use made_up::{chart_key, made_up_record};
+
+#[path = "../../../ui/tests/kept/mod.rs"]
+pub mod made_up;
+
+/// `presses` as a play's log, in time's order; at one time, in the order
+/// they come ([`made_up::logged`] puts the presses first).
+pub fn log_of(presses: impl IntoIterator<Item = Press>) -> PlayLog {
+    let mut inputs = Vec::new();
+    for p in presses {
+        for (time, pressed) in [(p.press, true), (p.release, false)] {
+            inputs.push(LoggedInput {
+                time,
+                lane: p.lane,
+                pressed,
+            });
+        }
+    }
+    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
+    PlayLog {
+        start: 0.0,
+        inputs,
+        ..Default::default()
+    }
+}
 
 /// A play of the bundled song's first chart kept in `dir`, played at
 /// `time` (its id, returned, and its files the same every run).
@@ -22,44 +47,11 @@ pub fn keep_a_play(dir: PathBuf, time: f64) -> String {
         rules.build(&song.charts[0]),
         PlayOptions::default(),
     );
-    let mut inputs = Vec::new();
-    for p in ddi_engine::autoplay::script(player.judge().notes(), 0.0) {
-        for (time, pressed) in [(p.press, true), (p.release, false)] {
-            inputs.push(LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            });
-        }
-    }
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
-    let log = PlayLog {
-        start: 0.0,
-        inputs,
-        ..Default::default()
-    };
-    let results = replay(&song, 0, &rules, &PlayOptions::default(), &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: "beatucada".into(),
-            digest: song.chart_digest(0),
-            index: 0,
-        },
-        ruleset: rules,
-        options: PlayOptions::default(),
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended: Ending::Finished,
-        autoplay: None,
-        time,
-        app_version: "0.1.0".into(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
+    let log = log_of(ddi_engine::autoplay::script(player.judge().notes(), 0.0));
+    let options = PlayOptions::default();
+    let results = replay(&song, 0, &rules, &options, &log);
+    let chart = chart_key("beatucada", &song, 0);
+    let record = made_up_record(chart, &rules, options, Ending::Finished, false, time);
     let id = play_id(record.time, 7);
     let (entry, _) = new_entry(id.clone(), &record, &log, &results).unwrap();
     let (done, wait) = std::sync::mpsc::channel();

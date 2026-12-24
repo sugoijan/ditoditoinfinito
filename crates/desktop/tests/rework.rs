@@ -15,14 +15,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use common::kept::log_of;
+use common::kept::made_up::{chart_key, made_up_record};
 use ddi_desktop::history::Rework;
 use ddi_desktop::plays::FilePlayStore;
 use ddi_engine::player::{PlayOptions, Player};
 use ddi_engine::rules::presets;
 use ddi_platform::history::{PlayStore, play_id};
 use ddi_ui::state::history::{
-    ChartKey, Ending, JUDGE_VERSION, LoggedInput, PlayLog, PlayRecord, PlaySetup, PlaySummary,
-    Plays, RECORD_VERSION, new_entry, replay,
+    Ending, JUDGE_VERSION, PlayLog, PlaySummary, Plays, new_entry, replay,
 };
 
 #[test]
@@ -43,22 +44,7 @@ fn stale_plays_are_judged_again_off_the_event_loop() {
         rules.build(&song.charts[0]),
         PlayOptions::default(),
     );
-    let mut inputs = Vec::new();
-    for p in ddi_engine::autoplay::script(player.judge().notes(), 0.02) {
-        for (time, pressed) in [(p.press, true), (p.release, false)] {
-            inputs.push(LoggedInput {
-                time,
-                lane: p.lane,
-                pressed,
-            });
-        }
-    }
-    inputs.sort_by(|a, b| a.time.total_cmp(&b.time));
-    let log = PlayLog {
-        start: 0.0,
-        inputs,
-        ..Default::default()
-    };
+    let log = log_of(ddi_engine::autoplay::script(player.judge().notes(), 0.02));
     let results = replay(&song, 0, &rules, &PlayOptions::default(), &log);
     let store = FilePlayStore::new(dir.clone());
     let mut fresh = None;
@@ -66,27 +52,9 @@ fn stale_plays_are_judged_again_off_the_event_loop() {
         .iter()
         .enumerate()
     {
-        let record = PlayRecord {
-            version: RECORD_VERSION,
-            chart: ChartKey {
-                song: id.to_string(),
-                digest,
-                index: 0,
-            },
-            ruleset: rules.clone(),
-            options: PlayOptions::default(),
-            song_offset: 0.0,
-            setup: PlaySetup::default(),
-            settings: serde_json::Value::Null,
-            ended: Ending::Finished,
-            autoplay: None,
-            time: 1_000.0 + i as f64,
-            app_version: "0.1.0".into(),
-            judge_version: JUDGE_VERSION,
-            origin: None,
-            announcer: None,
-            remarks: None,
-        };
+        let (chart, options) = (chart_key(id, &song, 0), PlayOptions::default());
+        let time = 1_000.0 + i as f64;
+        let record = made_up_record(chart, &rules, options, Ending::Finished, false, time);
         let (mut entry, mut summary) =
             new_entry(play_id(record.time, 7), &record, &log, &results).unwrap();
         fresh = summary.worked.clone();
@@ -179,27 +147,8 @@ fn the_level_is_made_of_first_plays_on_its_own_thread() {
     let song = ddi_desktop::play::load::read_chart("beatucada").unwrap();
     let log = PlayLog::default();
     let results = replay(&song, 1, &rules, &PlayOptions::default(), &log);
-    let record = PlayRecord {
-        version: RECORD_VERSION,
-        chart: ChartKey {
-            song: "beatucada".into(),
-            digest: song.chart_digest(1),
-            index: 1,
-        },
-        ruleset: rules.clone(),
-        options: PlayOptions::default(),
-        song_offset: 0.0,
-        setup: PlaySetup::default(),
-        settings: serde_json::Value::Null,
-        ended: Ending::Finished,
-        autoplay: None,
-        time: 1_000.0,
-        app_version: "0.1.0".into(),
-        judge_version: JUDGE_VERSION,
-        origin: None,
-        announcer: None,
-        remarks: None,
-    };
+    let (chart, options) = (chart_key("beatucada", &song, 1), PlayOptions::default());
+    let record = made_up_record(chart, &rules, options, Ending::Finished, false, 1_000.0);
     let (_, mut summary) = new_entry(play_id(1_000.0, 7), &record, &log, &results).unwrap();
     summary.worked.as_mut().unwrap().score.ddi = Some(DdiScoreView::of(8_000, 10_000, 0));
 
