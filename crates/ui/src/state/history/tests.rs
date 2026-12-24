@@ -83,7 +83,7 @@ pub(crate) fn play(
     (log, results)
 }
 
-pub(super) fn record(
+pub(crate) fn record(
     song: &Song,
     index: usize,
     rules: &RulesetKey,
@@ -116,10 +116,11 @@ pub(super) fn record(
         origin: None,
         announcer: None,
         remarks: None,
+        presses: Vec::new(),
     }
 }
 
-pub(super) fn itg() -> RulesetKey {
+pub(crate) fn itg() -> RulesetKey {
     presets::itg().key()
 }
 

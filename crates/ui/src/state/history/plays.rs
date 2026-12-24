@@ -15,7 +15,8 @@ use super::{
     PlaySummary, new_entry, rework,
 };
 use crate::state::achievements::{self, Live, Lives, Owed};
-use crate::state::settings::RuleChoice;
+use crate::state::presses::{Centers, Corrections};
+use crate::state::settings::{RuleChoice, Settings};
 
 /// The plays kept, in memory and in a store.
 pub struct Plays {
@@ -35,6 +36,9 @@ pub struct Plays {
     /// not taken yet.
     lives: Lives,
     owed: Owed,
+    /// How the newest plays' presses were timed (`state::presses`), as
+    /// far as they are read.
+    presses: Centers,
 }
 
 impl Plays {
@@ -48,6 +52,7 @@ impl Plays {
             generation: Cell::new(0),
             lives: Lives::default(),
             owed: Owed::default(),
+            presses: Centers::default(),
         })
     }
 
@@ -155,6 +160,7 @@ impl Plays {
         done: impl FnOnce(Result<(), String>) + 'static,
     ) -> Result<PlaySummary, String> {
         let (entry, summary) = new_entry(id.clone(), record, log, results)?;
+        self.presses.learn(&id, record, &summary);
         self.history.borrow_mut().add(id.clone(), summary.clone());
         self.changed();
         let me = self.clone();
@@ -216,6 +222,43 @@ impl Plays {
                 }
             }),
         );
+    }
+
+    /// Reads how the newest plays' presses were timed, those not read yet,
+    /// where `settings` have them corrected (`state::presses`): asked
+    /// before [`Plays::press_corrections`], which waits for nothing.
+    pub fn read_presses(self: &Rc<Self>, settings: &Settings) {
+        if !settings.press_correction || !self.loaded() {
+            return;
+        }
+        let ids = self.presses.unread(&self.history());
+        if ids.is_empty() {
+            return;
+        }
+        let me = self.clone();
+        self.store.records(
+            ids.clone(),
+            Box::new(move |r| {
+                // A store that does not answer now is asked again before
+                // the next play.
+                if let Ok(entries) = r {
+                    me.presses.read(ids, &entries, &me.history());
+                }
+            }),
+        );
+    }
+
+    /// What a play begun now moves its presses by, from the plays before
+    /// it: `None` where `settings` do not have them corrected; nothing yet
+    /// while the plays are not read.
+    pub fn press_corrections(&self, settings: &Settings) -> Option<Corrections> {
+        settings.press_correction.then(|| {
+            if self.loaded() {
+                self.presses.corrections(&self.history())
+            } else {
+                Corrections::default()
+            }
+        })
     }
 
     /// Keeps imported plays ([`super::PlayImport::take`]'s) that are not
@@ -379,7 +422,6 @@ impl Plays {
     /// now chosen, and the settings ask no more once that is stored. How
     /// many wait.
     pub fn rejudge_asked(self: &Rc<Self>) -> usize {
-        use crate::state::settings::Settings;
         if !self.loaded() {
             return 0;
         }

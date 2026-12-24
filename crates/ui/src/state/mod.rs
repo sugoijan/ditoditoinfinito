@@ -15,6 +15,7 @@ pub mod history;
 pub mod hosting;
 pub mod online;
 pub mod place;
+pub mod presses;
 pub mod ratings;
 pub mod room;
 pub mod select_view;

@@ -227,5 +227,6 @@ pub fn made_up_record(
         origin: None,
         announcer: None,
         remarks: None,
+        presses: Vec::new(),
     }
 }

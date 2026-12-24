@@ -612,6 +612,15 @@ pub struct Settings {
         deserialize_with = "ddi_engine::lenient"
     )]
     pub stills_ahead_off: bool,
+    /// A play's presses are counted a little later or earlier, as the
+    /// player's earlier plays suggest (an experiment, the experimental
+    /// settings' `presses.correct`, Off by default: `crate::state::presses`;
+    /// every name PROPOSED). Left out of the stored settings while Off.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub press_correction: bool,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
     /// what the next practice room starts with
@@ -1439,6 +1448,7 @@ impl Default for Settings {
             log_file_off: false,
             log_json: false,
             stills_ahead_off: false,
+            press_correction: false,
             practice_roster: None,
             hosting: None,
             usage_stats: true,

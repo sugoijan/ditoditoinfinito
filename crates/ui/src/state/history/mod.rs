@@ -32,6 +32,7 @@ pub mod timing;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+pub use super::presses::KeptPress;
 use ddi_chart::Song;
 use ddi_engine::player::{PlayOptions, Results};
 use ddi_engine::rules::ddr::DdrClear;
@@ -249,6 +250,22 @@ pub struct PlayRecord {
         skip_serializing_if = "Option::is_none"
     )]
     pub remarks: Option<KeptRemarks>,
+    /// How its presses were timed, by kind of device, where the
+    /// experimental settings' `presses.correct` was on
+    /// ([`KeptPress`]; [`crate::state::presses`]): the correction each
+    /// kind had, for the next one to take it out of the play's center, and
+    /// the center itself, which the log alone does not give for a play of
+    /// several kinds. The log holds the times as judged, the correction in
+    /// them, so judging the play again and replaying it read none of this.
+    /// Left out otherwise, so that a play with the switch off is written
+    /// exactly as before and an older reader passes it over; one that does
+    /// not read is none. Never in the summary.
+    #[serde(
+        default,
+        deserialize_with = "ddi_engine::lenient",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub presses: Vec<KeptPress>,
 }
 
 /// What a kept play's announcer remarks were read against (round E5b,
