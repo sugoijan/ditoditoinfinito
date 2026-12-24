@@ -12,8 +12,10 @@
 //! placed at 1, one over level 10's at 10, and both are counted), and goes
 //! through them in the order played, by each play's own time. It prints
 //! aggregates only, none of fewer than six plays ([`AT_LEAST_PLAYS`] says
-//! why six; a smaller group has a dash and its count): no song, no path, no
-//! date, and nothing said to be one play's own number.
+//! why six; a smaller group has a dash and its count, and so has the
+//! smallest other one where the whole less the others would give its
+//! numbers back, [`printed`]): no song, no path, no date, and nothing said
+//! to be one play's own number.
 //! `DDI_ESTIMATE_LEVEL_OUT=<file>` writes them as TSV (section, group,
 //! measure, value). Without `DDI_ESTIMATE_PLAYS` it does nothing.
 //!
@@ -552,9 +554,9 @@ fn level_report(s: &Level) -> (String, String) {
         out,
         "placement (the CPU level whose expected accuracy on the chart's curve is the play's; a play under level 1's expectation placed at 1, over level 10's at 10, counted):"
     );
-    let mut spread_line = |sec: &str, g: &str, x: &Spread| -> String {
+    let mut spread_line = |sec: &str, g: &str, x: &Spread, printed: bool| -> String {
         row(sec, g, "plays", x.n.to_string());
-        if !enough(x.n) {
+        if !printed {
             return withheld(x.n, "plays");
         }
         row(sec, g, "below level 1", x.below.to_string());
@@ -573,7 +575,8 @@ fn level_report(s: &Level) -> (String, String) {
             x.n, x.below, x.above, x.median, x.q1, x.q3, x.p10, x.p90
         )
     };
-    let _ = writeln!(out, "  all: {}", spread_line("placement", "all", &s.all));
+    let all = spread_line("placement", "all", &s.all, enough(s.all.n));
+    let _ = writeln!(out, "  all: {all}");
     let groups = [
         (
             "by the whole level song select shows (the estimate's where it qualifies, else the chart's meter)",
@@ -598,8 +601,9 @@ fn level_report(s: &Level) -> (String, String) {
     ];
     for (title, sec, list) in &groups {
         let _ = writeln!(out, "  {title}:");
-        for (g, x) in list {
-            let _ = writeln!(out, "    {g}: {}", spread_line(sec, g, x));
+        let counts: Vec<usize> = list.iter().map(|(_, x)| x.n).collect();
+        for ((g, x), printed) in list.iter().zip(printed(&counts)) {
+            let _ = writeln!(out, "    {g}: {}", spread_line(sec, g, x, printed));
         }
     }
     let rises: Vec<String> = s
@@ -656,9 +660,9 @@ fn level_report(s: &Level) -> (String, String) {
 
     // Predictions.
     let names = predictors();
-    let mut fit_line = |sec: &str, g: &str, x: &Fit| -> String {
+    let mut fit_line = |sec: &str, g: &str, x: &Fit, printed: bool| -> String {
         row(sec, g, "n", x.n.to_string());
-        if !enough(x.n) {
+        if !printed {
             return withheld(x.n, "plays");
         }
         for (m, v) in [
@@ -680,14 +684,23 @@ fn level_report(s: &Level) -> (String, String) {
         "first plays of a chart with every running level made (accuracy played minus expected, points):"
     );
     for (name, x) in names.iter().zip(&s.firsts) {
-        let _ = writeln!(out, "  {name}: {}", fit_line("first plays", name, x));
+        let line = fit_line("first plays", name, x, enough(x.n));
+        let _ = writeln!(out, "  {name}: {line}");
     }
     let _ = writeln!(out, "  by the whole level song select shows:");
-    for (b, fits) in &s.firsts_by_shown {
+    // Of each predictor, the levels shown whose numbers are printed.
+    let by_shown: Vec<Vec<bool>> = (0..names.len())
+        .map(|j| {
+            let fits = s.firsts_by_shown.iter().map(|(_, fits)| fits[j].n);
+            printed(&fits.collect::<Vec<_>>())
+        })
+        .collect();
+    for (i, (b, fits)) in s.firsts_by_shown.iter().enumerate() {
         let _ = writeln!(out, "    {b}:");
-        for (name, x) in names.iter().zip(fits) {
+        for ((name, x), printed) in names.iter().zip(fits).zip(&by_shown) {
             let g = format!("{b}: {name}");
-            let _ = writeln!(out, "      {name}: {}", fit_line("first plays", &g, x));
+            let line = fit_line("first plays", &g, x, printed[i]);
+            let _ = writeln!(out, "      {name}: {line}");
         }
     }
     let _ = writeln!(
@@ -695,7 +708,8 @@ fn level_report(s: &Level) -> (String, String) {
         "plays with a usual (two or more earlier plays of the chart) and every running level made:"
     );
     for (name, x) in std::iter::once(&USUAL).chain(&names).zip(&s.repeats) {
-        let _ = writeln!(out, "  {name}: {}", fit_line("plays with a usual", name, x));
+        let line = fit_line("plays with a usual", name, x, enough(x.n));
+        let _ = writeln!(out, "  {name}: {line}");
     }
 
     // Remarks.
@@ -932,6 +946,42 @@ fn too_few_plays_are_counted_and_nothing_more() {
         assert!(!numbers(&tool(&plays, &songs).1).is_empty(), "study {i}");
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// One chart unlike the eleven others: the numbers of the many are
+/// withheld with the one's, which the whole's would give back.
+#[test]
+#[ignore = "a study: checks what the level tool prints beside too few plays"]
+fn a_small_group_is_not_given_back_from_the_whole() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("estimate-level-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (songs, charts) = songs_and_an_odd_one(&root, 12);
+    let plays: Vec<(usize, usize)> = (0..12).map(|c| (c, 7)).collect();
+    let dir = keep_sequence("estimate-level-back-plays", &charts, &plays);
+    let s = level_study(&dir, &[songs]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&root);
+    let (_, tsv) = level_report(&s);
+    let of = |group: &str| {
+        let placed = values(&tsv, "by level shown", group);
+        let name = RUNS[0].0;
+        let first = values(&tsv, "first plays", &format!("{group}: {name}"));
+        (placed, first)
+    };
+    assert!(values(&tsv, "placement", "all").contains_key("median"));
+    assert!(values(&tsv, "first plays", RUNS[0].0).contains_key("MAE"));
+    // Of the twelve and of the seven with every running level made.
+    let shown: Vec<_> = SHOWN_BANDS.iter().map(|(b, _)| of(b)).collect();
+    let mut counts: Vec<_> = shown
+        .iter()
+        .map(|(placed, first)| (&*placed["plays"], &*first["n"]))
+        .collect();
+    counts.sort_unstable();
+    assert_eq!(counts, [("0", "0"), ("0", "0"), ("1", "1"), ("11", "6")]);
+    // The counts are all there is of any of them.
+    let only = |v: &BTreeMap<String, String>| v.len() == 1;
+    assert!(shown.iter().all(|(p, f)| only(p) && only(f)), "{shown:?}");
 }
 
 /// The tool reads nothing without a plays folder, and what it prints and
