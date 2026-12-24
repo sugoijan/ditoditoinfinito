@@ -781,23 +781,10 @@ impl Rework {
             }
         }
         self.worker = None;
-        let (jobs, rx) = mpsc::channel::<Job>();
-        let (tx, answers) = mpsc::channel();
         let store = self.store.clone();
-        let woken = wake.cloned();
-        let started = std::thread::Builder::new()
-            .name("ddi-history".into())
-            .spawn(move || {
-                for job in rx {
-                    if tx.send(run(&store, job)).is_err() {
-                        return;
-                    }
-                    if let Some(w) = &woken {
-                        w();
-                    }
-                }
-            });
-        if started.is_ok() {
+        let started =
+            crate::os::answering("ddi-history", wake.cloned(), move |job| run(&store, job));
+        if let Ok((jobs, answers)) = started {
             match jobs.send(job) {
                 Ok(()) => {
                     self.worker = Some(Worker { jobs, answers });

@@ -16,7 +16,7 @@
 //! expectation is made on, so that neither waits for the other.
 
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender};
 
 use ddi_chart::{ChartDigest, Song};
 use ddi_ui::state::expected::level::{self, Curve, Job};
@@ -125,36 +125,25 @@ impl LevelCurves {
 /// The thread the level's curves are made on, and its answers; none (said
 /// in the log) where there is no thread to be had.
 fn level_thread(wake: Option<Arc<dyn Fn() + Send + Sync>>) -> Option<LevelThread> {
-    let (jobs, take) = channel::<Job>();
-    let (give, answers) = channel();
-    let spawned = std::thread::Builder::new()
-        .name("ddi-level".into())
-        .spawn(move || {
-            for job in take {
-                // A song that does not read, or panics: its charts left out.
-                let made = std::panic::catch_unwind(|| {
-                    crate::history::read_chart(&job.song, &job.digests)
-                        .map(|song| level::make(&song, &job.digests))
-                        .unwrap_or_default()
-                })
-                .unwrap_or_default();
-                if give.send((job, made)).is_err() {
-                    return;
-                }
-                if let Some(w) = &wake {
-                    w();
-                }
-            }
-        });
-    if let Err(e) = spawned {
-        ddi_log::warn!(
-            target: "ddi::announcer",
-            error = %ddi_session::said::io(&e),
-            "no thread: no level of the player's for the remarks"
-        );
-        return None;
-    }
-    Some((jobs, answers))
+    let started = crate::os::answering("ddi-level", wake, |job: Job| {
+        // A song that does not read, or panics: its charts left out.
+        let made = std::panic::catch_unwind(|| {
+            crate::history::read_chart(&job.song, &job.digests)
+                .map(|song| level::make(&song, &job.digests))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+        (job, made)
+    });
+    started
+        .inspect_err(|e| {
+            ddi_log::warn!(
+                target: "ddi::announcer",
+                error = %ddi_session::said::io(e),
+                "no thread: no level of the player's for the remarks"
+            );
+        })
+        .ok()
 }
 
 #[cfg(test)]
