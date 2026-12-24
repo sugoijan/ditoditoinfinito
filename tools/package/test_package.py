@@ -78,6 +78,59 @@ class Alone(unittest.TestCase):
                         package.check_app(Path(directory), game, no_helper)
 
 
+class Source(unittest.TestCase):
+    """The checkout a package says it was made from (`source`)."""
+
+    def recorded(self, package, root):
+        with redirect_stderr(io.StringIO()) as log:
+            value = package.source(root)
+        self.assertNotIn(str(root), package.encoded(value).decode() + log.getvalue())
+        return value
+
+    @unittest.skipUnless(shutil.which('git'), 'git')
+    def test_the_commit_is_recorded_and_whether_the_checkout_was_clean(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = load(alone(root))
+            def git(*asked):
+                return subprocess.run(
+                    ['git', '-c', 'user.name=a', '-c', 'user.email=a@example.invalid', '-c', 'commit.gpgsign=false',
+                     '-c', 'core.hooksPath=', *asked], cwd=root, check=True, capture_output=True, text=True).stdout
+            git('init', '-q')
+            self.assertEqual(self.recorded(package, root),
+                             {'commit': None, 'clean': None, 'unknown': 'git failed with status 128'})
+            (root / '.gitignore').write_text('/target\n')
+            git('add', '-A')
+            git('commit', '-q', '-m', 'One')
+            clean = {'commit': git('rev-parse', 'HEAD').strip(), 'clean': True}
+            self.assertRegex(clean['commit'], r'^[0-9a-f]{40,64}$')
+            self.assertEqual(self.recorded(package, root), clean)
+            # What Git ignores is no change; a file it does not know is.
+            (root / 'target').mkdir()
+            (root / 'target/ddi').write_text('')
+            self.assertEqual(self.recorded(package, root), clean)
+            (root / 'new').write_text('')
+            self.assertEqual(self.recorded(package, root), {**clean, 'clean': False})
+            (root / 'new').unlink()
+            (root / 'Cargo.toml').write_text('')
+            self.assertEqual(self.recorded(package, root), {**clean, 'clean': False})
+            # Sources unpacked inside a checkout are not that checkout's.
+            (root / 'target/game').mkdir()
+            self.assertEqual(self.recorded(package, root / 'target/game')['unknown'], 'not a Git checkout')
+
+    def test_a_folder_without_git_says_so(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = load(alone(root))
+            unknown = {'commit': None, 'clean': None}
+            self.assertEqual(self.recorded(package, root), {**unknown, 'unknown': 'not a Git checkout'})
+            (root / '.git').mkdir()
+            def missing(*_, **__):
+                raise FileNotFoundError
+            package.subprocess = types.SimpleNamespace(run=missing, CalledProcessError=subprocess.CalledProcessError)
+            self.assertEqual(self.recorded(package, root), {**unknown, 'unknown': 'git not found'})
+
+
 # `readelf --dyn-syms --wide` as GNU binutils writes it for an x86_64
 # executable: needed (UND) symbols of several glibc versions, a defined
 # one, other libraries' versions and GLIBC_PRIVATE, which are no glibc

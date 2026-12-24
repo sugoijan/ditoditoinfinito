@@ -12,7 +12,9 @@ signed (ad hoc) `.app` in a zip and a `.dmg` on macOS, a tarball with a
 desktop entry and its icon on Linux, a zip on Windows. CI's release
 workflow and local runs use the same commands. A Linux package records
 the newest glibc its executables need in `PACKAGE.json` and the log;
-`--max-glibc X.Y` refuses one that needs a newer one. On macOS,
+`--max-glibc X.Y` refuses one that needs a newer one. Every package
+records the commit of the checkout it was made from, and whether the
+checkout was clean, in `PACKAGE.json` (`source`). On macOS,
 `dist --hardened-runtime` signs the app and its helper ad hoc with the
 hardened runtime and `macos/ddi.entitlements` instead (off by default: the
 default package is signed as before; no Developer ID, no notarization).
@@ -145,6 +147,30 @@ def version():
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def source(root=ROOT):
+    """What `PACKAGE.json` records of the checkout at `root` as it is now:
+    its commit, and whether it was clean (nothing changed or added that Git
+    does not ignore), or why neither is known. The game packaged is taken
+    to be built from it: `build` just before is what makes that so. No path
+    is in it, and nothing is fetched."""
+    def git(*asked):
+        return subprocess.run(['git', *asked], cwd=root, check=True, capture_output=True, text=True,
+                              env=dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_OPTIONAL_LOCKS='0')).stdout
+    # Its own: a folder unpacked inside another checkout is not that one.
+    if not (root / '.git').exists():
+        why = 'not a Git checkout'
+    else:
+        try:
+            return {'commit': git('rev-parse', '--verify', 'HEAD').strip(),
+                    'clean': not git('status', '--porcelain', '--untracked-files=normal')}
+        except FileNotFoundError:
+            why = 'git not found'
+        except subprocess.CalledProcessError as failure:
+            why = f'git failed with status {failure.returncode}'
+    print(f'source: not known ({why}); PACKAGE.json records no commit', file=sys.stderr)
+    return {'commit': None, 'clean': None, 'unknown': why}
 
 
 def encoded(value):
@@ -323,6 +349,8 @@ def folder(app, output, without_video_helper=False, max_glibc=None):
     app_dependencies = None if windows else native_dependencies(app, target)
     if output.exists():
         raise ValueError('Package output must be a fresh directory')
+    # Before the package is there, which may be in the checkout itself.
+    built_from = source()
     output.mkdir(parents=True)
     try:
         shutil.copy2(app, output / app.name)
@@ -390,6 +418,7 @@ def folder(app, output, without_video_helper=False, max_glibc=None):
                   'Keep assets/, LICENSES/' + (' and video/' if (output / 'video').exists() else '')
                   + ' beside the executable.']
         package_info = {'schema': 'ddi-desktop-distribution/1', 'version': version(), 'target': target,
+                        'source': built_from,
                         'iconVariant': icon_variant,
                         'appSha256': sha(app.read_bytes()), 'appNativeDependencies': app_dependencies,
                         'videoHelper': (output / 'video').exists(), 'glibc': glibc}
