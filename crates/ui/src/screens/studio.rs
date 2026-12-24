@@ -2805,8 +2805,9 @@ mod tests {
             // and the knockout say the knockout in a stage of two. Then:
             // never in trouble's says a shock still to come, and last one
             // standing's what is still said after it; the knockout's that
-            // it is not said again after the play's end said it.)
-            (2586512, 3511885568949705721),
+            // it is not said again after the play's end said it, and last
+            // one standing's the same of it.)
+            (2587708, 5776036852145656697),
             "{}",
             &dump[..dump.len().min(4000)]
         );
