@@ -49,34 +49,24 @@ fn main() {
     let on_message = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
         let data = event.data();
         let get = |k: &str| Reflect::get(&data, &JsValue::from_str(k)).ok();
-        let id = get("id").unwrap_or(JsValue::UNDEFINED);
-        let text = get("text").and_then(|t| t.as_string()).unwrap_or_default();
-        let ext = get("ext").and_then(|t| t.as_string()).unwrap_or_default();
-        let places = |k: &str| -> Vec<usize> {
-            get(k)
-                .filter(|c| c.is_object())
-                .map(|c| Array::from(&c))
-                .map(|a| a.iter().filter_map(|v| v.as_f64()).map(|v| v as usize).collect())
+        let array = |k: &str| get(k).filter(|v| v.is_object()).map(|v| Array::from(&v));
+        let numbers = |k: &str| -> Vec<f64> {
+            array(k)
+                .map(|a| a.iter().filter_map(|v| v.as_f64()).collect())
                 .unwrap_or_default()
         };
-        // A chart's expectation by part (round E5b).
-        if let Some(index) = get("expect").and_then(|v| v.as_f64()) {
-            let bounds: Vec<i64> = get("bounds")
-                .filter(|c| c.is_object())
-                .map(|c| Array::from(&c))
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|v| v.as_f64())
-                        .map(|v| v as i64)
-                        .collect()
-                })
-                .unwrap_or_default();
-            let began = js_sys::Date::now();
-            let msg = Object::new();
-            set(&msg, "id", &id);
-            match ddi_chart::formats::sm::parse_simfile(&text, &ext.to_ascii_lowercase()) {
-                Ok(song) => {
+        let text = get("text").and_then(|t| t.as_string()).unwrap_or_default();
+        let ext = get("ext").and_then(|t| t.as_string()).unwrap_or_default();
+        let began = js_sys::Date::now();
+        let msg = Object::new();
+        set(&msg, "id", &get("id").unwrap_or(JsValue::UNDEFINED));
+        match ddi_chart::formats::sm::parse_simfile(&text, &ext.to_ascii_lowercase()) {
+            Ok(mut song) => {
+                if let Some(index) = get("expect").and_then(|v| v.as_f64()) {
+                    // A chart's expectation by part (round E5b).
                     let index = index as usize;
+                    let bounds: Vec<i64> =
+                        numbers("bounds").into_iter().map(|v| v as i64).collect();
                     if index < song.charts.len() {
                         let digest = song.chart_digest(index).to_string();
                         set(&msg, "digest", &JsValue::from_str(&digest));
@@ -97,24 +87,9 @@ fn main() {
                         }
                         Err(why) => set(&msg, "outside", &JsValue::from_str(&why)),
                     }
-                }
-                Err(e) => set(&msg, "error", &JsValue::from_str(&e.to_string())),
-            }
-            set(&msg, "ms", &JsValue::from(js_sys::Date::now() - began));
-            let _ = reply.post_message(&msg);
-            return;
-        }
-        // A song's curves for the player's level (round MC).
-        if let Some(wanted) = get("place").filter(|v| v.is_object()) {
-            let wanted: Vec<String> = Array::from(&wanted)
-                .iter()
-                .filter_map(|v| v.as_string())
-                .collect();
-            let began = js_sys::Date::now();
-            let msg = Object::new();
-            set(&msg, "id", &id);
-            match ddi_chart::formats::sm::parse_simfile(&text, &ext.to_ascii_lowercase()) {
-                Ok(song) => {
+                } else if let Some(wanted) = array("place") {
+                    // A song's curves for the player's level (round MC).
+                    let wanted: Vec<String> = wanted.iter().filter_map(|v| v.as_string()).collect();
                     let placed = Array::new();
                     for index in 0..song.charts.len() {
                         let digest = song.chart_digest(index).to_string();
@@ -132,64 +107,56 @@ fn main() {
                         placed.push(&Array::of2(&JsValue::from_str(&digest), &curve));
                     }
                     set(&msg, "placed", &placed);
-                }
-                Err(e) => set(&msg, "error", &JsValue::from_str(&e.to_string())),
-            }
-            set(&msg, "ms", &JsValue::from(js_sys::Date::now() - began));
-            let _ = reply.post_message(&msg);
-            return;
-        }
-        let charts = places("charts");
-        let estimates = places("estimates");
-        let began = js_sys::Date::now();
-        let msg = Object::new();
-        set(&msg, "id", &id);
-        match ddi_chart::formats::sm::parse_simfile(&text, &ext.to_ascii_lowercase()) {
-            Ok(mut song) => {
-                song.add_chart_versions();
-                let rated = Array::new();
-                for index in charts {
-                    let Some(chart) = song.charts.get(index) else {
-                        continue;
-                    };
-                    let entry = Array::new();
-                    entry.push(&JsValue::from(index as f64));
-                    entry.push(&JsValue::from_str(&song.chart_digest(index).to_string()));
-                    match ddi_msd::chart::chart_msd(&song, chart) {
-                        Some(v) => {
-                            let values = Array::new();
-                            for x in v {
-                                values.push(&JsValue::from(f64::from(x)));
+                } else {
+                    // Its charts' ratings and estimates, by their places
+                    // with the generated versions added.
+                    let places = |k: &str| numbers(k).into_iter().map(|v| v as usize);
+                    song.add_chart_versions();
+                    let rated = Array::new();
+                    for index in places("charts") {
+                        let Some(chart) = song.charts.get(index) else {
+                            continue;
+                        };
+                        let entry = Array::new();
+                        entry.push(&JsValue::from(index as f64));
+                        entry.push(&JsValue::from_str(&song.chart_digest(index).to_string()));
+                        match ddi_msd::chart::chart_msd(&song, chart) {
+                            Some(v) => {
+                                let values = Array::new();
+                                for x in v {
+                                    values.push(&JsValue::from(f64::from(x)));
+                                }
+                                entry.push(&values);
                             }
-                            entry.push(&values);
+                            None => {
+                                entry.push(&JsValue::NULL);
+                            }
                         }
-                        None => {
-                            entry.push(&JsValue::NULL);
+                        rated.push(&entry);
+                    }
+                    set(&msg, "rated", &rated);
+                    let estimated = Array::new();
+                    let began = js_sys::Date::now();
+                    for index in places("estimates") {
+                        if index >= song.charts.len() {
+                            continue;
                         }
+                        let entry = Array::new();
+                        entry.push(&JsValue::from(index as f64));
+                        entry.push(&JsValue::from_str(&song.chart_digest(index).to_string()));
+                        match ddi_rating::estimate_for_song_select(&song, index)
+                            .ok()
+                            .and_then(|e| serde_json::to_string(&e).ok())
+                        {
+                            Some(json) => entry.push(&JsValue::from_str(&json)),
+                            None => entry.push(&JsValue::NULL),
+                        };
+                        estimated.push(&entry);
                     }
-                    rated.push(&entry);
+                    set(&msg, "estimated", &estimated);
+                    let ms = js_sys::Date::now() - began;
+                    set(&msg, "estimateMs", &JsValue::from(ms));
                 }
-                set(&msg, "rated", &rated);
-                let estimated = Array::new();
-                let began = js_sys::Date::now();
-                for index in estimates {
-                    if index >= song.charts.len() {
-                        continue;
-                    }
-                    let entry = Array::new();
-                    entry.push(&JsValue::from(index as f64));
-                    entry.push(&JsValue::from_str(&song.chart_digest(index).to_string()));
-                    match ddi_rating::estimate_for_song_select(&song, index)
-                        .ok()
-                        .and_then(|e| serde_json::to_string(&e).ok())
-                    {
-                        Some(json) => entry.push(&JsValue::from_str(&json)),
-                        None => entry.push(&JsValue::NULL),
-                    };
-                    estimated.push(&entry);
-                }
-                set(&msg, "estimated", &estimated);
-                set(&msg, "estimateMs", &JsValue::from(js_sys::Date::now() - began));
             }
             Err(e) => set(&msg, "error", &JsValue::from_str(&e.to_string())),
         }
