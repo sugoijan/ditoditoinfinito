@@ -2441,6 +2441,167 @@ fn an_open_reduced_motion_chooser_follows_the_system() {
     );
 }
 
+/// The outputs a system lists, by their ids: `b` the speakers, `c` a
+/// display, any other a pair of headphones.
+fn outputs_of(ids: &[&str]) -> super::options_model::Outputs {
+    let output = |&id: &&str| crate::state::settings::SoundOutput {
+        id: id.into(),
+        name: match id {
+            "b" => "Speakers",
+            "c" => "Display",
+            _ => "Headphones",
+        }
+        .into(),
+    };
+    super::options_model::Outputs {
+        default: Some("Speakers".into()),
+        list: ids.iter().map(output).collect(),
+        listed: true,
+    }
+}
+
+/// The open Sound output chooser as its list changes under it: the focus
+/// stays on the output it is on, told by its id (one of its name may take
+/// its name's number), and at its place where that one went; what is
+/// picked there is what it says.
+#[test]
+fn the_outputs_chooser_keeps_its_focus_on_its_output_as_the_list_changes() {
+    use super::chooser::{Area, ChooserDialog, Host};
+    use super::options::OPTIONS_CHANGED;
+    use super::options_choosers::Entry;
+    use super::options_model::SOUND_OUTPUT;
+    use crate::message::Message;
+    storage::install(Rc::new(MemoryStore::default()));
+    assert!(ddi_l10n::set_language("en"));
+    let world = World {
+        platform: super::data::Platform::Desktop,
+        outputs: outputs_of(&["b", "m", "n"]),
+        ..World::default()
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        ..Settings::default()
+    };
+    let model = Rc::new(RefCell::new(OptionsModel::new(settings, world)));
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let entry = |m: &Rc<RefCell<OptionsModel>>| {
+        let entry = super::options_choosers::entry(&m.borrow(), SOUND_OUTPUT);
+        match entry {
+            Some(Entry::Tiles(spec)) => Some(spec),
+            _ => None,
+        }
+    };
+    let (m, p) = (model.clone(), model.clone());
+    let host = Host {
+        pick: Rc::new(move |id, value, _| {
+            p.borrow_mut().change(id, value);
+        }),
+        respec: Rc::new(move || entry(&m)),
+        sound: None,
+        clock: None,
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let spec = entry(&model).expect("its chooser");
+    h.push(ChooserDialog::new(env.clone(), spec, area, host));
+    h.run(0.2);
+    let on = |h: &Harness| {
+        let state = env.state.borrow();
+        let c = state.chooser.as_ref().expect("open");
+        assert_eq!(h.ui.focused(), Some(&*format!("Tile{}", c.focus)));
+        (c.focus, c.tiles[c.focus].clone())
+    };
+    let tell = |h: &mut Harness, ids: &[&str]| {
+        model.borrow_mut().world.outputs = outputs_of(ids);
+        h.ui.broadcast(Message::new(OPTIONS_CHANGED));
+        h.run(0.2);
+    };
+    let at = |i: usize, name: &str| (i, name.to_string());
+    assert_eq!(on(&h), at(0, "System default"));
+    h.key("ArrowRight", "ArrowRight");
+    h.key("ArrowRight", "ArrowRight");
+    assert_eq!(on(&h), at(2, "Headphones"));
+    // One comes before it, and one of its name takes its name.
+    tell(&mut h, &["c", "b", "m", "n"]);
+    assert_eq!(on(&h), at(3, "Headphones"));
+    tell(&mut h, &["a", "b", "m", "n"]);
+    assert_eq!(on(&h), at(3, "Headphones (2)"));
+    // Listed in another order, one before it gone.
+    tell(&mut h, &["m", "b", "n"]);
+    assert_eq!(on(&h), at(1, "Headphones"));
+    // The same names, another output under one of them.
+    tell(&mut h, &["k", "b", "m"]);
+    assert_eq!(on(&h), at(3, "Headphones (2)"));
+    // It goes: its place, the last there is.
+    tell(&mut h, &["k", "b"]);
+    assert_eq!(on(&h), at(2, "Speakers"));
+    // The one it is on is the one Enter chooses.
+    tell(&mut h, &["k", "c", "b"]);
+    assert_eq!(on(&h), at(3, "Speakers"));
+    h.key("Enter", "Enter");
+    let chosen = model.borrow().settings.sound_output.clone();
+    assert_eq!(chosen.map(|o| o.id).as_deref(), Some("b"));
+}
+
+/// Where the choices stay in place and one only says something else, or
+/// two have one name, the focus stays where it is.
+#[test]
+fn a_choosers_focus_stays_at_its_place_where_its_choices_do() {
+    use super::chooser::{Area, ChooserDialog, Host, Picture, Spec, Tile};
+    use super::options::OPTIONS_CHANGED;
+    use crate::message::Message;
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let spec_of = |names: &[&str]| {
+        let names = names.iter().map(|&n| ddi_l10n::UiText::data(n));
+        let row = super::options_model::choice("row", "Row", names, 0, "");
+        let tiles = (0..row.values().len())
+            .map(|i| Tile::of(&row, i, String::new(), Picture::words()))
+            .collect();
+        Spec::of_row(&row, tiles, [120.0, 0.0], 0)
+    };
+    let next = Rc::new(RefCell::new(None));
+    let n = next.clone();
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(move || n.borrow().clone()),
+        sound: None,
+        clock: None,
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let spec = spec_of(&["A", "B", "B"]);
+    h.push(ChooserDialog::new(env.clone(), spec, area, host));
+    h.run(0.2);
+    h.key("ArrowRight", "ArrowRight");
+    h.key("ArrowRight", "ArrowRight");
+    assert_eq!(h.ui.focused(), Some("Tile2"));
+    let mut tell = |names: &[&str]| {
+        *next.borrow_mut() = Some(spec_of(names));
+        h.ui.broadcast(Message::new(OPTIONS_CHANGED));
+        h.run(0.2);
+        h.ui.focused().map(str::to_string)
+    };
+    // Two of one name; every name another (a language).
+    assert_eq!(tell(&["A2", "B", "B"]).as_deref(), Some("Tile2"));
+    assert_eq!(tell(&["X", "Y", "Z"]).as_deref(), Some("Tile2"));
+    assert_eq!(tell(&["X", "Y", "Z2"]).as_deref(), Some("Tile2"));
+    assert_eq!(tell(&["X", "Y", "Z"]).as_deref(), Some("Tile2"));
+    // One listed late, before it.
+    assert_eq!(tell(&["W", "X", "Y", "Z"]).as_deref(), Some("Tile3"));
+}
+
 /// Each chooser's entry says which of its tiles move (round CH3): every
 /// Note colors tile, on one clock, each a showcase of the notes, the
 /// lanes the tile's width; Arrows' focused tile alone; the phrases and

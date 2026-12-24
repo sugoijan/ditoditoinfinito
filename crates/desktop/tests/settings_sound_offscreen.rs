@@ -503,6 +503,7 @@ fn calibration_pictures() {
             value,
             label: String::new(),
             note: String::new(),
+            key: String::new(),
             picture,
         };
         let spec = Spec {

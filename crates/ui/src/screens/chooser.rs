@@ -569,6 +569,10 @@ pub struct Tile {
     pub label: String,
     /// A line under the name where the choice needs one ("Imported").
     pub note: String,
+    /// What it stands for where its name may be another's too (a sound
+    /// output's id): by this, or by the name where empty, the focus finds
+    /// its tile again as the row's choices change.
+    pub key: String,
     pub picture: Picture,
 }
 
@@ -581,8 +585,14 @@ impl Tile {
             value: i,
             label: row.values()[i].clone(),
             note,
+            key: String::new(),
             picture,
         }
+    }
+
+    /// The same, standing for `key`.
+    pub fn standing_for(self, key: String) -> Tile {
+        Tile { key, ..self }
     }
 }
 
@@ -662,6 +672,14 @@ impl Spec {
             notes: 2,
             pointer: None,
         }
+    }
+
+    /// What tile `i` stands for: its row, and its key or else its name.
+    fn stands_for(&self, i: usize) -> Option<[&str; 3]> {
+        let t = self.tiles.get(i)?;
+        let row = &self.groups.get(t.group)?.id;
+        let name = t.key.is_empty().then_some(t.label.as_str());
+        Some([row, &t.key, name.unwrap_or_default()])
     }
 
     /// The chooser with only the groups whose rows `keep` says (the start
@@ -1675,8 +1693,11 @@ impl ChooserDialog {
     }
 
     /// The chooser's rows made again by its host: where a tile's name or
-    /// note or the lead says something else now, the tiles taken as made
-    /// and drawn again, the focus where it was; else nothing.
+    /// note or the lead says something else now, or a tile stands for
+    /// something else, the tiles taken as made and drawn again; else
+    /// nothing. The focus stays on what it was on, wherever its tile is
+    /// now (an output listed before it moves it on), and at its place
+    /// where that tile went.
     fn follow_rows(&mut self, root: &mut Actor, cx: &mut Cx) {
         if std::mem::take(&mut self.respecced) {
             return;
@@ -1685,14 +1706,19 @@ impl ChooserDialog {
             return;
         };
         let words = |s: &Spec| {
-            let tiles: Vec<(&str, &str)> = s.tiles.iter().map(|t| (t.label.as_str(), t.note.as_str())).collect();
-            (s.title.clone(), s.lead.clone(), format!("{tiles:?}"))
+            let tile = |t: &Tile| format!("{:?}", [&t.label, &t.note, &t.key]);
+            let tiles: Vec<String> = s.tiles.iter().map(tile).collect();
+            (s.title.clone(), s.lead.clone(), tiles)
         };
         if words(&spec) == words(&self.spec) {
             return;
         }
+        let was = self.spec.stands_for(self.focus);
+        // Its own place first: two tiles may have one name.
+        self.focus = (std::iter::once(self.focus).chain(0..spec.tiles.len()))
+            .find(|&i| was.is_some() && spec.stands_for(i) == was)
+            .unwrap_or(self.focus.min(spec.tiles.len().saturating_sub(1)));
         self.spec = spec;
-        self.focus = self.focus.min(self.spec.tiles.len().saturating_sub(1));
         self.ask_afresh(root, cx);
     }
 

@@ -272,6 +272,7 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
             value: 0,
             label: String::new(),
             note: String::new(),
+            key: String::new(),
             picture: super::options_calibration::still(&model.settings),
         };
         return Some(CardPicture::Tile(tile, super::options_calibration::NATURAL));
@@ -373,7 +374,10 @@ fn words_in(model: &OptionsModel, id: &str, rows: &[OptionDef], live: bool) -> O
         let choices = model.output_choices();
         let tiles = (choices.into_iter().enumerate())
             .take(row.values().len())
-            .map(|(i, c)| Tile::of(&row, i, c.note, Picture::words()))
+            .map(|(i, c)| {
+                let id = c.output.map_or_else(String::new, |o| o.id);
+                Tile::of(&row, i, c.note, Picture::words()).standing_for(id)
+            })
             .collect();
         return Some(Spec::of_row(&row, tiles, [OUTPUT_TILE, 0.0], 0));
     }
@@ -577,6 +581,7 @@ fn spec_in(
                     value: i,
                     label,
                     note,
+                    key: String::new(),
                     picture: if pump && key.is_none() {
                         borrowed(model.preview_settings_with(id, i))
                     } else {
@@ -599,6 +604,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: shown(model.preview_settings_with(id, i), PARAM_PICTURE),
                 });
             }
@@ -638,6 +644,7 @@ fn spec_in(
                     value: i,
                     label: bright.values()[i].clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: still("bg_brightness", i),
                 });
             }
@@ -650,6 +657,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: still("field_filter", i),
                 });
             }
@@ -689,6 +697,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: StillPicture::field_alone(settings, phrase, Some(over)),
                 });
             }
@@ -706,6 +715,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: Picture::Drawn(Rc::new(move |env, size, _| {
                         draw_words(env, words, size)
                     })),
@@ -746,6 +756,7 @@ fn spec_in(
                         value: i,
                         label: label.clone(),
                         note: String::new(),
+                        key: String::new(),
                         picture: super::options_touch::picture(rid, s, &layout),
                     });
                 }
@@ -778,6 +789,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: StillPicture::field_alone(
                         settings,
                         travel(4, TRAVEL_PICTURE),
@@ -813,6 +825,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture: Picture::Moving(Rc::new(move |env, picture, seconds, cx| {
                         draw_cursor(env, style, size, picture, seconds, cx)
                     })),
@@ -843,6 +856,7 @@ fn spec_in(
                     value: i,
                     label: label.clone(),
                     note: String::new(),
+                    key: String::new(),
                     picture,
                 });
             }

@@ -89,6 +89,7 @@ pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Optio
         value: 0,
         label: String::new(),
         note: String::new(),
+        key: String::new(),
         picture,
     };
     if id == "home.Multiplayer.others" {
