@@ -7,7 +7,7 @@ use ddi_engine::player::Results;
 use ddi_platform::DeviceProfile;
 use ddi_ui::state::history::{
     Autoplay, ChartKey, ClockSetup, Device, DrawSetup, Ending, OffsetSource, PlayRecord, PlaySetup,
-    RECORD_VERSION,
+    RECORD_VERSION, leave_out_no_plays,
 };
 use ddi_ui::state::settings::{OffsetProfile, Settings};
 
@@ -37,16 +37,12 @@ pub struct Played<'a> {
     pub app_version: &'a str,
 }
 
-/// The settings a play keeps: as stored, but for the sound output chosen
-/// by hand, which says nothing of the play (its clock names the output it
-/// ran on) and whose id is the player's device's own, in a record that
-/// can be exported and shared.
+/// The settings a play keeps: as stored, but for those that are no
+/// play's ([`leave_out_no_plays`]).
 fn kept_settings(p: &Played) -> serde_json::Value {
     let mut kept = (p.stored_settings.clone())
         .unwrap_or_else(|| serde_json::to_value(p.settings).unwrap_or_default());
-    if let Some(fields) = kept.as_object_mut() {
-        fields.remove("sound_output");
-    }
+    leave_out_no_plays(&mut kept);
     kept
 }
 
@@ -146,9 +142,10 @@ mod tests {
     use super::*;
 
     /// A play keeps every setting as stored, one this version does not
-    /// know too, but the sound output chosen by hand.
+    /// know too, but the sound output chosen by hand and the token the
+    /// uploads carry.
     #[test]
-    fn a_play_keeps_the_settings_without_the_sound_output_chosen() {
+    fn a_play_keeps_the_settings_without_what_is_no_plays() {
         let song = Song::generated(
             "",
             ddi_chart::TimingMap::constant(120.0, 0.0),
@@ -161,6 +158,7 @@ mod tests {
                 id: "test:one".into(),
                 name: "Output One".into(),
             }),
+            share_token: "token-1".into(),
             ..Settings::default()
         };
         let mut played = Played {
@@ -180,11 +178,14 @@ mod tests {
         let kept = kept_settings(&played);
         assert_eq!(kept["speed"], 2.5);
         assert!(!kept.to_string().contains("Output One"), "{kept}");
+        assert!(!kept.to_string().contains("token-1"), "{kept}");
         let mut stored = serde_json::to_value(&settings).unwrap();
         stored["a_field_added_later"] = 3.into();
         played.stored_settings = Some(stored.clone());
         let kept = kept_settings(&played);
-        stored.as_object_mut().unwrap().remove("sound_output");
+        for gone in ["sound_output", "share_token"] {
+            assert!(stored.as_object_mut().unwrap().remove(gone).is_some());
+        }
         assert_eq!(kept, stored);
         assert_eq!(kept["a_field_added_later"], 3);
     }

@@ -2,6 +2,7 @@
 //! once; the store is written behind it, and its answers come back
 //! through callbacks (`ddi_platform::history::Reply`).
 
+use std::borrow::Cow;
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -552,11 +553,52 @@ pub fn rework_entries(ids: &[String], entries: &[PlayEntry], song: &Song, asks: 
 /// not be.
 pub type Reworked = Vec<(String, Result<Judged, String>)>;
 
-/// One play a line, everything in it (`PlayEntry::to_json`).
+/// The settings no play keeps, by their names as stored, since a record
+/// can be exported and shared: the token the uploads carry, a secret, and
+/// the sound output chosen by hand, which says nothing of the play (its
+/// clock names the output it ran on) and whose id is the player's own
+/// device's.
+const NO_PLAYS: [&str; 2] = ["share_token", "sound_output"];
+
+/// Takes [`NO_PLAYS`] out of `settings`; whether any was there.
+pub fn leave_out_no_plays(settings: &mut serde_json::Value) -> bool {
+    let Some(fields) = settings.as_object_mut() else {
+        return false;
+    };
+    let had = fields.len();
+    fields.retain(|name, _| !NO_PLAYS.contains(&name.as_str()));
+    fields.len() < had
+}
+
+/// A kept play as it may leave the game: its record without what plays
+/// kept by older builds still have of [`NO_PLAYS`]. A record that does
+/// not read goes as it is, but where it names one: then without its text,
+/// which no import takes either way.
+fn to_give(entry: &PlayEntry) -> Cow<'_, PlayEntry> {
+    if !NO_PLAYS.iter().any(|name| entry.record.contains(name)) {
+        return Cow::Borrowed(entry);
+    }
+    let record = match serde_json::from_str::<serde_json::Value>(&entry.record) {
+        Ok(mut record) => {
+            if !(record.get_mut("settings")).is_some_and(leave_out_no_plays) {
+                return Cow::Borrowed(entry);
+            }
+            record.to_string()
+        }
+        Err(_) => String::new(),
+    };
+    Cow::Owned(PlayEntry {
+        record,
+        ..entry.clone()
+    })
+}
+
+/// One play a line, everything in it (`PlayEntry::to_json`) but the
+/// settings that are no play's.
 pub fn export_lines(entries: &[PlayEntry]) -> String {
     let mut out = String::new();
     for e in entries {
-        out.push_str(&e.to_json());
+        out.push_str(&to_give(e).to_json());
         out.push('\n');
     }
     out

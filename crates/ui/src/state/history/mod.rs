@@ -53,7 +53,7 @@ pub use origin::{
     MAX_ORIGIN_ID, MAX_ORIGIN_SONGS, MAX_ORIGIN_TEXT, OriginChart, OriginReach, PlayOrigin,
     PlayedBefore, PlayedBest,
 };
-pub use plays::{Plays, Reworked, export_lines, rework_entries};
+pub use plays::{Plays, Reworked, export_lines, leave_out_no_plays, rework_entries};
 pub use replay::{
     Ghost, GhostDelta, GhostRun, Refusal, Replay, ReplayCheck, ReplayProblem, Replaying,
     local_time, play_rows, plays_list,

@@ -34,6 +34,20 @@ fn kept(biases: &[f64]) -> (Rc<MemoryPlayStore>, Rc<Plays>) {
     (store, p)
 }
 
+/// A play kept before the uploads' token was left out of plays: its
+/// settings carry one, as an export of theirs did.
+fn kept_with_a_token() -> (Rc<MemoryPlayStore>, Rc<Plays>) {
+    let song = song();
+    let (store, p) = plays();
+    let (log, results) = play(&song, 0, &itg(), Some(0.0));
+    let time = 1_700_000_000_000.0;
+    let mut rec = record(&song, 0, &itg(), time, false);
+    rec.settings["share_token"] = "tok\"en-1".into();
+    p.record(play_id(time, 0), &rec, &log, &results, |r| r.unwrap())
+        .unwrap();
+    (store, p)
+}
+
 /// The history's export as one text.
 fn export(p: &Plays) -> String {
     let out = Rc::new(std::cell::RefCell::new(String::new()));
@@ -134,6 +148,60 @@ fn an_export_imported_elsewhere_comes_back_whole_and_judged_again() {
             assert_eq!(x, y);
         }
     }
+}
+
+/// The token the uploads carry is a secret: no export holds it, not of a
+/// play kept with one, and the play is otherwise the same.
+#[test]
+fn an_export_leaves_out_the_uploads_token_of_plays_kept_with_it() {
+    let (_, a) = kept_with_a_token();
+    let text = export(&a);
+    assert!(!text.contains("share_token"), "{text}");
+    assert!(!text.contains("en-1"), "{text}");
+    let (_, plain) = kept(&[0.0]);
+    assert_eq!(text, export(&plain));
+}
+
+/// A record that does not read as JSON goes out as its text, as before,
+/// but where a token may be in it.
+#[test]
+fn a_record_that_does_not_read_never_takes_a_token_out() {
+    let entry = |record: &str| PlayEntry {
+        id: play_id(1_700_000_000_000.0, 0),
+        summary: None,
+        record: record.into(),
+        log: Vec::new(),
+        timing: Vec::new(),
+    };
+    let line = export_lines(&[entry(r#"{"settings":{"share_token":"en-1""#)]);
+    assert!(!line.contains("en-1"), "{line}");
+    let v: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(v["record"], "");
+    let odd = entry(r#"{"settings":{"speed":2"#);
+    assert_eq!(
+        export_lines(std::slice::from_ref(&odd)),
+        format!("{}\n", odd.to_json())
+    );
+}
+
+/// An export made before that may hold its player's token: it is not kept
+/// by who imports it.
+#[test]
+fn an_import_leaves_out_a_token_the_file_holds() {
+    let stored = |store: &MemoryPlayStore| {
+        let (r, done) = answered();
+        store.records(vec![play_id(1_700_000_000_000.0, 0)], Box::new(done));
+        r.take().unwrap().unwrap().remove(0)
+    };
+    let (from, _) = kept_with_a_token();
+    let line = format!("{}\n", stored(&from).to_json());
+    assert!(line.contains("en-1"));
+    let (to, b) = plays();
+    assert_eq!(import(&b, line.as_bytes(), 64).imported, 1);
+    let kept = stored(&to);
+    let record: Value = serde_json::from_str(&kept.record).unwrap();
+    assert!(record["settings"].get("share_token").is_none());
+    assert_eq!(record["settings"]["a_field_added_later"][1], 2);
 }
 
 #[test]

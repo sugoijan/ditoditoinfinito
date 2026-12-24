@@ -368,8 +368,15 @@ pub fn read_line(text: &str) -> Result<Imported, Refused> {
         return Err(invalid(LineProblem::NotAPlayId));
     }
     // The record: a JSON object, of a format this build reads.
-    let value: serde_json::Value =
+    let mut value: serde_json::Value =
         serde_json::from_str(&entry.record).map_err(|_| invalid(LineProblem::RecordNotJson))?;
+    // An older build's export may hold its player's own.
+    if value
+        .get_mut("settings")
+        .is_some_and(super::leave_out_no_plays)
+    {
+        entry.record = value.to_string();
+    }
     let version = value
         .get("version")
         .and_then(serde_json::Value::as_u64)
