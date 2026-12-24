@@ -8,13 +8,13 @@
 //! (there are none yet), and its threshold and conditions are data
 //! ([`Rules`]) so that they can change without a new id.
 //!
-//! The game asks as a Freeplay play reaches its results
-//! (`ddi_ui::state::achievements`): it builds a [`FreeplayPlay`] from the
-//! finished play ([`FreeplayPlay::of`]) and hands it to a [`Progress`] with
-//! the history's clears and the halves of Hidden and Sudden it kept
+//! The game asks as a Freeplay play reaches its results and as a Battle
+//! stage's result is confirmed (`ddi_ui::state::achievements`). It builds
+//! a [`FreeplayPlay`] from the finished play ([`FreeplayPlay::of`]), or a
+//! [`Stage`] from the room's confirmed placements and the player's own
+//! play, and hands it to a [`Progress`], a Freeplay play's with the
+//! history's clears and the halves of Hidden and Sudden it kept
 //! ([`Halves`]); what is newly earned comes back as goal ids.
-//! Nothing asks for the Battle goals yet: a stage's hook would build a
-//! [`Stage`] once the stage's placements are confirmed.
 
 pub mod goals;
 pub mod play;

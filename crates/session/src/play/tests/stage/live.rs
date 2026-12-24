@@ -4471,3 +4471,47 @@ fn a_live_stage_starts_everyone_on_their_own_chart() {
     assert!(scores.windows(2).all(|w| w[0] >= w[1]), "{placed:?} {scores:?}");
     assert_eq!(play.details[&alice].start.as_deref(), Some("Easy"));
 }
+
+/// The Battle goals of a live stage: the winner's play carries the room's
+/// shocks as they went into it, and nothing is awarded until the room has
+/// everyone's run and confirms the stage, though the room decided it
+/// during the play or the player's own run is in.
+#[test]
+fn a_live_stages_goals_wait_for_the_rooms_result() {
+    use super::goals::{awarded, new_player};
+    use crate::battle::report_outcome;
+    use ddi_ui::state::achievements::Origin;
+    let song = bundled("beatucada");
+    new_player();
+    let r = Room::new(&[("alice", Intent::Play), ("bob", Intent::Play)], None);
+    let orders = pick_and_ready(&r, &song, true, LONG);
+    let mut plays = sessions(&r, &song, &orders, &[0.0, 0.0]);
+    let mut ended = play_out(&r, &mut plays, 200.0, |_, _| {});
+    let (_, mut alice) = ended[0].take().expect("Alice's play ended");
+    let (_, bob) = ended[1].take().expect("Bob's play ended");
+    let stage = alice.stage;
+    let shocks = plays[0].player.results().battle_mines.expect("attacked");
+    let own = alice.own.as_mut().expect("her play");
+    assert!(own.attacks && own.shocks_avoided > 0);
+    assert_eq!(
+        (own.shocks_hit, own.shocks_avoided),
+        (shocks.hit, shocks.avoided)
+    );
+    // The test's autoplayer stands in for her hands; Bob's stays one, so
+    // that only her device asks for a goal in this one storage.
+    assert_eq!(own.origin, Origin::Autoplay);
+    own.origin = Origin::Played;
+    let told = report_outcome(&mut r.rooms[0].borrow_mut(), alice);
+    assert!(told.taken.is_ok());
+    r.run(1.0);
+    assert!(!r.rooms[0].borrow().stage_confirmed(stage));
+    assert!(awarded().is_empty(), "Bob's run is not in yet");
+    let told = report_outcome(&mut r.rooms[1].borrow_mut(), bob);
+    assert!(told.taken.is_ok());
+    r.run(1.0);
+    assert!(r.rooms[0].borrow().stage_confirmed(stage));
+    let got = awarded();
+    for goal in ["BATTLE_FINISH", "BATTLE_SURVIVE", "BATTLE_DODGE"] {
+        assert!(got.iter().any(|g| g == goal), "{goal}: {got:?}");
+    }
+}

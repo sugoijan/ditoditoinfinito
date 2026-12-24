@@ -14,6 +14,7 @@ use ddi_engine::player::{PlayOptions, Player, Results};
 use ddi_engine::rules::Ruleset;
 use ddi_engine::{ConnectedPad, ControlBindings, FieldPlace, PadBindings};
 use ddi_platform::{AudioBackend, DeviceId, DeviceProfile, HostTime, RawInput};
+use ddi_ui::state::achievements::{Origin, OwnStage};
 use ddi_ui::state::history::{
     Ghost, GhostDelta, GhostRun, InputDevice, PlayLog, Replay, Replaying, RulesetKey,
 };
@@ -2623,7 +2624,22 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     pub fn take_stage_outcome(&mut self) -> Option<StageOutcome> {
         let mut o = self.stage_outcome.take()?;
         o.chat = self.chat.as_ref().and_then(crate::chat::ChatLayer::trouble);
+        if let Some(b) = self.battle.as_ref().filter(|_| !o.watched) {
+            let results = self.player.results_brief();
+            o.own = Some(OwnStage::of(self.origin(), b.has_attacks(), &results));
+        }
         Some(o)
+    }
+
+    /// Who made this play, as the goals ask it.
+    fn origin(&self) -> Origin {
+        if self.replay.is_some() {
+            Origin::Replay
+        } else if self.auto.is_some() {
+            Origin::Autoplay
+        } else {
+            Origin::Played
+        }
     }
 
     /// This session replays a kept play.

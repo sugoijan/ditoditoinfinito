@@ -59,6 +59,7 @@ use ddi_room::attacks::{AttackEvent, RosterSeat, SETTLEMENT, Settling, StageRost
 pub use ddi_room::attacks::{BlockReason, Targeting};
 use ddi_room::battle::decided;
 use ddi_room::{Entrant, Finisher, ParticipantId, Run, RunDetail, StageId};
+use ddi_ui::state::achievements::OwnStage;
 pub use ddi_ui::state::room::StageRules;
 pub use ddi_ui::state::room::AttackSummary;
 pub use ddi_ui::state::room::StageSetup;
@@ -220,6 +221,11 @@ pub struct StageOutcome {
     /// still has. Kept by their own client for the stage's results, never
     /// reported to the room. None for a play left, failed or watched.
     pub marks: Vec<ddi_library::announcer::BattleMark>,
+    /// The local player's own play as the Battle goals read it, beside
+    /// what the room confirms (`PlaySession::take_stage_outcome` sets it;
+    /// never reported to the room). None where they played none: a stage
+    /// watched, or left at its prompt.
+    pub own: Option<OwnStage>,
 }
 
 /// A moment of the battle for the local player, as its queue holds it
@@ -2698,6 +2704,11 @@ impl Battle {
             .map(|(targeting, reason)| Waiting { targeting, reason })
     }
 
+    /// The stage is played with attacks.
+    pub fn has_attacks(&self) -> bool {
+        self.setup.battle.attacks()
+    }
+
     /// The local player's attack policy as they have it now, where the
     /// battle has attacks: what the label by the power bar says (none
     /// once out or after a confirmed win, as the bar).
@@ -2999,6 +3010,7 @@ impl Battle {
                 watched,
                 chat: None,
                 marks,
+                own: None,
             };
         }
         let (ranking, drawn) = self.rank_now(&self.entrants_as((!watched).then_some(mine)));
@@ -3017,6 +3029,7 @@ impl Battle {
             watched,
             chat: None,
             marks,
+            own: None,
         }
     }
 
@@ -3299,6 +3312,9 @@ fn report_quietly(room: &mut RoomClient, outcome: StageOutcome) -> Reported {
     room.set_stage_summary(outcome.stage, outcome.summary);
     room.set_chat_trouble(outcome.stage, outcome.chat);
     room.set_stage_marks(outcome.stage, outcome.marks);
+    if let Some(own) = outcome.own {
+        room.set_own_stage(outcome.stage, own);
+    }
     let taken = room.saying_refusal(|room| {
         room.report_played(
             outcome.stage,
@@ -3410,6 +3426,7 @@ pub fn forfeit(
         watched: me.is_none(),
         chat: None,
         marks: Vec::new(),
+        own: None,
     })
 }
 
