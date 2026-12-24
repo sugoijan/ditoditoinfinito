@@ -78,19 +78,47 @@ def remapping(env, root=ROOT):
             [(root, '/ddi'), (cargo_home(env, root), '/cargo'), (sources, f'/rustc/{commit}')]]
 
 
-def with_flags(command, env, target, flags):
-    """`command`, a Cargo build for this computer, and its environment with
-    `flags` for the compiler after those the build has already. Cargo reads
-    them from one place alone (`CARGO_ENCODED_RUSTFLAGS`, else `RUSTFLAGS`,
-    else its configuration's for the target, else `build.rustflags`), so
-    they go where they are; the configuration's for the target, which this
-    checkout's could be, Cargo joins itself."""
+def configurations(env, root=ROOT):
+    """The configuration files a Cargo run in `root` with `env` reads, each
+    with what it says: those of `root` and of the folders above it, Cargo's
+    home's, and the ones these include."""
+    files = [folder / name for folder in [*(up / '.cargo' for up in (root, *root.parents)), cargo_home(env, root)]
+             for name in ('config', 'config.toml')]
+    read = {}
+    for file in files:
+        if file not in read and file.is_file():
+            read[file] = tomllib.loads(file.read_text(encoding='utf-8'))
+            files += [file.parent / (included if isinstance(included, str) else included['path'])
+                      for included in read[file].get('include', [])]
+    return read
+
+
+def with_flags(command, env, target, flags, root=ROOT):
+    """`command`, a Cargo build in `root` for this computer, and its
+    environment with `flags` for the compiler after those the build has
+    already. Cargo reads them from one place alone
+    (`CARGO_ENCODED_RUSTFLAGS`, else `RUSTFLAGS`, else its configuration's
+    for the target, else `build.rustflags`), so they go where they are; the
+    configuration's for the target, which this checkout's could be, Cargo
+    joins itself. A builder's own `build.rustflags` would be left out, for
+    `flags` are the target's: it is refused, saying where it would be kept,
+    unless the target has flags of the builder's already (Cargo leaves
+    `build.rustflags` out of every build then)."""
     env = dict(env)
     if 'CARGO_ENCODED_RUSTFLAGS' in env:
         given = [flag for flag in env['CARGO_ENCODED_RUSTFLAGS'].split('\x1f') if flag]
     elif 'RUSTFLAGS' in env:
         given = env['RUSTFLAGS'].split()
     else:
+        read = configurations(env, root)
+        variable = f'CARGO_TARGET_{target.upper().replace("-", "_")}_RUSTFLAGS'
+        left_out = ['CARGO_BUILD_RUSTFLAGS'] if env.get('CARGO_BUILD_RUSTFLAGS', '').strip() else []
+        left_out += [str(file) for file, says in read.items() if says.get('build', {}).get('rustflags')]
+        if left_out and not env.get(variable, '').strip() and not any(
+                says.get('target', {}).get(target, {}).get('rustflags') for says in read.values()):
+            raise ValueError(f"Cargo would leave this computer's build.rustflags ({', '.join(left_out)}) out of the "
+                             "package's build, which has flags for its target: set them for the target too, as "
+                             f'target.{target}.rustflags or in {variable}')
         # A JSON list of strings is TOML too.
         return command + ['--config', f'target.{target}.rustflags={json.dumps(flags, ensure_ascii=False)}'], env
     env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(given + flags)

@@ -345,8 +345,12 @@ class BuildersFolders(unittest.TestCase):
         command, flags = ['cargo', 'build'], ['--remap-path-prefix=/home/a "b"\\ü=/ddi', '-Cx']
         def told(env):
             before = dict(env)
-            result = package.with_flags(command, env, 'some-target', flags)
+            with tempfile.TemporaryDirectory() as directory:
+                # Not this computer's own configuration.
+                result = package.with_flags(command, {'CARGO_HOME': directory, **env}, 'some-target', flags,
+                                            Path(directory))
             self.assertEqual(env, before)
+            result[1].pop('CARGO_HOME')
             return result
         # Cargo joins its configuration's with these.
         plain, env = told({'PATH': 'x'})
@@ -359,6 +363,46 @@ class BuildersFolders(unittest.TestCase):
         self.assertEqual(told({'RUSTFLAGS': '-Cno', 'CARGO_ENCODED_RUSTFLAGS': '--cfg\x1fa b'}),
                          (command, {'RUSTFLAGS': '-Cno',
                                     'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(['--cfg', 'a b', *flags])}))
+
+    def test_flags_that_cargo_would_leave_out_are_refused(self):
+        package = load(HERE / 'package.py')
+        def told(root, env):
+            return package.with_flags(['cargo', 'build'], {'CARGO_HOME': str(root / 'cargo'), **env},
+                                      'some-new-target', ['-Cx'], root / 'above/game')
+        build = '[build]\nrustflags = ["-Clink-arg=-L/opt"]\n'
+        for at in ['above/game/.cargo/config.toml', 'above/.cargo/config', 'cargo/config.toml']:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'above/game').mkdir(parents=True)
+                file = root / at
+                file.parent.mkdir(exist_ok=True)
+                # None at all, and one no Cargo run there reads.
+                file.write_text('[build]\njobs = 4\nrustflags = []\n')
+                (root / 'config.toml').write_text(build)
+                self.assertEqual(told(root, {'CARGO_BUILD_RUSTFLAGS': ' '})[0][2], '--config')
+                with self.assertRaises(ValueError) as refused:
+                    told(root, {'CARGO_BUILD_RUSTFLAGS': '-Cz'})
+                self.assertIn('build.rustflags (CARGO_BUILD_RUSTFLAGS)', str(refused.exception))
+                file.write_text(build)
+                with self.assertRaises(ValueError) as refused:
+                    told(root, {})
+                said = str(refused.exception)
+                self.assertIn(f'build.rustflags ({file})', said)
+                self.assertIn('target.some-new-target.rustflags or in CARGO_TARGET_SOME_NEW_TARGET_RUSTFLAGS', said)
+                # As it says: with the target's own, Cargo joins those.
+                told(root, {'CARGO_TARGET_SOME_NEW_TARGET_RUSTFLAGS': '-Cz'})
+                file.write_text(build + '[target.some-new-target]\nrustflags = ["-Cy"]\n')
+                told(root, {})
+                file.write_text(build)
+                # Cargo reads neither where the environment has flags.
+                self.assertIn('CARGO_ENCODED_RUSTFLAGS', told(root, {'RUSTFLAGS': '-Cz'})[1])
+                # One that another file includes.
+                file.write_text('include = ["one.toml", {path = "two.toml", optional = true}]\n')
+                file.with_name('one.toml').write_text('')
+                told(root, {})
+                file.with_name('two.toml').write_text(build)
+                with self.assertRaisesRegex(ValueError, 'two.toml'):
+                    told(root, {})
 
     def test_every_spelling_of_the_builder_s_home_is_seen(self):
         package = load(HERE / 'package.py')
