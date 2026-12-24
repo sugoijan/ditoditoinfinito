@@ -34,16 +34,14 @@ use super::history::{History, InputDevice, PlayEntry, PlayRecord, PlaySummary, W
 #[cfg(doc)]
 use super::settings::Settings;
 
-/// A play's weight halves with every this many newer ones (PROPOSED: in
-/// the study of one player's kept plays, 3 to 30 did about the same).
+/// A play's weight halves with every this many newer ones (PROPOSED).
 pub const HALVES_EVERY: f64 = 10.0;
 
 /// The most a press is moved either way, seconds (PROPOSED).
 pub const CAP: f64 = 0.030;
 
-/// The fewest plays of a kind a correction is made from (PROPOSED). Plays'
-/// centers lay about 10 ms apart in that study, so a mean of five strays
-/// by some 5 ms.
+/// The fewest plays of a kind a correction is made from (PROPOSED): one
+/// play's center strays a good deal from the next one's.
 pub const FROM: usize = 5;
 
 /// The fewest taps hit with a kind for a play's center to count
