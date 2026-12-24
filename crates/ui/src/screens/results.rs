@@ -2461,8 +2461,9 @@ impl Screen for ResultsScreen {
             self.tell_landed(cx, Landed::Revealed);
         }
         if let Some(pointer) = self.skips(input) {
-            // A press on a tab stops a stage's view moving to its
-            // standings by itself, and does what it says too (round RT).
+            // A press on a tab of a stage's results does what it says too,
+            // and stops the view moving to its standings by itself (round
+            // RT).
             let tab = self.stage_tab_press(input, cx);
             if self.reveal.is_some() {
                 self.finish_reveal(root, cx, Landed::Skipped);

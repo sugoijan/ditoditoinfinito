@@ -1021,7 +1021,7 @@ fn a_phones_table_drops_columns() {
 /// A stage the player watched (`watch-v0`): its results have no play of
 /// their own. The left side names the stage's winner where the grade and
 /// the judgments would be and says they watched; the standings list the
-/// competitors alone; there is no Graphs tab, and Right changes nothing.
+/// competitors alone; there is no Graphs tab, Stats the last there is.
 #[test]
 fn a_watched_stages_results_name_the_winner_and_have_no_graphs() {
     combined(true);
@@ -1085,14 +1085,18 @@ fn a_watched_stages_results_name_the_winner_and_have_no_graphs() {
     assert!(there(&h, "Watched.Winner0.Stars"), "a CPU's stars");
     // No grade, no judgments of their own.
     assert!(!there(&h, "ScoreBox") && !there(&h, "Judgement0"));
-    // One tab: the standings; Right and the shoulders change nothing.
+    // The standings and Stats: the shoulders and Right go no further.
     assert!(there(&h, "Tab.Standings") && !there(&h, "Tab.Graphs"));
-    h.key("ArrowRight", "ArrowRight");
-    h.run(0.3);
-    h.pad(MenuAction::Next, true);
-    h.pad(MenuAction::Next, false);
-    h.run(0.3);
-    assert_eq!(view(&env).tab, Tab::Standings);
+    assert_eq!(v.tabs, [Tab::Standings, Tab::Stats]);
+    h.run(AT_REST);
+    for _ in 0..2 {
+        h.pad(MenuAction::Next, true);
+        h.pad(MenuAction::Next, false);
+        h.run(0.3);
+        h.key("ArrowRight", "ArrowRight");
+        h.run(0.3);
+        assert_eq!(view(&env).tab, Tab::Stats);
+    }
     assert!(!there(&h, "Panel.Life"));
     // A phone's: the same, in its one column.
     let mut phone = Harness::new(super::COMPACT, [390.0, 844.0], 1.0, TextMode::Own);
@@ -2058,6 +2062,57 @@ fn a_press_on_a_tab_stops_the_move() {
         (v.tab, v.auto.as_str(), v.reorder.as_str()),
         (Tab::Standings, "off", "moving")
     );
+    super::results::forget_tab();
+}
+
+/// A press on a tab while the lines move skips the movement and changes
+/// the tab alike whether or not the view still has a move of its own to
+/// make: before it (an earlier stage's Stage tab), after it (the slide on
+/// the Standings), and where there is none (the match's last stage, which
+/// opens on the Standings; another tab remembered; Combined).
+#[test]
+fn a_press_on_a_tab_changes_it_while_the_lines_move() {
+    let env = env();
+    let (middle, middle_order) = middle_stage(true);
+    let last = practice_with(3, 3, true);
+    play(&last, &[&[1], &[2], &[0], &[3]], &descending);
+    play(&last, &[&[0], &[3], &[2], &[1]], &descending);
+    let last_order = play(&last, &[&[0], &[3], &[2], &[1]], &descending);
+    // (The view's own move comes on frame 81.)
+    for (case, at, open, split) in [
+        ("an earlier stage, before the move", 60, Tab::Stage, true),
+        ("an earlier stage, during the slide", 90, Tab::Stage, true),
+        ("an earlier stage on Standings", 60, Tab::Standings, true),
+        ("an earlier stage, combined", 60, Tab::Standings, false),
+        ("the last stage", 60, Tab::Stage, true),
+        ("the last stage, combined", 60, Tab::Stage, false),
+    ] {
+        let (room, order) = if case.starts_with("the last") {
+            (&last, &last_order)
+        } else {
+            (&middle, &middle_order)
+        };
+        for (press, to) in [("Tab.Stats", Tab::Stats), ("Tab.Graphs", Tab::Graphs)] {
+            combined(!split);
+            super::results::choose_tab(open);
+            // Moving until the press.
+            let (_h, _) = split_timeline(&env, room, order, false, None, at);
+            assert_eq!(view(&env).reorder, "moving", "{case}");
+            super::results::choose_tab(open);
+            let (_h, log) = split_timeline(&env, room, order, false, Some((at, press)), at + 1);
+            assert_eq!(frame_of(&log, "Pressed"), Some(at), "{case}: {log:?}");
+            let v = view(&env);
+            assert_eq!((v.tab, v.reorder.as_str()), (to, "after"), "{case}, {press}");
+        }
+        // By a key too: Left from the last stage's Standings.
+        if case == "the last stage" {
+            super::results::forget_tab();
+            let (_h, _) = split_timeline(&env, room, order, false, Some((at, "ArrowLeft")), at + 1);
+            let v = view(&env);
+            assert_eq!((v.tab, v.reorder.as_str()), (Tab::Stage, "after"), "{case}");
+        }
+    }
+    combined(false);
     super::results::forget_tab();
 }
 

@@ -43,9 +43,10 @@
 //! the frame the slide begins and the announcer's line of it is asked
 //! for (under reduced motion, a plain change of tab when it would have
 //! begun); a press on a tab or a key that changes it, before or during,
-//! stops that for this showing (and does what it says); any other press
-//! shows the end at once, the Standings at rest. The reveal's and the
-//! announcer's times are those before the round
+//! stops that for this showing, shows the lines at rest and does what it
+//! says (so too where no move is to come: the last stage's results); any
+//! other press shows the end at once, the Standings at rest. The reveal's
+//! and the announcer's times are those before the round
 //! (`results_stage_tests::the_reveal_and_the_announcer_keep_their_times`),
 //! whichever tab shows (review 7, proposed): the reorder, the announcer's
 //! lines of it and the room's results seen run by the same clock on
@@ -2970,16 +2971,15 @@ impl ResultsScreen {
             .is_some_and(|sm| matches!(sm.auto, Auto::Pending(Some(_))))
     }
 
-    /// A press on a tab or a key that changes it (round RT), where the
-    /// view's move to the Standings is still to come: it stops the move,
-    /// and says so (true).
+    /// Whether `input` is a press on a tab or a key that changes it
+    /// (round RT), which does what it says over a reveal or a reorder it
+    /// skips too, whichever tab shows (the match's last stage opens on the
+    /// Standings, with no move to come); the view's move to the Standings,
+    /// where it is still to come, is stopped by it.
     pub(super) fn stage_tab_press(&mut self, input: &Input, cx: &Cx) -> bool {
         let Some(sm) = &mut self.stage else {
             return false;
         };
-        if !matches!(sm.auto, Auto::Pending(_)) {
-            return false;
-        }
         let on_tab = |name: &str| Tab::of_button(name).is_some();
         let tab = match input {
             Input::Menu {
@@ -2999,7 +2999,7 @@ impl ResultsScreen {
             } => Tab::ALL.iter().any(|tab| t.within(tab.button())),
             _ => false,
         };
-        if tab {
+        if tab && matches!(sm.auto, Auto::Pending(_)) {
             sm.auto = Auto::Stopped;
             // Said even where the tab stays (Left on the first).
             self.stage_publish();
