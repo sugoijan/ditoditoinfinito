@@ -76,7 +76,7 @@ fn a_steam_launch_s_signs_still_resolve_standalone() {
     let s = services::current();
     assert_eq!(s.identity(), Identity::None);
     assert_eq!(s.capabilities(), Capabilities::NONE);
-    assert!(!s.unlock("FREEPLAY_CLEAR"));
+    assert_eq!(s.unlock("FREEPLAY_CLEAR"), None);
     assert_eq!(
         ddi_desktop::store::default_path(),
         profile::personal_in(Profile::Standalone, profile::Personal::Storage)

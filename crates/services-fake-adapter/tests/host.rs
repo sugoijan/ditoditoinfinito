@@ -377,7 +377,7 @@ fn a_working_adapter_offers_what_it_says_once_started() {
     // Nothing before it starts.
     assert_eq!(adapter.identity(), Identity::Unknown);
     assert_eq!(adapter.capabilities(), Capabilities::NONE);
-    assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+    assert_eq!(adapter.unlock("FREEPLAY_CLEAR"), None);
     assert!(adapter.initialize());
     assert_eq!(
         adapter.identity(),
@@ -400,15 +400,15 @@ fn a_working_adapter_offers_what_it_says_once_started() {
         adapter.poll(),
         [Event::AccountChanged { generation: 1 }, Event::OverlayShown]
     );
-    assert!(adapter.unlock("FREEPLAY_CLEAR"));
-    assert!(adapter.request_text_entry(field()));
+    // Each done by the id it was given.
+    let goal = adapter.unlock("FREEPLAY_CLEAR").expect("taken");
+    let text = adapter.request_text_entry(field()).expect("taken");
+    assert!(goal != 0 && text != 0 && goal != text);
     assert!(adapter.poll().is_empty());
-    let done = adapter.done();
-    assert_eq!(done.len(), 2);
-    assert!(done.iter().all(|&(id, taken)| id != 0 && taken));
+    assert_eq!(adapter.done(), [(goal, true), (text, true)]);
     adapter.shutdown();
     assert_eq!(adapter.capabilities(), Capabilities::NONE);
-    assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+    assert_eq!(adapter.unlock("FREEPLAY_CLEAR"), None);
 }
 
 /// The adapter is read as it starts and once a poll: whatever a frame
@@ -428,7 +428,7 @@ fn the_adapter_is_read_once_a_poll() {
         for _ in 0..3 {
             assert!(adapter.capabilities().achievements);
             assert!(adapter.overlay_shown());
-            assert!(adapter.unlock("FREEPLAY_CLEAR"));
+            assert!(adapter.unlock("FREEPLAY_CLEAR").is_some());
             adapter.done();
             // Each read of this adapter raises the generation by one.
             assert_eq!(now(), frame);
@@ -490,7 +490,7 @@ fn the_requests_kept_are_bounded() {
         let adapter = Adapter::load(&package()).unwrap();
         assert!(adapter.initialize());
         for _ in 0..REQUESTS_MOST + more {
-            assert!(adapter.unlock("FREEPLAY_CLEAR"));
+            assert!(adapter.unlock("FREEPLAY_CLEAR").is_some());
             let _ = adapter.poll();
         }
         assert_eq!(adapter.requests_dropped(), more as u64, "{mode}");
@@ -542,7 +542,7 @@ fn nothing_is_called_once_the_services_are_over() {
         adapter.restart_check();
         let started = adapter.initialize();
         assert_eq!(started, mode == "working");
-        assert_eq!(adapter.unlock("FREEPLAY_CLEAR"), started);
+        assert_eq!(adapter.unlock("FREEPLAY_CLEAR").is_some(), started);
         adapter.shutdown();
         assert_eq!(called(), first, "{mode}");
         for _ in 0..2 {
@@ -580,7 +580,7 @@ fn what_an_older_account_asked_is_dropped() {
     );
     adapter.poll();
     // Asked under generation 1; the account changes before it is done.
-    assert!(adapter.unlock("SONG_VARIETY"));
+    assert!(adapter.unlock("SONG_VARIETY").is_some());
     assert_eq!(adapter.poll(), [Event::AccountChanged { generation: 2 }]);
     assert!(
         adapter.done().is_empty(),
@@ -594,7 +594,7 @@ fn what_an_older_account_asked_is_dropped() {
         }
     );
     // Asked under generation 2: done.
-    assert!(adapter.unlock("SONG_VARIETY"));
+    assert!(adapter.unlock("SONG_VARIETY").is_some());
     assert!(adapter.poll().is_empty());
     assert_eq!(adapter.done().len(), 1);
 }
@@ -607,7 +607,7 @@ fn a_request_s_end_under_a_generation_to_come_is_dropped() {
         let _turn = turn(mode);
         let adapter = Adapter::load(&package()).unwrap();
         assert!(adapter.initialize());
-        assert!(adapter.unlock("SONG_VARIETY"));
+        assert!(adapter.unlock("SONG_VARIETY").is_some());
         assert_eq!(adapter.poll().len(), 2, "{mode}: the start's events alone");
         assert_eq!(adapter.done().len(), done, "{mode}");
         assert_eq!(
@@ -632,7 +632,7 @@ fn online_capabilities_fail_closed() {
         let c = adapter.capabilities();
         assert!(!c.online_identity && !c.achievements);
         assert!(c.overlay);
-        assert!(!adapter.unlock("FREEPLAY_CLEAR"));
+        assert_eq!(adapter.unlock("FREEPLAY_CLEAR"), None);
     }
     // Not started: nothing at all.
     {
@@ -641,7 +641,7 @@ fn online_capabilities_fail_closed() {
         assert!(!adapter.initialize());
         assert_eq!(adapter.identity(), Identity::Unknown);
         assert_eq!(adapter.capabilities(), Capabilities::NONE);
-        assert!(!adapter.request_text_entry(field()));
+        assert_eq!(adapter.request_text_entry(field()), None);
     }
     // Another major version: no adapter, so the game has none of its
     // services, as with no adapter at all.

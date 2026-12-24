@@ -700,7 +700,8 @@ impl Adapter {
         }
     }
 
-    fn submit(&self, kind: u32, data: &[u8]) -> bool {
+    /// A request handed to the adapter: its id, where the adapter took it.
+    fn submit(&self, kind: u32, data: &[u8]) -> Option<u64> {
         let generation = self.state.borrow().generation;
         let request = abi::Request {
             kind,
@@ -714,12 +715,12 @@ impl Adapter {
         // adapter keep no pointer to them.
         let id = unsafe { (self.functions.submit)(&request) };
         if id == 0 {
-            return false;
+            return None;
         }
         let mut state = self.state.borrow_mut();
         let full = keep(&mut state.pending, (id, generation));
         state.forgotten += full;
-        true
+        Some(id)
     }
 }
 
@@ -759,17 +760,20 @@ impl Services for Adapter {
         }
     }
 
-    fn unlock(&self, goal: &str) -> bool {
-        self.capabilities().achievements && self.submit(abi::request::UNLOCK, goal.as_bytes())
+    fn unlock(&self, goal: &str) -> Option<u64> {
+        if !self.capabilities().achievements {
+            return None;
+        }
+        self.submit(abi::request::UNLOCK, goal.as_bytes())
     }
 
     fn overlay_shown(&self) -> bool {
         self.state.borrow().overlay
     }
 
-    fn request_text_entry(&self, field: TextField) -> bool {
+    fn request_text_entry(&self, field: TextField) -> Option<u64> {
         if !self.capabilities().text_entry {
-            return false;
+            return None;
         }
         let mut data = Vec::with_capacity(17);
         for v in [field.x, field.y, field.width, field.height] {
