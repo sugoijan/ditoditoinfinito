@@ -343,11 +343,14 @@ impl Heard {
 
 /// The web's wait for one sound context to run and say its output's delay,
 /// before the output is looked at. What it waited for in vain it does not
-/// wait for again.
+/// wait for again, but once for a context that ran after all
+/// ([`Self::ran_after_all`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wait {
     /// Whether the context ran as the last wait ended in vain.
     ran_in_vain: Option<bool>,
+    /// It ran after all, and was given its second wait.
+    second: bool,
 }
 
 impl Wait {
@@ -359,6 +362,17 @@ impl Wait {
     /// The wait ended (over, or as long as it may be) with this.
     pub fn ended(&mut self, heard: Option<Heard>) {
         self.ran_in_vain = heard.filter(|h| !h.says_all()).map(|h| h.running);
+    }
+
+    /// The context runs now: where the last wait ended before it did, it is
+    /// waited for again, once in its life. An output late at every resume
+    /// thus costs two waits and none after, and is not asked about while
+    /// that context lives.
+    pub fn ran_after_all(&mut self) {
+        if self.ran_in_vain == Some(false) && !self.second {
+            self.ran_in_vain = None;
+            self.second = true;
+        }
     }
 }
 
@@ -1009,6 +1023,41 @@ mod tests {
         // Resumed after a wait that ran out as it ran: it is starting.
         wait.ended(context(true, Some(0.0)));
         assert!(!wait.over(context(false, Some(0.0))));
+    }
+
+    /// A context that ran only after its wait is waited for once more,
+    /// however often it is late, and another one anew; one that did run in
+    /// its wait has nothing to make up for.
+    #[test]
+    fn a_context_late_at_every_resume_is_waited_for_twice() {
+        let context = |running, delay| Some(Heard { running, delay });
+        let late = context(false, Some(0.0));
+        let mut wait = Wait::default();
+        for again in [true, false, false] {
+            wait.ended(late);
+            assert!(wait.over(late), "it may never run");
+            // It runs as its page goes, which may be said twice.
+            wait.ran_after_all();
+            assert_eq!(!wait.over(late), again);
+            wait.ran_after_all();
+            assert_eq!(!wait.over(late), again);
+        }
+        assert!(!Wait::default().over(late), "another context");
+        // It ran in time and said its delay: over as soon as it does again.
+        let says = context(true, Some(0.03));
+        let mut wait = Wait::default();
+        wait.ended(says);
+        wait.ran_after_all();
+        assert!(wait.over(says));
+        wait.ended(late);
+        wait.ran_after_all();
+        assert!(!wait.over(late), "late for the first time");
+        // It ran and never said one: not for want of running.
+        let silent = context(true, Some(0.0));
+        let mut wait = Wait::default();
+        wait.ended(silent);
+        wait.ran_after_all();
+        assert!(wait.over(silent));
     }
 
     #[test]

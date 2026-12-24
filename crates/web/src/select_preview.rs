@@ -149,8 +149,7 @@ fn heard(audio: &WebAudio) -> Heard {
 
 /// The output the context made in this gesture ([`gesture`]) plays on,
 /// once it runs and says its latency (a moment; what one context does not
-/// do is waited for once, until it did and the page suspended it); `None`
-/// where none runs.
+/// do is not waited for at every press, [`Wait`]); `None` where none runs.
 pub(crate) async fn output() -> Option<ddi_platform::DeviceFingerprint> {
     crate::web::audio::until_latency(|| {
         STATE.with(|s| {
@@ -342,7 +341,7 @@ pub(crate) fn hand_over(in_gesture: bool) -> Option<WebAudio> {
 pub(crate) fn close() {
     stop();
     STATE.with(|s| {
-        let mut s = s.borrow_mut();
+        let s = &mut *s.borrow_mut();
         s.wanted = None;
         s.buffer = None;
         // A decode in flight ends (its worker with it) and keeps nothing.
@@ -351,18 +350,12 @@ pub(crate) fn close() {
         s.fetched = None;
         s.failed = None;
         if let Some(a) = &s.audio {
-            // It runs after all, though a wait ended before it did: waited
-            // for again after this ([`output`]). One that never ran is not,
-            // whoever holds it back.
-            let not_running = Heard {
-                running: false,
-                delay: None,
-            };
-            let ran_late = a.running() && s.wait.over(Some(not_running));
-            a.suspend_now();
-            if ran_late {
-                s.wait = Wait::default();
+            // It may have run only after a wait for it ([`output`]). One
+            // that never ran is not waited for again, whoever holds it back.
+            if a.running() {
+                s.wait.ran_after_all();
             }
+            a.suspend_now();
         }
     });
 }
