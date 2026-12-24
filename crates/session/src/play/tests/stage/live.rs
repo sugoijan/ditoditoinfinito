@@ -1005,7 +1005,9 @@ fn a_failure_played_on_keeps_its_time_as_the_stream_goes_on() {
 /// that still runs: the knockout was fixed as her marks were read there,
 /// so the win's line is said in the frame of the decision and as the mark
 /// has it, never held for news that comes after her play's end. Bob going
-/// out after her last note, then failed long before under Play on.
+/// out after her last note, then failed long before under Play on: her
+/// play's end has said "Knockout!" as her mark there, and the win does not
+/// say it again.
 #[test]
 fn a_win_online_decided_after_the_marks_were_read_waits_for_nothing() {
     use ddi_room::AtEasiest;
@@ -1015,15 +1017,16 @@ fn a_win_online_decided_after_the_marks_were_read_waits_for_nothing() {
     let end = last + 290;
     let out = Scripted::new(&song, 0, 200_000, Some(end));
     let failed = failed_on(&song, clear - 2, end);
+    let standing = ["gameplay cleared", "battle last one standing"];
     let cases = [
-        (out, AtEasiest::Out, "battle last one standing", false),
-        (failed, AtEasiest::PlayOn, "battle mark knockout", true),
+        (out, AtEasiest::Out, &standing[..], false),
+        (failed, AtEasiest::PlayOn, &["battle mark knockout"], true),
     ];
-    for (bob, life_out, line, shown) in cases {
+    for (bob, life_out, said, shown) in cases {
         let w = alice_against(&song, vec![bob], life_out, 20, Some(3_000));
-        assert!(w.early && w.read_first, "{line}");
-        assert_eq!(w.waited, 0.0, "{line}: {:?}", w.said);
-        assert_eq!(w.said.last().map(String::as_str), Some(line));
+        assert!(w.early && w.read_first, "{said:?}");
+        assert_eq!(w.waited, 0.0, "{said:?}");
+        assert_eq!(w.said, said);
         assert_eq!(w.shown, shown);
     }
 }

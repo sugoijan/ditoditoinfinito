@@ -527,7 +527,8 @@ pub enum Reason {
     /// as it was raised: never said late.
     Late { until: f64 },
     /// In a stage, the outcome for the player said by entry `by` (a line
-    /// tagged [`Tag::Settles`]), or (`None`) to be said by the stage's
+    /// tagged [`Tag::Settles`], or the play's own outcome where that was
+    /// told with this very line), or (`None`) to be said by the stage's
     /// results (the game knows which lines its pack has for them).
     OutcomeTold { by: Option<usize> },
     /// A remark held back by the spacing ([`Step::Held`]) gave its place

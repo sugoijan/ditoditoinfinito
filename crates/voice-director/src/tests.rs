@@ -2631,6 +2631,50 @@ fn an_outcome_waiting_as_the_stage_is_settled_is_not_said_after_it() {
     }
 }
 
+/// The other way round (an online stage of two decided after the end
+/// moment of the winner's play): the play's end has said "Knockout!" as
+/// its mark, so the win by that knockout, whose line it is, is dropped,
+/// as the mark's line speaks and once it is over.
+/// Another line of the play's end leaves the win's as it is.
+#[test]
+fn a_win_is_not_said_with_the_line_the_play_s_end_was_told_with() {
+    const KNOCKOUT: &str = "battle mark knockout";
+    const DODGED: &str = "battle mark every shock dodged";
+    const STANDING: &str = "battle last one standing";
+    let mut p = pack(false);
+    for id in [KNOCKOUT, DODGED, STANDING] {
+        p.lines.push(line(id, 1.8, 1.2));
+    }
+    let mark = |line: &str| Moment {
+        line: Some(line.into()),
+        ..m(30.0, "end_mark")
+    };
+    for (end, win, says) in [
+        (mark(KNOCKOUT), "knockout_standing", None),
+        (mark(KNOCKOUT), "last_one_standing", Some(STANDING)),
+        (mark(DODGED), "knockout_standing", Some(KNOCKOUT)),
+        (m(30.0, "cleared"), "knockout_standing", Some(KNOCKOUT)),
+    ] {
+        for at in [30.4, 40.0] {
+            let moments = [end.clone(), m(at, win)];
+            let r = run(&Rules::default(), &p, Place::Stage, &moments);
+            let what = format!("{win} at {at}: {:?}", r.trace);
+            assert_eq!(r.trace[0].fate, Fate::Said, "{what}");
+            let said = matches!(r.trace[1].fate, Fate::Said | Fate::WaitedThenSaid);
+            let line = r.trace[1].line.as_deref().filter(|_| said);
+            assert_eq!(line, says, "{what}");
+            let told = matches!(
+                r.trace[1].steps.last(),
+                Some(Step::Dropped {
+                    reason: Reason::OutcomeTold { by: Some(0) },
+                    ..
+                })
+            );
+            assert_eq!(told, says.is_none(), "{what}");
+        }
+    }
+}
+
 /// A frame that raises nothing may skip [`Director::advance`] where
 /// [`Director::changes_by`] says nothing comes due: stepping a busy
 /// timeline a sixtieth of a second at a time, advance never changes

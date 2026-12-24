@@ -248,7 +248,8 @@ pub enum Tag {
     /// won, drawn; the match's): once such a line has started in a stage,
     /// the play's own outcome ([`Rules::tells_play_outcome`]) is not said
     /// after it (today's `battle-voice-v2`, kept by round S2a); a lamp
-    /// above a plain Clear is, by its own line.
+    /// above a plain Clear is, by its own line. Such a line is not said
+    /// itself where the play's own outcome was told with that very line.
     Settles,
     /// The play's own outcome (cleared, failed, and a stage's mark said
     /// in cleared's place): not said in a stage once a line tagged
