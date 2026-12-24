@@ -93,7 +93,14 @@ sources-step-comparing-charts = comparing the charts with the originals…
 # import by a source that keeps its songs itself.
 sources-step-saving = adding to your library…
 
-# How far a fetch is, under its line.
+# How far a fetch is, under its line, where its step is about a few things
+# (2 to 99 files, songs or charts, whichever the step above speaks of).
+# Variables:
+#   $done (Number) - how many are done, 0 to $total
+#   $total (Number) - how many there are, 2 to 99
+sources-count = { $done } of { $total }
+
+# How far a fetch is, under its line, where there are more.
 # Variables:
 #   $percent (Number) - 0 to 100
 sources-progress = { $percent } %

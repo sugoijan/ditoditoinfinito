@@ -3163,6 +3163,16 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             ..full.clone()
         });
     }
+    // Many things, in percent.
+    views.push(FindView {
+        busy: Some(Busy::Fetching {
+            title: "Generated Song 1".into(),
+            step: Some(Step::Downloading),
+            done: Some(30),
+            total: Some(100),
+        }),
+        ..full.clone()
+    });
     for p in problems {
         views.push(FindView {
             problem: Some(p),

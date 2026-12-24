@@ -434,6 +434,19 @@ fn step_text(step: Option<Step>) -> UiText {
     }
 }
 
+/// How far a step is, `done` of its `total` things (files, songs, charts;
+/// never bytes, which a source says apart): counted where they are few, in
+/// percent where they are many, nothing of a single one.
+fn far_text(done: u64, total: u64) -> Option<UiText> {
+    match total {
+        0 | 1 => None,
+        2..=99 => Some(m::count(done.min(total) as f64, total as f64)),
+        _ => Some(m::progress(
+            (u128::from(done.min(total)) * 100 / u128::from(total)) as f64,
+        )),
+    }
+}
+
 /// The page as `view` stands.
 pub fn doc(view: &FindView) -> PageDoc {
     let intro = if view.room {
@@ -522,11 +535,9 @@ pub fn doc(view: &FindView) -> PageDoc {
             total: Some(total),
             ..
         } = busy
-            && *total > 0
+            && let Some(far) = far_text(*done, *total)
         {
-            blocks.push(Block::Muted(
-                m::progress((done * 100 / total).min(100) as f64).into(),
-            ));
+            blocks.push(Block::Muted(far.into()));
         }
         blocks.push(Block::Actions(vec![Action::new(
             "cancel",
@@ -1216,6 +1227,19 @@ mod tests {
             .map(|s| step_text(Some(*s)).as_str().to_string())
             .collect();
         assert_eq!(words.len(), steps.len(), "{words:?}");
+    }
+
+    #[test]
+    fn a_step_of_few_things_counts_them() {
+        assert_eq!(far_text(0, 0), None);
+        assert_eq!(far_text(0, 1), None);
+        assert_eq!(far_text(1, 1), None);
+        assert_eq!(far_text(0, 2), Some(m::count(0.0, 2.0)));
+        assert_eq!(far_text(2, 5), Some(m::count(2.0, 5.0)));
+        assert_eq!(far_text(9, 5), Some(m::count(5.0, 5.0)));
+        assert_eq!(far_text(98, 99), Some(m::count(98.0, 99.0)));
+        assert_eq!(far_text(50, 100), Some(m::progress(50.0)));
+        assert_eq!(far_text(u64::MAX, u64::MAX), Some(m::progress(100.0)));
     }
 
     #[test]
