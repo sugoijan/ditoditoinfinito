@@ -4213,7 +4213,7 @@ fn moved_screens_show_no_text_written_in_code() {
     // default, changed, given by the page's address both ways, after
     // Forget this screen.
     {
-        use super::experimental::{Press, confirm_texts, doc};
+        use super::experimental::{Notice, Press, confirm_texts, doc};
         let changed = Settings {
             multiplayer_watch_link: true,
             ..Settings::default()
@@ -4242,8 +4242,10 @@ fn moved_screens_show_no_text_written_in_code() {
         ] {
             docs.push(("experimental", doc(&changed, Platform::Desktop, None, Some(&view))));
         }
-        let notice: String = ddi_l10n::msg::pages::experimental_forgotten().into();
-        docs.push(("experimental", doc(&changed, Platform::Web, Some(&notice), None)));
+        let copy = crate::state::experimental::action("log.copy").unwrap();
+        for notice in [Notice::Forgotten, Notice::CopyRefused(copy)] {
+            docs.push(("experimental", doc(&changed, Platform::Web, Some(notice), None)));
+        }
         crate::state::settings::give_hidden(Some(true), Some(false));
         docs.push(("experimental", doc(&changed, Platform::Web, None, None)));
         crate::state::settings::forget_all_given();

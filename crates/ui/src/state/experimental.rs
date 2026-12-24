@@ -130,6 +130,11 @@ pub fn entry(key: &str) -> Option<&'static Entry> {
     ENTRIES.iter().find(|e| e.key == key)
 }
 
+/// The entries' action `id`, if there is one.
+pub fn action(id: &str) -> Option<&'static Action> {
+    ENTRIES.iter().flat_map(|e| e.actions).find(|a| a.id == id)
+}
+
 /// Which hidden setting a switch is (an address may give each for the
 /// page: [`settings::given`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -17,7 +17,8 @@
 //! cache size shows what the cache folder holds and a Clear now, from
 //! the shell's [`CacheHost`]; the logging's entries (a level, desktop's
 //! file) what the run's logging is and their actions (open the log
-//! folder, copy the last lines), from the shell's [`LogHost`].
+//! folder, copy the last lines: said to be done once the shell says the
+//! text is on the clipboard), from the shell's [`LogHost`].
 //!
 //! [`in_options`]: crate::state::experimental::in_options
 
@@ -36,7 +37,7 @@ use super::page::{
 };
 use crate::message::Message;
 use crate::screen::Cx;
-use crate::request::UiRequest;
+use crate::request::{Copying, UiRequest};
 use crate::state::experimental::{self as exp, Entry, Kind, Value};
 use crate::state::settings::{LogLevel, Settings};
 
@@ -124,8 +125,8 @@ pub struct LogView {
 pub enum Press {
     /// The level `key` set.
     Level(String, LogLevel),
-    /// An entry's action ([`exp::Action`]), by its id.
-    Act(String),
+    /// An entry's action.
+    Act(&'static exp::Action),
     /// The switch `key` turned on (`true`) or off.
     Turn(String, bool),
     /// The size `key` set to so many gigabytes.
@@ -168,11 +169,7 @@ pub fn press(id: &str, settings: &Settings) -> Option<Press> {
         return Some(Press::Choice(key.into(), option));
     }
     if let Some(action) = id.strip_prefix("act:") {
-        exp::ENTRIES
-            .iter()
-            .flat_map(|e| e.actions)
-            .find(|a| a.id == action)?;
-        return Some(Press::Act(action.into()));
+        return exp::action(action).map(Press::Act);
     }
     if let Some(key) = id.strip_prefix("reset:") {
         return Some(Press::Reset(key.into()));
@@ -211,12 +208,23 @@ fn way_back(platform: Platform) -> &'static str {
     }
 }
 
-/// The page on `s` for `platform`; `notice`: a line after a press;
+/// What the page says of the last press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// The screen forgotten: said at the page's top.
+    Forgotten,
+    /// An entry's action done: its line under its button.
+    Done(&'static exp::Action),
+    /// An entry's action whose text the clipboard refused: said there.
+    CopyRefused(&'static exp::Action),
+}
+
+/// The page on `s` for `platform`; `notice`: what it says of a press;
 /// `cache`: what the cache folder holds, where the shell says.
 pub fn doc(
     s: &Settings,
     platform: Platform,
-    notice: Option<&str>,
+    notice: Option<Notice>,
     cache: Option<&CacheView>,
 ) -> PageDoc {
     doc_with(s, platform, notice, cache, None)
@@ -226,7 +234,7 @@ pub fn doc(
 pub fn doc_with(
     s: &Settings,
     platform: Platform,
-    notice: Option<&str>,
+    notice: Option<Notice>,
     cache: Option<&CacheView>,
     log: Option<&LogView>,
 ) -> PageDoc {
@@ -235,10 +243,8 @@ pub fn doc_with(
     if ddi_l10n::current().tag != "en" {
         b.push(Block::Muted(pm::experimental_english().into()));
     }
-    // An action's line shows under its button; any other at the top.
-    let by_action = |n: &str| exp::ENTRIES.iter().flat_map(|e| e.actions).any(|a| a.done == n);
-    if let Some(n) = notice.filter(|n| !by_action(n)) {
-        b.push(Block::Text(n.into()));
+    if notice == Some(Notice::Forgotten) {
+        b.push(Block::Text(pm::experimental_forgotten().into()));
     }
     let mut group = None;
     for e in exp::entries(platform) {
@@ -404,18 +410,26 @@ fn row(
     b.push(Block::Actions(row));
 }
 
-/// Entry `e`'s actions on `platform`, a row of their own, with the line
-/// of the one just done (`notice`) under it.
-fn actions(b: &mut Vec<Block>, e: &Entry, platform: Platform, notice: Option<&str>) {
-    let shown = || e.actions.iter().filter(|a| a.on(platform));
-    let row: Vec<Action> = shown()
+/// Entry `e`'s actions on `platform`, a row of their own, with what
+/// became of the one just pressed (`notice`) under it.
+fn actions(b: &mut Vec<Block>, e: &Entry, platform: Platform, notice: Option<Notice>) {
+    let row: Vec<Action> = e
+        .actions
+        .iter()
+        .filter(|a| a.on(platform))
         .map(|a| Action::new(format!("act:{}", a.id), String::from(UiText::data(a.label))))
         .collect();
     if !row.is_empty() {
         b.push(Block::Actions(row));
     }
-    if let Some(done) = shown().find(|a| Some(a.done) == notice) {
-        b.push(Block::Text(UiText::data(done.done).into()));
+    match notice {
+        Some(Notice::Done(a)) if e.actions.contains(a) => {
+            b.push(Block::Text(UiText::data(a.done).into()));
+        }
+        Some(Notice::CopyRefused(a)) if e.actions.contains(a) => {
+            b.push(Block::Note(common::copy_refused().into()));
+        }
+        _ => {}
     }
 }
 
@@ -480,60 +494,47 @@ pub fn screen(
         c.measure();
     }
     let feed = PageFeed::default();
-    let notice: Rc<RefCell<Option<String>>> = Rc::default();
-    let edits: Rc<std::cell::Cell<u64>> = Rc::default();
+    let said: Rc<RefCell<Said>> = Rc::default();
     let model = Model {
         store: store.clone(),
         cache: cache.clone(),
         log: log.clone(),
         platform,
-        notice: notice.clone(),
-        edits: edits.clone(),
+        said: said.clone(),
     };
     // A press made: kept, and the page as it is after it.
     let made: Made = {
-        let (store, notice, cache, log) = (store.clone(), notice.clone(), cache.clone(), log.clone());
+        let (store, said, cache, log) = (store.clone(), said.clone(), cache.clone(), log.clone());
         Rc::new(move |p, cx| {
             if *p == Press::ClearCache
                 && let Some(c) = &cache
             {
                 c.clear();
             }
-            let mut done = None;
-            if let Press::Act(id) = p
-                && let Some(l) = &log
-            {
-                // A copy put on the clipboard in the press itself.
-                if let Some(text) = l.act(id) {
-                    cx.request(UiRequest::CopyText(text, None));
-                }
-                done = exp::ENTRIES
-                    .iter()
-                    .flat_map(|e| e.actions)
-                    .find(|a| a.id == id)
-                    .map(|a| String::from(UiText::data(a.done)));
-            }
+            let notice = match (p, &log) {
+                (Press::Forget, _) => Some(Notice::Forgotten),
+                (Press::Act(a), Some(l)) => match l.act(a.id) {
+                    // A copy put on the clipboard in the press itself, and
+                    // said once the shell answers ([`Said::heard`]).
+                    Some(text) => {
+                        cx.request(said.borrow_mut().copy(a, text));
+                        None
+                    }
+                    None => Some(Notice::Done(a)),
+                },
+                _ => None,
+            };
             let after = store(&mut |s| apply(p, s));
             if let Some(l) = &log {
                 l.follow(&after);
             }
-            *notice.borrow_mut() = match p {
-                Press::Forget => Some(pm::experimental_forgotten().into()),
-                _ => done,
-            };
-            edits.set(edits.get() + 1);
+            said.borrow_mut().say(notice);
             // Options under the screen (desktop's stack) shows the change
             // on the way back (`options_shell::experimental_store`).
             cx.broadcast(Message::new(super::options::OPTIONS_CHANGED));
             let view = cache.as_ref().map(|c| c.view());
             let log_view = log.as_ref().map(|l| l.view());
-            doc_with(
-                &after,
-                platform,
-                notice.borrow().as_deref(),
-                view.as_ref(),
-                log_view.as_ref(),
-            )
+            doc_with(&after, platform, notice, view.as_ref(), log_view.as_ref())
         })
     };
     let shell: PageShell = {
@@ -571,16 +572,55 @@ pub struct Model {
     cache: Option<Rc<dyn CacheHost>>,
     log: Option<Rc<dyn LogHost>>,
     platform: Platform,
-    notice: Rc<RefCell<Option<String>>>,
-    /// Presses made (each shows its page at once; counted so that the
-    /// page fed later is not an older one).
-    edits: Rc<std::cell::Cell<u64>>,
+    said: Rc<RefCell<Said>>,
+}
+
+/// What the page says of the last press, and the copy whose answer it
+/// waits for.
+#[derive(Default)]
+struct Said {
+    notice: Option<Notice>,
+    /// Times it was said anew, a press's or an answer's (a press shows its
+    /// page at once; counted so that the page fed later is not an older
+    /// one).
+    edits: u64,
+    copying: Copying,
+    /// The action whose text is being copied.
+    copied: Option<&'static exp::Action>,
+}
+
+impl Said {
+    fn say(&mut self, notice: Option<Notice>) {
+        self.notice = notice;
+        self.edits += 1;
+    }
+
+    /// The request that copies `text`, `action`'s.
+    fn copy(&mut self, action: &'static exp::Action, text: String) -> UiRequest {
+        self.copied = Some(action);
+        self.copying.ask(text)
+    }
+
+    /// The shell's word on the copy waited for, if `message` is it: said.
+    fn heard(&mut self, message: &Message) {
+        if let Some(copied) = self.copying.answered(message)
+            && let Some(action) = self.copied.take()
+        {
+            self.say(Some(if copied {
+                Notice::Done(action)
+            } else {
+                Notice::CopyRefused(action)
+            }));
+        }
+    }
 }
 
 impl PageModel for Model {
     fn version(&self) -> u64 {
         let cache = self.cache.as_ref().map_or(0, |c| c.version());
-        cache.wrapping_mul(1 << 20).wrapping_add(self.edits.get())
+        cache
+            .wrapping_mul(1 << 20)
+            .wrapping_add(self.said.borrow().edits)
     }
 
     fn doc(&self) -> PageDoc {
@@ -589,13 +629,17 @@ impl PageModel for Model {
         doc_with(
             &current(&self.store),
             self.platform,
-            self.notice.borrow().as_deref(),
+            self.said.borrow().notice,
             view.as_ref(),
             log.as_ref(),
         )
     }
 
     fn tick(&mut self, _cx: &mut Cx) {}
+
+    fn message(&mut self, message: &Message, _cx: &mut Cx) {
+        self.said.borrow_mut().heard(message);
+    }
 }
 
 /// A press made: kept, and the page as it is after it.
@@ -719,7 +763,8 @@ mod tests {
     /// The logging's entries: the level's five choices and its Reset, the
     /// run's own switch and the file written shown from the shell, each
     /// platform's action pressed through to the shell (a copy put on the
-    /// clipboard), and the level kept.
+    /// clipboard, said to be there or refused on the shell's word alone),
+    /// and the level kept.
     #[test]
     fn the_logging_s_entries() {
         struct Host(std::cell::RefCell<Vec<String>>);
@@ -766,8 +811,8 @@ mod tests {
         );
         assert_eq!(press("level:log.level:loud", &s), None);
         assert_eq!(press("act:nothing", &s), None);
-        // Through the screen: the copy on the clipboard in the press, and
-        // the line that says it was done.
+        // Through the screen: the copy asked in the press, and the line
+        // that says what became of it once the shell answers.
         use crate::TextMode;
         use crate::testing::Harness;
         storage::install(Rc::new(MemoryStore::default()));
@@ -788,17 +833,44 @@ mod tests {
         }
         h.key("Enter", "Enter");
         h.run(0.3);
-        assert_eq!(h.requested(|r| *r == UiRequest::CopyText("the lines".into(), None)), 1);
+        let copies = |h: &Harness| -> Vec<Option<u32>> {
+            h.requests
+                .iter()
+                .filter_map(|r| match r {
+                    UiRequest::CopyText(t, n) if t == "the lines" => Some(*n),
+                    _ => None,
+                })
+                .collect()
+        };
+        let first = copies(&h);
+        assert!(matches!(first[..], [Some(_)]), "{first:?}");
         assert_eq!(*host.0.borrow(), ["log.copy"]);
-        let done = exp::ENTRIES
-            .iter()
-            .flat_map(|e| e.actions)
-            .find(|a| a.id == "log.copy")
-            .unwrap()
-            .done;
-        // Shown whole, over as many lines as it takes.
-        let shown = h.texts().join(" ");
-        assert!(shown.contains(done), "{shown}");
+        // Which of the two lines shows, whole, over as many lines as it
+        // takes.
+        let done = exp::action("log.copy").unwrap().done;
+        let refused = String::from(common::copy_refused());
+        let says = |h: &Harness| {
+            let shown = h.texts().join(" ");
+            (shown.contains(done), shown.contains(&refused))
+        };
+        assert_eq!(says(&h), (false, false), "not answered yet");
+        h.answer_copy(false);
+        h.run(0.3);
+        assert_eq!(says(&h), (false, true));
+        // Again: the refusal goes with the press, and an answer to the
+        // press before, or to a request without a number, is passed over.
+        h.key("Enter", "Enter");
+        h.run(0.3);
+        assert_eq!(copies(&h).len(), 2);
+        assert_eq!(says(&h), (false, false));
+        for other in [first[0], None] {
+            h.ui.broadcast(crate::request::copy_answer(true, other));
+            h.run(0.3);
+            assert_eq!(says(&h), (false, false), "{other:?}");
+        }
+        h.answer_copy(true);
+        h.run(0.3);
+        assert_eq!(says(&h), (true, false));
     }
 
     /// The stored settings' store reads them without writing them (a
