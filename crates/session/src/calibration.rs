@@ -18,6 +18,7 @@
 //! applied as a fine-tune to the audio offset.
 
 use ddi_chart::{Chart, Difficulty, Note, NoteKind, Song, Tick, TimingMap};
+use ddi_engine::calibration::rough::Measured;
 use ddi_platform::AudioBackend;
 use ddi_ui::state::settings::Settings;
 
@@ -40,9 +41,24 @@ pub enum CalMode {
     Combined,
     Audio,
     Visual,
+    /// The rough check of a sound output, which the game asks for by
+    /// itself (`ddi_ui::state::sound_check`, an experiment): its own chart
+    /// and range, nothing moved while it runs
+    /// ([`ddi_engine::calibration::rough`]).
+    Rough,
 }
 
+/// The rough check's clicks: three and a pause, as the tests', slower.
+/// Its gaps (0.67 s) are wider than twice its range (0.6 s). PROPOSED.
+pub const ROUGH_BPM: f64 = 90.0;
+/// Its groups of three, the first only listened to. PROPOSED.
+pub const ROUGH_GROUPS: i64 = 6;
+/// The silence before its first click, seconds. PROPOSED.
+pub const ROUGH_LEAD_IN: f64 = 1.5;
+
 impl CalMode {
+    /// The test `s` names (never the rough check, which only the start
+    /// menu opens).
     pub fn parse(s: &str) -> CalMode {
         match s {
             "audio" => CalMode::Audio,
@@ -56,6 +72,7 @@ impl CalMode {
             CalMode::Combined => "combined",
             CalMode::Audio => "audio",
             CalMode::Visual => "visual",
+            CalMode::Rough => "rough",
         }
     }
 
@@ -66,6 +83,7 @@ impl CalMode {
             CalMode::Combined => m::calibration_run_combined_title(),
             CalMode::Audio => m::calibration_run_audio_title(),
             CalMode::Visual => m::calibration_run_visual_title(),
+            CalMode::Rough => m::sound_check_title(),
         }
         .into()
     }
@@ -77,6 +95,7 @@ impl CalMode {
             CalMode::Combined => m::calibration_run_combined_hint(),
             CalMode::Audio => m::calibration_run_audio_hint(),
             CalMode::Visual => m::calibration_run_visual_hint(),
+            CalMode::Rough => m::sound_check_what("keys"),
         }
         .into()
     }
@@ -86,12 +105,12 @@ impl CalMode {
         match self {
             CalMode::Visual => Some(CalMode::Audio),
             CalMode::Audio => Some(CalMode::Combined),
-            CalMode::Combined => None,
+            CalMode::Combined | CalMode::Rough => None,
         }
     }
 
     pub fn hide_notes(self) -> bool {
-        self == CalMode::Audio
+        self.any_key()
     }
 
     pub fn muted(self) -> bool {
@@ -100,7 +119,20 @@ impl CalMode {
 
     /// Whether any bound key should count for the single calibration lane.
     pub fn any_key(self) -> bool {
-        self == CalMode::Audio
+        matches!(self, CalMode::Audio | CalMode::Rough)
+    }
+
+    /// Its clicks' speed.
+    pub fn bpm(self) -> f64 {
+        self.grid().0
+    }
+
+    /// Its clicks' speed, and its groups of three.
+    fn grid(self) -> (f64, i64) {
+        match self {
+            CalMode::Rough => (ROUGH_BPM, ROUGH_GROUPS),
+            _ => (BPM, GROUPS),
+        }
     }
 
     /// Adds `correction` to the offset in effect: the active device's
@@ -112,7 +144,7 @@ impl CalMode {
         correction: f64,
     ) {
         match self {
-            CalMode::Combined | CalMode::Audio => {
+            CalMode::Combined | CalMode::Audio | CalMode::Rough => {
                 let current = settings.audio_offset_for(devices.map(|d| &d.audio));
                 match devices {
                     Some(d) => Settings::set_profile_offset(
@@ -207,10 +239,32 @@ pub fn settle(
     }
 }
 
-/// The generated song: beat 0 at 0 s, notes on beats `LEAD_IN_BEATS..`.
+/// What a sound check measured and came to, to the log: numbers alone,
+/// never the output's name.
+pub fn log_check(measured: &Measured, end: ddi_ui::state::sound_check::End) {
+    let tenths = |s: f64| (s * 10_000.0).round() / 10.0;
+    ddi_log::debug!(
+        target: "ddi::play",
+        verdict = ?measured.verdict,
+        end = ?end,
+        mean_ms = tenths(measured.mean),
+        spread_ms = tenths(measured.sd),
+        hits = measured.hits,
+        misses = measured.misses,
+        "a sound check measured"
+    );
+}
+
+/// The generated song: beat 0 at 0 s, notes on beats `LEAD_IN_BEATS..`
+/// (the rough check's: from beat 0, after its silence).
 pub fn song(mode: CalMode) -> Song {
     let lanes = [0u8, 1, 2, 3, 1, 0, 3, 2];
-    let notes = (0..NOTES)
+    let (bpm, groups) = mode.grid();
+    let (first, start) = match mode {
+        CalMode::Rough => (0, ROUGH_LEAD_IN),
+        _ => (LEAD_IN_BEATS, 0.0),
+    };
+    let notes = (0..groups * 3)
         .map(|i| {
             let lane = if mode.any_key() {
                 AUDIO_LANE
@@ -218,11 +272,11 @@ pub fn song(mode: CalMode) -> Song {
                 lanes[(i as usize) % lanes.len()]
             };
             // Three notes then a rest: beats 0, 1, 2 of each four-beat group.
-            let beat = LEAD_IN_BEATS + (i / 3) * 4 + (i % 3);
+            let beat = first + (i / 3) * 4 + (i % 3);
             Note::new(Tick::from_beats(beat), lane, NoteKind::Tap)
         })
         .collect();
-    let timing = TimingMap::constant(BPM, 0.0);
+    let timing = TimingMap::constant(bpm, -start);
     Song::generated(
         "Calibration",
         timing,
@@ -241,10 +295,14 @@ pub use ddi_ui::screens::options_calibration::{NOTE_CLICK, click};
 pub const BEAT_CLICK: (f32, f32) = (0.35, 660.0);
 
 /// The click track's samples at `rate`: a sharp click at every note (and
-/// a softer one on each lead-in beat), 1 s of silence after the last note.
+/// a softer one on each lead-in beat), 1 s of silence after the last
+/// group.
 pub fn click_samples(rate: f32, song: &Song) -> Vec<f32> {
-    let beat = 60.0 / BPM;
-    let total = (LEAD_IN_BEATS + GROUPS * 4) as f64 * beat + 1.0;
+    let notes = &song.charts[0].notes;
+    let at = |beat: i64| song.timing.seconds_at(Tick::from_beats(beat));
+    let beat_of = |n: Option<&Note>| n.map_or(0, |n| n.tick.beat() as i64);
+    let (first, last) = (beat_of(notes.first()), beat_of(notes.last()));
+    let total = at(last + 2) + 1.0;
     let len = (total * rate as f64) as usize;
     let mut data = vec![0.0f32; len];
     let (soft, sharp) = (click(rate, BEAT_CLICK), click(rate, NOTE_CLICK));
@@ -254,10 +312,10 @@ pub fn click_samples(rate: f32, song: &Song) -> Vec<f32> {
             *v += c;
         }
     };
-    for b in 0..LEAD_IN_BEATS {
-        add(b as f64 * beat, &soft);
+    for b in 0..first {
+        add(at(b), &soft);
     }
-    for n in &song.charts[0].notes {
+    for n in notes {
         add(song.timing.seconds_at(n.tick), &sharp);
     }
     data
@@ -288,6 +346,31 @@ mod tests {
         let gaps: Vec<f64> = t.windows(2).map(|w| w[1] - w[0]).collect();
         assert!(gaps.iter().all(|g| *g > 2.0 * MAX_OFFSET + 0.05));
         assert!((gaps[0] - 0.6).abs() < 1e-9 && (gaps[2] - 1.2).abs() < 1e-9);
+    }
+
+    /// The rough check's gaps are wider than twice its own range, its
+    /// first click comes after a silence with no softer clicks, and its
+    /// counted presses are 15.
+    #[test]
+    fn the_rough_check_s_chart_keeps_its_range() {
+        use ddi_engine::calibration::rough;
+        let song = song(CalMode::Rough);
+        let t: Vec<f64> = song.charts[0]
+            .notes
+            .iter()
+            .map(|n| song.timing.seconds_at(n.tick))
+            .collect();
+        assert!((t[0] - ROUGH_LEAD_IN).abs() < 1e-9);
+        let gaps: Vec<f64> = t.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(gaps.iter().all(|g| *g > 2.0 * rough::RANGE + 0.05));
+        assert!((gaps[0] - 2.0 / 3.0).abs() < 1e-9 && (gaps[2] - 4.0 / 3.0).abs() < 1e-9);
+        assert_eq!(t.len() - rough::LISTEN, 15);
+        assert!(t[t.len() - 1] < 18.0, "short");
+        let data = click_samples(48_000.0, &song);
+        assert!(data[..70_000].iter().all(|s| s.abs() < 1e-3));
+        assert!(data[72_000..72_200].iter().any(|s| s.abs() > 0.5));
+        // An address or `--calibrate` never names it.
+        assert_eq!(CalMode::parse("rough"), CalMode::Combined);
     }
 
     #[test]

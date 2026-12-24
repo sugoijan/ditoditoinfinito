@@ -2990,6 +2990,7 @@ fn cpu_timestamps_do_not_pick_up_slewed_clock_drift() {
 mod ahead;
 mod announcer_log;
 mod presses;
+mod rough;
 mod stage;
 
 /// The music's volume changed during a play (round AB, the play's own

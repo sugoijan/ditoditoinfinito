@@ -7,6 +7,7 @@
 
 use ddi_chart::{Layout, Song};
 use ddi_engine::autoplay::Press;
+use ddi_engine::calibration::rough::{Measured, Rough};
 use ddi_engine::frame::Frame;
 use ddi_engine::input::{BindingDevice, Bindings, InputEvent, LaneInput};
 use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
@@ -414,7 +415,10 @@ impl SessionConfig {
     /// measured (its ruleset, no turn, no removed notes, a steady speed);
     /// the sound-only test hides the notes, the arrows-only one is muted.
     pub fn calibrate(&mut self, mode: CalMode) {
-        self.ruleset = ddi_engine::rules::presets::calibration();
+        self.ruleset = match mode {
+            CalMode::Rough => ddi_engine::rules::presets::rough_calibration(),
+            _ => ddi_engine::rules::presets::calibration(),
+        };
         self.options.transform = Default::default();
         self.options.appearance = Default::default();
         self.options.cover = Default::default();
@@ -646,6 +650,8 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// Signed error of the last judged tap, seconds.
     pub last_delta: Option<f64>,
     calibration: Option<(CalMode, Calibrator)>,
+    /// The rough check's presses ([`CalMode::Rough`]), if this is one.
+    rough: Option<Rough>,
     /// The quit gesture (Escape, Backspace, a pad's Back, the touch quit
     /// button).
     cancel: Gesture,
@@ -1025,9 +1031,21 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         // where pressed.
         let any_key = config.calibration.is_some_and(|m| m.any_key());
         let any_lane = any_key.then_some(calibration::AUDIO_LANE);
+        let rough = (config.calibration == Some(CalMode::Rough)).then(|| {
+            let notes = &song.charts[chart_index].notes;
+            Rough::new(
+                notes
+                    .iter()
+                    .map(|n| song.timing.seconds_at(n.tick))
+                    .collect(),
+            )
+        });
         let connected = inputs.connected_pads();
         let controls = settings.controls.clone();
         let bindings = play_bindings(&controls, &layout, &connected);
+        // The rough check hears every key and button.
+        let mut input = LaneInput::new(bindings.clone());
+        input.unbound = any_lane.filter(|_| rough.is_some());
         let known_pads = connected.clone();
         let (pad_cancel, pad_start) = pad_controls(&controls, &connected);
         let via_pad = (auto_play && config.auto_pad).then(|| {
@@ -1400,7 +1418,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             audio: Sound(Some(audio)),
             buffer,
             inputs: Running(inputs),
-            input: LaneInput::new(bindings),
+            input,
             presses: corrections.map(|by| Presses::new(by, lanes)),
             pad_cancel,
             last_device: None,
@@ -1420,6 +1438,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             failed_at: None,
             last_delta: None,
             calibration: config.calibration.map(|m| (m, Calibrator::default())),
+            rough,
             cancel: Gesture::default(),
             restart: (config.replay.is_none() && config.calibration.is_none() && battle.is_none())
                 .then(Gesture::default),
@@ -1468,29 +1487,39 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
 
     /// Feeds a hit to the calibrator and applies any correction it asks for.
     fn calibrate_hit(&mut self, delta: f64) {
-        let Some((mode, cal)) = self.calibration.as_mut() else {
+        let Some((mode, cal)) = self.calibration.as_mut().filter(|_| self.rough.is_none()) else {
             return;
         };
         if let Some(step) = cal.record(delta) {
             let mut opts = *self.player.clock().options();
             match mode {
-                CalMode::Combined | CalMode::Audio => opts.audio_offset += step,
+                CalMode::Combined | CalMode::Audio | CalMode::Rough => opts.audio_offset += step,
                 CalMode::Visual => opts.visual_offset += step,
             }
             self.player.set_clock_options(opts);
         }
     }
 
+    /// What the rough check measured so far, where this is one.
+    pub fn rough(&self) -> Option<Measured> {
+        self.rough.as_ref().map(Rough::measure)
+    }
+
     pub fn calibration_outcome(&self) -> Option<Outcome> {
-        let (_, cal) = self.calibration.as_ref()?;
+        let (_, cal) = self.calibration.as_ref().filter(|_| self.rough.is_none())?;
         let t = self.player.tally();
         Some(cal.outcome(t.taps[0], t.taps[5]))
     }
 
     /// [`ddi_engine::calibration::stop_early`] on what
     /// [`Self::calibration_outcome`] counts, without working out the
-    /// residuals every frame.
+    /// residuals every frame; the rough check stops only where nobody
+    /// presses at all.
     fn calibration_stops_early(&self) -> bool {
+        if let Some(rough) = &self.rough {
+            let now = self.last_frame_host.unwrap_or_default();
+            return rough.silent(self.player.judge_time(HostTime(now)));
+        }
         self.calibration.is_some() && {
             let t = self.player.tally();
             ddi_engine::calibration::stop_early(t.taps[0], t.taps[5])
@@ -1620,6 +1649,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                     w.focus = None;
                 }
                 self.aborted |= self.cancel.edge(raw.pressed, raw.host_time.0);
+                // The rough check is skipped by one press.
+                self.aborted |= raw.pressed && self.rough.is_some();
                 if raw.pressed {
                     self.view.restarting = false;
                     self.view.cancel_hint = match raw.device {
@@ -1691,13 +1722,16 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 }
                 continue;
             }
-            if self.cover.feed(
-                &raw,
-                &self.input.bindings,
-                &self.layout,
-                &self.pad_start,
-                &mut self.player,
-            ) {
+            // (Not in the rough check: every key answers a click there.)
+            if self.rough.is_none()
+                && self.cover.feed(
+                    &raw,
+                    &self.input.bindings,
+                    &self.layout,
+                    &self.pad_start,
+                    &mut self.player,
+                )
+            {
                 continue;
             }
             if let Some(ev) = self.input.feed(&raw) {
@@ -3094,6 +3128,9 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     }
 
     fn apply(&mut self, ev: InputEvent, out: &mut Vec<JudgeEvent>) {
+        if let Some(rough) = self.rough.as_mut().filter(|_| ev.pressed) {
+            rough.press(self.player.judge_time(ev.host_time));
+        }
         if let Some(h) = self.held.get_mut(ev.lane as usize) {
             *h = ev.pressed;
         }
@@ -3128,6 +3165,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         let mut frame = self.player.frame(present);
         if self.view.hide_notes {
             frame.beat = 0.0;
+        }
+        // The rough check says nothing of a press but that it came.
+        if self.rough.is_some() {
+            frame.judgement = None;
+            frame.combo = 0;
+            frame.score = Default::default();
         }
         let Some(w) = &self.watch else {
             return frame;
