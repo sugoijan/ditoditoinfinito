@@ -140,6 +140,14 @@ impl Running {
     }
 }
 
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.worker.set_onmessage(None);
+        self.worker.set_onerror(None);
+        self.worker.terminate();
+    }
+}
+
 /// How long the rating worker may take to answer what it was sent, ms
 /// (PROPOSED): past it the worker is taken for lost. No less than 30 s,
 /// nor than twenty times the longest measured, in headless Chrome on a
@@ -158,14 +166,6 @@ const ANSWER_MS: u32 = 60_000;
 /// timer is dropped (as the answer comes, or the worker is lost).
 pub(crate) fn answer_awaited(on_late: impl FnOnce() + 'static) -> Timeout {
     Timeout::new(ANSWER_MS, on_late)
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.worker.set_onmessage(None);
-        self.worker.set_onerror(None);
-        self.worker.terminate();
-    }
 }
 
 /// A worker started on `boot` (its [`boot_url`]) with `glue` and

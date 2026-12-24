@@ -292,28 +292,27 @@ async fn ensure_worker() -> Result<(), String> {
 /// The worker is gone: what it had keeps its numbers, and no more is
 /// rated this session.
 fn lost(why: &str) {
-    let id = STATE.with_borrow_mut(|s| {
-        s.broken = Some(why.to_string());
-        s.worker = None;
-        s.busy.as_ref().map(|(id, _)| *id)
-    });
-    if let Some(id) = id {
-        finish(id, Vec::new());
-    }
+    STATE.with_borrow_mut(|s| s.broken = Some(why.to_string()));
+    end_worker();
 }
 
 /// The song sent had no answer in time: its worker is ended, stuck on it,
 /// and it alone keeps its own numbers this session; the next song starts
 /// a worker anew ([`tick`]).
 fn unanswered() {
-    let id = STATE.with_borrow_mut(|s| {
-        s.worker = None;
-        s.busy.as_ref().map(|(id, _)| *id)
-    });
     ddi_log::warn!(
         target: "ddi::ratings",
         "the rating worker did not answer in time: a song keeps its own numbers"
     );
+    end_worker();
+}
+
+/// Ends the worker, the song it had done with none rated.
+fn end_worker() {
+    let id = STATE.with_borrow_mut(|s| {
+        s.worker = None;
+        s.busy.as_ref().map(|(id, _)| *id)
+    });
     if let Some(id) = id {
         finish(id, Vec::new());
     }
