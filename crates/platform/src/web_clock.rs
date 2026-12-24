@@ -4,6 +4,8 @@
 //! Diagnostics alone, how much of the sound output's delay that sample
 //! really takes off a press's time ([`WebClock::taken_off`]).
 
+use std::collections::VecDeque;
+
 use crate::{ClockSample, HostTime};
 
 /// Consecutive implausible `getOutputTimestamp()` readings before the
@@ -62,18 +64,15 @@ pub struct WebClock {
     /// Consecutive implausible `getOutputTimestamp` readings; `None` once
     /// the implementation has been given up on.
     bad_timestamps: Option<u32>,
-    /// What the last readings took off, seconds, the oldest written over,
-    /// and how many there were.
-    taken_off: [f64; WINDOW],
-    readings: usize,
+    /// What the last [`WINDOW`] readings took off, seconds.
+    taken_off: VecDeque<f64>,
 }
 
 impl Default for WebClock {
     fn default() -> Self {
         WebClock {
             bad_timestamps: Some(0),
-            taken_off: [0.0; WINDOW],
-            readings: 0,
+            taken_off: VecDeque::with_capacity(WINDOW),
         }
     }
 }
@@ -118,8 +117,10 @@ impl WebClock {
             },
         };
         if r.running {
-            self.taken_off[self.readings % WINDOW] = taken_off(r, &sample);
-            self.readings += 1;
+            if self.taken_off.len() == WINDOW {
+                self.taken_off.pop_front();
+            }
+            self.taken_off.push_back(taken_off(r, &sample));
         }
         sample
     }
@@ -130,12 +131,11 @@ impl WebClock {
     /// pair has it taken off, near 0 where it has not, the two latencies
     /// where no pair is used. Shown, never judged by.
     pub fn taken_off(&self) -> Option<f64> {
-        let n = self.readings.min(WINDOW);
+        let n = self.taken_off.len();
         if n < ENOUGH {
             return None;
         }
-        let mut last = self.taken_off;
-        let last = &mut last[..n];
+        let mut last: Vec<f64> = self.taken_off.iter().copied().collect();
         last.sort_by(f64::total_cmp);
         Some((last[(n - 1) / 2] + last[n / 2]) / 2.0)
     }
