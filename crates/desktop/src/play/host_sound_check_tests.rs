@@ -1,0 +1,178 @@
+//! The check of a sound output from the start menu to where the player was
+//! going, on a made-up list of outputs (no device, no GPU, no window).
+
+use ddi_platform::{DeviceId, RawInput};
+use ddi_ui::event::{KeyEvent, UiEvent};
+use ddi_ui::state::sound_check::Asked;
+
+use super::outputs_tests::Rig;
+use super::*;
+use crate::audio::Audio;
+use crate::audio::outputs_tests::{HEADSET, Made, Out, SPEAKERS, menus, system};
+use crate::shell::Shell;
+
+const SONGS: &str = "select";
+const BATTLE: &str = "multiplayer";
+
+/// The game opened on the start menu with its sound on `sound`, the switch
+/// on or off, presses by the autoplayer `bias` seconds late.
+fn game(made: &std::sync::Arc<Made>, sound: Audio, on: bool, bias: Option<f64>) -> Rig {
+    crate::audio::set_headless(true);
+    let songs = crate::songs::Songs::new(Vec::new());
+    // The offer of other games' folders looks for them on this machine.
+    songs.skip_offer();
+    songs
+        .testing
+        .set((bias.is_some(), bias.unwrap_or_default()));
+    let mut shell = Shell::named_with("start", Some(0.0), Some(songs), true);
+    let env = shell.theme.clone().expect("the theme").0;
+    Settings {
+        dancing_hand: false,
+        announcer: None,
+        sound_check: on,
+        ..Settings::load()
+    }
+    .save();
+    shell.sound.borrow_mut().audio = sound;
+    shell.play.headless = true;
+    shell.play.outputs = Some(made.clone());
+    shell.play.display = Some(DeviceFingerprint::new("display:d", "d"));
+    shell.ui.update(0.5);
+    let mut rig = Rig { shell, env };
+    // The title's first press: its menu.
+    key(&mut rig, "Enter");
+    rig
+}
+
+fn top(rig: &Rig) -> String {
+    (rig.shell.ui.layers().iter().rev())
+        .find(|l| !l.overlay)
+        .map(|l| l.name.clone())
+        .unwrap_or_default()
+}
+
+fn key(rig: &mut Rig, code: &str) {
+    let ui = &mut rig.shell.ui;
+    ui.handle(UiEvent::Key(KeyEvent::down(code, code)));
+    ui.handle(UiEvent::Key(KeyEvent::up(code, code)));
+    ui.update(0.3);
+    (rig.shell.play).poll(&mut rig.shell.ui, &rig.env, None, 48_000);
+    rig.shell.ui.update(0.3);
+}
+
+fn asked(out: &Out) -> (Option<Asked>, f64, bool) {
+    let s = Settings::load();
+    (s.audio_profiles.iter())
+        .find(|p| p.id.contains(&format!(":{}:", out.name)))
+        .map_or((None, 0.0, false), |p| (p.asked, p.offset, p.calibrated))
+}
+
+/// Late, asked, run with a player 150 ms late: the output's offset set and
+/// the player at song select; the next launch asks nothing.
+#[test]
+fn a_late_output_is_checked_once_on_the_way_to_song_select() {
+    let made = system(&[HEADSET], Some(&HEADSET));
+    let mut rig = game(&made, menus(&made), true, Some(0.150));
+    let before = Settings::load();
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), "play-prompt");
+    assert_eq!(asked(&HEADSET).0, None, "not before an answer");
+    rig.until(|h| h.prompt_ready());
+    key(&mut rig, "Enter");
+    rig.until(|h| h.playing());
+    assert!(rig.offsets_of().contains(":Headset:"));
+    rig.play_on();
+    let Some(PromptStep::Card { actions, .. }) = rig.shell.play.prompt_step() else {
+        panic!("{:?}", rig.shell.play.prompt_step());
+    };
+    assert_eq!(actions[0].0, check_card::ON);
+    let (answer, offset, calibrated) = asked(&HEADSET);
+    assert_eq!((answer, calibrated), (Some(Asked::Set), true));
+    assert!((offset - 0.150).abs() < 0.003, "{offset}");
+    // That output's sound, and nothing else (the display is kept as any
+    // play keeps it, at the default).
+    let mut after = Settings::load();
+    assert!(
+        after
+            .display_profiles
+            .iter()
+            .all(|p| p.offset == 0.0 && !p.calibrated)
+    );
+    after.display_profiles = before.display_profiles.clone();
+    after.audio_profiles = before.audio_profiles.clone();
+    assert_eq!(after, before);
+    rig.shell.ui.update(0.5);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), SONGS);
+
+    // The next launch.
+    let mut rig = game(&made, menus(&made), true, None);
+    key(&mut rig, "Enter");
+    assert_eq!(top(&rig), SONGS);
+    assert_eq!(rig.shell.play.prompt_step(), None);
+}
+
+/// Escape on the card, on the way to Battle, and one press of it in the
+/// run: on at once, never asked again.
+#[test]
+fn a_skip_goes_on_and_is_kept() {
+    for running in [false, true] {
+        let made = system(&[HEADSET], None);
+        let mut rig = game(&made, menus(&made), true, None);
+        key(&mut rig, "ArrowDown");
+        key(&mut rig, "Enter");
+        assert_eq!(top(&rig), "play-prompt");
+        if running {
+            rig.until(|h| h.prompt_ready());
+            key(&mut rig, "Enter");
+            rig.until(|h| h.playing());
+            rig.shell.play.feed.borrow_mut().edges.push(RawInput {
+                device: DeviceId::Keyboard,
+                control: "Escape".into(),
+                pressed: true,
+                host_time: crate::clock::now(),
+                slot: 0,
+            });
+            rig.play_on();
+            rig.shell.ui.update(0.5);
+        } else {
+            key(&mut rig, "Escape");
+        }
+        assert_eq!(top(&rig), BATTLE, "{running}");
+        assert_eq!(rig.shell.play.prompt_step(), None);
+        assert_eq!(asked(&HEADSET), (Some(Asked::Skipped), 0.0, false));
+        let mut rig = game(&made, menus(&made), true, None);
+        key(&mut rig, "Enter");
+        assert_eq!(top(&rig), SONGS);
+    }
+}
+
+/// Never with the switch off, for an output that reports little, nor
+/// without one; nothing is then kept.
+#[test]
+fn nothing_is_asked_otherwise() {
+    let unknown = Out {
+        cold: true,
+        silent: true,
+        ..HEADSET
+    };
+    for (out, on, sound) in [
+        (HEADSET, false, true),
+        (SPEAKERS, true, true),
+        (HEADSET, true, false),
+        (unknown, true, true),
+    ] {
+        let made = system(std::slice::from_ref(&out), None);
+        let audio = if sound {
+            menus(&made)
+        } else {
+            Audio::silent(1.0)
+        };
+        let mut rig = game(&made, audio, on, None);
+        let before = Settings::load();
+        key(&mut rig, "Enter");
+        assert_eq!(top(&rig), SONGS);
+        assert_eq!(rig.shell.play.prompt_step(), None);
+        assert_eq!(Settings::load(), before);
+    }
+}

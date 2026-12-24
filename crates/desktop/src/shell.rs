@@ -469,6 +469,20 @@ impl Shell {
                     ui.push(crate::calibrate::menu(env, &songs, Some(sound.clone())));
                 }));
             }
+            // Where a sound check goes on to, as the start menu does.
+            {
+                let (songs, sound) = (songs.clone(), sound.clone());
+                play.onward = Some(Rc::new(move |env: &ThemeEnv, ui: &mut Ui, next| {
+                    use ddi_ui::state::sound_check::Next;
+                    let sound = Some(sound.clone());
+                    match next {
+                        Next::Songs => ui.push(crate::songs::screen(env, &songs, sound)),
+                        Next::Multiplayer => {
+                            ui.push(crate::room::home(env, Some(songs.clone()), sound));
+                        }
+                    }
+                }));
+            }
             // Settings over the results, as song select opens them.
             play.settings = Some(crate::songs::open_fn(songs, Some(sound.clone())));
             theme = Some((env, look));
@@ -3549,9 +3563,19 @@ fn title_screen(
         env.clone(),
         quit,
         Rc::new(move |choice, cx| {
+            use ddi_ui::state::sound_check::Next;
             use theme_screens::start::Choice;
             sound.borrow_mut().pause();
+            // The sound output's check first, where it is asked for: it
+            // goes on to the next screen itself (`Host::onward`).
+            let checked = |next| {
+                songs
+                    .as_ref()
+                    .is_some_and(|s| s.check_sound(&sound.borrow().audio, next))
+            };
             match choice {
+                Choice::Multiplayer if checked(Next::Multiplayer) => {}
+                Choice::Singleplayer if checked(Next::Songs) => {}
                 // The multiplayer home.
                 Choice::Multiplayer => {
                     cx.push(crate::room::home(&e, songs.clone(), Some(sound.clone())));

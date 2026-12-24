@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use ddi_engine::calibration::rough::Measured;
 use ddi_library::backgrounds::BgImage;
 use ddi_platform::{DeviceFingerprint, DeviceProfile, HostTime};
 use ddi_render::RenderOptions;
@@ -29,9 +30,11 @@ use ddi_ui::screens::results::{
     ActionFn, ResultsActions, ResultsScreen, Standing, StandingCue, StandingFn,
 };
 use ddi_ui::screens::results_facts::{self, CpuShown, Finished, ReplayShown, StageShown};
+use ddi_ui::screens::sound_check as check_card;
 use ddi_ui::screens::stage::{self, Picture as PictureScreen, StageFrame};
 use ddi_ui::state::history::Plays;
 use ddi_ui::state::settings::Settings;
+use ddi_ui::state::sound_check;
 
 use super::load::{Loaded, Loading};
 use super::view::{Formats, Rgba, View};
@@ -283,6 +286,10 @@ enum After {
 /// library's play call and the options).
 pub type MenuFn = Rc<dyn Fn(&Env, &mut Ui)>;
 
+/// Opens what the player was going to when the sound check was asked for
+/// (the start menu's: song select or the multiplayer home).
+pub type OnwardFn = Rc<dyn Fn(&Env, &mut Ui, sound_check::Next)>;
+
 /// Hears a song's id and chart once read ([`Host::chart_loaded`]).
 pub type ChartLoadedFn = Rc<dyn Fn(&str, &ddi_chart::Song)>;
 
@@ -371,6 +378,8 @@ pub struct Host {
     pub watcher: crate::devices::Watcher,
     /// Calibration's menu, opened again when a test leaves.
     pub menu: Option<MenuFn>,
+    /// Goes on from a sound check to where the player was going.
+    pub onward: Option<OnwardFn>,
     /// Opens Settings over the results (the settings shortcut and the
     /// Mac's menu item, round ST1), where the library is the shell's.
     pub settings: Option<ddi_ui::screens::results::ActionFn>,
@@ -493,6 +502,7 @@ impl Default for Host {
             refresh_hint: None,
             watcher: crate::devices::Watcher::default(),
             menu: None,
+            onward: None,
             settings: None,
             last_played: None,
             graphics: String::new(),
@@ -624,6 +634,9 @@ fn first_info(request: &Request) -> PromptInfo {
         request.replay.is_some() || request.refused.is_some(),
         request.auto,
     );
+    if let Some(check) = &request.check {
+        return ddi_ui::screens::sound_check::info(check, badge);
+    }
     if let Some(mode) = request.calibration {
         return PromptInfo::for_test(mode.title(), mode.hint(), badge);
     }
@@ -1084,7 +1097,11 @@ impl Host {
                 PromptChoice::Back => cx.close(true),
                 // The quiet line's link: calibration's menu (the poll).
                 PromptChoice::Calibrate => cx.close(true),
-                // A card's action (none on desktop: the theme's results).
+                // A sound check's Try again: its run at once, as Start.
+                PromptChoice::Action(id) if id == check_card::AGAIN => {
+                    state.borrow_mut().set_step(PromptStep::Loading);
+                }
+                // A card's other action: on, or the full calibration.
                 PromptChoice::Action(_) => cx.close(true),
                 PromptChoice::Allow => return,
                 // A room's Ready: nothing to ready on desktop (its audio
@@ -1171,6 +1188,7 @@ impl Host {
                 // volume on its card (the sound tests have it: their click
                 // track plays at the volume; round AD).
                 without_volume: r.calibration.is_some_and(|m| m.muted()),
+                sound_check: r.check.is_some(),
                 // Start at once: what the play needs loads behind it.
                 step: match &r.refused {
                     Some(why) => {
@@ -1303,6 +1321,9 @@ impl Host {
                         leave_stage(&r);
                         Stage::Idle
                     }
+                    Some(PromptChoice::Back) if r.request.check.is_some() => {
+                        self.leave_check(&r, ui, env)
+                    }
                     Some(PromptChoice::Back) => {
                         // Leaving a test: the menu.
                         if r.request.calibration.is_some() {
@@ -1326,7 +1347,18 @@ impl Host {
                         }
                         Stage::Prompt(r)
                     }
-                    Some(PromptChoice::Action(_)) => Stage::Idle,
+                    Some(PromptChoice::Action(id)) => match id.as_str() {
+                        check_card::AGAIN => {
+                            r.story.again(host_ms());
+                            r.started = true;
+                            self.start_if_ready(r, ui, env)
+                        }
+                        check_card::CALIBRATE => {
+                            self.open_menu(ui, env);
+                            Stage::Idle
+                        }
+                        _ => self.leave_check(&r, ui, env),
+                    },
                     // (The options are applied in the prompt's call.)
                     Some(
                         PromptChoice::Allow
@@ -1492,6 +1524,47 @@ impl Host {
         if let Some(menu) = &self.menu {
             menu(env, ui);
         }
+    }
+
+    /// The sound check left for where the player was going, from its card
+    /// or its run: skipped, unless a run said something already. (One that
+    /// could not start was not the player's to skip.)
+    fn leave_check(&self, r: &Readied, ui: &mut Ui, env: &Env) -> Stage {
+        if let Some(check) = &r.request.check {
+            if !matches!(r.prompt.borrow().step, PromptStep::Error(_)) {
+                let mut s = Settings::load();
+                check.skip(&mut s);
+                s.save();
+            }
+            if let Some(onward) = &self.onward {
+                onward(env, ui, check.next);
+            }
+        }
+        Stage::Idle
+    }
+
+    /// The sound check's run is over: what it measured settled and kept,
+    /// and its card.
+    fn show_check(
+        &self,
+        mut r: Box<Readied>,
+        play: &Play,
+        measured: Measured,
+        device_changed: bool,
+        ui: &mut Ui,
+        env: &Env,
+    ) -> Stage {
+        let Some(check) = r.request.check.as_mut() else {
+            return Stage::Idle;
+        };
+        let mut s = Settings::load();
+        let ran_on = play.session.devices.as_ref().map(|d| &d.audio);
+        let end = check.settle(&mut s, measured, ran_on, device_changed);
+        s.save();
+        ddi_session::calibration::log_check(&measured, end);
+        check_card::show_end(&mut r.prompt.borrow_mut(), end, Some(&measured));
+        self.push_prompt(ui, env, &mut r);
+        Stage::Prompt(r)
     }
 
     /// The play's sound, opened.
@@ -2610,6 +2683,11 @@ impl Host {
                     results.failed,
                 ));
                 match (play.request.calibration, calibration) {
+                    _ if play.request.check.is_some()
+                        && let Some(measured) = play.session.rough() =>
+                    {
+                        self.show_check(r, &play, measured, device_changed, ui, env)
+                    }
                     (Some(mode), Some(o)) => {
                         // Settled: a meaningful correction applied, a
                         // line for the menu; then the guided flow's next
@@ -2685,6 +2763,8 @@ impl Host {
                     .is_some_and(|s| s.is_audience());
                 if audience {
                     Stage::Idle
+                } else if play.request.check.is_some() {
+                    self.leave_check(&r, ui, env)
                 } else if play.request.calibration.is_some() || viewer_quit {
                     self.open_menu(ui, env);
                     Stage::Idle
@@ -3303,3 +3383,7 @@ fn touch_look() -> ddi_shell::touch_controls::Look {
 #[cfg(test)]
 #[path = "host_outputs_tests.rs"]
 mod outputs_tests;
+
+#[cfg(test)]
+#[path = "host_sound_check_tests.rs"]
+mod sound_check_tests;

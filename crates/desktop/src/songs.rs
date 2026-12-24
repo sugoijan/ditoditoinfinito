@@ -1196,6 +1196,27 @@ impl Songs {
         cx.broadcast(Message::new(FEED));
     }
 
+    /// The check of the output sound is on (`audio`), before going on from
+    /// the start menu to `next`: asked for, if it is to be
+    /// (`ddi_ui::state::sound_check`). Never where there is no output, or
+    /// none known yet: it is then asked the next time.
+    pub fn check_sound(
+        &self,
+        audio: &crate::audio::Audio,
+        next: ddi_ui::state::sound_check::Next,
+    ) -> bool {
+        use ddi_ui::state::sound_check::Check;
+        let settings = ddi_ui::state::settings::Settings::cached();
+        let Some(check) = Check::wanted(&settings, audio.opened_fingerprint(), next) else {
+            return false;
+        };
+        let (auto, bias) = self.testing.get();
+        let mut r = crate::play::Request::sound_check(check, auto);
+        r.bias = bias;
+        *self.play.borrow_mut() = Some(r);
+        true
+    }
+
     /// No first start's offer in this run (one opened from the command
     /// line, `--play`, `--calibrate`: its prompt would be under it).
     pub fn skip_offer(&self) {

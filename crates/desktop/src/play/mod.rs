@@ -60,6 +60,9 @@ pub struct Request {
     pub auto_pad: bool,
     /// A calibration test instead of a song (`song` is then not read).
     pub calibration: Option<CalMode>,
+    /// The check of a sound output asked for from the start menu, which
+    /// `calibration` then runs ([`CalMode::Rough`]).
+    pub check: Option<ddi_ui::state::sound_check::Check>,
     /// Autoplay presses this many seconds late (negative: early); a
     /// testing aid (`--bias MS`).
     pub bias: f64,
@@ -155,6 +158,7 @@ impl Request {
             backdrop: None,
             auto_pad: false,
             calibration: None,
+            check: None,
             bias: 0.0,
             replay: None,
             view_results: false,
@@ -204,6 +208,14 @@ impl Request {
             song: format!("calibration:{}", mode.id()),
             calibration: Some(mode),
             ..Request::song("", 0, auto)
+        }
+    }
+
+    /// The sound check `check` the start menu asks for.
+    pub fn sound_check(check: ddi_ui::state::sound_check::Check, auto: bool) -> Request {
+        Request {
+            check: Some(check),
+            ..Request::calibration(CalMode::Rough, auto)
         }
     }
 

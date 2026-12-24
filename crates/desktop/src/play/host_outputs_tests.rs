@@ -10,9 +10,9 @@ use crate::shell::Shell;
 /// Past any machine's slowness: a bound for a test that would never end.
 const HUNG: std::time::Duration = std::time::Duration::from_secs(300);
 
-struct Rig {
-    shell: Shell,
-    env: Env,
+pub(super) struct Rig {
+    pub(super) shell: Shell,
+    pub(super) env: Env,
 }
 
 impl Rig {
@@ -36,7 +36,7 @@ impl Rig {
 
     /// The prompt polled until `done`.
     #[track_caller]
-    fn until(&mut self, done: impl Fn(&Host) -> bool) {
+    pub(super) fn until(&mut self, done: impl Fn(&Host) -> bool) {
         let started = std::time::Instant::now();
         while !done(&self.shell.play) {
             let h = &self.shell.play;
@@ -75,7 +75,7 @@ impl Rig {
     }
 
     /// The play stepped on the host's clock until it is over.
-    fn play_on(&mut self) {
+    pub(super) fn play_on(&mut self) {
         while self.shell.play.playing() {
             let now = crate::clock::now();
             self.shell
@@ -86,7 +86,7 @@ impl Rig {
     }
 
     /// The output the play's offsets are of, from its start.
-    fn offsets_of(&self) -> String {
+    pub(super) fn offsets_of(&self) -> String {
         let play = self.shell.play.running().expect("playing");
         play.session
             .devices

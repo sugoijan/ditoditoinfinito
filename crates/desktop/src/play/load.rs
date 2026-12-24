@@ -925,7 +925,7 @@ pub fn calibration(mode: ddi_session::calibration::CalMode, rate: u32) -> Loaded
         bg_scripts: Vec::new(),
         layer_images: Vec::new(),
         credit: String::new(),
-        bpm: format!("{}", ddi_session::calibration::BPM),
+        bpm: format!("{}", mode.bpm()),
         preview_start: 0.0,
         preview_length: 0.0,
         length: 0.0,
