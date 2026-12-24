@@ -8021,6 +8021,91 @@ fn a_sign_in_codes_plate_says_what_the_clipboard_did() {
     }
 }
 
+/// Alice's room, hosted, its three links read and its song select shown
+/// ([`a_rooms_link_is_said_to_be_copied_once_it_is`] and its like).
+struct Links {
+    clock: ddi_room::ManualClock,
+    alice: SharedRoom,
+    e: Env,
+    h: Harness,
+}
+
+impl Links {
+    fn new() -> Links {
+        use crate::state::online::api::Method;
+        use crate::state::online::tests::{INVITE, ok, room, signed_in};
+        let mut settings = crate::state::settings::Settings::load();
+        settings.multiplayer_watch_link = true;
+        settings.save();
+        let clock = ddi_room::ManualClock::new(1_000);
+        let server = ddi_room::fake::FakeServer::hosted(
+            "Room000001",
+            ddi_room::Identity::new("dev:alice"),
+            "alice",
+            ddi_room::RoomPolicy::default().with_live().with_audience(),
+            clock.clone(),
+        )
+        .shared();
+        // Alice's server, with the room's three links.
+        let mut rest = room::handler_of(&server, "alice");
+        let online = signed_in(Box::new(move |req| match (req.method, req.path.as_str()) {
+            (Method::Get, "/rooms/Room000001/invite") => ok(&format!(
+                r#"{{"invite":"{INVITE}","watch_invite":"{INVITE}w","audience_invite":"{INVITE}a","expires_at_ms":9,"admission":"open"}}"#
+            )),
+            _ => rest(req),
+        }));
+        let alice = Rc::new(RefCell::new(room::client(&server, online, "alice", 1_000)));
+        let e = env();
+        let mut h = harness();
+        room::tick(&clock, &mut [&mut alice.borrow_mut()], 400);
+        alice.borrow_mut().set_rules_seen(true);
+        alice.borrow_mut().fetch_invite();
+        room::tick(&clock, &mut [&mut alice.borrow_mut()], 400);
+        h.push(
+            sample::room_select(&e, alice.clone(), library("dance-single"))
+                .with_room(alice.clone(), shell(&alice, &Orders::default())),
+        );
+        h.run(0.5);
+        Links { clock, alice, e, h }
+    }
+
+    /// The room run for `ms`, then a frame.
+    fn step(&mut self, ms: u64) {
+        use crate::state::online::tests::room::tick;
+        tick(&self.clock, &mut [&mut self.alice.borrow_mut()], ms);
+        self.h.run(0.1);
+    }
+
+    fn status(&self) -> String {
+        super::room::status_line(&self.alice.borrow()).into()
+    }
+
+    /// More's `item` pressed.
+    fn more(&mut self, item: &str) {
+        self.h.tap(PointerKind::Mouse, "More");
+        self.h.run(0.3);
+        self.h.tap(PointerKind::Mouse, &format!("Item.{item}"));
+        self.h.run(0.3);
+    }
+
+    /// More's `item`, a link's copy: its request's number.
+    fn copy(&mut self, item: &str) -> Option<u32> {
+        self.more(item);
+        let (text, number) = copy_asked(&self.h);
+        assert!(text.contains(crate::state::online::tests::INVITE), "{text}");
+        assert!(number.is_some(), "{item}: an answer waited for");
+        number
+    }
+
+    /// The shell's answer to a copy.
+    fn hear(&mut self, copied: bool, number: Option<u32>) {
+        self.h
+            .ui
+            .broadcast(crate::request::copy_answer(copied, number));
+        self.h.run(0.2);
+    }
+}
+
 /// More's Copy of a room's link (the invite, the watch-only and the
 /// audience one) says what the clipboard did in the status line: nothing
 /// until the shell answers, then the link copied or not; an answer to an
@@ -8030,61 +8115,9 @@ fn a_sign_in_codes_plate_says_what_the_clipboard_did() {
 #[test]
 fn a_rooms_link_is_said_to_be_copied_once_it_is() {
     use crate::nav::MenuAction;
-    use crate::request::copy_answer;
-    use crate::state::online::api::Method;
     use crate::state::online::link::LinkNotice;
-    use crate::state::online::tests::{INVITE, ok, room, signed_in};
-    use ddi_room::ManualClock;
-    let mut settings = crate::state::settings::Settings::load();
-    settings.multiplayer_watch_link = true;
-    settings.save();
-    let clock = ManualClock::new(1_000);
-    let server = ddi_room::fake::FakeServer::hosted(
-        "Room000001",
-        ddi_room::Identity::new("dev:alice"),
-        "alice",
-        ddi_room::RoomPolicy::default().with_live().with_audience(),
-        clock.clone(),
-    )
-    .shared();
-    // Alice's server, with the room's three links.
-    let mut rest = room::handler_of(&server, "alice");
-    let online = signed_in(Box::new(move |req| match (req.method, req.path.as_str()) {
-        (Method::Get, "/rooms/Room000001/invite") => ok(&format!(
-            r#"{{"invite":"{INVITE}","watch_invite":"{INVITE}w","audience_invite":"{INVITE}a","expires_at_ms":9,"admission":"open"}}"#
-        )),
-        _ => rest(req),
-    }));
-    let alice = Rc::new(RefCell::new(room::client(&server, online, "alice", 1_000)));
-    let step = |ms: u64| room::tick(&clock, &mut [&mut alice.borrow_mut()], ms);
-    step(400);
-    alice.borrow_mut().set_rules_seen(true);
-    alice.borrow_mut().fetch_invite();
-    step(400);
-    let e = env();
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(
-        sample::room_select(&e, alice.clone(), library("dance-single"))
-            .with_room(alice.clone(), shell(&alice, &orders)),
-    );
-    h.run(0.5);
-    let status = || String::from(super::room::status_line(&alice.borrow()));
-    let pick = |h: &mut Harness, item: &str| {
-        h.tap(PointerKind::Mouse, "More");
-        h.run(0.3);
-        h.tap(PointerKind::Mouse, &format!("Item.{item}"));
-        h.run(0.3);
-        let (text, number) = copy_asked(h);
-        assert!(text.contains(INVITE), "{text}");
-        assert!(number.is_some(), "{item}: an answer waited for");
-        number
-    };
-    let hear = |h: &mut Harness, copied, number| {
-        h.ui.broadcast(copy_answer(copied, number));
-        h.run(0.2);
-    };
-    let quiet = status();
+    let mut t = Links::new();
+    let quiet = t.status();
     const REFUSED: &str = "Couldn't copy the link.";
     for (item, copied) in [
         (
@@ -8098,63 +8131,113 @@ fn a_rooms_link_is_said_to_be_copied_once_it_is() {
         ),
     ] {
         // Two presses before an answer: the first's is passed over.
-        let first = pick(&mut h, item);
-        let second = pick(&mut h, item);
-        assert_eq!(status(), quiet, "{item}: not answered yet");
-        hear(&mut h, true, first);
-        assert_eq!(status(), quiet, "{item}: the first press's");
-        hear(&mut h, false, second);
-        assert_eq!(status(), REFUSED, "{item}");
+        let first = t.copy(item);
+        let second = t.copy(item);
+        assert_eq!(t.status(), quiet, "{item}: not answered yet");
+        t.hear(true, first);
+        assert_eq!(t.status(), quiet, "{item}: the first press's");
+        t.hear(false, second);
+        assert_eq!(t.status(), REFUSED, "{item}");
         assert!(
-            h.texts().iter().any(|t| t.contains(REFUSED)),
+            t.h.texts().iter().any(|t| t.contains(REFUSED)),
             "{:?}",
-            h.texts()
+            t.h.texts()
         );
-        let third = pick(&mut h, item);
-        hear(&mut h, true, third);
-        assert_eq!(status(), copied);
+        let third = t.copy(item);
+        t.hear(true, third);
+        assert_eq!(t.status(), copied);
         assert!(
-            h.texts().iter().any(|t| t.contains(copied)),
+            t.h.texts().iter().any(|t| t.contains(copied)),
             "{:?}",
-            h.texts()
+            t.h.texts()
         );
-        alice.borrow_mut().set_link_notice(None);
-        hear(&mut h, true, third);
-        assert_eq!(status(), quiet, "{item}: said once");
+        t.alice.borrow_mut().set_link_notice(None);
+        t.hear(true, third);
+        assert_eq!(t.status(), quiet, "{item}: said once");
     }
     // A controller's press: the shell is asked for nothing.
-    let asked = h.requested(|q| matches!(q, crate::UiRequest::CopyText(..)));
-    h.tap(PointerKind::Mouse, "More");
-    h.run(0.3);
+    let asked =
+        t.h.requested(|q| matches!(q, crate::UiRequest::CopyText(..)));
+    t.h.tap(PointerKind::Mouse, "More");
+    t.h.run(0.3);
     for _ in 0..12 {
-        if h.ui.focused() == Some("Item.copy") {
+        if t.h.ui.focused() == Some("Item.copy") {
             break;
         }
-        h.pad(MenuAction::Down, true);
-        h.pad(MenuAction::Down, false);
-        h.run(0.1);
+        t.h.pad(MenuAction::Down, true);
+        t.h.pad(MenuAction::Down, false);
+        t.h.run(0.1);
     }
-    assert_eq!(h.ui.focused(), Some("Item.copy"));
-    h.pad(MenuAction::Start, true);
-    h.pad(MenuAction::Start, false);
-    h.run(0.3);
+    assert_eq!(t.h.ui.focused(), Some("Item.copy"));
+    t.h.pad(MenuAction::Start, true);
+    t.h.pad(MenuAction::Start, false);
+    t.h.run(0.3);
     assert_eq!(
-        h.requested(|q| matches!(q, crate::UiRequest::CopyText(..))),
+        t.h.requested(|q| matches!(q, crate::UiRequest::CopyText(..))),
         asked
     );
     assert_eq!(
-        alice.borrow().link_notice(),
+        t.alice.borrow().link_notice(),
         Some(LinkNotice::LinkNotCopied)
     );
-    alice.borrow_mut().set_link_notice(None);
+    t.alice.borrow_mut().set_link_notice(None);
     // Answered once another screen is over the room's.
-    let late = pick(&mut h, "copy");
-    h.push(PromptScreen::new(
-        e.clone(),
+    let late = t.copy("copy");
+    t.h.push(PromptScreen::new(
+        t.e.clone(),
         Rc::new(RefCell::new(PromptState::default())),
         Rc::new(|_, _| {}),
     ));
-    h.run(0.5);
-    hear(&mut h, true, late);
-    assert_eq!(alice.borrow().link_notice(), None);
+    t.h.run(0.5);
+    t.hear(true, late);
+    assert_eq!(t.alice.borrow().link_notice(), None);
+}
+
+/// The word on a copied link that comes late says nothing over what the
+/// room said since the press (its audience closed), be it read already,
+/// nor once another of More's actions was taken. A notice that only ends
+/// meanwhile is no news: the link's copy is said.
+#[test]
+fn a_links_late_answer_says_nothing_over_newer_news() {
+    use crate::state::online::link::{LinkNotice, NOTICE_MS};
+    for copied in [true, false] {
+        let mut t = Links::new();
+        let quiet = t.status();
+        let asked = t.copy("copy");
+        t.alice.borrow_mut().set_audience_open(false);
+        let news = t.status();
+        assert_ne!(news, quiet);
+        t.hear(copied, asked);
+        assert_eq!(t.status(), news, "copied {copied}");
+        // Read, and gone at its time, before the answer.
+        let asked = t.copy("copy");
+        t.alice.borrow_mut().set_audience_open(true);
+        t.step(100);
+        t.step(NOTICE_MS);
+        assert_eq!(t.status(), quiet);
+        t.hear(copied, asked);
+        assert_eq!(t.status(), quiet, "copied {copied}");
+        // Another action of More's, its dialog closed again.
+        let asked = t.copy("copy");
+        t.more("players");
+        t.h.key("Escape", "Escape");
+        t.h.run(0.5);
+        t.hear(copied, asked);
+        assert_eq!(t.status(), quiet, "copied {copied}");
+        // A notice from before the press ends.
+        t.alice
+            .borrow_mut()
+            .set_link_notice(Some(LinkNotice::InviteReplaced));
+        t.step(100);
+        let asked = t.copy("copy");
+        t.step(NOTICE_MS);
+        assert_eq!(t.status(), quiet);
+        t.hear(copied, asked);
+        let said = if copied {
+            LinkNotice::InviteCopied
+        } else {
+            LinkNotice::LinkNotCopied
+        };
+        assert_eq!(t.alice.borrow().link_notice(), Some(said));
+    }
 }

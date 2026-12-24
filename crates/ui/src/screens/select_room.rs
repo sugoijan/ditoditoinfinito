@@ -157,6 +157,15 @@ const JOINING: &str = "RoomJoining";
 /// at once shows none.
 const JOINING_AFTER: f32 = 1.0;
 
+/// One of the room's links being put on the clipboard.
+struct LinkCopy {
+    copying: Copying,
+    /// What the status line says once the shell says it is there.
+    said: LinkNotice,
+    /// The link's notices raised by then: one raised since is news.
+    notices: u64,
+}
+
 /// Song select's room: the client, the shell's calls and what was drawn.
 pub(super) struct RoomMode {
     pub(super) room: SharedRoom,
@@ -191,9 +200,8 @@ pub(super) struct RoomMode {
     /// The results whose standings were opened (a stage's number, or the
     /// match's), until shown.
     standings: Option<Option<u16>>,
-    /// One of the room's links being put on the clipboard, and what the
-    /// status line says once the shell says it is there.
-    link_copy: Option<(Copying, LinkNotice)>,
+    /// The room's link copied last, until the shell answers.
+    link_copy: Option<LinkCopy>,
     /// The UI's clock at the last update ([`SelectScreen::room_wake_at`]).
     time: f64,
     /// The game is quitting once the room has answered the player's
@@ -1858,6 +1866,13 @@ impl SelectScreen {
         };
         let room = rm.room.clone();
         self.link_answered(msg, root, cx);
+        // Another of More's actions: the link copied before it is waited
+        // for no more, whose late answer would replace what this one says.
+        if crate::screens::menu_pick(msg, room::MORE).is_some()
+            && let Some(rm) = &mut self.room
+        {
+            rm.link_copy = None;
+        }
         // The due notice's button: the screens over the room leave, and
         // the stage's prompt opens once this one is shown again.
         if msg.name == room::DUE_GO && cx.covered_by_yielding() {
@@ -1951,7 +1966,11 @@ impl SelectScreen {
                     let mut copying = Copying::default();
                     cx.request(copying.ask(link));
                     if let Some(rm) = &mut self.room {
-                        rm.link_copy = Some((copying, said));
+                        rm.link_copy = Some(LinkCopy {
+                            copying,
+                            said,
+                            notices: rm.room.borrow().link_notices(),
+                        });
                     }
                 }
                 room::MoreAction::Done => self.refill_room(root, cx),
@@ -1961,23 +1980,24 @@ impl SelectScreen {
 
     /// Where `msg` is the word on the copy of the room's link asked last,
     /// the status line says so (its link copied, or refused by the
-    /// clipboard). Not where another screen came over this one meanwhile:
-    /// a stage's prompt opens with no notice from before it.
+    /// clipboard). Not over news of the room's since it was asked, which
+    /// would never be read; and not where another screen came over this
+    /// one meanwhile: a stage's prompt opens with no notice from before
+    /// it.
     fn link_answered(&mut self, msg: &Message, root: &mut Actor, cx: &mut Cx) {
         let Some(rm) = &mut self.room else {
             return;
         };
-        let Some((copied, said)) = rm
-            .link_copy
-            .as_mut()
-            .and_then(|(copying, said)| copying.answered(msg).map(|copied| (copied, *said)))
-        else {
+        let Some(copied) = rm.link_copy.as_mut().and_then(|c| c.copying.answered(msg)) else {
             return;
         };
-        rm.link_copy = None;
-        if cx.is_current_screen() {
+        let Some(copy) = rm.link_copy.take() else {
+            return;
+        };
+        let news = rm.room.borrow().link_notices() != copy.notices;
+        if cx.is_current_screen() && !news {
             let said = if copied {
-                said
+                copy.said
             } else {
                 LinkNotice::LinkNotCopied
             };

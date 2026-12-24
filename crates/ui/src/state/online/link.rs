@@ -166,6 +166,8 @@ pub struct OnlineLink {
     song_grant_reqs: Vec<(Asked, ddi_room::RoomSongId)>,
     song_grants: Vec<SongGrantNews>,
     notice: Option<LinkNotice>,
+    /// Notices raised so far ([`Self::notices`]).
+    notices: u64,
     /// When the notice ends (set at the first tick after it was raised;
     /// [`LinkNotice::JoinedToWatch`]'s at the first tick connected).
     notice_until: Option<u64>,
@@ -221,6 +223,7 @@ impl OnlineLink {
             song_grant_reqs: Vec::new(),
             song_grants: Vec::new(),
             notice: seated.then_some(LinkNotice::JoinedToWatch),
+            notices: 0,
             notice_until: None,
             rechecked: Default::default(),
             rechecks: 0,
@@ -285,7 +288,14 @@ impl OnlineLink {
         self.notice
     }
 
+    /// Notices raised so far, whoever raised them: more than there were
+    /// means news since. One ending is none.
+    pub fn notices(&self) -> u64 {
+        self.notices
+    }
+
     pub fn set_notice(&mut self, notice: Option<LinkNotice>) {
+        self.notices += u64::from(notice.is_some());
         self.notice = notice;
         self.notice_until = None;
     }

@@ -3685,6 +3685,11 @@ impl RoomClient {
         self.online_link().and_then(OnlineLink::notice)
     }
 
+    /// The link's notices raised so far ([`OnlineLink::notices`]).
+    pub fn link_notices(&self) -> u64 {
+        self.online_link().map_or(0, OnlineLink::notices)
+    }
+
     pub fn set_link_notice(&mut self, notice: Option<LinkNotice>) {
         if let Some(l) = self.online_link_mut() {
             l.set_notice(notice);
