@@ -394,7 +394,7 @@ fn diagnostics_say_the_delay_s_parts_and_what_is_taken_off() {
     };
     // CoreAudio's: the parts the system says, and the clock's own figure
     // beside them, not their sum.
-    let made = system(&[cold.clone()], None);
+    let made = system(std::slice::from_ref(&cold), None);
     let a = play(&made);
     assert_eq!(line(&a).as_deref(), Some(UNMEASURED));
     made.warm();

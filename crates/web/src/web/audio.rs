@@ -436,7 +436,8 @@ impl WebAudio {
 
     /// [`Self::tell_output`]'s record, `output` what it is told apart by.
     fn say_output(&self, output: Output) {
-        let to_us = |ms: f64| (ms * 1000.0).round() / 1000.0;
+        // (Never "-0", which nothing taken off may round to.)
+        let to_us = |ms: f64| (ms * 1000.0).round() / 1000.0 + 0.0;
         let (rate, ..) = output;
         let [base, out] = self.latencies_ms();
         let taken_off = self.taken_off_ms();
