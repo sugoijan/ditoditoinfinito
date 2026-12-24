@@ -173,19 +173,12 @@ pub(super) fn device_name(d: &cpal::Device) -> String {
 impl System for Cpal {
     fn list(&self) -> Result<Listing, String> {
         let host = cpal::default_host();
-        let alsa = host.id().name() == "ALSA";
         let outputs = host
             .output_devices()
             .map_err(|e| e.to_string())?
             .filter_map(|d| {
-                let id = d.id().ok()?;
-                let mut name = device_name(&d);
-                // ALSA lists a card once a way of opening it, all by the
-                // card's name: its own name for each tells them apart.
-                if alsa {
-                    name = format!("{name} ({})", id.id());
-                }
-                let id = id.to_string();
+                let id = d.id().ok()?.to_string();
+                let name = device_name(&d);
                 (!ALSA_NOT_LISTED.contains(&id.as_str())).then_some(SoundOutput { id, name })
             })
             .collect();

@@ -1846,7 +1846,8 @@ impl OptionsModel {
     /// listed, and the one chosen where it is not among them (said to be
     /// missing once they were listed). Outputs of one name are told apart
     /// by a number, the second one 2, in their ids' order, so that the
-    /// system listing them in another order changes no name.
+    /// system listing them in another order changes no name. ALSA's own
+    /// name for one is under it, but while it is missing.
     pub fn output_choices(&self) -> Vec<OutputChoice> {
         let Outputs {
             default,
@@ -1875,7 +1876,8 @@ impl OptionsModel {
             note: if *listed && missing.is_some_and(|m| m.id == o.id) {
                 m::sound_output_missing().into()
             } else {
-                String::new()
+                o.alsa_name()
+                    .map_or_else(String::new, |n| UiText::data(n).into())
             },
         });
         std::iter::once(system).chain(outputs).collect()
@@ -5740,6 +5742,61 @@ mod tests {
             m.reset(&reset);
             assert_eq!(m.settings.sound_output, None, "{reset:?}");
         }
+    }
+
+    /// Linux's ALSA lists one card once for each way of opening it: each
+    /// by the card's name, ALSA's own name for it under it, on the row and
+    /// on its tile; "Not connected" there instead while it is missing.
+    #[test]
+    fn alsa_s_ways_of_opening_a_card_are_told_apart_under_its_name() {
+        use super::super::options_choosers::words;
+        const CARD: &str = "HDA Intel PCH, ALC1220 Analog";
+        let alsa = |id: &str| SoundOutput {
+            id: format!("alsa:{id}"),
+            name: CARD.into(),
+        };
+        let mut m = model();
+        m.settings.level = Level::Advanced;
+        m.world.platform = Platform::Desktop;
+        m.world.outputs = Outputs {
+            default: Some("Default Audio Device".into()),
+            list: vec![
+                alsa("hw:CARD=PCH,DEV=0"),
+                alsa("front:CARD=PCH,DEV=0"),
+                alsa("surround51:CARD=PCH,DEV=0"),
+            ],
+            listed: true,
+        };
+        let tiles = |m: &OptionsModel| -> Vec<(String, String)> {
+            let spec = words(m, SOUND_OUTPUT).unwrap();
+            spec.tiles
+                .iter()
+                .map(|t| (t.label.clone(), t.note.clone()))
+                .collect()
+        };
+        let said = |label: &str, note: &str| (label.to_string(), note.to_string());
+        let second = format!("{CARD} (2)");
+        let third = format!("{CARD} (3)");
+        let mut all = vec![
+            said("System default", "Default Audio Device"),
+            said(&second, "hw:CARD=PCH,DEV=0"),
+            said(CARD, "front:CARD=PCH,DEV=0"),
+            said(&third, "surround51:CARD=PCH,DEV=0"),
+        ];
+        assert_eq!(tiles(&m), all);
+        assert_eq!(m.change(SOUND_OUTPUT, 3), Some(Effect::Plain));
+        let note = |m: &OptionsModel| find(&m.data(), SOUND_OUTPUT).note.clone();
+        assert_eq!(note(&m), "surround51:CARD=PCH,DEV=0");
+        // Stored as ever: its id and its name.
+        let stored = serde_json::to_value(&m.settings).unwrap()["sound_output"].clone();
+        assert_eq!(
+            stored,
+            serde_json::json!({ "id": "alsa:surround51:CARD=PCH,DEV=0", "name": CARD })
+        );
+        m.world.outputs.list.pop();
+        all[3].1 = "Not connected".into();
+        assert_eq!(tiles(&m), all);
+        assert_eq!(note(&m), "Not connected");
     }
 
     /// Its choices open as tiles, every one however many, with what each

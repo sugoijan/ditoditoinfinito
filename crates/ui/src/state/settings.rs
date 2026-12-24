@@ -1293,6 +1293,15 @@ pub struct SoundOutput {
     pub name: String,
 }
 
+impl SoundOutput {
+    /// ALSA's own name for it (`surround51:CARD=PCH,DEV=0`), where the
+    /// system's sound is ALSA (Linux): a card is listed once for each way
+    /// of opening it, all by the card's name, and this tells them apart.
+    pub fn alsa_name(&self) -> Option<&str> {
+        self.id.strip_prefix("alsa:")
+    }
+}
+
 /// A calibrated offset for one device fingerprint. `audio_offset` /
 /// `visual_offset` on `Settings` remain the defaults for devices without a
 /// profile.
