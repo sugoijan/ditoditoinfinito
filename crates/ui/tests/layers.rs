@@ -508,6 +508,25 @@ impl Screen for Leaver {
     }
 }
 
+/// Asked for from outside the screen's events, a navigation is the
+/// screen's own: it leaves first, its focus still known, and one leaving
+/// already goes nowhere else.
+#[test]
+fn a_shells_navigation_leaves_as_the_screens_own() {
+    let mut h = Harness::new([640.0, 360.0], [640.0, 360.0], 1.0, TextMode::Mirror);
+    assert!(!h.ui.navigate("#/none".into()), "no screen to leave");
+    h.push(Leaver("#/other"));
+    h.run(0.1);
+    assert!(h.ui.navigate("#/select".into()));
+    assert_eq!(h.ui.layers()[0].phase, "out");
+    assert_eq!(h.ui.focused(), Some("Btn"));
+    assert!(!h.ui.navigate("#/late".into()), "on its way already");
+    h.run(0.1);
+    assert!(h.requests.is_empty(), "not before it has left");
+    h.run(0.15);
+    assert_eq!(h.requests, [UiRequest::Navigate("#/select".into())]);
+}
+
 #[test]
 fn a_navigation_leaves_the_screen_first() {
     for (what, dx) in [("#/select", 50.0), ("back", -50.0)] {

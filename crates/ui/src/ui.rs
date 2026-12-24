@@ -640,6 +640,19 @@ impl Ui {
         self.push_screen(Box::new(screen), false);
     }
 
+    /// The current screen leaves for `route` from outside its events, as
+    /// with its own [`UiRequest::Navigate`] (a shell that looked at
+    /// something first). Whether it does: not where there is none, or it
+    /// is leaving already.
+    pub fn navigate(&mut self, route: String) -> bool {
+        if self.current_screen_mut().is_none_or(|l| l.phase.going()) {
+            return false;
+        }
+        self.leave_with(UiRequest::Navigate(route));
+        self.touch();
+        true
+    }
+
     /// Opens a dialog over the current screen from outside its events
     /// (a shell's notice: `screens::room::DueDialog` on the web's pages
     /// over a room), as that screen's own [`Cx::overlay`] would, modal.

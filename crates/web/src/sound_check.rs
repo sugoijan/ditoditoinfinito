@@ -4,11 +4,13 @@
 //! its way on.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Weak;
 
 use ddi_ui::state::settings::Settings;
 use ddi_ui::state::sound_check::{Check, Next};
 
 use crate::router::Route;
+use crate::ui_host::Host;
 
 thread_local! {
     /// The check asked for, until it is over (the run's page needs one).
@@ -31,25 +33,21 @@ fn route(next: Next) -> Route {
 /// The start menu's press towards `next`, inside its gesture: whether the
 /// sound output is looked at first, and the way goes on from here (a
 /// moment later, once the browser says its delay; the check's page, if it
-/// is asked for, or `next`). Not with the switch off, nor where the press
+/// is asked for, or `next`), the menu (`host`'s screen) leaving as by its
+/// other buttons. Not with the switch off, nor where the press
 /// starts no sound: it is then asked another time.
-pub(crate) fn before(next: Next, in_gesture: bool) -> bool {
+pub(crate) fn before(next: Next, in_gesture: bool, host: Weak<RefCell<Host>>) -> bool {
     if !in_gesture || !Settings::cached().sound_check {
         return false;
     }
     crate::select_preview::gesture();
     if WAITING.replace(Some(next)).is_none() {
-        wasm_bindgen_futures::spawn_local(async {
+        wasm_bindgen_futures::spawn_local(async move {
             let output = crate::select_preview::output().await;
-            // Another way taken meanwhile: nothing is asked.
-            let Some(next) = WAITING.take().filter(|_| Route::current() == Route::Home) else {
+            let Some(next) = WAITING.take() else {
                 return;
             };
             let check = Check::wanted(&Settings::cached(), output, next);
-            if check.is_some() || next == Next::Multiplayer {
-                // No second live output beside the run's.
-                crate::select_preview::close();
-            }
             let to = match &check {
                 Some(_) => crate::router::with_testing(
                     format!("#/calibrate/run?mode={MODE}"),
@@ -57,8 +55,15 @@ pub(crate) fn before(next: Next, in_gesture: bool) -> bool {
                 ),
                 None => route(next).to_hash(),
             };
+            // Another way taken meanwhile: nothing is asked.
+            if !crate::ui_host::navigate(&host, to) {
+                return;
+            }
+            if check.is_some() || next == Next::Multiplayer {
+                // No second live output beside the run's.
+                crate::select_preview::close();
+            }
             PENDING.replace(check);
-            crate::router::navigate(&to);
         });
     }
     true

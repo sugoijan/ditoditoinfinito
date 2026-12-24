@@ -541,6 +541,22 @@ pub(crate) fn broadcast_message_soon(host: Weak<RefCell<Host>>, message: Message
     });
 }
 
+/// `host`'s screen leaves for `route` from outside its events, by the way
+/// its own [`UiRequest::Navigate`] takes ([`ddi_ui::Ui::navigate`]).
+/// Whether it does.
+pub(crate) fn navigate(host: &Weak<RefCell<Host>>, route: String) -> bool {
+    let Some(rc) = host.upgrade() else {
+        return false;
+    };
+    let leaves = rc
+        .try_borrow_mut()
+        .is_ok_and(|mut h| !h.closed && h.ui.navigate(route));
+    if leaves {
+        wake(&rc);
+    }
+    leaves
+}
+
 /// Puts `text` on the clipboard (inside the gesture that asked, as
 /// browsers want), then tells the hosts' screens how it went once the
 /// browser says (`ddi_ui::request::copy_answer`, with the request's
