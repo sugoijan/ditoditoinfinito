@@ -3096,8 +3096,9 @@ impl Battle {
         use ddi_library::announcer::BattleMark;
         self.say_win(true);
         let marks = self.marks_now(human);
-        if self.is_live() && self.knockout.is_none() {
-            self.knockout = Some(marks.contains(&BattleMark::Knockout));
+        if self.is_live() {
+            self.knockout
+                .get_or_insert(marks.contains(&BattleMark::Knockout));
         }
         self.marks_read = Some(marks);
     }

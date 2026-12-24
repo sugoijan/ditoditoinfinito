@@ -923,8 +923,8 @@ fn a_knockout_said_online_is_the_knockout_shown_at_an_attack_s_edges() {
 /// The win's line waits a second at most: Bob knocked out, the room's
 /// news of it three seconds late behind its decision, the last one
 /// standing is said as the second passes, and the news that then comes
-/// shows no knockout beside it; sooner where her play ends first. In a stage of three, won by a knockout
-/// too, nothing waits.
+/// shows no knockout beside it; sooner where her play ends first. In a
+/// stage of three, won by a knockout too, nothing waits.
 #[test]
 fn a_win_online_waits_a_second_at_most_and_only_in_a_stage_of_two() {
     let song = bundled("beatucada");
@@ -936,8 +936,8 @@ fn a_win_online_waits_a_second_at_most_and_only_in_a_stage_of_two() {
     assert!(!late.shown);
     assert!((late.waited - 1.0).abs() < 1.5 * frame, "{} s", late.waited);
     // Her own play ends inside that second: said there, before its end's
-    // line (the stage's outcome told, cleared is not). (Bob is out between two
-    // of the room's ticks: at one, its news goes with its decision.)
+    // line (the stage's outcome told, cleared is not). (Bob is out between
+    // two of the room's ticks: at one, its news goes with its decision.)
     let last = song.charts[0].notes.last().unwrap().tick;
     let last = (song.charts[0].timing(&song).seconds_at(last) * 1_000.0) as i64;
     let end = won_by_alice(&song, &[Some(last - 350)], 20, Some(3_000));

@@ -702,14 +702,15 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
         ))]
     );
     // Told in the very frame that decided the stage: only online waits.
-    let decided = host_of(&s, b.decided_at().unwrap());
+    let lag = ddi_engine::player::JUDGE_LAG;
+    let decided = host_of(&s, b.decided_at().unwrap() + lag);
     let at = s
         .battle_told()
         .iter()
         .find(|t| t.event == ddi_library::announcer::Battle::LastOneStanding)
         .map(|t| t.at);
     assert!(
-        at.is_some_and(|at| (at - decided).abs() < 0.1),
+        at.is_some_and(|at| (at - decided).abs() < 0.001),
         "{at:?} {decided}"
     );
     // A pack without the knockout's line: the last one standing, its
