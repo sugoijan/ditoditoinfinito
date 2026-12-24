@@ -683,6 +683,7 @@ impl GameLoop {
                 && audio.running()
             {
                 crate::diagnostics::note_audio(audio.diagnostics());
+                audio.tell_taken_off();
             }
         }
         // As a movie that costs frames would: not while it is paused.
@@ -1394,6 +1395,7 @@ impl GameLoop {
                     "announcer": announcer_debug(s),
                     "drift": clock.drift().unwrap_or(0.0),
                     "output_latency": clock.output_latency(),
+                    "delay": delay_debug(s.audio()),
                     "mean_delta": r.mean_delta,
                     "stddev_delta": r.stddev_delta,
                     "audio": s.audio_status(),
@@ -1862,6 +1864,13 @@ fn watch_debug(watch: Option<&ddi_shell::play_view::WatchDrawn>) -> Value {
         "fields_at": presses,
         "skip_at": skip_at,
     })
+}
+
+/// `delay`: the output latency's parts and what the clock really takes off
+/// a press's time (null until measured), milliseconds.
+fn delay_debug(audio: &crate::web::audio::WebAudio) -> Value {
+    let [base, output] = audio.latencies_ms();
+    json!({ "base_ms": base, "output_ms": output, "taken_off_ms": audio.taken_off_ms() })
 }
 
 /// `__DDI_DEBUG.announcer`: the lines spoken (folders) and when (context

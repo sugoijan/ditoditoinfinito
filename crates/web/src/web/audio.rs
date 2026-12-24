@@ -63,6 +63,16 @@ extern "C" {
     fn read_audio_clock(ctx: &AudioContext, out: &Float64Array, stamped: bool);
 }
 
+/// An output as the log tells it from another: its rate, its base latency
+/// (microseconds) and its output latency (milliseconds).
+type Output = (u32, u32, u32);
+
+thread_local! {
+    /// The output the log said last, and whether with what the clock takes
+    /// off ([`WebAudio::tell_output`]).
+    static SAID: Cell<Option<(Output, bool)>> = const { Cell::new(None) };
+}
+
 struct Voice {
     source: AudioBufferSourceNode,
     gain: GainNode,
@@ -404,25 +414,41 @@ impl WebAudio {
     /// a device's settings, never what is unique to it (the rule of
     /// 2026-12-08, plan `logging`, "What a record carries").
     fn tell_output(&self) {
-        thread_local! {
-            static SAID: std::cell::Cell<Option<(u32, u32, u32)>> = const { std::cell::Cell::new(None) };
-        }
         let rate = self.ctx.sample_rate().round() as u32;
-        let base_us = (self.base_latency() * 1e6).round() as u32;
-        let out_us = (self.output_latency() * 1e6).round() as u32;
+        let [base_us, out_us] = self.latencies_ms().map(|ms| (ms * 1000.0).round() as u32);
         // Its output latency to the millisecond: a few microseconds of
         // jitter is the same output.
         let now = (rate, base_us, out_us / 1000);
-        if SAID.get() != Some(now) {
-            SAID.set(Some(now));
-            ddi_log::info!(
-                target: "ddi::audio",
-                rate,
-                base_ms = f64::from(base_us) / 1000.0,
-                output_ms = f64::from(out_us) / 1000.0,
-                "sound output"
-            );
+        if SAID.get().is_none_or(|(said, _)| said != now) {
+            self.say_output(now);
         }
+    }
+
+    /// The output said again, once, as soon as what the clock takes off is
+    /// known, with it.
+    pub(crate) fn tell_taken_off(&self) {
+        if let Some((said, false)) = SAID.get()
+            && self.taken_off_ms().is_some()
+        {
+            self.say_output(said);
+        }
+    }
+
+    /// [`Self::tell_output`]'s record, `output` what it is told apart by.
+    fn say_output(&self, output: Output) {
+        let to_us = |ms: f64| (ms * 1000.0).round() / 1000.0;
+        let (rate, ..) = output;
+        let [base, out] = self.latencies_ms();
+        let taken_off = self.taken_off_ms();
+        SAID.set(Some((output, taken_off.is_some())));
+        ddi_log::info!(
+            target: "ddi::audio",
+            rate,
+            base_ms = to_us(base),
+            output_ms = to_us(out),
+            taken_off_ms = taken_off.map(to_us),
+            "sound output"
+        );
     }
 
     /// Identity of the audio output path from what the browser exposes
