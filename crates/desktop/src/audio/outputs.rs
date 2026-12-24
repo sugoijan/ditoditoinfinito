@@ -220,6 +220,14 @@ impl System for Cpal {
         now: ClockSample,
         hal: Option<hal::Latency>,
     ) -> Result<Live, String> {
-        super::open(&Cpal::device(on)?, master, now, hal)
+        let device = Cpal::device(on)?;
+        super::open(&device, master, now, hal).map_err(|e| match on {
+            On::Default => e,
+            // Said to the log ([`tell_refused`]) without its name.
+            On::Chosen(_) => {
+                let named = format!("{}: ", device_name(&device));
+                e.strip_prefix(&named).unwrap_or(&e).to_string()
+            }
+        })
     }
 }
