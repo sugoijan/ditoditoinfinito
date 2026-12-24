@@ -6,8 +6,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::data::{Notice, PackEntry, PlayRow};
 use super::dialog::ConfirmDialog;
 
+use super::select_dialogs::{
+    Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
+};
 use super::test_kit::env;
 use super::{COMPACT, DESIGN, compact_fit};
 use crate::testing::Harness;
@@ -127,4 +131,73 @@ fn a_question_fits_a_phone() {
     // Its buttons are where they are drawn.
     h.tap(PointerKind::Touch, "Confirm");
     assert_eq!(*answered.borrow(), 1);
+}
+
+fn pack(name: &str) -> PackEntry {
+    PackEntry {
+        name: Some(name.into()),
+        removable: true,
+        rereadable: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn managing_songs_fits_a_phone() {
+    let what = Manage::Song {
+        id: "s".into(),
+        title: "Some Things Must".into(),
+        pack: pack("Community Selections"),
+        songs: 38,
+    };
+    let make = || ManageDialog::new(env(), what.clone(), None, false);
+    assert_fits(make, &["Cancel", "Reread", "RemoveSong", "RemovePack"]);
+}
+
+#[test]
+fn sharing_songs_fits_a_phone_its_title_cut_to_the_panel() {
+    let title = "A Name Too Long For A Phone That Is Held Upright";
+    let make = || {
+        ShareDialog::new(
+            env(),
+            "Community Selections".into(),
+            vec!["a".into()],
+            Some(title.into()),
+            Rc::default(),
+            None,
+        )
+    };
+    assert_fits(make, &["Expiry.1h", "Expiry.1m", "Cancel"]);
+}
+
+#[test]
+fn the_notices_fit_a_phone() {
+    let notices = vec![Notice {
+        text: "3 songs could not be read from this browser's storage.".into(),
+        link: Some(("Remove them".into(), "x".into())),
+        error: true,
+    }];
+    let make = || NoticesDialog::new(env(), notices.clone());
+    assert_fits(make, &["Link0", "Close"]);
+}
+
+#[test]
+fn a_charts_plays_fit_a_phone() {
+    let plays: Vec<PlayRow> = (0..12)
+        .map(|i| PlayRow {
+            id: format!("p{i}"),
+            when: "2026-10-16 14:03".into(),
+            grade: "AAA".into(),
+            score: "987,650".into(),
+            ruleset: "DDI".into(),
+            ..Default::default()
+        })
+        .collect();
+    let make = || PlaysDialog::new(env(), "Hard 9", None, plays.clone(), None);
+    assert_fits(make, &["Row0", "Close"]);
+}
+
+#[test]
+fn the_volume_fits_a_phone() {
+    assert_fits(|| VolumeDialog::new(env(), None), &["Close"]);
 }
