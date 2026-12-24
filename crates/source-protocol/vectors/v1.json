@@ -406,6 +406,75 @@
       "name": "progress: saving into the plugin's store (feature managed)"
     },
     {
+      "frame": "000000ba000000b67b2274797065223a2268656c6c6f222c2270726f746f636f6c73223a5b315d2c226665617475726573223a5b226d616e61676564222c227374657073225d2c22617070223a7b2276657273696f6e223a22302e312e30222c226c616e6775616765223a22656e227d2c2264697273223a7b226361636865223a222f63616368652f706c7567696e732f6578616d706c65222c2264617461223a222f646174612f706c7567696e2d646174612f6578616d706c65227d7d",
+      "from": "app",
+      "message": {
+        "app": {
+          "language": "en",
+          "version": "0.1.0"
+        },
+        "dirs": {
+          "cache": "/cache/plugins/example",
+          "data": "/data/plugin-data/example"
+        },
+        "features": [
+          "managed",
+          "steps"
+        ],
+        "protocols": [
+          1
+        ],
+        "type": "hello"
+      },
+      "name": "app hello that speaks the finer steps of a conversion (feature steps)"
+    },
+    {
+      "frame": "0000004b000000477b2274797065223a2270726f6772657373222c226f70223a342c2273746570223a22636f6e76657274696e675f6d75736963222c22646f6e65223a322c22746f74616c223a357d",
+      "from": "plugin",
+      "message": {
+        "done": 2,
+        "op": 4,
+        "step": "converting_music",
+        "total": 5,
+        "type": "progress"
+      },
+      "name": "progress: converting the songs' music (feature steps)"
+    },
+    {
+      "frame": "0000003a000000367b2274797065223a2270726f6772657373222c226f70223a342c2273746570223a22776f726b696e675f6f75745f74696d696e67227d",
+      "from": "plugin",
+      "message": {
+        "op": 4,
+        "step": "working_out_timing",
+        "type": "progress"
+      },
+      "name": "progress: working out the charts' timing (feature steps)"
+    },
+    {
+      "frame": "0000004a000000467b2274797065223a2270726f6772657373222c226f70223a342c2273746570223a226d616b696e675f7069637475726573222c22646f6e65223a302c22746f74616c223a327d",
+      "from": "plugin",
+      "message": {
+        "done": 0,
+        "op": 4,
+        "step": "making_pictures",
+        "total": 2,
+        "type": "progress"
+      },
+      "name": "progress: making the songs' pictures (feature steps)"
+    },
+    {
+      "frame": "0000004b000000477b2274797065223a2270726f6772657373222c226f70223a342c2273746570223a22636f6d706172696e675f636861727473222c22646f6e65223a332c22746f74616c223a387d",
+      "from": "plugin",
+      "message": {
+        "done": 3,
+        "op": 4,
+        "step": "comparing_charts",
+        "total": 8,
+        "type": "progress"
+      },
+      "name": "progress: comparing the converted charts with the source's (feature steps)"
+    },
+    {
       "error": "end",
       "frame": "",
       "from": "plugin",

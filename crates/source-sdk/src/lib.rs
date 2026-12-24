@@ -51,7 +51,9 @@ pub use ddi_source_protocol::{
     FilterKind, FilterValue, Input, InputKind, ItemKind, ItemMeta, ManagedSong, Node, Reach, Step,
     Text, Unit,
 };
-use ddi_source_protocol::{AppMessage, FEATURE_MANAGED, OpId, PluginInfo, PluginMessage, VERSIONS};
+use ddi_source_protocol::{
+    AppMessage, FEATURE_MANAGED, FEATURE_STEPS, OpId, PluginInfo, PluginMessage, VERSIONS,
+};
 
 /// Who the plugin is and what it does: its manifest's id, version,
 /// capabilities and inputs (or fewer), and its filters.
@@ -240,6 +242,8 @@ pub struct Context {
     dirs: Dirs,
     /// The game speaks `managed` (and its step, [`Step::Saving`]).
     managed: bool,
+    /// The game speaks the finer steps of a conversion.
+    finer: bool,
     progress_at: Mutex<Option<Instant>>,
 }
 
@@ -278,8 +282,12 @@ impl Context {
     }
 
     /// Tells the game how the operation is going (sent at most ten times
-    /// a second; more is let go). [`Step::Saving`] is told a game before
-    /// `managed` as [`Step::Converting`].
+    /// a second; more is let go): `done` of the step's `total` things
+    /// (files, songs, charts; the game counts them where they are few),
+    /// and the `bytes` received so far, never a part of the count.
+    /// [`Step::Saving`] is told a game before `managed` as
+    /// [`Step::Converting`], the finer steps of a conversion a game before
+    /// them as the step each is part of.
     pub fn progress(&self, step: Step, done: Option<u64>, total: Option<u64>, bytes: Option<u64>) {
         let mut at = self.progress_at.lock().unwrap_or_else(|e| e.into_inner());
         if at.is_some_and(|t| t.elapsed() < Duration::from_millis(100)) {
@@ -291,7 +299,7 @@ impl Context {
             &self.out,
             &PluginMessage::Progress {
                 op: self.op,
-                step: step.for_game(self.managed),
+                step: step.for_game(self.managed, self.finer),
                 done,
                 total,
                 bytes,
@@ -463,6 +471,7 @@ pub fn serve<S: Source>(
     // speaks it (named by its feature); a game before it never asks.
     let managed = info.capabilities.contains(&Capability::Managed)
         && offered.iter().any(|f| f == FEATURE_MANAGED);
+    let finer = offered.iter().any(|f| f == FEATURE_STEPS);
     let mut capabilities = info.capabilities.clone();
     capabilities.retain(|c| *c != Capability::Managed || managed);
     let hello = PluginMessage::Hello {
@@ -546,6 +555,7 @@ pub fn serve<S: Source>(
             app: app.clone(),
             dirs: dirs.clone(),
             managed,
+            finer,
             progress_at: Mutex::new(None),
         };
         let source = source.clone();
@@ -1157,6 +1167,63 @@ mod tests {
                 )),
                 "{op}: {got:#?}"
             );
+        }
+    }
+
+    /// A source whose fetch of item `n` tells the finer step `n`.
+    struct Converter;
+
+    const FINER: [(Step, Step); 4] = [
+        (Step::ConvertingMusic, Step::Converting),
+        (Step::WorkingOutTiming, Step::Converting),
+        (Step::MakingPictures, Step::Converting),
+        (Step::ComparingCharts, Step::Checking),
+    ];
+
+    impl Source for Converter {
+        fn info(&self) -> Info {
+            Info::new("converter", "1", [Capability::Fetch])
+        }
+
+        fn fetch(&self, cx: &Context, item: &str, _out: &mut Fetch) -> Outcome<Delivery> {
+            let step = FINER[item.parse::<usize>().unwrap()].0;
+            cx.progress(step, Some(2), Some(5), None);
+            Err(Failure::new(FailCode::NotFound))
+        }
+    }
+
+    /// The finer steps are told a game whose Hello names them; a game
+    /// before them, which would take one for a message it cannot read,
+    /// hears the step each is part of, its counts the same.
+    #[test]
+    fn a_finer_step_is_told_as_the_game_knows_it() {
+        let all = ddi_source_protocol::FEATURES;
+        let all = all.iter().map(|f| f.to_string()).collect();
+        let games = [
+            (vec![], false),
+            (vec![FEATURE_MANAGED.to_string()], false),
+            (vec![FEATURE_STEPS.to_string()], true),
+            (all, true),
+        ];
+        for (features, finer) in games {
+            let mut sent = vec![hello_with(features.clone(), None)];
+            sent.extend((0..FINER.len()).map(|n| kept(n as OpId + 1, &n.to_string())));
+            sent.push(AppMessage::Shutdown {});
+            let got = exchange(Converter, sent);
+            for (n, (step, before)) in FINER.into_iter().enumerate() {
+                let want = PluginMessage::Progress {
+                    op: n as OpId + 1,
+                    step: if finer { step } else { before },
+                    done: Some(2),
+                    total: Some(5),
+                    bytes: None,
+                };
+                let told: Vec<_> = got
+                    .iter()
+                    .filter(|m| matches!(m, PluginMessage::Progress { op, .. } if Some(*op) == want.op()))
+                    .collect();
+                assert_eq!(told, [&want], "{features:?}");
+            }
         }
     }
 

@@ -1092,6 +1092,30 @@ fn an_idle_plugin_is_shut_down_and_one_that_will_not_exit_is_killed() {
     }
 }
 
+/// A plugin from before the finer steps of a conversion (its Hello names no
+/// feature) is heard as it was by a game that speaks them.
+#[test]
+fn a_plugin_before_the_finer_steps_is_heard_as_it_was() {
+    let mut r = plain("first", &["first"]);
+    let h = &mut r.host;
+    let op = h.request("first", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            Event::Progress {
+                step: Step::Converting,
+                done: Some(1),
+                total: Some(3),
+                ..
+            }
+        )),
+        "{events:#?}"
+    );
+    assert!(matches!(end_of(&events, op), Event::Done { .. }));
+    assert_eq!(h.strikes("first"), 0);
+}
+
 #[test]
 fn a_plugin_that_exits_by_itself_with_nothing_running_is_no_strike() {
     let mut r = plain("exit-quietly", &["exit-quietly"]);

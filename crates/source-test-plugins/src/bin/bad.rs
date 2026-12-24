@@ -28,6 +28,9 @@
 //! | `orphan` | leaves a child holding its pipes, then exits (Unix) |
 //! | `exit-quietly` | exits after its Hello with nothing running |
 //!
+//! One behaves, as the first plugins did: `first` names no feature, tells
+//! a search's step by a name of version 1's own, and answers it.
+//!
 //! And those that keep songs of their own (`managed`): each answers its
 //! first snapshot well (one song, `s-1`, in its store's `good/`), then
 //! misbehaves as named.
@@ -245,6 +248,16 @@ fn main() {
                     write(&mut out, &r, &[]);
                 }
                 _ => {
+                    if mode == "first" {
+                        let p = PluginMessage::Progress {
+                            op,
+                            step: Step::Converting,
+                            done: Some(1),
+                            total: Some(3),
+                            bytes: None,
+                        };
+                        write(&mut out, &p, &[]);
+                    }
                     write(
                         &mut out,
                         &PluginMessage::Results {
