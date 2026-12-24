@@ -24,23 +24,38 @@
 //! one was. Sounds playing then stop (a preview starts again on its
 //! next loop). On macOS the system moves the stream itself and only the
 //! latencies are read again.
+//!
+//! That is where the player leaves the output to the system. An output
+//! chosen by hand (`Settings::sound_output`, read here and handed by no
+//! caller) is opened by its id instead, and a change of the system's
+//! default is nothing to it. While it is not there, sound is on the
+//! system's default, the choice kept. The menus' output, and a start
+//! prompt's, move back to it once it is there ([`Audio::follow`]); a
+//! play's never moves to it while it runs ([`Audio::hold`]): the next
+//! play opens it. A play whose output goes is interrupted, as ever, the
+//! timeline going on on the system's default.
 
 pub mod clock;
 pub mod decoder;
 pub mod hal;
 pub mod mixer;
+pub mod outputs;
+#[cfg(test)]
+mod outputs_tests;
 
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use ddi_platform::{AudioBackend, ClockSample, DeviceFingerprint, SoundId};
+use ddi_ui::state::settings::{Settings, SoundOutput};
 
 use self::clock::{Callback, ClockMath, Published, Reading, Timebase};
 use self::mixer::{Command, Mixer, Voice};
 pub use self::mixer::{Event, Pcm, Sound};
+use self::outputs::{Cpal, Look, On, Opened, System, device_name};
 
 /// The buffer asked for, frames (about 5 ms at 48 kHz).
 const BUFFER_FRAMES: u32 = 256;
@@ -58,6 +73,10 @@ const SCRATCH: usize = 4096;
 const MASTER_TAU: f64 = 0.015;
 /// How often [`Audio::tick`] looks at the device.
 const CHECK: Duration = Duration::from_secs(1);
+/// How many checks from one look for a chosen output that is not there to
+/// the next, and how many after it was there and would not open.
+const LOOK_AGAIN: u32 = 3;
+const REFUSED_AGAIN: u32 = 60;
 
 /// What the audio thread shares with the others.
 #[derive(Debug, Default)]
@@ -87,8 +106,9 @@ struct Shared {
 }
 
 /// The open stream.
-struct Live {
-    _stream: cpal::Stream,
+pub(crate) struct Live {
+    /// `None`: a test's, on no device.
+    _stream: Option<cpal::Stream>,
     rate: u32,
     channels: u16,
     /// The buffer asked for (`None`: the device's default).
@@ -121,7 +141,8 @@ pub struct Audio {
     next_id: SoundId,
     master: f32,
     hal: Option<hal::Latency>,
-    checked: Instant,
+    /// When [`Audio::tick`] last looked at the device; `None`: due now.
+    checked: Option<Instant>,
     /// Why there is no stream, when there is none.
     pub error: Option<String>,
     /// Commands dropped because the ring was full (never, in practice).
@@ -132,9 +153,24 @@ pub struct Audio {
     timeline: Cell<Reading>,
     /// Underruns of streams closed since (added to the open one's).
     xruns_before: u64,
-    /// Never opens a device ([`Audio::silent`]): tests stay off the
-    /// machine's sound.
-    offline: bool,
+    /// What opens its device; `None`: it never opens one
+    /// ([`Audio::silent`]), tests staying off the machine's sound.
+    system: Option<Arc<dyn System>>,
+    /// The output the player chose, as it was last read (`None`: the
+    /// system's default), and the one the stream is on.
+    choice: Option<SoundOutput>,
+    on: On,
+    /// It moves to where the choice says as that changes or comes back
+    /// ([`Audio::follow`]).
+    follows: bool,
+    /// Not now, a play runs ([`Audio::set_quiet`]).
+    quiet: bool,
+    /// The chosen output looked for on a thread, and the checks left
+    /// before it is looked for again.
+    looking: Option<std::sync::mpsc::Receiver<Look>>,
+    wait: u32,
+    /// An output is chosen and sound is on the system's default instead.
+    away: bool,
     /// Plays with no device ([`Audio::headless`]): running, silent, its
     /// timeline the host clock's (or `clock`'s).
     headless: bool,
@@ -145,9 +181,10 @@ pub struct Audio {
     opening: Option<std::sync::mpsc::Receiver<Opened>>,
 }
 
-/// A device opened on a thread ([`Audio::deferred`]): the HAL's latencies
-/// read with it, and its stream.
-type Opened = (Option<hal::Latency>, Result<Live, String>);
+/// The output chosen in the settings now: the one place it is read.
+fn chosen() -> Option<SoundOutput> {
+    Settings::cached().sound_output
+}
 
 /// No device is opened by this process ([`set_headless`]).
 static HEADLESS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -174,17 +211,30 @@ pub fn set_headless_clock(clock: Option<HostClock>) {
 }
 
 impl Audio {
-    /// Opens the default output at master volume `master` (none under
-    /// [`set_headless`]: [`Audio::headless`] instead).
+    /// Opens the output chosen, else the default, at master volume
+    /// `master` (none under [`set_headless`]: [`Audio::headless`]
+    /// instead).
     pub fn new(master: f32) -> Audio {
         if HEADLESS.load(Ordering::Relaxed) {
             let clock = HEADLESS_CLOCK.lock().ok().and_then(|c| c.clone());
             return Audio::headless(master, clock);
         }
+        Audio::on_system(master, Arc::new(Cpal))
+    }
+
+    /// [`Audio::new`] on `system`'s outputs.
+    fn on_system(master: f32, system: Arc<dyn System>) -> Audio {
+        let mut audio = Audio::closed(master, system);
+        audio.reopen();
+        audio
+    }
+
+    /// An output of `system`'s, not opened yet.
+    fn closed(master: f32, system: Arc<dyn System>) -> Audio {
         let mut audio = Audio::silent(master);
         audio.error = None;
-        audio.offline = false;
-        audio.reopen();
+        audio.system = Some(system);
+        audio.choice = chosen();
         audio
     }
 
@@ -199,18 +249,18 @@ impl Audio {
         if HEADLESS.load(Ordering::Relaxed) {
             return Audio::new(master);
         }
-        let mut audio = Audio::silent(master);
+        let system: Arc<dyn System> = Arc::new(Cpal);
+        let mut audio = Audio::closed(master, system.clone());
         audio.error = Some("being opened".into());
-        audio.offline = false;
         let now = AudioBackend::now(&audio);
         let gain = audio.master;
+        let choice = audio.choice.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         let spawned = std::thread::Builder::new()
             .name("ddi-sound-open".into())
             .spawn(move || {
                 let opened = crate::start_log::span("sound device opened (on its thread)", || {
-                    let hal = hal::output_latency();
-                    (hal, open(gain, now, hal))
+                    outputs::open_wanted(&*system, choice.as_ref(), gain, now)
                 });
                 crate::boot::hold::wait(crate::boot::hold::Step::Sound);
                 let _ = tx.send(opened);
@@ -230,7 +280,7 @@ impl Audio {
         let (tx, rx) = std::sync::mpsc::channel::<Opened>();
         audio.opening = Some(rx);
         (audio, move || {
-            let _ = tx.send((None, Err("no output (a test's)".into())));
+            let _ = tx.send((On::Default, None, Err("no output (a test's)".into())));
         })
     }
 
@@ -244,18 +294,158 @@ impl Audio {
         let Some(rx) = &self.opening else {
             return false;
         };
-        let (hal, opened) = match rx.try_recv() {
+        let (on, hal, opened) = match rx.try_recv() {
             Ok(o) => o,
             Err(std::sync::mpsc::TryRecvError::Empty) => return false,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                (None, Err("the sound device's thread ended".into()))
-            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => (
+                On::Default,
+                None,
+                Err("the sound device's thread ended".into()),
+            ),
         };
         self.opening = None;
+        self.take_in((on, hal, opened));
+        true
+    }
+
+    /// An output opened is the one sound is on from here.
+    fn take_in(&mut self, (on, hal, opened): Opened) {
+        self.on = on;
         self.hal = hal;
         self.opened(opened);
-        self.checked = Instant::now();
+        self.checked = Some(Instant::now());
+        self.tell_away();
+    }
+
+    /// Whether sound is away from the chosen output, said once as that
+    /// begins, by no name.
+    fn tell_away(&mut self) {
+        let away = self.choice.is_some() && self.on == On::Default;
+        if away && !self.away {
+            ddi_log::info!(target: "ddi::audio", "the chosen sound output is not used: the system's default is, until it can be");
+        }
+        self.away = away;
+    }
+
+    /// From now on it moves to where the player's choice says, as the
+    /// choice changes and as the chosen output comes back (the menus'
+    /// output, a start prompt's): looked for and opened on a thread, the
+    /// old stream playing meanwhile, taken in by [`Audio::tick`].
+    pub fn follow(&mut self) {
+        self.follows = true;
+    }
+
+    /// From now on it stays on the output it is on (a play's as it
+    /// starts): it only ever leaves one that is gone, for the system's
+    /// default.
+    pub fn hold(&mut self) {
+        self.follows = false;
+        self.looking = None;
+    }
+
+    /// While a play runs (`on`), the menus' output looks for nothing and
+    /// moves nowhere: no device is opened beside the play's.
+    pub fn set_quiet(&mut self, on: bool) {
+        self.quiet = on;
+    }
+
+    /// Whether an output is chosen by hand.
+    pub fn has_choice(&self) -> bool {
+        self.choice.is_some()
+    }
+
+    /// The settings were changed: where they choose another output now,
+    /// it is looked for at the next [`Audio::tick`].
+    pub fn settings_changed(&mut self) {
+        if self.follows && self.system.is_some() && chosen() != self.choice {
+            self.checked = None;
+        }
+    }
+
+    /// What lists the outputs for Settings, on a thread of the caller's;
+    /// `None` where no device is ever opened.
+    pub fn lister(
+        &self,
+    ) -> Option<impl FnOnce() -> Result<outputs::Listing, String> + Send + 'static> {
+        let system = self.system.clone()?;
+        Some(move || system.list())
+    }
+
+    /// Whether the chosen output is being looked for on a thread.
+    pub fn looking(&self) -> bool {
+        self.looking.is_some()
+    }
+
+    /// Starts to look for where sound belongs, where it is elsewhere: at
+    /// once for a new choice, every few checks for an output away.
+    fn look(&mut self) {
+        if !self.follows || self.quiet || self.looking.is_some() {
+            return;
+        }
+        let Some(system) = self.system.clone() else {
+            return;
+        };
+        let choice = chosen();
+        if choice != self.choice {
+            self.choice = choice;
+            self.wait = 0;
+        }
+        if On::of(self.choice.as_ref()) == self.on {
+            return;
+        }
+        self.wait = self.wait.saturating_sub(1);
+        if self.wait > 0 {
+            return;
+        }
+        self.wait = LOOK_AGAIN;
+        let (choice, on) = (self.choice.clone(), self.on.clone());
+        let (gain, now) = (self.master, AudioBackend::now(self));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("ddi-sound-look".into())
+            .spawn(move || {
+                let _ = tx.send(outputs::look(&*system, choice.as_ref(), &on, gain, now));
+            });
+        self.looking = spawned.is_ok().then_some(rx);
+    }
+
+    /// What [`Audio::look`]'s thread found, taken in once it is there:
+    /// whether sound moved.
+    fn take_look(&mut self) -> bool {
+        let Some(rx) = &self.looking else {
+            return false;
+        };
+        let look = match rx.try_recv() {
+            Ok(look) => look,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return false,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Look::default(),
+        };
+        self.looking = None;
+        if let Some(e) = &look.refused {
+            outputs::tell_refused(e);
+            self.wait = REFUSED_AGAIN;
+        }
+        // Chosen again meanwhile: looked for anew.
+        if chosen() != self.choice {
+            self.checked = None;
+            return false;
+        }
+        let Some((on, hal, live)) = look.opened else {
+            self.tell_away();
+            return false;
+        };
+        self.close();
+        self.take_in((on, hal, Ok(live)));
+        // The volume may have moved while it was opened.
+        self.set_master_volume(self.master);
         true
+    }
+
+    /// Lets go of the stream, its underruns kept.
+    fn close(&mut self) {
+        if let Some(l) = self.live.take() {
+            self.xruns_before += l.shared.xruns.load(Ordering::Relaxed);
+        }
     }
 
     /// A device's opening taken in, and said to the log once
@@ -291,7 +481,7 @@ impl Audio {
             next_id: 1,
             master: mixer::gain(master),
             hal: None,
-            checked: Instant::now(),
+            checked: Some(Instant::now()),
             error: Some("no output (silent)".into()),
             dropped: 0,
             timeline: Cell::new(Reading {
@@ -301,7 +491,14 @@ impl Audio {
                 rate: 48_000,
             }),
             xruns_before: 0,
-            offline: true,
+            system: None,
+            choice: None,
+            on: On::Default,
+            follows: false,
+            quiet: false,
+            looking: None,
+            wait: 0,
+            away: false,
             headless: false,
             clock: None,
             opening: None,
@@ -336,24 +533,30 @@ impl Audio {
         }
     }
 
-    /// Closes the stream and opens the default output again, the
-    /// timeline going on (what a failed device does; for tests).
+    /// Closes the stream and opens its output again, the timeline going
+    /// on (what a failed device does; for tests).
     pub fn force_reopen(&mut self) {
         self.reopen();
     }
 
     fn reopen(&mut self) {
         let now = AudioBackend::now(self);
-        if let Some(l) = self.live.take() {
-            self.xruns_before += l.shared.xruns.load(Ordering::Relaxed);
-        }
-        if self.offline {
+        self.close();
+        let Some(system) = self.system.clone() else {
             return;
+        };
+        self.looking = None;
+        if self.follows {
+            self.choice = chosen();
         }
-        self.hal = hal::output_latency();
-        let opened = open(self.master, now, self.hal);
-        self.opened(opened);
-        self.checked = Instant::now();
+        // A play's that left the chosen output stays off it.
+        let choice = if !self.follows && self.away {
+            None
+        } else {
+            self.choice.as_ref()
+        };
+        let opened = outputs::open_wanted(&*system, choice, self.master, now);
+        self.take_in(opened);
     }
 
     /// The output's rate (48 kHz without one).
@@ -637,8 +840,9 @@ impl Audio {
 
     /// Housekeeping, called from the event loop: voices that ended are
     /// dropped here; about once a second the HAL's latencies are read
-    /// again and a failed or replaced device is opened again (whether it
-    /// was: the sounds playing are gone).
+    /// again and a failed or replaced device is opened again, or sound
+    /// moved to the output chosen ([`Audio::follow`]) (whether it was:
+    /// the sounds playing are gone).
     pub fn tick(&mut self) -> bool {
         if self.opening.is_some() {
             return self.take_opened();
@@ -647,39 +851,53 @@ impl Audio {
             while live.returned.pop().is_ok() {}
         }
         // No device, and none to open.
-        if self.offline {
+        let Some(system) = self.system.clone() else {
             return false;
+        };
+        if !self.quiet && self.take_look() {
+            return true;
         }
         let rerouted = self
             .live
             .as_ref()
             .is_some_and(|l| l.shared.rerouted.swap(false, Ordering::Relaxed));
-        if !rerouted && self.checked.elapsed() < CHECK {
+        if !rerouted && self.checked.is_some_and(|c| c.elapsed() < CHECK) {
             return false;
         }
-        self.checked = Instant::now();
+        self.checked = Some(Instant::now());
         let failed = self
             .live
             .as_ref()
             .is_none_or(|l| l.shared.failed.load(Ordering::Relaxed));
-        let replaced = !failed && self.live.as_ref().is_some_and(default_changed);
+        // On the system's default, which is another output now, where the
+        // system does not move the stream itself. One chosen by hand
+        // stays where it is.
+        let follows_system = self.on == On::Default;
+        let replaced = !failed
+            && follows_system
+            && !system.moves_streams()
+            && (self.live.as_ref())
+                .is_some_and(|l| system.default_name().is_some_and(|n| n != l.device));
         if failed || replaced {
             self.reopen();
             return true;
         }
-        self.hal = hal::output_latency();
+        self.hal = system.latency(&self.on);
         if let Some(live) = &mut self.live {
             live.shared
                 .hal_ns
                 .store(self.hal.map_or(-1, |h| h.nanos()), Ordering::Relaxed);
-            if rerouted && let Some(d) = cpal::default_host().default_output_device() {
-                let name = device_name(&d);
+            if rerouted
+                && follows_system
+                && let Some(name) = system.default_name()
+            {
                 if name != live.device {
                     ddi_log::info!(target: "ddi::audio", device = %name, "sound device changed (the system moved the stream)");
                 }
                 live.device = name;
             }
         }
+        self.look();
         false
     }
 }
@@ -883,32 +1101,30 @@ pub fn tell_opened(info: &StreamInfo, nominal_ms: Option<f64>) {
     );
 }
 
-fn device_name(d: &cpal::Device) -> String {
-    d.description()
-        .map(|d| d.name().to_string())
-        .unwrap_or_else(|_| "output".into())
-}
-
-/// Outside macOS, whether the system's default output is now another
-/// device than the stream's (macOS moves the stream itself).
-fn default_changed(live: &Live) -> bool {
-    if cfg!(target_os = "macos") {
-        return false;
+/// A new stream's reading before its own first, at `rate`, its timeline
+/// going on from `now`: frame `now.context_time` counts as current now and
+/// is heard after the latency the old timeline had.
+fn seeded(now: ClockSample, rate: u32) -> Reading {
+    let latency_ns = (now.output_latency * 1e9).round() as i64;
+    Reading {
+        frame: (now.context_time.max(0.0) * f64::from(rate)).round() as u64,
+        heard_ns: (now.host_time.0 * 1e9).round() as i64 + latency_ns,
+        latency_ns,
+        rate,
     }
-    cpal::default_host()
-        .default_output_device()
-        .is_some_and(|d| device_name(&d) != live.device)
 }
 
-/// Opens the default output, its timeline going on from `now` (the old
-/// one's reading): its first frame is `now`'s context time, and its clock
-/// reads on from there until its first callback.
-fn open(master: f32, now: ClockSample, hal: Option<hal::Latency>) -> Result<Live, String> {
-    let host = cpal::default_host();
-    let device = host
-        .default_output_device()
-        .ok_or("no audio output device")?;
-    let name = device_name(&device);
+/// Opens `device`, its timeline going on from `now` (the old one's
+/// reading): its first frame is `now`'s context time, and its clock reads
+/// on from there until its first callback.
+fn open(
+    device: &cpal::Device,
+    master: f32,
+    now: ClockSample,
+    hal: Option<hal::Latency>,
+) -> Result<Live, String> {
+    let host = cpal::default_host().id().name();
+    let name = device_name(device);
     let supported = device
         .default_output_config()
         .map_err(|e| format!("{name}: {e}"))?;
@@ -922,7 +1138,7 @@ fn open(master: f32, now: ClockSample, hal: Option<hal::Latency>) -> Result<Live
         _ => None,
     };
     config.buffer_size = buffer.map_or(cpal::BufferSize::Default, cpal::BufferSize::Fixed);
-    let host_clock = cfg!(target_os = "macos") && host.id().name() == "CoreAudio";
+    let host_clock = cfg!(target_os = "macos") && host == "CoreAudio";
     let shared = Arc::new(Shared {
         hal_ns: AtomicI64::new(if host_clock {
             hal.map_or(-1, |h| h.nanos())
@@ -931,17 +1147,9 @@ fn open(master: f32, now: ClockSample, hal: Option<hal::Latency>) -> Result<Live
         }),
         ..Shared::default()
     });
-    let first = (now.context_time.max(0.0) * f64::from(rate)).round() as u64;
     // Seeded before the stream runs (the callback is the only writer
-    // after): frame `first` counts as current now and is heard after the
-    // latency the old timeline had.
-    let latency_ns = (now.output_latency * 1e9).round() as i64;
-    let seed = Reading {
-        frame: first,
-        heard_ns: (now.host_time.0 * 1e9).round() as i64 + latency_ns,
-        latency_ns,
-        rate,
-    };
+    // after).
+    let seed = seeded(now, rate);
     shared.published.write(&seed);
     let (commands, rx) = rtrb::RingBuffer::new(RING);
     let (back, returned) = rtrb::RingBuffer::new(RETURNED);
@@ -953,7 +1161,7 @@ fn open(master: f32, now: ClockSample, hal: Option<hal::Latency>) -> Result<Live
         commands: rx,
         back,
         shared: shared.clone(),
-        frame: first,
+        frame: seed.frame,
         seed: Some(seed),
         math: None,
         timebase: timebase_cell.clone(),
@@ -963,11 +1171,11 @@ fn open(master: f32, now: ClockSample, hal: Option<hal::Latency>) -> Result<Live
         scratch: vec![0.0; SCRATCH * 2],
     };
     let stream = match supported.sample_format() {
-        cpal::SampleFormat::F32 => build::<f32>(&device, config, state),
-        cpal::SampleFormat::I16 => build::<i16>(&device, config, state),
-        cpal::SampleFormat::I32 => build::<i32>(&device, config, state),
-        cpal::SampleFormat::U16 => build::<u16>(&device, config, state),
-        other => build::<f32>(&device, config, state)
+        cpal::SampleFormat::F32 => build::<f32>(device, config, state),
+        cpal::SampleFormat::I16 => build::<i16>(device, config, state),
+        cpal::SampleFormat::I32 => build::<i32>(device, config, state),
+        cpal::SampleFormat::U16 => build::<u16>(device, config, state),
+        other => build::<f32>(device, config, state)
             .map_err(|e| format!("{other:?} output not supported, f32 refused: {e}")),
     }
     .map_err(|e| format!("{name}: {e}"))?;
@@ -980,17 +1188,42 @@ fn open(master: f32, now: ClockSample, hal: Option<hal::Latency>) -> Result<Live
     };
     stream.play().map_err(|e| format!("{name}: {e}"))?;
     Ok(Live {
-        _stream: stream,
+        _stream: Some(stream),
         rate,
         channels,
         buffer,
-        host: host.id().name(),
+        host,
         device: name,
         commands,
         returned,
         shared,
         timebase,
     })
+}
+
+/// TESTS ONLY: a stream on no device, named `device`, as [`open`]'s is
+/// before its first callback, but running.
+#[cfg(test)]
+fn made_up(device: &str, rate: u32, now: ClockSample, hal: Option<hal::Latency>) -> Live {
+    let shared = Arc::new(Shared {
+        hal_ns: AtomicI64::new(hal.map_or(-1, |h| h.nanos())),
+        last_entry: AtomicU64::new(u64::MAX),
+        callbacks: AtomicU64::new(1),
+        ..Shared::default()
+    });
+    shared.published.write(&seeded(now, rate));
+    Live {
+        _stream: None,
+        rate,
+        channels: 2,
+        buffer: Some(BUFFER_FRAMES),
+        host: "Test",
+        device: device.into(),
+        commands: rtrb::RingBuffer::new(RING).0,
+        returned: rtrb::RingBuffer::new(RETURNED).1,
+        shared,
+        timebase: Timebase::Host { offset_ns: 0 },
+    }
 }
 
 /// The stream's clock less the host's, nanoseconds, from the tightest of

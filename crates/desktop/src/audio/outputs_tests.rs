@@ -1,0 +1,507 @@
+//! Which output sound is on, on a made-up list of outputs: no device is
+//! asked for anything.
+
+use std::rc::Rc;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use ddi_platform::storage::{self, MemoryStore};
+
+use super::outputs::Listing;
+use super::*;
+
+/// A made-up output.
+#[derive(Clone, Debug)]
+struct Out {
+    id: &'static str,
+    name: &'static str,
+    rate: u32,
+    /// The latency the system says of it, frames.
+    frames: u32,
+    /// It is there, and would not open.
+    refuses: bool,
+}
+
+#[derive(Default)]
+struct State {
+    there: Vec<Out>,
+    /// The default's id.
+    default: Option<&'static str>,
+    moves: bool,
+    /// Every stream asked for, every latency read, how often an output
+    /// was looked for.
+    opened: Vec<On>,
+    latencies: Vec<On>,
+    looked: usize,
+    /// The stream opened last, as its audio thread would have it.
+    last: Option<Arc<Shared>>,
+}
+
+/// The made-up system.
+#[derive(Default)]
+struct Made(Mutex<State>);
+
+impl Made {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The stream opened last fails, as an unplugged device's does.
+    fn fail(&self) {
+        let s = self.state();
+        let last = s.last.as_ref().expect("a stream");
+        last.failed.store(true, Ordering::Relaxed);
+    }
+
+    fn unplug(&self, id: &str) {
+        self.state().there.retain(|o| o.id != id);
+    }
+}
+
+impl State {
+    fn at(&self, on: &On) -> Option<&Out> {
+        let id = match on {
+            On::Default => self.default?,
+            On::Chosen(id) => id.as_str(),
+        };
+        self.there.iter().find(|o| o.id == id)
+    }
+}
+
+impl System for Made {
+    fn list(&self) -> Result<Listing, String> {
+        let s = self.state();
+        Ok(Listing {
+            default: s.at(&On::Default).map(|o| o.name.into()),
+            outputs: s.there.iter().map(output).collect(),
+        })
+    }
+
+    fn default_name(&self) -> Option<String> {
+        self.state().at(&On::Default).map(|o| o.name.into())
+    }
+
+    fn present(&self, id: &str) -> bool {
+        let mut s = self.state();
+        s.looked += 1;
+        s.at(&On::Chosen(id.into())).is_some()
+    }
+
+    fn moves_streams(&self) -> bool {
+        self.state().moves
+    }
+
+    fn latency(&self, on: &On) -> Option<hal::Latency> {
+        let mut s = self.state();
+        s.latencies.push(on.clone());
+        s.at(on).map(|o| hal::Latency {
+            frames: o.frames,
+            rate: f64::from(o.rate),
+            safety: 0,
+            buffer: BUFFER_FRAMES,
+        })
+    }
+
+    fn open(
+        &self,
+        on: &On,
+        _master: f32,
+        now: ClockSample,
+        hal: Option<hal::Latency>,
+    ) -> Result<Live, String> {
+        let mut s = self.state();
+        s.opened.push(on.clone());
+        let out = s.at(on).cloned().ok_or("not there")?;
+        if out.refuses {
+            return Err("busy".into());
+        }
+        let live = made_up(out.name, out.rate, now, hal);
+        s.last = Some(live.shared.clone());
+        Ok(live)
+    }
+}
+
+const SPEAKERS: Out = Out {
+    id: "test:speakers",
+    name: "Speakers",
+    rate: 48_000,
+    frames: 480,
+    refuses: false,
+};
+const HEADSET: Out = Out {
+    id: "test:headset",
+    name: "Headset",
+    rate: 44_100,
+    frames: 8_820,
+    refuses: false,
+};
+/// Another headset of the same make.
+const TWIN: Out = Out {
+    id: "test:twin",
+    name: "Headset",
+    rate: 96_000,
+    frames: 960,
+    refuses: false,
+};
+
+fn output(o: &Out) -> SoundOutput {
+    SoundOutput {
+        id: o.id.into(),
+        name: o.name.into(),
+    }
+}
+
+fn on(o: &Out) -> On {
+    On::Chosen(o.id.into())
+}
+
+/// The outputs `there`, the first the system's default, with `choice` in
+/// the settings.
+fn system(there: &[Out], choice: Option<&Out>) -> Arc<Made> {
+    storage::install(Rc::new(MemoryStore::default()));
+    choose(choice);
+    Arc::new(Made(Mutex::new(State {
+        there: there.to_vec(),
+        default: there.first().map(|o| o.id),
+        ..State::default()
+    })))
+}
+
+/// The choice in the settings, as Settings stores it.
+fn choose(o: Option<&Out>) {
+    let mut s = Settings::load();
+    s.sound_output = o.map(output);
+    s.save();
+}
+
+/// A play's output, and the menus'.
+fn play(made: &Arc<Made>) -> Audio {
+    Audio::on_system(1.0, made.clone())
+}
+
+fn menus(made: &Arc<Made>) -> Audio {
+    let mut a = play(made);
+    a.follow();
+    a
+}
+
+/// The next second's tick, with whatever it looks for found: whether
+/// sound moved.
+fn second(a: &mut Audio) -> bool {
+    a.checked = None;
+    let mut moved = a.tick();
+    while a.looking() && !a.quiet {
+        std::thread::yield_now();
+        moved |= a.tick();
+    }
+    moved
+}
+
+/// The device the fingerprint (and so the offset) is of.
+fn fingerprint(a: &Audio) -> String {
+    a.fingerprint().expect("running").id
+}
+
+/// Heard time goes on with the host's from `before`.
+#[track_caller]
+fn goes_on(before: ClockSample, a: &Audio) {
+    let after = a.now();
+    let heard = |s: ClockSample| s.context_time - s.output_latency - s.host_time.0;
+    let off = heard(after) - heard(before);
+    // To a frame of either stream.
+    assert!(off.abs() < 1e-4, "{before:?} then {after:?}");
+    assert!(after.context_time > 0.0);
+}
+
+#[test]
+fn with_none_chosen_sound_is_on_the_systems_default_and_follows_it() {
+    let made = system(&[SPEAKERS, HEADSET], None);
+    let mut a = menus(&made);
+    assert_eq!(fingerprint(&a), "audio:Test:Speakers:48000:15");
+    assert!(!second(&mut a));
+    // The default is another output now: opened again there.
+    made.state().default = Some(HEADSET.id);
+    let before = a.now();
+    assert!(second(&mut a));
+    goes_on(before, &a);
+    assert_eq!(fingerprint(&a), "audio:Test:Headset:44100:205");
+    assert!(!second(&mut a));
+    // Where the system moves the stream itself, it is only named anew.
+    let mut a = {
+        let mut s = made.state();
+        (s.default, s.moves) = (Some(SPEAKERS.id), true);
+        drop(s);
+        menus(&made)
+    };
+    made.state().default = Some(HEADSET.id);
+    a.live
+        .as_ref()
+        .unwrap()
+        .shared
+        .rerouted
+        .store(true, Ordering::Relaxed);
+    assert!(!second(&mut a));
+    assert_eq!(a.info().unwrap().device, "Headset");
+    let s = made.state();
+    assert!(
+        s.opened
+            .iter()
+            .chain(&s.latencies)
+            .all(|on| *on == On::Default)
+    );
+    assert_eq!((s.opened.len(), s.looked), (3, 0));
+}
+
+#[test]
+fn a_chosen_output_is_opened_with_its_own_latency_whatever_the_default_does() {
+    for moves in [false, true] {
+        let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+        made.state().moves = moves;
+        for mut a in [play(&made), menus(&made)] {
+            assert_eq!(fingerprint(&a), "audio:Test:Headset:44100:205");
+            // The system's default moves about: nothing to it.
+            for default in [None, Some(HEADSET.id), Some(SPEAKERS.id)] {
+                made.state().default = default;
+                a.live
+                    .as_ref()
+                    .unwrap()
+                    .shared
+                    .rerouted
+                    .store(true, Ordering::Relaxed);
+                assert!(!second(&mut a));
+                assert_eq!(a.info().unwrap().device, "Headset");
+                assert_eq!(a.hal.unwrap().frames, HEADSET.frames);
+            }
+            assert_eq!(fingerprint(&a), "audio:Test:Headset:44100:205");
+        }
+        // No other output's latency is ever read.
+        let s = made.state();
+        assert_eq!(s.opened, [on(&HEADSET), on(&HEADSET)]);
+        assert!(s.latencies.len() >= 8);
+        assert!(s.latencies.iter().all(|l| *l == on(&HEADSET)));
+    }
+}
+
+#[test]
+fn two_outputs_of_one_name_are_opened_by_their_ids() {
+    let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&TWIN));
+    let a = play(&made);
+    assert_eq!((a.sample_rate(), a.on.clone()), (96_000, on(&TWIN)));
+}
+
+#[test]
+fn missing_at_the_start_the_default_plays_until_it_is_there() {
+    let made = system(&[SPEAKERS], Some(&HEADSET));
+    let mut a = menus(&made);
+    assert_eq!(a.info().unwrap().device, "Speakers");
+    assert_eq!(a.hal.unwrap().frames, SPEAKERS.frames);
+    for _ in 0..10 {
+        assert!(!second(&mut a));
+    }
+    // Looked for every few checks, and nothing opened for it.
+    {
+        let s = made.state();
+        assert_eq!(s.opened, [On::Default]);
+        assert!((3..=5).contains(&s.looked), "{}", s.looked);
+    }
+    made.state().there.push(HEADSET);
+    let before = a.now();
+    let moved = (0..LOOK_AGAIN).filter(|_| second(&mut a)).count();
+    assert_eq!(moved, 1, "taken once it is there");
+    goes_on(before, &a);
+    assert_eq!(fingerprint(&a), "audio:Test:Headset:44100:205");
+    assert_eq!(Settings::load().sound_output, Some(output(&HEADSET)));
+}
+
+#[test]
+fn unplugged_during_a_play_it_plays_on_the_default_and_the_next_play_is_back() {
+    let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+    let mut a = play(&made);
+    a.hold();
+    assert!(!second(&mut a));
+    made.unplug(HEADSET.id);
+    made.fail();
+    let before = a.now();
+    // Told, so the play stops as interrupted; the timeline goes on.
+    assert!(second(&mut a));
+    goes_on(before, &a);
+    assert_eq!(fingerprint(&a), "audio:Test:Speakers:48000:15");
+    // Back while the play still runs: not taken, not even looked for,
+    // nor where the default's own stream fails.
+    made.state().there.push(HEADSET);
+    let looked = made.state().looked;
+    for _ in 0..10 {
+        assert!(!second(&mut a));
+    }
+    made.fail();
+    assert!(second(&mut a));
+    assert_eq!(a.info().unwrap().device, "Speakers");
+    assert_eq!(made.state().looked, looked);
+    // The next play.
+    assert_eq!(play(&made).info().unwrap().device, "Headset");
+}
+
+/// A stream that fails with its output still there (its rate changed) is
+/// opened on it again.
+#[test]
+fn a_chosen_output_still_there_is_opened_again() {
+    let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+    let mut a = play(&made);
+    a.hold();
+    made.state().there[1].rate = 48_000;
+    made.fail();
+    assert!(second(&mut a));
+    assert_eq!(fingerprint(&a), "audio:Test:Headset:48000:190");
+}
+
+#[test]
+fn the_menus_leave_a_missing_output_and_come_back_but_not_during_a_play() {
+    let made = system(&[SPEAKERS, HEADSET], Some(&HEADSET));
+    let mut a = menus(&made);
+    // Its failure while a play runs: on the default, nothing looked for.
+    a.set_quiet(true);
+    made.unplug(HEADSET.id);
+    made.fail();
+    assert!(second(&mut a));
+    assert_eq!(a.info().unwrap().device, "Speakers");
+    made.state().there.push(HEADSET);
+    for _ in 0..10 {
+        assert!(!second(&mut a));
+    }
+    assert_eq!(made.state().opened.len(), 2);
+    // The play over.
+    a.set_quiet(false);
+    let moved = (0..LOOK_AGAIN).filter(|_| second(&mut a)).count();
+    assert_eq!((moved, a.info().unwrap().device.as_str()), (1, "Headset"));
+}
+
+/// Found just before a play starts: taken in once the play is over.
+#[test]
+fn an_output_found_as_a_play_starts_waits_for_its_end() {
+    let made = system(&[SPEAKERS], Some(&HEADSET));
+    let mut a = menus(&made);
+    made.state().there.push(HEADSET);
+    a.checked = None;
+    a.tick();
+    assert!(a.looking());
+    a.set_quiet(true);
+    for _ in 0..5 {
+        assert!(!second(&mut a));
+    }
+    assert_eq!(a.info().unwrap().device, "Speakers");
+    a.set_quiet(false);
+    assert!(second(&mut a));
+    assert_eq!(a.info().unwrap().device, "Headset");
+}
+
+#[test]
+fn one_that_will_not_open_leaves_the_default_alone() {
+    let busy = Out {
+        refuses: true,
+        ..HEADSET
+    };
+    let made = system(&[SPEAKERS, busy], Some(&HEADSET));
+    let mut a = menus(&made);
+    assert_eq!(made.state().opened, [on(&HEADSET), On::Default]);
+    // Tried once more, then left for a while; the default's stream is
+    // never opened again for it.
+    for _ in 0..REFUSED_AGAIN {
+        assert!(!second(&mut a));
+    }
+    assert_eq!(
+        made.state().opened,
+        [on(&HEADSET), On::Default, on(&HEADSET)]
+    );
+    made.state().there[1].refuses = false;
+    let moved = (0..REFUSED_AGAIN).filter(|_| second(&mut a)).count();
+    assert_eq!((moved, a.on.clone()), (1, on(&HEADSET)));
+}
+
+#[test]
+fn a_choice_made_in_settings_moves_the_menus_and_no_play() {
+    let made = system(&[SPEAKERS, HEADSET, TWIN], None);
+    let (mut m, mut p) = (menus(&made), play(&made));
+    p.hold();
+    for (choice, want) in [
+        (Some(&HEADSET), on(&HEADSET)),
+        (Some(&TWIN), on(&TWIN)),
+        (None, On::Default),
+    ] {
+        choose(choice);
+        // Due at once, not at the next second.
+        m.settings_changed();
+        p.settings_changed();
+        assert!(m.checked.is_none() && p.checked.is_some());
+        let before = m.now();
+        assert!(second(&mut m), "{want:?}");
+        goes_on(before, &m);
+        assert_eq!(m.on, want);
+        assert!(!second(&mut p));
+        assert_eq!(p.on, On::Default);
+    }
+    // Any other setting: nothing due.
+    m.checked = Some(Instant::now());
+    m.settings_changed();
+    assert!(m.checked.is_some());
+    // From a chosen output to one that is gone by then: the default.
+    choose(Some(&HEADSET));
+    assert!(second(&mut m));
+    made.unplug(TWIN.id);
+    choose(Some(&TWIN));
+    assert!(second(&mut m));
+    assert_eq!(m.on, On::Default);
+}
+
+/// What was found for a choice changed since is let go.
+#[test]
+fn a_choice_changed_while_it_is_looked_for_wins() {
+    let made = system(&[SPEAKERS, HEADSET, TWIN], Some(&HEADSET));
+    made.unplug(HEADSET.id);
+    let mut a = menus(&made);
+    made.state().there.push(HEADSET);
+    a.checked = None;
+    a.tick();
+    assert!(a.looking());
+    choose(Some(&TWIN));
+    assert!(second(&mut a) || second(&mut a));
+    assert_eq!(a.on, on(&TWIN));
+}
+
+/// The log says that the chosen output is away once, and no name or id
+/// beyond the opened device's own record.
+#[test]
+fn the_log_names_no_output_but_the_one_opened() {
+    let cap = ddi_log::testing::capture("trace");
+    let made = system(&[SPEAKERS], Some(&HEADSET));
+    let mut a = menus(&made);
+    for _ in 0..10 {
+        second(&mut a);
+    }
+    let said: Vec<String> = cap
+        .take()
+        .iter()
+        .map(ddi_log::testing::plain_line)
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].contains("sound device opened") && said[0].contains("device=Speakers"));
+    assert!(said[1].contains("the chosen sound output is not used"));
+    assert!(
+        !said
+            .iter()
+            .any(|l| l.contains("Headset") || l.contains("test:")),
+        "{said:?}"
+    );
+}
+
+/// Without a device to open (`--silent`, tests) there is nothing to list
+/// or look for, whatever is chosen.
+#[test]
+fn a_silent_output_asks_for_nothing() {
+    storage::install(Rc::new(MemoryStore::default()));
+    choose(Some(&HEADSET));
+    for mut a in [Audio::silent(1.0), Audio::headless(1.0, None)] {
+        a.follow();
+        a.settings_changed();
+        assert!(!a.tick() && !a.looking());
+        assert!(a.lister().is_none() && !a.has_choice());
+    }
+}

@@ -1,0 +1,225 @@
+//! Which of the computer's outputs the game plays on: the system's
+//! default, or the one the player chose (`Settings::sound_output`).
+//!
+//! [`System`] is what the rules here and [`super::Audio`]'s ask of the
+//! system: the outputs there are, whether one is there now, its latency,
+//! a stream on it. [`Cpal`] is the machine's; the tests' is a made-up
+//! list, so no rule needs a sound device to be tried.
+
+use std::str::FromStr;
+
+use cpal::traits::{DeviceTrait, HostTrait};
+use ddi_platform::ClockSample;
+use ddi_ui::state::settings::SoundOutput;
+
+use super::{Live, hal};
+
+/// The output a stream is on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum On {
+    /// The system's default, whichever that is.
+    Default,
+    /// The output with this id ([`SoundOutput::id`]).
+    Chosen(String),
+}
+
+impl On {
+    /// Where a stream belongs for `choice`.
+    pub fn of(choice: Option<&SoundOutput>) -> On {
+        choice.map_or(On::Default, |c| On::Chosen(c.id.clone()))
+    }
+}
+
+/// The outputs there are, for Settings to list.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Listing {
+    /// The system's default's name now, where it has one.
+    pub default: Option<String>,
+    pub outputs: Vec<SoundOutput>,
+}
+
+/// What is asked of the system's sound, from any thread.
+pub(crate) trait System: Send + Sync {
+    /// Every output there is now (may be slow: never on the window's
+    /// thread).
+    fn list(&self) -> Result<Listing, String>;
+    /// The system's default output's name now.
+    fn default_name(&self) -> Option<String>;
+    /// Whether the output with this id is there now.
+    fn present(&self, id: &str) -> bool;
+    /// Whether the system itself moves a stream on its default to the
+    /// next default (macOS); elsewhere it is opened again.
+    fn moves_streams(&self) -> bool;
+    /// The latency the system says of the output a stream is on, and of
+    /// no other.
+    fn latency(&self, on: &On) -> Option<hal::Latency>;
+    /// A stream on `on`, its timeline going on from `now`.
+    fn open(
+        &self,
+        on: &On,
+        master: f32,
+        now: ClockSample,
+        hal: Option<hal::Latency>,
+    ) -> Result<Live, String>;
+}
+
+/// An output opened: which, its latency read before it, its stream.
+pub(super) type Opened = (On, Option<hal::Latency>, Result<Live, String>);
+
+/// `on` opened, its latency read first.
+fn opened(system: &dyn System, on: On, master: f32, now: ClockSample) -> Opened {
+    let hal = system.latency(&on);
+    let live = system.open(&on, master, now, hal);
+    (on, hal, live)
+}
+
+/// The chosen output opened, or the system's default where none is
+/// chosen, or the chosen one is not there or will not open.
+pub(super) fn open_wanted(
+    system: &dyn System,
+    choice: Option<&SoundOutput>,
+    master: f32,
+    now: ClockSample,
+) -> Opened {
+    if let Some(c) = choice
+        && system.present(&c.id)
+    {
+        match opened(system, On::Chosen(c.id.clone()), master, now) {
+            (on, hal, Ok(live)) => return (on, hal, Ok(live)),
+            (_, _, Err(e)) => tell_refused(&e),
+        }
+    }
+    opened(system, On::Default, master, now)
+}
+
+/// The chosen output is there and would not open.
+pub(super) fn tell_refused(error: &str) {
+    ddi_log::warn!(target: "ddi::audio", error, "the chosen sound output did not open");
+}
+
+/// What looking for the chosen output found ([`look`]).
+#[derive(Default)]
+pub(super) struct Look {
+    /// Another output to move to, opened.
+    pub opened: Option<(On, Option<hal::Latency>, Live)>,
+    /// The chosen output is there and would not open: why.
+    pub refused: Option<String>,
+}
+
+/// Looks for where sound belongs for `choice` while it plays on `on`,
+/// and opens it where that is elsewhere: the chosen output where it is
+/// there, else the system's default. Nothing opened where sound is there
+/// already, so a missing output costs only the look.
+pub(super) fn look(
+    system: &dyn System,
+    choice: Option<&SoundOutput>,
+    on: &On,
+    master: f32,
+    now: ClockSample,
+) -> Look {
+    let mut found = Look::default();
+    let mut try_on = |want: On| -> bool {
+        if want == *on {
+            return true;
+        }
+        match opened(system, want, master, now) {
+            (on, hal, Ok(live)) => found.opened = Some((on, hal, live)),
+            (_, _, Err(e)) => {
+                found.refused = Some(e);
+                return false;
+            }
+        }
+        true
+    };
+    if let Some(c) = choice
+        && system.present(&c.id)
+        && try_on(On::Chosen(c.id.clone()))
+    {
+        return found;
+    }
+    try_on(On::Default);
+    found
+}
+
+/// The machine's outputs, through cpal's default host.
+pub(crate) struct Cpal;
+
+/// ALSA's name for the system's default, and its sink for nothing: no
+/// outputs to list beside the default.
+const ALSA_NOT_LISTED: [&str; 2] = ["alsa:default", "alsa:null"];
+
+impl Cpal {
+    fn device(on: &On) -> Result<cpal::Device, String> {
+        let host = cpal::default_host();
+        match on {
+            On::Default => host
+                .default_output_device()
+                .ok_or_else(|| "no audio output device".into()),
+            On::Chosen(id) => cpal::DeviceId::from_str(id)
+                .ok()
+                .and_then(|id| host.device_by_id(&id))
+                .ok_or_else(|| "the chosen output is not there".into()),
+        }
+    }
+}
+
+/// A device's name as the system gives it.
+pub(super) fn device_name(d: &cpal::Device) -> String {
+    d.description()
+        .map(|d| d.name().to_string())
+        .unwrap_or_else(|_| "output".into())
+}
+
+impl System for Cpal {
+    fn list(&self) -> Result<Listing, String> {
+        let host = cpal::default_host();
+        let alsa = host.id().name() == "ALSA";
+        let outputs = host
+            .output_devices()
+            .map_err(|e| e.to_string())?
+            .filter_map(|d| {
+                let id = d.id().ok()?;
+                let mut name = device_name(&d);
+                // ALSA lists a card once a way of opening it, all by the
+                // card's name: its own name for each tells them apart.
+                if alsa {
+                    name = format!("{name} ({})", id.id());
+                }
+                let id = id.to_string();
+                (!ALSA_NOT_LISTED.contains(&id.as_str())).then_some(SoundOutput { id, name })
+            })
+            .collect();
+        Ok(Listing {
+            default: self.default_name(),
+            outputs,
+        })
+    }
+
+    fn default_name(&self) -> Option<String> {
+        cpal::default_host()
+            .default_output_device()
+            .map(|d| device_name(&d))
+    }
+
+    fn present(&self, id: &str) -> bool {
+        Cpal::device(&On::Chosen(id.into())).is_ok()
+    }
+
+    fn moves_streams(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+
+    fn latency(&self, on: &On) -> Option<hal::Latency> {
+        hal::output_latency(on)
+    }
+
+    fn open(
+        &self,
+        on: &On,
+        master: f32,
+        now: ClockSample,
+        hal: Option<hal::Latency>,
+    ) -> Result<Live, String> {
+        super::open(&Cpal::device(on)?, master, now, hal)
+    }
+}

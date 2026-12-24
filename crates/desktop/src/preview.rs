@@ -221,7 +221,9 @@ impl Player {
         Player::with(Audio::new(volume), PreviewSong::bundled)
     }
 
-    pub fn with(audio: Audio, find: fn(&str) -> Option<PreviewSong>) -> Player {
+    pub fn with(mut audio: Audio, find: fn(&str) -> Option<PreviewSong>) -> Player {
+        // The menus' sound goes where Settings says, as it is changed.
+        audio.follow();
         Player {
             audio,
             decoder: Decoder::new(),
@@ -612,20 +614,19 @@ impl Player {
     /// Moves things on: the settle wait, the decode, the loops, the
     /// device. When to call again (`None`: on the next event).
     pub fn tick(&mut self) -> Option<Instant> {
-        let pending = self.audio.pending();
+        let pending = self.audio.pending() || self.audio.looking();
         if self.audio.tick() && pending {
-            // The device in (`Audio::deferred`): the preview that played
-            // into nothing meanwhile starts again.
+            // The device in (`Audio::deferred`), or sound moved to the
+            // output chosen: the preview that played into nothing
+            // meanwhile, or on the output left, starts again.
             self.loaded = None;
             self.playing = None;
             self.refind();
         }
         let now = Instant::now();
         // Looked at again soon while the device is being opened.
-        let opening = self
-            .audio
-            .pending()
-            .then(|| now + Duration::from_millis(50));
+        let opening =
+            (self.audio.pending() || self.audio.looking()).then(|| now + Duration::from_millis(50));
         if let Some((rx, share, key)) = &self.voice {
             match rx.try_recv() {
                 Ok((label, Ok(sound))) => {

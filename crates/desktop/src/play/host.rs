@@ -678,11 +678,17 @@ fn full_info(request: &Request, loaded: &Loaded, settings: &Settings) -> PromptI
 }
 
 impl Host {
-    /// The output a play runs on, while one runs (the devices' watcher
-    /// looks at it then, not the previews').
+    /// The output a play runs on, while one runs, or will run on, once
+    /// its prompt has a chosen one open (the devices' watcher looks at it
+    /// then, not the previews').
     pub fn play_fingerprint(&self) -> Option<DeviceFingerprint> {
         match &self.stage {
             Stage::Playing(_, play, _) => play.session.audio().fingerprint(),
+            // Where an output is chosen by hand, whose prompt's and
+            // previews' can differ for a moment.
+            Stage::Prompt(r) => (r.audio.as_ref())
+                .filter(|(a, _)| a.has_choice())
+                .and_then(|(a, _)| a.fingerprint()),
             _ => None,
         }
     }
@@ -1655,6 +1661,14 @@ impl Host {
                 Instant::now(),
             ));
         }
+        // An output chosen by hand that comes back, or goes, while the
+        // prompt waits: the play runs on the one that is there.
+        if let Some((a, _)) = &mut r.audio
+            && a.has_choice()
+        {
+            a.follow();
+            a.tick();
+        }
         // The song's scripts: their files read on threads, their Lua run
         // here a turn a poll (the prompt keeps drawing).
         if let Some(loaded) = &r.loaded {
@@ -2121,11 +2135,18 @@ impl Host {
         mut r: Box<Readied>,
         loaded: Rc<Loaded>,
         settings: &Settings,
-        audio: Audio,
+        mut audio: Audio,
         entrance: ddi_actor::background::Reveal,
         ui: &mut Ui,
         env: &Env,
     ) -> Stage {
+        // The play stays on this output, at its offsets: the previews'
+        // may be another for a moment, where one chosen by hand went or
+        // came back.
+        audio.hold();
+        if audio.has_choice() {
+            (self.watcher).probe(audio.fingerprint(), self.display.clone());
+        }
         {
             let mut f = self.feed.borrow_mut();
             f.interrupted = false;

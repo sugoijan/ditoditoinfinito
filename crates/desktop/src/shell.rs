@@ -2101,7 +2101,11 @@ impl Shell {
             }
         }
         // Sound moves on (a preview settled, decoded, looped).
-        let sound_at = crate::start_log::part("sound", || self.sound.borrow_mut().tick());
+        let sound_at = crate::start_log::part("sound", || {
+            let mut sound = self.sound.borrow_mut();
+            sound.audio.set_quiet(self.play.playing());
+            sound.tick()
+        });
         sound_at.into_iter().chain(studio_at).min()
     }
 
