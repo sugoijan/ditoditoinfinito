@@ -22,10 +22,10 @@
     P6: score Some(634371) percent Some(5186) grade "C" life 560000 out None combo 22 tiers [5, 5, 10, 16, 0, 0, 2] sent Some(0) taken Some(1) shocks Some(1) chart Some("Beginner")
   told: MatchBegin@10.16, Survivors(4)@31.14
 == live, no CPUs, alice (plays)
-  digest: 0xf2e7fde8c57f7713 (4250 lines)
+  digest: 0xab7f9c8c37317ee6 (4250 lines)
   outcome: P1 > P2x · decided early · mine Live { life: 1.0, score: 1406780, steps: 3 } · policy Spread
     P1: score Some(1406780) percent Some(10000) grade "Absolute Bot" life 1000000 out None combo 62 tiers [62, 0, 0, 0, 0, 0, 0] sent Some(0) taken Some(0) shocks Some(0) chart Some("Hard") (harder)
-  told: MatchBegin@9.16, LastOneStanding@30.16, StepUp@88.77, StepUp@102.54, StepUp@114.36
+  told: MatchBegin@9.16, LastOneStanding@30.19, StepUp@88.77, StepUp@102.54, StepUp@114.36
 == live, no CPUs, bob (late on every note)
   digest: 0xa8e74e7881e787cf (4250 lines)
   outcome: P1 > P2x · decided early · mine Out { at: 19.880464480874316 } · policy Spread

@@ -1141,6 +1141,15 @@ impl Live {
         self.ledger.checkpoints.max(self.snapshot_known)
     }
 
+    /// Whether the news of every checkpoint up to room song time `at_us`
+    /// has come: no attack committed by then is unknown here (none ever,
+    /// without the stage's battle plan).
+    pub(crate) fn knows_attacks_to(&self, at_us: i64) -> bool {
+        self.plan.as_ref().is_none_or(|p| {
+            p.checkpoints_us.partition_point(|&at| at <= at_us) <= self.known_checkpoints()
+        })
+    }
+
     /// The stage's ladder (each rung's chart and whether it is above the
     /// stage's, numbered as `Ladder::rungs`), where the charts adapt: what
     /// a remote field draws once its stream says it stepped.

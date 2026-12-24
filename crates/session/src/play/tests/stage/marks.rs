@@ -701,6 +701,17 @@ fn a_knockout_in_a_stage_of_two_is_said_in_place_of_the_last_one_standing() {
             BattleMark::Knockout
         ))]
     );
+    // Told in the very frame that decided the stage: only online waits.
+    let decided = host_of(&s, b.decided_at().unwrap());
+    let at = s
+        .battle_told()
+        .iter()
+        .find(|t| t.event == ddi_library::announcer::Battle::LastOneStanding)
+        .map(|t| t.at);
+    assert!(
+        at.is_some_and(|at| (at - decided).abs() < 0.1),
+        "{at:?} {decided}"
+    );
     // A pack without the knockout's line: the last one standing, its
     // fallback, and still nothing at the end (the mark falls back on
     // cleared, dropped).

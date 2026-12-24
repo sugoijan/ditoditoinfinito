@@ -1925,6 +1925,21 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
         if self.battle.is_some() {
             self.last_host = host_now.0;
+            // The play's highest mark is said in cleared's place (plan
+            // `announcer-revamp`, section 2.23): the marks read by this
+            // device's battle once, at the play's end moment (no shock
+            // still to come), which keeps them for the stage's results
+            // too (round A1), shown whatever was said. Read before the
+            // battle's moments are told: a win's line still waiting for
+            // its knockout goes with them.
+            let ended = self.end_reached(judged_to).1;
+            if let Some(b) = self.battle.as_mut()
+                && ended
+                && b.marks_read().is_none()
+            {
+                b.read_marks(&self.player);
+                moments.append(&mut b.take_events());
+            }
             self.tell(moments, attack_moments, now, host_now.0);
             if !spectating {
                 self.tell_steps(judged_to, now, host_now.0);
@@ -1932,18 +1947,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             // The lines of the player's own play's end, after what the
             // battle just told (`battle-voice-v2`; cleared and failed
             // giving way to the outcome's line the results will say,
-            // `battle-voice-v3`); the play's highest mark in cleared's
-            // place (plan `announcer-revamp`, section 2.23), read by this
-            // device's battle once, at the play's end moment (no shock
-            // still to come), which keeps them for the stage's results
-            // too (round A1), shown whatever was said.
-            let ended = self.end_reached(judged_to).1;
-            if let Some(b) = self.battle.as_mut()
-                && ended
-                && b.marks_read().is_none()
-            {
-                b.read_marks(&self.player);
-            }
+            // `battle-voice-v3`).
             let marks = self.battle.as_ref().and_then(Battle::marks_read);
             self.announcer
                 .stage_play_end_marked(&mut *self.audio, now, marks.unwrap_or_default());

@@ -26,7 +26,9 @@
 //!   moment under Play on), a CPU the room computes here its own play.
 //!   Where the stream has not said the recipient went out by the play's
 //!   end (behind, or still in), that attack gives no knockout: the mark
-//!   is never guessed.
+//!   is never guessed. In a stage of two the win's line says the
+//!   knockout too, so it is read once for both
+//!   (`super::Battle::say_win`, [`Facts::knockout`]).
 //! - Climbed back (Charts: Adaptive): a step down, a step up after it,
 //!   and the chart the play ends on standing at or above the one it
 //!   started on (the stage's ladder's heights, `Battle::rung_height`).
@@ -118,6 +120,9 @@ pub fn may_land(human: &ddi_engine::Player) -> u32 {
 pub struct Facts {
     /// The attacks the player sent.
     pub sent: Vec<Sent>,
+    /// The knockout as the win's line of a stage of two read it, where
+    /// one did: the mark goes by it, not by `sent` as it is now.
+    pub knockout: Option<bool>,
     /// Their steps, where the stage's charts adapt.
     pub climb: Option<Climb>,
     /// Their battle shocks, where any went into the play.
@@ -164,7 +169,7 @@ pub fn earned(f: &Facts) -> Vec<BattleMark> {
     BattleMark::ALL
         .into_iter()
         .filter(|m| match m {
-            BattleMark::Knockout => knockout(&f.sent),
+            BattleMark::Knockout => f.knockout.unwrap_or_else(|| knockout(&f.sent)),
             BattleMark::ClimbedBack => f.climb.as_ref().is_some_and(climbed_back),
             BattleMark::EveryShockDodged => f.shocks.is_some_and(every_shock_dodged),
             BattleMark::NeverInTrouble => never_in_trouble(f.shocks, f.lowest_life),
@@ -306,6 +311,7 @@ mod tests {
     fn the_marks_earned_come_highest_first() {
         let all = Facts {
             sent: vec![sent(0, 10, Some(5))],
+            knockout: None,
             climb: Some(Climb {
                 start: 0,
                 steps: vec![(false, -1), (true, 0)],
@@ -332,6 +338,16 @@ mod tests {
             earned(&some),
             [BattleMark::EveryShockDodged, BattleMark::NeverInTrouble]
         );
+        // The knockout goes by the win's line, where one read it.
+        let line_said = |knockout, f: &Facts| {
+            earned(&Facts {
+                knockout: Some(knockout),
+                ..f.clone()
+            })
+            .contains(&BattleMark::Knockout)
+        };
+        assert!(!line_said(false, &all));
+        assert!(line_said(true, &some));
         assert_eq!(earned(&Facts::default()), []);
         assert_eq!(names(&[]), "none");
     }

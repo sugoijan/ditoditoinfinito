@@ -742,6 +742,192 @@ fn a_knockout_online_is_read_from_the_recipient_s_stream_once_it_says_out() {
     assert!(!said.iter().any(|f| f == "gameplay cleared"), "{said:?}");
 }
 
+/// What came of Alice's play in [`won_by_alice`].
+struct Won {
+    /// Her first attack against Bob: committed and cleared (song ms).
+    attack: Option<(i64, i64)>,
+    /// The battle lines said, and whether the knockout mark is shown.
+    said: Vec<String>,
+    shown: bool,
+    early: bool,
+    /// From the frame she had the room's decision to the one the win's
+    /// line was told in (seconds).
+    waited: f64,
+}
+
+/// An online stage with attacks, "Out" when life runs out, of Alice's own
+/// play and one scripted stream for each of `outs`: Bob, then Carol, out
+/// at that song ms (none: played to the end). `up_ms`: how slow Alice's
+/// messages to the room are; `held_ms`: how late the room's first news
+/// after its decision reaches her.
+fn won_by_alice(song: &Song, outs: &[Option<i64>], up_ms: u64, held_ms: Option<u64>) -> Won {
+    let people = [
+        ("alice", Intent::Play),
+        ("bob", Intent::Play),
+        ("carol", Intent::Play),
+    ];
+    let r = Room::new(&people[..=outs.len()], None);
+    for i in 0..=outs.len() {
+        r.server.borrow_mut().set_latency(
+            ddi_room::ParticipantId(i as u64 + 1),
+            Latency {
+                down_ms: 20,
+                down_jitter_ms: 0,
+                up_ms: if i == 0 { up_ms } else { 20 },
+                up_jitter_ms: 0,
+                seed: 1,
+            },
+        );
+    }
+    r.run(2.0);
+    let mut rules = r.rooms[0].borrow().rules().clone();
+    rules.charts = ddi_room::Charts::AsPicked;
+    rules.set_life_out(ddi_room::AtEasiest::Out);
+    r.rooms[0].borrow_mut().save_rules(rules).unwrap();
+    let mut orders = pick_and_ready(&r, song, true, 0);
+    let stage = orders[0].as_ref().unwrap().stage;
+    let ids: Vec<_> = r.rooms.iter().map(|x| x.borrow().me()).collect();
+    orders[1..].fill_with(|| None);
+    let mut plays = sessions(&r, song, &orders, &[0.0]);
+    plays[0].set_voice(super::voice_of(&[
+        "gameplay cleared",
+        "battle last one standing",
+        "battle mark knockout",
+    ]));
+    let zero = r.rooms[0].borrow().song_zero_at(stage).unwrap();
+    let mut others: Vec<_> = outs
+        .iter()
+        .map(|&out| Scripted::new(song, 0, 200_000, out))
+        .collect();
+    let (mut held, mut decided, mut told) = (held_ms, None, None);
+    let mut ended = play_out(&r, &mut plays, 200.0, |t, plays| {
+        for (other, room) in others.iter_mut().zip(&r.rooms[1..]) {
+            room.borrow_mut().tick(wall(*r.host.borrow()));
+            let now = room
+                .borrow()
+                .room_now()
+                .map_or(0, |n| n.0 as i64 - zero.0 as i64);
+            other.stream(room, stage, now);
+        }
+        if matches!(
+            r.server.borrow().state().phase,
+            ddi_room::Phase::SongCompletion { .. }
+        ) && let Some(ms) = held.take()
+        {
+            r.server
+                .borrow_mut()
+                .fault(ids[0], ddi_room::fake::Fault::Delay(ms));
+        }
+        let won = plays[0].battle().is_some_and(crate::battle::Battle::won);
+        decided = decided.or(won.then_some(t));
+        let line = ddi_library::announcer::Battle::LastOneStanding;
+        let said = plays[0].battle_told().iter().any(|x| x.event == line);
+        told = told.or(said.then_some(t));
+    });
+    let (_, alice) = ended[0].take().expect("Alice's play ended");
+    let server = r.server.borrow();
+    let ledger = server
+        .live()
+        .unwrap()
+        .stage_or_last()
+        .unwrap()
+        .ledger()
+        .unwrap();
+    Won {
+        attack: ledger
+            .attacks()
+            .iter()
+            .find(|a| a.sender == ids[0] && a.recipient == ids[1])
+            .map(|a| {
+                (
+                    ledger.checkpoints_us()[a.checkpoint] / 1_000,
+                    a.clear_us / 1_000,
+                )
+            }),
+        said: super::said_by(&plays[0]),
+        shown: alice
+            .marks
+            .contains(&ddi_library::announcer::BattleMark::Knockout),
+        early: alice.confirmed_early,
+        waited: told
+            .zip(decided)
+            .map_or(f64::NAN, |(told, decided)| told - decided),
+    }
+}
+
+/// "Knockout!" and the knockout mark are one read of one fact in an
+/// online stage of two, and are said and shown whenever Bob goes out
+/// while Alice's attack is active on him, about its edges too: before the
+/// checkpoint her first attack against him is committed at, just after it
+/// (her report of it still on its way to the room as his going out
+/// arrives, the longer the slower her link), while it is active, as it
+/// clears and after. The line waits for the news it needs, never as long
+/// as its limit here.
+#[test]
+fn a_knockout_said_online_is_the_knockout_shown_at_an_attack_s_edges() {
+    let song = bundled("beatucada");
+    let (committed, clear) = won_by_alice(&song, &[None], 150, None)
+        .attack
+        .expect("Alice attacks Bob while he is in");
+    let edges = [
+        committed - 60,
+        committed + 5,
+        committed + 60,
+        committed + 400,
+        (committed + clear) / 2,
+        clear - 2,
+        clear + 2,
+        clear + 60,
+    ];
+    let slow = [300, 600].map(|up| [(committed + 5, up), (committed + 60, up)]);
+    let cases = edges.map(|out| (out, 150));
+    let mut wrong = Vec::new();
+    for (out, up_ms) in cases.into_iter().chain(slow.into_iter().flatten()) {
+        let w = won_by_alice(&song, &[Some(out)], up_ms, None);
+        assert!(w.early, "decided as Bob went out at {out}");
+        assert!(w.waited < 0.99, "{} s", w.waited);
+        let told = w.said.iter().any(|f| f == "battle mark knockout");
+        let was = (committed..=clear).contains(&out);
+        if (told, w.shown) != (was, was) {
+            wrong.push((out - committed, up_ms, told, w.shown));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "(ms after the commitment, her link, said, shown): {wrong:?}"
+    );
+}
+
+/// The win's line waits a second at most: Bob knocked out, the room's
+/// news of it three seconds late behind its decision, the last one
+/// standing is said as the second passes, and the news that then comes
+/// shows no knockout beside it; sooner where her play ends first. In a stage of three, won by a knockout
+/// too, nothing waits.
+#[test]
+fn a_win_online_waits_a_second_at_most_and_only_in_a_stage_of_two() {
+    let song = bundled("beatucada");
+    let (committed, _) = won_by_alice(&song, &[None], 20, None).attack.unwrap();
+    let out = Some(committed + 400);
+    let frame = 1.0 / 60.0;
+    let late = won_by_alice(&song, &[out], 20, Some(3_000));
+    assert_eq!(late.said, ["battle last one standing"]);
+    assert!(!late.shown);
+    assert!((late.waited - 1.0).abs() < 1.5 * frame, "{} s", late.waited);
+    // Her own play ends inside that second: said there, before its end's
+    // line (the stage's outcome told, cleared is not). (Bob is out between two
+    // of the room's ticks: at one, its news goes with its decision.)
+    let last = song.charts[0].notes.last().unwrap().tick;
+    let last = (song.charts[0].timing(&song).seconds_at(last) * 1_000.0) as i64;
+    let end = won_by_alice(&song, &[Some(last - 350)], 20, Some(3_000));
+    assert_eq!(end.said, ["battle last one standing"]);
+    assert!(!end.shown);
+    assert!((0.1..0.9).contains(&end.waited), "{} s", end.waited);
+    let three = won_by_alice(&song, &[out, Some(committed - 4_000)], 20, None);
+    assert_eq!(three.said, ["battle last one standing"]);
+    assert!(three.shown);
+    assert_eq!(three.waited, 0.0);
+}
+
 /// A member who watches gets the live stage: the music from the room's
 /// instant, every competitor's field fed by the frames (a second behind),
 /// the room's attacks between them; nothing of their own is streamed.
