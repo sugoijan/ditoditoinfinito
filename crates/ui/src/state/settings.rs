@@ -286,6 +286,17 @@ pub struct Settings {
     pub assist_clap: bool,
     /// A sound when a mine or a shock is stepped on (on, as StepMania).
     pub mine_sound: bool,
+    /// The sound output the game plays on, chosen by hand (the desktop
+    /// app's; its Settings' Sound output, at Advanced); `None`, the
+    /// default and never written: the system's default, followed as it
+    /// changes. Kept while that output is not connected (the system's
+    /// default plays meanwhile). The web keeps the value and never reads
+    /// it.
+    #[serde(
+        deserialize_with = "ddi_engine::lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sound_output: Option<SoundOutput>,
     /// The announcer that speaks (plan `announcers`): its key,
     /// the name in lower case (`ddi_library::announcer::key`; an
     /// imported one on the web, one in the song folders on desktop), the
@@ -1270,6 +1281,18 @@ pub const FIELD_FILTERS: [f32; 4] = [0.0, 0.4, 0.6, 0.8];
 /// Song offsets are clamped to this many seconds either way.
 pub const MAX_SONG_OFFSET: f64 = 1.0;
 
+/// A sound output of the computer the desktop app runs on
+/// ([`Settings::sound_output`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoundOutput {
+    /// What the system knows it by, the same across restarts and
+    /// unpluggings (cpal's `DeviceId` as text): what it is found again by.
+    pub id: String,
+    /// Its name as the system gave it when it was chosen: what Settings
+    /// shows while it is not connected.
+    pub name: String,
+}
+
 /// A calibrated offset for one device fingerprint. `audio_offset` /
 /// `visual_offset` on `Settings` remain the defaults for devices without a
 /// profile.
@@ -1341,6 +1364,7 @@ impl Default for Settings {
             volume: DEFAULT_VOLUME,
             assist_clap: false,
             mine_sound: true,
+            sound_output: None,
             announcer: Some(BUILT_IN_ANNOUNCER.into()),
             announcer_lines: AnnouncerLines::Normal,
             announcer_remarks: AnnouncerRemarks::Fixed,
@@ -2405,6 +2429,30 @@ mod tests {
         );
         s.set_announcer_param("bundled:clank", "Language", None, None);
         assert!(s.announcer_params.is_empty());
+    }
+
+    /// The sound output chosen by hand is stored with its name; settings
+    /// from before it, and one this build cannot read, are the system's
+    /// default, which is never written.
+    #[test]
+    fn a_sound_output_is_stored_by_id_and_name_and_absent_is_the_systems() {
+        let read = |json: &str| -> Settings { serde_json::from_str(json).unwrap() };
+        assert_eq!(read(r#"{"mine_sound": true}"#).sound_output, None);
+        for odd in ["3", "\"speakers\"", "{\"id\": \"a\"}", "null"] {
+            let s = read(&format!(r#"{{"sound_output": {odd}, "mine_sound": false}}"#));
+            assert_eq!((s.sound_output, s.mine_sound), (None, false), "{odd}");
+        }
+        let plain = serde_json::to_value(Settings::default()).unwrap();
+        assert!(plain.get("sound_output").is_none());
+        let s = Settings {
+            sound_output: Some(SoundOutput {
+                id: "test:one".into(),
+                name: "Output One".into(),
+            }),
+            ..Settings::default()
+        };
+        let stored = serde_json::to_string(&s).unwrap();
+        assert_eq!(read(&stored).sound_output, s.sound_output);
     }
 
     /// "Announcer lines" (plan `announcer-revamp`, section 2.24, round
