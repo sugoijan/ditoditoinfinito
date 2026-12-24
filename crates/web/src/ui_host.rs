@@ -226,8 +226,8 @@ pub(crate) struct Host {
     /// closing as it navigates): done once they are, or the pop, which
     /// Firefox carries out later, would undo it.
     navigate_after_pops: Option<String>,
-    /// What is done as the page goes where [`navigate`] sent it.
-    as_it_goes: Option<Box<dyn FnOnce()>>,
+    /// What hears whether the page goes where [`navigate`] sent it.
+    as_it_goes: Option<Box<dyn FnOnce(bool)>>,
     /// The route this host runs on (`crate::router::current_page` as it
     /// was made): the history's entries of that route alone are its own.
     route: crate::router::Route,
@@ -472,6 +472,11 @@ pub(crate) fn stop_ui(host: &Rc<RefCell<Host>>, pads: Option<&Gamepads>) {
         if let Some(gfx) = h.gfx.take() {
             gfx.set_mode(SurfaceMode::Scene);
         }
+        let as_it_goes = h.as_it_goes.take();
+        drop(h);
+        if let Some(f) = as_it_goes {
+            f(false);
+        }
     }
 }
 
@@ -548,27 +553,24 @@ pub(crate) fn broadcast_message_soon(host: Weak<RefCell<Host>>, message: Message
 
 /// `host`'s screen leaves for `route` from outside its events, by the way
 /// its own [`UiRequest::Navigate`] takes ([`ddi_ui::Ui::navigate`]).
-/// `as_it_goes` is called as the address changes, once the screen has
-/// left; never where it does not leave, or the page goes another way
-/// meanwhile.
+/// `as_it_goes` is called once: with true as the address changes, once the
+/// screen has left; with false where it does not leave for it, at once, or
+/// where the page goes another way meanwhile, the address changed already.
 pub(crate) fn navigate(
     host: &Weak<RefCell<Host>>,
     route: String,
-    as_it_goes: impl FnOnce() + 'static,
+    as_it_goes: impl FnOnce(bool) + 'static,
 ) {
-    let Some(rc) = host.upgrade() else {
+    let leaving = host.upgrade().filter(|rc| {
+        rc.try_borrow_mut()
+            .is_ok_and(|mut h| !h.closed && h.ui.navigate(route))
+    });
+    let Some(rc) = leaving else {
+        as_it_goes(false);
         return;
     };
-    let leaves = rc.try_borrow_mut().is_ok_and(|mut h| {
-        let leaves = !h.closed && h.ui.navigate(route);
-        if leaves {
-            h.as_it_goes = Some(Box::new(as_it_goes));
-        }
-        leaves
-    });
-    if leaves {
-        wake(&rc);
-    }
+    rc.borrow_mut().as_it_goes = Some(Box::new(as_it_goes));
+    wake(&rc);
 }
 
 /// Puts `text` on the clipboard (inside the gesture that asked, as
@@ -1990,7 +1992,7 @@ impl Host {
             let as_it_goes = self.as_it_goes.take();
             crate::web::next_task(move || {
                 if let Some(f) = as_it_goes {
-                    f();
+                    f(true);
                 }
                 if route == "back" {
                     crate::router::back();

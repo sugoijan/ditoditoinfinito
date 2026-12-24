@@ -647,6 +647,16 @@ pub(crate) fn has_bars(route: &Route) -> bool {
     )
 }
 
+/// Whether the route's page plays on song select's sound context
+/// (`crate::select_preview`): song select, the songs' own, a share's and a
+/// room's, and the announcer studio, whose scenes are staged on it.
+pub(crate) fn plays_previews(route: &Route) -> bool {
+    matches!(
+        route,
+        Route::Songs | Route::Shared { .. } | Route::Room | Route::MpRoom { .. } | Route::Studio
+    )
+}
+
 /// The hosts a testing parameter's address may name: this machine.
 const LOOPBACK: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
 
@@ -1142,6 +1152,33 @@ mod tests {
             Route::Edit { song: "a".into(), chart: 0 },
         ] {
             assert!(!has_bars(&route), "{route:?}");
+        }
+    }
+
+    /// The sound a press on the start menu made or resumed stays on for
+    /// every song select and the studio's scenes, and for no other page the
+    /// player may turn to instead: a calibration run and a play have their
+    /// own.
+    #[test]
+    fn song_select_s_sound_is_for_its_pages_alone() {
+        for route in [
+            Route::Songs,
+            Route::Shared { id: "s".into() },
+            Route::Room,
+            Route::MpRoom { id: "r".into() },
+            Route::Studio,
+        ] {
+            assert!(plays_previews(&route), "{route:?}");
+        }
+        for route in [
+            Route::Home,
+            Route::Options,
+            Route::Multiplayer,
+            Route::Calibrate,
+            Route::parse("#/calibrate/run?mode=rough"),
+            Route::Play(PlayRoute::song("a", 0)),
+        ] {
+            assert!(!plays_previews(&route), "{route:?}");
         }
     }
 }

@@ -5,7 +5,7 @@
 //! multiplayer prototype's `#/mp…` and `#/room` (behind no switch since
 //! 2026-11-14).
 
-pub(crate) use crate::route::{PlayRoute, Route, has_bars};
+pub(crate) use crate::route::{PlayRoute, Route, has_bars, plays_previews};
 use crate::route::{fallback_parent, param_name, params, percent_decode, split_hash};
 use ddi_platform::storage::{self, Area};
 
