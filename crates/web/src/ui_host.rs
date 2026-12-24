@@ -1865,6 +1865,12 @@ impl Host {
                     self.navigate_after_pops = Some(route);
                 }
                 UiRequest::Back => {
+                    // As before a navigation: a change held back since the
+                    // last write is what the browser's Forward comes back
+                    // to. (The browser's own Back is heard of only once
+                    // the history stands on another entry: what was held
+                    // then is lost.)
+                    self.save_view(true);
                     BARS_CARRIED.with(|c| c.set(self.ui.bars_kept()));
                     if matches!(crate::router::Route::current(), crate::router::Route::Songs) {
                         crate::select_preview::close();
