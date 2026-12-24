@@ -5,6 +5,7 @@
 
 use ddi_engine::calibration::rough::Measured;
 use ddi_l10n::{UiText, msg};
+use ddi_platform::{AudioLink, DeviceFacts};
 
 use super::options_model::facts_name;
 use super::prompt::{Badge, PromptInfo, PromptState, PromptStep};
@@ -37,8 +38,14 @@ pub fn what(source: &Source) -> UiText {
 /// rest); at Advanced the output, what it reports and why it is asked about.
 pub fn info(check: &Check, badge: Badge) -> PromptInfo {
     let mods = if ddi_l10n::advanced() {
-        let device = facts_name(check.output.facts.clone())
-            .unwrap_or_else(|| UiText::data(check.output.label()));
+        let mut facts = check.output.facts.clone();
+        // The web's own few milliseconds are not the output's.
+        if check.why == Why::Unknown
+            && let DeviceFacts::Audio { link: Some(l), .. } = &mut facts
+        {
+            *l = AudioLink::Unknown;
+        }
+        let device = facts_name(facts).unwrap_or_else(|| UiText::data(check.output.label()));
         msg::pages::sound_check_why(
             device,
             match check.why {
@@ -125,7 +132,7 @@ pub(super) mod tests {
     use std::rc::Rc;
 
     use ddi_engine::calibration::rough::Verdict;
-    use ddi_platform::{DeviceFacts, DeviceFingerprint};
+    use ddi_platform::DeviceFingerprint;
 
     use super::super::Env;
     use super::super::prompt::{PromptChoice, PromptScreen, SharedPrompt};
@@ -247,6 +254,24 @@ pub(super) mod tests {
             advanced[2..]
                 .iter()
                 .all(|t| t.iter().any(|t| t == "Full calibration"))
+        );
+    }
+
+    /// The web's output that reports nothing is not named by the page's
+    /// own few milliseconds.
+    #[test]
+    fn an_unknown_latency_is_called_unknown() {
+        let mut c = check(Why::Unknown);
+        c.output.facts = DeviceFacts::Audio {
+            name: None,
+            rate: 48_000,
+            latency_ms: 5,
+            link: Some(AudioLink::guess(0, 5)),
+        };
+        let mods = ddi_l10n::at_level(true, || info(&c, Badge::None).mods);
+        assert!(
+            mods.contains("latency unknown") && !mods.contains("5 ms"),
+            "{mods}"
         );
     }
 
