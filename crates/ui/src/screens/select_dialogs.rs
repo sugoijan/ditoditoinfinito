@@ -548,8 +548,7 @@ impl Screen for ShareDialog {
                     "Copy" => {
                         let link = self.view.borrow().link.clone();
                         cx.request(self.copied.press(link));
-                        *root = self.build(cx);
-                        root.finish_tweening();
+                        self.rebuild(root, cx);
                     }
                     "Open" => cx.request(UiRequest::OpenUrl(self.view.borrow().link.clone())),
                     name if name.starts_with("Expiry.") && !self.started => {

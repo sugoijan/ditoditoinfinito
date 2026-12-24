@@ -408,8 +408,7 @@ impl Screen for SharesDialog {
                 match (name.as_str(), chosen) {
                     ("Copy", Some(r)) => {
                         cx.request(self.copied.press(r.link));
-                        *root = self.build(cx);
-                        root.finish_tweening();
+                        self.rebuild(root, cx, "Copy");
                     }
                     // In the game where the platform can (the dialog goes,
                     // the share's song select comes over the options),

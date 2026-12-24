@@ -295,7 +295,7 @@ fn every_shock_dodged_and_never_in_trouble_and_none_under_a_lamp_above_clear() {
 #[test]
 fn a_shock_still_pending_at_the_end_gives_no_every_shock_dodged() {
     let song = bundled("beatucada");
-    let order = adaptive(&song, 3, 8, single_medium(&song));
+    let order = adaptive(&song, 3, 8, single(&song, ddi_chart::Difficulty::Medium));
     let (mut s, clock) = stage_session(&song, &order, true, &[]);
     s.set_voice(voice_without(&[]));
     let mut put = false;
@@ -397,7 +397,7 @@ fn shock_window() -> f64 {
 /// `step_on`, its lane's key is pressed that long before (or after) it.
 fn shock_in_the_margin(after: f64, step_on: Option<f64>) -> Margin {
     let song = bundled("beatucada");
-    let order = adaptive(&song, 3, 8, single_medium(&song));
+    let order = adaptive(&song, 3, 8, single(&song, ddi_chart::Difficulty::Medium));
     let cap = ddi_log::testing::capture("ddi::announcer=debug");
     let (mut s, clock) = stage_session(&song, &order, true, &[]);
     let folders: Vec<&str> = [CLEARED, BREAK_FLAG].into_iter().chain(MARKS).collect();
@@ -566,14 +566,12 @@ fn a_shock_past_the_play_s_end_is_not_waited_for() {
     );
 }
 
-/// Beatucada's Medium single.
-fn single_medium(song: &Song) -> usize {
+/// The single of `song` on `difficulty`.
+fn single(song: &Song, difficulty: ddi_chart::Difficulty) -> usize {
     song.charts
         .iter()
         .position(|c| {
-            c.layout == "dance-single"
-                && c.difficulty == ddi_chart::Difficulty::Medium
-                && c.derivation.is_none()
+            c.layout == "dance-single" && c.difficulty == difficulty && c.derivation.is_none()
         })
         .unwrap()
 }
@@ -787,13 +785,7 @@ fn a_winner_s_gauge_emptying_while_a_checkpoint_is_due_holds_no_line() {
     /// them leave life for one miss less than there are.
     const PRESSES: usize = 20;
     let song = bundled("some-things-must");
-    let challenge = song
-        .charts
-        .iter()
-        .position(|c| {
-            c.layout == "dance-single" && c.difficulty == ddi_chart::Difficulty::Challenge
-        })
-        .unwrap();
+    let challenge = single(&song, ddi_chart::Difficulty::Challenge);
     let mut room = attacks_room_seeded(1, 1, 50);
     let order = begin_at(&song, &mut room, &mut 0, challenge);
     let (mut s, clock) = stage_session(&song, &order, true, &[]);

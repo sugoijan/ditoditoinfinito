@@ -2003,11 +2003,13 @@ impl<'a> Director<'a> {
         {
             self.cooldowns.insert(f.clone(), t + secs);
         }
-        if self.place == Place::Stage && p.kind.has(Tag::Settles) {
-            self.settled = Some(id);
-        }
-        if self.place == Place::Stage && p.kind.has(Tag::PlayOutcome) {
-            self.play_told = Some((id, p.line.clone()));
+        if self.place == Place::Stage {
+            if p.kind.has(Tag::Settles) {
+                self.settled = Some(id);
+            }
+            if p.kind.has(Tag::PlayOutcome) {
+                self.play_told = Some((id, p.line.clone()));
+            }
         }
         if self.last_end.is_none_or(|(end, _)| voiced_end >= end) {
             self.last_end = Some((voiced_end, id));

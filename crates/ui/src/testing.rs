@@ -388,7 +388,6 @@ impl Harness {
     /// copied, the sentence where it is refused, gone with the next press.
     pub fn assert_only_a_refused_copy_is_said(&mut self) {
         let refused = String::from(ddi_l10n::msg::common::copy_refused());
-        let mut texts = Vec::new();
         for copied in [false, true] {
             self.tap(PointerKind::Mouse, "Copy");
             self.run(0.2);
@@ -398,9 +397,10 @@ impl Harness {
             self.run(0.2);
             let after = self.texts();
             assert_eq!(after.contains(&refused), !copied, "{after:?}");
-            texts.push((before, after));
+            if copied {
+                assert_eq!(before, after, "nothing said");
+            }
         }
-        assert_eq!(texts[1].0, texts[1].1, "copied: nothing said");
     }
 
     /// The requests so far that match.

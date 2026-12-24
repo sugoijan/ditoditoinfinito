@@ -1970,7 +1970,8 @@ impl Battle {
     /// past (the slowest judge decides, whatever the frames; one whose
     /// play is over has been judged to its end), and their commitments
     /// delivered: into `human`'s play where it is given (while they are
-    /// in: not once out, nor after the play), into a CPU's and onto its field.
+    /// in: not once out, nor after the play), into a CPU's and onto its
+    /// field.
     fn run_attacks(&mut self, mut human: Option<&mut Player>) {
         let Some(a) = self.attacks.as_mut() else {
             return;
