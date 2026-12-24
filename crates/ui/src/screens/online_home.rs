@@ -19,7 +19,7 @@ use ddi_engine::MenuInput as HintAction;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm, room as m};
 
-use super::dialog::{button_rows, dialog_body, dialog_root, wrap_lines};
+use super::dialog::{button_rows, dialog_body, fitted_dialog, wrap_lines};
 use super::online::{OnlineCall, OnlineShell};
 use super::{Env, footer, ground, header};
 use crate::look::{self, Spec, call};
@@ -966,8 +966,7 @@ impl Screen for SignInDialog {
                     .map(String::from),
             )
             .collect();
-        let _ = scale;
-        dialog_root(c)
+        fitted_dialog(c, screen, h, scale)
     }
 
     fn focusables(&self) -> Vec<Focusable> {

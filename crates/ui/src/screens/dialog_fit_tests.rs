@@ -10,6 +10,7 @@ use super::data::{
     ImportReportView, ImportView, Notice, PackEntry, PlayRow, ShareRow, SharesState, SharesView,
 };
 use super::dialog::ConfirmDialog;
+use super::online_home::SignInDialog;
 use super::options_dialogs::{KeyDialog, SharesDialog, TokenDialog};
 use super::select_dialogs::{
     ImportDialog, Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
@@ -284,4 +285,20 @@ fn the_shares_fit_a_phone() {
         )
     };
     assert_fits(make, &["Row0", "Close"]);
+}
+
+#[test]
+fn signing_in_fits_a_phone() {
+    use crate::state::online::tests::{err, rig};
+    use crate::state::online::{Dest, Platform};
+    let r = rig(
+        Platform::Web,
+        Box::new(|req| match req.path.as_str() {
+            "/me" => err(401, "signed_out"),
+            _ => None,
+        }),
+    );
+    let make = || SignInDialog::new(env(), r.online.clone(), Dest::Home, Rc::default());
+    // In a tall window it is zoomed as the multiplayer home under it is.
+    assert_fits_in(make, &["Cancel", "Confirm"], &[SIDEWAYS]);
 }
