@@ -74,10 +74,10 @@ pub struct JudgedNote {
     /// Seconds a hold has been released in all before `decay_from`
     /// ([`HoldRules::ReleaseBudget`]).
     released: f64,
-    /// Ticked holds ([`HoldRules::Ticked`]): checkpoints kept and missed,
-    /// and whether the head was stepped on.
+    /// Ticked holds ([`HoldRules::Ticked`]): checkpoints kept and missed.
     checkpoints_hit: u32,
     checkpoints_missed: u32,
+    /// The note, or a hold's or roll's head, was stepped on.
     head_hit: bool,
 }
 
@@ -101,6 +101,19 @@ impl JudgedNote {
     fn is_long(&self) -> bool {
         self.note.kind.is_long()
     }
+}
+
+/// How a play's judgeable holds and rolls went, each counted once
+/// ([`Judge::holds`]). Not the tally's: that counts a shock as a hold (it
+/// scores as one), and a ticked hold whose head was missed as kept.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct HoldOutcomes {
+    /// Head hit, and held to the tail.
+    pub kept: u32,
+    /// Let go.
+    pub dropped: u32,
+    /// The rest: the head never hit, or not settled yet.
+    pub missed: u32,
 }
 
 /// Simultaneous judgeable tap-like notes.
@@ -754,6 +767,19 @@ impl Judge {
             .iter()
             .filter(|n| n.judgeable && n.is_long())
             .count() as u32
+    }
+
+    /// How the judgeable holds and rolls went so far.
+    pub fn holds(&self) -> HoldOutcomes {
+        let mut holds = HoldOutcomes::default();
+        for n in self.notes.iter().filter(|n| n.judgeable && n.is_long()) {
+            match n.state {
+                NoteState::Held if n.head_hit => holds.kept += 1,
+                NoteState::LetGo => holds.dropped += 1,
+                _ => holds.missed += 1,
+            }
+        }
+        holds
     }
 
     /// Judgeable mines.

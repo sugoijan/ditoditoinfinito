@@ -3527,7 +3527,7 @@ impl GameCanvas {
         self.play_id = None;
         let link = ctx.link().clone();
         let play = self.begun;
-        crate::history::record(&record, &facts.log, results, &song.song, move |r| {
+        crate::history::record(&record, &facts.log, results, move |r| {
             link.send_message(Msg::PlaySaved(play, r))
         });
     }

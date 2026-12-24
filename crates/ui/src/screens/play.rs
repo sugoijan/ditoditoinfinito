@@ -1193,6 +1193,7 @@ mod tests {
             ddi: None,
             steps: Vec::new(),
             course: None,
+            holds: None,
         }
     }
 

@@ -127,14 +127,6 @@ impl Left {
     }
 }
 
-/// The holds and rolls of `song`'s chart `index` as `options` play it
-/// under `rules` (after its turn and cut): what `FreeplayPlay::of` takes.
-fn holds_as_played(song: &Song, index: usize, rules: &RulesetKey, options: &PlayOptions) -> u32 {
-    Player::new(song, index, rules.build(&song.charts[index]), *options)
-        .judge()
-        .hold_count()
-}
-
 /// DDI's lamp back from the history's ([`Lamp::played`] maps each of
 /// DDI's to one of its own); none for a quit, whose summary keeps no lamp
 /// of what was played, and for a lamp no DDI play has. Only a clear's is
@@ -228,7 +220,6 @@ fn kept_play(
     {
         let song = song.shifted(record.song_offset);
         let mut results = replay(&song, index, &record.ruleset, &record.options, &log);
-        let holds = holds_as_played(&song, index, &record.ruleset, &record.options);
         let disagrees = worked
             .filter(|w| !w.is_stale())
             .is_some_and(|w| !same_worked(w, &Worked::from_replay(&results, autoplay)));
@@ -242,7 +233,6 @@ fn kept_play(
             &record.ruleset,
             &results,
             &record.options,
-            holds,
         );
         return Ok(Asked {
             ran_out: life_ran_out(&record.ruleset, &results) && !results.failed && !results.quit,
@@ -628,10 +618,9 @@ fn keep(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) -> Str
 /// `time`.
 fn play_here(plays: &Rc<Plays>, songs: &[(String, Song)], m: &Made, time: f64) {
     let (record, log, results) = ended(songs, m, time);
-    let song = find_song(songs, &m.song);
     let id = play_id(time, time as u32);
     plays
-        .record_played(id, &record, &log, &results, song, |_| ())
+        .record_played(id, &record, &log, &results, |_| ())
         .unwrap();
 }
 
@@ -672,7 +661,9 @@ fn most_holds(songs: &[(String, Song)]) -> (String, usize, u32) {
     let mut best = (String::new(), 0, 0);
     for (id, song) in songs {
         for (i, _) in originals(id) {
-            let n = holds_as_played(song, i, &ddi_rules(), &PlayOptions::default());
+            let rules = ddi_rules().build(&song.charts[i]);
+            let player = Player::new(song, i, rules, PlayOptions::default());
+            let n = player.judge().hold_count();
             if n > best.2 {
                 best = (id.clone(), i, n);
             }
@@ -1004,6 +995,261 @@ fn a_play_that_is_no_clear_or_not_the_players_awards_nothing() {
         assert_eq!(storage::get(Area::Local, KEY), None, "play {i}");
     }
     assert_eq!(store.len(), 4, "all four kept");
+}
+
+/// Holds (or rolls) of a beat, one every second beat, and shocks between
+/// them (a mine in every lane), in a song of a beat a second.
+struct Holds {
+    layout: &'static str,
+    lanes: u8,
+    rolls: bool,
+    holds: i64,
+    shocks: i64,
+}
+
+impl Holds {
+    fn of(layout: &'static str, lanes: u8, holds: i64, shocks: i64) -> Holds {
+        Holds {
+            layout,
+            lanes,
+            rolls: false,
+            holds,
+            shocks,
+        }
+    }
+
+    /// Hold `i`'s lane and the second of its head, a turn aside.
+    fn head(&self, i: i64) -> (u8, f64) {
+        ((i % i64::from(self.lanes)) as u8, (2 * i + 1) as f64)
+    }
+
+    /// The song: the holds, a second and a half after the last of them the
+    /// shocks, two seconds apart, and a tap at the end.
+    fn song(&self) -> Song {
+        let at = ddi_chart::Tick::from_beats;
+        let mut notes = Vec::new();
+        for i in 0..self.holds {
+            let (lane, beat) = self.head(i);
+            let (from, end) = (at(beat as i64), at(beat as i64 + 1));
+            let kind = if self.rolls {
+                NoteKind::RollHead { end }
+            } else {
+                NoteKind::HoldHead { end }
+            };
+            notes.push(ddi_chart::Note::new(from, lane, kind));
+        }
+        for i in 0..self.shocks {
+            let beat = at(2 * (self.holds + i) + 1);
+            notes.extend((0..self.lanes).map(|l| ddi_chart::Note::new(beat, l, NoteKind::Mine)));
+        }
+        let end = at(2 * (self.holds + self.shocks) + 1);
+        notes.push(ddi_chart::Note::new(end, 0, NoteKind::Tap));
+        Song::generated(
+            "Holds",
+            ddi_chart::TimingMap::constant(60.0, 0.0),
+            ddi_chart::Chart::plain(self.layout, ddi_chart::Difficulty::Medium, 5, notes),
+            "test",
+        )
+    }
+}
+
+/// Plays `song`'s chart on a live player under the preset `rules` (its
+/// holds as the chart's own game keeps them: Pump's ticked), a frame every
+/// 10 ms, as the autoplayer would but for what `change` makes of its
+/// presses, from second `from` to its end, and keeps it as either shell
+/// does; its results.
+fn play_live(
+    song: &Song,
+    rules: &str,
+    options: PlayOptions,
+    from: f64,
+    change: impl FnOnce(&mut Vec<autoplay::Press>),
+) -> Results {
+    use ddi_platform::{ClockSample, HostTime};
+    let mode = match rules {
+        "danoni" => presets::RulesetMode::AllDanoni,
+        _ => presets::RulesetMode::AllStepMania,
+    };
+    let ruleset = presets::for_chart(
+        mode,
+        rules,
+        &Default::default(),
+        presets::HoldStyle::ByGame,
+        &song.charts[0],
+    );
+    let rules = &ruleset.key();
+    let mut player = Player::new(song, 0, ruleset, options);
+    let mut presses = autoplay::script(player.judge().notes(), 0.0);
+    change(&mut presses);
+    let edges = logged(&presses);
+    let mut edges = edges.iter().peekable();
+    player.clock_sample(ClockSample {
+        context_time: 0.0,
+        host_time: HostTime(0.0),
+        output_latency: 0.0,
+    });
+    player.start(from, from);
+    let mut frame = 0;
+    while !player.finished() {
+        let now = f64::from(frame) / 100.0;
+        assert!(now < 600.0, "never ends");
+        while let Some(e) = edges.next_if(|e| e.time <= now) {
+            player.input(ddi_engine::InputEvent {
+                lane: e.lane,
+                pressed: e.pressed,
+                host_time: HostTime(e.time),
+            });
+        }
+        player.update(HostTime(now));
+        frame += 1;
+    }
+    let results = player.results();
+    let record = made_up_record(
+        chart_key("made-up", song, 0),
+        rules,
+        options,
+        Ending::Finished,
+        false,
+        1_000.0,
+    );
+    let plays = run(&new_player(), &Default::default());
+    plays
+        .record_played(play_id(1_000.0, 1), &record, player.log(), &results, |r| {
+            r.unwrap()
+        })
+        .unwrap();
+    assert!(!results.failed);
+    assert_eq!(awarded_ids()[0], "FREEPLAY_CLEAR");
+    results
+}
+
+/// Whether the play just made ([`play_live`]) was awarded Hold On.
+fn held_on() -> bool {
+    awarded_ids().iter().any(|i| i == "HOLD_STREAK")
+}
+
+/// A shock avoided scores as a hold kept and one stepped on as a hold let
+/// go, and Hold On takes them for neither: ten shocks are no holds, one
+/// does not stand in for a tenth hold, and stepping on one drops none.
+#[test]
+fn a_shock_is_no_hold_for_hold_on() {
+    let play = |holds, shocks, change: &dyn Fn(&Holds, &mut Vec<autoplay::Press>)| {
+        let h = Holds::of("dance-single", 4, holds, shocks);
+        let r = play_live(&h.song(), "ddr-a", PlayOptions::default(), 0.0, |p| {
+            change(&h, p)
+        });
+        (r.tally.held, r.tally.let_go, held_on())
+    };
+    let on_time = |_: &Holds, _: &mut Vec<autoplay::Press>| ();
+    assert_eq!(play(0, 10, &on_time), (10, 0, false));
+    assert_eq!(play(9, 1, &on_time), (10, 0, false));
+    assert_eq!(play(10, 1, &on_time), (11, 0, true));
+    let on_the_shock = |h: &Holds, p: &mut Vec<autoplay::Press>| {
+        let at = h.head(h.holds).1;
+        p.push(autoplay::Press {
+            press: at,
+            release: at + 0.05,
+            lane: 2,
+        });
+    };
+    assert_eq!(play(10, 1, &on_the_shock), (10, 1, true));
+    // An avoided shock hides no missed head.
+    let miss_one = |h: &Holds, p: &mut Vec<autoplay::Press>| {
+        let first = h.head(0);
+        p.retain(|p| (p.lane, p.press) != first);
+    };
+    assert_eq!(play(11, 1, &miss_one), (11, 0, false));
+}
+
+/// A ticked hold (Pump's) taken after its head was missed and before its
+/// first checkpoint is kept by its rules, and is no hold for Hold On,
+/// whose start must be hit.
+#[test]
+fn a_ticked_hold_whose_head_was_missed_is_no_hold_for_hold_on() {
+    let late = |by: f64| {
+        let h = Holds::of("pump-single", 5, 11, 0);
+        let r = play_live(&h.song(), "itg", PlayOptions::default(), 0.0, |p| {
+            let first = p.iter_mut().find(|p| (p.lane, p.press) == h.head(0));
+            first.unwrap().press += by;
+        });
+        assert_eq!((r.tally.held, r.tally.let_go), (11, 0));
+        assert!(r.tally.checkpoint_hit > 0);
+        assert_eq!(r.tally.checkpoint_miss, 0);
+        (r.tally.count(ddi_engine::Judgement::Miss), held_on())
+    };
+    assert_eq!(late(0.0), (0, true));
+    // Late, and hit.
+    assert_eq!(late(0.1), (0, true));
+    assert_eq!(late(0.2), (1, false));
+}
+
+/// Hold On under each way holds are kept: every one kept, its head hit
+/// late or not, under a turn too, earns it, rolls as holds; one head
+/// missed or one let go does not, nor do nine.
+#[test]
+fn hold_on_is_ten_holds_whose_start_was_hit_under_every_ruleset() {
+    let mut cases = Vec::new();
+    for id in ["ddi", "itg", "sm5", "ddr-a", "danoni"] {
+        cases.push((id, "dance-single", 4, false));
+        cases.push((id, "dance-single", 4, true));
+        cases.push((id, "pump-single", 5, false));
+        cases.push((id, "pump-single", 5, true));
+    }
+    for (id, layout, lanes, rolls) in cases {
+        let of = |holds| Holds {
+            rolls,
+            ..Holds::of(layout, lanes, holds, 0)
+        };
+        let play = |holds, turn, change: &dyn Fn(&mut Vec<autoplay::Press>)| {
+            let mut options = PlayOptions::default();
+            options.transform.turn = turn;
+            play_live(&of(holds).song(), id, options, 0.0, change);
+            held_on()
+        };
+        // The presses of the eleventh hold, the life full by then.
+        let last = |p: &autoplay::Press| p.press > 20.5 && p.press < 22.5;
+        let said = format!("{id} {layout} rolls {rolls}");
+        assert!(play(10, Turn::Off, &|_| ()), "{said}");
+        assert!(play(10, Turn::Mirror, &|_| ()), "{said} mirrored");
+        assert!(!play(9, Turn::Off, &|_| ()), "{said} nine");
+        let late = |p: &mut Vec<autoplay::Press>| p[0].press += 0.04;
+        assert!(play(10, Turn::Off, &late), "{said} a late head");
+        let missed = |p: &mut Vec<autoplay::Press>| p.retain(|p| !last(p));
+        assert!(!play(11, Turn::Off, &missed), "{said} a missed head");
+        let let_go = |p: &mut Vec<autoplay::Press>| {
+            let i = p.iter().position(last).unwrap();
+            let head = autoplay::Press {
+                release: p[i].press + 0.05,
+                ..p[i]
+            };
+            p.retain(|p| !last(p));
+            p.insert(i, head);
+        };
+        assert!(!play(11, Turn::Off, &let_go), "{said} let go");
+    }
+}
+
+/// The holds a play has nothing to do with are none of Hold On's, kept or
+/// missed: one in a fake segment, and one before where the play started.
+#[test]
+fn a_hold_never_judged_is_none_of_hold_on_s() {
+    let play = |holds, fake: bool, from| {
+        let mut song = Holds::of("dance-single", 4, holds, 0).song();
+        if fake {
+            song.timing.fakes.push(ddi_chart::FakeSegment {
+                tick: ddi_chart::Tick::from_beat_f64(0.5),
+                length: ddi_chart::Tick::from_beats(1),
+            });
+        }
+        let r = play_live(&song, "ddi", PlayOptions::default(), from, |p| {
+            p.retain(|p| p.press >= from);
+        });
+        (r.tally.held, held_on())
+    };
+    assert_eq!(play(11, true, 0.0), (10, true));
+    assert_eq!(play(10, true, 0.0), (9, false));
+    assert_eq!(play(11, false, 2.5), (10, true));
+    assert_eq!(play(10, false, 2.5), (9, false));
 }
 
 /// Plays brought in award nothing as they come. The next play made here

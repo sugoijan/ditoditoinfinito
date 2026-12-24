@@ -21,8 +21,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use ddi_achievements::play::{life_counts, life_ran_out};
 use ddi_achievements::{ClearFact, FreeplayPlay, GoalId, Group, Origin, Progress, Rules};
-use ddi_chart::Song;
-use ddi_engine::{Appearance, FailType, Player, Results, RulesetKey};
+use ddi_engine::{Appearance, FailType, Results, RulesetKey};
 use ddi_platform::storage::{self, Area};
 use serde_json::{Map, Value, json};
 
@@ -189,8 +188,6 @@ fn kept((chart, song, ruleset, assisted, look): Fact<'_>) -> ClearFact {
 pub(super) struct Live<'a> {
     pub record: &'a PlayRecord,
     pub results: &'a Results,
-    /// Its song, as stored.
-    pub song: &'a Song,
 }
 
 impl Live<'_> {
@@ -199,9 +196,8 @@ impl Live<'_> {
         self.record.autoplay.is_none() && !self.results.quit
     }
 
-    /// The play as the goals read it, its chart's holds counted where
-    /// `count_holds` ([`Live::holds`]).
-    fn play(&self, count_holds: bool) -> FreeplayPlay {
+    /// The play as the goals read it.
+    fn play(&self) -> FreeplayPlay {
         let r = self.record;
         FreeplayPlay::of(
             Origin::Played,
@@ -210,21 +206,7 @@ impl Live<'_> {
             &r.ruleset,
             self.results,
             &r.options,
-            // Not counted: as if some heads were missed, no hold goal.
-            count_holds
-                .then(|| self.holds())
-                .flatten()
-                .unwrap_or(u32::MAX),
         )
-    }
-
-    /// The holds and rolls of the chart as it was played.
-    fn holds(&self) -> Option<u32> {
-        let r = self.record;
-        let index = r.chart.index as usize;
-        let rules = r.ruleset.build(self.song.charts.get(index)?);
-        let player = Player::new(self.song, index, rules, r.options);
-        Some(player.judge().hold_count())
     }
 }
 
@@ -265,13 +247,7 @@ pub(super) fn award(
         new = progress.recheck(&rules);
     }
     if let Some(live) = live {
-        // The holds are counted only for a play that let none go and kept
-        // as many as the goal asks, until it is awarded.
-        let t = &live.results.tally;
-        let count_holds = !progress.earned.contains(&GoalId::HoldStreak)
-            && t.let_go == 0
-            && t.held >= rules.goal(GoalId::HoldStreak).target;
-        new.extend(progress.record_play(&rules, &live.play(count_holds)));
+        new.extend(progress.record_play(&rules, &live.play()));
     }
     if !new.is_empty() {
         new.sort_unstable();

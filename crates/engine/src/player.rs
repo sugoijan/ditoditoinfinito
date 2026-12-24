@@ -16,7 +16,7 @@ use crate::frame::{
 };
 use crate::history::{LoggedHazard, LoggedInput, PlayLog};
 use crate::input::InputEvent;
-use crate::judge::{Judge, JudgeEvent, JudgeEventKind, JudgedNote, NoteState};
+use crate::judge::{HoldOutcomes, Judge, JudgeEvent, JudgeEventKind, JudgedNote, NoteState};
 use crate::ladder::{ADAPTIVE, AdaptiveRule, Step};
 use crate::rules::ddi::{self, DdiResult, Lamp};
 use crate::rules::ddi_hint::{Breaker, Course};
@@ -200,6 +200,12 @@ pub struct Results {
     /// with a combo given, and in [`Player::results_brief`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub course: Option<Course>,
+    /// How the holds and rolls went, by the notes themselves
+    /// ([`Judge::holds`]), the same from the play's log. Never written;
+    /// `None` for a failed play (the frame it failed in may have judged
+    /// notes past that instant) and in [`Player::results_brief`].
+    #[serde(skip)]
+    pub holds: Option<HoldOutcomes>,
 }
 
 /// A play's battle shocks ([`Results::battle_mines`]).
@@ -2602,12 +2608,14 @@ impl Player {
         let mut r = self.results_brief();
         r.timeline = self.timeline.clone();
         r.course = self.course.clone();
+        r.holds = (!self.failed).then(|| self.judge.holds());
         r.life = self.life.iter().map(|&(at, life)| [at as f32, life]).collect();
         r
     }
 
     /// [`Player::results`] without the timeline and the life (which it
-    /// would copy): for what reads them every frame.
+    /// would copy) and the holds (which it would count): for what reads
+    /// them every frame.
     pub fn results_brief(&self) -> Results {
         let score = self.ruleset.score.view();
         let n = f64::from(self.delta_count);
@@ -2674,6 +2682,7 @@ impl Player {
             }),
             steps: self.steps.clone(),
             course: None,
+            holds: None,
         }
     }
 

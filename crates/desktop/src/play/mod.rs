@@ -769,8 +769,7 @@ impl Play {
         self.play_id = Some(id.clone());
         let saved = self.saved.clone();
         let kept = id.clone();
-        let song = &self.loaded.song;
-        let r = plays.record_played(id, &record, &facts.log, results, song, move |r| {
+        let r = plays.record_played(id, &record, &facts.log, results, move |r| {
             match &r {
                 Ok(()) => ddi_shell::play_log::kept(&kept),
                 Err(e) => {

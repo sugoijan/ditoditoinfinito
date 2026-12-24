@@ -170,23 +170,17 @@ impl Plays {
 
     /// Keeps a play just made here ([`Plays::record`]), as it reaches its
     /// results, and awards the goals it earns (`state::achievements`),
-    /// kept or not: its results show either way. `song` is its song, as
-    /// stored.
+    /// kept or not: its results show either way.
     pub fn record_played(
         self: &Rc<Self>,
         id: String,
         record: &PlayRecord,
         log: &PlayLog,
         results: &Results,
-        song: &Song,
         done: impl FnOnce(Result<(), String>) + 'static,
     ) -> Result<PlaySummary, String> {
         let kept = self.record(id.clone(), record, log, results, done);
-        let live = Live {
-            record,
-            results,
-            song,
-        };
+        let live = Live { record, results };
         if live.counts() {
             self.lives.learn(&id, &live);
             let read = achievements::award(Some(live), &self.history(), &self.lives, record.time);

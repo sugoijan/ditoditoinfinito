@@ -72,12 +72,13 @@ pub struct FreeplayPlay {
     /// [`Results::assist`].
     pub assisted: bool,
     pub max_combo: u32,
-    /// Holds and rolls kept to their end, and let go.
+    /// Holds and rolls whose head was hit, kept to their end
+    /// ([`Results::holds`]). A shock avoided is none.
     pub holds_kept: u32,
+    /// Those let go. A shock stepped on is none.
     pub holds_dropped: u32,
-    /// Holds and rolls whose head was missed: neither kept nor let go
-    /// (under DDI and the StepMania rulesets a missed head leaves its
-    /// Miss alone). Not held.
+    /// Those whose head was missed, whatever came after: a ticked hold
+    /// taken late scores as kept, and is not.
     pub holds_missed: u32,
     /// The turn played.
     pub turn: Turn,
@@ -93,10 +94,9 @@ pub struct FreeplayPlay {
 
 impl FreeplayPlay {
     /// The play a finished Freeplay play's results make: its song's id,
-    /// the digest of the chart played, its ruleset and options as played,
-    /// and `holds`, the holds and rolls of the chart as it was played
-    /// (after its turn and cut: `Judge::hold_count` of the play's own
-    /// player): those neither kept nor let go had their head missed.
+    /// the digest of the chart played, and its ruleset and options as
+    /// played. Results that do not say how the holds went
+    /// ([`Results::holds`]) have none kept.
     pub fn of(
         origin: Origin,
         song: &str,
@@ -104,9 +104,8 @@ impl FreeplayPlay {
         ruleset: &RulesetKey,
         results: &Results,
         options: &PlayOptions,
-        holds: u32,
     ) -> FreeplayPlay {
-        let tally = &results.tally;
+        let holds = results.holds.unwrap_or_default();
         FreeplayPlay {
             origin,
             song: song.to_owned(),
@@ -117,9 +116,9 @@ impl FreeplayPlay {
             cleared: !results.failed && !results.quit && !life_ran_out(ruleset, results),
             assisted: results.assist,
             max_combo: results.max_combo,
-            holds_kept: tally.held,
-            holds_dropped: tally.let_go,
-            holds_missed: holds.saturating_sub(tally.held.saturating_add(tally.let_go)),
+            holds_kept: holds.kept,
+            holds_dropped: holds.dropped,
+            holds_missed: holds.missed,
             turn: results.transform.turn,
             reverse: options.scroll.reverse,
             look: results.appearance,

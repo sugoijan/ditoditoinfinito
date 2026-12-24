@@ -74,7 +74,7 @@ pub use frame::{
     ReceptorState, SkinEvent, SkinEventKind, SkinNote, SpriteKind,
 };
 pub use input::{Binding, BindingDevice, Bindings, InputEvent, LaneInput};
-pub use judge::{Judge, JudgeEvent, JudgeEventKind, JudgedNote, NoteState};
+pub use judge::{HoldOutcomes, Judge, JudgeEvent, JudgeEventKind, JudgedNote, NoteState};
 pub use place::FieldPlace;
 pub use player::{PlayOptions, Player, Results};
 pub use rules::{
