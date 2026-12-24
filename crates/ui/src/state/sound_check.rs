@@ -16,7 +16,10 @@
 //! their last field alone: the one that reported, which is the output's,
 //! and its unreported twin, which says 0 ms.
 //!
-//! - The answer belongs to the id that reported. The twin has the same
+//! - The answer and the offset belong to the id that reported, whichever
+//!   of the press's reading and the run's that was: a report missing as the
+//!   run begins is taken to come before the presses that count (what is
+//!   measured without it would hold the whole delay). The twin has the same
 //!   answer, or the check would ask again at each press its report is late.
 //! - What is said of an unreported id is kept under that very id, made
 //!   where no profile has it, never in the profile of one a few
@@ -165,8 +168,7 @@ impl Check {
     /// a result worth it, and that it was asked. Nothing at all where the
     /// output changed meanwhile, nor where it had changed before the run
     /// to one that is not to be asked about ([`why`]). One whose report
-    /// came late is the one asked about: the answer is kept for both of
-    /// its ids, or it would be asked about at each press its report is late.
+    /// came late, for the run or only before it, is the one asked about.
     pub fn settle(
         &mut self,
         settings: &mut Settings,
@@ -177,28 +179,31 @@ impl Check {
         if device_changed {
             return End::DeviceChanged;
         }
-        let mut unreported = None;
-        if let Some(output) = ran_on
-            && !same_audio_device(&output.id, &self.output.id)
-        {
-            let late = reports_late(&self.output, output);
+        let ran_on = ran_on.unwrap_or(&self.output).clone();
+        // The measure is of what the run was played with.
+        let offset = settings.audio_offset_for(Some(&ran_on)) + measured.mean;
+        let twin = if reports_late(&ran_on, &self.output) {
+            Some(ran_on)
+        } else if same_audio_device(&ran_on.id, &self.output.id) {
+            None
+        } else {
+            let late = reports_late(&self.output, &ran_on);
             let leave = if late {
-                known(settings, output)
+                known(settings, &ran_on)
             } else {
-                why(settings, output).is_none()
+                why(settings, &ran_on).is_none()
             };
             if leave {
                 if late {
-                    keep_unreported(settings, &self.output, Asked::Fine);
+                    keep_twin(settings, &self.output, Asked::Fine);
                 }
                 self.not_needed = true;
                 return End::NotNeeded;
             }
-            let before = std::mem::replace(&mut self.output, output.clone());
-            unreported = late.then_some(before);
-        }
+            let before = std::mem::replace(&mut self.output, ran_on);
+            late.then_some(before)
+        };
         let output = &self.output;
-        let offset = settings.audio_offset_for(Some(output)) + measured.mean;
         let asked = match measured.verdict {
             Verdict::Off => Asked::Set,
             Verdict::Fine => Asked::Fine,
@@ -218,8 +223,8 @@ impl Check {
                 again: !std::mem::replace(&mut self.uneven, true),
             },
         };
-        if let Some(before) = unreported {
-            keep_unreported(settings, &before, asked);
+        if let Some(twin) = twin {
+            keep_twin(settings, &twin, asked);
         }
         end
     }
@@ -307,10 +312,10 @@ fn keep<'a>(
     p
 }
 
-/// [`keep`] under the id an output had before its report came: never the
-/// output seen last, which is the one that reported.
-fn keep_unreported(settings: &mut Settings, output: &DeviceFingerprint, asked: Asked) {
-    keep(settings, output, asked).last_seen = 0.0;
+/// [`keep`] of `twin`, an output as it was seen without its report: never
+/// the output seen last, which is the one that reported.
+fn keep_twin(settings: &mut Settings, twin: &DeviceFingerprint, asked: Asked) {
+    keep(settings, twin, asked).last_seen = 0.0;
 }
 
 #[cfg(test)]
@@ -568,6 +573,57 @@ mod tests {
             false,
         );
         assert_eq!((end, s), (End::NotNeeded, on()));
+    }
+
+    /// The report was there at the press, and the run's own sound had none
+    /// as it began: the same output still, whose answer and offset are kept
+    /// under the id that reported, over what the run was played with.
+    #[test]
+    fn a_report_the_run_did_not_have_is_the_same_output_s() {
+        for (silent, says) in [
+            (web(10, 0), web(10, 200)),
+            (desktop("Odd", 0), desktop("Odd", 205)),
+        ] {
+            for (verdict, want, asked, offset) in [
+                (Verdict::Off, End::Set(0.1), Asked::Set, 0.1),
+                (Verdict::Fine, End::Fine, Asked::Fine, 0.0),
+                (Verdict::Silent, End::Silent, Asked::Failed, 0.0),
+            ] {
+                let mut s = on();
+                let mut c = check(&says);
+                // The run's play keeps what it is on.
+                Settings::touch_profile(&mut s.audio_profiles, &silent, 0.0).last_seen = 5.0;
+                let end = c.settle(&mut s, &measured(verdict, 0.1), Some(&silent), false);
+                assert_eq!((end, &c.output), (want, &says));
+                let p = s.audio_profile(&says.id).expect("kept");
+                assert_eq!((p.asked, p.offset), (Some(asked), offset));
+                assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
+                assert_eq!(s.audio_profiles[0].last_seen, 0.0, "not the one seen last");
+            }
+            // Tried again, its report there in one run and not in the other.
+            for runs in [[&silent, &says], [&says, &silent]] {
+                for asked_as in [&silent, &says] {
+                    let mut s = on();
+                    let mut c = check(asked_as);
+                    let uneven = measured(Verdict::Uneven, 0.0);
+                    c.settle(&mut s, &uneven, Some(runs[0]), false);
+                    let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), Some(runs[1]), false);
+                    assert_eq!(end, End::Set(0.1), "{} {runs:?}", asked_as.id);
+                    assert_eq!(s.audio_offset_for(Some(&says)), 0.1);
+                    assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
+                }
+            }
+        }
+        // Played at an offset the unreported id had: the measure adds to it.
+        let mut s = on();
+        Settings::set_profile_offset(&mut s.audio_profiles, &web(10, 0), 0.03);
+        let end = check(&web(10, 200)).settle(
+            &mut s,
+            &measured(Verdict::Off, 0.1),
+            Some(&web(10, 0)),
+            false,
+        );
+        assert_eq!(end, End::Set(0.13));
     }
 
     /// What is kept under the id an output had before its report is kept
