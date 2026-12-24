@@ -1527,24 +1527,23 @@ impl Battle {
     }
 
     /// Whether this device knows all that says if `other`, out of the
-    /// stage by the room's decision, was knocked out: how they ended, and
-    /// every attack committed up to their going out. Always in practice,
-    /// judged here, and where the stage has no attacks.
+    /// stage by the room's decision, was knocked out: when they went out
+    /// ([`Battle::out_us_of`]: under Play on known while they play on) and
+    /// every attack committed up to then, or that they ended without going
+    /// out. Always in practice, judged here, and where the stage has no
+    /// attacks.
     fn knockout_known(&self, other: ParticipantId) -> bool {
         let Some(l) = self.live_attacks() else {
             return true;
         };
-        let ended = match cpu_in(&self.seats, other) {
-            Some(s) => s.out_at().is_some() || s.drive.as_ref().is_some_and(|d| d.end().is_some()),
-            None => l
+        match (self.out_us_of(other), cpu_in(&self.seats, other)) {
+            (Some(out), _) => l.knows_attacks_to(out),
+            (None, Some(s)) => s.drive.as_ref().is_some_and(|d| d.end().is_some()),
+            (None, None) => l
                 .seats
                 .iter()
                 .any(|r| r.participant == other && r.end.is_some()),
-        };
-        ended
-            && self
-                .out_us_of(other)
-                .is_none_or(|out| l.knows_attacks_to(out))
+        }
     }
 
     /// The stage decided with `ranking` (`drawn`: by a final attack's

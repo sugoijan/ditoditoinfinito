@@ -754,8 +754,10 @@ struct Won {
     /// song µs).
     bob_out_us: Option<i64>,
     /// From the frame she had the room's decision to the one the win's
-    /// line was told in (seconds).
+    /// line was told in (seconds; NaN: never told).
     waited: f64,
+    /// Her marks were read before that decision came.
+    read_first: bool,
 }
 
 /// An online stage with attacks, "Out" when life runs out, of Alice's own
@@ -815,6 +817,7 @@ fn alice_against(
     ]));
     let zero = r.rooms[0].borrow().song_zero_at(stage).unwrap();
     let (mut held, mut decided, mut told) = (held_ms, None, None);
+    let mut read_first = false;
     let mut ended = play_out(&r, &mut plays, 200.0, |t, plays| {
         for (other, room) in others.iter_mut().zip(&r.rooms[1..]) {
             room.borrow_mut().tick(wall(*r.host.borrow()));
@@ -833,7 +836,9 @@ fn alice_against(
                 .borrow_mut()
                 .fault(ids[0], ddi_room::fake::Fault::Delay(ms));
         }
-        let won = plays[0].battle().is_some_and(crate::battle::Battle::won);
+        let battle = plays[0].battle().unwrap();
+        let won = battle.won();
+        read_first |= !won && battle.marks_read().is_some();
         decided = decided.or(won.then_some(t));
         let line = ddi_library::announcer::Battle::LastOneStanding;
         let said = plays[0].battle_told().iter().any(|x| x.event == line);
@@ -874,6 +879,7 @@ fn alice_against(
         waited: told
             .zip(decided)
             .map_or(f64::NAN, |(told, decided)| told - decided),
+        read_first,
     }
 }
 
@@ -950,17 +956,11 @@ fn a_win_online_waits_a_second_at_most_and_only_in_a_stage_of_two() {
     assert_eq!(three.waited, 0.0);
 }
 
-/// Under Play on a failed player streams on, and what Alice's device
-/// reckons of their song clock's shift moves with their later taps: when
-/// they failed stays the room's time their stream said, so an attack that
-/// was still active then stays a knockout.
-#[test]
-fn a_failure_played_on_keeps_its_time_as_the_stream_goes_on() {
+/// Bob's stream of `song` under Play on: failed at song ms `failed`, 40 ms
+/// later on every tap after it, played on to `end_ms`.
+fn failed_on(song: &Song, failed: i64, end_ms: i64) -> Scripted {
     use ddi_room::live::MomentKind;
-    let song = bundled("beatucada");
-    let (_, clear) = won_by_alice(&song, &[None], 20, None).attack.unwrap();
-    let failed = clear - 2;
-    let mut bob = Scripted::new(&song, 0, 100_000, None);
+    let mut bob = Scripted::new(song, 0, end_ms, None);
     let at = bob.moments.partition_point(|m| i64::from(m.at_ms) < failed);
     for m in &mut bob.moments[at..] {
         m.at_ms += 40;
@@ -970,9 +970,30 @@ fn a_failure_played_on_keeps_its_time_as_the_stream_goes_on() {
     fail.at_ms = failed as i32;
     fail.kind = MomentKind::Failed;
     bob.moments.insert(at, fail);
-    let w = alice_against(&song, vec![bob], ddi_room::AtEasiest::PlayOn, 20, None);
-    assert_eq!(w.bob_out_us, Some(failed * 1_000));
-    assert!(w.shown, "{:?}", w.said);
+    bob
+}
+
+/// Under Play on a failed player streams on, and what Alice's device
+/// reckons of their song clock's shift moves with their later taps: when
+/// they failed stays the room's time their stream said, so an attack that
+/// was still active then stays a knockout. The win's line needs no more
+/// than that and the checkpoints up to it: decided as Bob's stream ends
+/// (the room waits for it), it is said in that frame, though the news of
+/// the end itself comes three seconds late.
+#[test]
+fn a_failure_played_on_keeps_its_time_as_the_stream_goes_on() {
+    let song = bundled("beatucada");
+    let (_, clear) = won_by_alice(&song, &[None], 20, None).attack.unwrap();
+    let failed = clear - 2;
+    for held in [None, Some(3_000)] {
+        let bob = failed_on(&song, failed, 100_030);
+        let w = alice_against(&song, vec![bob], ddi_room::AtEasiest::PlayOn, 20, held);
+        assert!(w.early && !w.read_first);
+        assert_eq!(w.bob_out_us, Some(failed * 1_000));
+        assert_eq!(w.said, ["battle mark knockout"]);
+        assert!(w.shown);
+        assert_eq!(w.waited, 0.0, "{held:?}");
+    }
 }
 
 /// A member who watches gets the live stage: the music from the room's
