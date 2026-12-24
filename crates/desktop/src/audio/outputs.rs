@@ -56,7 +56,7 @@ pub(crate) trait System: Send + Sync {
 /// Why an output was not opened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Unopened {
-    /// It is not there.
+    /// It is not there, or is one the player is not offered ([`listed`]).
     Missing,
     /// It is there and would not open: its name, and the system's words.
     Refused { device: String, why: String },
@@ -86,13 +86,20 @@ pub(super) struct Opened {
     pub refused: Option<Refusal>,
 }
 
-/// `on`'s latency, read first, and its stream.
+/// `on`'s latency, read first, and its stream. A chosen one that is not
+/// [`listed`] (stored by a build that still offered it) is missing, as
+/// Settings says of it, and never asked for.
 fn opened(
     system: &dyn System,
     on: &On,
     master: f32,
     now: ClockSample,
 ) -> (Option<hal::Latency>, Result<Live, Unopened>) {
+    if let On::Chosen(id) = on
+        && !listed(id)
+    {
+        return (None, Err(Unopened::Missing));
+    }
     let hal = system.latency(on);
     (hal, system.open(on, master, now, hal))
 }
@@ -191,7 +198,8 @@ pub(super) fn look(
 /// The machine's outputs, through cpal's default host.
 pub(crate) struct Cpal;
 
-/// Whether the output with this id is listed for the player to choose.
+/// Whether the output with this id is listed for the player to choose, and
+/// opened where it is chosen.
 /// ALSA lists a card once for each way of opening it. Those that open the
 /// hardware itself take one stream, and the game has two at a time (a
 /// play's beside the menus'), so the second would be refused: only the

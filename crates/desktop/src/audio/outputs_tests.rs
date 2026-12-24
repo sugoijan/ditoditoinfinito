@@ -419,6 +419,34 @@ fn a_chosen_output_is_looked_up_once_for_an_opening() {
     }
 }
 
+/// One chosen before such ways of opening a card left the list is missing,
+/// as Settings says, though the system would still open it: it is not
+/// asked for, and stays the player's choice.
+#[test]
+fn a_chosen_output_that_is_not_listed_is_missing() {
+    const HARDWARE: Out = Out {
+        id: "alsa:hw:CARD=PCH,DEV=0",
+        ..HEADSET
+    };
+    let made = system(&[SPEAKERS, HARDWARE], Some(&HARDWARE));
+    for mut a in [play(&made), menus(&made)] {
+        for _ in 0..2 * LOOK_AGAIN {
+            assert!(!second(&mut a));
+        }
+        assert_eq!(a.on, On::Default);
+    }
+    // Chosen while sound is on another, too.
+    choose(Some(&SPEAKERS));
+    let mut a = menus(&made);
+    choose(Some(&HARDWARE));
+    assert!(second(&mut a));
+    assert_eq!(a.on, On::Default);
+    let s = made.state();
+    assert!(!s.opened.contains(&on(&HARDWARE)));
+    assert!(!s.latencies.contains(&on(&HARDWARE)));
+    assert_eq!(Settings::load().sound_output, Some(output(&HARDWARE)));
+}
+
 #[test]
 fn missing_at_the_start_the_default_plays_until_it_is_there() {
     let made = system(&[SPEAKERS], Some(&HEADSET));
