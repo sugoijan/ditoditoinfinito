@@ -108,6 +108,79 @@ fn skin_dir() -> std::path::PathBuf {
     dir
 }
 
+/// Components whose ids hold what a part's path (`file#component/part`) is
+/// written with, and ones no element asks for whose ids are the start of
+/// theirs.
+const ODD_IDS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
+  <defs>
+    <symbol id="set/1" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ff0000"/></symbol>
+    <symbol id="set#2" viewBox="0 0 64 64"><rect width="64" height="64" fill="#00ff00"/></symbol>
+    <symbol id="set" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0000ff"/></symbol>
+    <symbol id="2" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ffffff"/></symbol>
+  </defs>
+</svg>"##;
+
+const ODD_IDS_LUA: &str = r##"local ret = ... or {}
+local oldRedir, oldLoad = ret.Redir, ret.Load
+local ids = {["tap note"] = "set/1", receptor = "set#2"}
+ret.Redir = function(button, element)
+    if ids[string.lower(element)] then return button, element end
+    return oldRedir(button, element)
+end
+ret.Load = function()
+    local id = ids[string.lower(Var "Element")]
+    if id then return Def.Component {File = "odd.svg", Id = id} end
+    return oldLoad()
+end
+return ret
+"##;
+
+/// A component is drawn whatever its id holds, and one nobody asked for
+/// is not.
+#[test]
+fn a_components_id_may_hold_a_slash_or_a_hash() {
+    common::indexes();
+    let dir = std::env::temp_dir().join(format!("ddi-odd-ids-skin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, text) in [
+        ("odd.svg", ODD_IDS),
+        ("NoteSkin.lua", ODD_IDS_LUA),
+        ("metrics.ini", "[Global]\nFallbackNoteSkin=Peters-DDR\n"),
+    ] {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+    let odd = ddi_desktop::library::noteskins::DiskSkin {
+        game: "dance".into(),
+        name: "Odd".into(),
+        dir: dir.clone(),
+        bundled: false,
+        variant_of: None,
+    };
+    let key = odd.key();
+    let mut skins = vec![odd];
+    skins.extend(ddi_desktop::library::noteskins::bundled());
+    let layout = Layout::dance_single();
+    let made = ddi_desktop::play::skins::prepare_authoring(&key, &layout, Env::default(), &skins)
+        .expect("the skin loads");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(made.load_error, None);
+    assert_eq!(made.play.notes, Vec::<String>::new());
+    let mut parts: Vec<_> = made
+        .report
+        .images
+        .iter()
+        .filter(|i| i.path.contains('#'))
+        .map(|i| (i.path.as_str(), i.outcome.clone()))
+        .collect();
+    parts.sort_by_key(|(path, _)| *path);
+    let kept = ddi_noteskin::report::Outcome::Kept;
+    assert_eq!(
+        parts,
+        [("odd.svg#set#2/0", kept.clone()), ("odd.svg#set/1/0", kept)]
+    );
+}
+
 #[test]
 fn a_component_skin_reads_and_draws() {
     common::indexes();

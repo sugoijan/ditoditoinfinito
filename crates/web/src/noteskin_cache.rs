@@ -29,12 +29,20 @@ const MAX_PARTS: usize = 64;
 /// and files are about 600.
 const MAX_CHECKS: usize = 4096;
 
-/// A component file's parts, read once ([`part_documents`]): its
-/// components, and each part's path, document and the document's hash
-/// ([`ddi_noteskin::report::hash`]).
+/// A component file's components and parts, read once
+/// ([`part_documents`]).
 pub(crate) struct Parts {
     pub(crate) components: Vec<SvgComponent>,
-    pub(crate) documents: Vec<(String, Rc<str>, String)>,
+    pub(crate) documents: Vec<Part>,
+}
+
+/// A part: [`ddi_noteskin::component::PartDocument`], its document shared
+/// and hashed ([`ddi_noteskin::report::hash`]).
+pub(crate) struct Part {
+    pub(crate) component: String,
+    pub(crate) path: String,
+    pub(crate) document: Rc<str>,
+    pub(crate) hash: String,
 }
 
 /// A drawing kept: its bitmap (its own copy, the loads' bitmaps closed
@@ -174,9 +182,11 @@ pub(crate) fn part_documents(path: &str, hash: &str, text: &str) -> Result<Rc<Pa
         documents: read
             .documents
             .into_iter()
-            .map(|(p, doc)| {
-                let hash = ddi_noteskin::report::hash(doc.as_bytes());
-                (p, Rc::from(doc), hash)
+            .map(|d| Part {
+                hash: ddi_noteskin::report::hash(d.document.as_bytes()),
+                component: d.component,
+                path: d.path,
+                document: Rc::from(d.document),
             })
             .collect(),
     });

@@ -824,8 +824,8 @@ async fn decode(
             generated.extend(
                 read.documents
                     .iter()
-                    .filter(|(p, ..)| ddi_noteskin::component::part_of(p, &ids))
-                    .map(|(p, doc, hash)| (i, p.clone(), doc.clone(), Some(hash.clone()))),
+                    .filter(|p| ids.contains(&p.component))
+                    .map(|p| (i, p.path.clone(), p.document.clone(), Some(p.hash.clone()))),
             );
             Ok(read.components.clone())
         });

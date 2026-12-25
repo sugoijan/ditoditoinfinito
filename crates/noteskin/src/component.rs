@@ -23,7 +23,7 @@
 //! size the skin sees; `data-raster-scale` on the symbol (else the file's
 //! root) caps its drawing as on a file.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use crate::svg::{self, Element};
 
@@ -430,13 +430,6 @@ pub fn split_part_path(path: &str) -> Option<(&str, &str, usize, Option<usize>)>
         .then_some((file, component, part, frame))
 }
 
-/// Whether the part at `path` ([`part_path`]) is one of the components
-/// `ids`: a component file's others, which no lane of the layout draws,
-/// need not be drawn.
-pub fn part_of(path: &str, ids: &BTreeSet<String>) -> bool {
-    split_part_path(path).is_none_or(|(_, id, ..)| ids.contains(id))
-}
-
 /// A gradient's image path, as a material's image (`file#id`): the
 /// gradient drawn across 256 pixels, a ramp of its colors.
 pub fn ramp_path(file: &str, id: &str) -> String {
@@ -514,7 +507,11 @@ pub fn part_documents(file: &str, text: &str) -> Result<PartDocuments, String> {
                         MAX_PART_DOCUMENTS >> 20
                     ));
                 }
-                out.documents.push((part_path(file, &c.id, n, f), document));
+                out.documents.push(PartDocument {
+                    component: c.id.clone(),
+                    path: part_path(file, &c.id, n, f),
+                    document,
+                });
             }
         }
         out.components.push(c);
@@ -527,12 +524,23 @@ pub fn part_documents(file: &str, text: &str) -> Result<PartDocuments, String> {
 /// part reaches, unless many parts reach one large definition.
 pub const MAX_PART_DOCUMENTS: usize = 8 * svg::MAX_SVG;
 
-/// An SVG file's components and every part's and frame's image path with
-/// its document ([`part_documents`]).
+/// An SVG file's components and every part's and frame's document
+/// ([`part_documents`]).
 #[derive(Clone, Debug, Default)]
 pub struct PartDocuments {
     pub components: Vec<SvgComponent>,
-    pub documents: Vec<(String, String)>,
+    pub documents: Vec<PartDocument>,
+}
+
+/// A part's (or a frame's) document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartDocument {
+    /// The id of the component it is of: never read from `path`, which an
+    /// id with a `/` or a `#` makes read as another's too.
+    pub component: String,
+    /// Its image's path ([`part_path`]).
+    pub path: String,
+    pub document: String,
 }
 
 /// A clock a binding reads (plan `noteskin-scene`).
@@ -1155,7 +1163,7 @@ mod tests {
         assert_eq!(c[0].parts[1].role.as_deref(), Some("mask"));
         assert_eq!(c[0].parts[3].frames, 2);
         let docs = part_documents("arrow.svg", ARROW).unwrap().documents;
-        let paths: Vec<_> = docs.iter().map(|(p, _)| p.as_str()).collect();
+        let paths: Vec<_> = docs.iter().map(|d| d.path.as_str()).collect();
         assert_eq!(
             paths,
             [
@@ -1451,7 +1459,12 @@ mod tests {
         assert!(ramp.contains("id=\"base\"") && !ramp.contains("shape"));
         // Read once for a file: the same documents.
         let docs = part_documents("r.svg", REACH).unwrap().documents;
-        assert_eq!(docs[0], ("r.svg#a/0".to_string(), body));
+        let first = PartDocument {
+            component: "a".to_string(),
+            path: "r.svg#a/0".to_string(),
+            document: body,
+        };
+        assert_eq!(docs[0], first);
     }
 
     #[test]

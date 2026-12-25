@@ -22,7 +22,6 @@ use ddi_chart::Layout;
 use ddi_noteskin::build::{Images, MAX_IMAGE_SIDE, MAX_PIXELS, ProbeSizes};
 use ddi_noteskin::said;
 use ddi_noteskin::bundled::Index;
-use ddi_noteskin::component::part_of;
 use ddi_noteskin::import::{MAX_TEXT, MAX_TEXTS};
 use ddi_noteskin::lua::{Env, Pause};
 use ddi_noteskin::recent::{ImageKey, RECENT_SECONDS, RecentImages};
@@ -608,8 +607,9 @@ impl Read {
                 .and_then(|file| std::fs::read_to_string(file).map_err(|e| e.to_string()));
             let found = read.and_then(|text| {
                 let read = ddi_noteskin::component::part_documents(&path, &text)?;
-                let asked = read.documents.into_iter().filter(|(p, _)| part_of(p, &ids));
-                generated.extend(asked.map(|(p, doc)| (i, p, doc)));
+                let mut asked = read.documents;
+                asked.retain(|d| ids.contains(&d.component));
+                generated.extend(asked.into_iter().map(|d| (i, d.path, d.document)));
                 Ok(read.components)
             });
             if let Err(e) = &found {
