@@ -92,7 +92,8 @@ impl Rig {
     }
 
     /// The play stepped until it is over, a few milliseconds of its clock
-    /// at a time, the devices looked at each second as the shell does: waited for on the host's, at once on the rig's own.
+    /// at a time (waited for on the host's, at once on the rig's own), the
+    /// devices looked at each second, as the shell does.
     #[track_caller]
     pub(super) fn play_on(&mut self) {
         self.play_for(f64::INFINITY);
