@@ -62,13 +62,21 @@ impl Made {
     /// The stream opened last, of a cold output, calls back for the first
     /// time, and so says its latency.
     pub(crate) fn warm(&self) {
+        self.report();
+        let s = self.state();
+        let (last, _) = s.last.as_ref().expect("a stream");
+        assert_eq!(last.callbacks.load(Ordering::Relaxed), 0, "running already");
+        made_up_call(last);
+    }
+
+    /// The stream opened last, of a silent output, says its latency from
+    /// now on.
+    pub(crate) fn report(&self) {
         let s = self.state();
         let (last, out) = s.last.as_ref().expect("a stream");
-        assert_eq!(last.callbacks.load(Ordering::Relaxed), 0, "running already");
         let mut r = last.published.read().expect("seeded");
         r.latency_ns = (f64::from(out.frames) / f64::from(out.rate) * 1e9) as i64;
         last.published.write(&r);
-        made_up_call(last);
     }
 
     /// How many streams were asked for.

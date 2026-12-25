@@ -18,18 +18,20 @@
 //!
 //! - The clock takes a report off from when it comes, so that what is
 //!   measured without one holds the whole delay. The output is read as the
-//!   run begins and again as it ends.
-//! - Where either of the two readings has the report, the answer and the
-//!   offset belong to the id that reported: one missing as the run begins
-//!   and there at its end is taken to have come before the presses that
-//!   count. (Nothing checks that: one that comes among them makes the run
-//!   uneven only where the delay is long and enough presses are on either
-//!   side of it.) The twin has the same answer, or the check would ask
-//!   again at each press its report is late.
-//! - Where neither has it, or the shell cannot say how it ended, the
-//!   answer and the offset are the unreported id's alone. If the press's
-//!   reading had it, the id that reported has nothing of that run, and is
-//!   asked about again.
+//!   run begins, as its presses begin to count, and as it ends ([`Ran`]).
+//! - Where the report is there as the run begins, or came before the
+//!   presses that count, the answer and the offset belong to the id that
+//!   reported. The twin has the same answer, or the check would ask again
+//!   at each press its report is late. (Where nobody can say how it was as
+//!   they began to count, one missing as the run begins and there at its
+//!   end is taken to have come before them.)
+//! - Where it came among the presses that count, some of them hold the
+//!   delay and some do not: the run ends as one whose output changed
+//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id.
+//! - Where it is missing at both ends, or the shell cannot say how the
+//!   run ended, the answer and the offset are the unreported id's alone.
+//!   If the press's reading had it, the id that reported has nothing of
+//!   that run, and is asked about again.
 //! - What is said of an unreported id is kept under that very id, made
 //!   where no profile has it, never in the profile of one a few
 //!   milliseconds from it ([`Settings::audio_profile`] takes that for the
@@ -198,8 +200,23 @@ pub struct Ran<'a> {
     /// As the run began: the one its play's offset was of (`None`, not
     /// known: the one asked about).
     pub began: Option<&'a DeviceFingerprint>,
+    /// As its presses began to count
+    /// ([`ddi_engine::calibration::rough::Rough::counts`]; `None`: the
+    /// shell cannot say, or the run never got there).
+    pub counted: Option<&'a DeviceFingerprint>,
     /// As it ended (`None`: the shell cannot say).
     pub ended: Option<&'a DeviceFingerprint>,
+}
+
+impl Ran<'_> {
+    /// Whether the output's report came once presses counted. (Not one of
+    /// a few milliseconds, which moves the measure by no more than that.)
+    fn report_came_among_the_presses(&self) -> bool {
+        let (Some(counted), Some(ended)) = (self.counted, self.ended) else {
+            return false;
+        };
+        reports_late(counted, ended) && !same_audio_device(&counted.id, &ended.id)
+    }
 }
 
 /// How a run ended, for the player.
@@ -214,7 +231,8 @@ pub enum End {
     Uneven {
         again: bool,
     },
-    /// The output changed during it: it measured neither.
+    /// The output changed during it, or its report came among the presses
+    /// that count: it measured neither, and nothing is kept.
     DeviceChanged,
     /// It was on an output that is not to be asked about, and nothing is
     /// set there: another than the one asked about ([`why`]), and nothing
@@ -244,9 +262,9 @@ impl Check {
 
     /// A run's measure taken into `settings` (save them): the offset of
     /// the output it ran on ([`Ran`]) for a result worth it, and that it
-    /// was asked. Nothing at all where the output changed meanwhile, nor
-    /// where it had changed before the run to one that is not to be asked
-    /// about ([`why`]). One whose report came late, by the run's end, is
+    /// was asked. Nothing at all where the output changed meanwhile, or its
+    /// report came among the presses that count, nor where it had changed
+    /// before the run to one that is not to be asked about ([`why`]). One whose report came late, by the run's end, is
     /// the one asked about; one whose report was there before the run and
     /// not in it is asked about again (the module's head).
     pub fn settle(
@@ -256,7 +274,7 @@ impl Check {
         ran: Ran<'_>,
         device_changed: bool,
     ) -> End {
-        if device_changed {
+        if device_changed || ran.report_came_among_the_presses() {
             return End::DeviceChanged;
         }
         let began = ran.began.unwrap_or(&self.output).clone();
@@ -486,6 +504,7 @@ mod tests {
     fn came_late<'a>(silent: &'a DeviceFingerprint, says: &'a DeviceFingerprint) -> Ran<'a> {
         Ran {
             began: Some(silent),
+            counted: None,
             ended: Some(says),
         }
     }
@@ -788,6 +807,7 @@ mod tests {
             for ended in [Some(&silent), None] {
                 let never = Ran {
                     began: Some(&silent),
+                    counted: Some(&silent),
                     ended,
                 };
                 for (verdict, want, asked, offset) in [
@@ -834,6 +854,57 @@ mod tests {
                 assert_eq!(s.audio_offset_for(Some(&silent)), 0.03);
             }
         }
+    }
+
+    /// The report came among the presses that count: some of them hold the
+    /// delay and some do not, so that nothing is kept, whatever they came
+    /// to. One that came before them, or of which nobody can say, is the
+    /// output's as ever.
+    #[test]
+    fn a_report_that_came_among_the_presses_that_count_keeps_nothing() {
+        for (silent, says) in [
+            (web(10, 0), web(10, 200)),
+            (desktop("Odd", 0), desktop("Odd", 205)),
+        ] {
+            for asked_as in [&says, &silent] {
+                let run = |counted| Ran {
+                    counted,
+                    ..came_late(&silent, &says)
+                };
+                for verdict in [
+                    Verdict::Off,
+                    Verdict::Fine,
+                    Verdict::Silent,
+                    Verdict::TooLate,
+                    Verdict::Uneven,
+                ] {
+                    let mut s = on();
+                    let mut c = check(asked_as);
+                    let end = c.settle(&mut s, &measured(verdict, 0.1), run(Some(&silent)), false);
+                    assert_eq!((end, &s), (End::DeviceChanged, &on()), "{verdict:?}");
+                    assert_eq!(c, check(asked_as), "asked about the same, no try gone");
+                    assert!(why(&s, &silent).is_some() && why(&s, &says).is_some());
+                }
+                let off = measured(Verdict::Off, 0.1);
+                for counted in [Some(&says), None] {
+                    let mut s = on();
+                    let end = check(asked_as).settle(&mut s, &off, run(counted), false);
+                    assert_eq!(end, End::Set(0.1), "{counted:?}");
+                    assert_eq!(s.audio_offset_for(Some(&says)), 0.1);
+                    assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
+                }
+            }
+        }
+        // A delay of a step or two, now under the first and now over it,
+        // is no report that came: it moves no measure by more than itself.
+        let mut s = on();
+        let run = Ran {
+            began: Some(&web(10, 0)),
+            counted: Some(&web(10, 0)),
+            ended: Some(&web(10, 5)),
+        };
+        let end = check(&web(10, 0)).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
+        assert_eq!(end, End::Set(0.1));
     }
 
     /// A play that starts before the report comes is at the offset of the

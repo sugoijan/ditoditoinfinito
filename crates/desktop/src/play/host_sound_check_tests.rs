@@ -201,6 +201,47 @@ fn a_run_whose_report_never_came_sets_nothing_of_the_one_that_reports() {
     assert_eq!(top(&rig), "play-prompt", "asked about again");
 }
 
+/// The output says its delay only once the run is on: before its presses
+/// count, and it has the run's answer; among them, and nothing is kept of
+/// it, nor asked about less.
+#[test]
+fn a_report_that_comes_among_the_presses_ends_the_run_as_a_changed_output() {
+    let silent = Out {
+        silent: true,
+        ..HEADSET
+    };
+    for (seconds, kept) in [(3.0, true), (12.0, false)] {
+        let made = system(&[HEADSET], Some(&HEADSET));
+        let mut rig = game(&made, menus(&made), true, Some(0.150));
+        made.unplug(&HEADSET);
+        made.plug(&silent);
+        key(&mut rig, "Enter");
+        rig.until(|h| h.prompt_ready());
+        key(&mut rig, "Enter");
+        rig.until(|h| h.playing());
+        rig.play_for(seconds);
+        assert!(rig.shell.play.playing());
+        assert!(rig.offsets_of().ends_with(":Headset:44100:0"));
+        made.report();
+        rig.play_on();
+        let Some(PromptStep::Card { actions, .. }) = rig.shell.play.prompt_step() else {
+            panic!("{:?}", rig.shell.play.prompt_step());
+        };
+        let again = actions.iter().any(|(id, _)| id == check_card::AGAIN);
+        let answers: Vec<_> = (Settings::load().audio_profiles.iter())
+            .map(|p| (!p.id.ends_with(":0"), p.asked, (p.offset * 100.0).round()))
+            .collect();
+        if kept {
+            // (The desktop's id that says none has a copy.)
+            let set = Some(Asked::Set);
+            assert_eq!(answers, [(false, set, 15.0), (true, set, 15.0)]);
+        } else {
+            assert_eq!(answers, [(false, None, 0.0)]);
+        }
+        assert_eq!(again, !kept);
+    }
+}
+
 /// Escape on the card, on the way to Battle, and one press of it in the
 /// run: on at once, never asked again.
 #[test]

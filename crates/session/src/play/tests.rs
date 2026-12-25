@@ -20,6 +20,10 @@ type Clock = Rc<RefCell<f64>>;
 struct FakeAudio {
     clock: Clock,
     latency: f64,
+    /// What it says its output is, at the host second now.
+    output: Option<fn(f64) -> DeviceFingerprint>,
+    /// How often it was asked.
+    asked: std::cell::Cell<u32>,
     running: bool,
     played: Vec<(f64, f64, f32)>,
     /// Of each sound played: its length and the context time it was
@@ -46,6 +50,8 @@ impl FakeAudio {
         FakeAudio {
             clock: clock.clone(),
             latency,
+            output: None,
+            asked: Default::default(),
             running: true,
             played: Vec::new(),
             sounds: Vec::new(),
@@ -130,7 +136,8 @@ impl AudioBackend for FakeAudio {
         Ok(c.first().map_or(0, Vec::len) as f64 / rate)
     }
     fn fingerprint(&self) -> Option<DeviceFingerprint> {
-        None
+        self.asked.set(self.asked.get() + 1);
+        self.output.map(|says| says(*self.clock.borrow()))
     }
 }
 

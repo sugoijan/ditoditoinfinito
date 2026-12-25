@@ -3,7 +3,7 @@
 //! it runs.
 
 use super::*;
-use ddi_engine::calibration::rough::Verdict;
+use ddi_engine::calibration::rough::{self, Verdict};
 
 /// The host second a run starts at, and the one its first song second is
 /// heard at.
@@ -115,6 +115,53 @@ fn one_press_of_escape_skips_it() {
     let end = run(&mut s, &clock, 60.0, 60.0);
     assert!(matches!(end, Some(SessionEvent::Aborted { .. })));
     assert!(*clock.borrow() < START + 3.1);
+}
+
+/// The output is read once, as the presses begin to count, and never in a
+/// play that is no rough check.
+#[test]
+fn the_output_is_read_once_as_presses_begin_to_count() {
+    let at = HEARD + clicks()[rough::LISTEN] + rough::RANGE;
+    let clock: Clock = Rc::new(RefCell::new(START));
+    let mut s = session(&clock, Some(0.1), FakeInputs::new(&clock));
+    s.audio.output = Some(|now| DeviceFingerprint::new(format!("audio:{now:.3}"), "a test's"));
+    let read = |s: &PlaySession<FakeAudio, FakeInputs>| s.counted_on().map(|o| o.id.clone());
+    while *clock.borrow() < at {
+        assert_eq!((read(&s), s.audio.asked.get()), (None, 0));
+        *clock.borrow_mut() += 1.0 / 60.0;
+        let now = *clock.borrow();
+        s.tick(HostTime(now));
+    }
+    let first = format!("audio:{:.3}", *clock.borrow());
+    assert_eq!(read(&s).as_deref(), Some(first.as_str()));
+    run(&mut s, &clock, 60.0, 60.0).expect("an end");
+    assert_eq!((read(&s), s.audio.asked.get()), (Some(first), 1));
+
+    // One that cannot say is not asked again.
+    let clock: Clock = Rc::new(RefCell::new(START));
+    let mut s = session(&clock, Some(0.1), FakeInputs::new(&clock));
+    run(&mut s, &clock, 60.0, 60.0).expect("an end");
+    assert_eq!((read(&s), s.audio.asked.get()), (None, 1));
+
+    // A converging test, of the same kind of chart.
+    let clock: Clock = Rc::new(RefCell::new(START));
+    let song = calibration::song(CalMode::Audio);
+    let settings = Settings::default();
+    let mut config = SessionConfig::from_settings(&settings, true, None);
+    config.calibrate(CalMode::Audio);
+    let audio = FakeAudio::new(&clock, LATENCY);
+    let mut s = PlaySession::start(
+        &song,
+        0,
+        &settings,
+        config,
+        audio,
+        60.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    run(&mut s, &clock, 60.0, 90.0).expect("an end");
+    assert_eq!((read(&s), s.audio.asked.get()), (None, 0));
 }
 
 /// Nothing on screen follows the clicks: no note, no word, no count, the

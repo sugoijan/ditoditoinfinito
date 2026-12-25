@@ -14,7 +14,7 @@ use ddi_engine::judge::{JudgeEvent, JudgeEventKind};
 use ddi_engine::player::{PlayOptions, Player, Results};
 use ddi_engine::rules::Ruleset;
 use ddi_engine::{ConnectedPad, ControlBindings, FieldPlace, PadBindings};
-use ddi_platform::{AudioBackend, DeviceId, DeviceProfile, HostTime, RawInput};
+use ddi_platform::{AudioBackend, DeviceFingerprint, DeviceId, DeviceProfile, HostTime, RawInput};
 use ddi_ui::state::achievements::{Origin, OwnStage};
 use ddi_ui::state::history::{
     Ghost, GhostDelta, GhostRun, InputDevice, PlayLog, Replay, Replaying, RulesetKey,
@@ -652,6 +652,9 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     calibration: Option<(CalMode, Calibrator)>,
     /// The rough check's presses ([`CalMode::Rough`]), if this is one.
     rough: Option<Rough>,
+    /// The output as the rough check's presses began to count, read once
+    /// (within: what the backend said, if anything); never otherwise.
+    counted_on: Option<Option<DeviceFingerprint>>,
     /// The quit gesture (Escape, Backspace, a pad's Back, the touch quit
     /// button).
     cancel: Gesture,
@@ -1439,6 +1442,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             last_delta: None,
             calibration: config.calibration.map(|m| (m, Calibrator::default())),
             rough,
+            counted_on: None,
             cancel: Gesture::default(),
             restart: (config.replay.is_none() && config.calibration.is_none() && battle.is_none())
                 .then(Gesture::default),
@@ -1503,6 +1507,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// What the rough check measured so far, where this is one.
     pub fn rough(&self) -> Option<Measured> {
         self.rough.as_ref().map(Rough::measure)
+    }
+
+    /// The output the rough check was on as its presses began to count
+    /// ([`Rough::counts`]); `None` before that, in any other play, and
+    /// where the backend could not say.
+    pub fn counted_on(&self) -> Option<&DeviceFingerprint> {
+        self.counted_on.as_ref()?.as_ref()
     }
 
     pub fn calibration_outcome(&self) -> Option<Outcome> {
@@ -1577,6 +1588,13 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             && (after - before).abs() > CLOCK_JUMP
         {
             self.clock_jumps += 1;
+        }
+        // Right after the clock took the output's latency as it is now, so
+        // that both are of the same report.
+        if let Some(rough) = self.rough.as_ref().filter(|_| self.counted_on.is_none())
+            && rough.counts(self.player.judge_time(host_now))
+        {
+            self.counted_on = Some(self.audio.fingerprint());
         }
 
         self.raw.clear();

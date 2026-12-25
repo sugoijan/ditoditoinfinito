@@ -95,9 +95,15 @@ impl Rig {
     /// at a time: waited for on the host's, at once on the rig's own.
     #[track_caller]
     pub(super) fn play_on(&mut self) {
+        self.play_for(f64::INFINITY);
+    }
+
+    /// [`Rig::play_on`], for so many seconds of its clock at most.
+    #[track_caller]
+    pub(super) fn play_for(&mut self, seconds: f64) {
         const STEP: std::time::Duration = std::time::Duration::from_millis(5);
         let began = self.now().0;
-        while self.shell.play.playing() {
+        while self.shell.play.playing() && self.now().0 - began < seconds {
             match &self.clock {
                 Some(c) => {
                     c.fetch_add(STEP.as_nanos() as u64, Ordering::SeqCst);

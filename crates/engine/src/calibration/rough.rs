@@ -93,6 +93,16 @@ impl Rough {
                 .is_some_and(|c| now > c + RANGE)
     }
 
+    /// Whether, at song second `now`, the presses count: the first click
+    /// that does and its [`RANGE`] are over. What the sound was before that
+    /// is in one press at most, which is dropped with the extremes
+    /// ([`Rough::measure`]). (At the click itself it would be too soon: a
+    /// sound whose delay is not taken off is heard that much later than
+    /// `now` says.)
+    pub fn counts(&self, now: f64) -> bool {
+        (self.clicks.get(LISTEN)).is_some_and(|c| now > c + RANGE)
+    }
+
     /// The run's result, from every press so far.
     pub fn measure(&self) -> Measured {
         let counted = self.clicks.get(LISTEN..).unwrap_or_default();
@@ -239,6 +249,27 @@ mod tests {
             r.press(f64::from(i) * 60.0 / 90.0);
         }
         assert_eq!(r.measure().verdict, Verdict::Fine);
+    }
+
+    /// Until the presses count, a sound of any delay is in the first of
+    /// them alone, and that one changes no result.
+    #[test]
+    fn what_came_before_the_presses_count_changes_no_result() {
+        let r = Rough::new(clicks());
+        let first = clicks()[LISTEN];
+        assert!(!r.counts(0.0) && !r.counts(first) && !r.counts(first + 0.29));
+        assert!(r.counts(first + 0.31) && r.counts(100.0));
+        assert!(first + RANGE < clicks()[LISTEN + 1] - RANGE);
+        assert!(!Rough::default().counts(100.0));
+        for steady in [0.0, 0.1, -0.1] {
+            let clean = run(|i| Some(steady + jitter(i)));
+            for ms in [50.0, 100.0, 200.0, 300.0, 400.0] {
+                let late = |i| if i <= LISTEN { ms / 1000.0 } else { 0.0 };
+                let m = run(|i| Some(steady + jitter(i) + late(i)));
+                assert_eq!(m.verdict, clean.verdict, "{steady} {ms}: {m:?}");
+                assert!((m.mean - clean.mean).abs() < 0.004, "{steady} {ms}: {m:?}");
+            }
+        }
     }
 
     #[test]

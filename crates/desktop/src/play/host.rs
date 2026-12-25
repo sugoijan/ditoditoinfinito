@@ -1561,6 +1561,7 @@ impl Host {
         let ended = play.session.audio().fingerprint();
         let ran = sound_check::Ran {
             began: play.session.devices.as_ref().map(|d| &d.audio),
+            counted: play.session.counted_on(),
             ended: ended.as_ref(),
         };
         ddi_session::calibration::settle_check(

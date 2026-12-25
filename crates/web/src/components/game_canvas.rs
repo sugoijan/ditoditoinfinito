@@ -3515,9 +3515,12 @@ impl GameCanvas {
             return;
         };
         // The run's own context, open still.
-        let ended = self.game.borrow().as_ref().and_then(|g| g.output());
+        let (counted, ended) = (self.game.borrow().as_ref())
+            .map(|g| (g.counted_on(), g.output()))
+            .unwrap_or_default();
         let ran = ddi_ui::state::sound_check::Ran {
             began: self.devices.as_ref().map(|d| &d.audio),
+            counted: counted.as_ref(),
             ended: ended.as_ref(),
         };
         self.settings = calibration::settle_check(
