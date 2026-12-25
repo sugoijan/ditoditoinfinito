@@ -49,6 +49,12 @@ pub fn heard(length: f64) -> f64 {
     length.max(2.0 * FADE)
 }
 
+/// How long after a preview of `length` started it starts again, ms: once
+/// it was heard to its end, and the pause.
+pub fn again(length: f64) -> u32 {
+    (heard(length) * 1000.0) as u32 + AGAIN_MS
+}
+
 /// Kept on both sides of what a preview plays, seconds: what a browser
 /// that plays it at another rate reads past its end, and the parts of a
 /// sample that rounding moves. At another rate Chrome and WebKit add up
@@ -144,6 +150,20 @@ mod tests {
             }
         }
         assert!(cut > 10_000, "{cut}");
+    }
+
+    #[test]
+    fn a_preview_starts_again_after_its_end() {
+        assert_eq!(again(15.738), 16_338);
+        // Shorter than its fades: it is heard for as long as they take.
+        assert_eq!(again(0.3), 1_600);
+        for tenths in 0..=300 {
+            let length = f64::from(tenths) / 10.0;
+            assert!(
+                f64::from(again(length)) >= heard(length) * 1000.0,
+                "{length}"
+            );
+        }
     }
 
     #[test]

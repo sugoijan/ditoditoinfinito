@@ -528,8 +528,7 @@ fn play(in_gesture: bool) {
         return;
     };
     // Again once it is over (a pause between, as cabinets do).
-    let again = (length * 1000.0) as u32 + ddi_session::preview::AGAIN_MS;
-    let timer = Timeout::new(again, move || {
+    let timer = Timeout::new(ddi_session::preview::again(length), move || {
         let again = STATE.with(|s| {
             let mut s = s.borrow_mut();
             s.timer = None;
