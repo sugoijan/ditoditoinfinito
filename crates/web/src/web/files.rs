@@ -3,7 +3,7 @@
 //! `Blob`s back. Paths are `/`-separated and relative to what the user
 //! picked, e.g. `My Pack/Song/song.ssc`.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use gloo::events::EventListener;
 use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
@@ -68,23 +68,45 @@ pub(crate) async fn blob_bytes(blob: &Blob) -> Result<Vec<u8>, String> {
 thread_local! {
     /// Whether the page is being left ([`page_shown`]).
     static LEFT: Cell<bool> = const { Cell::new(false) };
-    /// What keeps [`LEFT`], from the first read on.
-    static WATCHED: [EventListener; 2] = {
+    /// What waits for it to be come back to.
+    static WAITING: RefCell<Vec<Function>> = const { RefCell::new(Vec::new()) };
+    /// What keeps [`LEFT`], from the first read on: the only listeners,
+    /// however many wait.
+    static WATCHED: [EventListener; 3] = {
         let window = gloo::utils::window();
-        [("pagehide", true), ("pageshow", false)].map(|(name, left)| {
-            EventListener::new(&window, name, move |_| LEFT.set(left))
-        })
+        let document = gloo::utils::document();
+        let seen = document.clone();
+        [
+            EventListener::new(&window, "pagehide", |_| LEFT.set(true)),
+            EventListener::new(&window, "pageshow", |_| come_back()),
+            EventListener::new(&document, "visibilitychange", move |_| {
+                if seen.visibility_state() == web_sys::VisibilityState::Visible {
+                    come_back();
+                }
+            }),
+        ]
     };
 }
 
+/// The page is no longer being left: what waited goes on.
+fn come_back() {
+    LEFT.set(false);
+    for wake in WAITING.take() {
+        let _ = wake.call0(&JsValue::UNDEFINED);
+    }
+}
+
 /// Once the page is shown: at once, but where it is being left, when it is
-/// come back to (never, if it is not).
+/// come back to (never, if it is not). It is come back to at its
+/// `pageshow`, or once it is visible again: by the standard every
+/// `pagehide` of a page that lives on has a `pageshow` after it, but a
+/// browser that left one out would keep every later read waiting until a
+/// reload, and a page that is seen is not being left (one that is goes
+/// hidden after its `pagehide`, never visible).
 async fn page_shown() {
     WATCHED.with(|_| ());
     while LEFT.get() {
-        let shown = Promise::new(&mut |shown, _| {
-            let _ = gloo::utils::window().add_event_listener_with_callback("pageshow", &shown);
-        });
+        let shown = Promise::new(&mut |wake, _| WAITING.with_borrow_mut(|w| w.push(wake)));
         let _ = JsFuture::from(shown).await;
     }
 }
