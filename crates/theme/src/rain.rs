@@ -33,6 +33,18 @@ struct Particle {
     frame: [f32; 4],
 }
 
+/// How large a particle of depth `depth` (0 to 1) is drawn on a menu
+/// `size` big, its proportions kept on portrait and ultrawide viewports.
+fn side(depth: f32, size: [f32; 2]) -> f32 {
+    72.0 * (0.22 + depth * 0.36) * 64.0 / 56.0 * (size[0] / 960.0).min(size[1] / 540.0).max(0.65)
+}
+
+/// The atlas's longer side at the scale of its largest particle on a menu
+/// `size` big: [`rain::ROWS`] square cells down, five across.
+pub(super) fn image_side(size: [f32; 2]) -> f32 {
+    rain::ROWS as f32 * side(1.0, size)
+}
+
 /// The shared particle ([`ddi_actor::rain`]) as the menu's sprite.
 fn particle(i: usize, time: f64, size: [f32; 2], speed: f64, strength: f32) -> Particle {
     let p = rain::particle(i, time, speed);
@@ -48,9 +60,7 @@ fn particle(i: usize, time: f64, size: [f32; 2], speed: f64, strength: f32) -> P
             p.x as f32 / rain::WIDTH as f32 * size[0],
             p.y as f32 / rain::HEIGHT as f32 * size[1],
         ],
-        // Keep glyph proportions on portrait and ultrawide viewports.
-        side: 72.0 * (0.22 + depth * 0.36) * 64.0 / 56.0
-            * (size[0] / 960.0).min(size[1] / 540.0).max(0.65),
+        side: side(depth, size),
         // In f32, as the menu has always weighed it.
         alpha: (0.13 + depth * 0.24) * p.fade as f32 * (1.0 - p.quiet as f32) * strength / 22.0,
         frame: [

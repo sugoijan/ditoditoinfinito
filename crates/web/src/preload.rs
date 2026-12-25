@@ -23,9 +23,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use ddi_actor::screen::VirtualScreen;
+use ddi_actor::screen::Viewport;
 use ddi_chart::Layout;
-use ddi_render::texture_cache::TextureKey;
 use ddi_ui::screens::prompt_controls::Controls;
 
 use crate::opening::PreloadIn;
@@ -77,21 +76,20 @@ pub(crate) fn remember_load(draws: u32, bytes: u64) {
 }
 
 /// Starts the loads, once: from the first UI host's first frame on a
-/// device (`vp` its virtual screen, for the title's side). `warm`: the
+/// device (`vp` its viewport, for the images' sides). `warm`: the
 /// skin is readied on the preview here (a page's host; the play route's
 /// prompt readies the chart's own on it, and a second load of the same
 /// skin would double the drawing).
-pub(crate) fn start(env: &ThemeEnv, vp: VirtualScreen, gfx: &Rc<Gfx>, warm: bool) {
+pub(crate) fn start(env: &ThemeEnv, vp: &Viewport, gfx: &Rc<Gfx>, warm: bool) {
     if STARTED.with(|s| s.replace(true)) {
         return;
     }
     // The images, asked of the painter as a draw would: the next
     // frame's `prepare_textures` fetches and decodes them.
-    let dpr = web_sys::window().map_or(1.0, |w| w.device_pixel_ratio()) as f32;
-    let images = ddi_ui::screens::essential_images(env, vp);
+    let images = ddi_ui::screens::essential_images(env, vp.screen);
     crate::web::screen::with_painter(gfx, |p| {
-        for (source, side) in &images {
-            p.load_texture(TextureKey::drawn(source.as_str(), side * dpr));
+        for key in ddi_shell::load_ahead_keys(&images, vp.scale) {
+            p.load_texture(key);
         }
     });
     // The preload's steps as the logging's spans (`ddi_log`; with `log=`

@@ -134,6 +134,14 @@ pub trait Look {
         None
     }
 
+    /// The longest side component `name`'s image would have, drawn whole at
+    /// the scale of the largest of its parts on a component `size` big: an
+    /// atlas kept that long has a pixel for each it is drawn on, whatever
+    /// part of it shows. `None` where the look does not say.
+    fn image_side(&self, _name: &str, _size: [f32; 2]) -> Option<f32> {
+        None
+    }
+
     /// Update a look-owned component at a screen's elapsed animation time.
     /// The host holds this clock still for reduced motion and preserves it on
     /// resize. Return true when the component wants continuous frames.

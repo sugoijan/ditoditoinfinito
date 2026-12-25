@@ -165,10 +165,7 @@ impl Home {
             .component("TitleMenu.Background", &Spec::new(size, ""))
         {
             background.name = "MenuBackground".into();
-            if let Some(source) = env.look.image("TitleMenu.Background") {
-                let texture = cx.texture(source, 1024.0);
-                super::sprites_mut(&mut background, &mut |s| s.texture = texture);
-            }
+            super::rain_image(&env, cx, &mut background, size, zoom);
             self.background_animating = env.look.animate_component(
                 "TitleMenu.Background",
                 &mut background,

@@ -781,6 +781,13 @@ impl Cx {
         self.textures.borrow_mut().id(source, side)
     }
 
+    /// The actor texture id of the atlas at `source`, its parts drawn as if
+    /// the whole were `side` virtual pixels long
+    /// ([`crate::textures::TextureSource::atlas`]).
+    pub fn atlas_texture(&mut self, source: &str, side: f32) -> u32 {
+        self.textures.borrow_mut().atlas(source, side)
+    }
+
     /// A cached Gaussian-blurred copy, decoded at most `side` physical
     /// pixels long, independent of the display scale. Sharp uses stay sharp.
     pub fn blurred_texture(&mut self, source: &str, side: f32) -> u32 {

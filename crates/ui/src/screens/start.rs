@@ -197,7 +197,7 @@ impl StartScreen {
         }
         let header = title_height + 20.0;
         let mut children = vec![ground(env, size)];
-        if let Some(background) = self.rain.actor(env, cx, size) {
+        if let Some(background) = self.rain.actor(env, cx, size, zoom) {
             children.push(background);
         }
         let spec = Spec::new(

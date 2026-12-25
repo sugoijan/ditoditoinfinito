@@ -3129,8 +3129,8 @@ fn the_headers_wordmark_is_asked_for_at_its_drawn_side() {
     let preload = ddi_ui::screens::essential_images(&env, vp);
     let side = preload
         .iter()
-        .filter(|(s, _)| s == "title/dosis.png")
-        .map(|(_, side)| *side)
+        .filter(|i| &*i.source == "title/dosis.png")
+        .map(|i| i.side)
         .fold(0.0f32, f32::max);
     assert!(side >= sprites[0].frame_size[0], "{preload:?}");
 }

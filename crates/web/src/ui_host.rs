@@ -2128,7 +2128,7 @@ impl Host {
         // with it all in, so the menu shows whole under it, its rain
         // where the loader's stood.
         if let Some(theme) = &self.theme {
-            crate::preload::start(theme.env(), self.ui.viewport().screen, &gfx, !self.embedded);
+            crate::preload::start(theme.env(), self.ui.viewport(), &gfx, !self.embedded);
         }
         if crate::boot::waiting() {
             crate::boot::frame(self.ui.settled());

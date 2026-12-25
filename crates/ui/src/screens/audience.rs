@@ -751,10 +751,7 @@ impl AudienceScreen {
         {
             Some(mut background) => {
                 background.name = "MenuBackground".into();
-                if let Some(source) = self.env.look.image("TitleMenu.Background") {
-                    let texture = cx.texture(source, 1024.0);
-                    super::sprites_mut(&mut background, &mut |s| s.texture = texture);
-                }
+                super::rain_image(&self.env, cx, &mut background, size, self.zoom);
                 self.rain_animating = self.env.look.animate_component(
                     "TitleMenu.Background",
                     &mut background,

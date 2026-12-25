@@ -46,6 +46,23 @@ impl Infinito {
     }
 }
 
+/// The cap bodies' atlas: five rows of 256 (the four models by width, then
+/// the space bar), 768 wide.
+const ATLAS: [f32; 2] = [768.0, 1280.0];
+/// The widest model's body in it.
+const WIDEST: f32 = 256.0 + 3.0 * 96.0;
+/// The letters of the longest key name a cap may print, a key's code
+/// (`KeyboardBacklightToggle`): the widest model stretched over them.
+const LONGEST_NAME: f32 = 23.0;
+
+/// The atlas's longer side at the scale of the cap drawn largest for its
+/// part of it, the longest name's. A plain cap is drawn at less than half
+/// of that, so the side covers one twice the footer's size too.
+pub(super) fn image_side() -> f32 {
+    let width = LONGEST_NAME * FONT_SIZE / 2.0 + 15.0 * CAP_SCALE;
+    ATLAS[1] * width / WIDEST
+}
+
 const FONT_SIZE: f32 = 10.0;
 const ARROW_ADVANCE: f32 = 10.0;
 const CAP_HEIGHT: f32 = 26.0;
@@ -265,7 +282,7 @@ impl Infinito {
             let mut body = Sprite::new(
                 0,
                 vec![ddi_actor::State {
-                    rect: [0.0, row / 5.0, source_width / 768.0, (row + 1.0) / 5.0],
+                    rect: [0.0, row / 5.0, source_width / ATLAS[0], (row + 1.0) / 5.0],
                     delay: 1.0,
                 }],
                 [width, CAP_HEIGHT],

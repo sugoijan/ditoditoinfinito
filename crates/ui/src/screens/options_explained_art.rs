@@ -354,10 +354,9 @@ fn menu_moment(t: f64, moves: bool) -> (f64, f32) {
 fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> Actor {
     let mut c = vec![super::ground(env, MENU)];
     if let Some(mut rain) = env.look.component("TitleMenu.Background", &crate::look::Spec::new(MENU, "")) {
-        if let Some(source) = env.look.image("TitleMenu.Background") {
-            let texture = cx.texture(source, 1024.0);
-            super::sprites_mut(&mut rain, &mut |s| s.texture = texture);
-        }
+        // Drawn at most at its own size in the screen's layout.
+        let (_, zoom) = super::narrow_fit(env, cx.viewport().screen);
+        super::rain_image(env, cx, &mut rain, MENU, zoom);
         env.look.animate_component("TitleMenu.Background", &mut rain, MENU, time);
         c.push(rain);
     }

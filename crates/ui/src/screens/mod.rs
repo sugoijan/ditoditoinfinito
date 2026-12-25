@@ -187,6 +187,7 @@ use crate::dev_widgets::FoldFn;
 use crate::hit;
 use crate::look::{self, Look, Spec, call, named, quad_at, text_weighted};
 use crate::screen::Input;
+use crate::textures::TextureSource;
 
 /// The theme's design size (plan `theme`).
 pub const DESIGN: [f32; 2] = [1280.0, 720.0];
@@ -732,7 +733,7 @@ pub(super) fn key_hint_prefixed(
     }
     a.name = name.into();
     if !fallback && let Some(source) = env.look.image("KeyHint") {
-        let texture = cx.texture(source, 1280.0);
+        let texture = cx.atlas_texture(source, keycaps_side(env, cx.viewport().screen));
         for (i, key) in keys.iter().enumerate() {
             if let Some(cap) = crate::widgets::part(&mut a, &format!("Cap{i}"))
                 && let Kind::Sprite(sprite) = &mut cap.kind
@@ -1164,32 +1165,58 @@ pub(crate) fn in_layout(input: &Input, zoom: f32) -> Cow<'_, Input> {
     }
 }
 
-/// The images every player's first screens draw, at the sides they are
-/// drawn at (virtual pixels), for a shell to load under its loader so
-/// the screens come whole (the web's `preload`): the start menu's title
-/// and rain, the header's wordmark, the keycap and controller hint
-/// atlases. Kept beside the screens that draw them: the same looks, the
-/// same sides ([`crate::Cx::texture`]'s).
-pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<(String, f32)> {
-    let ([w, _], _) = narrow_fit(env, vp);
+/// The images every player's first screens draw, as they ask for them
+/// ([`crate::Cx::texture`], [`crate::Cx::atlas_texture`]), for a shell to
+/// load under its loader so the screens come whole (the web's `preload`):
+/// the start menu's title and rain, the header's wordmark, the keycap and
+/// controller hint atlases. Kept beside the screens that draw them: the
+/// same looks, the same sides.
+pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<TextureSource> {
+    let (size, zoom) = narrow_fit(env, vp);
     let mut v = Vec::new();
     if let Some(s) = env.look.image("TitleMenu.Title") {
-        v.push((
-            s.to_string(),
-            env.metric("TitleMenu.TitleWidth", 520.0).min(w - 32.0),
-        ));
+        let width = env
+            .metric("TitleMenu.TitleWidth", 520.0)
+            .min(size[0] - 32.0);
+        v.push(TextureSource::drawn(s, width));
     }
     if let Some(s) = env.look.image("TitleMenu.Background") {
-        v.push((s.to_string(), 1024.0));
+        v.push(TextureSource::atlas(s, rain_side(env, size, zoom)));
     }
     if let Some(s) = env.look.image("Screen.Header") {
-        v.push((s.to_string(), wordmark_side(env, w)));
+        v.push(TextureSource::drawn(s, wordmark_side(env, size[0])));
     }
     if let Some(s) = env.look.image("KeyHint") {
-        v.push((s.to_string(), 1280.0));
+        v.push(TextureSource::atlas(s, keycaps_side(env, vp)));
     }
-    v.push(("ui/controllers.png".to_string(), 2048.0));
+    v.push(TextureSource::drawn("ui/controllers.png", 2048.0));
     v
+}
+
+/// The side the key caps' atlas is asked for at on a screen of `vp`: one
+/// for every hint, whatever its own zoom, so that no screen waits for a
+/// copy of its own. The look's covers a cap drawn twice as large as the
+/// footer's (Calibration's card); the screens' layouts are drawn at most
+/// at [`narrow_fit`]'s zoom.
+fn keycaps_side(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> f32 {
+    let side = env.look.image_side("KeyHint", [0.0; 2]);
+    side.map_or(1280.0, |s| s * narrow_fit(env, vp).1)
+}
+
+/// The side the rain's atlas is asked for at, the rain `size` big in a
+/// layout drawn at `zoom`.
+fn rain_side(env: &Env, size: [f32; 2], zoom: f32) -> f32 {
+    let side = env.look.image_side("TitleMenu.Background", size);
+    side.map_or(1024.0, |s| s * zoom)
+}
+
+/// Gives `rain` (the look's `TitleMenu.Background`, `size` big in a layout
+/// drawn at `zoom`) its image.
+fn rain_image(env: &Env, cx: &mut crate::Cx, rain: &mut Actor, size: [f32; 2], zoom: f32) {
+    if let Some(source) = env.look.image("TitleMenu.Background") {
+        let texture = cx.atlas_texture(source, rain_side(env, size, zoom));
+        sprites_mut(rain, &mut |s| s.texture = texture);
+    }
 }
 
 /// The start menu's outline rain (the look's `TitleMenu.Background`), for
@@ -1205,19 +1232,20 @@ pub(crate) struct MenuRain {
 }
 
 impl MenuRain {
-    /// The rain over `size`, named `MenuBackground`, where the look has
-    /// it.
-    pub(crate) fn actor(&mut self, env: &Env, cx: &mut crate::Cx, size: [f32; 2]) -> Option<Actor> {
+    /// The rain over `size` in a layout drawn at `zoom`, named
+    /// `MenuBackground`, where the look has it.
+    pub(crate) fn actor(
+        &mut self,
+        env: &Env,
+        cx: &mut crate::Cx,
+        size: [f32; 2],
+        zoom: f32,
+    ) -> Option<Actor> {
         let mut background = env
             .look
             .component("TitleMenu.Background", &Spec::new(size, ""))?;
         background.name = "MenuBackground".into();
-        if let Some(source) = env.look.image("TitleMenu.Background") {
-            // The atlas has small outlines: keep enough pixels per cell
-            // even though the individual sprites are drawn much smaller.
-            let texture = cx.texture(source, 1024.0);
-            sprites_mut(&mut background, &mut |s| s.texture = texture);
-        }
+        rain_image(env, cx, &mut background, size, zoom);
         self.animating =
             env.look
                 .animate_component("TitleMenu.Background", &mut background, size, self.time);

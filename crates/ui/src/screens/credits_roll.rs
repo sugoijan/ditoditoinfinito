@@ -467,7 +467,7 @@ impl CreditsRoll {
         let mut children = vec![ground(&env, self.screen)];
         // The rain as the start menu draws it, at its size and zoom.
         let (rain_size, rain_zoom) = self.rain_fit;
-        if let Some(rain) = self.rain.actor(&env, cx, rain_size) {
+        if let Some(rain) = self.rain.actor(&env, cx, rain_size, rain_zoom) {
             let mut f = frame("Rain", vec![rain]);
             let z = rain_zoom / self.zoom;
             if z != 1.0 {

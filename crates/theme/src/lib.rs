@@ -1301,6 +1301,14 @@ impl Look for Infinito {
         }
     }
 
+    fn image_side(&self, name: &str, size: [f32; 2]) -> Option<f32> {
+        match name {
+            "TitleMenu.Background" => Some(rain::image_side(size)),
+            "KeyHint" => Some(keycaps::image_side()),
+            _ => None,
+        }
+    }
+
     fn place_measured(&self, root: &mut Actor, measure: &mut dyn ddi_actor::text::TextMeasure) {
         song_cover::place_heart(root, measure);
         ddi_ui::screens::results::place_measured(root);
