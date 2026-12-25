@@ -83,9 +83,6 @@ mod preload;
 mod preview;
 #[cfg(target_arch = "wasm32")]
 mod preview_movie;
-// (Pure as `opening` is: natively only its test uses it.)
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-mod queue;
 #[cfg(target_arch = "wasm32")]
 mod ratings;
 #[cfg(target_arch = "wasm32")]
