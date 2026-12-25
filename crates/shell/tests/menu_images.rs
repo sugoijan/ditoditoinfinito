@@ -147,6 +147,31 @@ fn an_image_of_two_sizes_is_loaded_ahead_once_or_twice() {
     );
 }
 
+/// A blurred image is never drawn from its copy of another size, whose
+/// blur is of another reach: every size asked for is loaded ahead, each
+/// once, and no sharp copy stands for it nor it for one.
+#[test]
+fn a_blurred_image_is_loaded_ahead_at_each_of_its_sizes() {
+    use ddi_ui::textures::TextureSource;
+    let image = |side: f32, blurred: bool| TextureSource {
+        blurred,
+        ..TextureSource::drawn("title", side)
+    };
+    let asked = [
+        image(512.0, true),
+        image(1024.0, true),
+        image(512.0, true),
+        image(512.0, false),
+        image(1024.0, false),
+    ];
+    let mut ahead: Vec<(u32, bool)> = ddi_shell::load_ahead_keys(&asked, 1.0)
+        .iter()
+        .map(|k| (k.max_side, k.blurred))
+        .collect();
+    ahead.sort_unstable();
+    assert_eq!(ahead, [(512, true), (1024, false), (1024, true)]);
+}
+
 /// The rain's outlines over two minutes of it, on each screen that shows
 /// it, and every key cap a hint may show, at the size of a footer's and,
 /// a plain one, at twice that (Calibration's card draws one so).

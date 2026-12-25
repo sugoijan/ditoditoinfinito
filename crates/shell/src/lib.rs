@@ -231,14 +231,16 @@ pub fn image_key(image: &TextureSource, scale: f32) -> TextureKey {
 /// The textures to load ahead for `images` ([`image_key`]'s): of one image
 /// asked for at two sizes a step apart the larger alone, which the painter
 /// draws for both; further apart both, as an image drawn from one four
-/// times its size is a little softer than from its own.
+/// times its size is a little softer than from its own. A blurred image is
+/// drawn from its own size alone, so each is loaded.
 pub fn load_ahead_keys(images: &[TextureSource], scale: f32) -> Vec<TextureKey> {
     let mut keys: Vec<TextureKey> = images.iter().map(|i| image_key(i, scale)).collect();
     keys.sort_by_key(|k| std::cmp::Reverse(k.max_side));
     let mut kept: Vec<TextureKey> = Vec::new();
     for key in keys {
         let covered = |k: &TextureKey| {
-            k.source == key.source && k.blurred == key.blurred && k.max_side <= 2 * key.max_side
+            let stands_for = !k.blurred && !key.blurred && k.max_side <= 2 * key.max_side;
+            *k == key || k.source == key.source && stands_for
         };
         if !kept.iter().any(covered) {
             kept.push(key);
