@@ -199,8 +199,8 @@ pub struct Check {
     pub uneven: bool,
     /// A run came to [`End::NotNeeded`]: the way on is no skip.
     pub not_needed: bool,
-    /// The outputs its tries without a result are kept of, their
-    /// unreported twins too.
+    /// The outputs its tries without a result were on, their unreported
+    /// twins too.
     pub failed: Vec<DeviceFingerprint>,
 }
 
@@ -218,7 +218,7 @@ pub struct Ran<'a> {
     pub ended: Option<&'a DeviceFingerprint>,
 }
 
-impl Ran<'_> {
+impl<'a> Ran<'a> {
     /// Whether every reading is of one output, but for a report that had
     /// not come at an earlier one.
     fn on_one_output(&self) -> bool {
@@ -242,13 +242,13 @@ impl Ran<'_> {
             && !same_audio_device(&began.id, &ended.id)
     }
 
-    /// Whether the output's report came once presses counted. (Not one of
-    /// a few milliseconds, which moves the measure by no more than that.)
-    fn report_came_among_the_presses(&self) -> bool {
-        let (Some(counted), Some(ended)) = (self.counted, self.ended) else {
-            return false;
-        };
-        reports_late(counted, ended) && !same_audio_device(&counted.id, &ended.id)
+    /// The output as its presses began to count, where its report came
+    /// only after that. (Not one of a few milliseconds, which moves the
+    /// measure by no more than that.)
+    fn unreported_among_the_presses(&self) -> Option<&'a DeviceFingerprint> {
+        let (counted, ended) = (self.counted?, self.ended?);
+        (reports_late(counted, ended) && !same_audio_device(&counted.id, &ended.id))
+            .then_some(counted)
     }
 }
 
@@ -309,7 +309,14 @@ impl Check {
         ran: Ran<'_>,
         device_changed: bool,
     ) -> End {
-        if device_changed || ran.report_came_among_the_presses() {
+        if device_changed {
+            return End::DeviceChanged;
+        }
+        if let Some(twin) = ran.unreported_among_the_presses() {
+            // (What was known of it before is no try's of this check.)
+            if why(settings, twin).is_some() {
+                self.failed.push(twin.clone());
+            }
             return End::DeviceChanged;
         }
         let began = ran.began.unwrap_or(&self.output).clone();
@@ -926,7 +933,7 @@ mod tests {
                     let mut c = check(asked_as);
                     let end = c.settle(&mut s, &measured(verdict, 0.1), run(Some(&silent)), false);
                     assert_eq!((end, &s), (End::DeviceChanged, &on()), "{verdict:?}");
-                    assert_eq!(c, check(asked_as), "asked about the same, no try gone");
+                    assert_eq!((&c.output, c.uneven), (asked_as, false), "no try gone");
                     assert!(why(&s, &silent).is_some() && why(&s, &says).is_some());
                 }
                 let off = measured(Verdict::Off, 0.1);
@@ -981,6 +988,17 @@ mod tests {
                     assert_eq!(of(&s, &silent), Some((Some(Asked::Set), copy)), "{first:?}");
                 }
             }
+            // The first's report came among the presses that count.
+            let (mut s, mut c) = (on(), check(&says));
+            let off = measured(Verdict::Off, 0.1);
+            let among = Ran {
+                counted: Some(&silent),
+                ..came_late(&silent, &says)
+            };
+            assert_eq!(c.settle(&mut s, &off, among, false), End::DeviceChanged);
+            assert_eq!(c.settle(&mut s, &off, ran(&says), false), End::Set(0.1));
+            let twin = (why(&s, &silent), s.audio_offset_for(Some(&silent)));
+            assert_eq!(twin, (None, copy));
         }
     }
 
