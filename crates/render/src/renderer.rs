@@ -110,6 +110,10 @@ pub struct Renderer {
     /// The skin's textures, shared with the other renderers on the device
     /// that draw it (`crate::skin_store`): held while installed.
     held_skin: Option<std::rc::Rc<crate::skin_store::SharedSkin>>,
+    /// The shared skin before, while [`Renderer::install_noteskin`] puts
+    /// on the next, until that one has looked for its own
+    /// ([`Renderer::adopt_noteskin`]).
+    leaving_skin: Option<std::rc::Rc<crate::skin_store::SharedSkin>>,
     /// A skin uploaded here, shared once its first frame packed it: its
     /// key and its textures' ids by the play's index.
     to_share: Option<(Option<crate::skin_store::ShareKey>, Vec<Option<u32>>)>,
@@ -238,6 +242,7 @@ impl RendererBuild {
             underlay_image: None,
             underlay_back: Vec::new(),
             held_skin: None,
+            leaving_skin: None,
             to_share: None,
             scene: Default::default(),
             stencil: Default::default(),
@@ -293,10 +298,22 @@ impl Renderer {
             if !self.textured.warm_material(device, l.skin_materials()) {
                 return false;
             }
-            self.textured.pack(device, encoder, l.atlas_textures());
-            self.share_packed(device);
+            self.pack_noteskin(device, encoder, l);
         }
         self.textured.warm_pipelines(device, PIPELINES)
+    }
+
+    /// Packs the skin put on here (`layer`) into its atlas pages and
+    /// shares it with the device's other renderers, each once: a frame
+    /// does it too, this one for a skin readied before any is drawn.
+    pub fn pack_noteskin(
+        &mut self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        layer: &dyn crate::noteskin::NoteLayer,
+    ) {
+        self.textured.pack(device, encoder, layer.atlas_textures());
+        self.share_packed(device);
     }
 
     /// [`Renderer::warm`] for a skin not put on yet, of `materials` (a
@@ -601,7 +618,10 @@ impl Renderer {
 
     /// Puts `play` on (`None`: the built-in arrows): the last skin's
     /// textures gone, its colors as this renderer blends them and its
-    /// textures put on by `upload`, which tells `play` their ids.
+    /// textures put on by `upload`, which tells `play` their ids. The
+    /// last skin's shared copy is held until `upload` has looked for this
+    /// one's ([`Renderer::adopt_noteskin`]), which may be the same (a
+    /// variant of the skin drawn from the same images).
     pub fn install_noteskin(
         &mut self,
         device: &wgpu::Device,
@@ -609,13 +629,16 @@ impl Renderer {
         play: Option<crate::noteskin::NoteskinPlay>,
         upload: impl FnOnce(&mut Renderer, &mut crate::noteskin::NoteskinPlay),
     ) -> Option<crate::noteskin::NoteskinPlay> {
+        self.leaving_skin = self.held_skin.take();
         self.clear_noteskin_textures();
         self.set_skins_drawn(device, queue, play.is_some());
-        play.map(|mut p| {
+        let play = play.map(|mut p| {
             p.set_srgb(self.skin_colors_linear());
             upload(self, &mut p);
             p
-        })
+        });
+        self.leaving_skin = None;
+        play
     }
 
     /// What a skin whose content is `content`
@@ -633,15 +656,18 @@ impl Renderer {
 
     /// Puts on `play` the textures another renderer on `device` uploaded
     /// for the same skin (`key`), instead of uploading them again: whether
-    /// there were any. Called inside [`Renderer::install_noteskin`]'s
-    /// `upload`.
+    /// there were any (never with no `key`, its images not all known).
+    /// Called inside [`Renderer::install_noteskin`]'s `upload`, before
+    /// anything is uploaded: the last skin's copy goes here.
     pub fn adopt_noteskin(
         &mut self,
         device: &wgpu::Device,
-        key: &crate::skin_store::ShareKey,
+        key: Option<&crate::skin_store::ShareKey>,
         play: &mut crate::noteskin::NoteskinPlay,
     ) -> bool {
-        let Some(shared) = crate::skin_store::find(device, key) else {
+        let shared = key.and_then(|key| crate::skin_store::find(device, key));
+        self.leaving_skin = None;
+        let Some(shared) = shared else {
             return false;
         };
         let ids = self.textured.adopt(device, &shared);
@@ -656,8 +682,7 @@ impl Renderer {
 
     /// The skin just uploaded here (`key`, its textures' ids by the play's
     /// index) is shared with the device's other renderers once a frame
-    /// has packed it ([`Renderer::render`], [`Renderer::warm`]); with no
-    /// key (its images not all known) only counted among what the device
+    /// has packed it ([`Renderer::pack_noteskin`]); with no key (its images not all known) only counted among what the device
     /// holds.
     pub fn share_noteskin(
         &mut self,
@@ -1076,8 +1101,7 @@ impl Renderer {
             self.textured
                 .name_skin_materials(device, l.skin_materials(), &mut scene.quads);
             // Its parts packed into atlas pages (once each).
-            self.textured.pack(device, encoder, l.atlas_textures());
-            self.share_packed(device);
+            self.pack_noteskin(device, encoder, *l);
         }
         // Each run of quads in as few batches as draw the same pixels.
         if self.batching {

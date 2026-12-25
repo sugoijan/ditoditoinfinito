@@ -1,9 +1,10 @@
 //! One copy of a skin's textures where several were made
 //! (`ddi_render::skin_store`), on this machine's GPU: a room's stage's
 //! start prompt's diagram readied as the stage's own skin, so that the
-//! play adopts its copy, drawing the same diagram as before; and atlas
-//! pages only as tall as their images need, drawing the same pictures as
-//! square ones.
+//! play adopts its copy, drawing the same diagram as before; atlas pages
+//! only as tall as their images need, drawing the same pictures as square
+//! ones; a preview's next variant of its skin drawn from the copy of the
+//! one before; and a skin readied ahead found by the next to want it.
 //! Skipped where there is no GPU adapter (CI).
 
 mod common;
@@ -242,4 +243,77 @@ fn a_page_as_tall_as_its_images_need_draws_the_same() {
         assert_eq!(apart, 0, "picture {i}, of {} values", square.len());
     }
     assert!(held[1] < held[0], "{held:?}");
+}
+
+/// A variant of the skin a preview holds (other values given to its
+/// scripts, the same images) is drawn from the textures there, the same
+/// picture as from textures of its own.
+#[test]
+fn a_skins_next_variant_is_drawn_from_the_copy_there() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let layout = Layout::dance_single();
+    let (_, want, _) = ddi_shell::receptor_skin(&Controls::new(&layout, &Settings::default()));
+    let env = want.env(&layout);
+    assert!(!env.judgment_colors.is_empty());
+    let other = || {
+        let judgment_colors = Vec::new();
+        read(
+            &layout,
+            Env {
+                judgment_colors,
+                ..env.clone()
+            },
+        )
+    };
+    let drawn = |preview: &mut FieldPreview| {
+        preview.seek(3.3);
+        rig.picture(preview, [256, 480])
+    };
+    let mut preview = rig.preview();
+    rig.put_on(&mut preview, read(&layout, env.clone()));
+    drawn(&mut preview);
+    let one = rig.stats();
+    assert_eq!((one.skins, one.shared, one.adopted), (1, 1, 0));
+    rig.put_on(&mut preview, other());
+    let picture = drawn(&mut preview);
+    let now = rig.stats();
+    assert_eq!((now.skins, now.users), (1, 1));
+    assert_eq!((now.shared, now.adopted), (1, 1), "nothing uploaded again");
+    drop(preview);
+    assert_eq!(rig.stats().skins, 0);
+    let mut alone = rig.preview();
+    rig.put_on(&mut alone, other());
+    assert!(drawn(&mut alone) == picture, "the same picture");
+    assert_eq!(rig.stats().shared, 2);
+}
+
+/// The skin a field preview readies ahead (the start menu's, song
+/// select's) is shared once it is in, though no frame has drawn it.
+#[test]
+fn a_skin_readied_ahead_is_found_before_any_frame_draws_it() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let mut painter = Painter::new(&rig.device, &rig.queue, wgpu::TextureFormat::Rgba8Unorm);
+    let controls = Controls::new(&Layout::dance_single(), &Settings::default());
+    let mut field = Field::default();
+    field.warm(&controls);
+    let mut frames = 0;
+    while !field.ready() {
+        let mut encoder = rig.device.create_command_encoder(&Default::default());
+        field.draw(&rig.device, &rig.queue, &mut encoder, &mut painter);
+        rig.submit(encoder);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        frames += 1;
+        assert!(frames < common::SKIN_FRAMES, "the skin never came");
+    }
+    assert_eq!(field.frames(), 0, "nothing drawn");
+    let (_, want, layout) = ddi_shell::receptor_skin(&controls);
+    let mut preview = rig.preview();
+    rig.put_on(&mut preview, read(&layout, want.env(&layout)));
+    let now = rig.stats();
+    assert_eq!((now.skins, now.users), (1, 2));
+    assert_eq!((now.shared, now.adopted), (1, 1));
 }

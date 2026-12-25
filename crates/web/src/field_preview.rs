@@ -375,6 +375,11 @@ impl FieldPreviewHost {
                 crate::game_loop::upload_noteskin(renderer, &gfx.device, &gfx.queue, play, &images);
             },
         );
+        // Shared at once, though no frame has drawn it: the next preview,
+        // still or play of the skin finds it.
+        let mut encoder = gfx.device.create_command_encoder(&Default::default());
+        self.preview.share_noteskin(&gfx.device, &mut encoder);
+        gfx.queue.submit(Some(encoder.finish()));
         // On the device once the frame is submitted (WebGL2 copies then):
         // closed after it, not before.
         crate::web::screen::close_after_submit(images.into_iter().flatten());
