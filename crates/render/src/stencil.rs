@@ -15,9 +15,26 @@
 //! that count, its level). Every draw in a pass with the stencil tests
 //! its level, so a draw outside a clip's quad is cut.
 
-/// The attachment's format: depth and stencil, which every backend
-/// renders to (a stencil alone is not a WebGL2 texture).
-pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
+/// The attachment's format on `device`, the one place it is chosen: the
+/// pipelines ([`state`]) and the texture ([`Attachment::view`]) follow it.
+/// The stencil alone, a byte a pixel, on the browsers' WebGPU and on
+/// Metal; elsewhere with a depth nothing uses, which every backend renders
+/// to (a stencil alone is not a WebGL2 texture).
+fn format(device: &wgpu::Device) -> wgpu::TextureFormat {
+    // In a browser by the limits, which tell WebGPU's compute from WebGL2:
+    // an older one's `GPUDevice` has no `adapterInfo`, and asking it for
+    // the backend would throw.
+    let alone = if cfg!(target_arch = "wasm32") {
+        device.limits().max_compute_workgroups_per_dimension > 0
+    } else {
+        device.adapter_info().backend == wgpu::Backend::Metal
+    };
+    if alone {
+        wgpu::TextureFormat::Stencil8
+    } else {
+        wgpu::TextureFormat::Depth24PlusStencil8
+    }
+}
 
 /// The mask's bit.
 const MASK: u32 = 0x80;
@@ -79,8 +96,13 @@ impl Mask {
     }
 }
 
-/// The pipeline's depth and stencil state for `kind`.
-pub fn state(kind: Kind) -> wgpu::DepthStencilState {
+/// The depth and stencil state for `kind` of a pipeline on `device`.
+pub fn state(device: &wgpu::Device, kind: Kind) -> wgpu::DepthStencilState {
+    state_in(format(device), kind)
+}
+
+/// [`state`] for an attachment of `format`.
+fn state_in(format: wgpu::TextureFormat, kind: Kind) -> wgpu::DepthStencilState {
     use wgpu::{CompareFunction::Equal, StencilOperation as Op};
     let mut compare = Equal;
     let (read_mask, write_mask, pass_op) = match kind {
@@ -100,10 +122,12 @@ pub fn state(kind: Kind) -> wgpu::DepthStencilState {
         depth_fail_op: Op::Keep,
         pass_op,
     };
+    // Said of a depth there is, and of none.
+    let depth = format.has_depth_aspect();
     wgpu::DepthStencilState {
-        format: FORMAT,
-        depth_write_enabled: Some(false),
-        depth_compare: Some(wgpu::CompareFunction::Always),
+        format,
+        depth_write_enabled: depth.then_some(false),
+        depth_compare: depth.then_some(wgpu::CompareFunction::Always),
         stencil: wgpu::StencilState {
             front: face,
             back: face,
@@ -131,7 +155,7 @@ impl Attachment {
                 device,
                 "ddi-stencil",
                 size,
-                FORMAT,
+                format(device),
                 1,
                 wgpu::TextureUsages::RENDER_ATTACHMENT,
                 &[],
@@ -154,7 +178,7 @@ impl Attachment {
     ) -> wgpu::RenderPassDepthStencilAttachment<'_> {
         wgpu::RenderPassDepthStencilAttachment {
             view,
-            depth_ops: Some(wgpu::Operations {
+            depth_ops: view.texture().format().has_depth_aspect().then_some(wgpu::Operations {
                 load: if clear {
                     wgpu::LoadOp::Clear(1.0)
                 } else {
@@ -193,6 +217,7 @@ mod tests {
         // whatever the level.
         assert_eq!(Mask::Erase.stencil(2), (Kind::MaskWrite, 2));
         assert_eq!(Mask::Clear.stencil(2), (Kind::MaskClear, 0));
+        let state = |kind| state_in(wgpu::TextureFormat::Stencil8, kind);
         let c = state(Kind::MaskClear);
         assert_eq!(c.stencil.front.compare, wgpu::CompareFunction::Always);
         assert_eq!(c.stencil.write_mask, 0x80);
@@ -203,5 +228,30 @@ mod tests {
         assert_eq!((s.stencil.read_mask, s.stencil.write_mask), (0x7f, 0x80));
         assert_eq!(state(Kind::Masked).stencil.read_mask, 0xff);
         assert_eq!(state(Kind::Level).stencil.write_mask, 0);
+    }
+
+    /// The depth is spoken of only where the format has one, and the
+    /// stencil's part is the same either way.
+    #[test]
+    fn a_stencil_alone_has_no_depth_state() {
+        let (alone, both) = (
+            wgpu::TextureFormat::Stencil8,
+            wgpu::TextureFormat::Depth24PlusStencil8,
+        );
+        for kind in [
+            Kind::Level,
+            Kind::Masked,
+            Kind::MaskWrite,
+            Kind::MaskClear,
+            Kind::ClipIn,
+            Kind::ClipOut,
+        ] {
+            let (a, b) = (state_in(alone, kind), state_in(both, kind));
+            assert_eq!((a.depth_write_enabled, a.depth_compare), (None, None));
+            assert_eq!(b.depth_write_enabled, Some(false));
+            assert_eq!(b.depth_compare, Some(wgpu::CompareFunction::Always));
+            assert_eq!(a.stencil, b.stencil);
+            assert_eq!((a.format, b.format), (alone, both));
+        }
     }
 }

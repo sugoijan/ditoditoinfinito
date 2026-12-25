@@ -808,7 +808,7 @@ impl TexturedPipeline {
             material,
             format,
             blend_state(key.0),
-            key.1.map(stencil::state),
+            key.1.map(|kind| stencil::state(device, kind)),
             wgpu::ColorWrites::ALL,
         );
         if let Some(set) = self.pipeline_set_mut(material, gamma) {
