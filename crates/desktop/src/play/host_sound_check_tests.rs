@@ -333,6 +333,52 @@ fn a_run_away_from_its_output_for_a_while_keeps_nothing() {
     }
 }
 
+/// The output's delay moves among the presses, no step as large as a result:
+/// where the least and the greatest are a result apart, some presses held as
+/// much more delay than others, and nothing is kept, though the run's
+/// readings and any two looks in a row are of one output.
+#[test]
+fn a_delay_that_moves_by_a_result_in_small_steps_keeps_nothing() {
+    for (counted, among, kept) in [(230, [260, 230, 205], false), (215, [230, 215, 200], true)] {
+        let made = system(&[HEADSET], Some(&HEADSET));
+        let mut rig = game(&made, menus(&made), true, Some(0.150));
+        // Its delay is what the stream says now, not what it opened with.
+        made.unplug(&HEADSET);
+        made.plug(&Out {
+            silent: true,
+            ..HEADSET
+        });
+        key(&mut rig, "Enter");
+        rig.until(|h| h.prompt_ready());
+        made.say(0.200);
+        key(&mut rig, "Enter");
+        rig.until(|h| h.playing());
+        let began = rig.offsets_of();
+        assert!(began.ends_with(":200"), "{began}");
+        rig.play_for(2.0);
+        for (ms, seconds) in [counted].iter().chain(&among).zip([8.0, 2.0, 2.0, 1.0]) {
+            made.say(f64::from(*ms) / 1000.0);
+            rig.play_for(seconds);
+            let now = rig.shell.play.play_fingerprint().expect("running").id;
+            assert!(now.ends_with(&format!(":{ms}")), "{now}");
+        }
+        assert!(rig.shell.play.playing());
+        rig.play_on();
+        let Some(PromptStep::Card { actions, .. }) = rig.shell.play.prompt_step() else {
+            panic!("{:?}", rig.shell.play.prompt_step());
+        };
+        let again = actions.iter().any(|(id, _)| id == check_card::AGAIN);
+        let s = Settings::load();
+        let p = s.audio_profile(&began).expect("a play's");
+        if kept {
+            assert_eq!(p.asked, Some(Asked::Set));
+        } else {
+            assert_eq!((p.asked, p.offset), (None, 0.0), "{counted} {among:?}");
+        }
+        assert_eq!(again, !kept);
+    }
+}
+
 /// Escape on the card, on the way to Battle, and one press of it in the
 /// run: on at once, never asked again.
 #[test]

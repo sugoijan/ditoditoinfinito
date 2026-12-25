@@ -69,7 +69,7 @@
 //! same: a later calibration is of the id it ran on alone (PROPOSED).
 
 use ddi_engine::calibration::rough::{FLOOR, Measured, Verdict};
-use ddi_platform::{DeviceFacts, DeviceFingerprint};
+use ddi_platform::{DeviceFacts, DeviceFingerprint, DeviceProfile};
 use serde::{Deserialize, Serialize};
 
 use super::settings::{OffsetProfile, Settings, audio_parts, same_audio_device};
@@ -202,7 +202,7 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
 /// than a result ([`FLOOR`]) apart, so that no press held as much more delay
 /// than another. (A profile's few milliseconds would be too narrow: a report
 /// may wander during a run.)
-pub fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
+fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
     same_audio_device(&before.id, &now.id)
         || reports_late(before, now)
         || (!says_nothing(now) && less_than_a_result_apart(&before.id, &now.id))
@@ -281,6 +281,49 @@ impl<'a> Ran<'a> {
         let (counted, ended) = (self.counted?, self.ended?);
         (reports_late(counted, ended) && !same_audio_device(&counted.id, &ended.id))
             .then_some(counted)
+    }
+}
+
+/// What a shell that looks at the devices now and then saw of them during a
+/// run, whatever the run's own readings ([`Ran`]) say: whether they changed
+/// by more than the output's own report coming, one look to the next or over
+/// all of them.
+#[derive(Clone, Debug, Default)]
+pub struct Looks {
+    /// The display, and the output at the least and at the greatest delay it
+    /// said, once it said one.
+    seen: Option<(String, [DeviceFingerprint; 2])>,
+    pub moved: bool,
+}
+
+impl Looks {
+    /// From the devices the run's play is on (`None`, not known: its first
+    /// look says).
+    pub fn of(devices: Option<&DeviceProfile>) -> Looks {
+        let mut looks = Looks::default();
+        if let Some(d) = devices {
+            looks.see(&d.audio, &d.display);
+        }
+        looks
+    }
+
+    pub fn see(&mut self, audio: &DeviceFingerprint, display: &DeviceFingerprint) {
+        let Some((on, range)) = &mut self.seen else {
+            self.seen = Some((display.id.clone(), [audio.clone(), audio.clone()]));
+            return;
+        };
+        self.moved |= *on != display.id || !range.iter().all(|o| same_output(o, audio));
+        let says = |o: &DeviceFingerprint| audio_parts(&o.id).map(|(_, ms)| ms);
+        let [least, most] = range;
+        if says_nothing(most) {
+            *range = [audio.clone(), audio.clone()];
+        } else if !says_nothing(audio) {
+            if says(audio) < says(least) {
+                *least = audio.clone();
+            } else if says(audio) > says(most) {
+                *most = audio.clone();
+            }
+        }
     }
 }
 
@@ -1227,6 +1270,49 @@ mod tests {
         let mut s = on();
         let end = check(&says).settle(&mut s, &off, run, false);
         assert_eq!((end, s), (End::DeviceChanged, on()));
+    }
+
+    /// The devices as looked at during a run: its output's own report, and a
+    /// delay that wanders by less than a result over all the looks, are no
+    /// change; anything else is, for good.
+    #[test]
+    fn a_shell_s_looks_say_whether_the_output_changed() {
+        let display = |id: &str| DeviceFingerprint::new(id, id);
+        type Output = fn(u32) -> DeviceFingerprint;
+        let outputs: [Output; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
+        for output in outputs {
+            for (looks, moved) in [
+                (&[200, 215, 230, 215, 200][..], false),
+                (&[0, 0, 200, 230, 195], false),
+                (&[5, 0, 5], false),
+                (&[200, 230, 260, 260, 230, 205], true),
+                (&[230, 215, 200, 190, 200], true),
+                (&[0, 200, 230, 190], true),
+                (&[200, 0, 200], true),
+            ] {
+                let mut seen = Looks::default();
+                for ms in looks {
+                    seen.see(&output(*ms), &display("a"));
+                }
+                assert_eq!(seen.moved, moved, "{looks:?}");
+            }
+        }
+        let on = DeviceProfile {
+            audio: desktop("Odd", 0),
+            display: display("a"),
+        };
+        for (audio, shown, moved) in [
+            (desktop("Odd", 200), "a", false),
+            (desktop("Odd", 0), "b", true),
+            (desktop("Speakers", 0), "a", true),
+        ] {
+            let mut seen = Looks::of(Some(&on));
+            seen.see(&audio, &display(shown));
+            assert_eq!(seen.moved, moved, "{} {shown}", audio.id);
+            let mut seen = Looks::of(None);
+            seen.see(&audio, &display(shown));
+            assert!(!seen.moved, "the first is what it is on");
+        }
     }
 
     /// An output's report that wanders during a run is one output's while it

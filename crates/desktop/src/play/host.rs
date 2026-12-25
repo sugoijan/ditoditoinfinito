@@ -377,9 +377,9 @@ pub struct Host {
     pub refresh_hint: Option<f64>,
     /// The devices as last seen, and the notices about them.
     pub watcher: crate::devices::Watcher,
-    /// They changed during the play by more than its output's report
-    /// coming: what a sound check asks ([`Host::devices_seen`]).
-    check_moved: bool,
+    /// The same looks as a sound check takes them, over the whole play
+    /// ([`Host::devices_seen`]).
+    check_looks: sound_check::Looks,
     /// Calibration's menu, opened again when a test leaves.
     pub menu: Option<MenuFn>,
     /// Goes on from a sound check to where the player was going.
@@ -505,7 +505,7 @@ impl Default for Host {
             unseen: false,
             refresh_hint: None,
             watcher: crate::devices::Watcher::default(),
-            check_moved: false,
+            check_looks: sound_check::Looks::default(),
             menu: None,
             onward: None,
             settings: None,
@@ -730,21 +730,20 @@ impl Host {
 
     /// The devices looked at again (`Watcher::probe`): a change during a
     /// play flags it, an output's own report too, which moves the play's
-    /// clock; one that is more than that is told apart for the sound check.
+    /// clock. A sound check has its own look at them ([`sound_check::Looks`]).
     pub fn devices_seen(
         &mut self,
         audio: Option<DeviceFingerprint>,
         display: Option<DeviceFingerprint>,
     ) {
-        let before = self.watcher.last.clone();
-        if !self.watcher.probe(audio, display) || !self.playing() {
-            return;
+        if self.playing()
+            && let (Some(audio), Some(display)) = (&audio, &display)
+        {
+            self.check_looks.see(audio, display);
         }
-        self.feed.borrow_mut().device_changed = true;
-        let same = before.zip(self.watcher.last.as_ref()).is_some_and(|(b, now)| {
-            b.display.id == now.display.id && sound_check::same_output(&b.audio, &now.audio)
-        });
-        self.check_moved |= !same;
+        if self.watcher.probe(audio, display) && self.playing() {
+            self.feed.borrow_mut().device_changed = true;
+        }
     }
 
     /// A scene's play runs: drawn into a picture in its frame, the
@@ -1602,7 +1601,7 @@ impl Host {
             check,
             &measured,
             ran,
-            self.check_moved,
+            self.check_looks.moved,
             &mut r.prompt.borrow_mut(),
         );
         self.push_prompt(ui, env, &mut r);
@@ -2294,7 +2293,6 @@ impl Host {
             f.device_changed = false;
             f.edges.clear();
         }
-        self.check_moved = false;
         let refresh = r
             .view
             .as_ref()
@@ -2313,6 +2311,7 @@ impl Host {
             request.auto = false;
         }
         let devices = known.then(|| self.watcher.for_play()).flatten();
+        self.check_looks = sound_check::Looks::of(devices.as_ref());
         let purpose = request.purpose();
         if let Some(plays) = &self.plays
             && purpose.corrects_presses(request.auto)

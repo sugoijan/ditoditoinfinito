@@ -81,7 +81,8 @@ impl Made {
         self.say(0.0);
     }
 
-    fn say(&self, latency: f64) {
+    /// It says this one (seconds).
+    pub(crate) fn say(&self, latency: f64) {
         let s = self.state();
         let (last, _) = s.last.as_ref().expect("a stream");
         let mut r = last.published.read().expect("seeded");
