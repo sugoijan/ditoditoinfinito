@@ -860,8 +860,7 @@ async fn read_shared(
     if let Some(store) = job.store.as_deref()
         && job.stage != ddi_ui::state::room::SPOTLIGHT
     {
-        let stop = ddi_ui::state::room::Stop::default();
-        match crate::room_store::song(store, share, progress, &stop).await {
+        match crate::room_store::stage_song(store, share, progress).await {
             Ok(()) => stored = true,
             Err(PreloadProblem::Quota) => {}
             Err(PreloadProblem::Refused) => hold = Some(store),

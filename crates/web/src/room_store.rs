@@ -44,11 +44,24 @@ const ALIVE: &str = "~alive";
 const SHARE_JSON: &str = "~share.json";
 
 /// The room's area this tab keeps: its store's name, the files in it
-/// (`<share>/<path>` and their sizes) and its toucher.
+/// (`<share>/<path>` and their sizes), what stops a stage's song on its way
+/// into it ([`stage_song`]) and its toucher.
 struct Kept {
     store: String,
     files: BTreeMap<String, u64>,
+    stop: Stop,
     _touch: Option<gloo::timers::callback::Interval>,
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        self.stop.stop();
+    }
+}
+
+/// Whether room store `store` is this tab's (else its room was left).
+fn keeps(store: &str) -> bool {
+    KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.store == store))
 }
 
 /// A stage's song in memory ([`hold`]): its share, its files so far by
@@ -90,8 +103,7 @@ fn key(store: &str, share: &str, path: &str) -> String {
 /// Room store `store` kept by this tab: its files known (an area left by a
 /// reload of the same room is used again), touched every minute.
 pub(crate) fn open(store: &str) {
-    let same = KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.store == store));
-    if same {
+    if keeps(store) {
         return;
     }
     let name = store.to_string();
@@ -106,6 +118,7 @@ pub(crate) fn open(store: &str) {
         *k = Some(Kept {
             store: name.clone(),
             files: BTreeMap::new(),
+            stop: Stop::default(),
             _touch: Some(toucher),
         })
     });
@@ -146,9 +159,11 @@ async fn sizes_of(db: &Db, keys: &[String]) -> BTreeMap<String, u64> {
         .collect()
 }
 
-/// The area marked alive now.
+/// The area marked alive now, while it is this tab's.
 async fn touch(store: &str) {
-    if let Ok(db) = Db::open().await {
+    if let Ok(db) = Db::open().await
+        && keeps(store)
+    {
         let _ = db
             .write(vec![Write::Put {
                 store: idb::FILES,
@@ -278,7 +293,7 @@ pub(crate) async fn hold(
     if held(song_id, file).is_some() {
         return Ok(());
     }
-    if !KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.store == store)) {
+    if !keeps(store) {
         return Err(PreloadProblem::Stopped);
     }
     let (share, _) = crate::share::parse_song_id(song_id).ok_or(PreloadProblem::Download)?;
@@ -397,7 +412,9 @@ fn not_kept(e: &str) -> PreloadProblem {
     }
 }
 
-/// `value` put at the area's `share`/`path`, its size `size`.
+/// `value` put at the area's `share`/`path`, its size `size`;
+/// [`PreloadProblem::Stopped`] once the area is not this tab's (its room
+/// left, and what it held deleted).
 async fn put(
     db: &Db,
     store: &str,
@@ -406,6 +423,9 @@ async fn put(
     value: wasm_bindgen::JsValue,
     size: u64,
 ) -> Result<(), PreloadProblem> {
+    if !keeps(store) {
+        return Err(PreloadProblem::Stopped);
+    }
     if over_quota(size) {
         return Err(PreloadProblem::Quota);
     }
@@ -481,6 +501,21 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
         banner,
         bytes,
     })
+}
+
+/// [`song`] for a stage, stopped where the room is left.
+pub(crate) async fn stage_song(
+    store: &str,
+    share: &str,
+    progress: &dyn Fn(f64, f64),
+) -> Result<(), PreloadProblem> {
+    let stop = KEPT.with_borrow(|k| {
+        k.as_ref()
+            .filter(|k| k.store == store)
+            .map(|k| k.stop.clone())
+    });
+    let stop = stop.ok_or(PreloadProblem::Stopped)?;
+    song(store, share, progress, &stop).await
 }
 
 /// Room song `share` downloaded into the area: its chart, music and
