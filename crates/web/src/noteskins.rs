@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Blob, ImageBitmap};
 
+use crate::queue::Queue;
 use crate::web::idb::{self, Db, Write};
 
 /// A skin folder: imported, as stored, or bundled.
@@ -117,9 +118,12 @@ pub(crate) fn kept_file(path: &str) -> bool {
     .any(|e| lower.ends_with(e))
 }
 
-/// The bundled skins, from `noteskins/index.json` (fetched once; a
-/// failure is not kept, the next call tries again).
+/// The bundled skins, from `noteskins/index.json` (fetched once, also for
+/// those who ask while it is on its way; a failure is not kept, the next
+/// call tries again).
 pub(crate) async fn bundled() -> Result<Vec<StoredSkin>, String> {
+    let queue = BUNDLED_QUEUE.with(Queue::clone);
+    let _front = queue.front().await;
     if let Some(skins) = BUNDLED_SKINS.with(|b| b.borrow().clone()) {
         return Ok(with_session_stops(skins));
     }
@@ -174,6 +178,8 @@ pub(crate) async fn bundled_or_none() -> Vec<StoredSkin> {
 thread_local! {
     /// The bundled skins, once read.
     static BUNDLED_SKINS: RefCell<Option<Vec<StoredSkin>>> = const { RefCell::new(None) };
+    /// Who may read them ([`bundled`]).
+    static BUNDLED_QUEUE: Queue = Queue::default();
 }
 
 /// Bundled skins whose Lua is off for the session (struck twice,

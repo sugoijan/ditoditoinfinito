@@ -13,10 +13,11 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use ddi_render::texture_cache::{TextureId, TextureKey};
 use wasm_bindgen::JsCast;
-use web_sys::Blob;
+use web_sys::{Blob, ImageBitmap};
 
 thread_local! {
     /// Files already in memory, by the source they stand for: the play's
@@ -68,29 +69,86 @@ pub(crate) fn is_kept(source: &str) -> bool {
     KEPT.with(|k| k.borrow().contains_key(source))
 }
 
-/// Starts loading texture `id`; the screen gets the result.
-pub(crate) fn load(id: TextureId, key: TextureKey, limit: u32) {
-    // Options' field preview is drawn, not loaded (`crate::field_preview`
-    // puts it in the cache itself): no fetch, no failure.
-    if &*key.source == ddi_ui::screens::options::FIELD_PREVIEW {
-        return;
-    }
-    REQUESTED.with(|p| p.set(p.get() + 1));
-    wasm_bindgen_futures::spawn_local(async move {
-        let result = decode(&key, limit).await;
-        if let Some(ms) = delay_ms() {
-            gloo::timers::future::TimeoutFuture::new(ms).await;
+/// Starts loading the textures of `requests`, each source read and decoded
+/// once for all the sizes asked of it here; the screen gets the results.
+pub(crate) fn load(requests: Vec<(TextureId, TextureKey)>, limit: u32) {
+    let mut sources: Vec<(Arc<str>, Sizes)> = Vec::new();
+    for (id, key) in requests {
+        // Options' field preview is drawn, not loaded (`crate::field_preview`
+        // puts it in the cache itself): no fetch, no failure.
+        if &*key.source == ddi_ui::screens::options::FIELD_PREVIEW {
+            continue;
         }
-        super::screen::texture_decoded(id, result);
-        DONE.with(|p| p.set(p.get() + 1));
-    });
+        REQUESTED.with(|p| p.set(p.get() + 1));
+        let side = match key.max_side {
+            0 => limit,
+            s => s.min(limit),
+        };
+        match sources.iter_mut().find(|(s, _)| *s == key.source) {
+            Some((_, sizes)) => sizes.push((id, side)),
+            None => sources.push((key.source, vec![(id, side)])),
+        }
+    }
+    for (source, sizes) in sources {
+        wasm_bindgen_futures::spawn_local(load_source(source, sizes));
+    }
 }
 
-async fn decode(key: &TextureKey, limit: u32) -> Result<web_sys::ImageBitmap, String> {
-    let kept = KEPT.with(|k| k.borrow().get(&*key.source).cloned());
-    let blob = match key.source.strip_prefix("files:") {
-        _ if kept.is_some() => kept.expect("checked"),
-        Some(file) => {
+/// An image's file, read.
+enum File {
+    /// Decoded by the browser.
+    Image(Blob),
+    /// An SVG's text and what its check found, drawn at each size.
+    Drawing(String, ddi_noteskin::svg::Checked),
+}
+
+/// The textures one source is loaded for, each with its longest side.
+type Sizes = Vec<(TextureId, u32)>;
+
+/// Loads `source` for `sizes`.
+async fn load_source(source: Arc<str>, sizes: Sizes) {
+    let whole = match (read(&source).await, &sizes[..]) {
+        (Ok(File::Drawing(text, checked)), _) => {
+            for (id, side) in sizes {
+                let scale = f64::from(side) / f64::from(checked.size.0.max(checked.size.1));
+                let (text, size) = (text.clone(), checked.raster_size(scale));
+                wasm_bindgen_futures::spawn_local(
+                    async move { done(id, draw(text, size).await).await },
+                );
+            }
+            return;
+        }
+        (Ok(File::Image(blob)), &[(id, side)]) => {
+            return done(id, super::image::decode(&blob, side).await).await;
+        }
+        (Ok(File::Image(blob)), _) => super::image::whole(&blob).await,
+        (Err(e), _) => Err(e),
+    };
+    for (id, side) in sizes {
+        let result = match &whole {
+            Ok(whole) => super::image::scaled(whole, side).await,
+            Err(e) => Err(e.clone()),
+        };
+        done(id, result).await;
+    }
+    if let Ok(whole) = whole {
+        whole.close();
+    }
+}
+
+/// Texture `id` is in, or failed: the screen's.
+async fn done(id: TextureId, result: Result<ImageBitmap, String>) {
+    if let Some(ms) = delay_ms() {
+        gloo::timers::future::TimeoutFuture::new(ms).await;
+    }
+    super::screen::texture_decoded(id, result);
+    DONE.with(|p| p.set(p.get() + 1));
+}
+
+async fn read(source: &str) -> Result<File, String> {
+    let blob = match (kept(source), source.strip_prefix("files:")) {
+        (Some(kept), _) => kept,
+        (_, Some(file)) => {
             let db = super::idb::Db::open().await?;
             db.get("files", file)
                 .await?
@@ -98,34 +156,33 @@ async fn decode(key: &TextureKey, limit: u32) -> Result<web_sys::ImageBitmap, St
                 .dyn_into::<Blob>()
                 .map_err(|_| format!("{file} is not a file"))?
         }
-        None => {
-            let bytes = crate::songs::fetch_bytes(&key.source).await?;
+        _ => {
+            let bytes = crate::songs::fetch_bytes(source).await?;
             BYTES.with(|b| b.set(b.get() + bytes.len() as u64));
             super::files::bytes_blob(&bytes, "")?
         }
     };
-    let side = match key.max_side {
-        0 => limit,
-        s => s.min(limit),
-    };
-    if key.source.to_ascii_lowercase().ends_with(".svg") || blob.type_() == "image/svg+xml" {
+    if source.to_ascii_lowercase().ends_with(".svg") || blob.type_() == "image/svg+xml" {
         if blob.size() > ddi_noteskin::svg::MAX_SVG as f64 {
             return Err("the SVG is too large".into());
         }
         let bytes = super::files::blob_bytes(&blob).await?;
         let text = String::from_utf8(bytes).map_err(|_| "the SVG is not text")?;
         let checked = ddi_noteskin::svg::check_svg(&text)?;
-        let scale = f64::from(side) / f64::from(checked.size.0.max(checked.size.1));
-        let size = checked.raster_size(scale);
-        if let Ok(value) =
-            wasm_bindgen_futures::JsFuture::from(super::svg::rasterise(text.clone(), size)).await
-            && let Some((bitmap, _)) = super::svg::drawn(&value)
-        {
-            return Ok(bitmap);
-        }
-        return super::image::rasterise_svg(&text, size).await;
+        return Ok(File::Drawing(text, checked));
     }
-    super::image::decode(&blob, side).await
+    Ok(File::Image(blob))
+}
+
+/// The SVG `text`, checked, drawn at `size`.
+async fn draw(text: String, size: (u32, u32)) -> Result<ImageBitmap, String> {
+    if let Ok(value) =
+        wasm_bindgen_futures::JsFuture::from(super::svg::rasterise(text.clone(), size)).await
+        && let Some((bitmap, _)) = super::svg::drawn(&value)
+    {
+        return Ok(bitmap);
+    }
+    super::image::rasterise_svg(&text, size).await
 }
 
 fn delay_ms() -> Option<u32> {

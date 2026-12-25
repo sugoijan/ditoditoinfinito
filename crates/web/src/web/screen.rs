@@ -653,9 +653,7 @@ pub(crate) fn prepare_textures(gfx: &Gfx) {
         return;
     };
     with(|s| s.to_close.extend(copied));
-    for (id, key) in requests {
-        super::textures::load(id, key, limit);
-    }
+    super::textures::load(requests, limit);
 }
 
 /// Images a page copied to the device (`copy_external_image_to_texture`):
