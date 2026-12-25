@@ -51,7 +51,11 @@ pub fn heard(length: f64) -> f64 {
 
 /// Kept on both sides of what a preview plays, seconds: what a browser
 /// that plays it at another rate reads past its end, and the parts of a
-/// sample that rounding moves.
+/// sample that rounding moves. At another rate Chrome and WebKit add up
+/// where they read, rounded the coarser the further into a buffer it is:
+/// the whole decode drifts from the exact place more than its part does,
+/// by far less than a sample, and more the later the preview starts (no
+/// bound is promised).
 const SPARE: f64 = 0.1;
 
 /// The part of a decoded song its preview plays ([`part`]).
