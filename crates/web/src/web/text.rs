@@ -71,8 +71,9 @@ thread_local! {
     /// Called when a face finishes loading; dropped once they answer
     /// false (their page is gone).
     static WAKERS: RefCell<Vec<Box<dyn Fn() -> bool>>> = RefCell::new(Vec::new());
-    /// The staging canvas, while a rasterizer has it.
-    static STAGING: RefCell<Weak<Staging>> = const { RefCell::new(Weak::new()) };
+    /// The staging canvas read back and the one that is not (its index
+    /// [`Staging::read_back`]), while a rasterizer has it.
+    static STAGING: RefCell<[Weak<Staging>; 2]> = const { RefCell::new([Weak::new(), Weak::new()]) };
     /// [`blank_reads`].
     static BLANK_READS: Cell<Option<u32>> = const { Cell::new(None) };
 }
@@ -323,12 +324,13 @@ impl Staging {
     /// painter made again on a new device would draw nothing until it is
     /// restored, if it ever is).
     fn shared(read_back: bool) -> Result<Rc<Staging>, String> {
-        let kept = STAGING.with_borrow(Weak::upgrade);
-        if let Some(kept) = kept.filter(|s| s.read_back == read_back && !s.lost()) {
+        let kind = usize::from(read_back);
+        let kept = STAGING.with_borrow(|s| s[kind].upgrade());
+        if let Some(kept) = kept.filter(|s| !s.lost()) {
             return Ok(kept);
         }
         let made = Staging::new(read_back)?;
-        STAGING.set(Rc::downgrade(&made));
+        STAGING.with_borrow_mut(|s| s[kind] = Rc::downgrade(&made));
         Ok(made)
     }
 
