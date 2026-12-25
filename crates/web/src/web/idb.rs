@@ -76,27 +76,11 @@ impl Write {
 }
 
 fn err(context: &str, e: impl Into<JsValue>) -> String {
-    let e: JsValue = e.into();
-    let text = e
-        .dyn_ref::<js_sys::Error>()
-        .map(|e| String::from(e.message()))
-        .or_else(|| {
-            e.dyn_ref::<web_sys::DomException>()
-                .map(|e| format!("{}: {}", e.name(), e.message()))
-        })
-        .unwrap_or_else(|| format!("{e:?}"));
-    format!("{context}: {text}")
+    format!("{context}: {}", super::error_words(&e.into()))
 }
 
-/// Why a write was not kept.
-fn not_written(e: JsValue) -> String {
-    let e = err("writing the song library", e);
-    if e.contains("QuotaExceeded") {
-        "the browser ran out of storage for imported songs, noteskins and announcers".to_string()
-    } else {
-        e
-    }
-}
+/// What a write that was not kept was doing.
+const WRITING: &str = "writing the song library";
 
 /// Resolves with the request's result once it fires `success`, rejects on
 /// `error`. The listeners are removed when the future is dropped, so a
@@ -130,11 +114,12 @@ async fn request(req: &IdbRequest) -> Result<JsValue, JsValue> {
     result
 }
 
-/// Resolves when the transaction commits, rejects when it fails: with the
-/// error of the first request that failed, or as it aborts with its own
-/// (no storage left as it commits). A failed request's `error` bubbles
-/// here before the `abort` it brings, and is not waited past: WebKit can
-/// leave a transaction there, with neither `abort` nor `complete`
+/// Resolves when the transaction commits, rejects when it fails: with its
+/// own error where it has one (no storage left, as it commits or before,
+/// which ends its requests with a mere `AbortError`), else with that of
+/// the first request that failed. A failed request's `error` bubbles here
+/// before the `abort` it brings, and is not waited past: WebKit can leave
+/// a transaction there, with neither `abort` nor `complete`
 /// ([`Db::try_file`]).
 async fn complete(tx: &IdbTransaction) -> Result<(), JsValue> {
     let mut listeners = Vec::new();
@@ -151,9 +136,10 @@ async fn complete(tx: &IdbTransaction) -> Result<(), JsValue> {
             );
         };
         let failed = fail.clone();
+        let t = tx.clone();
         listeners.push(EventListener::once(tx, "error", move |e| {
             let request = e.target().and_then(|t| t.dyn_into::<IdbRequest>().ok());
-            failed(request.and_then(|r| r.error().ok().flatten()));
+            failed(t.error().or_else(|| request?.error().ok().flatten()));
         }));
         let t = tx.clone();
         listeners.push(EventListener::once(tx, "abort", move |_| fail(t.error())));
@@ -266,16 +252,9 @@ impl Db {
                 }
             }
         });
-        let db = request(&open).await.map_err(|e| {
-            let e = err("opening the song library", e);
-            // This tab's code is older than the library (the game was
-            // updated in another tab).
-            if e.contains("VersionError") {
-                "the game was updated in another tab; reload this one".to_string()
-            } else {
-                e
-            }
-        })?;
+        let db = request(&open)
+            .await
+            .map_err(|e| err("opening the song library", e))?;
         Ok(db.unchecked_into())
     }
 
@@ -442,11 +421,7 @@ impl Db {
             let full = e
                 .dyn_ref::<web_sys::DomException>()
                 .is_some_and(|e| e.name() == "QuotaExceededError");
-            if full {
-                not_written(e)
-            } else {
-                err(FILES_REFUSED, e)
-            }
+            err(if full { WRITING } else { FILES_REFUSED }, e)
         })?;
         // Taken back by the abort, never by a delete: of a file put and
         // deleted in one transaction, WebKit gives the bytes to the next
@@ -497,8 +472,8 @@ impl Db {
         });
         if let Err(e) = issued {
             let _ = tx.abort();
-            return Err(err("writing the song library", e));
+            return Err(err(WRITING, e));
         }
-        complete(&tx).await.map_err(not_written)
+        complete(&tx).await.map_err(|e| err(WRITING, e))
     }
 }

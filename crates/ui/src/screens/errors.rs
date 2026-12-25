@@ -33,6 +33,9 @@ pub enum FailureKind {
     Unsupported,
     /// The browser keeps no files for the game ([`FILES_REFUSED`]).
     FilesRefused,
+    /// The library was opened by a newer version of the game in another
+    /// tab: this page is the older one.
+    Updated,
 }
 
 /// What the web's song library says where a trial showed that the browser
@@ -47,6 +50,9 @@ pub fn kind_of(raw: &str) -> Option<FailureKind> {
     let has = |needles: &[&str]| needles.iter().any(|n| raw.contains(n));
     if raw.contains(FILES_REFUSED) {
         return Some(FilesRefused);
+    }
+    if raw.contains("VersionError") {
+        return Some(Updated);
     }
     // Most specific first: a quota error is also a DOM error, a timeout
     // also a network one.
@@ -136,6 +142,7 @@ pub fn failure(kind: FailureKind, detail: &str) -> UiText {
         FailureKind::Unreadable => m::unreadable(detail),
         FailureKind::Unsupported => m::unsupported(detail),
         FailureKind::FilesRefused => m::files_refused(),
+        FailureKind::Updated => m::updated(),
     }
 }
 
@@ -178,6 +185,16 @@ mod tests {
                 "writing the song library: JsValue(QuotaExceededError: …)",
                 Some(Full),
             ),
+            // As the web's song library says them (`error_words`).
+            ("writing the song library: QuotaExceededError", Some(Full)),
+            (
+                "opening the song library: VersionError: The requested version (6) is less than the existing version (7).",
+                Some(Updated),
+            ),
+            (
+                "indexedDB: SecurityError: The operation is insecure.",
+                Some(Denied),
+            ),
             ("No such file or directory (os error 2)", Some(NotFound)),
             ("Permission denied (os error 13)", Some(Denied)),
             (
@@ -215,8 +232,14 @@ mod tests {
         );
         let e = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "nope");
         assert_eq!(&*io_error_text(&e), "access was refused (nope)");
+        let updated = "opening the song library: VersionError: …";
+        assert_eq!(
+            &*error_text(updated),
+            "the game was updated in another tab, so load this page again"
+        );
         ddi_l10n::set_language("ja");
         assert!(error_text("QuotaExceededError").starts_with("保存容量"));
+        assert!(error_text(updated).starts_with("ほかのタブ"));
         ddi_l10n::set_language("en");
     }
 }

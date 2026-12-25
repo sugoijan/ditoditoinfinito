@@ -22,6 +22,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
+use ddi_ui::screens::errors::{FailureKind, kind_of};
 use ddi_ui::state::room::{Listing, PreloadProblem, Stop};
 use wasm_bindgen::JsCast;
 use web_sys::Blob;
@@ -312,7 +313,7 @@ async fn put(
     }])
     .await
     .map_err(|e| {
-        if e.contains("ran out of storage") || e.contains("Quota") {
+        if kind_of(&e) == Some(FailureKind::Full) {
             PreloadProblem::Quota
         } else {
             ddi_log::warn!(

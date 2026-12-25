@@ -46,6 +46,11 @@ errors-unsupported = this is not supported here ({ $detail })
 # Alone, without what the browser said.
 errors-files-refused = the browser did not let the game store the files, which can happen in a private window
 
+# The game was opened in another tab since, in a newer version, and this
+# tab's older version can no longer read the songs. Alone, without what the
+# browser said.
+errors-updated = the game was updated in another tab, so load this page again
+
 ## Why a song cannot be played, after "The song failed to load:"
 ## (prompt-song-failed): a clause, so beginning in lower case where the
 ## language has case.
