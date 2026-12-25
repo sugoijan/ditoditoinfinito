@@ -1860,7 +1860,7 @@ mod tests {
                     // The run's play keeps what it is on.
                     Settings::touch_profile(&mut s.audio_profiles, &now, 0.0).last_seen = 5.0;
                     let end = c.settle(&mut s, &measured(verdict, 0.1), ran(&now), false);
-                    assert_ne!(end, NOT_NEEDED, "{}", now.id);
+                    assert!(!matches!(end, End::NotNeeded { .. }), "{}", now.id);
                     assert_eq!((s.audio_profiles.len(), &c.output), (1, &now));
                     let p = &s.audio_profiles[0];
                     assert_eq!(
