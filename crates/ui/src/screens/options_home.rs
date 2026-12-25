@@ -35,7 +35,7 @@ use super::super::{footer, frame, ground, left, right};
 use super::{LEVEL_ITEM, OptionsCall, OptionsScreen, View};
 use crate::gesture::Gesture;
 use crate::hit;
-use crate::look::{Spec, call, quad_at};
+use crate::look::{self, Spec, call, quad_at};
 use crate::nav::{Focusable, MenuAction};
 use crate::request::{EnterKey, InputHints, InputMode};
 use crate::screen::{Cx, Handled, Input};
@@ -325,8 +325,7 @@ impl OptionsScreen {
             self.found_actor()
         };
         let mut clip = frame("HomeArea", vec![inner]);
-        // Room for the focused tile's ring.
-        clip.clip = Some([-6.0, -6.0, w + 6.0, h + 6.0]);
+        clip.clip = Some(look::ring_clip([w, h]));
         call(&mut clip, "xy", &[x, y]);
         clip
     }

@@ -1890,8 +1890,8 @@ impl Screen for ChooserDialog {
         self.reveal(self.focus);
         let grid = self.grid(cx);
         let mut clip = frame("GridClip", vec![grid]);
-        // Room for the focused tile's ring.
-        clip.clip = Some([-8.0, -8.0, gw + 8.0, self.room + 4.0]);
+        // Room for the focused tile's ring, a little out of the grid.
+        clip.clip = Some([-8.0, -8.0, gw + 8.0, self.room + 8.0]);
         call(&mut clip, "xy", &[x + PAD, top]);
         children.push(clip);
         let mut root = super::dialog::dialog_root(children);

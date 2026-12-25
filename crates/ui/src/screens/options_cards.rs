@@ -936,8 +936,7 @@ impl OptionsScreen {
         let mut f = frame("Rows", children);
         call(&mut f, "y", &[-self.scroll]);
         let mut clip = frame("RowsClip", vec![f]);
-        // Room for the focused card's ring.
-        clip.clip = Some([-6.0, -6.0, w + 6.0, h + 6.0]);
+        clip.clip = Some(look::ring_clip([w, h]));
         call(&mut clip, "xy", &[x, y]);
         clip
     }

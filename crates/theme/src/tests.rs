@@ -1870,6 +1870,115 @@ fn the_selected_rows_outline_is_drawn_over_the_next_row() {
     }
 }
 
+/// How far the live outline drawn last reaches past the clip it is drawn
+/// in: left, top, right, bottom (nothing: it is whole, or in no clip).
+fn outline_cut(h: &Harness) -> Option<[f32; 4]> {
+    use ddi_actor::Drawn;
+    let mut clips = Vec::new();
+    let mut cut = None;
+    for d in &h.drawn {
+        match d {
+            Drawn::ClipPush(c) => clips.push(c.scissor),
+            Drawn::ClipPop => {
+                clips.pop();
+            }
+            Drawn::Quad(q) if q.shape.vivid.is_some_and(|v| v.evolution_speed == 8.0) => {
+                let Some(clip) = clips.last() else { continue };
+                let m = q.transform;
+                let (w, h) = ((m[0] / 2.0).abs(), (m[3] / 2.0).abs());
+                let past = [
+                    clip[0] - (m[4] - w),
+                    clip[1] - (m[5] - h),
+                    m[4] + w - clip[2],
+                    m[5] + h - clip[3],
+                ];
+                if past.iter().any(|p| *p > 0.1) {
+                    cut = Some(past.map(|p| p.max(0.0)));
+                }
+            }
+            _ => {}
+        }
+    }
+    cut
+}
+
+/// Round SM: the outline of what has the focus is whole in every list
+/// that cuts its rows: at the list's first row (an upright phone's song
+/// select took its top edge off), at its last, and at each on the way
+/// down and up again, where the row stands at the list's edge.
+#[test]
+fn the_outline_is_whole_at_a_clipped_lists_edges() {
+    use ddi_ui::state::room::RoomClient;
+    type Open<'a> = (&'a str, &'a dyn Fn(&mut Harness, &Env));
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    // Twelve songs, so that the last row is in reach: in no pack, a song
+    // the first row; or each in its own, the rows the packs' headers.
+    let songs = |packs: bool| {
+        let mut d = sample::select();
+        d.songs.truncate(12);
+        for (i, song) in d.songs.iter_mut().enumerate() {
+            song.pack = packs.then(|| format!("Pack {i:02}"));
+        }
+        d
+    };
+    let select = |h: &mut Harness, e: &Env, packs: bool| {
+        h.push(ddi_ui::screens::select::SelectScreen::new(
+            e.clone(),
+            songs(packs),
+            None,
+            Rc::new(|_, _, _: &Env, _| {}),
+            Rc::new(|_, _| {}),
+        ));
+    };
+    let opens: [Open; 7] = [
+        ("songs", &|h, e| select(h, e, false)),
+        ("packs", &|h, e| select(h, e, true)),
+        ("songs in packs", &|h, e| {
+            h.push(sample::select_screen(e, None))
+        }),
+        ("a room's songs", &|h, e| {
+            h.push(sample::room_select(
+                e,
+                RoomClient::shared(0, 1),
+                songs(false),
+            ))
+        }),
+        ("Settings", &|h, e| h.push(sample::options_screen(e, None))),
+        ("a section", &|h, e| {
+            h.push(sample::options_section_screen(e, None))
+        }),
+        ("a page", &|h, e| {
+            h.push(sample::credits_page(e, &screens::credits::sample()))
+        }),
+    ];
+    let mut cuts = Vec::new();
+    for (size, design) in [
+        ([390.0, 844.0], COMPACT),
+        ([844.0, 390.0], COMPACT),
+        ([1280.0, 720.0], DESIGN),
+    ] {
+        for (name, open) in opens {
+            let mut h = harness(size, design);
+            open(&mut h, &env);
+            h.run(0.5);
+            let mut drawn = active_count(&h);
+            let walk = [("ArrowDown", 14), ("ArrowUp", 16)];
+            let keys = walk.iter().flat_map(|&(k, n)| std::iter::repeat_n(k, n));
+            for (step, key) in keys.enumerate() {
+                h.key(key, key);
+                h.run(0.5);
+                drawn += active_count(&h);
+                if let Some(past) = outline_cut(&h) {
+                    cuts.push(format!("{name} at {size:?}, step {step}: {past:?}"));
+                }
+            }
+            assert!(drawn > 12, "{name} at {size:?}: {drawn} outlines");
+        }
+    }
+    assert!(cuts.is_empty(), "{cuts:#?}");
+}
+
 /// Round SF (checking the commit before): the selected row drawn over
 /// the others takes no tap meant for the row under it. A click or a tap
 /// on that row, at its middle or just under the selected row, selects
@@ -2564,6 +2673,9 @@ fn song_selects_footer_hints_never_overlap() {
 /// banners smaller than their places), and a row's title ends nearer its
 /// grade, a drifted row's as far before it as the drift brought it.
 /// Round ST1 moved the wide ones: the footer's link says Settings.
+/// Round SM moved the phone's: its list ends a little over the screen's
+/// edge, and its clip has room for the outline at the first row and the
+/// last.
 #[test]
 fn song_select_draws_in_the_theme_as_pinned() {
     use ddi_ui::screens::select::SelectScreen;
@@ -2632,9 +2744,9 @@ const THEME_PINNED: [u64; 24] = [
     16139039727275870085,
     9411098070714548160,
     16596184721804501198,
-    14104443687203936483,
-    2702764880049156287,
-    3791805471093042694,
+    18052486453960456360,
+    16733548207650805682,
+    5233004041867460039,
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,
@@ -2644,9 +2756,9 @@ const THEME_PINNED: [u64; 24] = [
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,
-    8231656684227529799,
-    8882839260221760681,
-    7243115711895144043,
+    15122221320835942809,
+    15887678379996250293,
+    636552703685331055,
 ];
 
 /// Under "Chart ratings: DDI estimate" every number is the estimate to a

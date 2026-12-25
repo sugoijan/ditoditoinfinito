@@ -1209,9 +1209,7 @@ impl PageScreen {
         let mut content = frame("Content", c);
         call(&mut content, "y", &[-self.scroll]);
         let mut clip = frame("Column", vec![content]);
-        // Wide enough for the active outline around a zone or a button
-        // at the column's edge.
-        clip.clip = Some([-8.0, 0.0, w + 8.0, h]);
+        clip.clip = Some(look::ring_clip([w, h]));
         call(&mut clip, "xy", &[x, y]);
         clip
     }
