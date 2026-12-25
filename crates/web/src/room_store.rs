@@ -486,7 +486,7 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     if let Some(b) = entry.banner.as_ref() {
         let path = ddi_library::share::share_path(b.as_str());
         if let Some(f) = song.files.iter().find(|f| f.path == path) {
-            match fetch_into(store, share, f, &|_| {}, &Stop::default()).await {
+            match fetch_into("low", store, share, f, &|_| {}, &Stop::default()).await {
                 Ok(()) => banner = source(share, &path),
                 // The rest of the listing is worth having without it.
                 Err(PreloadProblem::Refused) => {}
@@ -503,7 +503,8 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     })
 }
 
-/// [`song`] for a stage, stopped where the room is left.
+/// Room song `share` for a stage into the area ([`song_at`]), at the
+/// browser's own priority, stopped where the room is left.
 pub(crate) async fn stage_song(
     store: &str,
     share: &str,
@@ -515,13 +516,26 @@ pub(crate) async fn stage_song(
             .map(|k| k.stop.clone())
     });
     let stop = stop.ok_or(PreloadProblem::Stopped)?;
-    song(store, share, progress, &stop).await
+    song_at("auto", store, share, progress, &stop).await
 }
 
-/// Room song `share` downloaded into the area: its chart, music and
-/// pictures (never a movie), `progress` told the bytes so far of all,
-/// given up where `stop` says so.
+/// Room song `share` downloaded ahead into the area ([`song_at`]), given
+/// up where `stop` says so.
 pub(crate) async fn song(
+    store: &str,
+    share: &str,
+    progress: &dyn Fn(f64, f64),
+    stop: &Stop,
+) -> Result<(), PreloadProblem> {
+    song_at("low", store, share, progress, stop).await
+}
+
+/// Room song `share` downloaded into the area at `priority`
+/// ([`fetch_blob_stopping`]): its chart, music and pictures (never a
+/// movie), `progress` told the bytes so far of all, given up where `stop`
+/// says so.
+async fn song_at(
+    priority: &str,
     store: &str,
     share: &str,
     progress: &dyn Fn(f64, f64),
@@ -541,18 +555,19 @@ pub(crate) async fn song(
             return Err(PreloadProblem::Stopped);
         }
         let before = done;
-        fetch_into(store, share, f, &|got| progress(before + got, total), stop).await?;
+        fetch_into(priority, store, share, f, &|got| progress(before + got, total), stop).await?;
         done += f.bytes.max(0.0);
         progress(done, total);
     }
     Ok(())
 }
 
-/// File `f` of share `share` into the area, unless it is there; told its
-/// bytes so far. Not fetched where the browser keeps no files, or where
+/// File `f` of share `share` into the area, unless it is there, asked for
+/// at `priority`; told its bytes so far. Not fetched where the browser keeps no files, or where
 /// the library cannot be opened (site data blocked, or a newer version of
 /// the game in another tab).
 async fn fetch_into(
+    priority: &str,
     store: &str,
     share: &str,
     f: &ddi_library::share::ShareFileDoc,
@@ -569,7 +584,7 @@ async fn fetch_into(
     db.try_file().await.map_err(|e| not_kept(&e))?;
     let base = crate::share::base();
     let url = ddi_library::share::listed_url(&base, share, 0, f);
-    let blob = fetch_blob_stopping(&url, "low", progress, stop).await?;
+    let blob = fetch_blob_stopping(&url, priority, progress, stop).await?;
     let size = blob.size() as u64;
     put(&db, store, share, &f.path, blob.into(), size).await
 }
