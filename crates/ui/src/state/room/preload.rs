@@ -165,7 +165,11 @@ enum Step<T> {
     Not,
     Asked,
     Done(T),
+    /// Not here, for now: tried again once the link is back.
     Failed,
+    /// The device keeps no files ([`PreloadProblem::Refused`]): never
+    /// tried again.
+    Refused,
 }
 
 impl<T> Step<T> {
@@ -288,7 +292,8 @@ impl RoomClient {
         g.listing = match result {
             Ok(l) => Step::Done(Box::new(l)),
             Err(PreloadProblem::Stopped) => Step::Not,
-            Err(PreloadProblem::Quota | PreloadProblem::Refused) => Step::Failed,
+            Err(PreloadProblem::Quota) => Step::Failed,
+            Err(PreloadProblem::Refused) => Step::Refused,
             Err(PreloadProblem::Download) => match LOAD_RETRY_V0_MS.get(g.listing_tries as usize) {
                 Some(wait) => {
                     g.listing_tries += 1;
@@ -339,7 +344,7 @@ impl RoomClient {
             Ok(()) => Step::Done(()),
             Err(PreloadProblem::Stopped) => Step::Not,
             Err(PreloadProblem::Quota) if again => Step::Failed,
-            Err(PreloadProblem::Refused) => Step::Failed,
+            Err(PreloadProblem::Refused) => Step::Refused,
             Err(PreloadProblem::Quota) => Step::Not,
             Err(PreloadProblem::Download) => match LOAD_RETRY_V0_MS.get(g.tries as usize) {
                 Some(wait) => {
@@ -612,7 +617,8 @@ impl RoomClient {
         }
     }
 
-    /// Songs whose download failed for good are tried again (the link back).
+    /// Songs whose download failed for good are tried again (the link
+    /// back), but those this device refused to keep.
     pub(super) fn preload_again(&mut self) {
         for g in self.ahead.got.values_mut() {
             if g.song == Step::Failed {
@@ -757,7 +763,8 @@ impl RoomClient {
     }
 
     /// The plan's state for the debug state and the tests: each listed
-    /// song's (`listing`, `song`: `not`, `asked`, `done`, `failed`).
+    /// song's (`listing`, `song`: `not`, `asked`, `done`, `failed`,
+    /// `refused`).
     pub fn preload_debug(&self) -> Vec<(RoomSongId, &'static str, &'static str)> {
         fn word<T>(s: &Step<T>) -> &'static str {
             match s {
@@ -765,6 +772,7 @@ impl RoomClient {
                 Step::Asked => "asked",
                 Step::Done(_) => "done",
                 Step::Failed => "failed",
+                Step::Refused => "refused",
             }
         }
         self.ahead

@@ -182,7 +182,8 @@ fn listed_songs_are_downloaded_ahead_and_who_has_them_is_counted() {
 }
 
 /// Where the device keeps no files, a song is asked for once: the plan
-/// tries it no second time, however long the room goes on.
+/// tries it no second time, however long the room goes on, nor when the
+/// link is back after a drop.
 #[test]
 fn a_device_that_keeps_no_files_is_not_asked_again() {
     let clock = ManualClock::new(1_000);
@@ -202,7 +203,13 @@ fn a_device_that_keeps_no_files_is_not_asked_again() {
     uploaded(&server, &alice);
     tick(&clock, &mut [&mut alice, &mut bob], 400);
     let (mut listed, mut asked) = (0, 0);
-    for _ in 0..40 {
+    for i in 0..40 {
+        if i == 20 {
+            assert_eq!((listed, asked), (2, 2));
+            server.borrow_mut().drop_socket(bob.me());
+            tick(&clock, &mut [&mut alice, &mut bob], 0);
+            assert_eq!(bob.link_state(), LinkState::Reconnecting { attempt: 1 });
+        }
         for j in bob.take_preload_jobs() {
             match j {
                 // One read (its banner not kept), one not even that.
@@ -224,6 +231,7 @@ fn a_device_that_keeps_no_files_is_not_asked_again() {
         }
         tick(&clock, &mut [&mut alice, &mut bob], 400);
     }
+    assert_eq!(bob.link_state(), LinkState::Connected);
     assert_eq!((listed, asked), (2, 2));
     assert!(!bob.ahead_quota() && bob.link_notice().is_none());
 }
