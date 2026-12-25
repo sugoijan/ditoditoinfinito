@@ -4326,11 +4326,11 @@ impl Screen for SelectScreen {
         let compact = super::is_compact(&*self.env.look, vp);
         self.reduced = self.env.reduced();
         self.layout = self.side_layout(self.fit_layout([vp.width, vp.height], compact));
-        // A new screen's list is the wide layout's wheel (`new` knows no
-        // viewport): a phone's is placed on its own rows.
-        let wheel = self.list.focus_line().is_some();
+        // `new` knows no viewport and no room: its list is placed for the
+        // design's wheel, and again here where this one is another.
+        let made = self.list.config.clone();
         let root = self.build_tree(cx);
-        if wheel && self.layout.compact {
+        if self.list.config != made {
             self.place_list();
         }
         root

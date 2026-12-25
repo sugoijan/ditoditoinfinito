@@ -2872,7 +2872,9 @@ fn song_selects_footer_hints_never_overlap() {
 /// Round SM moved the phone's: its list ends a little over the screen's
 /// edge, and its clip has room for the outline where that stands at an
 /// edge of it. Round SM3 moved the phone's on the song's ratings: its
-/// rows stand as far apart as a phone's do from the first frame.
+/// rows stand as far apart as a phone's do from the first frame. Round
+/// SM4 moved the first at 1024x768 on them: its chosen row is on the
+/// focus line before a key moves the list.
 #[test]
 fn song_select_draws_in_the_theme_as_pinned() {
     use ddi_ui::screens::select::SelectScreen;
@@ -2935,7 +2937,7 @@ const THEME_PINNED: [u64; 24] = [
     16139039727275870085,
     9411098070714548160,
     16596184721804501198,
-    17970194753357618052,
+    4146891073026814931,
     6040810831248600379,
     14749700397981723206,
     16139039727275870085,

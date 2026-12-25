@@ -2902,15 +2902,8 @@ fn chosen_row(h: &Harness, state: &SharedTheme, what: &str) -> f32 {
     row[1] - list[1]
 }
 
-/// Round SM3: a saved song far down an opened pack shows in the list from
-/// the first frame, on a phone as on a wide window, stays where it is as
-/// the songs' data comes again, and is there again coming back from its
-/// play and as the window changes its layout.
-#[test]
-fn a_saved_song_far_down_its_pack_is_in_the_list_at_the_first_frame() {
-    // As the app opens it: the DDI estimate shown, its rows filled again
-    // as the first frame finds that out.
-    crate::state::ratings::set_mode(crate::state::ratings::Source::Estimate);
+/// [`library`] with a pack of a hundred songs, `far-000` on, the one open.
+fn a_hundred() -> Data {
     let mut data = library();
     let one = data.songs.iter().find(|s| s.id == "u-one").unwrap().clone();
     for i in 0..100 {
@@ -2922,6 +2915,67 @@ fn a_saved_song_far_down_its_pack_is_in_the_list_at_the_first_frame() {
     }
     data.closed = data.songs.iter().map(|s| s.pack.clone()).collect();
     data.closed.retain(|p| p.as_deref() != Some("A Hundred"));
+    data
+}
+
+/// Round SM4: a wide list's chosen row stands on the wheel's focus line
+/// from the first frame, whatever the window's shape (a list is made for
+/// the design's wheel before the window is known), in a CPU practice
+/// room too, whose status line takes its room from the wheel.
+#[test]
+fn a_wide_lists_chosen_row_stands_on_its_line_at_the_first_frame() {
+    use crate::state::ratings::{Source, set_mode};
+    let mut off = Vec::new();
+    let mut data = a_hundred();
+    data.resume = Some(("far-045".into(), Some(0)));
+    for source in [Source::Song, Source::Estimate] {
+        set_mode(source);
+        for size in [
+            [1280.0, 720.0],
+            [1280.0, 800.0],
+            [1440.0, 900.0],
+            [1280.0, 1024.0],
+        ] {
+            for room in [false, true] {
+                let env = env();
+                let state = env.state.clone();
+                let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Mirror);
+                if room {
+                    let room = crate::state::room::RoomClient::shared(0, 1);
+                    h.push(sample::room_select(&env, room, data.clone()));
+                } else {
+                    let open: OpenFn = Rc::new(|_, _| {});
+                    let play: PlayFn = Rc::new(|_, _, _, _| {});
+                    h.push(SelectScreen::new(env, data.clone(), None, play, open));
+                }
+                for time in ["first", "later"] {
+                    h.frame(0.0);
+                    assert_eq!(state.borrow().song, "far-045");
+                    let row = h.ui.bounds(&state.borrow().selected_row.clone().unwrap());
+                    let list = h.ui.bounds("Wheel").unwrap();
+                    let past = row.map(|r| (r[1] + r[3] - list[1] - list[3]) / 2.0);
+                    // A pixel for the gap a row leaves under it.
+                    if past.is_none_or(|p| p.abs() > 1.5) {
+                        off.push(format!("{source:?} {size:?} room {room}, {time}: {past:?}"));
+                    }
+                    h.run(1.0);
+                }
+            }
+        }
+    }
+    assert!(off.is_empty(), "{off:#?}");
+}
+
+/// Round SM3: a saved song far down an opened pack shows in the list from
+/// the first frame, on a phone as on a wide window, stays where it is as
+/// the songs' data comes again, and is there again coming back from its
+/// play and as the window changes its layout.
+#[test]
+fn a_saved_song_far_down_its_pack_is_in_the_list_at_the_first_frame() {
+    // As the app opens it: the DDI estimate shown, its rows filled again
+    // as the first frame finds that out.
+    crate::state::ratings::set_mode(crate::state::ratings::Source::Estimate);
+    let mut data = a_hundred();
     let sizes = [
         ([390.0, 844.0], COMPACT),
         ([844.0, 390.0], COMPACT),

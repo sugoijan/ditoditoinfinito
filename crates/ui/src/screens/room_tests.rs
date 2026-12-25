@@ -5229,15 +5229,17 @@ fn the_rooms_screens_draw_as_pinned() {
 /// four: This room's Stages card is the room's Picks part-way through a
 /// match of that many stages (`options_room_art::stages`). Round SM2
 /// moved the same four: Settings' cards are cut at their area's edge,
-/// where nothing stands with the focus.
+/// where nothing stands with the focus. Round SM4 moved "select" and the
+/// two drawn over it, "players" and "standings": practice's chosen row is
+/// on the focus line of the list under the status line, 20 px further up.
 const PINNED: [(&str, u64); 11] = [
-    ("select", 5436321311824790697),
+    ("select", 3159143320840399367),
     ("settings", 16164398350622114021),
     ("roster", 12841275685131553966),
     ("add", 7972007899023905651),
     ("add-level", 1875662287431740815),
-    ("players", 7171847764628328067),
-    ("standings", 12058842794926005798),
+    ("players", 1871991853773976456),
+    ("standings", 4786041735073997159),
     ("online-select", 11709184829505241454),
     ("online-member", 156942511563482286),
     ("online-players", 1607281157864589186),
