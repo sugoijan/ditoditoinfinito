@@ -275,11 +275,11 @@ impl<'a> Ran<'a> {
     }
 
     /// The output as its presses began to count, where its report came
-    /// only after that. (Not one of a few milliseconds, which moves the
-    /// measure by no more than that.)
+    /// only after that. (Not one of less than a result, which moves the
+    /// measure by no more than a delay that wanders may.)
     fn unreported_among_the_presses(&self) -> Option<&'a DeviceFingerprint> {
         let (counted, ended) = (self.counted?, self.ended?);
-        (reports_late(counted, ended) && !same_audio_device(&counted.id, &ended.id))
+        (reports_late(counted, ended) && !less_than_a_result_apart(&counted.id, &ended.id))
             .then_some(counted)
     }
 }
@@ -1451,6 +1451,42 @@ mod tests {
             let end = check(&of(200)).settle(&mut s, &off, run, false);
             assert_eq!(end, End::Set(0.1));
             one(&s, &[&began, &ended], 0.1, "about the shortest");
+        }
+    }
+
+    /// A first report among the presses that count moves the measure as a
+    /// wander there does: by less than a result it is one output's, kept for
+    /// the id that reports with the unreported its twin; from there on it is
+    /// a change.
+    #[test]
+    fn a_short_first_report_among_the_presses_is_no_more_than_a_wander() {
+        type Output = fn(u32) -> DeviceFingerprint;
+        let outputs: [Output; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
+        for output in outputs {
+            for (ms, kept) in [
+                ([0, 0, 15], Some(15)),
+                ([0, 0, 30], Some(30)),
+                ([200, 200, 230], Some(200)),
+                ([0, 0, 40], None),
+                ([200, 200, 240], None),
+            ] {
+                let [began, counted, ended] = ms.map(output);
+                let run = Ran {
+                    began: Some(&began),
+                    counted: Some(&counted),
+                    ended: Some(&ended),
+                };
+                let (mut s, mut c) = (on(), check(&began));
+                let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
+                let Some(kept) = kept.map(output) else {
+                    assert_eq!((end, s), (End::DeviceChanged, on()), "{ms:?}");
+                    continue;
+                };
+                assert_eq!((end, &c.output), (End::Set(0.1), &kept), "{ms:?}");
+                assert_eq!(s.audio_offset_for(Some(&kept)), 0.1, "{ms:?}");
+                assert_eq!((why(&s, &began), why(&s, &ended)), (None, None));
+                assert_eq!(devices(&s.audio_profiles).count(), 1, "{ms:?}");
+            }
         }
     }
 
