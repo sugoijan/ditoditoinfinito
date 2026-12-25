@@ -29,8 +29,9 @@
 //! - Where it came among the presses that count, some of them hold the
 //!   delay and some do not: the run ends as one whose output changed
 //!   ([`End::DeviceChanged`]), and nothing is kept of it on either id. So
-//!   does a run two of whose readings are of two outputs, or whose report
-//!   went, whatever the shell noticed.
+//!   does a run two of whose readings are of two outputs, whatever the
+//!   shell noticed: on two paths, or on one with a report that went, or
+//!   that moved by as much as the smallest result a check sets.
 //! - Where it is missing at both ends, or the shell cannot say how the
 //!   run ended, the answer and the offset are the unreported id's alone.
 //!   If the press's reading had it, the id that reported has nothing of
@@ -54,7 +55,7 @@
 //!   report came during it.
 //! - The twin is never the output seen last: the one that reported is.
 
-use ddi_engine::calibration::rough::{Measured, Verdict};
+use ddi_engine::calibration::rough::{FLOOR, Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint};
 use serde::{Deserialize, Serialize};
 
@@ -174,10 +175,21 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
     says_nothing(before) && !says_nothing(now) && path(&before.id) == path(&now.id)
 }
 
-/// Whether `now`, read after `before` in one run, is the same output: to a
-/// few milliseconds, or by its report come since.
+/// Whether `now`, seen after `before` in one run, is the same output to the
+/// check: its report has come since, or both say one on the same path less
+/// than a result ([`FLOOR`]) apart, so that no press held as much more delay
+/// than another. (A profile's few milliseconds would be too narrow: a report
+/// may wander during a run.)
 pub fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
-    same_audio_device(&before.id, &now.id) || reports_late(before, now)
+    if same_audio_device(&before.id, &now.id) || reports_late(before, now) {
+        return true;
+    }
+    let (Some((path, was)), Some((now_path, is))) = (audio_parts(&before.id), audio_parts(&now.id))
+    else {
+        return false;
+    };
+    let apart = was.abs_diff(is) as f64 / 1000.0;
+    path == now_path && !says_nothing(now) && apart < FLOOR
 }
 
 /// Whether plays on `a` and on `b` go by two profiles.
@@ -1142,16 +1154,58 @@ mod tests {
         let mut s = on();
         let end = check(&says).settle(&mut s, &off, run, false);
         assert_eq!((end, s), (End::DeviceChanged, on()));
-        // One output's report, a few milliseconds from one reading to the
-        // next.
-        for (began, counted) in [(web(10, 205), web(10, 195)), (web(10, 0), web(10, 205))] {
-            let run = Ran {
-                began: Some(&began),
-                counted: Some(&counted),
-                ended: Some(&says),
-            };
-            let end = check(&says).settle(&mut on(), &off, run, false);
-            assert_eq!(end, End::Set(0.1), "{run:?}");
+    }
+
+    /// An output's report that wanders during a run is one output's while it
+    /// moves the measure by less than a result the check would set; at that,
+    /// or gone, some presses held another delay than the rest.
+    #[test]
+    fn a_report_that_wanders_less_than_a_result_is_one_output_s() {
+        let off = measured(Verdict::Off, 0.1);
+        type Output = fn(u32) -> DeviceFingerprint;
+        let outputs: [Output; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
+        // The three readings, and the one that has the answer, if any.
+        let runs = [
+            ([185, 195, 200], Some(185)),
+            ([205, 195, 200], Some(205)),
+            ([200, 185, 200], Some(200)),
+            ([205, 170, 180], Some(205)),
+            // Its report late, then a wander.
+            ([0, 205, 200], Some(200)),
+            ([0, 185, 200], Some(200)),
+            ([0, 0, 0], Some(0)),
+            // As far as a result, whichever two readings say it.
+            ([185, 230, 230], None),
+            ([185, 230, 185], None),
+            ([200, 200, 160], None),
+            ([170, 190, 210], None),
+            ([0, 180, 220], None),
+            // Its report went.
+            ([200, 200, 0], None),
+            ([200, 0, 0], None),
+            ([200, 0, 200], None),
+        ];
+        for output in outputs {
+            for (ms, kept) in runs {
+                let [began, counted, ended] = ms.map(output);
+                let run = Ran {
+                    began: Some(&began),
+                    counted: Some(&counted),
+                    ended: Some(&ended),
+                };
+                for asked_as in [output(200), output(0)] {
+                    let (mut s, mut c) = (on(), check(&asked_as));
+                    let end = c.settle(&mut s, &off, run, false);
+                    let what = format!("{} {ms:?}", asked_as.id);
+                    let Some(kept) = kept.map(output) else {
+                        assert_eq!((end, &s), (End::DeviceChanged, &on()), "{what}");
+                        continue;
+                    };
+                    assert_eq!(end, End::Set(0.1), "{what}");
+                    let set = s.audio_profiles.iter().find(|p| p.calibrated);
+                    assert_eq!(set.map(|p| &p.id), Some(&kept.id), "{what}");
+                }
+            }
         }
     }
 
