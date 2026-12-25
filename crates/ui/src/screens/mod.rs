@@ -159,6 +159,8 @@ mod room_settings_tests;
 #[cfg(test)]
 mod results_stage_tests;
 pub mod sample;
+#[cfg(test)]
+mod screen_name_tests;
 pub mod select;
 pub mod select_dialogs;
 mod select_navigation;

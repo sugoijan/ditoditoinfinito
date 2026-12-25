@@ -2815,7 +2815,7 @@ impl Screen for PromptScreen {
         } else {
             self.show_loading(root);
         }
-        if self.env.state.borrow().screen != "prompt" {
+        if cx.is_current_screen() && self.env.state.borrow().screen != "prompt" {
             self.publish();
         }
         if self.lit.as_ref().map(Option::as_deref) != Some(cx.focused()) {

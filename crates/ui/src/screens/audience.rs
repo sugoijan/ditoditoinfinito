@@ -1097,6 +1097,13 @@ impl AudienceScreen {
         st.page_items = self.items();
     }
 
+    /// Says which screen this is, and its items.
+    fn say_name(&self) {
+        let mut st = self.env.state.borrow_mut();
+        st.screen = "audience".into();
+        st.page_items = self.items();
+    }
+
     /// Says what the seat shows (`ThemeState::audience`), when anything
     /// it says changed: the client's version, or the counts that move
     /// without it.
@@ -1200,7 +1207,7 @@ impl crate::screen::Screen for AudienceScreen {
         self.time = cx.time();
         self.rain_time = if self.env.reduced() { 0.0 } else { cx.clock() };
         let root = self.tree(cx);
-        self.env.state.borrow_mut().page_items = self.items();
+        self.say_name();
         self.env_publish();
         root
     }
@@ -1300,6 +1307,10 @@ impl crate::screen::Screen for AudienceScreen {
                 self.screen,
                 self.rain_time,
             );
+        }
+        if cx.is_current_screen() && self.env.state.borrow().screen != "audience" {
+            // Back on top of a screen that said its own.
+            self.say_name();
         }
         self.env_publish();
         // The group's draw (round RL4b): the members' reel over the page.

@@ -591,6 +591,7 @@ fn stage_frame(h: &mut Harness, env: &Env, words: ddi_l10n::UiText) {
 
 fn shown(h: &mut Harness, found: &mut BTreeSet<String>) {
     h.run(0.5);
+    super::screen_name_tests::assert_known(h);
     checked(h.texts(), found);
 }
 
@@ -2841,19 +2842,6 @@ fn audience_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<
 /// details, each note.
 fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<String>) {
     use super::find_songs::*;
-    struct Fixed(FindView);
-    impl FindModel for Fixed {
-        fn version(&self) -> u64 {
-            0
-        }
-        fn view(&self) -> FindView {
-            self.0.clone()
-        }
-        fn press(&mut self, _: FindPress, _: &mut crate::screen::Cx) {}
-        fn typed(&mut self, _: String) {}
-        fn tick(&mut self, _: &mut crate::screen::Cx) {}
-        fn leave(&mut self, _: &mut crate::screen::Cx) {}
-    }
     let this = SourceView {
         id: "this-computer".into(),
         name: SourceName::ThisComputer,
@@ -3185,10 +3173,7 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         block_texts(&doc(&view).blocks, &mut texts);
         checked(texts, found);
         let mut h = harness();
-        h.push(screen(
-            env.clone(),
-            Rc::new(std::cell::RefCell::new(Fixed(view))),
-        ));
+        h.push(screen(env.clone(), super::test_kit::fixed_find(view)));
         shown(&mut h, found);
     }
 }

@@ -2404,7 +2404,7 @@ impl Screen for ResultsScreen {
             super::relaid(root, left, cx);
             self.publish();
         }
-        if self.env.state.borrow().screen != "results" {
+        if cx.is_current_screen() && self.env.state.borrow().screen != "results" {
             self.publish();
         }
         self.reveal_step(root, cx);
