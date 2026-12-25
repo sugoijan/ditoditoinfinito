@@ -7,10 +7,12 @@
 //! - WebGPU copies the canvas's dirty rectangle with
 //!   `copyExternalImageToTexture`, which reads the canvas when it is
 //!   called, so the rectangle is cleared right after for the next runs.
-//! - WebGL2: wgpu runs that copy at the next submit, from a source origin
-//!   of zero only (and never from an `OffscreenCanvas`), so the staging
-//!   canvas would be read after it changed. There the rectangle is read
-//!   with `getImageData` and written with `write_texture`, at any origin.
+//! - WebKit's WebGPU sometimes reads it after the call returned: the page
+//!   got what was on the canvas by then, the cleared rectangle, and the
+//!   words were missing from the screen with no error. WebGL2: wgpu runs
+//!   that copy at the next submit, from a source origin of zero only (and
+//!   never from an `OffscreenCanvas`). In both the rectangle is read with
+//!   `getImageData` and written with `write_texture`, at any origin.
 //!
 //! Runs are white, so the page keeps coverage alone (`R8Unorm`): copied
 //! premultiplied, red is alpha. Bundled faces reach the canvas as
@@ -30,6 +32,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use ddi_actor::text::{RunMetrics, TextStyle};
+use ddi_platform::mp3::Browser;
 use ddi_render::atlas::PageRect;
 use ddi_render::text_atlas::{PAGE, RunRasterizer};
 use wasm_bindgen::JsCast;
@@ -65,6 +68,16 @@ thread_local! {
     /// Called when a face finishes loading; dropped once they answer
     /// false (their page is gone).
     static WAKERS: RefCell<Vec<Box<dyn Fn() -> bool>>> = RefCell::new(Vec::new());
+    /// [`blank_reads`].
+    static BLANK_READS: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+/// How many times runs were drawn and what was read back of them for
+/// their page held no ink (words lost: `__DDI_DEBUG.text.blank`); `None`
+/// where nothing was read back (pages copied from the canvas, whose
+/// texels the game never sees).
+pub(crate) fn blank_reads() -> Option<u32> {
+    BLANK_READS.get()
 }
 
 /// Calls `f` each time a face finishes loading (a page drawing only on
@@ -273,8 +286,8 @@ pub(crate) fn load_bundled_font() {
 pub(crate) struct CanvasRasterizer {
     ctx: CanvasRenderingContext2d,
     canvas: HtmlCanvasElement,
-    /// Pages are filled from `getImageData` (WebGL2), not copied from the
-    /// canvas.
+    /// Pages are filled from `getImageData`, not copied from the canvas
+    /// ([`CanvasRasterizer::new`]).
     read_back: bool,
     /// The CSS font last set, and the letter spacing (pixels).
     font: String,
@@ -282,9 +295,11 @@ pub(crate) struct CanvasRasterizer {
 }
 
 impl CanvasRasterizer {
-    /// A staging canvas of a page; `read_back` on WebGL2 (the canvas is
-    /// then kept in memory, `willReadFrequently`).
-    pub(crate) fn new(read_back: bool) -> Result<CanvasRasterizer, String> {
+    /// A staging canvas of a page, for WebGL2 (`gl`) or WebGPU: read back
+    /// on WebGL2 and in WebKit, where a copy may read it late (the canvas
+    /// is then kept in memory, `willReadFrequently`).
+    pub(crate) fn new(gl: bool) -> Result<CanvasRasterizer, String> {
+        let read_back = gl || super::browser() == Browser::WebKit;
         let document = web_sys::window()
             .and_then(|w| w.document())
             .ok_or("no document")?;
@@ -397,19 +412,16 @@ impl RunRasterizer for CanvasRasterizer {
             return;
         }
         if self.read_back {
-            if let Ok(data) =
-                self.ctx
-                    .get_image_data(f64::from(x), f64::from(y), f64::from(w), f64::from(h))
-            {
-                // White runs: coverage is alpha.
-                let alpha: Vec<u8> = data
-                    .data()
-                    .0
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|p| p[3])
-                    .collect();
+            let data = self
+                .ctx
+                .get_image_data(f64::from(x), f64::from(y), f64::from(w), f64::from(h))
+                .map(|d| d.data().0)
+                .unwrap_or_default();
+            // White runs: coverage is alpha.
+            let alpha: Vec<u8> = data.as_chunks::<4>().0.iter().map(|p| p[3]).collect();
+            let blank = alpha.iter().all(|a| *a == 0);
+            BLANK_READS.set(Some(BLANK_READS.get().unwrap_or(0) + u32::from(blank)));
+            if !alpha.is_empty() {
                 queue.write_texture(
                     wgpu::TexelCopyTextureInfo {
                         texture,

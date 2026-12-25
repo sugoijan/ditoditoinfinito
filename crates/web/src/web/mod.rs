@@ -72,6 +72,15 @@ pub(crate) fn testing_number(name: &str) -> Option<f64> {
     testing(name)?.as_f64()
 }
 
+/// The engine of the browser the page runs in.
+pub(crate) fn browser() -> ddi_platform::mp3::Browser {
+    ddi_platform::mp3::Browser::from_user_agent(
+        &web_sys::window()
+            .and_then(|w| w.navigator().user_agent().ok())
+            .unwrap_or_default(),
+    )
+}
+
 thread_local! {
     static AUTOMATED: std::cell::OnceCell<bool> = const { std::cell::OnceCell::new() };
 }

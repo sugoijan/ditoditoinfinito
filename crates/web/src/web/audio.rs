@@ -709,11 +709,7 @@ impl AudioDecoder {
         let Some(first) = mp3::first_frame(bytes) else {
             return;
         };
-        let browser = mp3::Browser::from_user_agent(
-            &web_sys::window()
-                .and_then(|w| w.navigator().user_agent().ok())
-                .unwrap_or_default(),
-        );
+        let browser = super::browser();
         let candidates = first.candidates();
         // The left channel only, room for the first step (it grows if
         // more is needed), not the song.
