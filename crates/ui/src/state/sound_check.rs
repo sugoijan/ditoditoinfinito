@@ -59,14 +59,24 @@
 //! # An output whose delay wanders
 //!
 //! Its readings may differ by less than a result and by more than a
-//! profile's reach: it is one output to this check still, and a play finds
-//! its offset only near the id it is kept under. So its other readings, the
-//! press's and an earlier try's among them, are twins as well: each has the
-//! same answer and the same offset, on the web too, as they say a delay.
-//! Nothing is measured over an offset one of them has already: the output
-//! needs no check ([`End::NotNeeded`]), and that offset is the others' too.
-//! They are one device of the list ([`devices`]) for as long as they say the
-//! same: a later calibration is of the id it ran on alone (PROPOSED).
+//! profile's reach, and a play finds its offset only near the id it is kept
+//! under. Which of them are one output's:
+//!
+//! - What a run itself read, no change noticed: less than a result apart on
+//!   one path, on both shells.
+//! - What was read before the run, as its output was asked about or in an
+//!   earlier try: by that rule only where the id names its output
+//!   (desktop's). The web's names none, and two outputs as near to each
+//!   other share a path there as two readings of one do. Such an id is the
+//!   run's only within a profile's reach of it, or as its unreported twin;
+//!   any other is left as it is, and asked about again.
+//!
+//! They are twins as well: each has the same answer and the same offset, on
+//! the web too, as they say a delay. Nothing is measured over an offset one
+//! of them has already: the output needs no check ([`End::NotNeeded`]), and
+//! that offset is the others' too. They are one device of the list
+//! ([`devices`]) for as long as they say the same: a later calibration is of
+//! the id it ran on alone (PROPOSED).
 
 use ddi_engine::calibration::rough::{FLOOR, Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint, DeviceProfile};
@@ -144,6 +154,14 @@ fn path(id: &str) -> Option<&str> {
     audio_parts(id).map(|(path, _)| path)
 }
 
+/// Whether an audio id is one output's alone: desktop's, which has the
+/// device's name in it. The web's, a rate and a base latency before the
+/// delay, is any output's that says as much. (Told by its form, which a
+/// profile kept without facts has too.)
+fn names_its_output(id: &str) -> bool {
+    path(id).is_some_and(|path| path.split(':').count() > 2)
+}
+
 /// Whether something is known of `output`: calibrated, asked about, or an
 /// offset set by hand, for it or for every output.
 fn known(settings: &Settings, output: &DeviceFingerprint) -> bool {
@@ -219,6 +237,17 @@ fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
     same_audio_device(&before.id, &now.id)
         || reports_late(before, now)
         || (!says_nothing(now) && less_than_a_result_apart(&before.id, &now.id))
+}
+
+/// Whether `before`, an output as it was read before a run, is the one the
+/// run was on: as in one run where its id names it, else only within a
+/// profile's reach or as the unreported twin (the module's head).
+fn known_to_be(before: &DeviceFingerprint, ran_on: &DeviceFingerprint) -> bool {
+    if names_its_output(&before.id) {
+        same_output(before, ran_on)
+    } else {
+        same_audio_device(&before.id, &ran_on.id) || reports_late(before, ran_on)
+    }
 }
 
 /// Whether two ids are of one path, the delays they say less than the
@@ -426,7 +455,8 @@ impl Check {
         }
         .clone();
         let mut others = self.seen_otherwise(&ran, &ran_on);
-        let leave = if same_output(&self.output, &ran_on) {
+        let one_asked_about = (others.iter().chain([&ran_on])).any(|o| o.id == self.output.id);
+        let leave = if one_asked_about {
             apart(settings, &self.output, &ran_on) && known(settings, &ran_on)
         } else {
             let short = |o: &DeviceFingerprint| says_nothing(o) || why(settings, o).is_none();
@@ -491,16 +521,14 @@ impl Check {
         end
     }
 
-    /// The output `ran_on` as it was seen under other ids: in this run,
-    /// before it, or in an earlier try.
+    /// The output `ran_on` as it was seen under other ids: in this run, and
+    /// before it or in an earlier try where those are known to be its.
     fn seen_otherwise(&self, ran: &Ran<'_>, ran_on: &DeviceFingerprint) -> Vec<DeviceFingerprint> {
         let mut others: Vec<DeviceFingerprint> = Vec::new();
-        let seen = [ran.began, ran.counted, ran.ended, Some(&self.output)];
-        for o in seen.into_iter().flatten().chain(&self.failed) {
-            if o.id != ran_on.id
-                && same_output(o, ran_on)
-                && others.iter().all(|other| other.id != o.id)
-            {
+        let read = [ran.began, ran.counted, ran.ended].into_iter().flatten();
+        let before = [&self.output].into_iter().chain(&self.failed);
+        for o in read.chain(before.filter(|o| known_to_be(o, ran_on))) {
+            if o.id != ran_on.id && others.iter().all(|other| other.id != o.id) {
                 others.push(o.clone());
             }
         }
@@ -628,10 +656,9 @@ fn keep_twin(
         return;
     }
     let offset = settings.audio_offset_for(Some(reported));
-    let named = matches!(twin.facts, DeviceFacts::Audio { name: Some(_), .. });
     let p = keep(settings, twin, asked);
     p.last_seen = 0.0;
-    if (named || !says_nothing(twin)) && !p.calibrated {
+    if (names_its_output(&twin.id) || !says_nothing(twin)) && !p.calibrated {
         p.offset = offset;
     }
 }
@@ -681,6 +708,19 @@ mod tests {
             hits: 15,
             misses: 0,
         }
+    }
+
+    /// An output that says so many milliseconds, on the web and on desktop.
+    const SHELLS: [fn(u32) -> DeviceFingerprint; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
+
+    /// Whether it is told its name (desktop's).
+    fn named(output: &DeviceFingerprint) -> bool {
+        matches!(output.facts, DeviceFacts::Audio { name: Some(_), .. })
+    }
+
+    /// What is kept of `output`, and the offset a play on it has.
+    fn kept_of(s: &Settings, output: &DeviceFingerprint) -> Option<(Option<Asked>, f64)> {
+        s.audio_profile(&output.id).map(|p| (p.asked, p.offset))
     }
 
     /// A run on `output` from its beginning to its end.
@@ -1320,9 +1360,7 @@ mod tests {
     #[test]
     fn a_shell_s_looks_say_whether_the_output_changed() {
         let display = |id: &str| DeviceFingerprint::new(id, id);
-        type Output = fn(u32) -> DeviceFingerprint;
-        let outputs: [Output; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
-        for output in outputs {
+        for output in SHELLS {
             for (looks, moved) in [
                 (&[200, 215, 230, 215, 200][..], false),
                 (&[0, 0, 200, 230, 195], false),
@@ -1363,8 +1401,6 @@ mod tests {
     #[test]
     fn a_report_that_wanders_less_than_a_result_is_one_output_s() {
         let off = measured(Verdict::Off, 0.1);
-        type Output = fn(u32) -> DeviceFingerprint;
-        let outputs: [Output; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
         // The three readings, and the one that has the answer, if any.
         let runs = [
             ([185, 195, 200], Some(185)),
@@ -1392,13 +1428,12 @@ mod tests {
                 assert_eq!(why(s, o), None, "{what}: {}", o.id);
                 // (The web's id that says nothing is every output's.)
                 let shared = says_nothing(o) && ids.iter().any(|t| !says_nothing(t));
-                let web = matches!(o.facts, DeviceFacts::Audio { name: None, .. });
-                let want = if shared && web { 0.0 } else { offset };
+                let want = if shared && !named(o) { 0.0 } else { offset };
                 assert_eq!(s.audio_offset_for(Some(o)), want, "{what}: {}", o.id);
             }
             assert_eq!(devices(&s.audio_profiles).count(), 1, "{what}");
         };
-        for output in outputs {
+        for output in SHELLS {
             for (ms, kept) in runs {
                 let [began, counted, ended] = ms.map(output);
                 let run = Ran {
@@ -1437,17 +1472,16 @@ mod tests {
                 }
             }
         }
-        for output in outputs {
+        for output in SHELLS {
             let of = |ms: u32| output(ms);
             let calibrated = |ms: u32| {
                 let mut s = on();
                 Settings::set_profile_offset(&mut s.audio_profiles, &of(ms), 0.045);
                 s
             };
-            // Known already at one of its delays, where the run began, came
-            // to be, or both: that answer is the others' too.
+            // Known already at one of its delays, where the run began or came
+            // to be: that answer is the others' too.
             for (known, asked_as, readings) in [
-                (185, 200, [185, 185, 185]),
                 (185, 200, [185, 200, 200]),
                 (200, 185, [185, 195, 200]),
                 (200, 185, [185, 200, 185]),
@@ -1481,11 +1515,6 @@ mod tests {
             check(&began).settle(&mut s, &off, run, false);
             Settings::set_profile_offset(&mut s.audio_profiles, &began, 0.02);
             assert_eq!(devices(&s.audio_profiles).count(), 2);
-            // A second try's answer is the first's readings' too.
-            let (mut s, mut c) = (on(), check(&ended));
-            c.settle(&mut s, &measured(Verdict::Uneven, 0.0), run, false);
-            assert_eq!(c.settle(&mut s, &off, ran(&ended), false), End::Set(0.1));
-            one(&s, &[&began, &ended], 0.1, "a second try");
             // Another output than the one asked about, its delay about the
             // shortest asked about: measured, as it is one to ask about.
             let (began, ended) = (of(35), of(60));
@@ -1500,15 +1529,87 @@ mod tests {
         }
     }
 
+    /// An id its output was asked about under, less than a result from the
+    /// run's: the run's output where it names it (desktop's). The web's names
+    /// none and may be another's, of which the run says nothing: this one is
+    /// too short to be asked about.
+    #[test]
+    fn an_id_asked_about_is_not_another_s_by_its_delay() {
+        for output in SHELLS {
+            let (asked_as, short) = (output(60), output(25));
+            let mut s = on();
+            let off = measured(Verdict::Off, 0.1);
+            let end = check(&asked_as).settle(&mut s, &off, ran(&short), false);
+            if named(&short) {
+                let set = Some((Some(Asked::Set), 0.1));
+                assert_eq!(end, End::Set(0.1));
+                assert_eq!((kept_of(&s, &short), kept_of(&s, &asked_as)), (set, set));
+            } else {
+                assert_eq!((end, &s), (End::NotNeeded { void: false }, &on()));
+                assert!(why(&s, &asked_as).is_some(), "asked about again");
+            }
+        }
+    }
+
+    /// The same where the run was on one that is known: its offset is the
+    /// other id's too where that names the output, and else nothing is kept.
+    #[test]
+    fn an_id_asked_about_has_a_known_one_s_offset_by_name_alone() {
+        for output in SHELLS {
+            let (asked_as, known) = (output(200), output(185));
+            let mut s = on();
+            Settings::set_profile_offset(&mut s.audio_profiles, &known, 0.045);
+            let before = s.clone();
+            let mut c = check(&asked_as);
+            let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&known), false);
+            assert_eq!((end, c.not_needed), (End::NotNeeded { void: false }, true));
+            assert_eq!(s.audio_profiles[0], before.audio_profiles[0]);
+            if named(&known) {
+                assert_eq!(kept_of(&s, &asked_as), Some((Some(Asked::Fine), 0.045)));
+            } else {
+                assert_eq!(s, before);
+                assert!(why(&s, &asked_as).is_some(), "asked about again");
+            }
+        }
+    }
+
+    /// The same of an earlier try's ids, which had no result: a later try on
+    /// one that says nearly as much answers for them by name alone.
+    #[test]
+    fn an_earlier_try_s_id_has_a_later_one_s_answer_by_name_alone() {
+        for output in SHELLS {
+            for (first, second, other) in [
+                ([200, 200], 180, 200),
+                ([185, 200], 200, 185),
+                ([185, 200], 185, 200),
+            ] {
+                let what = format!("{} {first:?} {second}", output(0).id);
+                let ([began, ended], second, other) =
+                    (first.map(output), output(second), output(other));
+                let run = Ran {
+                    ended: Some(&ended),
+                    ..ran(&began)
+                };
+                let (mut s, mut c) = (on(), check(&began));
+                c.settle(&mut s, &measured(Verdict::TooLate, 0.0), run, false);
+                let failed = Some((Some(Asked::Failed), 0.0));
+                assert_eq!(kept_of(&s, &other), failed, "{what}");
+                let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&second), false);
+                let set = Some((Some(Asked::Set), 0.1));
+                assert_eq!((end, kept_of(&s, &second)), (End::Set(0.1), set), "{what}");
+                let its = if named(&other) { set } else { failed };
+                assert_eq!(kept_of(&s, &other), its, "{what}");
+            }
+        }
+    }
+
     /// A first report among the presses that count moves the measure as a
     /// wander there does: by less than a result it is one output's, kept for
     /// the id that reports with the unreported its twin; from there on it is
     /// a change.
     #[test]
     fn a_short_first_report_among_the_presses_is_no_more_than_a_wander() {
-        type Output = fn(u32) -> DeviceFingerprint;
-        let outputs: [Output; 2] = [|ms| web(10, ms), |ms| desktop("Odd", ms)];
-        for output in outputs {
+        for output in SHELLS {
             for (ms, kept) in [
                 ([0, 0, 15], Some(15)),
                 ([0, 0, 30], Some(30)),
