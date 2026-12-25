@@ -512,12 +512,9 @@ pub(crate) async fn stage_song(
     share: &str,
     progress: &dyn Fn(f64, f64),
 ) -> Result<(), PreloadProblem> {
-    let stop = KEPT.with_borrow(|k| {
-        k.as_ref()
-            .filter(|k| k.store == store)
-            .map(|k| k.stop.clone())
-    });
-    let stop = stop.ok_or(PreloadProblem::Stopped)?;
+    let stop = KEPT
+        .with_borrow(|k| Some(k.as_ref().filter(|k| k.store == store)?.stop.clone()))
+        .ok_or(PreloadProblem::Stopped)?;
     song_at("auto", store, share, progress, &stop).await
 }
 
@@ -565,9 +562,9 @@ async fn song_at(
 }
 
 /// File `f` of share `share` into the area, unless it is there, asked for
-/// at `priority`; told its bytes so far. Not fetched where the browser keeps no files, or where
-/// the library cannot be opened (site data blocked, or a newer version of
-/// the game in another tab).
+/// at `priority`; told its bytes so far. Not fetched where the browser
+/// keeps no files, or where the library cannot be opened (site data
+/// blocked, or a newer version of the game in another tab).
 async fn fetch_into(
     priority: &str,
     store: &str,
