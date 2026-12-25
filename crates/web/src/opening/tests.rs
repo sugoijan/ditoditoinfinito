@@ -601,3 +601,21 @@ fn every_case_fades_once_by_the_cap() {
         }
     }
 }
+
+/// The shell is looked at again only while it fades: never where the page
+/// has none or no style of it, nor under the box that says the page
+/// cannot go on, whatever its opacity.
+#[test]
+fn the_shell_is_looked_at_again_only_while_it_fades() {
+    assert_eq!(Shell::seen(Some((false, "1"))), Shell::Fading);
+    assert_eq!(Shell::seen(Some((false, "0.0164932"))), Shell::Fading);
+    assert_eq!(Shell::seen(Some((false, "0"))), Shell::Faded);
+    for gone in [
+        None,
+        Some((false, "")),
+        Some((true, "1")),
+        Some((true, "0")),
+    ] {
+        assert_eq!(Shell::seen(gone), Shell::Gone, "{gone:?}");
+    }
+}

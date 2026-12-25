@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
-use crate::opening::{FrameIn, Opening, Out, PreloadIn};
+use crate::opening::{FrameIn, Opening, Out, PreloadIn, Shell};
 
 thread_local! {
     /// What the opening decides (`crate::opening`: the bar's reports
@@ -221,20 +221,22 @@ pub(crate) fn drawn() {
 
 /// Lets the shell's art go once the shell has faded out, looked at every
 /// [`FADED_MS`] until then: a page too busy to draw fades later than its
-/// timers say.
+/// timers say. A page without the shell, or one it blocks, is looked at
+/// no more ([`Shell`]).
 fn let_art_go() {
     gloo::timers::callback::Timeout::new(FADED_MS, || {
-        let faded = web_sys::window().and_then(|w| {
+        let look = web_sys::window().and_then(|w| {
             let shell = w.document()?.get_element_by_id("boot-shell")?;
-            w.get_computed_style(&shell)
-                .ok()??
-                .get_property_value("opacity")
-                .ok()
+            let style = w.get_computed_style(&shell).ok()??;
+            let opacity = style.get_property_value("opacity").ok()?;
+            Some((shell.class_list().contains("is-blocked"), opacity))
         });
-        if faded.as_deref() == Some("0") {
-            call("letGo", &[]);
-        } else {
-            let_art_go();
+        match Shell::seen(look.as_ref().map(|(blocked, o)| (*blocked, o.as_str()))) {
+            Shell::Faded => {
+                call("letGo", &[]);
+            }
+            Shell::Fading => let_art_go(),
+            Shell::Gone => {}
         }
     })
     .forget();
