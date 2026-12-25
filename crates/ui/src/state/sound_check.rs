@@ -28,7 +28,8 @@
 //!   before them.)
 //! - Where it came among the presses that count, some of them hold the
 //!   delay and some do not: the run ends as one whose output changed
-//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id. So
+//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id (but
+//!   for an output that needed no check, [`End::NotNeeded`]). So
 //!   does a run two of whose readings are of two outputs, whatever the
 //!   shell noticed: on two paths, or on one with a report that went, or
 //!   that moved by as much as the smallest result a check sets.
@@ -324,15 +325,9 @@ impl Check {
         if device_changed || !ran.on_one_output() {
             return End::DeviceChanged;
         }
-        if let Some(twin) = ran.unreported_among_the_presses() {
-            // (What was known of it before is no try's of this check.)
-            if why(settings, twin).is_some() {
-                self.failed.push(twin.clone());
-            }
-            return End::DeviceChanged;
-        }
         // The measure is of what the run was played with.
         let offset = settings.audio_offset_for(Some(&began)) + measured.mean;
+        let among = ran.unreported_among_the_presses().cloned();
         // A report that came during the run says whose it was.
         let (ran_on, unreported) = match ran.ended.or(ran.counted) {
             Some(last) if reports_late(&began, last) => (last.clone(), Some(began)),
@@ -350,6 +345,13 @@ impl Check {
             }
             self.not_needed = true;
             return End::NotNeeded;
+        }
+        if let Some(twin) = among {
+            // (What was known of it before is no try's of this check.)
+            if why(settings, &twin).is_some() {
+                self.failed.push(twin);
+            }
+            return End::DeviceChanged;
         }
         let before = std::mem::replace(&mut self.output, ran_on);
         let output = &self.output;
@@ -959,6 +961,25 @@ mod tests {
                     assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
                 }
             }
+        }
+        // An output known already under the id it reported needs no check,
+        // measured or not: its twin alone is kept, as after any other run.
+        for (silent, says) in [
+            (web(10, 0), web(10, 200)),
+            (desktop("Odd", 0), desktop("Odd", 205)),
+        ] {
+            let mut s = on();
+            Settings::set_profile_offset(&mut s.audio_profiles, &says, 0.02);
+            let run = Ran {
+                counted: Some(&silent),
+                ..came_late(&silent, &says)
+            };
+            let mut c = check(&silent);
+            let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
+            assert_eq!((end, c.not_needed), (End::NotNeeded, true));
+            assert_eq!(s.audio_offset_for(Some(&says)), 0.02);
+            let twin = s.audio_profile(&silent.id).map(|p| p.asked);
+            assert_eq!(twin, Some(Some(Asked::Fine)));
         }
         // A delay of a step or two, now under the first and now over it,
         // is no report that came: it moves no measure by more than itself.
