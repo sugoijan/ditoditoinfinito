@@ -13,6 +13,7 @@
 
 use std::cell::RefCell;
 
+use ddi_ui::screens::errors::FILES_REFUSED;
 use gloo::events::EventListener;
 use js_sys::{Array, Function, Promise};
 use wasm_bindgen::{JsCast, JsValue};
@@ -68,6 +69,12 @@ pub(crate) enum Write {
     },
 }
 
+impl Write {
+    fn has_file(&self) -> bool {
+        matches!(self, Write::Put { value, .. } if value.is_instance_of::<web_sys::Blob>())
+    }
+}
+
 fn err(context: &str, e: impl Into<JsValue>) -> String {
     let e: JsValue = e.into();
     let text = e
@@ -79,6 +86,16 @@ fn err(context: &str, e: impl Into<JsValue>) -> String {
         })
         .unwrap_or_else(|| format!("{e:?}"));
     format!("{context}: {text}")
+}
+
+/// Why a write was not kept.
+fn not_written(e: JsValue) -> String {
+    let e = err("writing the song library", e);
+    if e.contains("QuotaExceeded") {
+        "the browser ran out of storage for imported songs, noteskins and announcers".to_string()
+    } else {
+        e
+    }
 }
 
 /// Resolves with the request's result once it fires `success`, rejects on
@@ -113,23 +130,33 @@ async fn request(req: &IdbRequest) -> Result<JsValue, JsValue> {
     result
 }
 
-/// Resolves when the transaction commits, rejects when it aborts. A failed
-/// request aborts the transaction; only by `abort` is `tx.error` set (a
-/// request's `error` event bubbles here first, while it is still null).
+/// Resolves when the transaction commits, rejects when it fails: with the
+/// error of the first request that failed, or as it aborts with its own
+/// (no storage left as it commits). A failed request's `error` bubbles
+/// here before the `abort` it brings, and is not waited past: WebKit can
+/// leave a transaction there, with neither `abort` nor `complete`
+/// ([`Db::try_file`]).
 async fn complete(tx: &IdbTransaction) -> Result<(), JsValue> {
     let mut listeners = Vec::new();
     let promise = Promise::new(&mut |resolve: Function, reject: Function| {
         listeners.push(EventListener::once(tx, "complete", move |_| {
             let _ = resolve.call0(&JsValue::NULL);
         }));
-        let t = tx.clone();
-        listeners.push(EventListener::once(tx, "abort", move |_| {
-            let e = t.error().map(JsValue::from);
+        // Whichever comes first settles the promise; the other does nothing.
+        let fail = move |e: Option<web_sys::DomException>| {
+            let e = e.map(JsValue::from);
             let _ = reject.call1(
                 &JsValue::NULL,
                 &e.unwrap_or_else(|| JsValue::from_str("transaction aborted")),
             );
+        };
+        let failed = fail.clone();
+        listeners.push(EventListener::once(tx, "error", move |e| {
+            let request = e.target().and_then(|t| t.dyn_into::<IdbRequest>().ok());
+            failed(request.and_then(|r| r.error().ok().flatten()));
         }));
+        let t = tx.clone();
+        listeners.push(EventListener::once(tx, "abort", move |_| fail(t.error())));
     });
     let result = JsFuture::from(promise).await.map(|_| ());
     drop(listeners);
@@ -158,6 +185,8 @@ thread_local! {
     static OPENING: RefCell<Option<Promise>> = const { RefCell::new(None) };
     /// An open waited for another tab (see [`blocked`]).
     static BLOCKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// This browser keeps files here ([`Db::try_file`]).
+    static KEEPS_FILES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether opening the library is waiting for another tab to close its
@@ -389,6 +418,44 @@ impl Db {
             .collect())
     }
 
+    /// Finds out whether this browser keeps files here, once: before the
+    /// first write with one, a byte put in a transaction of its own.
+    /// Playwright's WebKit refuses files in a context that leaves nothing
+    /// behind, as a private window does, and where the refused put is not
+    /// its transaction's first request, that transaction never ends and
+    /// every later one of the page, reads too, waits behind it for good.
+    /// Here it is the first, and the transaction ends as it should.
+    async fn try_file(&self) -> Result<(), String> {
+        if KEEPS_FILES.get() {
+            return Ok(());
+        }
+        let file = super::files::bytes_blob(&[0], "")?;
+        let tx = self.transaction(&[FILES], IdbTransactionMode::Readwrite)?;
+        let put = tx
+            .object_store(FILES)
+            .and_then(|s| s.put_with_key(&file, &"trial".into()));
+        let tried = match put {
+            Ok(put) => request(&put).await,
+            Err(e) => Err(e),
+        };
+        tried.map_err(|e| {
+            let full = e
+                .dyn_ref::<web_sys::DomException>()
+                .is_some_and(|e| e.name() == "QuotaExceededError");
+            if full {
+                not_written(e)
+            } else {
+                err(FILES_REFUSED, e)
+            }
+        })?;
+        // Taken back by the abort, never by a delete: of a file put and
+        // deleted in one transaction, WebKit gives the bytes to the next
+        // file stored, found once the page is loaded again.
+        let _ = tx.abort();
+        KEEPS_FILES.set(true);
+        Ok(())
+    }
+
     /// Applies every write in one read-write transaction: all or nothing.
     pub(crate) async fn write(&self, writes: Vec<Write>) -> Result<(), String> {
         let mut stores: Vec<&str> = writes
@@ -404,6 +471,9 @@ impl Db {
         stores.dedup();
         if stores.is_empty() {
             return Ok(());
+        }
+        if writes.iter().any(Write::has_file) {
+            self.try_file().await?;
         }
         let tx = self.transaction(&stores, IdbTransactionMode::Readwrite)?;
         let issued = writes.into_iter().try_for_each(|w| -> Result<(), JsValue> {
@@ -429,14 +499,6 @@ impl Db {
             let _ = tx.abort();
             return Err(err("writing the song library", e));
         }
-        complete(&tx).await.map_err(|e| {
-            let e = err("writing the song library", e);
-            if e.contains("QuotaExceeded") {
-                "the browser ran out of storage for imported songs, noteskins and announcers"
-                    .to_string()
-            } else {
-                e
-            }
-        })
+        complete(&tx).await.map_err(not_written)
     }
 }

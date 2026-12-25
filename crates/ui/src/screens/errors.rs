@@ -31,13 +31,23 @@ pub enum FailureKind {
     Unreadable,
     /// This browser or system cannot do it.
     Unsupported,
+    /// The browser keeps no files for the game ([`FILES_REFUSED`]).
+    FilesRefused,
 }
+
+/// What the web's song library says where a trial showed that the browser
+/// refuses to store files (a private window may): what the browser itself
+/// says there names its storage's workings, so [`failure`] leaves it out.
+pub const FILES_REFUSED: &str = "the browser refuses to store files";
 
 /// The kind of failure `raw` (an error as the system wrote it) says,
 /// from the names and codes it carries; `None` when it says none known.
 pub fn kind_of(raw: &str) -> Option<FailureKind> {
     use FailureKind::*;
     let has = |needles: &[&str]| needles.iter().any(|n| raw.contains(n));
+    if raw.contains(FILES_REFUSED) {
+        return Some(FilesRefused);
+    }
     // Most specific first: a quota error is also a DOM error, a timeout
     // also a network one.
     if has(&[
@@ -125,6 +135,7 @@ pub fn failure(kind: FailureKind, detail: &str) -> UiText {
         FailureKind::Timeout => m::timeout(detail),
         FailureKind::Unreadable => m::unreadable(detail),
         FailureKind::Unsupported => m::unsupported(detail),
+        FailureKind::FilesRefused => m::files_refused(),
     }
 }
 
@@ -177,6 +188,13 @@ mod tests {
             ("connection timed out", Some(Timeout)),
             ("HTTP 404 Not Found", Some(NotFound)),
             ("JsValue(NotReadableError: …)", Some(Unreadable)),
+            (
+                &format!("{FILES_REFUSED}: Error preparing Blob/File data"),
+                Some(FilesRefused),
+            ),
+            // The same words of a browser that stores files (one of them
+            // lost before it was stored) say no more than themselves.
+            ("Error preparing Blob/File data", None),
             ("something else", None),
         ] {
             assert_eq!(kind_of(raw), kind, "{raw}");
@@ -191,6 +209,10 @@ mod tests {
             "not found (No such file or directory (os error 2))"
         );
         assert_eq!(&*error_text("odd"), "odd");
+        assert_eq!(
+            &*error_text(&format!("{FILES_REFUSED}: Error preparing Blob/File data")),
+            "the browser did not let the game store the files, which can happen in a private window"
+        );
         let e = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "nope");
         assert_eq!(&*io_error_text(&e), "access was refused (nope)");
         ddi_l10n::set_language("ja");

@@ -41,6 +41,11 @@ errors-unreadable = the data could not be read ({ $detail })
 #   $detail (String) - what the system said
 errors-unsupported = this is not supported here ({ $detail })
 
+# The browser refuses to store files for the game: songs, noteskins and
+# recordings cannot be added (some browsers do this in a private window).
+# Alone, without what the browser said.
+errors-files-refused = the browser did not let the game store the files, which can happen in a private window
+
 ## Why a song cannot be played, after "The song failed to load:"
 ## (prompt-song-failed): a clause, so beginning in lower case where the
 ## language has case.
