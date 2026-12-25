@@ -264,9 +264,10 @@ impl Check {
     /// the output it ran on ([`Ran`]) for a result worth it, and that it
     /// was asked. Nothing at all where the output changed meanwhile, or its
     /// report came among the presses that count, nor where it had changed
-    /// before the run to one that is not to be asked about ([`why`]). One whose report came late, by the run's end, is
-    /// the one asked about; one whose report was there before the run and
-    /// not in it is asked about again (the module's head).
+    /// before the run to one that is not to be asked about ([`why`]). One
+    /// whose report came late, by the run's end, is the one asked about;
+    /// one whose report was there before the run and not in it is asked
+    /// about again (the module's head).
     pub fn settle(
         &mut self,
         settings: &mut Settings,
