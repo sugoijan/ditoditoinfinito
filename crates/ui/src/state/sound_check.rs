@@ -28,7 +28,9 @@
 //!   before them.)
 //! - Where it came among the presses that count, some of them hold the
 //!   delay and some do not: the run ends as one whose output changed
-//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id.
+//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id. So
+//!   does a run two of whose readings are of two outputs, or whose report
+//!   went, whatever the shell noticed.
 //! - Where it is missing at both ends, or the shell cannot say how the
 //!   run ended, the answer and the offset are the unreported id's alone.
 //!   If the press's reading had it, the id that reported has nothing of
@@ -307,7 +309,12 @@ impl Check {
         ran: Ran<'_>,
         device_changed: bool,
     ) -> End {
-        if device_changed {
+        let began = ran.began.unwrap_or(&self.output).clone();
+        let ran = Ran {
+            began: Some(&began),
+            ..ran
+        };
+        if device_changed || !ran.on_one_output() {
             return End::DeviceChanged;
         }
         if let Some(twin) = ran.unreported_among_the_presses() {
@@ -317,7 +324,6 @@ impl Check {
             }
             return End::DeviceChanged;
         }
-        let began = ran.began.unwrap_or(&self.output).clone();
         // The measure is of what the run was played with.
         let offset = settings.audio_offset_for(Some(&began)) + measured.mean;
         // A report that came during the run says whose it was.
@@ -1099,6 +1105,59 @@ mod tests {
             }
             let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&says), false);
             assert_eq!((end, s.audio_offset_for(Some(&says))), (End::Set(0.1), 0.1));
+        }
+    }
+
+    /// The readings say another output than one before them in the run, or
+    /// that its report went, whatever the shell noticed: what was measured
+    /// is of neither.
+    #[test]
+    fn a_run_whose_readings_are_of_two_outputs_keeps_nothing() {
+        let (silent, says) = (web(10, 0), web(10, 200));
+        let (speakers, other) = (web(10, 15), web(20, 200));
+        let off = measured(Verdict::Off, 0.1);
+        for (began, counted, ended) in [
+            (&says, None, &speakers),
+            (&says, None, &other),
+            (&says, None, &silent),
+            (&says, Some(&says), &speakers),
+            (&says, Some(&speakers), &speakers),
+            (&says, Some(&speakers), &says),
+            (&says, Some(&silent), &says),
+            (&silent, Some(&says), &speakers),
+            (&silent, Some(&speakers), &says),
+            (&silent, Some(&says), &silent),
+        ] {
+            let run = Ran {
+                began: Some(began),
+                counted,
+                ended: Some(ended),
+            };
+            for asked_as in [&says, &silent] {
+                let (mut s, mut c) = (on(), check(asked_as));
+                let end = c.settle(&mut s, &off, run, false);
+                assert_eq!((end, &s), (End::DeviceChanged, &on()), "{run:?}");
+                assert_eq!(c, check(asked_as), "no try gone");
+            }
+        }
+        // It began on nobody knows what: the one asked about.
+        let run = Ran {
+            ended: Some(&speakers),
+            ..Ran::default()
+        };
+        let mut s = on();
+        let end = check(&says).settle(&mut s, &off, run, false);
+        assert_eq!((end, s), (End::DeviceChanged, on()));
+        // One output's report, a few milliseconds from one reading to the
+        // next.
+        for (began, counted) in [(web(10, 205), web(10, 195)), (web(10, 0), web(10, 205))] {
+            let run = Ran {
+                began: Some(&began),
+                counted: Some(&counted),
+                ended: Some(&says),
+            };
+            let end = check(&says).settle(&mut on(), &off, run, false);
+            assert_eq!(end, End::Set(0.1), "{run:?}");
         }
     }
 
