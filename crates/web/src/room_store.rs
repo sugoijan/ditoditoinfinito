@@ -289,7 +289,7 @@ pub(crate) async fn hold(
         });
         h.stop.clone()
     });
-    let blob = fetch_blob_stopping(&url, &|got| progress(got, total), &stop).await?;
+    let blob = fetch_blob_stopping(&url, "auto", &|got| progress(got, total), &stop).await?;
     HELD.with_borrow_mut(|h| {
         // (Another is held, or none, where it was let go meanwhile.)
         let h = h.as_mut().filter(|h| h.stop == stop);
@@ -523,15 +523,18 @@ async fn fetch_into(
     db.try_file().await.map_err(|e| not_kept(&e))?;
     let base = crate::share::base();
     let url = ddi_library::share::listed_url(&base, share, 0, f);
-    let blob = fetch_blob_stopping(&url, progress, stop).await?;
+    let blob = fetch_blob_stopping(&url, "low", progress, stop).await?;
     let size = blob.size() as u64;
     put(&db, store, share, &f.path, blob.into(), size).await
 }
 
 /// `url`'s body as a `Blob`, read chunk by chunk (told its bytes so far,
-/// given up where `stop` says so: its request aborted).
+/// given up where `stop` says so: its request aborted), asked at the
+/// browser's `priority` (`low` for what may wait for what matters more, a
+/// stage's own load; else `auto`).
 async fn fetch_blob_stopping(
     url: &str,
+    priority: &str,
     progress: &dyn Fn(f64),
     stop: &Stop,
 ) -> Result<Blob, PreloadProblem> {
@@ -549,8 +552,7 @@ async fn fetch_blob_stopping(
     let abort = web_sys::AbortController::new().map_err(|e| fail(format!("{e:?}")))?;
     let init = web_sys::RequestInit::new();
     init.set_signal(Some(&abort.signal()));
-    // What may wait for what matters more (a stage's own load).
-    let _ = js_sys::Reflect::set(&init, &"priority".into(), &"low".into());
+    let _ = js_sys::Reflect::set(&init, &"priority".into(), &priority.into());
     let resp: web_sys::Response =
         wasm_bindgen_futures::JsFuture::from(window.fetch_with_str_and_init(url, &init))
             .await
