@@ -84,7 +84,7 @@ impl Stop {
         self.0.load(Ordering::Relaxed)
     }
 
-    fn stop(&self) {
+    pub fn stop(&self) {
         self.0.store(true, Ordering::Relaxed);
     }
 }

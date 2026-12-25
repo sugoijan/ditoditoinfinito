@@ -50,11 +50,25 @@ struct Kept {
     _touch: Option<gloo::timers::callback::Interval>,
 }
 
+/// A stage's song in memory ([`hold`]): its share, its files so far by
+/// path, and what stops one on its way.
+struct Held {
+    share: String,
+    files: BTreeMap<String, Blob>,
+    stop: Stop,
+}
+
+/// The song in memory let go, a file on its way stopped.
+fn let_go() {
+    if let Some(h) = HELD.take() {
+        h.stop.stop();
+    }
+}
+
 thread_local! {
     static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
-    /// Where the browser keeps no files: the stage's song ([`hold`]), its
-    /// share and files by path, one song's at a time.
-    static HELD: RefCell<(String, BTreeMap<String, Blob>)> = RefCell::default();
+    /// Where the browser keeps no files: the stage's song, one at a time.
+    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
     /// Bytes written to the area this session (the testing quota's).
     static WRITTEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -142,7 +156,7 @@ async fn touch(store: &str) {
 /// Room store `store` deleted (the room left or ended), and forgotten
 /// by this tab.
 pub(crate) fn forget_store(store: &str) {
-    HELD.take();
+    let_go();
     KEPT.with_borrow_mut(|k| {
         if k.as_ref().is_some_and(|k| k.store == store) {
             *k = None;
@@ -172,8 +186,8 @@ pub(crate) fn forget_store(store: &str) {
 /// Share `share`'s files deleted from room store `store` (its song left
 /// the list).
 pub(crate) async fn forget(store: &str, share: &str) {
-    if HELD.with_borrow(|h| h.0 == share) {
-        HELD.take();
+    if HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share)) {
+        let_go();
     }
     KEPT.with_borrow_mut(|k| {
         if let Some(k) = k.as_mut().filter(|k| k.store == store) {
@@ -247,7 +261,10 @@ pub(crate) fn sweep(keep: Option<String>) {
 /// into memory, unless it is there (`progress`: its bytes so far and in
 /// all), for a browser that keeps no files: what follows reads it by
 /// [`blob`], not down the link again. The song held before is let go.
+/// [`PreloadProblem::Stopped`] once room store `store` is not this tab's
+/// (the room left).
 pub(crate) async fn hold(
+    store: &str,
     song_id: &str,
     file: &str,
     progress: &dyn Fn(f64, f64),
@@ -255,24 +272,39 @@ pub(crate) async fn hold(
     if held(song_id, file).is_some() {
         return Ok(());
     }
+    if !KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.store == store)) {
+        return Err(PreloadProblem::Stopped);
+    }
     let (share, _) = crate::share::parse_song_id(song_id).ok_or(PreloadProblem::Download)?;
     let url = crate::share::file_url(song_id, file).ok_or(PreloadProblem::Download)?;
     let total = crate::share::file_size(song_id, file).unwrap_or(0) as f64;
-    let blob = fetch_blob_stopping(&url, &|got| progress(got, total), &Stop::default()).await?;
-    HELD.with_borrow_mut(|h| {
-        if h.0 != share {
-            *h = (share.to_string(), BTreeMap::new());
-        }
-        h.1.insert(ddi_library::share::share_path(file), blob);
+    if !HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share)) {
+        let_go();
+    }
+    let stop = HELD.with_borrow_mut(|h| {
+        let h = h.get_or_insert_with(|| Held {
+            share: share.to_string(),
+            files: BTreeMap::new(),
+            stop: Stop::default(),
+        });
+        h.stop.clone()
     });
-    Ok(())
+    let blob = fetch_blob_stopping(&url, &|got| progress(got, total), &stop).await?;
+    HELD.with_borrow_mut(|h| {
+        // (Another is held, or none, where it was let go meanwhile.)
+        let h = h.as_mut().filter(|h| h.stop == stop);
+        h.ok_or(PreloadProblem::Stopped)?
+            .files
+            .insert(ddi_library::share::share_path(file), blob);
+        Ok(())
+    })
 }
 
 /// File `file` of shared song `song_id`, where [`hold`] has it.
 fn held(song_id: &str, file: &str) -> Option<Blob> {
     let (share, _) = crate::share::parse_song_id(song_id)?;
     let path = ddi_library::share::share_path(file);
-    HELD.with_borrow(|h| h.1.get(&path).filter(|_| h.0 == share).cloned())
+    HELD.with_borrow(|h| h.as_ref().filter(|h| h.share == share)?.files.get(&path).cloned())
 }
 
 /// File `file` of shared song `song_id` from the room's area, or held in
