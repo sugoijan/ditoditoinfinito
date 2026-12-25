@@ -120,6 +120,18 @@ impl ShelfPacker {
         Some(rect)
     }
 
+    /// Lowers the page's height to the least power of two that holds its
+    /// shelves, so that a pixel's row stays an exact fraction of the
+    /// height; what is placed later goes in the room left.
+    pub fn trim(&mut self) {
+        self.height = self.next_y.next_power_of_two().min(self.height);
+    }
+
+    /// The page's size, `[width, height]`.
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.height]
+    }
+
     /// Forgets every rectangle.
     pub fn clear(&mut self) {
         self.shelves.clear();
@@ -168,6 +180,29 @@ mod tests {
         let c = p.alloc(35, 10).unwrap();
         assert_eq!((c.x, c.y), (60, 0));
         assert_eq!(p.used_height(), 60);
+    }
+
+    /// A trimmed page is the least power of two high that holds its
+    /// shelves, never higher than it was, and takes only what has room.
+    #[test]
+    fn a_trimmed_page_is_as_tall_as_its_shelves() {
+        let mut p = ShelfPacker::new(128, 128).with_waste(1.0);
+        p.alloc(100, 40).unwrap();
+        p.alloc(100, 13).unwrap();
+        assert_eq!(p.size(), [128, 128]);
+        p.trim();
+        assert_eq!(p.size(), [128, 64]);
+        assert!(p.alloc(100, 12).is_none(), "the page is lower now");
+        let last = p.alloc(100, 11).unwrap();
+        assert_eq!((last.x, last.y, last.bottom()), (0, 53, 64));
+
+        // One filled past its half, and one that is no power of two high.
+        p.trim();
+        assert_eq!(p.size(), [128, 64]);
+        let mut p = ShelfPacker::new(64, 100);
+        p.alloc(64, 70).unwrap();
+        p.trim();
+        assert_eq!(p.size(), [64, 100]);
     }
 
     #[test]

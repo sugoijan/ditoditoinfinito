@@ -436,6 +436,9 @@ pub struct TexturedPipeline {
     /// fractions); the pages, by format.
     atlas: Vec<Option<(u32, [f32; 4])>>,
     pages: Vec<Page>,
+    /// Whether a page is only as tall as its images need
+    /// ([`TexturedPipeline::set_page_trim`]).
+    trim_pages: bool,
     /// The textures registered, kept to be copied into a page.
     sources: Vec<Option<wgpu::Texture>>,
     /// This frame's materials' uniforms, for the next upload.
@@ -593,6 +596,7 @@ impl TexturedPipeline {
             by_source: HashMap::new(),
             atlas: Vec::new(),
             pages: Vec::new(),
+            trim_pages: true,
             sources: Vec::new(),
             material_uniforms: Vec::new(),
             material_ids: Vec::new(),
@@ -937,6 +941,8 @@ impl TexturedPipeline {
     /// draw from its page (their texture coordinates moved there), so a
     /// skin's parts batch into a few draws instead of one each. A texture
     /// too large for a page, with mipmaps or of another use stays alone.
+    /// A page is as wide as its images' area asks ([`page_side`]) and as
+    /// tall as they need ([`crate::atlas::ShelfPacker::trim`]).
     pub fn pack(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, ids: &[u32]) {
         /// The space kept between textures in a page.
         const GAP: u32 = 2;
@@ -957,42 +963,49 @@ impl TexturedPipeline {
         }
         // Tallest first, onto shelves.
         todo.sort_by_key(|(id, t)| (std::cmp::Reverse(t.height()), *id));
-        for k in 0..todo.len() {
-            let (id, source) = &todo[k];
-            let (id, source) = (*id, source.clone());
+        // Laid out first, then the new pages made as tall as what they hold.
+        let old = self.pages.len();
+        let mut placed = Vec::with_capacity(todo.len());
+        for (k, (_, source)) in todo.iter().enumerate() {
             let (w, h) = (source.width() + GAP, source.height() + GAP);
             let format = source.format();
-            let place = self.pages.iter_mut().find_map(|p| {
+            let place = self.pages.iter_mut().enumerate().find_map(|(i, p)| {
                 (p.format == format)
-                    .then(|| p.place(w, h))
+                    .then(|| p.packer.alloc(w, h))
                     .flatten()
-                    .map(|at| (p.id, at, p.side))
+                    .map(|at| (i, at))
             });
-            let (page, at, page_side) = match place {
-                Some(found) => found,
-                None => {
-                    // As large as what is left to place in this format needs.
-                    let left = todo[k..].iter().filter(|(_, t)| t.format() == format);
-                    let (area, tallest) = left.fold((0u64, 0u32), |(a, m), (_, t)| {
-                        let (tw, th) = (t.width() + GAP, t.height() + GAP);
-                        (a + u64::from(tw) * u64::from(th), m.max(tw).max(th))
-                    });
-                    let side = page_side(area, tallest, side);
-                    let texture = self.create_texture(device, side, side, format.is_srgb(), false);
-                    let page_id = self.add_texture(device, &texture);
-                    self.atlas.resize(self.textures.len(), None);
-                    let mut page = Page {
-                        id: page_id,
-                        format: texture.format(),
-                        side,
-                        packer: crate::atlas::ShelfPacker::new(side, side).with_waste(1.0),
-                    };
-                    let at = page.place(w, h).expect("an empty page holds it");
-                    self.pages.push(page);
-                    (page_id, at, side)
-                }
-            };
-            let Some(Some(target)) = self.sources.get(page as usize) else {
+            placed.push(place.unwrap_or_else(|| {
+                // As large as what is left to place in this format needs.
+                let left = todo[k..].iter().filter(|(_, t)| t.format() == format);
+                let (area, tallest) = left.fold((0u64, 0u32), |(a, m), (_, t)| {
+                    let (tw, th) = (t.width() + GAP, t.height() + GAP);
+                    (a + u64::from(tw) * u64::from(th), m.max(tw).max(th))
+                });
+                let side = page_side(area, tallest, side);
+                let mut packer = crate::atlas::ShelfPacker::new(side, side).with_waste(1.0);
+                let at = packer.alloc(w, h).expect("an empty page holds it");
+                self.pages.push(Page {
+                    id: UNTEXTURED,
+                    format,
+                    packer,
+                });
+                (self.pages.len() - 1, at)
+            }));
+        }
+        for i in old..self.pages.len() {
+            if self.trim_pages {
+                self.pages[i].packer.trim();
+            }
+            let [w, h] = self.pages[i].packer.size();
+            let srgb = self.pages[i].format.is_srgb();
+            let texture = self.create_texture(device, w, h, srgb, false);
+            self.pages[i].id = self.add_texture(device, &texture);
+        }
+        self.atlas.resize(self.textures.len(), None);
+        for ((id, source), (page, at)) in todo.into_iter().zip(placed) {
+            let page = &self.pages[page];
+            let Some(Some(target)) = self.sources.get(page.id as usize) else {
                 continue;
             };
             encoder.copy_texture_to_texture(
@@ -1001,30 +1014,36 @@ impl TexturedPipeline {
                     texture: target,
                     mip_level: 0,
                     origin: wgpu::Origin3d {
-                        x: at[0],
-                        y: at[1],
+                        x: at.x,
+                        y: at.y,
                         z: 0,
                     },
                     aspect: wgpu::TextureAspect::All,
                 },
                 source.size(),
             );
-            let s = page_side as f32;
+            let [w, h] = page.packer.size().map(|side| side as f32);
             self.atlas[id as usize] = Some((
-                page,
+                page.id,
                 [
-                    at[0] as f32 / s,
-                    at[1] as f32 / s,
-                    (at[0] + source.width()) as f32 / s,
-                    (at[1] + source.height()) as f32 / s,
+                    at.x as f32 / w,
+                    at.y as f32 / h,
+                    (at.x + source.width()) as f32 / w,
+                    (at.y + source.height()) as f32 / h,
                 ],
             ));
             // The texture lives on in its page alone.
             self.sources[id as usize] = None;
-            if let Some(page) = self.textures.get(page as usize).cloned() {
+            if let Some(page) = self.textures.get(page.id as usize).cloned() {
                 self.textures[id as usize] = page;
             }
         }
+    }
+
+    /// Whether an atlas page is only as tall as its images need, as by
+    /// default (off, square, for the tests that compare the two).
+    pub fn set_page_trim(&mut self, on: bool) {
+        self.trim_pages = on;
     }
 
     fn bind(&self, device: &wgpu::Device, texture: &wgpu::Texture) -> Texture {
@@ -1773,8 +1792,8 @@ fn build(
 
 const _: () = assert!(std::mem::size_of::<Instance>() == 188);
 
-/// An atlas page's side for textures of `area` pixels in all, the largest
-/// `largest` pixels on a side: a power of two holding them as shelves
+/// An atlas page's width, and its height at most, for textures of `area`
+/// pixels in all, the largest `largest` pixels on a side: a power of two holding them as shelves
 /// usually do (about two thirds full), from 256 to `most`.
 fn page_side(area: u64, largest: u32, most: u32) -> u32 {
     let wanted = ((area as f64 * 1.5).sqrt().ceil() as u32)
@@ -1783,21 +1802,13 @@ fn page_side(area: u64, largest: u32, most: u32) -> u32 {
     wanted.checked_next_power_of_two().unwrap_or(most).min(most)
 }
 
-/// An atlas page ([`TexturedPipeline::pack`]): its texture's id, format
-/// and side, and its shelves (the images placed tallest first, so any
-/// shorter one goes on a shelf with room).
+/// An atlas page ([`TexturedPipeline::pack`]): its texture's id and
+/// format, and its shelves (the images placed tallest first, so any
+/// shorter one goes on a shelf with room), of its texture's size.
 struct Page {
     id: u32,
     format: wgpu::TextureFormat,
-    side: u32,
     packer: crate::atlas::ShelfPacker,
-}
-
-impl Page {
-    /// A place for `w × h` pixels; `None` when the page is full for it.
-    fn place(&mut self, w: u32, h: u32) -> Option<[u32; 2]> {
-        self.packer.alloc(w, h).map(|r| [r.x, r.y])
-    }
 }
 
 #[cfg(test)]

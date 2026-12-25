@@ -1,7 +1,9 @@
 //! One copy of a skin's textures where several were made
 //! (`ddi_render::skin_store`), on this machine's GPU: a room's stage's
 //! start prompt's diagram readied as the stage's own skin, so that the
-//! play adopts its copy, drawing the same diagram as before.
+//! play adopts its copy, drawing the same diagram as before; and atlas
+//! pages only as tall as their images need, drawing the same pictures as
+//! square ones.
 //! Skipped where there is no GPU adapter (CI).
 
 mod common;
@@ -65,12 +67,27 @@ impl Rig {
     fn diagram(&self, controls: &Controls) -> Vec<u8> {
         let (options, want, layout) = ddi_shell::receptor_skin(controls);
         let skin = read(&layout, want.env(&layout));
-        let mut preview = FieldPreview::new(
+        let mut preview = self.preview();
+        self.put_on(&mut preview, skin);
+        preview.set_options(options);
+        preview.set_receptors(Some(ReceptorPreview {
+            layout: Rc::new(layout),
+            time: 0.0,
+            active: None,
+        }));
+        self.picture(&mut preview, [256, 64])
+    }
+
+    fn preview(&self) -> FieldPreview {
+        FieldPreview::new(
             &self.device,
             &self.queue,
             Some(wgpu::TextureFormat::Rgba16Float),
             &[ddi_render::HUD_FONT],
-        );
+        )
+    }
+
+    fn put_on(&self, preview: &mut FieldPreview, skin: Prepared) {
         preview.set_noteskin(&self.device, &self.queue, Some(skin.play), |r, p| {
             ddi_shell::stage::upload_noteskin(
                 r,
@@ -80,13 +97,6 @@ impl Rig {
                 skin.images.iter().map(Option::as_ref),
             );
         });
-        preview.set_options(options);
-        preview.set_receptors(Some(ReceptorPreview {
-            layout: Rc::new(layout),
-            time: 0.0,
-            active: None,
-        }));
-        self.picture(&mut preview, [256, 64])
     }
 
     /// `preview`'s next frame, of `size` pixels (rows of a multiple of 64).
@@ -197,4 +207,39 @@ fn a_stages_diagram_is_drawn_the_same() {
         let stage = rig.diagram(&controls.clone().on_stage(Some(shocks)));
         assert!(stage == alone, "shocks {shocks}");
     }
+}
+
+/// A skin drawn from atlas pages only as tall as their images need is the
+/// picture drawn from square ones, value for value, and takes less.
+#[test]
+fn a_page_as_tall_as_its_images_need_draws_the_same() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let layout = Layout::dance_single();
+    let mut held = Vec::new();
+    let mut pictures = Vec::new();
+    for trim in [false, true] {
+        // Each its own copy.
+        let mut preview = rig.preview();
+        preview.renderer_mut().set_page_trim(trim);
+        rig.put_on(&mut preview, stages_skin(&Settings::default(), &layout));
+        let mut drawn = Vec::new();
+        for (size, seconds) in [
+            ([256, 480], 1.0),
+            ([256, 480], 3.3),
+            ([704, 720], 5.1),
+            ([1280, 1440], 7.4),
+        ] {
+            preview.seek(seconds);
+            drawn.push(rig.picture(&mut preview, size));
+        }
+        pictures.push(drawn);
+        held.push(rig.stats().bytes);
+    }
+    for (i, (square, trimmed)) in pictures[0].iter().zip(&pictures[1]).enumerate() {
+        let apart = square.iter().zip(trimmed).filter(|(a, b)| a != b).count();
+        assert_eq!(apart, 0, "picture {i}, of {} values", square.len());
+    }
+    assert!(held[1] < held[0], "{held:?}");
 }

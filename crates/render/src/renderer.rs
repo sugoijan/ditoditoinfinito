@@ -891,6 +891,13 @@ impl Renderer {
         self.batching = on;
     }
 
+    /// Whether a skin's atlas pages are only as tall as their images
+    /// need (on by default; off, square, for the tests that compare the
+    /// two).
+    pub fn set_page_trim(&mut self, on: bool) {
+        self.textured.set_page_trim(on);
+    }
+
     /// What the last frame's scene took ([`FrameStats`]).
     pub fn frame_stats(&self) -> FrameStats {
         self.frame_stats
