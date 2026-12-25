@@ -1396,8 +1396,11 @@ pages-sound-check-uneven-again = That was hard to follow. Nothing was changed.
 # changed, something is unusual.
 pages-sound-check-too-late = The sound seems to arrive very late here. Try other headphones or speakers.
 
-# Another sound output came into use during the run, so it says nothing.
-pages-sound-check-device-changed = Your sound moved to another device on the way. Try again?
+# What the run was heard on did not stay the same, so it says nothing:
+# the sound moved to another device, or this one said its delay only while
+# the player was tapping, or its delay changed by much. The game does not
+# say which, so do not write that the device changed.
+pages-sound-check-device-changed = Your sound changed on the way. Try again?
 
 # The sound output asked about was gone before the run, and the one in use
 # is known already (or not one to ask about), so nothing came of the run.

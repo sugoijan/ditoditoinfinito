@@ -841,7 +841,7 @@ pages-sound-check-uneven-again = うまく合わせられなかったようで�
 
 pages-sound-check-too-late = ここでは音がとても遅れて届いているようです。別のヘッドホンやスピーカーを試してください。
 
-pages-sound-check-device-changed = 途中で音の出力先が変わりました。もう一度試しますか？
+pages-sound-check-device-changed = 途中で音の状態が変わりました。もう一度試しますか？
 
 pages-sound-check-not-needed = 今の音の出力先は確認の必要がありません。何も変更していません。
 
