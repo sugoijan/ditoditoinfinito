@@ -138,11 +138,9 @@ fn answered(p: &OffsetProfile) -> bool {
     p.calibrated || p.asked.is_some() || p.offset != 0.0
 }
 
-/// Whether all that is known of `output`, under its very id, is that a run
-/// had no result: before a check's second try, its first's own word.
+/// Whether all that is known of `output` is that a run had no result.
 fn only_failed(settings: &Settings, output: &DeviceFingerprint) -> bool {
-    (settings.audio_profiles.iter())
-        .find(|p| p.id == output.id)
+    (settings.audio_profile(&output.id))
         .is_some_and(|p| p.asked == Some(Asked::Failed) && !p.calibrated && p.offset == 0.0)
 }
 
@@ -331,13 +329,9 @@ impl Check {
         let leave = if late {
             apart(settings, &self.output, &ran_on) && known(settings, &ran_on)
         } else {
-            !same_audio_device(&ran_on.id, &self.output.id)
-                && why(settings, &ran_on).is_none()
-                && !(self.uneven
-                    && reports_late(&ran_on, &self.output)
-                    && only_failed(settings, &ran_on))
+            !same_audio_device(&ran_on.id, &self.output.id) && why(settings, &ran_on).is_none()
         };
-        if leave {
+        if leave && !self.only_tried(settings, &ran_on) {
             if late {
                 keep_twin(settings, &self.output, &ran_on, Asked::Fine);
             }
@@ -379,6 +373,13 @@ impl Check {
             self.failed.push(self.output.clone());
         }
         end
+    }
+
+    /// Whether all that is known of `output` is an earlier try's of this
+    /// check, which had no result: no answer yet.
+    fn only_tried(&self, settings: &Settings, output: &DeviceFingerprint) -> bool {
+        (self.failed.iter()).any(|t| same_audio_device(&t.id, &output.id))
+            && only_failed(settings, output)
     }
 
     /// Skipped, before a run or during one: kept (save the settings), but
@@ -999,6 +1000,105 @@ mod tests {
             assert_eq!(c.settle(&mut s, &off, ran(&says), false), End::Set(0.1));
             let twin = (why(&s, &silent), s.audio_offset_for(Some(&silent)));
             assert_eq!(twin, (None, copy));
+        }
+    }
+
+    /// Every end the card offers another try after, however its run was,
+    /// against every second try: that one's result is kept of the output it
+    /// was on, whatever the first came to, but for an output that is not to
+    /// be asked about.
+    #[test]
+    fn a_second_try_is_kept_whatever_the_first_came_to() {
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        enum Report {
+            There,
+            Late,
+            Never,
+        }
+        for (silent, says, other, speakers) in [
+            (web(10, 0), web(10, 200), web(20, 180), web(20, 15)),
+            (
+                desktop("Odd", 0),
+                desktop("Odd", 205),
+                desktop("Another", 205),
+                desktop("Speakers", 12),
+            ),
+        ] {
+            let run = |report| match report {
+                Report::There => ran(&says),
+                Report::Late => came_late(&silent, &says),
+                Report::Never => ran(&silent),
+            };
+            let changed = Ran {
+                counted: Some(&silent),
+                ..came_late(&silent, &says)
+            };
+            // The first's verdict, `None` for an output that changed.
+            let firsts = [
+                Some(Verdict::Silent),
+                Some(Verdict::TooLate),
+                Some(Verdict::Uneven),
+                None,
+            ];
+            for asked_as in [&says, &silent] {
+                for verdict in firsts {
+                    for first in [Report::There, Report::Late, Report::Never] {
+                        let tried = || {
+                            let (mut s, mut c) = (on(), check(asked_as));
+                            let (m, r) = match verdict {
+                                Some(v) => (measured(v, 0.0), run(first)),
+                                None => (measured(Verdict::Off, 0.1), changed),
+                            };
+                            let end = c.settle(&mut s, &m, r, false);
+                            let again = [
+                                End::Silent,
+                                End::TooLate,
+                                End::Uneven { again: true },
+                                End::DeviceChanged,
+                            ];
+                            assert!(again.contains(&end), "{end:?}");
+                            (s, c)
+                        };
+                        let off = measured(Verdict::Off, 0.1);
+                        let what = format!("{} {verdict:?} {first:?}", asked_as.id);
+                        for second in [Report::There, Report::Late, Report::Never] {
+                            let (mut s, mut c) = tried();
+                            let end = c.settle(&mut s, &off, run(second), false);
+                            assert_eq!(end, End::Set(0.1), "{what}, then {second:?}");
+                            let its = if second == Report::Never {
+                                &silent
+                            } else {
+                                &says
+                            };
+                            let p = s.audio_profile(&its.id).expect("kept");
+                            assert_eq!((p.asked, p.offset), (Some(Asked::Set), 0.1), "{what}");
+                            // Its twin too, where the press or a try saw it.
+                            let seen = asked_as == &silent
+                                || verdict.is_none()
+                                || [first, second] != [Report::There; 2];
+                            let asks = why(&s, &silent).is_some();
+                            assert_eq!(asks, !seen, "{what}, then {second:?}");
+                        }
+                        let (mut s, mut c) = tried();
+                        let end = c.settle(&mut s, &off, ran(&other), false);
+                        assert_eq!(end, End::Set(0.1), "{what}, then another");
+                        assert_eq!(s.audio_offset_for(Some(&other)), 0.1);
+                        assert_eq!(s.audio_offset_for(Some(&says)), 0.0);
+                        let (mut s, mut c) = tried();
+                        let before = s.clone();
+                        let end = c.settle(&mut s, &off, ran(&speakers), false);
+                        assert_eq!((end, &s), (End::NotNeeded, &before), "{what}");
+                    }
+                }
+            }
+            // Three without a result: with the report, without it, with it.
+            let (mut s, mut c) = (on(), check(&says));
+            for run in [ran(&says), ran(&silent)] {
+                let end = c.settle(&mut s, &measured(Verdict::Silent, 0.0), run, false);
+                assert_eq!(end, End::Silent);
+            }
+            let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&says), false);
+            assert_eq!((end, s.audio_offset_for(Some(&says))), (End::Set(0.1), 0.1));
         }
     }
 
