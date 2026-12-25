@@ -356,10 +356,9 @@ pub enum End {
     /// that count: it measured neither, and nothing is kept.
     DeviceChanged,
     /// It was on an output that is not to be asked about, and nothing is
-    /// set there: another than the one asked about ([`why`]), and nothing
-    /// is kept either; or that one, something known of it under another id
-    /// it had, and its twins alone are kept, as [`Asked::Fine`] (the
-    /// module's head).
+    /// set there: another than the one asked about ([`why`]), or that one,
+    /// something known of it under another id it had. Its twins alone are
+    /// kept, as [`Asked::Fine`] (the module's head).
     NotNeeded {
         /// Its report came among the presses that count: they measured
         /// nothing.
@@ -395,12 +394,13 @@ impl Check {
 
     /// A run's measure taken into `settings` (save them): the offset of
     /// the output it ran on ([`Ran`]) for a result worth it, and that it
-    /// was asked. Nothing at all where the output changed meanwhile, nor
-    /// where it had changed before the run to one that is not to be asked
-    /// about ([`why`]). One whose report came late, by the run's end, is
-    /// the one asked about, but nothing is measured of it where that was
-    /// among the presses that count; one whose report was there before the
-    /// run and not in it is asked about again (the module's head).
+    /// was asked. Nothing at all where the output changed meanwhile, and
+    /// its twins' marks alone where it is not to be asked about ([`why`]),
+    /// the one asked about or another it had changed to before the run. One
+    /// whose report came late, by the run's end, is the one asked about, but
+    /// nothing is measured of it where that was among the presses that
+    /// count; one whose report was there before the run and not in it is
+    /// asked about again (the module's head).
     pub fn settle(
         &mut self,
         settings: &mut Settings,
@@ -425,18 +425,7 @@ impl Check {
             _ => &began,
         }
         .clone();
-        // The same output as it was seen otherwise: in this run, before it,
-        // or in an earlier try.
-        let mut others: Vec<DeviceFingerprint> = Vec::new();
-        let seen = [ran.began, ran.counted, ran.ended, Some(&self.output)];
-        for o in seen.into_iter().flatten().chain(&self.failed) {
-            if o.id != ran_on.id
-                && same_output(o, &ran_on)
-                && others.iter().all(|other| other.id != o.id)
-            {
-                others.push(o.clone());
-            }
-        }
+        let mut others = self.seen_otherwise(&ran, &ran_on);
         let leave = if same_output(&self.output, &ran_on) {
             apart(settings, &self.output, &ran_on) && known(settings, &ran_on)
         } else {
@@ -500,6 +489,22 @@ impl Check {
             self.failed.append(&mut others);
         }
         end
+    }
+
+    /// The output `ran_on` as it was seen under other ids: in this run,
+    /// before it, or in an earlier try.
+    fn seen_otherwise(&self, ran: &Ran<'_>, ran_on: &DeviceFingerprint) -> Vec<DeviceFingerprint> {
+        let mut others: Vec<DeviceFingerprint> = Vec::new();
+        let seen = [ran.began, ran.counted, ran.ended, Some(&self.output)];
+        for o in seen.into_iter().flatten().chain(&self.failed) {
+            if o.id != ran_on.id
+                && same_output(o, ran_on)
+                && others.iter().all(|other| other.id != o.id)
+            {
+                others.push(o.clone());
+            }
+        }
+        others
     }
 
     /// Whether all that is known of `output` is an earlier try's of this
