@@ -452,16 +452,28 @@ pub fn split_part_path(path: &str) -> Option<(&str, Cow<'_, str>, usize, Option<
         .then_some((file, component, part, frame))
 }
 
-/// A gradient's image path, as a material's image (`file#id`): the
-/// gradient drawn across 256 pixels, a ramp of its colors.
+/// A material's image as its skin names it, taken apart: the file, and
+/// the gradient's id after a `#` (which may hold one itself: the first
+/// after an `.svg` parts them, else the last).
+pub fn split_image_name(name: &str) -> (&str, Option<&str>) {
+    let svg = name.to_ascii_lowercase().find(".svg#").map(|at| at + 4);
+    match svg.or_else(|| name.rfind('#')) {
+        Some(at) => (&name[..at], Some(&name[at + 1..])),
+        None => (name, None),
+    }
+}
+
+/// A gradient's image path, as a material's image (`file#id`, the id
+/// [`escaped`]): the gradient drawn across 256 pixels, a ramp of its
+/// colors.
 pub fn ramp_path(file: &str, id: &str) -> String {
-    format!("{file}#{id}")
+    format!("{file}#{}", escaped(id))
 }
 
 /// A [`ramp_path`] taken apart: the file and the gradient's id.
-pub fn split_ramp_path(path: &str) -> Option<(&str, &str)> {
+pub fn split_ramp_path(path: &str) -> Option<(&str, Cow<'_, str>)> {
     let (file, id) = path.rsplit_once('#')?;
-    (!id.is_empty() && !id.contains('/')).then_some((file, id))
+    (!id.is_empty() && !id.contains('/')).then(|| (file, unescaped(id)))
 }
 
 /// The pixels of a ramp's image.
@@ -499,7 +511,7 @@ pub fn derived_svg(path: &str, text: &str) -> Option<Result<String, String>> {
     if let Some((_, component, part, frame)) = split_part_path(path) {
         return Some(part_svg(text, &component, part, frame));
     }
-    split_ramp_path(path).map(|(_, id)| ramp_svg(text, id))
+    split_ramp_path(path).map(|(_, id)| ramp_svg(text, &id))
 }
 
 /// An SVG file's components (checked as [`components`] does), and every
@@ -1207,6 +1219,17 @@ mod tests {
         ] {
             assert_eq!(part_path("a.svg", id, 0, None), path);
             assert_eq!(split_part_path(path), Some(("a.svg", id.into(), 0, None)));
+            let ramp = ramp_path("a.svg", id);
+            assert_eq!(split_part_path(&ramp), None);
+            assert_eq!(split_ramp_path(&ramp), Some(("a.svg", id.into())));
+        }
+        for (name, apart) in [
+            ("a.svg#fade/1", ("a.svg", Some("fade/1"))),
+            ("b/a#1.SVG#fade#2", ("b/a#1.SVG", Some("fade#2"))),
+            ("a#fade", ("a", Some("fade"))),
+            ("a.png", ("a.png", None)),
+        ] {
+            assert_eq!(split_image_name(name), apart);
         }
         assert_eq!(split_part_path("arrow.svg"), None);
         // A frame: the others hidden, the group kept.

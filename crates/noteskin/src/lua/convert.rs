@@ -616,7 +616,7 @@ impl<'gc> Convert<'_, 'gc> {
         t: Table<'gc>,
         where_: &str,
     ) -> Result<Option<crate::component::PartMaterial>, Failure> {
-        use crate::component::{PartMaterial, Space, ramp_path};
+        use crate::component::{PartMaterial, Space, ramp_path, split_image_name};
         if text(self.get(t, "Class")).as_deref() != Some("Material") {
             self.note(format!("{where_}: Material is not a Def.Material"));
             return Ok(None);
@@ -707,14 +707,11 @@ impl<'gc> Convert<'_, 'gc> {
                     self.note(format!("{where_}: a material takes at most 2 Images"));
                     break;
                 }
-                let (file, id) = match name.rsplit_once('#') {
-                    Some((f, id)) => (f.to_string(), Some(id.to_string())),
-                    None => (name.clone(), None),
-                };
-                let Some(found) = resolve(self, &file) else {
+                let (file, id) = split_image_name(&name);
+                let Some(found) = resolve(self, file) else {
                     continue;
                 };
-                let path = match &id {
+                let path = match id {
                     Some(id) => ramp_path(&found.path, id),
                     None => found.path.clone(),
                 };
