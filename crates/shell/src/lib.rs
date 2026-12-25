@@ -229,20 +229,22 @@ pub fn image_key(image: &TextureSource, scale: f32) -> TextureKey {
 }
 
 /// The textures to load ahead for `images` ([`image_key`]'s): of one image
-/// asked for at several sizes the largest alone, which the painter draws
-/// for the others too.
+/// asked for at two sizes a step apart the larger alone, which the painter
+/// draws for both; further apart both, as an image drawn from one four
+/// times its size is a little softer than from its own.
 pub fn load_ahead_keys(images: &[TextureSource], scale: f32) -> Vec<TextureKey> {
-    let mut keys: Vec<TextureKey> = Vec::new();
-    for key in images.iter().map(|i| image_key(i, scale)) {
-        match keys
-            .iter_mut()
-            .find(|k| k.source == key.source && k.blurred == key.blurred)
-        {
-            Some(k) => k.max_side = k.max_side.max(key.max_side),
-            None => keys.push(key),
+    let mut keys: Vec<TextureKey> = images.iter().map(|i| image_key(i, scale)).collect();
+    keys.sort_by_key(|k| std::cmp::Reverse(k.max_side));
+    let mut kept: Vec<TextureKey> = Vec::new();
+    for key in keys {
+        let covered = |k: &TextureKey| {
+            k.source == key.source && k.blurred == key.blurred && k.max_side <= 2 * key.max_side
+        };
+        if !kept.iter().any(covered) {
+            kept.push(key);
         }
     }
-    keys
+    kept
 }
 
 /// Draws `ui` into `list`, shifted to its viewport and measured by

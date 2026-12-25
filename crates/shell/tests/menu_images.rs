@@ -74,8 +74,9 @@ fn images(h: &Harness, atlases: &[(&str, [f32; 2])], out: &mut BTreeMap<String, 
 }
 
 /// What is loaded ahead is what the first screens ask for: the title, the
-/// rain and the key caps at the very size, the wordmark from the title's
-/// copy, nothing larger than any of them draws.
+/// rain and the key caps at the very size, nothing larger than any of them
+/// draws; the header's wordmark, the title's image too, on its own where
+/// it is much the smaller.
 #[test]
 fn what_is_loaded_ahead_is_what_the_first_screens_draw() {
     for window in WINDOWS {
@@ -95,20 +96,55 @@ fn what_is_loaded_ahead_is_what_the_first_screens_draw() {
         let vp = h.ui.viewport();
         let ahead =
             ddi_shell::load_ahead_keys(&screens::essential_images(&env, vp.screen), vp.scale);
-        assert_eq!(ahead.len(), 4, "{window:?}: {ahead:?}");
+        let mut largest: BTreeMap<&str, u32> = BTreeMap::new();
         for key in &ahead {
+            let side = largest.entry(&key.source).or_default();
+            *side = key.max_side.max(*side);
+        }
+        assert_eq!(largest.len(), 4, "{window:?}: {ahead:?}");
+        for (source, ahead) in largest {
             // A compact screen has no footer of keys, and the harness no
             // controller.
-            let Some(&(side, _)) = drawn.get(&*key.source) else {
+            let Some(&(side, _)) = drawn.get(source) else {
                 assert!(
-                    ["ui/controllers.png", CAPS.0].contains(&&*key.source),
-                    "{window:?}: {key:?} is not drawn"
+                    ["ui/controllers.png", CAPS.0].contains(&source),
+                    "{window:?}: {source} is not drawn"
                 );
                 continue;
             };
-            assert_eq!(side, key.max_side, "{window:?}: {}", key.source);
+            assert_eq!(side, ahead, "{window:?}: {source}");
         }
     }
+}
+
+/// An image asked for at two sizes: the larger alone where it is the next
+/// size up, as on a phone and a large window (the painter draws it for
+/// both), both where the smaller would be drawn from one far larger, as in
+/// a small window.
+#[test]
+fn an_image_of_two_sizes_is_loaded_ahead_once_or_twice() {
+    use ddi_ui::textures::TextureSource;
+    let title = [
+        TextureSource::drawn("title", 520.0),
+        TextureSource::drawn("title", 220.0),
+    ];
+    let sides = |scale: f32, images: &[TextureSource]| -> Vec<u32> {
+        ddi_shell::load_ahead_keys(images, scale)
+            .iter()
+            .map(|k| k.max_side)
+            .collect()
+    };
+    assert_eq!(sides(1.0, &title), [1024, 256]);
+    assert_eq!(sides(3.0, &title), [2048], "1024 beside 2048");
+    let phone = [
+        TextureSource::drawn("title", 220.0),
+        TextureSource::drawn("title", 448.0),
+    ];
+    assert_eq!(
+        sides(1.386, &phone),
+        [1024],
+        "512 beside 1024, in either order"
+    );
 }
 
 /// The rain's outlines over two minutes of it, on each screen that shows
