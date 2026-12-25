@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Blob, ImageBitmap};
 
-use crate::queue::Queue;
+use crate::queue::{Queue, Turn};
 use crate::web::idb::{self, Db, Write};
 
 /// A skin folder: imported, as stored, or bundled.
@@ -118,15 +118,25 @@ pub(crate) fn kept_file(path: &str) -> bool {
     .any(|e| lower.ends_with(e))
 }
 
+/// How long another's request for the bundled skins' index is waited for
+/// before asking too, ms (PROPOSED): a request may never end (a connection
+/// that died with a change of network), and nothing says so. Over an
+/// ordinary answer, two seconds or so on a slow phone's link (76 kB), and
+/// under what the opening waits for the skin (`crate::opening`,
+/// `SKIN_WAIT_MS`).
+const INDEX_WAIT_MS: u32 = 3_000;
+
 /// The bundled skins, from `noteskins/index.json` (fetched once, also for
-/// those who ask while it is on its way; a failure is not kept, the next
-/// call tries again).
+/// those who ask while it is on its way, but for one who has waited
+/// [`INDEX_WAIT_MS`]; a failure is not kept, the next call tries again).
 pub(crate) async fn bundled() -> Result<Vec<StoredSkin>, String> {
     let queue = BUNDLED_QUEUE.with(Queue::clone);
-    let _front = queue.front().await;
-    if let Some(skins) = BUNDLED_SKINS.with(|b| b.borrow().clone()) {
-        return Ok(with_session_stops(skins));
-    }
+    let kept = || BUNDLED_SKINS.with(|b| b.borrow().clone());
+    let patience = async { gloo::timers::future::TimeoutFuture::new(INDEX_WAIT_MS).await };
+    let _reader = match queue.turn(kept, patience).await {
+        Turn::Kept(skins) => return Ok(with_session_stops(skins)),
+        Turn::Read(reader) => reader,
+    };
     // Revalidated each session: the files' hashes in it name them.
     let index = match crate::songs::fetch_text_fresh("noteskins/index.json").await {
         Ok(text) => serde_json::from_str::<ddi_noteskin::bundled::Index>(&text)
