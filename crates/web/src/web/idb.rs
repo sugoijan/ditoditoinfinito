@@ -73,6 +73,22 @@ impl Write {
     fn has_file(&self) -> bool {
         matches!(self, Write::Put { value, .. } if value.is_instance_of::<web_sys::Blob>())
     }
+
+    /// The write asked for in `tx`.
+    fn ask(self, tx: &IdbTransaction) -> Result<IdbRequest, JsValue> {
+        match self {
+            Write::Put { store, key, value } => tx
+                .object_store(store)?
+                .put_with_key(&value, &JsValue::from_str(&key)),
+            Write::Delete { store, key } => {
+                tx.object_store(store)?.delete(&JsValue::from_str(&key))
+            }
+            Write::Clear { store } => tx.object_store(store)?.clear(),
+            Write::DeletePrefix { store, prefix } => tx
+                .object_store(store)?
+                .delete(&prefix_range(&prefix)?.into()),
+        }
+    }
 }
 
 fn err(context: &str, e: impl Into<JsValue>) -> String {
@@ -119,8 +135,8 @@ async fn request(req: &IdbRequest) -> Result<JsValue, JsValue> {
 /// which ends its requests with a mere `AbortError`), else with that of
 /// the first request that failed. A failed request's `error` bubbles here
 /// before the `abort` it brings, and is not waited past: WebKit can leave
-/// a transaction there, with neither `abort` nor `complete`
-/// ([`Db::try_file`]).
+/// a transaction there, with neither `abort` nor `complete` ([`Db::write`]
+/// keeps that from happening).
 async fn complete(tx: &IdbTransaction) -> Result<(), JsValue> {
     let mut listeners = Vec::new();
     let promise = Promise::new(&mut |resolve: Function, reject: Function| {
@@ -433,6 +449,11 @@ impl Db {
     }
 
     /// Applies every write in one read-write transaction: all or nothing.
+    /// Writes with a file are asked for one at a time, each once the one
+    /// before it is done: where WebKit cannot read a file it is to store
+    /// (gone from the disk since it was picked) while an earlier request
+    /// still runs, such as the old files' delete, the transaction never
+    /// ends and every later one of the page waits behind it for good.
     pub(crate) async fn write(&self, writes: Vec<Write>) -> Result<(), String> {
         let mut stores: Vec<&str> = writes
             .iter()
@@ -448,32 +469,22 @@ impl Db {
         if stores.is_empty() {
             return Ok(());
         }
-        if writes.iter().any(Write::has_file) {
+        let files = writes.iter().any(Write::has_file);
+        if files {
             self.try_file().await?;
         }
         let tx = self.transaction(&stores, IdbTransactionMode::Readwrite)?;
-        let issued = writes.into_iter().try_for_each(|w| -> Result<(), JsValue> {
-            match w {
-                Write::Put { store, key, value } => {
-                    tx.object_store(store)?
-                        .put_with_key(&value, &JsValue::from_str(&key))?;
-                }
-                Write::Delete { store, key } => {
-                    tx.object_store(store)?.delete(&JsValue::from_str(&key))?;
-                }
-                Write::Clear { store } => {
-                    tx.object_store(store)?.clear()?;
-                }
-                Write::DeletePrefix { store, prefix } => {
-                    tx.object_store(store)?
-                        .delete(&prefix_range(&prefix)?.into())?;
-                }
+        for w in writes {
+            let asked = w.ask(&tx).map_err(|e| {
+                let _ = tx.abort();
+                err(WRITING, e)
+            })?;
+            if files {
+                // (Its own error first, as in `complete`.)
+                request(&asked)
+                    .await
+                    .map_err(|e| err(WRITING, tx.error().map_or(e, JsValue::from)))?;
             }
-            Ok(())
-        });
-        if let Err(e) = issued {
-            let _ = tx.abort();
-            return Err(err(WRITING, e));
         }
         complete(&tx).await.map_err(|e| err(WRITING, e))
     }
