@@ -242,20 +242,21 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
 /// than another. (A profile's few milliseconds would be too narrow: a report
 /// may wander during a run.)
 fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
-    same_audio_device(&before.id, &now.id)
-        || reports_late(before, now)
+    same_by_any_id(before, now)
         || (!says_nothing(now) && less_than_a_result_apart(&before.id, &now.id))
 }
 
+/// Whether `now` is taken for the output `before` was, whether or not their
+/// ids name it: within a profile's reach, or its report has come since.
+fn same_by_any_id(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
+    same_audio_device(&before.id, &now.id) || reports_late(before, now)
+}
+
 /// Whether `before`, an output as it was read before a run, is the one the
-/// run was on: as in one run where its id names it, else only within a
-/// profile's reach or as the unreported twin (the module's head).
+/// run was on: as in one run where its id names it, else by the narrower
+/// rule alone (the module's head).
 fn known_to_be(before: &DeviceFingerprint, ran_on: &DeviceFingerprint) -> bool {
-    if names_its_output(&before.id) {
-        same_output(before, ran_on)
-    } else {
-        same_audio_device(&before.id, &ran_on.id) || reports_late(before, ran_on)
-    }
+    same_by_any_id(before, ran_on) || (names_its_output(&before.id) && same_output(before, ran_on))
 }
 
 /// Whether two ids are of one path, the delays they say less than the
