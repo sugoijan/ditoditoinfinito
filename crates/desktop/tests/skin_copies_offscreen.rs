@@ -4,8 +4,9 @@
 //! play adopts its copy, drawing the same diagram as before; atlas pages
 //! only as tall as their images need, drawing the same pictures as square
 //! ones; a preview's next variant of its skin drawn from the copy of the
-//! one before; and a skin readied ahead found by the next to want it.
-//! Skipped where there is no GPU adapter (CI).
+//! one before; a load that repeats an image never drawing it from the
+//! page another load packed it into; and a skin readied ahead found by the
+//! next to want it. Skipped where there is no GPU adapter (CI).
 
 mod common;
 
@@ -14,8 +15,10 @@ use std::rc::Rc;
 use ddi_chart::Layout;
 use ddi_desktop::field_preview::Field;
 use ddi_desktop::gpu;
-use ddi_desktop::play::skins::{Prepared, prepare};
+use ddi_desktop::library::noteskins::DiskSkin;
+use ddi_desktop::play::skins::{Prepared, prepare, prepare_authoring};
 use ddi_noteskin::lua::Env;
+use ddi_noteskin::params::Value;
 use ddi_render::field_preview::{FieldPreview, ReceptorPreview};
 use ddi_render::{Painter, Renderer, SkinBlending, skin_store};
 use ddi_ui::screens::prompt_controls::{Controls, Picture};
@@ -290,6 +293,113 @@ fn a_skins_next_variant_is_drawn_from_the_copy_there() {
     rig.put_on(&mut alone, other());
     assert!(drawn(&mut alone) == picture, "the same picture");
     assert_eq!(rig.stats().shared, 2);
+}
+
+/// Tiles of long notes, a part each, their colors apart.
+const TILES: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs>
+  <symbol id="green" viewBox="-16 0 32 16">
+    <rect id="a" data-role="shadow" x="-16" y="0" width="32" height="16" fill="#20c040"/>
+  </symbol>
+  <symbol id="red" viewBox="-16 0 32 16">
+    <rect id="b" data-role="shadow" x="-16" y="0" width="32" height="16" fill="#ff2040"/>
+  </symbol>
+  <symbol id="blue" viewBox="-16 0 32 16">
+    <rect id="c" data-role="shadow" x="-12" y="0" width="24" height="16" fill="#2040ff"/>
+  </symbol>
+</defs></svg>"##;
+
+/// Holds of a green body between a red head and a blue cap; rolls of a
+/// green body too, or a blue one, as the skin's parameter says.
+const TILED: &str = r##"local ret = ... or {}
+local oldRedir, oldLoad = ret.Redir, ret.Load
+local function body(kind) return "^" .. kind .. " body" end
+ret.Redir = function(button, element)
+    local e = string.lower(element)
+    if string.find(e, body("hold")) or string.find(e, body("roll")) then
+        return button, element
+    end
+    return oldRedir(button, element)
+end
+ret.Load = function()
+    local e = string.lower(Var "Element")
+    if string.find(e, body("hold")) then
+        return Def.LongNote {File = "tiles.svg", Head = "red", Body = "green", Cap = "blue"}
+    end
+    if string.find(e, body("roll")) then
+        local tile = NOTESKIN:GetParameter("BlueRolls") and "blue" or "green"
+        return Def.LongNote {File = "tiles.svg", Body = tile}
+    end
+    return oldLoad()
+end
+return ret
+"##;
+
+/// A load of a skin whose long notes repeat an image another load of the same
+/// images only draws whole, so packed, uploads its own: drawn from the
+/// other's page, they would repeat every image of it.
+#[test]
+fn an_image_a_load_repeats_is_not_drawn_from_anothers_page() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("ddi-tiled-skin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let metrics = "[Global]\nFallbackNoteSkin=Peters-DDR\n\n[Parameters]\nList=BlueRolls\n\n\
+                   [Parameter BlueRolls]\nType=Toggle\nDefault=0\n";
+    for (name, text) in [
+        ("tiles.svg", TILES),
+        ("NoteSkin.lua", TILED),
+        ("metrics.ini", metrics),
+    ] {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+    let tiled = DiskSkin {
+        game: "dance".into(),
+        name: "Tiled".into(),
+        dir: dir.clone(),
+        bundled: false,
+        variant_of: None,
+    };
+    let key = tiled.key();
+    let mut skins = vec![tiled];
+    skins.extend(ddi_desktop::library::noteskins::bundled());
+    let load = |blue: bool| {
+        let params = [("BlueRolls".to_string(), Value::Bool(blue))].into();
+        let env = Env {
+            params,
+            ..Env::default()
+        };
+        let made = prepare_authoring(&key, &Layout::dance_single(), env, &skins).expect("it loads");
+        assert_eq!(
+            (made.load_error.as_ref(), &made.play.notes),
+            (None, &vec![])
+        );
+        made
+    };
+    let drawn = |preview: &mut FieldPreview| {
+        let at = [2.0, 3.3, 5.1, 7.4];
+        at.map(|seconds| {
+            preview.seek(seconds);
+            rig.picture(preview, [256, 480])
+        })
+    };
+    let mut preview = rig.preview();
+    rig.put_on(&mut preview, load(false));
+    let first = drawn(&mut preview);
+    rig.put_on(&mut preview, load(true));
+    let after = drawn(&mut preview);
+    drop(preview);
+    assert_eq!(rig.stats().skins, 0);
+    let mut alone = rig.preview();
+    rig.put_on(&mut alone, load(true));
+    let own = drawn(&mut alone);
+    assert!(first != own, "the rolls are another color");
+    for (i, (after, own)) in after.iter().zip(&own).enumerate() {
+        let apart = after.iter().zip(own).filter(|(a, b)| a != b).count();
+        assert_eq!(apart, 0, "picture {i}, of {} values", own.len());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The skin a field preview readies ahead (the start menu's, song

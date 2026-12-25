@@ -1526,12 +1526,16 @@ impl NoteskinPlay {
     /// What this skin's textures are, as a hash (`crate::skin_store`):
     /// its textures (their keys, mipmaps and the ones sharing another's
     /// image) and, for each one `uploaded` (given an image or the
-    /// built-in art), its image's pixels. `None` where an uploaded image's
-    /// pixels are not known: such a skin is not shared.
+    /// built-in art), its image's pixels and whether it goes into an atlas
+    /// page: a load that repeats an image or gives it to a material never
+    /// draws from the page another load, with other lanes or parameters,
+    /// packed it into. `None` where an uploaded image's pixels are not
+    /// known: such a skin is not shared.
     pub fn content_key(&self, uploaded: &[bool]) -> Option<u64> {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         let keys = self.textures.keys();
+        let packed = self.packed_images();
         keys.len().hash(&mut h);
         for (i, key) in keys.iter().enumerate() {
             format!("{key:?}").hash(&mut h);
@@ -1539,6 +1543,7 @@ impl NoteskinPlay {
             self.shared.get(i).hash(&mut h);
             let up = uploaded.get(i).copied().unwrap_or(false);
             up.hash(&mut h);
+            (up && packed.binary_search(&(i as u32)).is_ok()).hash(&mut h);
             if up && !matches!(key, TextureKey::BuiltIn(_)) {
                 self.image_hashes.get(i).copied().flatten()?.hash(&mut h);
             }
@@ -1599,10 +1604,11 @@ impl NoteskinPlay {
         pairs
     }
 
-    /// Its components' parts' images, as registered: drawn whole (a long
-    /// note's body tiles, which repeat, materials' images, sampled whole,
-    /// and models' mipmapped textures left out).
-    fn packable(&self) -> Vec<u32> {
+    /// Its components' parts' images, by the texture each is uploaded as
+    /// (the one the others of its image share), in order: drawn whole (a
+    /// long note's body tiles, which repeat, materials' images, sampled
+    /// whole, and models' mipmapped textures left out).
+    fn packed_images(&self) -> Vec<u32> {
         let mut skin: Vec<u32> = Vec::new();
 
         let parts = |c: &ddi_noteskin::component::Component, out: &mut Vec<u32>| {
@@ -1684,13 +1690,22 @@ impl NoteskinPlay {
         }
         skin.retain(|t| !alone.contains(t) && !self.textures.mipmaps(*t as usize));
         // A shared image stays whole when any of its textures does.
-        let id = |t: &u32| self.texture_id(*t);
-        let alone: Vec<u32> = alone.iter().filter_map(id).collect();
-        let mut ids: Vec<u32> = skin.iter().filter_map(id).collect();
-        ids.sort_unstable();
-        ids.dedup();
-        ids.retain(|i| !alone.contains(i));
-        ids
+        let image = |t: &u32| match self.shared.get(*t as usize) {
+            Some(Some(first)) => *first as u32,
+            _ => *t,
+        };
+        let alone: Vec<u32> = alone.iter().map(image).collect();
+        let mut images: Vec<u32> = skin.iter().map(image).collect();
+        images.sort_unstable();
+        images.dedup();
+        images.retain(|i| !alone.contains(i));
+        images
+    }
+
+    /// [`NoteskinPlay::packed_images`] as registered.
+    fn packable(&self) -> Vec<u32> {
+        let images = self.packed_images();
+        images.iter().filter_map(|&t| self.texture_id(t)).collect()
     }
 
     /// Whether the target is sRGB (colors are converted for it).
@@ -4420,13 +4435,20 @@ mod tests {
         assert_eq!(play.packable(), [10 + part]);
         // A sprite's image (texture 0, `x.png`) the same pixels as the
         // part's: one id, its quads moved into the page with the part's.
-        play.texture_ids = vec![Some(10); count];
+        play.shared = vec![None; count];
+        play.shared[part as usize] = Some(0);
+        play.set_texture(0, 10);
         assert_eq!(play.packable(), [10]);
+        play.image_hashes = vec![Some(5); count];
+        let whole = play.content_key(&vec![true; count]);
         // A hold's body drawing it repeats it (wrapped): not packed.
         play.lanes[0].hold.body[0] = Element::Actor(Box::new(Actor::new(Kind::Sprite(
             ddi_actor::Sprite::new(0, Vec::new(), [64.0; 2]),
         ))));
         assert!(play.packable().is_empty());
+        // Nor is it drawn from the page of a load that packed it.
+        let repeated = play.content_key(&vec![true; count]);
+        assert!(whole.is_some() && repeated.is_some() && whole != repeated);
     }
 
     #[test]
