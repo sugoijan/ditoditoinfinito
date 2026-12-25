@@ -36,7 +36,8 @@ use ddi_actor::text::{RunMetrics, TextStyle};
 use ddi_platform::browser::Browser;
 use ddi_render::atlas::PageRect;
 use ddi_render::text_atlas::{PAGE, RunRasterizer};
-use wasm_bindgen::JsCast;
+use gloo::events::EventListener;
+use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 /// The bundled font's family, as styles name it (its own name, so a
@@ -54,7 +55,8 @@ const THEME_FACES: [(&str, &str, &str); 4] = [
 ];
 
 thread_local! {
-    /// Bumped when a bundled face finishes loading.
+    /// Bumped when a bundled face finishes loading, and when a lost
+    /// staging canvas is back ([`Staging::restored`]).
     static FONTS_VERSION: Rc<Cell<u64>> = Rc::new(Cell::new(0));
     /// The theme's faces were asked for.
     static THEME_ASKED: Cell<bool> = const { Cell::new(false) };
@@ -291,6 +293,10 @@ pub(crate) fn load_bundled_font() {
 /// it never meets another's: `Painter::draw` places a frame's runs and
 /// copies them to their pages before it returns, waiting for nothing and
 /// calling nobody in between, and a copy leaves the canvas clear.
+///
+/// A canvas the browser draws on the GPU loses its context when the GPU's
+/// process goes, and has it back later as a new one would be, black
+/// ([`Staging::restored`]).
 struct Staging {
     ctx: CanvasRenderingContext2d,
     canvas: HtmlCanvasElement,
@@ -300,21 +306,48 @@ struct Staging {
     /// The CSS font last set, and the letter spacing (pixels).
     font: RefCell<String>,
     spacing: Cell<f32>,
+    /// Calls [`Staging::restored`].
+    _restored: EventListener,
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// A 2D context's `isContextLost`, which not every browser has.
+    type MayBeLost;
+    #[wasm_bindgen(method, catch, js_name = isContextLost)]
+    fn is_context_lost(this: &MayBeLost) -> Result<bool, JsValue>;
 }
 
 impl Staging {
-    /// The one there is, or a new one.
+    /// The one there is, or a new one: also where its context is lost (a
+    /// painter made again on a new device would draw nothing until it is
+    /// restored, if it ever is).
     fn shared(read_back: bool) -> Result<Rc<Staging>, String> {
         let kept = STAGING.with_borrow(Weak::upgrade);
-        if let Some(kept) = kept.filter(|s| s.read_back == read_back) {
+        if let Some(kept) = kept.filter(|s| s.read_back == read_back && !s.lost()) {
             return Ok(kept);
         }
-        let made = Rc::new(Staging::new(read_back)?);
+        let made = Staging::new(read_back)?;
         STAGING.set(Rc::downgrade(&made));
         Ok(made)
     }
 
-    fn new(read_back: bool) -> Result<Staging, String> {
+    fn lost(&self) -> bool {
+        let ctx: &MayBeLost = self.ctx.unchecked_ref();
+        ctx.is_context_lost().unwrap_or(false)
+    }
+
+    /// The context came back in its default state: white and with no font
+    /// known to be set again, and every run is drawn again (those drawn
+    /// while it was lost are blank on their pages).
+    fn restored(&self) {
+        self.ctx.set_fill_style_str("#ffffff");
+        self.font.take();
+        self.spacing.set(0.0);
+        loaded();
+    }
+
+    fn new(read_back: bool) -> Result<Rc<Staging>, String> {
         let document = web_sys::window()
             .and_then(|w| w.document())
             .ok_or("no document")?;
@@ -334,13 +367,22 @@ impl Staging {
             .dyn_into()
             .map_err(|_| "no 2D canvas")?;
         ctx.set_fill_style_str("#ffffff");
-        Ok(Staging {
-            ctx,
-            canvas,
-            read_back,
-            font: RefCell::default(),
-            spacing: Cell::new(0.0),
-        })
+        Ok(Rc::new_cyclic(|staging: &Weak<Staging>| {
+            let staging = staging.clone();
+            let restored = EventListener::new(&canvas, "contextrestored", move |_| {
+                if let Some(s) = staging.upgrade() {
+                    s.restored();
+                }
+            });
+            Staging {
+                ctx,
+                canvas,
+                read_back,
+                font: RefCell::default(),
+                spacing: Cell::new(0.0),
+                _restored: restored,
+            }
+        }))
     }
 
     fn set_font(&self, style: &TextStyle, scale: f32) {
