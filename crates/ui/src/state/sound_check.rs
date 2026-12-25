@@ -28,11 +28,11 @@
 //!   before them.)
 //! - Where it came among the presses that count, some of them hold the
 //!   delay and some do not: the run ends as one whose output changed
-//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id (but
-//!   for an output that needed no check, [`End::NotNeeded`]). So
-//!   does a run two of whose readings are of two outputs, whatever the
-//!   shell noticed: on two paths, or on one with a report that went, or
-//!   that moved by as much as the smallest result a check sets.
+//!   ([`End::DeviceChanged`]), and nothing is kept of it on either id, but
+//!   where the output needed no check ([`End::NotNeeded`]). So does a run
+//!   two of whose readings are of two outputs, whatever the shell noticed:
+//!   on two paths, or on one with a report that went, or that moved by as
+//!   much as the smallest result a check sets.
 //! - Where it is missing as the run begins and at the last reading the
 //!   shell has, the answer and the offset are the unreported id's alone.
 //!   If the press's reading had it, the id that reported has nothing of
@@ -304,12 +304,12 @@ impl Check {
 
     /// A run's measure taken into `settings` (save them): the offset of
     /// the output it ran on ([`Ran`]) for a result worth it, and that it
-    /// was asked. Nothing at all where the output changed meanwhile, or its
-    /// report came among the presses that count, nor where it had changed
-    /// before the run to one that is not to be asked about ([`why`]). One
-    /// whose report came late, by the run's end, is the one asked about;
-    /// one whose report was there before the run and not in it is asked
-    /// about again (the module's head).
+    /// was asked. Nothing at all where the output changed meanwhile, nor
+    /// where it had changed before the run to one that is not to be asked
+    /// about ([`why`]). One whose report came late, by the run's end, is
+    /// the one asked about, but nothing is measured of it where that was
+    /// among the presses that count; one whose report was there before the
+    /// run and not in it is asked about again (the module's head).
     pub fn settle(
         &mut self,
         settings: &mut Settings,
