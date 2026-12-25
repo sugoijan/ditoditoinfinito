@@ -17,8 +17,8 @@
 //! - Out of storage (the browser's quota, or `__DDI_ROOM_QUOTA_BYTES`
 //!   for tests): [`PreloadProblem::Quota`], the plan falls back to Likely
 //!   next.
-//! - Where the browser keeps no files: [`PreloadProblem::Refused`] before
-//!   a file is fetched; a stage's song is read down the link when its time
+//! - Where the browser keeps no files, or the library cannot be opened:
+//!   [`PreloadProblem::Refused`] before a file is fetched; a stage's song is read down the link when its time
 //!   comes, its chart and music kept in memory ([`hold`]).
 //! - `window.__DDI_ROOM_STORE` (tests): `{store, files, bytes}`.
 
@@ -393,8 +393,8 @@ fn has(store: &str, share: &str, path: &str) -> bool {
     })
 }
 
-/// Share `share` read (from the link, kept in the area too) for room store
-/// `store`.
+/// Share `share` read (from the link, kept in the area too where the
+/// library opens) for room store `store`.
 async fn share_in(
     store: &str,
     share: &str,
@@ -402,10 +402,12 @@ async fn share_in(
     if has(store, share, SHARE_JSON) {
         return crate::share::load(share).await.map_err(|e| share_unread(&e));
     }
+    let Ok(db) = Db::open().await else {
+        return crate::share::load(share).await.map_err(|e| share_unread(&e));
+    };
     let (loaded, text) = crate::share::load_text(share)
         .await
         .map_err(|e| share_unread(&e))?;
-    let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
     let size = text.len() as u64;
     put(&db, store, share, SHARE_JSON, text.into(), size).await?;
     Ok(loaded)
@@ -469,7 +471,9 @@ pub(crate) async fn song(
 }
 
 /// File `f` of share `share` into the area, unless it is there; told its
-/// bytes so far. Not fetched where the browser keeps no files.
+/// bytes so far. Not fetched where the browser keeps no files, or where
+/// the library cannot be opened (site data blocked, or a newer version of
+/// the game in another tab).
 async fn fetch_into(
     store: &str,
     share: &str,
@@ -480,7 +484,10 @@ async fn fetch_into(
     if has(store, share, &f.path) {
         return Ok(());
     }
-    let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
+    let db = Db::open().await.map_err(|e| match not_kept(&e) {
+        PreloadProblem::Download => PreloadProblem::Refused,
+        full => full,
+    })?;
     db.try_file().await.map_err(|e| not_kept(&e))?;
     let base = crate::share::base();
     let url = ddi_library::share::listed_url(&base, share, 0, f);

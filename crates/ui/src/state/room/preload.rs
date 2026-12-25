@@ -142,8 +142,8 @@ pub enum PreloadProblem {
     /// to Likely next, said once.
     Quota,
     /// This device keeps no files at all (a browser may refuse them in a
-    /// private window), so nothing was fetched: not tried again, a stage's
-    /// song is read down the link.
+    /// private window, or block the page's data), so nothing was fetched:
+    /// not tried again, a stage's song is read down the link.
     Refused,
 }
 
