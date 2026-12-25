@@ -64,7 +64,15 @@ impl Rig {
             .expect("a skin")
     }
 
-    /// The diagram of `controls` drawn at rest with the skin `env` readied.
+    /// A frame of the desktop's field preview, its threads given a moment.
+    fn frame(&self, field: &mut Field, painter: &mut Painter) {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        field.draw(&self.device, &self.queue, &mut encoder, painter);
+        self.submit(encoder);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
+    /// The diagram of `controls` drawn at rest with the skin it wants.
     fn diagram(&self, controls: &Controls) -> Vec<u8> {
         let (options, want, layout) = ddi_shell::receptor_skin(controls);
         let skin = read(&layout, want.env(&layout));
@@ -135,12 +143,7 @@ fn a_stages_play_adopts_its_prompts_skin() {
     let mut painter = Painter::new(&rig.device, &rig.queue, wgpu::TextureFormat::Rgba8Unorm);
     let (settings, layout) = (Settings::default(), Layout::dance_single());
     let mut field = Field::default();
-    let mut draw = |field: &mut Field| {
-        let mut encoder = rig.device.create_command_encoder(&Default::default());
-        field.draw(&rig.device, &rig.queue, &mut encoder, &mut painter);
-        rig.submit(encoder);
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    };
+    let mut draw = |field: &mut Field| rig.frame(field, &mut painter);
     let picture = |stage| Picture {
         controls: Rc::new(Controls::new(&layout, &settings).on_stage(stage)),
         size: [320.0, 64.0],
@@ -302,10 +305,7 @@ fn a_skin_readied_ahead_is_found_before_any_frame_draws_it() {
     field.warm(&controls);
     let mut frames = 0;
     while !field.ready() {
-        let mut encoder = rig.device.create_command_encoder(&Default::default());
-        field.draw(&rig.device, &rig.queue, &mut encoder, &mut painter);
-        rig.submit(encoder);
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        rig.frame(&mut field, &mut painter);
         frames += 1;
         assert!(frames < common::SKIN_FRAMES, "the skin never came");
     }

@@ -427,15 +427,8 @@ mod tests {
         assert!(slot.drawable() && slot.ready());
         assert_eq!(slot.shown().map(|(w, _)| w.shocks), Some(true));
         // Another skin draws nothing for it.
-        let (w, l) = want_of("other", &slot);
-        slot.wanted = Some((w, l));
+        slot.wanted.as_mut().unwrap().0.key = Some("other".into());
         assert!(!slot.drawable());
-    }
-
-    fn want_of(key: &str, slot: &SkinSlot<Fake>) -> (SkinWant, Layout) {
-        let (want, layout) = slot.wanted.clone().unwrap();
-        let key = Some(key.to_string());
-        (SkinWant { key, ..want }, layout)
     }
 
     #[test]

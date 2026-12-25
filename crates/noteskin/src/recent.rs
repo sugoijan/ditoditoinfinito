@@ -113,45 +113,23 @@ impl<T> RecentImages<T> {
     ) -> Vec<T> {
         let mut out = self.trim(now);
         out.extend(self.remove(&key));
-        let same = drawn.and_then(|_| {
-            let mut kept = self.entries.values().map(|e| &e.image);
-            kept.find(|i| i.drawn == drawn).cloned()
-        });
-        let image = if let Some(same) = same {
-            out.push(image);
-            same
-        } else {
-            // The room other skins' images leave: none let go for nothing.
-            let mut counted = HashSet::new();
-            let own: u64 = self
-                .entries
-                .values()
-                .filter(|e| e.owner == owner && counted.insert(Arc::as_ptr(&e.image)))
-                .map(|e| e.image.pixels)
-                .sum();
-            if own + pixels > self.cap {
+        let image = match self.same(drawn) {
+            Some(kept) => {
+                out.push(image);
+                kept
+            }
+            None if self.make_room(owner, pixels, &mut out) => {
+                self.pixels += pixels;
+                Arc::new(Image {
+                    image,
+                    pixels,
+                    drawn,
+                })
+            }
+            None => {
                 out.push(image);
                 return out;
             }
-            while self.pixels + pixels > self.cap {
-                let oldest = self
-                    .entries
-                    .iter()
-                    .filter(|(_, e)| e.owner != owner)
-                    .min_by_key(|(_, e)| e.tick)
-                    .map(|(k, _)| k.clone());
-                let Some(k) = oldest else {
-                    out.push(image);
-                    return out;
-                };
-                out.extend(self.remove(&k));
-            }
-            self.pixels += pixels;
-            Arc::new(Image {
-                image,
-                pixels,
-                drawn,
-            })
         };
         self.tick += 1;
         self.entries.insert(
@@ -164,6 +142,42 @@ impl<T> RecentImages<T> {
             },
         );
         out
+    }
+
+    /// The image kept whose pixels hash to `drawn`.
+    fn same(&self, drawn: Option<u64>) -> Option<Arc<Image<T>>> {
+        drawn?;
+        let mut kept = self.entries.values().map(|e| &e.image);
+        kept.find(|i| i.drawn == drawn).cloned()
+    }
+
+    /// Lets other skins' images go into `out` until `pixels` more fit
+    /// beside skin `owner`'s: whether they do (none let go where they
+    /// never would).
+    fn make_room(&mut self, owner: &str, pixels: u64, out: &mut Vec<T>) -> bool {
+        let mut counted = HashSet::new();
+        let own: u64 = self
+            .entries
+            .values()
+            .filter(|e| e.owner == owner && counted.insert(Arc::as_ptr(&e.image)))
+            .map(|e| e.image.pixels)
+            .sum();
+        if own + pixels > self.cap {
+            return false;
+        }
+        while self.pixels + pixels > self.cap {
+            let oldest = self
+                .entries
+                .iter()
+                .filter(|(_, e)| e.owner != owner)
+                .min_by_key(|(_, e)| e.tick)
+                .map(|(k, _)| k.clone());
+            let Some(k) = oldest else {
+                return false;
+            };
+            out.extend(self.remove(&k));
+        }
+        true
     }
 
     /// Lets go the images unused for longer than the age at `now`.
