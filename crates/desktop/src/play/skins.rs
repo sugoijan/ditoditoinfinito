@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -204,12 +205,20 @@ pub fn decode_svg(bytes: &[u8]) -> Result<(Rgba, (u32, u32)), String> {
     ))
 }
 
-/// An SVG drawn, with the size the skin sees it at.
-type Drawn = Arc<(Rgba, (u32, u32))>;
+/// An image decoded.
+#[derive(Clone)]
+struct Decoded {
+    image: Rgba,
+    /// The size the skin sees it at.
+    own: (u32, u32),
+    /// Its pixels' hash (`report::pixels_hash`).
+    pixels: u64,
+}
 
 /// SVGs a skin's load drew, kept a while for the next load of the same
-/// skin (the prompt's diagram's, then the play's).
-static RECENT: LazyLock<Mutex<RecentImages<Drawn>>> = LazyLock::new(Mutex::default);
+/// skin (the prompt's diagram's, then the play's), one for the documents
+/// drawn to the same pixels and seen at the same size.
+static RECENT: LazyLock<Mutex<RecentImages<Arc<Decoded>>>> = LazyLock::new(Mutex::default);
 
 /// Lets every drawing kept go (tests).
 #[doc(hidden)]
@@ -225,15 +234,12 @@ static TRIMMING: AtomicBool = AtomicBool::new(false);
 /// [`decode_bytes`] of an image of skin `owner` whose bytes hash to
 /// `hash`, an SVG drawn by a load of the same skin a moment ago taken
 /// from [`RECENT`] (a decoder that panics fails that file only).
-fn decode_kept(
-    owner: &str,
-    hash: &str,
-    bytes: &[u8],
-    svg: bool,
-) -> Result<(Rgba, (u32, u32)), String> {
+fn decode_kept(owner: &str, hash: &str, bytes: &[u8], svg: bool) -> Result<Decoded, String> {
     let decode = || {
-        std::panic::catch_unwind(|| decode_bytes(bytes, svg))
-            .unwrap_or_else(|_| Err("its decoder failed".into()))
+        let (image, own) = std::panic::catch_unwind(|| decode_bytes(bytes, svg))
+            .unwrap_or_else(|_| Err("its decoder failed".into()))?;
+        let pixels = ddi_noteskin::report::pixels_hash(image.size, &image.data);
+        Ok(Decoded { image, own, pixels })
     };
     let at = svg
         .then(|| std::str::from_utf8(bytes).ok())
@@ -255,13 +261,15 @@ fn decode_kept(
     if let Some(kept) = kept {
         return Ok(kept.as_ref().clone());
     }
-    let (rgba, own) = decode()?;
-    let pixels = u64::from(rgba.size[0]) * u64::from(rgba.size[1]);
+    let drawn = decode()?;
+    let [w, h] = drawn.image.size.map(u64::from);
+    let mut same = std::hash::DefaultHasher::new();
+    (drawn.pixels, drawn.own).hash(&mut same);
+    let kept = Arc::new(drawn.clone());
     if let Ok(mut r) = RECENT.lock() {
-        // Shared by document alone: its pixels are hashed after.
-        r.insert(owner, key, Arc::new((rgba.clone(), own)), None, pixels, now);
+        r.insert(owner, key, kept, Some(same.finish()), w * h, now);
     }
-    Ok((rgba, own))
+    Ok(drawn)
 }
 
 /// Lets [`RECENT`]'s images go once unused long enough: on a thread
@@ -729,11 +737,7 @@ impl Read {
                                 .unwrap_or_default();
                             let result = bytes
                                 .map_err(|e| e.to_string())
-                                .and_then(|b| decode_kept(owner, &hash, &b, svg))
-                                .map(|(rgba, size)| {
-                                    let pixels = ddi_noteskin::report::pixels_hash(rgba.size, &rgba.data);
-                                    (rgba, size, pixels)
-                                });
+                                .and_then(|b| decode_kept(owner, &hash, &b, svg));
                             out.push((n, hash, result));
                         }
                     })
@@ -750,13 +754,13 @@ impl Read {
             let cost = &mut self.report.images[*at];
             cost.hash = hash;
             match result {
-                Ok((rgba, size, pixels)) => {
-                    cost.own = size;
-                    cost.decoded = (rgba.size[0], rgba.size[1]);
+                Ok(Decoded { image, own, pixels }) => {
+                    cost.own = own;
+                    cost.decoded = (image.size[0], image.size[1]);
                     cost.outcome = Outcome::Kept;
-                    self.sizes.sizes.insert((*i, path.clone()), size);
+                    self.sizes.sizes.insert((*i, path.clone()), own);
                     self.pixels_hashes.insert((*i, path.clone()), pixels);
-                    self.decoded.insert((*i, path.clone()), rgba);
+                    self.decoded.insert((*i, path.clone()), image);
                 }
                 Err(e) => {
                     ddi_shell::records::skin_image_unread(&self.keys[*i], path, &e);
@@ -1165,5 +1169,36 @@ impl Reading {
             Err(std::sync::mpsc::TryRecvError::Empty) => None,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two documents drawn to the same pixels are kept as one image.
+    #[test]
+    fn drawings_of_the_same_pixels_are_kept_once() {
+        let svg = |more: &str| {
+            format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">\
+                 <rect width=\"8\" height=\"8\" fill=\"#123456\"/>{more}</svg>"
+            )
+        };
+        let kept = |doc: &str| {
+            let hash = ddi_noteskin::report::hash(doc.as_bytes());
+            let drawn = decode_kept("kept once", &hash, doc.as_bytes(), true).expect("it draws");
+            let checked = ddi_noteskin::svg::check_svg(doc).unwrap();
+            let at = checked.raster_size(svg_scale());
+            let now = crate::clock::now().0;
+            let mut r = RECENT.lock().unwrap();
+            let key = ImageKey { hash, at };
+            (r.get("kept once", &key, now).cloned().expect("kept"), drawn)
+        };
+        let (one, _) = kept(&svg(""));
+        let (other, drawn) = kept(&svg("<g/>"));
+        assert!(Arc::ptr_eq(&one, &other));
+        assert_eq!((drawn.own, drawn.pixels), (one.own, one.pixels));
+        assert!(drawn.image.data == one.image.data);
     }
 }
