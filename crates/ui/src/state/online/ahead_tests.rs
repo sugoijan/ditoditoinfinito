@@ -316,6 +316,11 @@ fn a_stage_s_song_that_was_not_kept_is_not_said_to_be_here() {
             (rule, notice),
             "{case}"
         );
+        // Still said once the stage's prompt is open.
+        for _ in 0..3 {
+            tick(&clock, &mut [&mut alice, &mut bob], 100);
+        }
+        assert_eq!(bob.link_notice(), notice, "{case}: at the stage's prompt");
         let mut asked = Vec::new();
         for _ in 0..20 {
             tick(&clock, &mut [&mut alice, &mut bob], 400);

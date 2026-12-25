@@ -4048,13 +4048,15 @@ impl RoomClient {
         // A stage's prompt opens with no notice from before it (nor a
         // refusal of something done before it), and the room comes back
         // from a stage with none from it; joined to watch is said its
-        // time from the connection, whatever opens meanwhile.
+        // time from the connection, whatever opens meanwhile, and so is
+        // no more room for the songs, said once: the stage's own song can
+        // be what found it so, just before its prompt.
         let staged = self.prompt_stage();
         if staged != self.notice_stage {
             self.notice_stage = staged;
             if self
                 .link_notice()
-                .is_some_and(|n| n != LinkNotice::JoinedToWatch)
+                .is_some_and(|n| !matches!(n, LinkNotice::JoinedToWatch | LinkNotice::AheadQuota))
             {
                 self.set_link_notice(None);
             }
