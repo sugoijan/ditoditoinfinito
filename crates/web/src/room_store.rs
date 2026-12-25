@@ -16,7 +16,7 @@
 //!   song's chart, music and pictures, never a movie (`is_small`).
 //! - Out of storage (the browser's quota, or `__DDI_ROOM_QUOTA_BYTES`
 //!   for tests): [`PreloadProblem::Quota`], the plan falls back to Likely
-//!   next.
+//!   next, and a stage's song is held as below.
 //! - Where the browser keeps no files, or the library cannot be opened:
 //!   [`PreloadProblem::Refused`] before a file is fetched; a stage's song
 //!   is read down the link when its time comes, its chart and music kept in
@@ -86,7 +86,8 @@ fn let_go() {
 
 thread_local! {
     static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
-    /// Where the browser keeps no files: the stage's song, one at a time.
+    /// Where the browser keeps no files, or has no room: the stage's song,
+    /// one at a time.
     static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
     /// Bytes written to the area this session (the testing quota's).
     static WRITTEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -279,9 +280,10 @@ pub(crate) fn sweep(keep: Option<String>) {
 }
 
 /// File `file` of the stage's shared song `song_id` read down the link
-/// into memory, unless it is there (`progress`: its bytes so far and in
-/// all), for a browser that keeps no files: what follows reads it by
-/// [`blob`], not down the link again. The song held before is let go.
+/// into memory, unless it is there or in the room's area (`progress`: its
+/// bytes so far and in all), for a browser that keeps no files or has no
+/// room for it: what follows reads it by [`blob`], not down the link
+/// again. The song held before is let go.
 /// [`PreloadProblem::Stopped`] once room store `store` is not this tab's
 /// (the room left).
 pub(crate) async fn hold(
@@ -290,13 +292,13 @@ pub(crate) async fn hold(
     file: &str,
     progress: &dyn Fn(f64, f64),
 ) -> Result<(), PreloadProblem> {
-    if held(song_id, file).is_some() {
-        return Ok(());
-    }
     if !keeps(store) {
         return Err(PreloadProblem::Stopped);
     }
     let (share, _) = crate::share::parse_song_id(song_id).ok_or(PreloadProblem::Download)?;
+    if held(song_id, file).is_some() || has(store, share, &ddi_library::share::share_path(file)) {
+        return Ok(());
+    }
     let url = crate::share::file_url(song_id, file).ok_or(PreloadProblem::Download)?;
     let total = crate::share::file_size(song_id, file).unwrap_or(0) as f64;
     if !holds(share) {

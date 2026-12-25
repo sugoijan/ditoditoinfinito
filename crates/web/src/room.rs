@@ -854,16 +854,15 @@ async fn read_shared(
     let share = job.share.as_deref().ok_or(LoadProblem::Download)?;
     // A member's stage song (stage 2): into the room's area first, so
     // that what follows is read on this device and the song is here for
-    // the room's list after (out of room: down the link as before; where
-    // the browser keeps no files: down the link once, held in memory).
+    // the room's list after (out of room, or where the browser keeps no
+    // files: down the link, held in memory).
     let (mut stored, mut hold) = (false, None);
     if let Some(store) = job.store.as_deref()
         && job.stage != ddi_ui::state::room::SPOTLIGHT
     {
         match crate::room_store::stage_song(store, share, progress).await {
             Ok(()) => stored = true,
-            Err(PreloadProblem::Quota) => {}
-            Err(PreloadProblem::Refused) => hold = Some(store),
+            Err(PreloadProblem::Quota | PreloadProblem::Refused) => hold = Some(store),
             Err(_) => return Err(LoadProblem::Download),
         }
     }
