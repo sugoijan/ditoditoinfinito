@@ -7,9 +7,15 @@
 //! private windows have no OPFS, and Safari only gained main-thread writes in
 //! version 26.
 //!
-//! Every write issues all its requests synchronously inside one transaction
-//! and then awaits the transaction's `complete` event, so no transaction is
-//! ever left idle across an `await` (older Safari auto-committed those).
+//! Every write is one transaction, whose `complete` event it awaits. A
+//! transaction commits by itself once it has no request under way and the
+//! events of the last one are over, so none is ever left idle across an
+//! `await`: a read, and a write without files, asks for everything at once;
+//! a write with files asks for one request at a time ([`Db::write`] says
+//! why), each in the microtasks of the last one's `success`, while the
+//! transaction is still active. Nothing else may be awaited between those
+//! (a file read, a fetch, a timer): the transaction would commit with what
+//! was asked so far, and "all or nothing" would be lost without an error.
 
 use std::cell::RefCell;
 
@@ -487,6 +493,7 @@ impl Db {
                 err(WRITING, e)
             })?;
             if files {
+                // (The only `await` this loop may have: the module's docs.)
                 request_in(&tx, &asked)
                     .await
                     .map_err(|e| err(WRITING, e))?;
