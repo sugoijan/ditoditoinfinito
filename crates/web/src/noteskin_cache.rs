@@ -108,7 +108,8 @@ pub(crate) fn reuse(owner: &str, key: &ImageKey) -> Option<Promise> {
 /// Keeps a copy of `bitmap`, drawing `key` of skin `owner` whose pixels
 /// hash to `hash`, for the next load of the skin: copied now (the load
 /// closes its own after the upload), kept once the copy is made, the
-/// load going on meanwhile. One bitmap for drawings of the same pixels.
+/// load going on meanwhile. One bitmap for drawings whose pixels hash
+/// alike: a bitmap's own are not at hand to compare.
 pub(crate) fn keep(owner: &str, key: ImageKey, bitmap: &ImageBitmap, hash: Option<u64>) {
     let Some(copy) =
         web_sys::window().and_then(|w| w.create_image_bitmap_with_image_bitmap(bitmap).ok())

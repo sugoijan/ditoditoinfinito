@@ -97,9 +97,9 @@ impl<T> RecentImages<T> {
 
     /// Keeps `image` of `pixels` for `key`, drawn by skin `owner` at
     /// `now`; what was let go for it (too old, another skin's, one kept
-    /// for the same key), or `image` itself when it is not kept (one
-    /// `same` as it is, whatever skin drew that, for `key` too now; larger
-    /// than the room other skins' images leave).
+    /// for the same key), or `image` itself when it is not kept: larger
+    /// than the room other skins' images leave, or `same` as one kept
+    /// (whatever skin drew that), which is `key`'s too now.
     pub fn insert(
         &mut self,
         owner: &str,
