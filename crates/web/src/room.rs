@@ -874,13 +874,15 @@ async fn read_shared(
     // that what follows is read on this device and the song is here for
     // the room's list after (out of room, or where the browser keeps no
     // files: down the link, held in memory).
-    let (mut stored, mut hold) = (false, None);
+    let (mut kept, mut hold) = (Ok(()), None);
     if let Some(store) = job.store.as_deref()
         && job.stage != ddi_ui::state::room::SPOTLIGHT
     {
         match crate::room_store::stage_song(store, share, progress).await {
-            Ok(()) => stored = true,
-            Err(PreloadProblem::Quota | PreloadProblem::Refused) => hold = Some(store),
+            Ok(()) => {}
+            Err(why @ (PreloadProblem::Quota | PreloadProblem::Refused)) => {
+                (kept, hold) = (Err(why), Some(store));
+            }
             Err(_) => return Err(LoadProblem::Download),
         }
     }
@@ -911,7 +913,7 @@ async fn read_shared(
             .await
             .map_err(|_| LoadProblem::Download)?;
     } else if job.stage != ddi_ui::state::room::SPOTLIGHT
-        && !stored
+        && job.store.is_none()
         && let Some(url) = crate::share::file_url(&entry.id, entry.music_for(p.index).as_str())
     {
         crate::songs::prefetch(&url, progress).await.map_err(|e| {
@@ -931,7 +933,7 @@ async fn read_shared(
         entry: entry.clone(),
         index: p.index,
         pack: record.pack.clone(),
-        stored,
+        kept,
         live: p.live,
     })
 }

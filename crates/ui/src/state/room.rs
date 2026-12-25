@@ -557,10 +557,10 @@ pub struct SharedFound {
     /// song has one (the play's backdrop's picture: an audience seat's
     /// page shows the last played stage's behind its card).
     pub background: Option<String>,
-    /// Whether its files are in the job's store ([`LoadJob::store`]): not
-    /// where the device refused to keep them or had no room, the song then
-    /// here for the stage alone.
-    pub stored: bool,
+    /// Its files kept in the job's store ([`LoadJob::store`], where it
+    /// names one), or why not (the device refused to keep them, or had no
+    /// room), the song then here for the stage alone.
+    pub kept: Result<(), PreloadProblem>,
     pub live: Option<LivePrep>,
 }
 
@@ -5703,7 +5703,7 @@ impl RoomClient {
             && job.store.is_some()
             && self.readiness_rev(job.stage) == job.readiness_rev
         {
-            let listing = found.stored.then(|| Listing {
+            let listing = found.kept.map(|()| Listing {
                 entry: found.entry.clone(),
                 pack: found.pack.clone(),
                 banner: found.banner.clone(),

@@ -65,7 +65,7 @@ fn listing(share: &str, bytes: u64) -> Listing {
 }
 
 /// A stage's song as the shell read it from the share.
-fn found(share: &str, stored: bool) -> SharedFound {
+fn found(share: &str, kept: Result<(), PreloadProblem>) -> SharedFound {
     let read = listing(share, 0);
     SharedFound {
         entry: read.entry,
@@ -73,7 +73,7 @@ fn found(share: &str, stored: bool) -> SharedFound {
         pack: read.pack,
         banner: None,
         background: None,
-        stored,
+        kept,
         live: None,
     }
 }
@@ -253,15 +253,19 @@ fn a_device_that_keeps_no_files_is_not_asked_again() {
 /// A stage's song this device read but did not keep (it refuses files, or
 /// has no room) plays, and is not told the room as had: the row says it is
 /// not here, the room counts it as missing, and the plan does not download
-/// it after all. One kept is here.
+/// it after all. One kept is here. Where the device had no room for it the
+/// plan falls back to Likely next and says so at once, as where a download
+/// ahead found it full; a device that refuses files says nothing.
 #[test]
 fn a_stage_s_song_that_was_not_kept_is_not_said_to_be_here() {
     // What the plan had come to before the stage (none: not asked yet).
-    for (before, stored, word) in [
-        (Some(PreloadProblem::Refused), false, "refused"),
-        (None, false, "failed"),
-        (Some(PreloadProblem::Refused), true, "done"),
-        (None, true, "done"),
+    let (refused, full) = (Err(PreloadProblem::Refused), Err(PreloadProblem::Quota));
+    for (before, kept, word) in [
+        (Some(PreloadProblem::Refused), refused, "refused"),
+        (None, refused, "failed"),
+        (None, full, "failed"),
+        (Some(PreloadProblem::Refused), Ok(()), "done"),
+        (None, Ok(()), "done"),
     ] {
         let clock = ManualClock::new(1_000);
         let server = room_with(&clock, &["bob"], RoomPolicy::default().with_live());
@@ -296,8 +300,22 @@ fn a_stage_s_song_that_was_not_kept_is_not_said_to_be_here() {
         tick(&clock, &mut [&mut alice, &mut bob], 200);
         let jobs = bob.take_load_jobs();
         assert_eq!(jobs.len(), 1);
-        bob.finish_shared_found(&jobs[0], Ok(found("sh1", stored)));
+        bob.finish_shared_found(&jobs[0], Ok(found("sh1", kept)));
         bob.set_ahead(Some(RoomAhead::Everything));
+        let case = format!("{before:?}, kept: {kept:?}");
+        let (rule, notice) = if kept == full {
+            (
+                RoomAhead::LikelyNext,
+                Some(crate::state::online::link::LinkNotice::AheadQuota),
+            )
+        } else {
+            (RoomAhead::Everything, None)
+        };
+        assert_eq!(
+            (bob.ahead_rule(), bob.link_notice()),
+            (rule, notice),
+            "{case}"
+        );
         let mut asked = Vec::new();
         for _ in 0..20 {
             tick(&clock, &mut [&mut alice, &mut bob], 400);
@@ -310,11 +328,10 @@ fn a_stage_s_song_that_was_not_kept_is_not_said_to_be_here() {
                 }
             }
         }
-        let case = format!("{before:?}, stored: {stored}");
         assert!(bob.picked(&content(&bob)).is_some(), "{case}: read for the stage");
         assert_eq!(asked, vec![], "{case}");
         assert_eq!(bob.preload_debug()[0].2, word, "{case}");
-        let (state, have) = if stored {
+        let (state, have) = if kept.is_ok() {
             (EntryState::Ready, 2)
         } else {
             (EntryState::NotLoaded, 1)
@@ -386,7 +403,7 @@ fn a_stage_stops_the_downloads_and_running_out_of_room_falls_back() {
     // (Bob's stage load reads the picked song: nothing ahead for it.)
     for job in bob.take_load_jobs() {
         assert_eq!(job.store.as_deref(), Some("Room000001"));
-        bob.finish_shared_found(&job, Ok(found(job.share.as_deref().unwrap(), true)));
+        bob.finish_shared_found(&job, Ok(found(job.share.as_deref().unwrap(), Ok(()))));
     }
     for job in alice.take_load_jobs() {
         alice.finish_load(&job, Ok(()));

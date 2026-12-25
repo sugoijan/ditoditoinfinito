@@ -399,10 +399,14 @@ impl RoomClient {
 
     /// A stage's song read from the room's share (`finish_shared_found`):
     /// its entry here as if downloaded ahead (its files are in the store),
-    /// its `listing` from what was read. None: its files were not kept, so
+    /// its `listing` from what was read. Else why its files were not kept:
     /// it is not here, and not downloaded ahead just after its stage read
-    /// it (tried again once the link is back, unless refused).
-    pub(super) fn ahead_read(&mut self, share: &str, listing: Option<Listing>) {
+    /// it (tried again once the link is back, unless refused); out of room,
+    /// the plan falls back as where a download ahead found it so.
+    pub(super) fn ahead_read(&mut self, share: &str, listing: Result<Listing, PreloadProblem>) {
+        if listing == Err(PreloadProblem::Quota) {
+            self.out_of_room();
+        }
         let Some(id) = self
             .room_songs()
             .iter()
@@ -413,7 +417,7 @@ impl RoomClient {
         };
         let g = self.ahead.got.entry(id).or_default();
         g.share = share.to_string();
-        let Some(listing) = listing else {
+        let Ok(listing) = listing else {
             if g.song == Step::Not {
                 g.song = Step::Failed;
             }
