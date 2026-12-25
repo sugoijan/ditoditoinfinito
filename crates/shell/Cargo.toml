@@ -32,3 +32,5 @@ wgpu.workspace = true
 
 [dev-dependencies]
 ddi-dance-mat.workspace = true
+# A device that draws nothing, for tests on any machine.
+wgpu = { workspace = true, features = ["noop"] }
