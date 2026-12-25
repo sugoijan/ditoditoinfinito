@@ -2432,7 +2432,7 @@ fn a_choosers_tiles_fit_a_phone_held_sideways() {
     storage::install(Rc::new(MemoryStore::default()));
     let size = [844.0, 390.0];
     let model = OptionsModel::new(Settings::default(), World::default());
-    let mut checked = 0;
+    let mut choosers = 0;
     for language in ["en", "ja"] {
         assert!(ddi_l10n::set_language(language));
         let ids: Vec<String> = (model.data_at(Level::Advanced).sections.iter())
@@ -2453,14 +2453,14 @@ fn a_choosers_tiles_fit_a_phone_held_sideways() {
             let mut h = Harness::new(super::COMPACT, size, 1.0, TextMode::Mirror);
             let tiles = spec.tiles.len();
             h.push(ChooserDialog::new(env, spec, area, host));
-            h.run(0.2);
-            for _ in 0..=tiles {
-                h.key("ArrowRight", "ArrowRight");
+            // It opens on the chosen tile: from the first one, every tile.
+            for _ in 1..tiles {
+                h.key("ArrowLeft", "ArrowLeft");
+            }
+            for i in 0..tiles {
                 h.run(0.2);
-                let tile = h.ui.focused().unwrap_or_default().to_string();
-                if tile == "Close" {
-                    continue;
-                }
+                let tile = format!("Tile{i}");
+                assert_eq!(h.ui.focused(), Some(tile.as_str()), "{id}, {language}");
                 let [_, top, _, bottom] = h.ui.bounds_of(&tile, "Plate").unwrap();
                 let clip = h.actor("GridClip");
                 let (y, room) = (clip.current().pos[1], clip.clip.unwrap());
@@ -2469,12 +2469,13 @@ fn a_choosers_tiles_fit_a_phone_held_sideways() {
                     "{id}, {tile}, {language}: {top} to {bottom} in {:?}",
                     [y + room[1], y + room[3]]
                 );
-                checked += 1;
+                h.key("ArrowRight", "ArrowRight");
             }
+            choosers += 1;
         }
     }
     assert!(ddi_l10n::set_language("en"));
-    assert!(checked > 100, "{checked}");
+    assert!(choosers > 40, "{choosers}");
 }
 
 /// Round PX-M: an open Reduced motion chooser says what the system says

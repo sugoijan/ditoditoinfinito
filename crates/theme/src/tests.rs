@@ -2076,7 +2076,7 @@ fn the_outline_is_whole_around_every_choosers_tiles() {
             [32.0, 88.0, 1216.0, 584.0],
         ),
     ] {
-        let mut drawn = 0;
+        let mut choosers = 0;
         for id in &ids {
             let Some(Entry::Tiles(spec)) = entry(&model, id) else {
                 continue;
@@ -2096,16 +2096,23 @@ fn the_outline_is_whole_around_every_choosers_tiles() {
             let mut h = harness(size, design);
             let tiles = spec.tiles.len();
             h.push(ChooserDialog::new(env.clone(), spec, area, host));
-            for _ in 0..=tiles {
+            // It opens on the chosen tile: from the first one, every tile.
+            for _ in 1..tiles {
+                h.key("ArrowLeft", "ArrowLeft");
+            }
+            for i in 0..tiles {
                 h.run(0.2);
-                drawn += active_count(&h);
+                let tile = format!("Tile{i}");
+                assert_eq!(h.ui.focused(), Some(tile.as_str()), "{id} at {size:?}");
+                assert_eq!(active_count(&h), 1, "{id}, {tile} at {size:?}");
                 if let Some(past) = outline_cut(&h) {
-                    cuts.push(format!("{id} at {size:?}, {:?}: {past:?}", h.ui.focused()));
+                    cuts.push(format!("{id} at {size:?}, {tile}: {past:?}"));
                 }
                 h.key("ArrowRight", "ArrowRight");
             }
+            choosers += 1;
         }
-        assert!(drawn > 100, "{size:?}: {drawn} outlines");
+        assert!(choosers > 20, "{size:?}: {choosers} choosers");
     }
     assert!(cuts.is_empty(), "{cuts:#?}");
 }
