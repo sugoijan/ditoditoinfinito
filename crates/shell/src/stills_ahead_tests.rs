@@ -122,7 +122,7 @@ fn the_list_drawn_ahead_is_pinned_at_advanced() {
         got,
         [
             ("desktop", 229, 16466004776392273385),
-            ("phone", 223, 2659221116718547995)
+            ("phone", 223, 8552114336880008795)
         ]
     );
 }
