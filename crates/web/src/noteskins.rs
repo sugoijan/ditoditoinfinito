@@ -133,17 +133,19 @@ pub(crate) async fn bundled() -> Result<Vec<StoredSkin>, String> {
     let queue = BUNDLED_QUEUE.with(Queue::clone);
     let kept = || BUNDLED_SKINS.with(|b| b.borrow().clone());
     let patience = async { gloo::timers::future::TimeoutFuture::new(INDEX_WAIT_MS).await };
-    let _reader = match queue.turn(kept, patience).await {
+    let reader = match queue.turn(kept, patience).await {
         Turn::Kept(skins) => return Ok(with_session_stops(skins)),
         Turn::Read(reader) => reader,
     };
     // Revalidated each session: the files' hashes in it name them.
-    let index = match crate::songs::fetch_text_fresh("noteskins/index.json").await {
-        Ok(text) => serde_json::from_str::<ddi_noteskin::bundled::Index>(&text)
-            .map_err(|e| format!("noteskins/index.json: {e}")),
-        Err(e) => Err(e),
-    };
-    let index = index?;
+    let path = "noteskins/index.json";
+    let text = if reader.alone() {
+        crate::songs::fetch_text_fresh(path).await
+    } else {
+        crate::songs::fetch_text_anew(path).await
+    }?;
+    let index: ddi_noteskin::bundled::Index =
+        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
     BUNDLED_HASHES.with_borrow_mut(|h| {
         for b in &index.skins {
             for (f, hash) in b.folder.files.iter().zip(&b.hashes) {

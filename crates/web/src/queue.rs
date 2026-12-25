@@ -61,6 +61,13 @@ impl Queue {
     }
 }
 
+impl Reader {
+    /// Nobody else is known to be reading it.
+    pub(crate) fn alone(&self) -> bool {
+        self.front
+    }
+}
+
 impl Drop for Reader {
     fn drop(&mut self) {
         if self.front {

@@ -78,6 +78,15 @@ pub(crate) async fn fetch_text_fresh(path: &str) -> Result<String, String> {
     text_of(request, path).await
 }
 
+/// [`fetch_text_fresh`], past the HTTP cache: where a request for the same
+/// file is still out, which may never end. Chrome's cache holds a second
+/// one for an address back behind the first (20 s).
+pub(crate) async fn fetch_text_anew(path: &str) -> Result<String, String> {
+    let request =
+        gloo::net::http::Request::get(&asset_url(path)).cache(web_sys::RequestCache::Reload);
+    text_of(request, path).await
+}
+
 async fn text_of(request: gloo::net::http::RequestBuilder, path: &str) -> Result<String, String> {
     let resp = request
         .send()
