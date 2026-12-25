@@ -633,17 +633,27 @@ impl AudioDecoder {
         if part.frames.len() == all {
             return None;
         }
-        let (first, len) = (part.frames.start as u32, part.frames.len() as u32);
+        // Copied a piece at a time through our own memory: there may be
+        // little left beside the whole decode, and every step says so.
+        const PIECE: usize = 1 << 16;
+        let (first, len) = (part.frames.start, part.frames.len());
         let channels = song.number_of_channels();
         let buffer = self
             .ctx
-            .create_buffer(channels, len, song.sample_rate())
+            .create_buffer(channels, len as u32, song.sample_rate())
             .ok()?;
-        let samples = js_sys::Float32Array::new_with_length(len);
+        let mut samples = Vec::new();
+        samples.try_reserve_exact(PIECE.min(len)).ok()?;
+        samples.resize(PIECE.min(len), 0.0_f32);
         for c in 0..channels as i32 {
-            song.copy_from_channel_with_f32_array_and_start_in_channel(&samples, c, first)
-                .ok()?;
-            buffer.copy_to_channel_with_f32_array(&samples, c).ok()?;
+            for at in (0..len).step_by(PIECE) {
+                let piece = &mut samples[..PIECE.min(len - at)];
+                song.copy_from_channel_with_start_in_channel(piece, c, (first + at) as u32)
+                    .ok()?;
+                buffer
+                    .copy_to_channel_with_start_in_channel(piece, c, at as u32)
+                    .ok()?;
+            }
         }
         set_lead(&buffer, part.lead);
         Some((buffer, part.from))

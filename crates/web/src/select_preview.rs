@@ -36,7 +36,7 @@ const OFFLINE_RATE: f32 = 48_000.0;
 /// A song's music, read, not decoded yet.
 struct Fetched {
     load: u64,
-    id: String,
+    entry: ManifestEntry,
     bytes: Vec<u8>,
     target: ddi_platform::mp3::Target,
 }
@@ -401,7 +401,7 @@ async fn fetch(entry: ManifestEntry, load: u64) {
     );
     let fetched = Fetched {
         load,
-        id: entry.id.clone(),
+        entry,
         bytes,
         target,
     };
@@ -443,11 +443,10 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
     if !current() {
         return;
     }
-    STATE.with(|s| {
-        let s = &mut *s.borrow_mut();
-        let entry = s.wanted.as_ref().filter(|e| e.id == f.id);
-        s.preview = entry.map(|e| preview_of(e, buffer, &decoder));
-    });
+    // Made before the state is borrowed: memory may be short, and what the
+    // browser throws then would leave it borrowed for good.
+    let preview = preview_of(&f.entry, buffer, &decoder);
+    STATE.with(|s| s.borrow_mut().preview = Some(preview));
     // Decoded offline while a gesture made the context: it plays once that
     // runs.
     if crate::web::autoplay::may_start()
