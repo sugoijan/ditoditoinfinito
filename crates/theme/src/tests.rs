@@ -1979,6 +1979,102 @@ fn the_outline_is_whole_at_a_clipped_lists_edges() {
     assert!(cuts.is_empty(), "{cuts:#?}");
 }
 
+/// A list draws past its rectangle for the outline alone: on the side
+/// where the row with the focus stands, while it does, and never for
+/// pointers.
+#[test]
+fn a_list_reaches_past_its_edge_only_where_the_outline_stands() {
+    use ddi_ui::PointerPhase;
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        let mut h = harness(size, COMPACT);
+        let mut data = sample::select();
+        data.songs.truncate(16);
+        for (i, song) in data.songs.iter_mut().enumerate() {
+            song.pack = Some(format!("Pack {i:02}"));
+        }
+        h.push(ddi_ui::screens::select::SelectScreen::new(
+            env.clone(),
+            data,
+            None,
+            Rc::new(|_, _, _: &Env, _| {}),
+            Rc::new(|_, _| {}),
+        ));
+        h.run(0.5);
+        let room = |h: &Harness| h.ui.actor("Wheel").unwrap().clip_room;
+        let walk = |h: &mut Harness, key: &str| {
+            for _ in 0..20 {
+                h.key(key, key);
+                h.run(0.5);
+            }
+        };
+        // The last pack opened: its song is the list's last row.
+        walk(&mut h, "ArrowDown");
+        h.key("Enter", "Enter");
+        h.run(0.5);
+        walk(&mut h, "ArrowDown");
+        let [_, above, _, under] = room(&h);
+        assert!(above == 0.0 && under > 0.0, "{size:?}: {above}, {under}");
+        assert_eq!(outline_cut(&h), None);
+        walk(&mut h, "ArrowUp");
+        let [_, above, _, under] = room(&h);
+        assert!(above > 0.0 && under == 0.0, "{size:?}: {above}, {under}");
+        // Drawn in, and no more: a pointer there is not over the list.
+        let [x0, top, x1, _] = h.ui.bounds("Wheel").unwrap();
+        let middle = (x0 + x1) / 2.0;
+        h.hover([middle, top - 2.0]);
+        let over = h.ui.hovered();
+        assert!(!over.iter().any(|n| n == "Wheel"), "{over:?}");
+        // The row with the focus goes half out, cut as any other.
+        for (phase, up) in [
+            (PointerPhase::Down, 0.0),
+            (PointerPhase::Move, 15.0),
+            (PointerPhase::Move, 30.0),
+        ] {
+            h.pointer(1, PointerKind::Touch, phase, [middle, top + 120.0 - up]);
+        }
+        h.frame(0.1);
+        assert!(active_count(&h) > 0);
+        assert_eq!(room(&h)[1], 0.0, "{size:?}");
+    }
+}
+
+/// The import's report has the focus itself: its outline is whole and its
+/// rows are still cut at its rectangle.
+#[test]
+fn the_import_reports_outline_is_drawn_beside_its_rows() {
+    use ddi_ui::screens::data::{ImportReportView, ImportView};
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    let mut h = harness([390.0, 844.0], COMPACT);
+    let view = ImportView {
+        report: Some(ImportReportView::Worded {
+            summary: "Imported 60 songs.".into(),
+            error: false,
+            sections: vec![(
+                "Songs".into(),
+                (0..60).map(|i| format!("Song {i}")).collect(),
+            )],
+        }),
+        ..ImportView::default()
+    };
+    let view = Rc::new(std::cell::RefCell::new(view));
+    h.push(ddi_ui::screens::select_dialogs::ImportDialog::new(
+        env, view, None,
+    ));
+    h.run(0.5);
+    for _ in 0..6 {
+        if h.ui.focused() != Some("Report") {
+            h.key("ArrowDown", "ArrowDown");
+        }
+        h.run(0.5);
+    }
+    assert_eq!(h.ui.focused(), Some("Report"));
+    assert_eq!((active_count(&h), outline_cut(&h)), (1, None));
+    assert_eq!(h.ui.actor("Report").unwrap().clip_room, [0.0; 4]);
+}
+
 /// Round SF (checking the commit before): the selected row drawn over
 /// the others takes no tap meant for the row under it. A click or a tap
 /// on that row, at its middle or just under the selected row, selects
@@ -2674,8 +2770,8 @@ fn song_selects_footer_hints_never_overlap() {
 /// grade, a drifted row's as far before it as the drift brought it.
 /// Round ST1 moved the wide ones: the footer's link says Settings.
 /// Round SM moved the phone's: its list ends a little over the screen's
-/// edge, and its clip has room for the outline at the first row and the
-/// last.
+/// edge, and its clip has room for the outline where that stands at an
+/// edge of it.
 #[test]
 fn song_select_draws_in_the_theme_as_pinned() {
     use ddi_ui::screens::select::SelectScreen;
@@ -2744,9 +2840,9 @@ const THEME_PINNED: [u64; 24] = [
     16139039727275870085,
     9411098070714548160,
     16596184721804501198,
-    18052486453960456360,
-    16733548207650805682,
-    5233004041867460039,
+    15385272221278256876,
+    5092768033274051358,
+    11627970709590997853,
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,
@@ -2756,9 +2852,9 @@ const THEME_PINNED: [u64; 24] = [
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,
-    15122221320835942809,
-    15887678379996250293,
-    636552703685331055,
+    9928230723622684493,
+    834024545990451227,
+    10464294643792476401,
 ];
 
 /// Under "Chart ratings: DDI estimate" every number is the estimate to a

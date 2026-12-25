@@ -23,7 +23,8 @@
 //! row (a button, no chooser, no card), every other line the same; again
 //! on 2026-12-24 for desktop's Sound output row and its word tiles, every
 //! other line the same but the first known device's row's own digest (the
-//! group's heading is over the new row now);
+//! group's heading is over the new row now); again on 2026-12-25 (round
+//! SM2) for the digests alone: a frame's text names its clip's room;
 //! write it again only on purpose, for a change that changes what a row opens:
 //! `DDI_WRITE_OPTIONS_ENTRIES=<dir> cargo test -p ddi-ui --lib
 //! options_entries_tests` (the record and the lines in `<dir>`).

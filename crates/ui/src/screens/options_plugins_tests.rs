@@ -651,7 +651,7 @@ fn the_rail_holds_a_shells_sections_and_scrolls_past_what_fits() {
     r2.h.wheel_lines(at, [0.0, -40.0]);
     r2.h.run(0.1);
     let rail = r2.h.ui.bounds("SectionRail").unwrap();
-    assert!((rail[1] - clip[1] - 6.0).abs() < 0.5, "{rail:?} {clip:?}");
+    assert!((rail[1] - clip[1]).abs() < 0.5, "{rail:?} {clip:?}");
     assert_eq!(r2.env.state.borrow().section, "Extra10");
     // Tab past the end comes back to the first, shown.
     r2.section("Extra10");
@@ -659,7 +659,7 @@ fn the_rail_holds_a_shells_sections_and_scrolls_past_what_fits() {
     r2.h.run(0.05);
     assert_eq!(r2.env.state.borrow().section, "Gameplay");
     let rail = r2.h.ui.bounds("SectionRail").unwrap();
-    assert!((rail[1] - clip[1] - 6.0).abs() < 0.5, "{rail:?} {clip:?}");
+    assert!((rail[1] - clip[1]).abs() < 0.5, "{rail:?} {clip:?}");
 }
 
 /// The description panel is as tall with plugins installed (every state,

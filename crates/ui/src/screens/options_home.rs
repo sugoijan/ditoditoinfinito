@@ -35,7 +35,7 @@ use super::super::{footer, frame, ground, left, right};
 use super::{LEVEL_ITEM, OptionsCall, OptionsScreen, View};
 use crate::gesture::Gesture;
 use crate::hit;
-use crate::look::{self, Spec, call, quad_at};
+use crate::look::{Spec, call, quad_at};
 use crate::nav::{Focusable, MenuAction};
 use crate::request::{EnterKey, InputHints, InputMode};
 use crate::screen::{Cx, Handled, Input};
@@ -327,7 +327,7 @@ impl OptionsScreen {
             self.found_actor()
         };
         let mut clip = frame("HomeArea", vec![inner]);
-        clip.clip = Some(look::ring_clip([w, h]));
+        clip.clip = Some([0.0, 0.0, w, h]);
         call(&mut clip, "xy", &[x, y]);
         clip
     }

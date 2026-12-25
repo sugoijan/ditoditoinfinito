@@ -500,7 +500,7 @@ impl ResultsScreen {
         self.content_h = content_h;
         call(&mut content, "y", &[-self.scroll]);
         let mut clip = frame("ResultsClip", vec![content]);
-        clip.clip = Some(look::ring_clip([view[2], view[3]]));
+        clip.clip = Some([0.0, 0.0, view[2], view[3]]);
         call(&mut clip, "xy", &[view[0], view[1]]);
         children.push(clip);
         children.push(env.component(

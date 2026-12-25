@@ -531,10 +531,12 @@ mod tests {
     /// The players panel's pictures written out, Joining during a match's
     /// (`options_switch_art::mid_match`) and If the host leaves' at both
     /// values, pinned by their hash (made through this file's helpers).
+    /// Round SM2: a frame's text names its clip's room, nothing drawn
+    /// moved.
     #[test]
     fn the_panel_pictures_draw_what_they_drew() {
         use std::hash::{Hash, Hasher};
-        const PIN: u64 = 14018885304477641019;
+        const PIN: u64 = 15407146743291047152;
         let mut text = String::new();
         for on in [false, true] {
             text += &drawn(|env, cx| super::super::options_switch_art::mid_match(env, [340.0, 400.0], on, cx));

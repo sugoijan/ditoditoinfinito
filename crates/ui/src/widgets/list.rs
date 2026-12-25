@@ -38,11 +38,9 @@
 //!   motion).
 //!
 //! Actors: a frame named [`ListConfig::name`], clipped to the list's
-//! rectangle (a plain one's with room for the outline around it,
-//! [`look::ring_clip`]), holding `<name>.Items` (the reused
-//! `<component>.Row` and `<component>.Header` components, falling back
-//! to `List.Row` and `List.Header`, named `<name>#<slot>`) and
-//! `<name>.Bar`. Pointers are
+//! rectangle, holding `<name>.Items` (the reused `<component>.Row` and
+//! `<component>.Header` components, falling back to `List.Row` and
+//! `List.Header`, named `<name>#<slot>`) and `<name>.Bar`. Pointers are
 //! taken through the list frame's transform, so it works wherever it is
 //! placed.
 
@@ -607,12 +605,7 @@ impl List {
         call(&mut bar, "x", &[w - self.config.bar / 2.0]);
         let mut frame = named(Kind::Frame(vec![items, bar]), name);
         call(&mut frame, "xy", &[x, y]);
-        // A plain list's selected row can stand at its edge; a wheel's
-        // stands on its line.
-        frame.clip = Some(match self.config.style {
-            ListStyle::Plain => look::ring_clip([w, h]),
-            ListStyle::Wheel { .. } => [0.0, 0.0, w, h],
-        });
+        frame.clip = Some([0.0, 0.0, w, h]);
         frame
     }
 

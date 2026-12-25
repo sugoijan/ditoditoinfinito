@@ -5227,13 +5227,15 @@ fn the_rooms_screens_draw_as_pinned() {
 /// other pictures are, and Timing difficulty's life gauge outlined by its
 /// sprite's own outline rather than four bars. Round BP moved the same
 /// four: This room's Stages card is the room's Picks part-way through a
-/// match of that many stages (`options_room_art::stages`).
+/// match of that many stages (`options_room_art::stages`). Round SM2
+/// moved the same four: Settings' cards are cut at their area's edge,
+/// where nothing stands with the focus.
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 1539277230542811218),
-    ("roster", 12110406679880727543),
-    ("add", 12033063385909754243),
-    ("add-level", 1297268427748250967),
+    ("settings", 16164398350622114021),
+    ("roster", 12841275685131553966),
+    ("add", 7972007899023905651),
+    ("add-level", 1875662287431740815),
     ("players", 7171847764628328067),
     ("standings", 12058842794926005798),
     ("online-select", 11709184829505241454),

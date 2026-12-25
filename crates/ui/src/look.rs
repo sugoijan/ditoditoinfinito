@@ -308,14 +308,10 @@ pub fn wheel(look: &dyn Look, list: &str, distance: f32) -> WheelPlace {
         })
 }
 
-/// How far the ring around what has the focus reaches past it (our
-/// theme's outline: 3 thick, 3 out).
-pub const RING_ROOM: f32 = 6.0;
-
-/// The clip of what scrolls in a box of `size`, from its top left, with
-/// room for the ring around what has the focus at its edge.
-pub fn ring_clip([w, h]: [f32; 2]) -> [f32; 4] {
-    [-RING_ROOM, -RING_ROOM, w + RING_ROOM, h + RING_ROOM]
+/// How far the outline around what has the focus reaches past it: its
+/// width and its gap.
+pub fn outline_reach(look: &dyn Look) -> f32 {
+    metric(look, "Active.Width", 3.0) + metric(look, "Active.Gap", 3.0)
 }
 
 /// The built-in look: plates on black, white text, one blue accent;

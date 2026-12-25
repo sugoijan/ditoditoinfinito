@@ -2,7 +2,7 @@
 //! only the screen's primary target receives the animated decoration.
 use ddi_actor::{Actor, Kind, Sprite, TRANSFORM_IDENTITY, Vivid, mul};
 use ddi_ui::hit;
-use ddi_ui::look::named;
+use ddi_ui::look::{self, named};
 
 use super::Infinito;
 
@@ -12,6 +12,7 @@ fn clear(actor: &mut Actor) {
     if actor.name == NAME {
         actor.visible = false;
     }
+    actor.clip_room = [0.0; 4];
     for child in actor.children_mut() {
         clear(child);
     }
@@ -74,6 +75,12 @@ pub(super) fn update(
         return false;
     };
     let geometry = match &control.kind {
+        // A list that has the focus itself: beside it, out of its clip.
+        Kind::Frame(_) if control.clip.is_some() => {
+            let geometry = body(control, control.local_transform());
+            path.pop();
+            geometry
+        }
         Kind::Frame(_) => body(control, TRANSFORM_IDENTITY),
         Kind::Sprite(s) => {
             let geometry = sprite_body(s, control.local_transform());
@@ -99,7 +106,7 @@ pub(super) fn update(
         return false;
     };
     let width = theme.m("Active.Width");
-    let out = width + theme.m("Active.Gap");
+    let out = look::outline_reach(theme);
     let size = [x1 - x0 + out * 2.0, y1 - y0 + out * 2.0];
     let index = children
         .iter()
@@ -125,5 +132,34 @@ pub(super) fn update(
             rect: [-64.0, -64.0, 64.0, 64.0],
         });
     }
+    make_room(root, &path, [x0, y0, x1, y1], out);
     true
+}
+
+/// Lets each clipping frame around the outline draw past its rectangle as
+/// far as the outline needs, only on the sides where the `body` it is
+/// around stands inside: what is scrolled partly out is cut where the
+/// frame ends. `path` is the outline's parent, whose space `body` is in.
+fn make_room(root: &mut Actor, path: &[usize], body: [f32; 4], out: f32) {
+    // Half a pixel past an edge still stands at it.
+    const AT: f32 = 0.5;
+    let outline = [body[0] - out, body[1] - out, body[2] + out, body[3] + out];
+    let mut m = TRANSFORM_IDENTITY;
+    for depth in (0..=path.len()).rev() {
+        let Some(frame) = hit::actor_at_mut(root, &path[..depth]) else {
+            return;
+        };
+        if let Some(clip) = frame.clip {
+            let (body, outline) = (hit::rect_bounds(&m, body), hit::rect_bounds(&m, outline));
+            for side in 0..4 {
+                // How far past the edge: left and top count down.
+                let out = if side < 2 { -1.0 } else { 1.0 };
+                let past = |edges: [f32; 4]| (edges[side] - clip[side]) * out;
+                if past(body) <= AT {
+                    frame.clip_room[side] = past(outline).max(0.0);
+                }
+            }
+        }
+        m = mul(&frame.local_transform(), &m);
+    }
 }

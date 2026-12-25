@@ -545,7 +545,7 @@ impl PageScreen {
         // item for the active outline's line and gap (round CR1b: the
         // credits' pop-ups cut it).
         let mut y = if self.inset.is_some() {
-            self.env.metric("Active.Width", 3.0) + self.env.metric("Active.Gap", 3.0) + 1.0
+            look::outline_reach(&*self.env.look) + 1.0
         } else {
             0.0
         };
@@ -1209,7 +1209,7 @@ impl PageScreen {
         let mut content = frame("Content", c);
         call(&mut content, "y", &[-self.scroll]);
         let mut clip = frame("Column", vec![content]);
-        clip.clip = Some(look::ring_clip([w, h]));
+        clip.clip = Some([0.0, 0.0, w, h]);
         call(&mut clip, "xy", &[x, y]);
         clip
     }

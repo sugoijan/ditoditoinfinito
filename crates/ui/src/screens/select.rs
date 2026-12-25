@@ -569,10 +569,9 @@ impl Layout {
         let charts_y = style_y + 22.0 + 8.0 + chart_h / 2.0;
         let play_h = 60.0;
         let play = screen[1] - margin - play_h / 2.0;
-        // The notices' line above Play, the wheel above it, with room
-        // under its last row for the outline.
+        // The notices' line above Play, the wheel above it.
         let wheel_top = top + charts_y + chart_h / 2.0 + 10.0;
-        let wheel_bottom = play - play_h / 2.0 - 32.0 - look::RING_ROOM;
+        let wheel_bottom = play - play_h / 2.0 - 32.0;
         Layout {
             vp: screen,
             zoom: 1.0,
@@ -639,8 +638,9 @@ impl Layout {
                     364.0_f32.max(margin + 316.0) - inset,
                     56.0,
                     right - 364.0_f32.max(margin + 316.0) + inset,
-                    // Room under the last row for its outline, as upright.
-                    screen[1] - 56.0 - look::RING_ROOM,
+                    // Room under the last row for its outline: the list
+                    // ends at the screen's edge.
+                    screen[1] - 56.0 - look::outline_reach(&*env.look),
                 ],
                 row: 48.0,
                 field: [margin + 52.0, 6.0, right - margin - 52.0 - 104.0, 44.0],

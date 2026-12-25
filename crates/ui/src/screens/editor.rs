@@ -2716,6 +2716,11 @@ impl Screen for EditorScreen {
         Some(self.env.presentation())
     }
 
+    fn active_element(&self, focused: Option<&str>) -> Option<String> {
+        // No outline around the field: its cursor says where it is.
+        focused.filter(|f| *f != "FieldLayer").map(str::to_owned)
+    }
+
     fn name(&self) -> &str {
         "editor"
     }

@@ -943,7 +943,7 @@ impl OptionsScreen {
         let mut f = frame("Rows", children);
         call(&mut f, "y", &[-self.scroll]);
         let mut clip = frame("RowsClip", vec![f]);
-        clip.clip = Some(look::ring_clip([w, h]));
+        clip.clip = Some([0.0, 0.0, w, h]);
         call(&mut clip, "xy", &[x, y]);
         clip
     }

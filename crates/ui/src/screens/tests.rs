@@ -3887,3 +3887,110 @@ fn a_refused_share_link_is_said_through_open_until_the_next_copy() {
     press(&mut h, "Copy");
     assert!(!says(&h), "after Copy");
 }
+
+/// A list scrolled half a row is cut at its rectangle (its scrollbar's
+/// track is as high), above and below, and takes no pointer just past it.
+#[test]
+fn a_row_scrolled_half_out_is_cut_at_the_lists_edge() {
+    use super::data::{ImportReportView, ImportView};
+    use super::history::{HistoryScreen, HistorySource};
+    use super::select_dialogs::ImportDialog;
+    use crate::PointerPhase;
+    use crate::state::history::Plays;
+    use crate::state::history::tests::{ddi_play, listed_id};
+    use ddi_actor::Drawn;
+    type Open = fn(&mut Harness, Env);
+    let opens: [(&str, Open); 3] = [
+        ("Wheel", |h, e| {
+            let mut data = sample::select();
+            data.songs.iter_mut().for_each(|s| s.pack = None);
+            let play: PlayFn = Rc::new(|_, _, _: &Env, _| {});
+            h.push(SelectScreen::new(e, data, None, play, Rc::new(|_, _| {})));
+        }),
+        ("List", |h, e| {
+            let plays = Plays::new(Rc::new(ddi_platform::history::MemoryPlayStore::default()));
+            plays.load(|r| r.unwrap());
+            let minute = |i: u32| 1_796_827_800_000.0 + f64::from(i) * 60_000.0;
+            plays.adopt(
+                (0..40)
+                    .map(|i| (listed_id(minute(i), i), ddi_play(minute(i), 0.9)))
+                    .collect(),
+            );
+            let source = HistorySource::new(plays, Rc::new(Vec::new), Rc::new(|_, _| false));
+            h.push(HistoryScreen::new(e, source));
+        }),
+        ("Report", |h, e| {
+            let view = ImportView {
+                report: Some(ImportReportView::Worded {
+                    summary: "Imported 60 songs.".into(),
+                    error: false,
+                    sections: vec![(
+                        "Songs".into(),
+                        (0..60).map(|i| format!("Song {i}")).collect(),
+                    )],
+                }),
+                ..ImportView::default()
+            };
+            h.push(ImportDialog::new(e, Rc::new(RefCell::new(view)), None));
+        }),
+    ];
+    for size in [[390.0, 844.0], [844.0, 390.0]] {
+        for (list, open) in opens {
+            let mut h = Harness::new(COMPACT, size, 1.0, TextMode::Mirror);
+            open(&mut h, env());
+            h.run(0.5);
+            h.key("ArrowDown", "ArrowDown");
+            h.run(0.5);
+            let what = format!("{list} at {size:?}");
+            let edges = h.ui.bounds_of(&format!("{list}.Bar"), "Track").unwrap();
+            let (top, bottom) = (edges[1], edges[3]);
+            // Held by a finger, up a little at a time: rows stand across
+            // the list's top and its bottom on the way.
+            let at = h.centre(list);
+            let mut across = [false; 2];
+            h.pointer(1, PointerKind::Touch, PointerPhase::Down, at);
+            for step in 1..=12 {
+                let up = 15.0 * step as f32;
+                h.pointer(
+                    1,
+                    PointerKind::Touch,
+                    PointerPhase::Move,
+                    [at[0], at[1] - up],
+                );
+                h.frame(0.1);
+                let slots = (0..).map_while(|k| {
+                    let row = format!("{list}#{k}");
+                    let shown = h.ui.actor(&row)?.visible;
+                    Some(h.ui.bounds(&row).filter(|_| shown))
+                });
+                for r in slots.flatten() {
+                    for (seen, edge) in across.iter_mut().zip([top, bottom]) {
+                        *seen |= r[1] < edge - 6.0 && r[3] > edge + 6.0;
+                    }
+                }
+                let cut = h.drawn.iter().any(|d| {
+                    let Drawn::ClipPush(c) = d else { return false };
+                    (c.scissor[1] - top).abs() < 0.1 && (c.scissor[3] - bottom).abs() < 0.1
+                });
+                assert!(cut, "{what}: not cut at {top} and {bottom}");
+            }
+            assert_eq!(across, [true; 2], "{what}: no row across an edge");
+            h.pointer(
+                1,
+                PointerKind::Touch,
+                PointerPhase::Up,
+                [at[0], at[1] - 180.0],
+            );
+            for y in [top - 3.0, bottom + 3.0] {
+                h.hover([at[0], y]);
+                let over = h.ui.hovered();
+                assert!(
+                    !over.iter().any(|n| n.starts_with(list)),
+                    "{what}, {y}: {over:?}"
+                );
+            }
+            h.hover([at[0], top + 3.0]);
+            assert!(h.ui.hovered().iter().any(|n| n == list), "{what}");
+        }
+    }
+}
