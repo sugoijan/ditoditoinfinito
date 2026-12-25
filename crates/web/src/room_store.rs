@@ -44,11 +44,13 @@ const ALIVE: &str = "~alive";
 const SHARE_JSON: &str = "~share.json";
 
 /// The room's area this tab keeps: its store's name, the files in it
-/// (`<share>/<path>` and their sizes), what stops a stage's song on its way
-/// into it ([`stage_song`]) and its toucher.
+/// (`<share>/<path>` and their sizes), whether it had no room for one since
+/// a song of it was last deleted, what stops a stage's song on its way into
+/// it ([`stage_song`]) and its toucher.
 struct Kept {
     store: String,
     files: BTreeMap<String, u64>,
+    full: bool,
     stop: Stop,
     _touch: Option<gloo::timers::callback::Interval>,
 }
@@ -187,6 +189,7 @@ pub(crate) fn open(store: &str) {
         *k = Some(Kept {
             store: name.clone(),
             files: BTreeMap::new(),
+            full: false,
             stop: Stop::default(),
             _touch: Some(toucher),
         })
@@ -283,6 +286,7 @@ pub(crate) async fn forget(store: &str, share: &str) {
         if let Some(k) = k.as_mut().filter(|k| k.store == store) {
             let prefix = format!("{share}/");
             k.files.retain(|f, _| !f.starts_with(&prefix));
+            k.full = false;
         }
     });
     publish();
@@ -378,14 +382,10 @@ pub(crate) async fn hold(
 /// File `file` of shared song `song_id`, where it is held in memory.
 fn held(song_id: &str, file: &str) -> Option<Blob> {
     let (share, _) = crate::share::parse_song_id(song_id)?;
-    held_at(share, &ddi_library::share::share_path(file))
-}
-
-/// File `path` of share `share`, where it is held in memory.
-fn held_at(share: &str, path: &str) -> Option<Blob> {
+    let path = ddi_library::share::share_path(file);
     HELD.with_borrow(|h| {
         let h = h.as_ref().filter(|h| h.share == share)?;
-        h.files.get(path).cloned()
+        h.files.get(&path).cloned()
     })
 }
 
@@ -643,9 +643,10 @@ async fn song_for(
 }
 
 /// File `f` of share `share` into the area for `whom`, unless it is there;
-/// told its bytes so far. Not fetched where it is held in memory, where the
-/// browser keeps no files, or where the library cannot be opened (site data
-/// blocked, or a newer version of the game in another tab).
+/// told its bytes so far. Not fetched where the browser keeps no files,
+/// where the library cannot be opened (site data blocked, or a newer
+/// version of the game in another tab), or for a stage where the area was
+/// full before (it is held in memory at once, [`hold`]).
 async fn fetch_into(
     whom: For,
     store: &str,
@@ -657,22 +658,23 @@ async fn fetch_into(
     if has(store, share, &f.path) {
         return Ok(());
     }
+    if whom == For::Stage && KEPT.with_borrow(|k| k.as_ref().is_some_and(|k| k.full)) {
+        return Err(PreloadProblem::Quota);
+    }
     let db = Db::open().await.map_err(|e| match not_kept(&e) {
         PreloadProblem::Download => PreloadProblem::Refused,
         full => full,
     })?;
     db.try_file().await.map_err(|e| not_kept(&e))?;
-    let blob = match held_at(share, &f.path) {
-        Some(blob) => blob,
-        None => {
-            let url = ddi_library::share::listed_url(&crate::share::base(), share, 0, f);
-            fetch_blob_stopping(&url, whom.priority(), progress, stop).await?
-        }
-    };
+    let url = ddi_library::share::listed_url(&crate::share::base(), share, 0, f);
+    let blob = fetch_blob_stopping(&url, whom.priority(), progress, stop).await?;
     let size = blob.size() as u64;
     let kept = put(&db, store, share, &f.path, blob.clone().into(), size).await;
-    if kept == Err(PreloadProblem::Quota) && whom == For::Stage && keeps(store) {
-        take_in(&slot(share), f.path.clone(), blob)?;
+    if kept == Err(PreloadProblem::Quota) && keeps(store) {
+        KEPT.with_borrow_mut(|k| k.iter_mut().for_each(|k| k.full = true));
+        if whom == For::Stage {
+            take_in(&slot(share), f.path.clone(), blob)?;
+        }
     }
     kept
 }
