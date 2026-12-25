@@ -12,12 +12,24 @@ use crate::look::{self, Spec, call, quad_at};
 use crate::nav::{Focusable, vertical_chain};
 use crate::screen::{Cx, Handled, Input, Screen};
 
-/// The dimmed screen around a dialog, its panel and its title.
+/// The dimmed screen around a dialog, its panel and its title, cut to the
+/// panel (a song's or a pack's name in it may be longer).
 pub(crate) fn shell(
     env: &Env,
     screen: [f32; 2],
     size: [f32; 2],
     title: &str,
+) -> (Vec<Actor>, [f32; 2]) {
+    shell_titled(env, screen, size, title, true)
+}
+
+/// [`shell`], its title cut to the panel only where `cut` says so.
+pub(crate) fn shell_titled(
+    env: &Env,
+    screen: [f32; 2],
+    size: [f32; 2],
+    title: &str,
+    cut: bool,
 ) -> (Vec<Actor>, [f32; 2]) {
     let [w, h] = size;
     let x = (screen[0] - w) / 2.0;
@@ -30,8 +42,7 @@ pub(crate) fn shell(
     );
     let panel = env.component("Dialog", "Panel", &Spec::new(size, ""), "Panel", [x, y]);
     let mut t = env.text("Title", title, 18.0, 700, "Text");
-    // Upright, a song's or a pack's name in it may pass the panel.
-    if screen[1] > screen[0] {
+    if cut {
         look::ellipsized(&mut t, w - 48.0);
     }
     t = left(t, x + 24.0, y + 30.0);

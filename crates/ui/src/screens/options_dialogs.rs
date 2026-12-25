@@ -251,10 +251,7 @@ impl SharesDialog {
         let pack = UiText::data(if s.pack.is_empty() { &s.id } else { &s.pack });
         let mut title = env.text(&format!("Row{i}.Pack"), &pack, 15.0, 600, "Text");
         title.decoration = true;
-        // Upright, a long name may pass the row.
-        if self.screen[1] > self.screen[0] {
-            look::ellipsized(&mut title, w - 24.0);
-        }
+        look::ellipsized(&mut title, w - 24.0);
         let mut line = env.text(&format!("Row{i}.Detail"), &detail, 12.0, 400, "Muted");
         line.decoration = true;
         out.push(left(title, x + 12.0, y + 14.0));

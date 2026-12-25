@@ -100,7 +100,8 @@ fn notice(env: &Env, c: &mut Vec<Actor>, (title, body): (&str, &str), w: f32, [x
     let lines = super::dialog::wrap_lines(body, w - 48.0, 14.0);
     let h = 160.0 + lines.len() as f32 * 18.0;
     // The dialog's shell centered on a screen that puts it at `[x, y]`.
-    let (parts, at) = super::dialog::shell(env, [2.0 * x + w, 2.0 * y + h], [w, h], title);
+    let screen = [2.0 * x + w, 2.0 * y + h];
+    let (parts, at) = super::dialog::shell_titled(env, screen, [w, h], title, false);
     c.extend(parts.into_iter().skip(1));
     super::dialog::dialog_body(env, c, &lines, at, w, |_| "Muted");
     let ok = [(super::room::ENDED_OK, String::from(ddi_l10n::msg::common::ok()), "Button")];

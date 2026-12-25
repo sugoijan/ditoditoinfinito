@@ -2295,7 +2295,11 @@ impl crate::screen::Screen for EndedDialog {
         let w = 520.0_f32.min(screen[0] - 32.0);
         let body = super::dialog::wrap_lines(&self.body, w - 48.0, 14.0);
         let h = 160.0 + body.len() as f32 * 18.0;
-        let (mut c, [x, y]) = super::dialog::shell(&self.env, screen, [w, h], &self.title);
+        // A title that says what to do is whole where the screen beside the
+        // panel has room for it.
+        let cut = screen[1] > screen[0];
+        let (mut c, [x, y]) =
+            super::dialog::shell_titled(&self.env, screen, [w, h], &self.title, cut);
         super::dialog::dialog_body(&self.env, &mut c, &body, [x, y], w, |_| "Muted");
         let mut buttons: Vec<(&str, String, &str)> = Vec::new();
         if let Some((label, _)) = &self.action {

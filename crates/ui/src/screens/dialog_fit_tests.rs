@@ -13,6 +13,7 @@ use super::dialog::ConfirmDialog;
 use super::folders_offer::FoldersOfferDialog;
 use super::online_home::SignInDialog;
 use super::options_dialogs::{KeyDialog, SharesDialog, TokenDialog};
+use super::room::{EndedDialog, NEVER_IN};
 use super::select_dialogs::{
     ImportDialog, Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
 };
@@ -160,18 +161,30 @@ fn managing_songs_fits_a_phone() {
 
 #[test]
 fn sharing_songs_fits_a_phone_its_title_cut_to_the_panel() {
-    let title = "A Name Too Long For A Phone That Is Held Upright";
+    let title = "A Name Too Long For Any Panel ".repeat(3);
     let make = || {
         ShareDialog::new(
             env(),
             "Community Selections".into(),
             vec!["a".into()],
-            Some(title.into()),
+            Some(title.clone()),
             Rc::default(),
             None,
         )
     };
     assert_fits(make, &["Expiry.1h", "Expiry.1m", "Cancel"]);
+}
+
+/// A title that tells what to do is no name to cut: whole on a phone on
+/// its side.
+#[test]
+fn a_title_to_be_read_whole_is() {
+    let title = "You're not in this room. Ask its host for the invite link.";
+    let h = shown(
+        SIDEWAYS,
+        EndedDialog::new(env(), NEVER_IN, title, "A room's page lets nobody in."),
+    );
+    assert!(h.texts().iter().any(|t| t == title), "{:?}", h.texts());
 }
 
 #[test]
@@ -264,7 +277,7 @@ fn the_shares_fit_a_phone() {
             link: format!("https://example.org/#/s/{i}"),
             summary: ddi_library::share::ShareSummary {
                 id: format!("s{i}"),
-                pack: "A pack with a long name that somebody typed one evening".into(),
+                pack: "A pack with a long name that somebody typed one evening ".repeat(2),
                 songs: 14,
                 bytes: 1.2e8,
                 created_at: 0,
