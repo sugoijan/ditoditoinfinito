@@ -2,9 +2,10 @@
 //! as plain data in, the results' data, whether Retry shows, the song
 //! offset's editor and the notes in their order out ([`plan`]); the room's
 //! standings put beside a stage's ([`in_room`]). What a shell adds of its
-//! own is its actions and its own notes ([`Finished::own_notes`]).
+//! own is its actions and its own notes ([`Finished::own_notes`]). A play
+//! shows the same as it ends, as a replay and from the history.
 
-use ddi_chart::Layout;
+use ddi_chart::{Layout, Song};
 use ddi_engine::{Results, Ruleset};
 
 use crate::state::history::{KeptPress, Replay, ReplayCheck};
@@ -50,9 +51,14 @@ pub struct Finished<'a> {
     /// The ruleset played by.
     pub ruleset: &'a Ruleset,
     pub layout: &'a Layout,
+    /// The song's names and pictures as the library has them; its length
+    /// is told from `read`.
     pub song: SongEntry,
-    /// The chart ("Hard 13 · Single").
-    pub chart: String,
+    /// The song as it was read.
+    pub read: &'a Song,
+    /// The chart it was played on; where a stage's charts step, the one
+    /// the player started on and the one they finished on.
+    pub charts: (usize, usize),
     /// The song's id, for its offset's editor.
     pub song_id: String,
     /// The song's offset: as played, as set now (seconds).
@@ -95,8 +101,11 @@ pub struct ResultsPlan {
 /// and a replay's ([`results_notes`]), the hand gone, the presses
 /// corrected ([`press_notes`]), the CPU described;
 /// a stage's mark before them all, and a replay's when and a final
-/// attack's draw before that.
+/// attack's draw before that. The chart's number is the one song select
+/// shows, and the song lasts what song select says, to its last note: a
+/// kept play knows nothing of its music's length.
 pub fn plan(f: Finished) -> ResultsPlan {
+    let style = super::data::style_name(&f.layout.id, &f.layout.name);
     let mut notes = f.own_notes;
     notes.extend(f.scripts_stopped);
     notes.extend(results_notes(
@@ -131,8 +140,11 @@ pub fn plan(f: Finished) -> ResultsPlan {
         results: f.results,
         ruleset: f.ruleset,
         layout: f.layout,
-        song: f.song,
-        chart: f.chart,
+        song: SongEntry {
+            length: ddi_library::manifest::song_length(f.read) as f32,
+            ..f.song
+        },
+        chart: super::prompt::chart_line_played(f.read, f.charts, &style),
         mods: Vec::new(),
         device_changed: f.device_changed,
         video_notes: notes,
@@ -225,13 +237,24 @@ mod tests {
         }
     }
 
+    /// A song of one chart, its last note at 2 seconds.
+    fn song() -> &'static Song {
+        static SONG: std::sync::LazyLock<Song> = std::sync::LazyLock::new(|| {
+            let sm = "#OFFSET:0;#BPMS:0=120;#NOTES:dance-single:d:Hard:13:0,0,0,0,0:\n\
+                      1000\n0000\n0000\n0000\n,\n1000\n0000\n0000\n0000\n;";
+            ddi_chart::formats::sm::parse_simfile(sm, "sm").unwrap()
+        });
+        &SONG
+    }
+
     fn finished<'a>(r: &'a Results, rules: &'a Ruleset, layout: &'a Layout) -> Finished<'a> {
         Finished {
             results: r,
             ruleset: rules,
             layout,
             song: SongEntry::default(),
-            chart: "Hard 13 · Single".into(),
+            read: song(),
+            charts: (0, 0),
             song_id: "song".into(),
             song_offset: (0.01, 0.02),
             device_changed: false,
@@ -298,6 +321,25 @@ mod tests {
             rm::note_hand_dropped_frames().into(),
         ];
         assert_eq!(plan.data.notes, want);
+    }
+
+    /// The chart's line and the song's length are read off the song,
+    /// whatever the shell says of either.
+    #[test]
+    fn the_chart_and_the_length_are_the_songs() {
+        let layout = Layout::builtin("dance-single").unwrap();
+        let (r, rules) = (results(), presets::itg());
+        let plan = plan(Finished {
+            song: SongEntry {
+                title: "Song".into(),
+                length: 108.0,
+                ..SongEntry::default()
+            },
+            ..finished(&r, &rules, &layout)
+        });
+        let (line, song) = (&plan.data.line, &plan.data.song);
+        assert!(line.starts_with("Hard 13 · Single"), "{line}");
+        assert_eq!((song.length, &*song.title), (2.0, "Song"));
     }
 
     /// The presses corrected: a line for each kind that was, at the

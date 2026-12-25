@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use ddi_engine::calibration::rough::Measured;
 use ddi_library::backgrounds::BgImage;
+use ddi_library::manifest::ManifestEntry;
 use ddi_platform::{DeviceFingerprint, DeviceProfile, HostTime};
 use ddi_render::RenderOptions;
 use ddi_session::announcer::kept::PlayVoice;
@@ -23,7 +24,7 @@ use ddi_ui::screens::Env;
 use ddi_ui::screens::data::SongEntry;
 use ddi_ui::screens::prompt::{
     Badge, PromptChart, PromptChoice, PromptFn, PromptInfo, PromptScreen, PromptState, PromptStep,
-    SharedPrompt, chart_line_rated,
+    SharedPrompt,
 };
 use ddi_ui::screens::prompt_options::{PlayOptions, PlayOverrides};
 use ddi_ui::screens::results::{
@@ -34,7 +35,7 @@ use ddi_ui::screens::sound_check as check_card;
 use ddi_ui::screens::stage::{self, Picture as PictureScreen, StageFrame};
 use ddi_ui::state::history::Plays;
 use ddi_ui::state::settings::Settings;
-use ddi_ui::state::sound_check;
+use ddi_ui::state::{select_view, sound_check};
 
 use super::load::{Loaded, Loading};
 use super::view::{Formats, Rgba, View};
@@ -660,6 +661,17 @@ fn first_info(request: &Request) -> PromptInfo {
         info.set_watched_stage(order.line());
     }
     info
+}
+
+/// The song `entry`, its pictures in `files`, as a play's results name it.
+fn played_song(files: &super::load::Files, entry: &ManifestEntry) -> SongEntry {
+    SongEntry {
+        title: entry.title.clone(),
+        artist: entry.artist.clone(),
+        banner: entry.banner.as_deref().map(|b| files.source(b)),
+        background: entry.background.as_deref().map(|b| files.source(b)),
+        ..SongEntry::default()
+    }
 }
 
 /// What the prompt names once the song is read: its chart and the mods
@@ -1732,6 +1744,7 @@ impl Host {
                             self.wake.clone(),
                         ));
                     }
+                    select_view::remember_ratings(&loaded.entry);
                     r.loaded = Some(Rc::new(loaded))
                 }
                 Err(e) => {
@@ -2914,16 +2927,7 @@ impl Host {
         let settings = Settings::load();
         let session = &play.session;
         let loaded = &play.loaded;
-        let e = &loaded.entry;
         let id = play.request.song.clone();
-        let song = SongEntry {
-            title: e.title.clone(),
-            artist: e.artist.clone(),
-            length: session.length as f32,
-            banner: e.banner.as_deref().map(|b| loaded.files.source(b)),
-            background: e.background.as_deref().map(|b| loaded.files.source(b)),
-            ..SongEntry::default()
-        };
         // The sound's dropouts: desktop's own note, first.
         let xruns = play.xruns();
         let own_notes = if xruns > 0 {
@@ -2959,17 +2963,13 @@ impl Host {
             results,
             ruleset: &session.rules,
             layout: &session.layout,
-            song,
+            song: played_song(&loaded.files, &loaded.entry),
+            read: &loaded.song,
             // A stage whose charts step: the chart the player started on,
             // and where they finished (round LO), not the stage's.
-            chart: match session.charts_played() {
-                Some(charts) => ddi_ui::screens::prompt::chart_line_played(
-                    &loaded.song,
-                    charts,
-                    &ddi_ui::screens::data::style_name(&session.layout.id, &session.layout.name),
-                ),
-                None => r.prompt.borrow().info.chart.clone(),
-            },
+            charts: session
+                .charts_played()
+                .unwrap_or((play.request.chart, play.request.chart)),
             song_id: id.clone(),
             song_offset: (play.played_offset, settings.song_offset(&id)),
             device_changed,
@@ -3114,42 +3114,20 @@ impl Host {
             return Stage::Idle;
         };
         let rules = rp.ruleset().build(c);
-        let entry = crate::library::song(&r.request.song)
-            .map(|s| s.entry)
-            .or_else(|| {
-                crate::library::bundled()
-                    .into_iter()
-                    .find(|e| e.id == r.request.song)
-            });
-        let files = super::load::Files::of(&r.request.song).map(|(f, _)| f);
-        let song_entry = SongEntry {
-            title: entry.as_ref().map_or(String::new(), |e| e.title.clone()),
-            artist: entry.as_ref().map_or(String::new(), |e| e.artist.clone()),
-            length: entry.as_ref().map_or(0.0, |e| e.length as f32),
-            banner: entry
-                .as_ref()
-                .and_then(|e| e.banner.as_deref())
-                .zip(files.as_ref())
-                .map(|(b, f)| f.source(b)),
-            background: entry
-                .as_ref()
-                .and_then(|e| e.background.as_deref())
-                .zip(files.as_ref())
-                .map(|(b, f)| f.source(b)),
-            ..SongEntry::default()
-        };
+        let song_entry = super::load::Files::of(&r.request.song)
+            .map(|(files, entry)| {
+                select_view::remember_ratings(&entry);
+                played_song(&files, &entry)
+            })
+            .unwrap_or_default();
         // Its notes are its replay's (judged again, by an older version).
         let plan = results_facts::plan(Finished {
             results: &results,
             ruleset: &rules,
             layout: &layout,
             song: song_entry,
-            chart: chart_line_rated(
-                c.difficulty,
-                c.meter,
-                ddi_ui::state::ratings::shown_number(&song, chart),
-                &ddi_ui::screens::data::style_name(&layout.id, &layout.name),
-            ),
+            read: &song,
+            charts: (chart, chart),
             song_id: r.request.song.clone(),
             song_offset: (0.0, 0.0),
             device_changed: false,

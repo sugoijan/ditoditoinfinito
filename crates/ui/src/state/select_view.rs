@@ -347,6 +347,12 @@ fn remember_rating(c: &ddi_library::manifest::ChartInfo) {
     }
 }
 
+/// What the manifest knows of the charts of `entry`, for a play of it that
+/// no listing came before (one opened at its address).
+pub fn remember_ratings(entry: &ManifestEntry) {
+    entry.charts.iter().for_each(remember_rating);
+}
+
 /// The library's songs as the play history screen names its plays
 /// (`super::history::list`): each with every chart (a version the options
 /// hide too), its pack and banner, and the rules each chart is played by

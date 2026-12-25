@@ -111,6 +111,8 @@ pub(crate) struct Loaded {
     pub(crate) entry: Option<ddi_library::manifest::ManifestEntry>,
     /// Its banner as a texture source (`crate::web::textures`).
     pub(crate) banner: Option<String>,
+    /// Its picture behind the menus, the same way.
+    pub(crate) backdrop: Option<String>,
     /// The pictures the load decodes for it ([`Msg::BackgroundLoaded`]
     /// each, decoded or not), and whether its scripts' answer comes
     /// ([`Msg::ScriptsLoaded`]): a play started early waits for them.
@@ -453,9 +455,8 @@ pub(crate) struct GameCanvas {
     /// While a screen of the page's shows on the canvas (the prompt, the
     /// results): its host, which takes the keys and the pads.
     results_host: Rc<RefCell<Option<Weak<RefCell<crate::ui_host::Host>>>>>,
-    /// The ruleset played by and the music's length, for the results.
+    /// The ruleset played by, for the results.
     rules: Option<ddi_engine::Ruleset>,
-    song_length: f64,
     /// The display's refresh rate as the play started (for the history).
     start_refresh: f64,
     /// Keeping the play: not asked, under way (the results wait a moment
@@ -773,6 +774,7 @@ impl Component for GameCanvas {
                     first_beat: 0.0,
                     entry: None,
                     banner: None,
+                    backdrop: None,
                     pictures: 0,
                     scripts: false,
                 };
@@ -1017,7 +1019,6 @@ impl Component for GameCanvas {
             results: None,
             results_host,
             rules: None,
-            song_length: 0.0,
             start_refresh: 0.0,
             save: Save::NotAsked,
             _save_wait: None,
@@ -2789,7 +2790,6 @@ impl GameCanvas {
                 // The ruleset is chosen per chart when the session starts.
                 self.names = Some(session.rules.names.clone());
                 self.rules = Some(session.rules.fresh());
-                self.song_length = session.length;
                 // The lyrics drawn over the play by the 2D pass
                 // (`GameLoop`), a work's back and mask layers with the
                 // backgrounds.
@@ -3672,31 +3672,13 @@ impl GameCanvas {
             return;
         };
         let settings = Settings::load();
-        let played = song.song.charts.get(chart);
-        let style = ddi_ui::screens::data::style_name(&layout.id, &layout.name);
-        // A stage whose charts step: the chart the player started on, and
-        // where they finished (round LO), not the stage's.
-        let charts_played = self.game.borrow().as_ref().and_then(|g| g.charts_played());
-        let chart_line = match (charts_played, played) {
-            (Some(charts), _) => {
-                ddi_ui::screens::prompt::chart_line_played(&song.song, charts, &style)
-            }
-            (None, Some(c)) => ddi_ui::screens::prompt::chart_line_rated(
-                c.difficulty,
-                c.meter,
-                ddi_ui::state::ratings::shown_number(&song.song, chart),
-                &style,
-            ),
-            (None, None) => layout.name.clone(),
-        };
         let song_entry = SongEntry {
             title: song.title.clone(),
             artist: song.subtitle.clone(),
-            length: self.song_length as f32,
             banner: song.banner.clone(),
-            // The background the play read, kept; else the banner.
-            background: play_background(),
-            charts: Vec::new(),
+            // The background the play read, kept; a kept play's results are
+            // up before theirs is read, so song select's.
+            background: play_background().or_else(|| song.backdrop.clone()),
             ..Default::default()
         };
         let save_error = match &self.save {
@@ -3714,7 +3696,12 @@ impl GameCanvas {
             ruleset: rules,
             layout,
             song: song_entry,
-            chart: chart_line,
+            read: &song.song,
+            // A stage whose charts step: the chart the player started on,
+            // and where they finished (round LO), not the stage's.
+            charts: game
+                .and_then(|g| g.charts_played())
+                .unwrap_or((chart, chart)),
             song_id: id.clone(),
             song_offset: (self.played_offset, settings.song_offset(&id)),
             device_changed: *device_changed,
@@ -3958,7 +3945,6 @@ impl GameCanvas {
         self.names = Some(ruleset.names.clone());
         self.layout = song.song.layout_of(c);
         self.rules = Some(ruleset);
-        self.song_length = song.entry.as_ref().map_or(0.0, |e| e.length);
         self.played_offset = r.record.song_offset;
         crate::replay::publish(&r.id, "results", None, None);
         self.stage = Stage::Finished {
@@ -4740,6 +4726,7 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                     .banner
                     .as_ref()
                     .map(|b| crate::songs::picture_source(&loaded.entry.id, b.as_str())),
+                backdrop: crate::songs::backdrop_source(&loaded.entry, loaded.record.as_deref()),
                 entry: Some(loaded.entry.clone()),
                 song: loaded.song,
                 music_bytes: Some(loaded.music_bytes),

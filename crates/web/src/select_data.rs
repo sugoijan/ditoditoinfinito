@@ -14,7 +14,7 @@ use wasm_bindgen::JsValue;
 
 use crate::import::ImportReport;
 use crate::settings::Settings;
-use crate::songs::{ImportedSong, Library, file_key};
+use crate::songs::{ImportedSong, Library, backdrop_source, file_key};
 use ddi_ui::state::place::MenuPlace;
 
 /// Layouts with charts in the library: the built-in ones in their order,
@@ -24,9 +24,8 @@ pub(crate) fn library_styles(library: &Library) -> Vec<Layout> {
 }
 
 /// An imported song as the list shows it: stored files as `files:` keys,
-/// its background its opening movie's still first (`crate::stills`; a
-/// background left in a kept folder is not in the store). Bundled songs
-/// are [`Listed::bundled`].
+/// its background as [`backdrop_source`] has it. Bundled songs are
+/// [`Listed::bundled`].
 fn imported(s: &ImportedSong) -> Listed<'_> {
     let entry = &s.entry;
     // A share's song (`crate::share`): its pictures by URL, not removable.
@@ -51,16 +50,7 @@ fn imported(s: &ImportedSong) -> Listed<'_> {
             .banner
             .as_ref()
             .map(|b| format!("files:{}", file_key(&entry.id, b))),
-        background: s
-            .still_file()
-            .map(|key| format!("files:{key}"))
-            .or_else(|| {
-                entry
-                    .background
-                    .as_ref()
-                    .filter(|b| !s.links.contains_key(b.as_str()))
-                    .map(|b| format!("files:{}", file_key(&entry.id, b)))
-            }),
+        background: backdrop_source(entry, Some(s)),
         jacket: entry
             .jacket
             .as_ref()
