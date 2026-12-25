@@ -3,7 +3,8 @@
 //! diagram and the play ready one skin twice, for two layouts and two
 //! Lua environments, from the same documents drawn at the same sizes.
 //! Each shell keeps its own kind of image (desktop's RGBA, the web's
-//! bitmaps) by the drawn document's hash and its raster size.
+//! bitmaps) by the drawn document's hash and its raster size; documents
+//! drawn to the same pixels share one image where the shell says so.
 //!
 //! Bounded twice: by pixels, one skin's whole budget ([`MAX_PIXELS`]),
 //! and by time, an image unused for [`RECENT_SECONDS`] let go. Room is
@@ -13,7 +14,8 @@
 //! would keep none of them for the next load (which asks in the same
 //! order).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::build::MAX_PIXELS;
 
@@ -31,9 +33,16 @@ pub struct ImageKey {
     pub at: (u32, u32),
 }
 
-struct Recent<T> {
+/// An image kept, for each key whose document draws it.
+struct Image<T> {
     image: T,
     pixels: u64,
+    /// Its pixels' hash (`report::pixels_hash`), where known.
+    drawn: Option<u64>,
+}
+
+struct Recent<T> {
+    image: Arc<Image<T>>,
     /// The skin that last used it.
     owner: String,
     used_at: f64,
@@ -78,60 +87,77 @@ impl<T> RecentImages<T> {
         if e.owner != owner {
             e.owner = owner.to_string();
         }
-        Some(&e.image)
+        Some(&e.image.image)
     }
 
-    /// Keeps `image` of `pixels` for `key`, drawn by skin `owner` at
-    /// `now`; what was let go for it (too old, another skin's, one kept
-    /// for the same key), or `image` itself when it is not kept (larger
-    /// than the room other skins' images leave).
+    /// Lets go what `key` keeps: its image, where no other key has it.
+    fn remove(&mut self, key: &ImageKey) -> Option<T> {
+        let last = Arc::into_inner(self.entries.remove(key)?.image)?;
+        self.pixels -= last.pixels;
+        Some(last.image)
+    }
+
+    /// Keeps `image` of `pixels`, which hash to `drawn`, for `key`, drawn
+    /// by skin `owner` at `now`; what was let go for it (too old, another
+    /// skin's, one kept for the same key), or `image` itself when it is
+    /// not kept (one of the same pixels is, for `key` too now; larger than
+    /// the room other skins' images leave).
     pub fn insert(
         &mut self,
         owner: &str,
         key: ImageKey,
         image: T,
+        drawn: Option<u64>,
         pixels: u64,
         now: f64,
     ) -> Vec<T> {
         let mut out = self.trim(now);
-        if let Some(old) = self.entries.remove(&key) {
-            self.pixels -= old.pixels;
-            out.push(old.image);
-        }
-        // The room other skins' images leave: none let go for nothing.
-        let own: u64 = self
-            .entries
-            .values()
-            .filter(|e| e.owner == owner)
-            .map(|e| e.pixels)
-            .sum();
-        if own + pixels > self.cap {
+        out.extend(self.remove(&key));
+        let same = drawn.and_then(|_| {
+            let mut kept = self.entries.values().map(|e| &e.image);
+            kept.find(|i| i.drawn == drawn).cloned()
+        });
+        let image = if let Some(same) = same {
             out.push(image);
-            return out;
-        }
-        while self.pixels + pixels > self.cap {
-            let oldest = self
+            same
+        } else {
+            // The room other skins' images leave: none let go for nothing.
+            let mut counted = HashSet::new();
+            let own: u64 = self
                 .entries
-                .iter()
-                .filter(|(_, e)| e.owner != owner)
-                .min_by_key(|(_, e)| e.tick)
-                .map(|(k, _)| k.clone());
-            let Some(k) = oldest else {
+                .values()
+                .filter(|e| e.owner == owner && counted.insert(Arc::as_ptr(&e.image)))
+                .map(|e| e.image.pixels)
+                .sum();
+            if own + pixels > self.cap {
                 out.push(image);
                 return out;
-            };
-            if let Some(e) = self.entries.remove(&k) {
-                self.pixels -= e.pixels;
-                out.push(e.image);
             }
-        }
+            while self.pixels + pixels > self.cap {
+                let oldest = self
+                    .entries
+                    .iter()
+                    .filter(|(_, e)| e.owner != owner)
+                    .min_by_key(|(_, e)| e.tick)
+                    .map(|(k, _)| k.clone());
+                let Some(k) = oldest else {
+                    out.push(image);
+                    return out;
+                };
+                out.extend(self.remove(&k));
+            }
+            self.pixels += pixels;
+            Arc::new(Image {
+                image,
+                pixels,
+                drawn,
+            })
+        };
         self.tick += 1;
-        self.pixels += pixels;
         self.entries.insert(
             key,
             Recent {
                 image,
-                pixels,
                 owner: owner.to_string(),
                 used_at: now,
                 tick: self.tick,
@@ -149,26 +175,25 @@ impl<T> RecentImages<T> {
             .filter(|(_, e)| now - e.used_at > age)
             .map(|(k, _)| k.clone())
             .collect();
-        old.into_iter()
-            .filter_map(|k| self.entries.remove(&k))
-            .map(|e| {
-                self.pixels -= e.pixels;
-                e.image
-            })
-            .collect()
+        old.iter().filter_map(|k| self.remove(k)).collect()
     }
 
     /// Lets every image go.
     pub fn clear(&mut self) -> Vec<T> {
         self.pixels = 0;
-        self.entries.drain().map(|(_, e)| e.image).collect()
+        let kept = self
+            .entries
+            .drain()
+            .filter_map(|(_, e)| Arc::into_inner(e.image));
+        kept.map(|i| i.image).collect()
     }
 
-    /// The pixels kept.
+    /// The pixels kept, an image several keys have counted once.
     pub fn pixels(&self) -> u64 {
         self.pixels
     }
 
+    /// The keys an image is kept for.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -193,28 +218,41 @@ mod tests {
         r.get(owner, &key(n), now).copied()
     }
 
+    /// Skin `owner`'s image `image` of `pixels` put in for key `n`, its
+    /// pixels' hash not known.
+    fn put(
+        r: &mut RecentImages<u32>,
+        owner: &str,
+        n: u32,
+        image: u32,
+        pixels: u64,
+        now: f64,
+    ) -> Vec<u32> {
+        r.insert(owner, key(n), image, None, pixels, now)
+    }
+
     #[test]
     fn an_image_is_kept_for_the_next_load() {
         let mut r = RecentImages::new(1000, 30.0);
-        assert!(r.insert("a", key(1), 1, 100, 0.0).is_empty());
+        assert!(put(&mut r, "a", 1, 1, 100, 0.0).is_empty());
         assert_eq!(get(&mut r, "a", 1, 1.0), Some(1));
         assert_eq!(get(&mut r, "a", 2, 1.0), None);
         assert_eq!((r.len(), r.pixels()), (1, 100));
         // The same key again: the older let go.
-        assert_eq!(r.insert("a", key(1), 11, 100, 2.0), [1]);
+        assert_eq!(put(&mut r, "a", 1, 11, 100, 2.0), [1]);
         assert_eq!((r.len(), r.pixels()), (1, 100));
     }
 
     #[test]
     fn other_skins_images_make_room_least_recently_used_first() {
         let mut r = RecentImages::new(300, 30.0);
-        r.insert("a", key(1), 1, 100, 0.0);
-        r.insert("a", key(2), 2, 100, 0.0);
-        r.insert("a", key(3), 3, 100, 0.0);
+        put(&mut r, "a", 1, 1, 100, 0.0);
+        put(&mut r, "a", 2, 2, 100, 0.0);
+        put(&mut r, "a", 3, 3, 100, 0.0);
         get(&mut r, "a", 1, 0.5);
         // Skin b: a's images go, 2 first (1 was used since).
-        assert_eq!(r.insert("b", key(10), 10, 100, 1.0), [2]);
-        assert_eq!(r.insert("b", key(11), 11, 100, 1.0), [3]);
+        assert_eq!(put(&mut r, "b", 10, 10, 100, 1.0), [2]);
+        assert_eq!(put(&mut r, "b", 11, 11, 100, 1.0), [3]);
         assert_eq!(r.pixels(), 300);
         assert_eq!(get(&mut r, "a", 1, 1.0), Some(1));
     }
@@ -222,31 +260,60 @@ mod tests {
     #[test]
     fn a_skin_larger_than_the_room_keeps_its_first_images() {
         let mut r = RecentImages::new(250, 30.0);
-        r.insert("a", key(1), 1, 100, 0.0);
-        r.insert("a", key(2), 2, 100, 0.0);
+        put(&mut r, "a", 1, 1, 100, 0.0);
+        put(&mut r, "a", 2, 2, 100, 0.0);
         // Its own are not let go for it: passed through.
-        assert_eq!(r.insert("a", key(3), 3, 100, 0.0), [3]);
+        assert_eq!(put(&mut r, "a", 3, 3, 100, 0.0), [3]);
         // The next load finds the first ones, in the same order.
         assert_eq!(get(&mut r, "a", 1, 1.0), Some(1));
         assert_eq!(get(&mut r, "a", 2, 1.0), Some(2));
         assert_eq!(get(&mut r, "a", 3, 1.0), None);
         // An image larger than all the room.
-        assert_eq!(r.insert("b", key(9), 9, 500, 1.0), [9]);
+        assert_eq!(put(&mut r, "b", 9, 9, 500, 1.0), [9]);
         assert_eq!(r.len(), 2);
     }
 
     #[test]
     fn images_unused_a_while_go() {
         let mut r = RecentImages::new(1000, 30.0);
-        r.insert("a", key(1), 1, 100, 0.0);
-        r.insert("a", key(2), 2, 100, 20.0);
+        put(&mut r, "a", 1, 1, 100, 0.0);
+        put(&mut r, "a", 2, 2, 100, 20.0);
         assert_eq!(get(&mut r, "a", 1, 25.0), Some(1));
         // 2 last used at 20, 1 at 25.
         assert_eq!(r.trim(51.0), [2]);
         assert_eq!(r.trim(90.0), [1]);
         assert!(r.is_empty() && r.pixels() == 0);
-        r.insert("a", key(3), 3, 100, 90.0);
+        put(&mut r, "a", 3, 3, 100, 90.0);
         assert_eq!(r.clear(), [3]);
         assert_eq!(r.pixels(), 0);
+    }
+
+    /// Documents drawn to the same pixels keep one image, counted once
+    /// and let go with the last of them.
+    #[test]
+    fn images_of_the_same_pixels_are_kept_once() {
+        let mut r = RecentImages::new(250, 30.0);
+        assert!(r.insert("a", key(1), 1, Some(7), 100, 0.0).is_empty());
+        assert_eq!(r.insert("a", key(2), 2, Some(7), 100, 10.0), [2]);
+        assert_eq!((r.len(), r.pixels()), (2, 100));
+        // Room for one of other pixels, which three copies would fill.
+        assert!(r.insert("a", key(3), 3, Some(8), 100, 10.0).is_empty());
+        assert_eq!((r.len(), r.pixels()), (3, 200));
+        assert_eq!(get(&mut r, "a", 2, 20.0), Some(1));
+        // Two of unknown pixels are never taken for one.
+        assert!(put(&mut r, "a", 4, 4, 20, 20.0).is_empty());
+        assert!(put(&mut r, "a", 5, 5, 20, 20.0).is_empty());
+        // The first unused too long, then every key of it.
+        assert!(r.trim(31.0).is_empty());
+        assert_eq!((r.len(), r.pixels()), (4, 240));
+        assert_eq!(r.trim(45.0), [3]);
+        let mut left = r.clear();
+        left.sort();
+        assert_eq!(left, [1, 4, 5]);
+        // Another skin's need for room: gone once no key has it.
+        r.insert("a", key(1), 1, Some(7), 200, 0.0);
+        r.insert("a", key(2), 2, Some(7), 200, 0.0);
+        assert_eq!(r.insert("b", key(9), 9, Some(9), 100, 1.0), [1]);
+        assert_eq!((r.len(), r.pixels()), (1, 100));
     }
 }

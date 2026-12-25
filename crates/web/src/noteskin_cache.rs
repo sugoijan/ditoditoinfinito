@@ -100,7 +100,7 @@ pub(crate) fn reuse(owner: &str, key: &ImageKey) -> Option<Promise> {
 /// Keeps a copy of `bitmap`, drawing `key` of skin `owner` whose pixels
 /// hash to `hash`, for the next load of the skin: copied now (the load
 /// closes its own after the upload), kept once the copy is made, the
-/// load going on meanwhile.
+/// load going on meanwhile. One bitmap for drawings of the same pixels.
 pub(crate) fn keep(owner: &str, key: ImageKey, bitmap: &ImageBitmap, hash: Option<u64>) {
     let Some(copy) =
         web_sys::window().and_then(|w| w.create_image_bitmap_with_image_bitmap(bitmap).ok())
@@ -116,8 +116,16 @@ pub(crate) fn keep(owner: &str, key: ImageKey, bitmap: &ImageBitmap, hash: Optio
             return;
         };
         let pixels = u64::from(copy.width()) * u64::from(copy.height());
-        let gone = DRAWN
-            .with_borrow_mut(|d| d.insert(&owner, key, Kept { bitmap: copy, hash }, pixels, now()));
+        let gone = DRAWN.with_borrow_mut(|d| {
+            d.insert(
+                &owner,
+                key,
+                Kept { bitmap: copy, hash },
+                hash,
+                pixels,
+                now(),
+            )
+        });
         close(gone);
         trim_later();
     });

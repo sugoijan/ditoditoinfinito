@@ -258,7 +258,8 @@ fn decode_kept(
     let (rgba, own) = decode()?;
     let pixels = u64::from(rgba.size[0]) * u64::from(rgba.size[1]);
     if let Ok(mut r) = RECENT.lock() {
-        r.insert(owner, key, Arc::new((rgba.clone(), own)), pixels, now);
+        // Shared by document alone: its pixels are hashed after.
+        r.insert(owner, key, Arc::new((rgba.clone(), own)), None, pixels, now);
     }
     Ok((rgba, own))
 }
