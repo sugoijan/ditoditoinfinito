@@ -404,8 +404,9 @@ struct RatingsShown {
     source: crate::state::ratings::Source,
     generation: u64,
     refreshed: f64,
-    /// The song list offered for rating (its data's address).
-    offered: usize,
+    /// The song list offered for rating (its data's address), and how
+    /// often the queue had been emptied by then.
+    offered: (usize, u64),
 }
 
 /// How long the radar's shape takes to change to another chart's.
@@ -1705,10 +1706,11 @@ impl SelectScreen {
         use crate::state::ratings;
         let source = ratings::source();
         let generation = ratings::generation();
-        // A new song list: its songs offered.
-        let data = Rc::as_ptr(&self.data) as usize;
-        if data != self.ratings.offered && ratings::wanted() {
-            self.ratings.offered = data;
+        // A new song list, or the songs offered forgotten since (the option
+        // changed, and back too): its songs offered.
+        let offered = (Rc::as_ptr(&self.data) as usize, ratings::emptied());
+        if offered != self.ratings.offered && ratings::wanted() {
+            self.ratings.offered = offered;
             self.offer_ratings();
         }
         let r = &mut self.ratings;
@@ -1719,9 +1721,6 @@ impl SelectScreen {
         r.source = source;
         r.generation = generation;
         r.refreshed = now;
-        if changed {
-            self.offer_ratings();
-        }
         self.left_dirty = true;
         let model = wheel_model!(self);
         self.list.reload(&model);

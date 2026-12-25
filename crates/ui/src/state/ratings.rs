@@ -276,6 +276,8 @@ struct State {
     generation: u64,
     pending: VecDeque<Job>,
     failed: HashSet<String>,
+    /// How often [`set_mode`] forgot the songs waiting.
+    emptied: u64,
     /// How often a song's read did not end in time ([`put_off`]): it
     /// waits behind the others.
     unread: HashMap<String, u32>,
@@ -472,8 +474,15 @@ pub fn set_mode(source: Source) {
             s.pending.clear();
             s.failed.clear();
             s.unread.clear();
+            s.emptied += 1;
         }
     });
+}
+
+/// How often a change of the settings forgot the songs waiting: another
+/// count than a screen's last, and its songs are to be offered again.
+pub fn emptied() -> u64 {
+    with(|s| s.emptied)
 }
 
 /// What the numbers' place shows.
@@ -1527,6 +1536,26 @@ mod tests {
         storage::install(store);
         set_mode(Source::Estimate);
         assert_eq!(estimate(digest(5)), None);
+    }
+
+    /// A change of Chart ratings that forgets the songs waiting is counted,
+    /// back to the same option too; one that changes nothing is not.
+    #[test]
+    fn a_queue_emptied_by_a_change_of_the_option_is_counted() {
+        reset();
+        storage::install(Rc::new(storage::MemoryStore::default()));
+        set_mode(Source::Estimate);
+        let before = emptied();
+        offer([Job {
+            song: "a".into(),
+            charts: Vec::new(),
+            estimates: vec![0],
+        }]);
+        set_mode(Source::Estimate);
+        assert_eq!((emptied(), status().pending), (before, 1));
+        set_mode(Source::Song);
+        set_mode(Source::Estimate);
+        assert_eq!((emptied(), status().pending), (before + 2, 0));
     }
 
     /// Round Z2: the estimate's profile in the radar's place: shown (even
