@@ -166,13 +166,10 @@ fn the_atlases_have_a_texel_for_each_pixel() {
         for (source, _) in [RAIN, CAPS] {
             let (side, texels) = drawn[source];
             println!("{window:?} {source}: {side} a side, {texels:.2} texels a pixel at least");
-            // 2048 is the largest kept.
+            // Enough, and no more than the sizes kept make of it: the next
+            // one down would be too small.
             assert!(
-                texels >= 1.0,
-                "{window:?} {source}: {side} a side, {texels} texels a pixel"
-            );
-            assert!(
-                side == 64 || texels < 4.3,
+                (1.0..2.0).contains(&texels),
                 "{window:?} {source}: {side} a side, {texels} texels a pixel"
             );
         }

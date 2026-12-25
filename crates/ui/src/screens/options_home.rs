@@ -232,14 +232,6 @@ impl OptionsScreen {
         picture_size(home_places(&self.env, size, compact, self.data.sections.len() + 1).tile[1])
     }
 
-    /// The images files give the home's drawings on a screen of `vp`,
-    /// at the sides they are asked for (round VF, `Planner::images`).
-    pub(super) fn home_images(&self, vp: ddi_actor::screen::VirtualScreen) -> Vec<(String, f32)> {
-        self.home_picture_size(vp).map_or_else(Vec::new, |p| {
-            super::super::options_home_art::images(&self.env, p)
-        })
-    }
-
     /// The home's tree: the bars, the find field and the tiles (or what
     /// the find found).
     pub(super) fn build_home(&mut self, cx: &mut Cx) -> Actor {

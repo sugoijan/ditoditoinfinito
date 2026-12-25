@@ -173,8 +173,7 @@ impl Planner {
         screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
         screen.make_home_art();
         let (size, zoom, compact) = super::super::compact_fit(env, viewport.screen);
-        let pictured = screen.home_picture_size(viewport.screen).is_some();
-        let screen_images = screen.home_images(viewport.screen);
+        let picture = screen.home_picture_size(viewport.screen);
         let last = super::last_section()
             .and_then(|id| screen.data.sections.iter().position(|s| s.id == id))
             .unwrap_or(0);
@@ -188,10 +187,11 @@ impl Planner {
             rows,
             last,
             small,
-            pictured,
+            pictured: picture.is_some(),
             seen: HashSet::new(),
             made: 0,
-            images: screen_images,
+            images: picture
+                .map_or_else(Vec::new, |p| super::super::options_home_art::images(env, p)),
         }
     }
 
