@@ -2051,11 +2051,30 @@ fn the_outline_is_whole_around_every_choosers_tiles() {
         .flat_map(|s| s.options.iter().map(|o| o.id.clone()))
         .collect();
     let mut cuts = Vec::new();
-    // Where Settings puts them (`OptionsScreen::chooser_area_on`).
-    for (size, design, panel) in [
-        ([390.0, 844.0], COMPACT, [12.0, 50.0, 366.0, 782.0]),
-        ([844.0, 390.0], COMPACT, [12.0, 50.0, 820.0, 328.0]),
-        ([1280.0, 720.0], DESIGN, [32.0, 88.0, 1216.0, 584.0]),
+    // Where Settings puts them (`OptionsScreen::chooser_area_on`), on its
+    // own size and zoom: a phone held upright is laid out 480 wide.
+    for (size, design, screen, zoom, panel) in [
+        (
+            [390.0, 844.0],
+            COMPACT,
+            [480.0, 1038.0],
+            844.0 / 480.0,
+            [12.0, 50.0, 456.0, 976.0],
+        ),
+        (
+            [844.0, 390.0],
+            COMPACT,
+            [844.0, 390.0],
+            1.0,
+            [12.0, 50.0, 820.0, 328.0],
+        ),
+        (
+            [1280.0, 720.0],
+            DESIGN,
+            [1280.0, 720.0],
+            1.0,
+            [32.0, 88.0, 1216.0, 584.0],
+        ),
     ] {
         let mut drawn = 0;
         for id in &ids {
@@ -2069,8 +2088,8 @@ fn the_outline_is_whole_around_every_choosers_tiles() {
                 clock: None,
             };
             let area = Area {
-                screen: size,
-                zoom: 1.0,
+                screen,
+                zoom,
                 panel,
                 upright: size[0] < size[1],
             };
@@ -2080,10 +2099,7 @@ fn the_outline_is_whole_around_every_choosers_tiles() {
             for _ in 0..=tiles {
                 h.run(0.2);
                 drawn += active_count(&h);
-                // Upright, Receptor snap's two pictures are wider than the
-                // panel (their least size), and the right one's end cut.
-                let wide = id == "receptor_snap" && size[0] < size[1];
-                if let Some(past) = outline_cut(&h).filter(|_| !wide) {
+                if let Some(past) = outline_cut(&h) {
                     cuts.push(format!("{id} at {size:?}, {:?}: {past:?}", h.ui.focused()));
                 }
                 h.key("ArrowRight", "ArrowRight");

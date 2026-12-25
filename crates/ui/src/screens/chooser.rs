@@ -1198,10 +1198,10 @@ impl ChooserDialog {
         };
         let cols = cols.min(most).min(longest).max(1);
         // As wide as the columns allow, and short enough that a row shows
-        // whole in the room (a phone held sideways).
-        let scale = ((w - GAP * (cols - 1) as f32) / cols as f32 / pw)
-            .min((tall - LABEL) / ph)
-            .clamp(0.35, 1.0);
+        // whole in the room (a phone held sideways), if not too small for
+        // that to be seen.
+        let column = (w - GAP * (cols - 1) as f32) / cols as f32;
+        let scale = ((tall - LABEL) / ph).max(0.35).min(column / pw).min(1.0);
         let mut picture = [(pw * scale).floor(), (ph * scale).floor()];
         let mut width = picture[0];
         let label_h = |lines: usize| LABEL + (lines - 1) as f32 * NOTE_LINE;
@@ -1212,7 +1212,6 @@ impl ChooserDialog {
         // to the column and the picture's own width, on fewer lines, and
         // its picture as tall as they leave.
         if picture[1] + self.label_h > tall {
-            let column = (w - GAP * (cols - 1) as f32) / cols as f32;
             let (lines, longest) = self.words(column.min(pw).floor().max(width));
             width = longest.max(width);
             self.label_h = label_h(lines);
