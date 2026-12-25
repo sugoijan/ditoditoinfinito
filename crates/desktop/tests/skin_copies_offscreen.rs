@@ -4,9 +4,10 @@
 //! play adopts its copy, drawing the same diagram as before; atlas pages
 //! only as tall as their images need, drawing the same pictures as square
 //! ones; a preview's next variant of its skin drawn from the copy of the
-//! one before; a load that repeats an image never drawing it from the
-//! page another load packed it into; and a skin readied ahead found by the
-//! next to want it. Skipped where there is no GPU adapter (CI).
+//! one before, and a play's view's from its own; a load that repeats an
+//! image never drawing it from the page another load packed it into; and
+//! a skin readied ahead found by the next to want it. Skipped where there
+//! is no GPU adapter (CI).
 
 mod common;
 
@@ -17,10 +18,12 @@ use ddi_desktop::field_preview::Field;
 use ddi_desktop::gpu;
 use ddi_desktop::library::noteskins::DiskSkin;
 use ddi_desktop::play::skins::{Prepared, prepare, prepare_authoring};
+use ddi_desktop::play::view::{Formats, View};
 use ddi_noteskin::lua::Env;
 use ddi_noteskin::params::Value;
 use ddi_render::field_preview::{FieldPreview, ReceptorPreview};
 use ddi_render::{Painter, Renderer, SkinBlending, skin_store};
+use ddi_shell::stage::StagedSkin;
 use ddi_ui::screens::prompt_controls::{Controls, Picture};
 use ddi_ui::state::settings::Settings;
 
@@ -293,6 +296,41 @@ fn a_skins_next_variant_is_drawn_from_the_copy_there() {
     rig.put_on(&mut alone, other());
     assert!(drawn(&mut alone) == picture, "the same picture");
     assert_eq!(rig.stats().shared, 2);
+}
+
+/// A play's view given the skin it has again, whole or in steps, draws
+/// from the copy there.
+#[test]
+fn a_plays_view_finds_its_own_copy() {
+    let Some(rig) = Rig::new() else {
+        return;
+    };
+    let (device, queue) = (&rig.device, &rig.queue);
+    let formats = Formats::of(wgpu::TextureFormat::Rgba8Unorm, false);
+    let mut view = View::new(device, queue, formats);
+    let skin = || stages_skin(&Settings::default(), &Layout::dance_single());
+    let warm = |view: &mut View| {
+        while !view.warmed() {
+            view.warm(device, queue, wgpu::TextureFormat::Rgba8Unorm);
+        }
+    };
+    let whole = |view: &mut View| {
+        let made = skin();
+        view.set_noteskin(device, queue, Some((made.play, made.images, made.strike)));
+    };
+    whole(&mut view);
+    warm(&mut view);
+    assert_eq!((rig.stats().shared, rig.stats().adopted), (1, 0));
+    whole(&mut view);
+    warm(&mut view);
+    assert_eq!((rig.stats().shared, rig.stats().adopted), (1, 1));
+    let made = skin();
+    let mut staged = StagedSkin::new(made.play, made.images, Box::new(drop));
+    assert!(staged.step(&mut *view, device, queue, 1), "all in at once");
+    warm(&mut view);
+    let now = rig.stats();
+    assert_eq!((now.shared, now.adopted), (1, 2));
+    assert_eq!((now.skins, now.users), (1, 1));
 }
 
 /// Tiles of long notes, a part each, their colors apart.

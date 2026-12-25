@@ -615,20 +615,10 @@ impl<H: PlayHost> crate::stage::SkinHolder for PlayView<H> {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        mut play: NoteskinPlay,
+        play: NoteskinPlay,
         upload: &mut dyn FnMut(&mut Renderer, &mut NoteskinPlay),
     ) {
-        self.warmed = false;
-        self.renderer.clear_noteskin_textures();
-        self.stage.forget_textures();
-        self.scripts.forget_textures();
-        let srgb = self.renderer.skin_colors_linear();
-        self.noteskin_key.clear();
-        play.set_srgb(srgb);
-        upload(&mut self.renderer, &mut play);
-        self.noteskin = Some(play);
-        self.renderer
-            .set_skins_drawn(device, queue, self.skins_drawn());
+        self.install(device, queue, Some(play), |r, p| upload(r, p));
     }
 
     fn noteskin_parts(&mut self) -> Option<(&mut Renderer, &mut NoteskinPlay)> {
@@ -820,30 +810,34 @@ impl<H: PlayHost> PlayView<H> {
         queue: &wgpu::Queue,
         play: Option<Skin<H::Image>>,
     ) {
+        let Some((play, images, key)) = play else {
+            return self.install(device, queue, None, |_, _| {});
+        };
+        self.install(device, queue, Some(play), |renderer, play| {
+            let images = images.iter().map(Option::as_ref);
+            upload_noteskin(renderer, device, queue, play, images);
+        });
+        self.noteskin_key = key;
+        for image in images.into_iter().flatten() {
+            self.host.uploaded(image);
+        }
+    }
+
+    /// Puts `play` on the renderer ([`Renderer::install_noteskin`]), its
+    /// textures put on by `upload`; the layers' and the scripts' go with
+    /// the last one's, to be uploaded again.
+    fn install(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        play: Option<NoteskinPlay>,
+        upload: impl FnOnce(&mut Renderer, &mut NoteskinPlay),
+    ) {
         self.warmed = false;
-        self.renderer.clear_noteskin_textures();
-        // The layers' and the scripts' textures went with them.
         self.stage.forget_textures();
         self.scripts.forget_textures();
-        // Colors as the target blends them: encoded when skins blend as
-        // StepMania's do.
-        let srgb = self.renderer.skin_colors_linear();
         self.noteskin_key.clear();
-        self.noteskin = play.map(|(mut play, images, key)| {
-            self.noteskin_key = key;
-            play.set_srgb(srgb);
-            upload_noteskin(
-                &mut self.renderer,
-                device,
-                queue,
-                &mut play,
-                images.iter().map(Option::as_ref),
-            );
-            for image in images.into_iter().flatten() {
-                self.host.uploaded(image);
-            }
-            play
-        });
+        self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
         self.renderer
             .set_skins_drawn(device, queue, self.skins_drawn());
     }

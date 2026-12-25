@@ -726,7 +726,7 @@ impl Renderer {
 
     /// Forgets the noteskin textures (another skin, or none), and the
     /// stage layers' textures registered with them.
-    pub fn clear_noteskin_textures(&mut self) {
+    fn clear_noteskin_textures(&mut self) {
         self.textured.clear_textures();
         self.held_skin = None;
         self.to_share = None;
