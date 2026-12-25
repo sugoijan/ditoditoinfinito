@@ -80,12 +80,12 @@ pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
         End::Uneven { again: true } => m::sound_check_uneven(),
         End::Uneven { again: false } => m::sound_check_uneven_again(),
         End::DeviceChanged => m::sound_check_device_changed(),
-        End::NotNeeded => m::sound_check_not_needed(),
+        End::NotNeeded { .. } => m::sound_check_not_needed(),
     };
     let mut lines: Vec<(String, String)> = Vec::new();
     if advanced {
         let mut push = |t: UiText| lines.push((t.into(), "Muted".to_string()));
-        if measured.hits > 0 && end != End::DeviceChanged {
+        if measured.hits > 0 && !end.is_void() {
             push(m::sound_check_measured(
                 measured.hits,
                 measured.hits + measured.misses,
@@ -103,7 +103,7 @@ pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
     }
     let button = |id: &str, label: UiText| (id.to_string(), label.into());
     let mut actions = match end {
-        End::Set(_) | End::Fine | End::Uneven { again: false } | End::NotNeeded => {
+        End::Set(_) | End::Fine | End::Uneven { again: false } | End::NotNeeded { .. } => {
             vec![button(ON, m::sound_check_go_on())]
         }
         End::TooLate => vec![
@@ -180,6 +180,38 @@ pub(super) mod tests {
         state.set_info(info(check, Badge::None));
     }
 
+    /// A run on an output known under the id it reported: its measure is
+    /// shown at Advanced, but where the report came among the presses, of
+    /// which some then held the delay and some did not.
+    #[test]
+    fn a_measure_of_nothing_has_no_line() {
+        use crate::state::settings::Settings;
+        use crate::state::sound_check::Ran;
+        let headset = |ms| check(Why::Late(ms)).output;
+        let (silent, says) = (headset(0), headset(205));
+        for (counted, lines) in [(&says, 1), (&silent, 0)] {
+            let mut settings = Settings {
+                sound_check: true,
+                ..Settings::default()
+            };
+            Settings::set_profile_offset(&mut settings.audio_profiles, &says, 0.02);
+            let run = Ran {
+                began: Some(&silent),
+                counted: Some(counted),
+                ended: Some(&says),
+            };
+            let mut state = PromptState::default();
+            let mut check = check(Why::Unknown);
+            let end = check.settle(&mut settings, &measured(0.1), run, false);
+            assert!(check.not_needed);
+            ddi_l10n::at_level(true, || show_end(&mut state, end, &measured(0.1)));
+            let PromptStep::Card { lines: shown, .. } = &state.step else {
+                panic!("a card");
+            };
+            assert_eq!(shown.len(), lines, "{shown:?}");
+        }
+    }
+
     const ENDS: [(End, f64); 10] = [
         (End::Set(0.152), 0.152),
         (End::Set(-0.1), -0.1),
@@ -189,7 +221,7 @@ pub(super) mod tests {
         (End::Uneven { again: true }, 0.03),
         (End::Uneven { again: false }, 0.03),
         (End::DeviceChanged, 0.1),
-        (End::NotNeeded, 0.045),
+        (End::NotNeeded { void: false }, 0.045),
         (End::Set(0.5), 0.29),
     ];
 
@@ -337,7 +369,7 @@ pub(super) mod tests {
             (End::Uneven { again: true }, &[AGAIN, ON]),
             (End::Uneven { again: false }, &[ON]),
             (End::DeviceChanged, &[AGAIN, ON]),
-            (End::NotNeeded, &[ON]),
+            (End::NotNeeded { void: false }, &[ON]),
         ] {
             let mut st = PromptState::default();
             show_end(&mut st, end, &measured(0.1));
