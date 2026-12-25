@@ -398,7 +398,8 @@ mod tests {
 
     /// Once the art has stopped, a resize of the window never starts it
     /// again: not between its stop and the game letting its canvas go,
-    /// nor after, nor under the box that says the page cannot start. The
+    /// nor after, nor under the box that says the page cannot start or that
+    /// the game crashed. The
     /// page's scripts, run under Node on a page of stand-ins whose timers
     /// and frames run when the test says.
     #[test]
@@ -498,6 +499,12 @@ const said = {};
   p.boot.fail("blocked", "update", "update");
   said.blocked = p.resized();
 }
+{
+  // The game crashed while it loaded.
+  const p = page();
+  p.boot.crash("unreachable");
+  said.crashed = p.resized();
+}
 process.stdout.write(JSON.stringify(said));
 "#
         );
@@ -509,6 +516,7 @@ process.stdout.write(JSON.stringify(said));
             said,
             serde_json::json!({
                 "loading": 10, "stopped": 0, "gone": 0, "canvas": [0, 0], "early": 0, "blocked": 0,
+                "crashed": 0,
             })
         );
     }

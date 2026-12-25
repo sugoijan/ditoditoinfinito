@@ -364,6 +364,7 @@
       root.shell.classList.remove("is-ready");
     }
     applyState();
+    stopArt();
   };
   // A crashed wasm instance cannot be resumed; recovery is teardown +
   // reload. Reload automatically a couple of times, then fall back to
