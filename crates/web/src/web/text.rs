@@ -1,8 +1,9 @@
 //! Text runs drawn by the browser (plan `ui-core`, P4): the
 //! web's [`RunRasterizer`]. Canvas2D sets and draws each run (system
 //! fonts and their fallback, Japanese included, nothing downloaded) on a
-//! hidden staging canvas a page large, and the runs drawn in a frame go
-//! up to their page's texture in one copy (step 0's findings):
+//! hidden staging canvas a page large ([`Staging`], one for all who draw
+//! text), and the runs drawn in a frame go up to their page's texture in
+//! one copy (step 0's findings):
 //!
 //! - WebGPU copies the canvas's dirty rectangle with
 //!   `copyExternalImageToTexture`, which reads the canvas when it is
@@ -29,7 +30,7 @@
 //! woken for it ([`on_fonts_loaded`]).
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use ddi_actor::text::{RunMetrics, TextStyle};
 use ddi_platform::browser::Browser;
@@ -68,6 +69,8 @@ thread_local! {
     /// Called when a face finishes loading; dropped once they answer
     /// false (their page is gone).
     static WAKERS: RefCell<Vec<Box<dyn Fn() -> bool>>> = RefCell::new(Vec::new());
+    /// The staging canvas, while a rasterizer has it.
+    static STAGING: RefCell<Weak<Staging>> = const { RefCell::new(Weak::new()) };
     /// [`blank_reads`].
     static BLANK_READS: Cell<Option<u32>> = const { Cell::new(None) };
 }
@@ -283,23 +286,35 @@ pub(crate) fn load_bundled_font() {
     });
 }
 
-pub(crate) struct CanvasRasterizer {
+/// The staging canvas, a page large (16.8 MB): one for every rasterizer
+/// (the menus', a play's overlay's, Settings' scenes'). What one draws on
+/// it never meets another's: `Painter::draw` places a frame's runs and
+/// copies them to their pages before it returns, waiting for nothing and
+/// calling nobody in between, and a copy leaves the canvas clear.
+struct Staging {
     ctx: CanvasRenderingContext2d,
     canvas: HtmlCanvasElement,
     /// Pages are filled from `getImageData`, not copied from the canvas
     /// ([`CanvasRasterizer::new`]).
     read_back: bool,
     /// The CSS font last set, and the letter spacing (pixels).
-    font: String,
-    spacing: f32,
+    font: RefCell<String>,
+    spacing: Cell<f32>,
 }
 
-impl CanvasRasterizer {
-    /// A staging canvas of a page, for WebGL2 (`gl`) or WebGPU: read back
-    /// on WebGL2 and in WebKit, where a copy may read it late (the canvas
-    /// is then kept in memory, `willReadFrequently`).
-    pub(crate) fn new(gl: bool) -> Result<CanvasRasterizer, String> {
-        let read_back = gl || super::browser() == Browser::WebKit;
+impl Staging {
+    /// The one there is, or a new one.
+    fn shared(read_back: bool) -> Result<Rc<Staging>, String> {
+        let kept = STAGING.with_borrow(Weak::upgrade);
+        if let Some(kept) = kept.filter(|s| s.read_back == read_back) {
+            return Ok(kept);
+        }
+        let made = Rc::new(Staging::new(read_back)?);
+        STAGING.set(Rc::downgrade(&made));
+        Ok(made)
+    }
+
+    fn new(read_back: bool) -> Result<Staging, String> {
         let document = web_sys::window()
             .and_then(|w| w.document())
             .ok_or("no document")?;
@@ -319,16 +334,16 @@ impl CanvasRasterizer {
             .dyn_into()
             .map_err(|_| "no 2D canvas")?;
         ctx.set_fill_style_str("#ffffff");
-        Ok(CanvasRasterizer {
+        Ok(Staging {
             ctx,
             canvas,
             read_back,
-            font: String::new(),
-            spacing: 0.0,
+            font: RefCell::default(),
+            spacing: Cell::new(0.0),
         })
     }
 
-    fn set_font(&mut self, style: &TextStyle, scale: f32) {
+    fn set_font(&self, style: &TextStyle, scale: f32) {
         let font = format!(
             "{}{} {}px {}",
             if style.italic { "italic " } else { "" },
@@ -336,21 +351,41 @@ impl CanvasRasterizer {
             style.size() * scale,
             style.family
         );
-        if font != self.font {
+        if font != *self.font.borrow() {
             self.ctx.set_font(&font);
-            self.font = font;
+            self.font.replace(font);
         }
         // Letter spacing (the theme's small capitals): `letterSpacing`
         // where the browser has it, none where it does not.
         let spacing = f32::from(style.tracking) / 1000.0 * style.size() * scale;
-        if spacing != self.spacing {
+        if spacing != self.spacing.get() {
             let _ = js_sys::Reflect::set(
                 &self.ctx,
                 &"letterSpacing".into(),
                 &format!("{spacing}px").into(),
             );
-            self.spacing = spacing;
+            self.spacing.set(spacing);
         }
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        // Frees the page's memory now rather than at collection.
+        self.canvas.set_width(0);
+        self.canvas.set_height(0);
+    }
+}
+
+pub(crate) struct CanvasRasterizer(Rc<Staging>);
+
+impl CanvasRasterizer {
+    /// On the staging canvas, for WebGL2 (`gl`) or WebGPU: read back on
+    /// WebGL2 and in WebKit, where a copy may read it late (the canvas is
+    /// then kept in memory, `willReadFrequently`).
+    pub(crate) fn new(gl: bool) -> Result<CanvasRasterizer, String> {
+        let read_back = gl || super::browser() == Browser::WebKit;
+        Staging::shared(read_back).map(CanvasRasterizer)
     }
 }
 
@@ -365,9 +400,9 @@ fn or(v: f64, fallback: f64) -> f32 {
 
 impl RunRasterizer for CanvasRasterizer {
     fn measure(&mut self, text: &str, style: &TextStyle, scale: f32) -> RunMetrics {
-        self.set_font(style, scale);
+        self.0.set_font(style, scale);
         let size = f64::from(style.size() * scale);
-        let Ok(m) = self.ctx.measure_text(text) else {
+        let Ok(m) = self.0.ctx.measure_text(text) else {
             return RunMetrics::default();
         };
         let advance = m.width() as f32;
@@ -389,21 +424,22 @@ impl RunRasterizer for CanvasRasterizer {
     }
 
     fn draw(&mut self, text: &str, style: &TextStyle, scale: f32, pen: [f32; 2], cell: PageRect) {
-        self.set_font(style, scale);
+        self.0.set_font(style, scale);
         // Clipped to the cell: ink past it would never be cleared.
-        self.ctx.save();
-        self.ctx.begin_path();
-        self.ctx.rect(
+        self.0.ctx.save();
+        self.0.ctx.begin_path();
+        self.0.ctx.rect(
             f64::from(cell.x),
             f64::from(cell.y),
             f64::from(cell.width),
             f64::from(cell.height),
         );
-        self.ctx.clip();
+        self.0.ctx.clip();
         let _ = self
+            .0
             .ctx
             .fill_text(text, f64::from(pen[0]), f64::from(pen[1]));
-        self.ctx.restore();
+        self.0.ctx.restore();
     }
 
     fn upload(&mut self, queue: &wgpu::Queue, texture: &wgpu::Texture, rect: PageRect) {
@@ -411,8 +447,9 @@ impl RunRasterizer for CanvasRasterizer {
         if w == 0 || h == 0 {
             return;
         }
-        if self.read_back {
+        if self.0.read_back {
             let data = self
+                .0
                 .ctx
                 .get_image_data(f64::from(x), f64::from(y), f64::from(w), f64::from(h))
                 .map(|d| d.data().0)
@@ -445,7 +482,7 @@ impl RunRasterizer for CanvasRasterizer {
         } else {
             queue.copy_external_image_to_texture(
                 &wgpu::CopyExternalImageSourceInfo {
-                    source: wgpu::ExternalImageSource::HTMLCanvasElement(self.canvas.clone()),
+                    source: wgpu::ExternalImageSource::HTMLCanvasElement(self.0.canvas.clone()),
                     origin: wgpu::Origin2d { x, y },
                     flip_y: false,
                 },
@@ -465,7 +502,8 @@ impl RunRasterizer for CanvasRasterizer {
                 },
             );
         }
-        self.ctx
+        self.0
+            .ctx
             .clear_rect(f64::from(x), f64::from(y), f64::from(w), f64::from(h));
     }
 
@@ -478,10 +516,10 @@ impl RunRasterizer for CanvasRasterizer {
         // system's faces for Han characters, where it takes one: the
         // context's `lang`, else the canvas's and the page's).
         load_language_faces(tag);
-        if js_sys::Reflect::has(&self.ctx, &"lang".into()).unwrap_or(false) {
-            let _ = js_sys::Reflect::set(&self.ctx, &"lang".into(), &tag.into());
+        if js_sys::Reflect::has(&self.0.ctx, &"lang".into()).unwrap_or(false) {
+            let _ = js_sys::Reflect::set(&self.0.ctx, &"lang".into(), &tag.into());
         }
-        let _ = self.canvas.set_attribute("lang", tag);
+        let _ = self.0.canvas.set_attribute("lang", tag);
         if let Some(root) = web_sys::window()
             .and_then(|w| w.document())
             .and_then(|d| d.document_element())
@@ -492,14 +530,6 @@ impl RunRasterizer for CanvasRasterizer {
 
     fn fonts_version(&self) -> u64 {
         FONTS_VERSION.with(|v| v.get())
-    }
-}
-
-impl Drop for CanvasRasterizer {
-    fn drop(&mut self) {
-        // Frees the page's memory now rather than at collection.
-        self.canvas.set_width(0);
-        self.canvas.set_height(0);
     }
 }
 
