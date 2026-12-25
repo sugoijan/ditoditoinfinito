@@ -2314,6 +2314,7 @@ impl Host {
         gfx.queue.submit(Some(encoder.finish()));
         gfx.queue.present(surface);
         screen::after_submit();
+        crate::boot::drawn();
         self.frames += 1;
         // The draw asks for the images it lacks: frames go on until they
         // are in (a first display, a new device, a new size).

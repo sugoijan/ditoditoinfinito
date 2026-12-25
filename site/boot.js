@@ -339,6 +339,12 @@
     window.setTimeout(clearCrashReloads, CRASH_COUNTER_RESET_MS);
     return fill;
   };
+  // The art's canvas, as large as the window, let go: the game says when
+  // (crates/web/src/boot.rs, `drawn`), once the shell has faded out.
+  const letGo = () => {
+    dom.canvas.width = dom.canvas.height = 0;
+    dom.canvas = null;
+  };
   // `message` and `hint` the keys of its lines, `detail` the error's
   // own words.
   const showCrashOverlay = (message, hint, detail) => {
@@ -417,6 +423,7 @@
     setStartProgress,
     fail,
     ready,
+    letGo,
     crash,
   };
   // The rest of the language's lines, asked for at once (a small file):
