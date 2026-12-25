@@ -21,10 +21,11 @@
 //!   run begins, as its presses begin to count, and as it ends ([`Ran`]).
 //! - Where the report is there as the run begins, or came before the
 //!   presses that count, the answer and the offset belong to the id that
-//!   reported. The twin has the same answer, or the check would ask again
-//!   at each press its report is late. (Where nobody can say how it was as
-//!   they began to count, one missing as the run begins and there at its
-//!   end is taken to have come before them.)
+//!   reported. The twin has the same answer, whichever of a check's tries
+//!   saw it, or the check would ask again at each press its report is
+//!   late. (Where nobody can say how it was as they began to count, one
+//!   missing as the run begins and there at its end is taken to have come
+//!   before them.)
 //! - Where it came among the presses that count, some of them hold the
 //!   delay and some do not: the run ends as one whose output changed
 //!   ([`End::DeviceChanged`]), and nothing is kept of it on either id.
@@ -198,6 +199,9 @@ pub struct Check {
     pub uneven: bool,
     /// A run came to [`End::NotNeeded`]: the way on is no skip.
     pub not_needed: bool,
+    /// The outputs its tries without a result are kept of, their
+    /// unreported twins too.
+    pub failed: Vec<DeviceFingerprint>,
 }
 
 /// The output a check's run was on, as each reading of it said.
@@ -286,6 +290,7 @@ impl Check {
             next,
             uneven: false,
             not_needed: false,
+            failed: Vec::new(),
         })
     }
 
@@ -333,8 +338,13 @@ impl Check {
             return End::NotNeeded;
         }
         let before = std::mem::replace(&mut self.output, ran_on);
-        let twin = unreported.or(late.then_some(before));
         let output = &self.output;
+        // Seen without its report in this run, before it, or in an earlier
+        // try.
+        let twin = unreported.or(late.then_some(before)).or_else(|| {
+            let mut tried = self.failed.iter();
+            tried.find(|t| reports_late(t, output)).cloned()
+        });
         let asked = match measured.verdict {
             Verdict::Off => Asked::Set,
             Verdict::Fine => Asked::Fine,
@@ -354,8 +364,12 @@ impl Check {
                 again: !std::mem::replace(&mut self.uneven, true),
             },
         };
-        if let Some(twin) = twin {
-            keep_twin(settings, &twin, output, asked);
+        if let Some(twin) = &twin {
+            keep_twin(settings, twin, output, asked);
+        }
+        if asked == Asked::Failed {
+            self.failed.extend(twin);
+            self.failed.push(self.output.clone());
         }
         end
     }
@@ -935,6 +949,39 @@ mod tests {
         };
         let end = check(&web(10, 0)).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
         assert_eq!(end, End::Set(0.1));
+    }
+
+    /// The first try had no result, its report late: the second's answer,
+    /// of a run that had the report throughout, is its unreported twin's
+    /// too, with the offset where the twin's id names the output.
+    #[test]
+    fn a_second_try_s_answer_is_the_twin_s_too() {
+        for (silent, says, copy) in [
+            (web(10, 0), web(10, 200), 0.0),
+            (desktop("Odd", 0), desktop("Odd", 205), 0.1),
+        ] {
+            for first in [Verdict::Silent, Verdict::TooLate, Verdict::Uneven] {
+                for (asked_as, run) in [
+                    (&says, came_late(&silent, &says)),
+                    (&silent, came_late(&silent, &says)),
+                    (&silent, ran(&says)),
+                ] {
+                    let mut s = on();
+                    let mut c = check(asked_as);
+                    c.settle(&mut s, &measured(first, 0.0), run, false);
+                    let of = |s: &Settings, o: &DeviceFingerprint| {
+                        let p = s.audio_profiles.iter().find(|p| p.id == o.id);
+                        p.map(|p| (p.asked, p.offset))
+                    };
+                    let failed = Some((Some(Asked::Failed), 0.0));
+                    assert_eq!((of(&s, &silent), of(&s, &says)), (failed, failed));
+                    let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&says), false);
+                    assert_eq!(end, End::Set(0.1), "{first:?}");
+                    assert_eq!(of(&s, &says), Some((Some(Asked::Set), 0.1)));
+                    assert_eq!(of(&s, &silent), Some((Some(Asked::Set), copy)), "{first:?}");
+                }
+            }
+        }
     }
 
     /// A play that starts before the report comes is at the offset of the

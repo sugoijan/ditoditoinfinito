@@ -161,6 +161,7 @@ pub(super) mod tests {
             next: Next::Songs,
             uneven: false,
             not_needed: false,
+            failed: Vec::new(),
         }
     }
 
