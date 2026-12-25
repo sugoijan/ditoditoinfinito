@@ -3,6 +3,9 @@
 //! `Blob`s back. Paths are `/`-separated and relative to what the user
 //! picked, e.g. `My Pack/Song/song.ssc`.
 
+use std::cell::Cell;
+
+use gloo::events::EventListener;
 use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -60,6 +63,44 @@ pub(crate) async fn blob_bytes(blob: &Blob) -> Result<Vec<u8>, String> {
         .await
         .map_err(|e| js_err("reading a file", e))?;
     Ok(Uint8Array::new(&buffer).to_vec())
+}
+
+thread_local! {
+    /// Whether the page is being left ([`page_shown`]).
+    static LEFT: Cell<bool> = const { Cell::new(false) };
+    /// What keeps [`LEFT`], from the first read on.
+    static WATCHED: [EventListener; 2] = {
+        let window = gloo::utils::window();
+        [("pagehide", true), ("pageshow", false)].map(|(name, left)| {
+            EventListener::new(&window, name, move |_| LEFT.set(left))
+        })
+    };
+}
+
+/// Once the page is shown: at once, but where it is being left, when it is
+/// come back to (never, if it is not).
+async fn page_shown() {
+    WATCHED.with(|_| ());
+    while LEFT.get() {
+        let shown = Promise::new(&mut |shown, _| {
+            let _ = gloo::utils::window().add_event_listener_with_callback("pageshow", &shown);
+        });
+        let _ = JsFuture::from(shown).await;
+    }
+}
+
+/// `blob`'s text, read while the page is shown: WebKit refuses a read once
+/// the page is being left, and cuts off one under way, which is no fault of
+/// the file's. Such a read waits for the page to be come back to.
+pub(crate) async fn blob_text(blob: &Blob) -> Result<String, String> {
+    loop {
+        page_shown().await;
+        match JsFuture::from(blob.text()).await {
+            Ok(text) => return text.as_string().ok_or_else(|| "not text".into()),
+            Err(_) if LEFT.get() => {}
+            Err(e) => return Err(js_err("reading a file", e)),
+        }
+    }
 }
 
 /// `URL.createObjectURL`; pair with [`revoke_object_url`].

@@ -1198,11 +1198,9 @@ async fn svg_text(blob: &Blob) -> Result<(Rc<str>, String, ddi_noteskin::svg::Ch
     if blob.size() > ddi_noteskin::svg::MAX_SVG as f64 {
         return Err("the SVG is too large".into());
     }
-    let text = wasm_bindgen_futures::JsFuture::from(blob.text())
+    let text = crate::web::files::blob_text(blob)
         .await
-        .map_err(|_| "the SVG could not be read")?
-        .as_string()
-        .ok_or("the SVG could not be read")?;
+        .map_err(|_| "the SVG could not be read")?;
     // Checked once a session by its text (round VF: every variant of a
     // skin Settings readies reads the same files).
     let hash = ddi_noteskin::report::hash(text.as_bytes());
