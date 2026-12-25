@@ -55,6 +55,18 @@
 //!   and facts are those the run began with, or those at its end where the
 //!   report came during it.
 //! - The twin is never the output seen last: the one that reported is.
+//!
+//! # An output whose delay wanders
+//!
+//! Its readings may differ by less than a result and by more than a
+//! profile's reach: it is one output to this check still, and a play finds
+//! its offset only near the id it is kept under. So its other readings, the
+//! press's and an earlier try's among them, are twins as well: each has the
+//! same answer and the same offset, on the web too, as they say a delay.
+//! Nothing is measured over an offset one of them has already: the output
+//! needs no check ([`End::NotNeeded`]), and that offset is the others' too.
+//! They are one device of the list ([`devices`]) for as long as they say the
+//! same: a later calibration is of the id it ran on alone (PROPOSED).
 
 use ddi_engine::calibration::rough::{FLOOR, Measured, Verdict};
 use ddi_platform::{DeviceFacts, DeviceFingerprint};
@@ -149,22 +161,31 @@ fn only_failed(settings: &Settings, output: &DeviceFingerprint) -> bool {
 }
 
 /// The devices of `profiles`, sound outputs or displays, that a player
-/// knows, with their places: all but the unreported twins, which hold
-/// nothing of their own beside the profile of the output that reported.
+/// knows, with their places: all but the twins, which hold nothing of their
+/// own beside another profile: the unreported ones, beside that of the
+/// output that reported, and the marks a check left where a delay wandered,
+/// while they say the same as the one it wandered from.
 pub fn devices(profiles: &[OffsetProfile]) -> impl Iterator<Item = (usize, &OffsetProfile)> {
     let nothing_said = |p: &OffsetProfile| unreported(&p.id, p.facts.as_ref());
-    let twin = move |p: &OffsetProfile| {
+    let twin = move |i: usize, p: &OffsetProfile| {
         p.asked.is_some()
             && !p.calibrated
-            && nothing_said(p)
-            && (profiles.iter()).any(|other| {
-                !nothing_said(other) && answered(other) && path(&other.id) == path(&p.id)
+            && (profiles.iter().enumerate()).any(|(j, other)| {
+                let same = if nothing_said(p) {
+                    path(&other.id) == path(&p.id)
+                } else {
+                    // Of two alike the first is the device.
+                    (other.calibrated || j < i)
+                        && other.offset == p.offset
+                        && less_than_a_result_apart(&other.id, &p.id)
+                };
+                same && !nothing_said(other) && answered(other)
             })
     };
-    (profiles.iter().enumerate()).filter(move |(_, p)| !twin(p))
+    (profiles.iter().enumerate()).filter(move |(i, p)| !twin(*i, p))
 }
 
-/// Takes the unreported twins out of `profiles` ([`devices`]): before
+/// Takes the twins out of `profiles` ([`devices`]): before
 /// their marks go, which alone tell them from a device.
 pub fn drop_twins(profiles: &mut Vec<OffsetProfile>) {
     *profiles = devices(profiles).map(|(_, p)| p.clone()).collect();
@@ -182,15 +203,18 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
 /// than another. (A profile's few milliseconds would be too narrow: a report
 /// may wander during a run.)
 pub fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
-    if same_audio_device(&before.id, &now.id) || reports_late(before, now) {
-        return true;
-    }
-    let (Some((path, was)), Some((now_path, is))) = (audio_parts(&before.id), audio_parts(&now.id))
-    else {
-        return false;
-    };
-    let apart = was.abs_diff(is) as f64 / 1000.0;
-    path == now_path && !says_nothing(now) && apart < FLOOR
+    same_audio_device(&before.id, &now.id)
+        || reports_late(before, now)
+        || (!says_nothing(now) && less_than_a_result_apart(&before.id, &now.id))
+}
+
+/// Whether two ids are of one path, the delays they say less than the
+/// smallest result a check sets apart.
+fn less_than_a_result_apart(a: &str, b: &str) -> bool {
+    let both = audio_parts(a).zip(audio_parts(b));
+    both.is_some_and(|((path, x), (other, y))| {
+        path == other && x.abs_diff(y) as f64 / 1000.0 < FLOOR
+    })
 }
 
 /// Whether plays on `a` and on `b` go by two profiles.
@@ -277,9 +301,9 @@ pub enum End {
     DeviceChanged,
     /// It was on an output that is not to be asked about, and nothing is
     /// set there: another than the one asked about ([`why`]), and nothing
-    /// is kept either; or that one, something known of it under the id it
-    /// reported at last, and its unreported twin alone is kept, as
-    /// [`Asked::Fine`] (the module's head).
+    /// is kept either; or that one, something known of it under another id
+    /// it had, and its twins alone are kept, as [`Asked::Fine`] (the
+    /// module's head).
     NotNeeded,
 }
 
@@ -329,19 +353,43 @@ impl Check {
         let offset = settings.audio_offset_for(Some(&began)) + measured.mean;
         let among = ran.unreported_among_the_presses().cloned();
         // A report that came during the run says whose it was.
-        let (ran_on, unreported) = match ran.ended.or(ran.counted) {
-            Some(last) if reports_late(&began, last) => (last.clone(), Some(began)),
-            _ => (began, None),
-        };
-        let late = reports_late(&self.output, &ran_on);
-        let leave = if late {
+        let ran_on = match ran.ended.or(ran.counted) {
+            Some(last) if reports_late(&began, last) => last,
+            _ => &began,
+        }
+        .clone();
+        // The same output as it was seen otherwise: in this run, before it,
+        // or in an earlier try.
+        let mut others: Vec<DeviceFingerprint> = Vec::new();
+        let seen = [ran.began, ran.counted, ran.ended, Some(&self.output)];
+        for o in seen.into_iter().flatten().chain(&self.failed) {
+            if o.id != ran_on.id
+                && same_output(o, &ran_on)
+                && others.iter().all(|other| other.id != o.id)
+            {
+                others.push(o.clone());
+            }
+        }
+        let leave = if same_output(&self.output, &ran_on) {
             apart(settings, &self.output, &ran_on) && known(settings, &ran_on)
         } else {
-            !same_audio_device(&ran_on.id, &self.output.id) && why(settings, &ran_on).is_none()
+            let short = |o: &DeviceFingerprint| says_nothing(o) || why(settings, o).is_none();
+            why(settings, &ran_on).is_none()
+                && (known(settings, &ran_on) || others.iter().all(short))
         };
-        if leave && !self.only_tried(settings, &ran_on) {
-            if late {
-                keep_twin(settings, &self.output, &ran_on, Asked::Fine);
+        // One whose delay wandered may be known at another reading.
+        let has_offset = |o: &DeviceFingerprint| {
+            let p = settings.audio_profile(&o.id);
+            !says_nothing(o) && p.is_some_and(|p| p.calibrated || p.offset != 0.0)
+        };
+        let known_as = if leave && !self.only_tried(settings, &ran_on) {
+            Some(&ran_on)
+        } else {
+            (others.iter()).find(|o| apart(settings, o, &ran_on) && has_offset(o))
+        };
+        if let Some(known_as) = known_as {
+            for o in others.iter().chain([&ran_on]) {
+                keep_twin(settings, o, known_as, Asked::Fine);
             }
             self.not_needed = true;
             return End::NotNeeded;
@@ -353,14 +401,8 @@ impl Check {
             }
             return End::DeviceChanged;
         }
-        let before = std::mem::replace(&mut self.output, ran_on);
+        self.output = ran_on;
         let output = &self.output;
-        // Seen without its report in this run, before it, or in an earlier
-        // try.
-        let twin = unreported.or(late.then_some(before)).or_else(|| {
-            let mut tried = self.failed.iter();
-            tried.find(|t| reports_late(t, output)).cloned()
-        });
         let asked = match measured.verdict {
             Verdict::Off => Asked::Set,
             Verdict::Fine => Asked::Fine,
@@ -380,12 +422,13 @@ impl Check {
                 again: !std::mem::replace(&mut self.uneven, true),
             },
         };
-        if let Some(twin) = &twin {
+        for twin in &others {
             keep_twin(settings, twin, output, asked);
         }
         if asked == Asked::Failed {
-            self.failed.extend(twin);
-            self.failed.push(self.output.clone());
+            others.push(self.output.clone());
+            others.retain(|o| self.failed.iter().all(|f| f.id != o.id));
+            self.failed.append(&mut others);
         }
         end
     }
@@ -495,22 +538,26 @@ fn keep<'a>(
 }
 
 /// [`keep`] of `twin`, the output `reported` as it was seen without its
-/// report: with its offset where the twin's id is no other output's too,
-/// and never the output seen last, which is the one that reported.
+/// report or at another delay: with its offset where the twin's id is no
+/// other output's too, and never the output seen last, which is the one that
+/// reported. One at another delay with an offset of its own stays as it is.
 fn keep_twin(
     settings: &mut Settings,
     twin: &DeviceFingerprint,
     reported: &DeviceFingerprint,
     asked: Asked,
 ) {
-    if !apart(settings, twin, reported) {
+    let of = |o: &DeviceFingerprint| settings.audio_profile(&o.id);
+    let same = |p: &OffsetProfile| of(reported).is_some_and(|r| r.id == p.id);
+    let as_it_is = |p: &OffsetProfile| same(p) || (p.calibrated && !says_nothing(twin));
+    if twin.id == reported.id || of(twin).is_some_and(as_it_is) {
         return;
     }
     let offset = settings.audio_offset_for(Some(reported));
     let named = matches!(twin.facts, DeviceFacts::Audio { name: Some(_), .. });
     let p = keep(settings, twin, asked);
     p.last_seen = 0.0;
-    if named && !p.calibrated {
+    if (named || !says_nothing(twin)) && !p.calibrated {
         p.offset = offset;
     }
 }
@@ -850,12 +897,16 @@ mod tests {
         );
         assert_eq!(end, End::Set(0.13));
         // The one that reported at last is another output, not to be asked
-        // about.
+        // about: nor is its unreported twin from now on.
         let (silent, speakers) = (web(10, 0), web(10, 15));
         let mut s = on();
         let run = came_late(&silent, &speakers);
         let end = check(&web(10, 200)).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
-        assert_eq!((end, s), (End::NotNeeded, on()));
+        assert_eq!(end, End::NotNeeded);
+        let kept: Vec<_> = (s.audio_profiles.iter())
+            .map(|p| (&p.id, p.asked, p.offset))
+            .collect();
+        assert_eq!(kept, [(&silent.id, Some(Asked::Fine), 0.0)]);
     }
 
     /// The report was there at the press, and never came in the run: what
@@ -1207,6 +1258,18 @@ mod tests {
             ([200, 0, 0], None),
             ([200, 0, 200], None),
         ];
+        // Known under each of its ids, which are one device of the list.
+        let one = |s: &Settings, ids: &[&DeviceFingerprint], offset: f64, what: &str| {
+            for o in ids {
+                assert_eq!(why(s, o), None, "{what}: {}", o.id);
+                // (The web's id that says nothing is every output's.)
+                let shared = says_nothing(o) && ids.iter().any(|t| !says_nothing(t));
+                let web = matches!(o.facts, DeviceFacts::Audio { name: None, .. });
+                let want = if shared && web { 0.0 } else { offset };
+                assert_eq!(s.audio_offset_for(Some(o)), want, "{what}: {}", o.id);
+            }
+            assert_eq!(devices(&s.audio_profiles).count(), 1, "{what}");
+        };
         for output in outputs {
             for (ms, kept) in runs {
                 let [began, counted, ended] = ms.map(output);
@@ -1226,8 +1289,82 @@ mod tests {
                     assert_eq!(end, End::Set(0.1), "{what}");
                     let set = s.audio_profiles.iter().find(|p| p.calibrated);
                     assert_eq!(set.map(|p| &p.id), Some(&kept.id), "{what}");
+                    let mut ids = vec![&began, &counted, &ended];
+                    ids.extend(same_output(&asked_as, &kept).then_some(&asked_as));
+                    one(&s, &ids, 0.1, &what);
+                    // One device after calibration's Reset too, asked anew.
+                    drop_twins(&mut s.audio_profiles);
+                    assert_eq!(s.audio_profiles.len(), 1, "{what}");
+
+                    // No result, or nothing to set: the same.
+                    for (verdict, asked) in [
+                        (Verdict::Silent, Asked::Failed),
+                        (Verdict::Fine, Asked::Fine),
+                    ] {
+                        let (mut s, mut c) = (on(), check(&asked_as));
+                        c.settle(&mut s, &measured(verdict, 0.0), run, false);
+                        one(&s, &ids, 0.0, &what);
+                        assert!(s.audio_profiles.iter().all(|p| p.asked == Some(asked)));
+                    }
                 }
             }
+        }
+        for output in outputs {
+            let of = |ms: u32| output(ms);
+            let calibrated = |ms: u32| {
+                let mut s = on();
+                Settings::set_profile_offset(&mut s.audio_profiles, &of(ms), 0.045);
+                s
+            };
+            // Known already at one of its delays, where the run began, came
+            // to be, or both: that answer is the others' too.
+            for (known, asked_as, readings) in [
+                (185, 200, [185, 185, 185]),
+                (185, 200, [185, 200, 200]),
+                (200, 185, [185, 195, 200]),
+                (200, 185, [185, 200, 185]),
+                (185, 0, [0, 185, 200]),
+            ] {
+                let (mut s, mut c) = (calibrated(known), check(&of(asked_as)));
+                let before = s.audio_profiles[0].clone();
+                let [began, counted, ended] = readings.map(of);
+                let run = Ran {
+                    began: Some(&began),
+                    counted: Some(&counted),
+                    ended: Some(&ended),
+                };
+                let end = c.settle(&mut s, &off, run, false);
+                let what = format!("{known} known, {asked_as} {readings:?}");
+                assert_eq!((end, c.not_needed), (End::NotNeeded, true), "{what}");
+                assert_eq!(s.audio_profiles[0], before, "{what}");
+                one(&s, &[&began, &counted, &ended, &of(asked_as)], 0.045, &what);
+            }
+            // One device for as long as they say the same.
+            let (began, ended) = (of(185), of(200));
+            let run = Ran {
+                ended: Some(&ended),
+                ..ran(&began)
+            };
+            let mut s = on();
+            check(&began).settle(&mut s, &off, run, false);
+            Settings::set_profile_offset(&mut s.audio_profiles, &began, 0.02);
+            assert_eq!(devices(&s.audio_profiles).count(), 2);
+            // A second try's answer is the first's readings' too.
+            let (mut s, mut c) = (on(), check(&ended));
+            c.settle(&mut s, &measured(Verdict::Uneven, 0.0), run, false);
+            assert_eq!(c.settle(&mut s, &off, ran(&ended), false), End::Set(0.1));
+            one(&s, &[&began, &ended], 0.1, "a second try");
+            // Another output than the one asked about, its delay about the
+            // shortest asked about: measured, as it is one to ask about.
+            let (began, ended) = (of(35), of(60));
+            let run = Ran {
+                ended: Some(&ended),
+                ..ran(&began)
+            };
+            let mut s = on();
+            let end = check(&of(200)).settle(&mut s, &off, run, false);
+            assert_eq!(end, End::Set(0.1));
+            one(&s, &[&began, &ended], 0.1, "about the shortest");
         }
     }
 
