@@ -470,10 +470,12 @@ pub fn ramp_path(file: &str, id: &str) -> String {
     format!("{file}#{}", escaped(id))
 }
 
-/// A [`ramp_path`] taken apart: the file and the gradient's id.
+/// A [`ramp_path`] taken apart: the file and the gradient's id; `None`
+/// for a plain file's path, whose name may hold a `#` too.
 pub fn split_ramp_path(path: &str) -> Option<(&str, Cow<'_, str>)> {
     let (file, id) = path.rsplit_once('#')?;
-    (!id.is_empty() && !id.contains('/')).then(|| (file, unescaped(id)))
+    let ramp = file.to_ascii_lowercase().ends_with(".svg") && !id.is_empty() && !id.contains('/');
+    ramp.then(|| (file, unescaped(id)))
 }
 
 /// The pixels of a ramp's image.
@@ -1232,6 +1234,9 @@ mod tests {
             assert_eq!(split_image_name(name), apart);
         }
         assert_eq!(split_part_path("arrow.svg"), None);
+        for plain in ["arrow.svg", "Down Tap Note #2.png", "a #2.svg"] {
+            assert_eq!(split_ramp_path(plain), None);
+        }
         // A frame: the others hidden, the group kept.
         let second = part_svg(ARROW, "arrow", 3, Some(1)).unwrap();
         svg::check_svg(&second).unwrap();
