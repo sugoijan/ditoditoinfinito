@@ -5577,6 +5577,59 @@ fn an_outputs_unreported_twin_is_not_listed() {
     assert_eq!((listed(&alone), lines(&alone)), (places(None, 0..1), 1));
 }
 
+/// Calibration's Reset takes every mark: the twin goes, or it would be a
+/// second device by it, and the others stay as not calibrated.
+#[test]
+fn after_calibrations_reset_an_output_is_one_device() {
+    use crate::screens::calibration::{InUse, doc, reset, set_in_use};
+    use crate::state::settings::OffsetProfile;
+    use crate::state::sound_check::Asked;
+    let known = |id: &str, calibrated: bool| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset: 0.15,
+        calibrated,
+        asked: Some(Asked::Set),
+        last_seen: 0.0,
+    };
+    let mut settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![
+            known("audio:CoreAudio:Headset:44100:0", false),
+            known("audio:CoreAudio:Headset:44100:205", true),
+            // One that never says a delay.
+            known("audio:CoreAudio:Odd:44100:0", true),
+        ],
+        ..Settings::default()
+    };
+    set_in_use(InUse::default());
+    reset(&mut settings);
+    let left: Vec<_> = (settings.audio_profiles.iter())
+        .map(|p| (p.id.as_str(), p.offset, p.calibrated, p.asked))
+        .collect();
+    let reset_one = |id| (id, 0.0, false, None);
+    assert_eq!(
+        left,
+        [
+            reset_one("audio:CoreAudio:Headset:44100:205"),
+            reset_one("audio:CoreAudio:Odd:44100:0"),
+        ]
+    );
+    let doc = ddi_l10n::at_level(true, || doc(&settings, 250.0, &[], &InUse::default()));
+    let text = format!("{:?}", doc.blocks);
+    assert_eq!(text.matches("Audio: Headset").count(), 1, "{text}");
+    let model = OptionsModel::new(settings, World::default());
+    let rows = model.data_at(Level::Advanced);
+    let listed = (rows.sections.iter().flat_map(|s| &s.options))
+        .filter(|o| o.id.starts_with("profile.audio."))
+        .count();
+    assert_eq!(listed, 2);
+    let forget = super::options_dials::spec(&model, "audio_offset").and_then(|d| d.action);
+    let two = ddi_l10n::msg::options::offset_forget_audio_description(2.0);
+    assert_eq!(forget.expect("devices to forget").line, String::from(two));
+}
+
 /// A default offset's dial has Forget (round PX-J) where the game knows
 /// devices of its kind: every one of them forgotten, so that each plays
 /// on the default, the devices of the other kind and the defaults kept,

@@ -162,6 +162,12 @@ pub fn devices(profiles: &[OffsetProfile]) -> impl Iterator<Item = (usize, &Offs
     (profiles.iter().enumerate()).filter(move |(_, p)| !twin(p))
 }
 
+/// Takes the unreported twins out of `profiles` ([`devices`]): before
+/// their marks go, which alone tell them from a device.
+pub fn drop_twins(profiles: &mut Vec<OffsetProfile>) {
+    *profiles = devices(profiles).map(|(_, p)| p.clone()).collect();
+}
+
 /// Whether `now` is the output `before` was, whose report had not come
 /// then (a wireless one waking up): the same but for the delay it says.
 fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {

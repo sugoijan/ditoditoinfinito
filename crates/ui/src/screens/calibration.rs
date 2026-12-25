@@ -283,9 +283,10 @@ pub fn reset_texts() -> (String, String, String) {
 }
 
 /// Every offset back to 0: the defaults and each device's (kept, as not
-/// calibrated, and not asked about by the sound check, which may ask again).
-/// Saved.
+/// calibrated, and not asked about by the sound check, which may ask again;
+/// but for an output's unreported twin, a device by its mark alone). Saved.
 pub fn reset(settings: &mut Settings) {
+    sound_check::drop_twins(&mut settings.audio_profiles);
     settings.audio_offset = 0.0;
     settings.visual_offset = 0.0;
     for p in settings
