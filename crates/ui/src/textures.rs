@@ -34,7 +34,8 @@ impl TextureSource {
     /// `source`, an atlas whose parts are drawn as if the whole were `side`
     /// virtual pixels long: rounded once, to the size it is kept at on the
     /// screen it is drawn on, never here too, so a large atlas is no larger
-    /// than its parts need ([`TextureTable::atlas`]'s).
+    /// than its parts need ([`TextureTable::atlas`]'s). So is the game's
+    /// title asked for too, drawn whole but large.
     pub fn atlas(source: impl Into<Arc<str>>, side: f32) -> TextureSource {
         TextureSource {
             source: source.into(),

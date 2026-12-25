@@ -145,6 +145,7 @@ async fn done(id: TextureId, result: Result<ImageBitmap, String>) {
     DONE.with(|p| p.set(p.get() + 1));
 }
 
+/// The file of `source`: kept in memory, from the library, else the site's.
 async fn read(source: &str) -> Result<File, String> {
     let blob = match (kept(source), source.strip_prefix("files:")) {
         (Some(kept), _) => kept,
