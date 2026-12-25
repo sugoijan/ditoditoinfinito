@@ -59,6 +59,8 @@ pub mod rivals;
 pub mod scripted;
 pub mod stage;
 pub mod stills;
+#[cfg(test)]
+mod test_device;
 pub mod touch_controls;
 
 use ddi_chart::Layout;

@@ -86,6 +86,8 @@ pub struct Renderer {
     /// [`SkinBlending::Offscreen`]: every frame is drawn offscreen, while
     /// skins are drawn ([`Renderer::set_skins_drawn`]).
     offscreen: Option<Offscreen>,
+    /// [`Renderer::retargets`].
+    retargets: u32,
     /// The target's format, and the float one of [`SkinBlending::Offscreen`].
     format: wgpu::TextureFormat,
     offscreen_format: Option<wgpu::TextureFormat>,
@@ -232,6 +234,7 @@ impl RendererBuild {
             score_count: None,
             offscreen_format: offscreen.as_ref().map(|_| scene_format),
             offscreen,
+            retargets: 0,
             format: self.format,
             skin: Skin::default(),
             srgb: self.srgb,
@@ -281,6 +284,14 @@ impl Renderer {
         self.text.retarget(device, queue, scene_format);
         self.hud.retarget(device, scene_format);
         self.offscreen = drawn.then(|| Offscreen::new(device, self.format, float));
+        self.retargets += 1;
+    }
+
+    /// How often [`Renderer::set_skins_drawn`] made the scene's pipelines
+    /// and the text's atlas again so far (tests).
+    #[doc(hidden)]
+    pub fn retargets(&self) -> u32 {
+        self.retargets
     }
 
     /// Makes a little more of what a play's first frames would stop for
@@ -621,17 +632,21 @@ impl Renderer {
     /// textures put on by `upload`, which tells `play` their ids. The
     /// last skin's shared copy is held until `upload` has looked for this
     /// one's ([`Renderer::adopt_noteskin`]), which may be the same (a
-    /// variant of the skin drawn from the same images).
+    /// variant of the skin drawn from the same images). `others`: whether
+    /// other quads are drawn as skins' are (a work's layers', a song's
+    /// scripts'), which the caller alone knows: with none and no skin, the
+    /// scene draws to the target again ([`Renderer::set_skins_drawn`]).
     pub fn install_noteskin(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         play: Option<crate::noteskin::NoteskinPlay>,
+        others: bool,
         upload: impl FnOnce(&mut Renderer, &mut crate::noteskin::NoteskinPlay),
     ) -> Option<crate::noteskin::NoteskinPlay> {
         self.leaving_skin = self.held_skin.take();
         self.clear_noteskin_textures();
-        self.set_skins_drawn(device, queue, play.is_some());
+        self.set_skins_drawn(device, queue, play.is_some() || others);
         let play = play.map(|mut p| {
             p.set_srgb(self.skin_colors_linear());
             upload(self, &mut p);

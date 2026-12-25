@@ -801,33 +801,13 @@ mod tests {
         assert_eq!(texture_size([0.0, 0.0], 2048), [1, 1]);
     }
 
-    /// A device that keeps what it is told and draws nothing, on any
-    /// machine.
-    fn device() -> (wgpu::Device, wgpu::Queue) {
-        fn wait<F: std::future::Future>(f: F) -> F::Output {
-            let mut f = std::pin::pin!(f);
-            let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-            loop {
-                if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-                    return v;
-                }
-            }
-        }
-        let mut backends = wgpu::InstanceDescriptor::new_without_display_handle();
-        backends.backends = wgpu::Backends::NOOP;
-        backends.backend_options.noop.enable = true;
-        let adapter = wait(wgpu::Instance::new(backends).request_adapter(&Default::default()))
-            .expect("the noop adapter");
-        wait(adapter.request_device(&Default::default())).expect("its device")
-    }
-
     /// Round TXB2: a song whose picture shows never has the look's texture
     /// made; the frame the look first shows on has it, drawn, at the
     /// frame's own size, as has the first after the frame's size changed.
     #[test]
     fn its_texture_is_made_on_the_frame_that_first_shows_it() {
         use ddi_render::Backdrop;
-        let (device, queue) = device();
+        let (device, queue) = crate::test_device::device();
         let mut renderer = Renderer::new(
             &device,
             &queue,

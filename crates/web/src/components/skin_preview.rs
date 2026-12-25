@@ -549,7 +549,7 @@ async fn load(state: &Rc<RefCell<State>>, options: PreviewOptions, generation: u
         Some(p) => (Some(p.play), p.images),
         None => (None, Vec::new()),
     };
-    let play = renderer.install_noteskin(&gfx.device, &gfx.queue, play, |renderer, play| {
+    let play = renderer.install_noteskin(&gfx.device, &gfx.queue, play, false, |renderer, play| {
         crate::game_loop::upload_noteskin(renderer, &gfx.device, &gfx.queue, play, &next);
     });
     images.extend(next.into_iter().flatten());

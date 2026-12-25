@@ -58,7 +58,7 @@ impl Rig {
     ) -> ddi_render::noteskin::NoteskinPlay {
         let Prepared { play, images, .. } = skin;
         renderer
-            .install_noteskin(&self.device, &self.queue, Some(play), |r, p| {
+            .install_noteskin(&self.device, &self.queue, Some(play), false, |r, p| {
                 ddi_shell::stage::upload_noteskin(
                     r,
                     &self.device,

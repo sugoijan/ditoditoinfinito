@@ -903,7 +903,9 @@ impl FieldPreview {
         play: Option<NoteskinPlay>,
         upload: impl FnOnce(&mut Renderer, &mut NoteskinPlay),
     ) {
-        self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
+        self.noteskin = self
+            .renderer
+            .install_noteskin(device, queue, play, false, upload);
         self.looks += 1;
         self.receptor_time = None;
         self.receptor_active = None;

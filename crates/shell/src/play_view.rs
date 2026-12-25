@@ -837,9 +837,10 @@ impl<H: PlayHost> PlayView<H> {
         self.stage.forget_textures();
         self.scripts.forget_textures();
         self.noteskin_key.clear();
-        self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
-        self.renderer
-            .set_skins_drawn(device, queue, self.skins_drawn());
+        let others = self.others_drawn();
+        self.noteskin = self
+            .renderer
+            .install_noteskin(device, queue, play, others, upload);
     }
 
     /// The key of the noteskin put on through [`crate::stage::StagedSkin`]
@@ -878,7 +879,12 @@ impl<H: PlayHost> PlayView<H> {
     /// Whether quads are drawn as skins' are: a noteskin's, a work's
     /// layers', the song's scripts'.
     fn skins_drawn(&self) -> bool {
-        self.noteskin.is_some() || self.stage.shown() || self.scripts.running()
+        self.noteskin.is_some() || self.others_drawn()
+    }
+
+    /// [`PlayView::skins_drawn`] without the noteskin.
+    fn others_drawn(&self) -> bool {
+        self.stage.shown() || self.scripts.running()
     }
 
     /// Continues the prompt's entrance from the first frame drawn.
@@ -2991,6 +2997,64 @@ fn cue_words(
         }
         .into(),
     )
+}
+
+#[cfg(test)]
+mod skins_drawn_tests {
+    use super::*;
+    use ddi_chart::formats::danoni::{Dos, DosFlags, import};
+    use ddi_render::SkinBlending;
+
+    struct NoImage;
+
+    impl StageContent for NoImage {
+        fn size(&self) -> [u32; 2] {
+            [1, 1]
+        }
+        fn write(&self, _: &wgpu::Queue, _: &wgpu::Texture, _: [u32; 2]) {}
+    }
+
+    struct Host;
+
+    impl PlayHost for Host {
+        type Image = NoImage;
+        type Deck = NoMovies;
+        fn lua_stopped(&mut self, _: &str, _: &str) {}
+        fn draw_texts(&mut self, _: &mut ScriptView<NoImage>) {}
+        fn text(&mut self) -> Option<Box<dyn RunRasterizer>> {
+            None
+        }
+        fn seconds(&self) -> f64 {
+            0.0
+        }
+    }
+
+    /// On WebGL2 frames are drawn offscreen while quads are drawn as
+    /// skins' are, and changing over makes the scene's pipelines again:
+    /// the built-in arrows put on a view a work's layers draw in change
+    /// nothing, and those put on one with nothing left to draw so do once.
+    #[test]
+    fn the_built_in_arrows_leave_the_layers_frames_as_they_are() {
+        let (device, queue) = crate::test_device::device();
+        let blending = SkinBlending::Offscreen(wgpu::TextureFormat::Rgba16Float);
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let renderer = Renderer::new(&device, &queue, format, blending, &[]);
+        let mut view = PlayView::new(Host, renderer);
+        let work = "|difData=5,N|left_data=300|back_data=200,0,a.png|";
+        let work = import(&Dos::parse(work, DosFlags::default())).unwrap();
+        let track = SpriteTrack::new(&work.songs[0], 0, false);
+        view.set_stage_track(Some(track));
+        view.prepare(&device, &queue);
+        let arrows_put_on = |view: &mut PlayView<Host>| {
+            let before = view.renderer.retargets();
+            view.set_noteskin(&device, &queue, None);
+            view.renderer.retargets() - before
+        };
+        assert_eq!(arrows_put_on(&mut view), 0);
+        view.set_stage_track(None);
+        assert_eq!(arrows_put_on(&mut view), 1);
+        assert_eq!(arrows_put_on(&mut view), 0);
+    }
 }
 
 #[cfg(test)]
