@@ -1180,10 +1180,7 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
     let (size, zoom) = narrow_fit(env, vp);
     let mut v = Vec::new();
     if let Some(s) = env.look.image("TitleMenu.Title") {
-        let width = env
-            .metric("TitleMenu.TitleWidth", 520.0)
-            .min(size[0] - 32.0);
-        v.push(TextureSource::atlas(s, width));
+        v.push(TextureSource::atlas(s, start::title_width(env, size[0])));
     }
     if let Some(s) = env.look.image("TitleMenu.Background") {
         v.push(TextureSource::atlas(s, rain_side(env, size, zoom)));

@@ -101,6 +101,16 @@ thread_local! {
     static CHOICES: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
+/// The title's width on a menu `width` wide, in the menu's own units: the
+/// side its image is asked for at, by every screen that shows the title,
+/// so that they draw one copy of it. Without the menu's zoom: on an
+/// upright phone or tablet, where that is over 1, the copy has less than a
+/// texel for each pixel, by choice: the next one up takes four times its
+/// memory.
+pub(super) fn title_width(env: &Env, width: f32) -> f32 {
+    env.metric("TitleMenu.TitleWidth", 520.0).min(width - 32.0)
+}
+
 /// Where the start menu draws its title on `viewport`, as the screen
 /// sees it (its middle and its size, the menu's zoom applied): the
 /// credits' roll begins with the title exactly there (round CR1b). The
@@ -116,7 +126,7 @@ pub fn title_place(env: &Env, viewport: &ddi_actor::screen::Viewport) -> ([f32; 
         });
     let l = layout(env, viewport, choices);
     let [w, _] = l.size;
-    let tw = env.metric("TitleMenu.TitleWidth", 520.0).min(w - 32.0);
+    let tw = title_width(env, w);
     (
         [w / 2.0 * l.zoom, (l.top + l.title_height / 2.0) * l.zoom],
         [tw * l.zoom, l.title_height * l.zoom],
@@ -202,7 +212,7 @@ impl StartScreen {
         }
         let spec = Spec::new(
             [
-                env.metric("TitleMenu.TitleWidth", 520.0).min(w - 32.0),
+                title_width(env, w),
                 title_height,
             ],
             ddi_l10n::msg::common::game_name(),
@@ -220,7 +230,7 @@ impl StartScreen {
                 )
             });
         if let Some(source) = env.look.image("TitleMenu.Title") {
-            let texture = cx.atlas_texture(source, spec.size[0].max(spec.size[1]));
+            let texture = cx.atlas_texture(source, spec.size[0]);
             super::sprites_mut(&mut title, &mut |s| s.texture = texture);
         }
         call(&mut title, "xy", &[w / 2.0, top + title_height / 2.0]);

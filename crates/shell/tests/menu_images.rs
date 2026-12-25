@@ -245,11 +245,10 @@ fn the_atlases_have_a_texel_for_each_pixel() {
     }
 }
 
-/// The controllers' art on a pad's hints and the credits' title: a texel
-/// for each pixel, or the whole file, and no larger than the sizes kept
-/// make of it.
+/// The controllers' art on a pad's hints: a texel for each pixel, or the
+/// whole file, and no larger than the sizes kept make of it.
 #[test]
-fn the_pads_art_and_the_credits_title_have_a_texel_for_each_pixel() {
+fn the_pads_art_has_a_texel_for_each_pixel() {
     use ddi_ui::controller_hints::{Cap, Family, Glyph};
     struct Hints(Env);
     impl ddi_ui::Screen for Hints {
@@ -280,25 +279,43 @@ fn the_pads_art_and_the_credits_title_have_a_texel_for_each_pixel() {
     }
     for window in WINDOWS {
         let env = env();
-        for (what, source) in [
-            ("hints", CONTROLLERS),
-            ("credits", TITLE),
-        ] {
+        let mut h = harness(&env, window);
+        h.push(Hints(env.clone()));
+        h.run(1.0);
+        let mut drawn = BTreeMap::new();
+        images(&h, &[CONTROLLERS], &mut drawn);
+        let (side, texels) = drawn[CONTROLLERS.0];
+        println!("{window:?}: {side} a side, {texels:.2} texels a pixel at least");
+        assert!(
+            (texels >= 1.0 || side == 2048) && texels < 2.0,
+            "{window:?}: {side} a side, {texels} texels a pixel"
+        );
+    }
+}
+
+/// The credits draw the title from the copy the start menu holds, at every
+/// size of window. It has a texel for each pixel on a menu drawn at its
+/// own size; on an upright one, drawn larger, less than one.
+#[test]
+fn the_credits_draw_the_start_menus_copy_of_the_title() {
+    for window in WINDOWS {
+        let env = env();
+        let [start, credits] = [false, true].map(|roll| {
             let mut h = harness(&env, window);
-            match what {
-                "hints" => h.push(Hints(env.clone())),
-                _ => h.push(sample::credits_screen(&env, &screens::credits::sample())),
+            if roll {
+                h.push(sample::credits_screen(&env, &screens::credits::sample()));
+            } else {
+                h.push(sample::start_screen(&env, false));
             }
             h.run(1.0);
             let mut drawn = BTreeMap::new();
-            images(&h, &[source], &mut drawn);
-            let (side, texels) = drawn[source.0];
-            println!("{window:?} {what}: {side} a side, {texels:.2} texels a pixel at least");
-            let whole = side == 2048;
-            assert!(
-                (texels >= 1.0 || whole) && texels < 2.0,
-                "{window:?} {what}: {side} a side, {texels} texels a pixel"
-            );
-        }
+            images(&h, &[TITLE], &mut drawn);
+            drawn[TITLE.0]
+        });
+        println!("{window:?}: {start:?} on the start menu, {credits:?} in the credits");
+        assert_eq!(start.0, credits.0, "{window:?}");
+        let [w, h] = window.0;
+        let least = if w < h { 0.6 } else { 1.0 };
+        assert!((least..2.0).contains(&credits.1), "{window:?}: {credits:?}");
     }
 }

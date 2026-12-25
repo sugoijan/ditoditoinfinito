@@ -370,7 +370,7 @@ fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> 
     let fade = 1.0 - (above / ENTRANCE_FROM).clamp(0.0, 0.7);
     if let Some(mut title) = env.look.component("TitleMenu.Title", &spec) {
         if let Some(source) = env.look.image("TitleMenu.Title") {
-            let texture = cx.texture(source, spec.size[0].max(spec.size[1]));
+            let texture = cx.atlas_texture(source, spec.size[0]);
             super::sprites_mut(&mut title, &mut |s| s.texture = texture);
         }
         super::sprites_mut(&mut title, &mut |s| {
