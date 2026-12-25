@@ -206,19 +206,18 @@ impl Preview {
                 .charts
                 .get(chart)
                 .is_some_and(|c| settings.dancing_hand_in(&c.layout, config.opponents.is_some()));
-        if !enabled {
-            self.reset_preload();
-            self.under_field = false;
-            self.preload_ready = true;
-            self.preload_key = Some(Vec::new());
-            return;
-        }
-        let song = song.shifted(shift);
-        let (rules, options) = match config.player_spec(&song, chart, settings) {
-            Ok(spec) => spec,
-            Err(e) => {
+        let play = enabled.then(|| {
+            let song = song.shifted(shift);
+            let spec = config.player_spec(&song, chart, settings)?;
+            Ok((song, spec))
+        });
+        let (song, (rules, options)) = match play {
+            Some(Ok(play)) => play,
+            // No hand: not wanted, or no play of this chart to give it.
+            off => {
                 self.reset_preload();
-                self.runtime_error = Some(e);
+                self.runtime_error = off.and_then(Result::err);
+                self.under_field = false;
                 self.preload_ready = true;
                 self.preload_key = Some(Vec::new());
                 return;
