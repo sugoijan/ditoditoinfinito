@@ -311,8 +311,9 @@ impl GameLoop {
         }
         // Everything decoded so far goes up before the music starts, the
         // layers' textures with the skin's, after them; without a skin
-        // (another layout, the chart's own colors) or layers drawn as
-        // skins are, frames need not be drawn offscreen for them (WebGL2).
+        // (another layout, the chart's own colors), layers or the hand
+        // drawn as skins are, frames need not be drawn offscreen for them
+        // (WebGL2).
         self.view.prepare(device, queue);
         // A retry plays the noteskin's commands from the start again,
         // and the song's scripts.

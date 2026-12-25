@@ -877,14 +877,14 @@ impl<H: PlayHost> PlayView<H> {
     }
 
     /// Whether quads are drawn as skins' are: a noteskin's, a work's
-    /// layers', the song's scripts'.
+    /// layers', the song's scripts', the dancing hand's picture.
     fn skins_drawn(&self) -> bool {
         self.noteskin.is_some() || self.others_drawn()
     }
 
     /// [`PlayView::skins_drawn`] without the noteskin.
     fn others_drawn(&self) -> bool {
-        self.stage.shown() || self.scripts.running()
+        self.stage.shown() || self.scripts.running() || self.dance.under_field()
     }
 
     /// Continues the prompt's entrance from the first frame drawn.
@@ -1597,7 +1597,10 @@ impl<H: PlayHost> PlayView<H> {
             &self.schedule,
             ([w, h], frame_aspect),
             geo.center_x(span),
-            (session.danger_shown(), layer.is_some()),
+            (
+                session.danger_shown(),
+                layer.is_some() || self.dance.under_field(),
+            ),
             |s| host.draw_texts(s),
         );
         self.stage_drawn = layers.as_ref().and_then(|l| l.stage).unwrap_or_default();
@@ -3004,6 +3007,8 @@ mod skins_drawn_tests {
     use super::*;
     use ddi_chart::formats::danoni::{Dos, DosFlags, import};
     use ddi_render::SkinBlending;
+    use ddi_session::play::SessionConfig;
+    use ddi_ui::state::settings::Settings;
 
     struct NoImage;
 
@@ -3029,6 +3034,42 @@ mod skins_drawn_tests {
         }
     }
 
+    /// A play's view as WebGL2 has it.
+    fn view(device: &wgpu::Device, queue: &wgpu::Queue) -> PlayView<Host> {
+        let blending = SkinBlending::Offscreen(wgpu::TextureFormat::Rgba16Float);
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let renderer = Renderer::new(device, queue, format, blending, &[]);
+        PlayView::new(Host, renderer)
+    }
+
+    /// The dancing hand's picture goes under the field as a skin's quad
+    /// does: a play of the built-in arrows with it is drawn offscreen (its
+    /// frames refused otherwise, the screen black), one without it is not.
+    #[test]
+    fn the_hand_under_the_built_in_arrows_is_drawn_as_a_skin_is() {
+        let (device, queue) = crate::test_device::device();
+        let mut view = view(&device, &queue);
+        let song = ddi_chart::formats::sm::parse_sm(
+            "#BPMS:0=120;#NOTES:dance-single::Easy:2:0,0,0,0,0:\n1000\n0100\n0010\n0001;",
+        )
+        .unwrap();
+        for hand in [true, false] {
+            let settings = Settings {
+                dancing_hand: hand,
+                ..Settings::default()
+            };
+            let config = SessionConfig::from_settings(&settings, true, None);
+            view.dance.preload(&song, 0.0, 0, &settings, &config);
+            view.prepare(&device, &queue);
+            assert_eq!(view.renderer.offscreen(), hand);
+            view.set_noteskin(&device, &queue, None);
+            // A restart, until the hand is readied for it.
+            view.dance.reset_preload();
+            view.prepare(&device, &queue);
+            assert_eq!(view.renderer.offscreen(), hand);
+        }
+    }
+
     /// On WebGL2 frames are drawn offscreen while quads are drawn as
     /// skins' are, and changing over makes the scene's pipelines again:
     /// the built-in arrows put on a view a work's layers draw in change
@@ -3036,10 +3077,7 @@ mod skins_drawn_tests {
     #[test]
     fn the_built_in_arrows_leave_the_layers_frames_as_they_are() {
         let (device, queue) = crate::test_device::device();
-        let blending = SkinBlending::Offscreen(wgpu::TextureFormat::Rgba16Float);
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let renderer = Renderer::new(&device, &queue, format, blending, &[]);
-        let mut view = PlayView::new(Host, renderer);
+        let mut view = view(&device, &queue);
         let work = "|difData=5,N|left_data=300|back_data=200,0,a.png|";
         let work = import(&Dos::parse(work, DosFlags::default())).unwrap();
         let track = SpriteTrack::new(&work.songs[0], 0, false);

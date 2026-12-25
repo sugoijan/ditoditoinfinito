@@ -267,9 +267,10 @@ impl Renderer {
         RendererBuild::new(format, skins, fonts).finish(device, queue)
     }
 
-    /// Whether a skin's quads will be drawn (a session with a skin). With
+    /// Whether a skin's quads will be drawn, or others drawn as they are
+    /// (a session with a skin, or with a field's underlay). With
     /// [`SkinBlending::Offscreen`], frames are drawn offscreen only then:
-    /// without a skin the scene's pipelines draw to the target again.
+    /// without either the scene's pipelines draw to the target again.
     pub fn set_skins_drawn(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, drawn: bool) {
         // Encoded frames are offscreen whatever is drawn.
         let Some(float) = self.offscreen_format.filter(|_| !self.encoded) else {
@@ -634,8 +635,9 @@ impl Renderer {
     /// one's ([`Renderer::adopt_noteskin`]), which may be the same (a
     /// variant of the skin drawn from the same images). `others`: whether
     /// other quads are drawn as skins' are (a work's layers', a song's
-    /// scripts'), which the caller alone knows: with none and no skin, the
-    /// scene draws to the target again ([`Renderer::set_skins_drawn`]).
+    /// scripts', the field's underlay), which the caller alone knows: with
+    /// none and no skin, the scene draws to the target again
+    /// ([`Renderer::set_skins_drawn`]).
     pub fn install_noteskin(
         &mut self,
         device: &wgpu::Device,
