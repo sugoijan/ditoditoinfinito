@@ -224,6 +224,23 @@ fn the_toggle_is_an_empty_box_while_off() {
     );
 }
 
+/// A toggle's label has the room up to its box, and no more.
+#[test]
+fn a_toggles_label_ends_before_its_box() {
+    let t = Infinito::new();
+    for w in [400.0, 712.0] {
+        let mut a = look::component(&t, "Toggle", &Spec::new([w, 34.0], "Reverse"));
+        let label = ddi_ui::widgets::part(&mut a, "Label").unwrap();
+        let Kind::Text(text) = &label.kind else {
+            panic!()
+        };
+        let end = label.current().pos[0] + text.max_width;
+        let bx = ddi_ui::widgets::part(&mut a, "Box").unwrap();
+        // The box is placed by its left.
+        assert_eq!(bx.current().pos[0] - end, 12.0, "{w}");
+    }
+}
+
 #[test]
 fn a_chart_button_marks_a_generated_version_with_a_dot() {
     let t = Infinito::new();
@@ -683,6 +700,7 @@ fn the_dialogs_in_the_theme() {
             "Choose folder",
             "Imported 3 songs.",
             "A/B: no chart",
+            "Store a chosen folder's songs in this browser",
         ] {
             assert!(texts.iter().any(|x| x == t), "no {t:?} in {texts:?}");
         }

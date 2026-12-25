@@ -382,6 +382,9 @@ fn max_width(a: &mut Actor, w: f32) {
     ddi_ui::look::ellipsized(a, w.max(1.0));
 }
 
+/// A toggle's box's side.
+const TOGGLE_BOX: f32 = 18.0;
+
 /// The song's heart's height on song select's song side (wide, and a
 /// phone's or a room's short side).
 const FAVORITE: f32 = 24.0;
@@ -1240,7 +1243,13 @@ impl Infinito {
             x0 + 16.0,
             y0 + h / 2.0,
         );
-        max_width(&mut label, if centered { 186.0 } else { 216.0 });
+        // The toggle's ends before its box; a row's before its choices.
+        let room = if centered {
+            w - 2.0 * 16.0 - TOGGLE_BOX - 12.0
+        } else {
+            216.0
+        };
+        max_width(&mut label, room);
         self.colored(&mut label, on, "Text");
         self.colored(&mut label, off, "Secondary");
         frame("", vec![p, label])
@@ -1428,7 +1437,7 @@ impl Look for Infinito {
             "KeyHint" => self.key_hint(spec),
             "Toggle" => {
                 let mut f = self.option_row(spec, true);
-                let s = 18.0;
+                let s = TOGGLE_BOX;
                 let x = w / 2.0 - 16.0 - s / 2.0;
                 let bx = outline("Box", [x - s / 2.0, -s / 2.0, s, s], 2.0, self.c("Line2"));
                 let mut mark = round(quad("Mark", [s - 8.0, s - 8.0], self.c("Accent")), 2.0);
