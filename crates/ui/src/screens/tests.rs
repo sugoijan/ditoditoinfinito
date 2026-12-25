@@ -397,6 +397,39 @@ fn search_filters_the_wheel_and_never_shows_its_popup_while_composing() {
     assert_eq!(s.borrow().closed.len(), 5);
 }
 
+/// The suggestions open under the search as large as it is drawn, as wide
+/// and in line with it, on the screen; a tap on one takes that one.
+#[test]
+fn the_suggestions_are_as_large_as_the_search_they_open_under() {
+    for (size, design) in [
+        ([390.0, 844.0], COMPACT),
+        ([844.0, 390.0], COMPACT),
+        ([1280.0, 720.0], DESIGN),
+    ] {
+        let (mut h, s) = select(size, design, false);
+        h.key("Slash", "/");
+        h.run(0.1);
+        h.sync("s", [1, 1], None);
+        h.run(0.1);
+        let rect = |h: &Harness, name: &str| h.ui.bounds(name).expect(name);
+        let shown = s.borrow().suggestions.clone();
+        assert!(shown.len() > 2, "{size:?}: {shown:?}");
+        let [left, top, right, mut end] = rect(&h, "Search");
+        let row = (end - top) * 0.85;
+        for i in 0..shown.len() {
+            let r = rect(&h, &format!("Search.Item{i}"));
+            let line = [r[0] - left, r[2] - right, r[1] - end, r[3] - r[1] - row];
+            let near = line.map(|d| d.abs() < 4.0);
+            assert_eq!(near, [true; 4], "{size:?}: row {i} {r:?}, {line:?}");
+            end = r[3];
+        }
+        assert!(end <= h.ui.viewport().screen.height, "{size:?}: {end}");
+        h.tap(PointerKind::Touch, "Search.Item1");
+        h.run(0.1);
+        assert_eq!(s.borrow().search, shown[1], "{size:?}");
+    }
+}
+
 #[test]
 fn results_and_options_come_and_go() {
     let (mut h, s) = select([1280.0, 720.0], DESIGN, false);

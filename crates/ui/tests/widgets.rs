@@ -737,3 +737,24 @@ fn the_popup_is_an_overlay_and_flips_above_near_the_bottom() {
     h.frame(0.0);
     assert_eq!(h.ui.layers().len(), 1);
 }
+
+#[test]
+fn the_popup_has_the_rows_that_fit() {
+    let size = [960.0, 200.0];
+    let mut h = Harness::new(size, size, 1.0, TextMode::Mirror);
+    h.push(Low {
+        field: ddi_ui::widgets::field::SearchField::new("F", "", [480.0, 100.0], [400.0, 34.0]),
+    });
+    h.run(0.1);
+    h.tap(PointerKind::Touch, "F");
+    sync(&mut h, "dito", false);
+    h.frame(0.0);
+    // Four suggestions, and room for two over the field as under it.
+    assert!(h.ui.bounds("F.Item1").expect("the second")[3] <= 200.0);
+    assert!(h.ui.actor("F.Item2").is_none());
+    // The keys go round those.
+    h.key("ArrowUp", "ArrowUp");
+    let r = h.key("Enter", "Enter");
+    let took = |r: &UiRequest| matches!(r, UiRequest::SetText { text, .. } if text == "dito 1");
+    assert!(r.iter().any(took), "{r:?}");
+}
