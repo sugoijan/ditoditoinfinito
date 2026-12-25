@@ -32,8 +32,8 @@
 //!   does a run two of whose readings are of two outputs, whatever the
 //!   shell noticed: on two paths, or on one with a report that went, or
 //!   that moved by as much as the smallest result a check sets.
-//! - Where it is missing at both ends, or the shell cannot say how the
-//!   run ended, the answer and the offset are the unreported id's alone.
+//! - Where it is missing as the run begins and at the last reading the
+//!   shell has, the answer and the offset are the unreported id's alone.
 //!   If the press's reading had it, the id that reported has nothing of
 //!   that run, and is asked about again.
 //! - What is said of an unreported id is kept under that very id, made
@@ -232,7 +232,8 @@ pub struct Ran<'a> {
     /// ([`ddi_engine::calibration::rough::Rough::counts`]; `None`: the
     /// shell cannot say, or the run never got there).
     pub counted: Option<&'a DeviceFingerprint>,
-    /// As it ended (`None`: the shell cannot say).
+    /// As it ended (`None`: the shell cannot say, and it is taken to be as
+    /// it was then).
     pub ended: Option<&'a DeviceFingerprint>,
 }
 
@@ -333,8 +334,8 @@ impl Check {
         // The measure is of what the run was played with.
         let offset = settings.audio_offset_for(Some(&began)) + measured.mean;
         // A report that came during the run says whose it was.
-        let (ran_on, unreported) = match ran.ended {
-            Some(ended) if reports_late(&began, ended) => (ended.clone(), Some(began)),
+        let (ran_on, unreported) = match ran.ended.or(ran.counted) {
+            Some(last) if reports_late(&began, last) => (last.clone(), Some(began)),
             _ => (began, None),
         };
         let late = reports_late(&self.output, &ran_on);
@@ -1205,6 +1206,31 @@ mod tests {
                     let set = s.audio_profiles.iter().find(|p| p.calibrated);
                     assert_eq!(set.map(|p| &p.id), Some(&kept.id), "{what}");
                 }
+            }
+        }
+    }
+
+    /// The shell cannot read the output as the run ends, and its report was
+    /// there as the presses began to count: they were measured with it, so
+    /// that the answer is the reporting id's, the other its twin.
+    #[test]
+    fn a_report_there_as_the_presses_count_is_enough() {
+        for (silent, says, copy) in [
+            (web(10, 0), web(10, 200), 0.0),
+            (desktop("Odd", 0), desktop("Odd", 205), 0.1),
+        ] {
+            let run = Ran {
+                began: Some(&silent),
+                counted: Some(&says),
+                ended: None,
+            };
+            for asked_as in [&says, &silent] {
+                let (mut s, mut c) = (on(), check(asked_as));
+                let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
+                assert_eq!((end, &c.output), (End::Set(0.1), &says));
+                assert_eq!(s.audio_offset_for(Some(&says)), 0.1);
+                assert_eq!(s.audio_offset_for(Some(&silent)), copy);
+                assert_eq!((why(&s, &silent), why(&s, &says)), (None, None));
             }
         }
     }
