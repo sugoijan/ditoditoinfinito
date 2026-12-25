@@ -293,10 +293,10 @@ impl WebAudio {
         length: f64,
         volume: f32,
     ) -> Result<SoundId, String> {
-        use ddi_session::preview::{FADE, LEAD};
+        use ddi_session::preview::{FADE, LEAD, heard};
         self.set_master_volume(volume);
         let start = self.ctx.current_time() + LEAD;
-        let end = start + length.max(2.0 * FADE);
+        let end = start + heard(length);
         let id = self.play(buffer, start, offset, 0.0)?;
         if let Some(voice) = self.voices.borrow().live.get(&id) {
             let gain = voice.gain.gain();
@@ -615,6 +615,38 @@ impl AudioDecoder {
         }
         self.align_mp3(bytes, &buffer, target, wanted).await;
         Ok(buffer)
+    }
+
+    /// The part of `song`, a decode, that a preview of `length` seconds
+    /// from `from` plays ([`ddi_session::preview::part`]) in a buffer of
+    /// its own, its samples as they are and its lead kept on it, and
+    /// where in it the preview starts: the rest of the decode can go
+    /// (`None`: the song is not longer, or there is no room for another).
+    pub(crate) fn part(
+        &self,
+        song: &AudioBuffer,
+        from: f64,
+        length: f64,
+    ) -> Option<(AudioBuffer, f64)> {
+        let (rate, all) = (f64::from(song.sample_rate()), song.length() as usize);
+        let part = ddi_session::preview::part(from, length, lead(song), rate, all);
+        if part.frames.len() == all {
+            return None;
+        }
+        let (first, len) = (part.frames.start as u32, part.frames.len() as u32);
+        let channels = song.number_of_channels();
+        let buffer = self
+            .ctx
+            .create_buffer(channels, len, song.sample_rate())
+            .ok()?;
+        let samples = js_sys::Float32Array::new_with_length(len);
+        for c in 0..channels as i32 {
+            song.copy_from_channel_with_f32_array_and_start_in_channel(&samples, c, first)
+                .ok()?;
+            buffer.copy_to_channel_with_f32_array(&samples, c).ok()?;
+        }
+        set_lead(&buffer, part.lead);
+        Some((buffer, part.from))
     }
 
     /// Whether `bytes` decode at all, by the browser's decoder or the
