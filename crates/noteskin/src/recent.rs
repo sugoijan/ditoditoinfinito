@@ -37,8 +37,6 @@ pub struct ImageKey {
 struct Image<T> {
     image: T,
     pixels: u64,
-    /// Its pixels' hash (`report::pixels_hash`), where known.
-    drawn: Option<u64>,
 }
 
 struct Recent<T> {
@@ -97,34 +95,31 @@ impl<T> RecentImages<T> {
         Some(last.image)
     }
 
-    /// Keeps `image` of `pixels`, which hash to `drawn`, for `key`, drawn
-    /// by skin `owner` at `now`; what was let go for it (too old, another
-    /// skin's, one kept for the same key), or `image` itself when it is
-    /// not kept (one of the same pixels is, for `key` too now; larger than
-    /// the room other skins' images leave).
+    /// Keeps `image` of `pixels` for `key`, drawn by skin `owner` at
+    /// `now`; what was let go for it (too old, another skin's, one kept
+    /// for the same key), or `image` itself when it is not kept (one
+    /// `same` as it is, whatever skin drew that, for `key` too now; larger
+    /// than the room other skins' images leave).
     pub fn insert(
         &mut self,
         owner: &str,
         key: ImageKey,
         image: T,
-        drawn: Option<u64>,
+        same: impl Fn(&T, &T) -> bool,
         pixels: u64,
         now: f64,
     ) -> Vec<T> {
         let mut out = self.trim(now);
         out.extend(self.remove(&key));
-        let image = match self.same(drawn) {
+        let mut kept = self.entries.values().map(|e| &e.image);
+        let image = match kept.find(|k| same(&k.image, &image)).cloned() {
             Some(kept) => {
                 out.push(image);
                 kept
             }
             None if self.make_room(owner, pixels, &mut out) => {
                 self.pixels += pixels;
-                Arc::new(Image {
-                    image,
-                    pixels,
-                    drawn,
-                })
+                Arc::new(Image { image, pixels })
             }
             None => {
                 out.push(image);
@@ -142,13 +137,6 @@ impl<T> RecentImages<T> {
             },
         );
         out
-    }
-
-    /// The image kept whose pixels hash to `drawn`.
-    fn same(&self, drawn: Option<u64>) -> Option<Arc<Image<T>>> {
-        drawn?;
-        let mut kept = self.entries.values().map(|e| &e.image);
-        kept.find(|i| i.drawn == drawn).cloned()
     }
 
     /// Lets other skins' images go into `out`, each with every key it is
@@ -247,8 +235,8 @@ mod tests {
         r.get(owner, &key(n), now).copied()
     }
 
-    /// Skin `owner`'s image `image` of `pixels` put in for key `n`, its
-    /// pixels' hash not known.
+    /// Skin `owner`'s image `image` of `pixels` put in for key `n`, the
+    /// same as no other.
     fn put(
         r: &mut RecentImages<u32>,
         owner: &str,
@@ -257,7 +245,12 @@ mod tests {
         pixels: u64,
         now: f64,
     ) -> Vec<u32> {
-        r.insert(owner, key(n), image, None, pixels, now)
+        r.insert(owner, key(n), image, |_, _| false, pixels, now)
+    }
+
+    /// An image put in is the same as image `of`.
+    fn as_is(of: u32) -> impl Fn(&u32, &u32) -> bool {
+        move |kept, _| *kept == of
     }
 
     #[test]
@@ -322,10 +315,10 @@ mod tests {
     #[test]
     fn room_is_made_from_images_no_key_of_the_skin_has() {
         let mut r = RecentImages::new(300, 30.0);
-        assert!(r.insert("a", key(1), 1, Some(7), 100, 0.0).is_empty());
+        assert!(put(&mut r, "a", 1, 1, 100, 0.0).is_empty());
         assert!(put(&mut r, "a", 2, 2, 100, 0.0).is_empty());
         // Skin b's drawing of the same pixels, then two of its own.
-        assert_eq!(r.insert("b", key(3), 3, Some(7), 100, 1.0), [3]);
+        assert_eq!(r.insert("b", key(3), 3, as_is(1), 100, 1.0), [3]);
         assert!(put(&mut r, "b", 4, 4, 100, 1.0).is_empty());
         assert_eq!(put(&mut r, "b", 5, 5, 100, 1.0), [2]);
         assert_eq!(r.pixels(), 300);
@@ -338,9 +331,9 @@ mod tests {
     #[test]
     fn an_image_of_two_keys_goes_whole_by_its_last_use() {
         let mut r = RecentImages::new(200, 30.0);
-        assert!(r.insert("a", key(1), 1, Some(7), 100, 0.0).is_empty());
+        assert!(put(&mut r, "a", 1, 1, 100, 0.0).is_empty());
         assert!(put(&mut r, "a", 2, 2, 100, 0.0).is_empty());
-        assert_eq!(r.insert("b", key(3), 3, Some(7), 100, 1.0), [3]);
+        assert_eq!(r.insert("b", key(3), 3, as_is(1), 100, 1.0), [3]);
         assert_eq!(put(&mut r, "c", 4, 4, 100, 2.0), [2]);
         assert_eq!((r.len(), r.pixels()), (3, 200));
         assert_eq!(put(&mut r, "c", 5, 5, 100, 2.0), [1]);
@@ -352,14 +345,13 @@ mod tests {
     #[test]
     fn images_of_the_same_pixels_are_kept_once() {
         let mut r = RecentImages::new(250, 30.0);
-        assert!(r.insert("a", key(1), 1, Some(7), 100, 0.0).is_empty());
-        assert_eq!(r.insert("a", key(2), 2, Some(7), 100, 10.0), [2]);
+        assert!(put(&mut r, "a", 1, 1, 100, 0.0).is_empty());
+        assert_eq!(r.insert("a", key(2), 2, as_is(1), 100, 10.0), [2]);
         assert_eq!((r.len(), r.pixels()), (2, 100));
         // Room for one of other pixels, which three copies would fill.
-        assert!(r.insert("a", key(3), 3, Some(8), 100, 10.0).is_empty());
+        assert!(put(&mut r, "a", 3, 3, 100, 10.0).is_empty());
         assert_eq!((r.len(), r.pixels()), (3, 200));
         assert_eq!(get(&mut r, "a", 2, 20.0), Some(1));
-        // Two of unknown pixels are never taken for one.
         assert!(put(&mut r, "a", 4, 4, 20, 20.0).is_empty());
         assert!(put(&mut r, "a", 5, 5, 20, 20.0).is_empty());
         // The first unused too long, then every key of it.
@@ -370,9 +362,9 @@ mod tests {
         left.sort();
         assert_eq!(left, [1, 4, 5]);
         // Another skin's need for room: gone once no key has it.
-        r.insert("a", key(1), 1, Some(7), 200, 0.0);
-        r.insert("a", key(2), 2, Some(7), 200, 0.0);
-        assert_eq!(r.insert("b", key(9), 9, Some(9), 100, 1.0), [1]);
+        put(&mut r, "a", 1, 1, 200, 0.0);
+        r.insert("a", key(2), 2, as_is(1), 200, 0.0);
+        assert_eq!(put(&mut r, "b", 9, 9, 100, 1.0), [1]);
         assert_eq!((r.len(), r.pixels()), (1, 100));
     }
 }

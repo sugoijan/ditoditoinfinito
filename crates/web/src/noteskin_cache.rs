@@ -129,7 +129,7 @@ pub(crate) fn keep(owner: &str, key: ImageKey, bitmap: &ImageBitmap, hash: Optio
                 &owner,
                 key,
                 Kept { bitmap: copy, hash },
-                hash,
+                |a, b| a.hash.is_some() && a.hash == b.hash,
                 pixels,
                 now(),
             )

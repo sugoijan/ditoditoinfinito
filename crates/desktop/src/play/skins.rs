@@ -10,7 +10,6 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -215,10 +214,30 @@ struct Decoded {
     pixels: u64,
 }
 
+impl Decoded {
+    /// Whether `other` is this very drawing: the pixels themselves are
+    /// compared where the hashes agree, as a file can be made to hash as
+    /// another skin's.
+    fn same(&self, other: &Decoded) -> bool {
+        self.pixels == other.pixels
+            && self.own == other.own
+            && self.image.size == other.image.size
+            && self.image.data == other.image.data
+    }
+
+    /// Keeps it in `recent`, drawing `key` of skin `owner`.
+    fn keep(self: Arc<Self>, recent: &mut Recent, owner: &str, key: ImageKey, now: f64) {
+        let [w, h] = self.image.size.map(u64::from);
+        recent.insert(owner, key, self, |a, b| a.same(b), w * h, now);
+    }
+}
+
+type Recent = RecentImages<Arc<Decoded>>;
+
 /// SVGs a skin's load drew, kept a while for the next load of the same
 /// skin (the prompt's diagram's, then the play's), one for the documents
 /// drawn to the same pixels and seen at the same size.
-static RECENT: LazyLock<Mutex<RecentImages<Arc<Decoded>>>> = LazyLock::new(Mutex::default);
+static RECENT: LazyLock<Mutex<Recent>> = LazyLock::new(Mutex::default);
 
 /// Lets every drawing kept go (tests).
 #[doc(hidden)]
@@ -262,12 +281,9 @@ fn decode_kept(owner: &str, hash: &str, bytes: &[u8], svg: bool) -> Result<Decod
         return Ok(kept.as_ref().clone());
     }
     let drawn = decode()?;
-    let [w, h] = drawn.image.size.map(u64::from);
-    let mut same = std::hash::DefaultHasher::new();
-    (drawn.pixels, drawn.own).hash(&mut same);
     let kept = Arc::new(drawn.clone());
     if let Ok(mut r) = RECENT.lock() {
-        r.insert(owner, key, kept, Some(same.finish()), w * h, now);
+        kept.keep(&mut r, owner, key, now);
     }
     Ok(drawn)
 }
@@ -1203,5 +1219,34 @@ mod tests {
         assert!(Arc::ptr_eq(&one, &other));
         assert_eq!((drawn.own, drawn.pixels), (one.own, one.pixels));
         assert!(drawn.image.data == one.image.data);
+    }
+
+    /// Two images of one size whose pixels hash alike, as a file made to
+    /// hash as another skin's does, are kept as two.
+    #[test]
+    fn drawings_that_only_hash_alike_are_kept_as_two() {
+        let mut recent = Recent::default();
+        let key = |hash: &str| ImageKey {
+            hash: hash.into(),
+            at: (1, 1),
+        };
+        let drawings = [("one", 0), ("other", 255)];
+        for (skin, value) in drawings {
+            let image = Rgba {
+                size: [1, 1],
+                data: vec![value; 4],
+            };
+            let drawn = Decoded {
+                image,
+                own: (1, 1),
+                pixels: 7,
+            };
+            Arc::new(drawn).keep(&mut recent, skin, key(skin), 0.0);
+        }
+        assert_eq!(recent.pixels(), 2);
+        for (skin, value) in drawings {
+            let kept = recent.get(skin, &key(skin), 0.0).expect("kept");
+            assert_eq!(kept.image.data, [value; 4], "{skin}'s own");
+        }
     }
 }
