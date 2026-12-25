@@ -813,7 +813,8 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
                 ..job.clone()
             };
             let result = read_shared(&again, &progress).await;
-            room.borrow_mut().finish_load_live(&job, result.map(|found| found.live));
+            room.borrow_mut()
+                .finish_load_live(&job, result.map(|found| found.live));
             return;
         }
         let result = match crate::songs::load_chart(&job.song).await {
