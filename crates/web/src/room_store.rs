@@ -104,6 +104,43 @@ fn take_in(stop: &Stop, path: String, blob: Blob) -> Result<(), PreloadProblem> 
     })
 }
 
+/// A stage's song on its way here, over (however it ended) once dropped:
+/// meanwhile a read of its music ([`blob`]) waits for it, and does not ask
+/// for the same music beside it.
+pub(crate) struct Coming(String);
+
+impl Coming {
+    /// Share `share`'s song.
+    pub(crate) fn new(share: &str) -> Coming {
+        COMING.with_borrow_mut(|c| {
+            c.entry(share.to_string()).or_default();
+        });
+        Coming(share.to_string())
+    }
+}
+
+impl Drop for Coming {
+    fn drop(&mut self) {
+        let waiting = COMING.with_borrow_mut(|c| c.remove(&self.0));
+        for wake in waiting.unwrap_or_default() {
+            let _ = wake.call0(&wasm_bindgen::JsValue::UNDEFINED);
+        }
+    }
+}
+
+/// Once share `share`'s song is not on its way ([`Coming`]).
+async fn come(share: &str) {
+    let waits = || {
+        COMING.with_borrow_mut(|c| {
+            let waiting = c.get_mut(share)?;
+            Some(js_sys::Promise::new(&mut |wake, _| waiting.push(wake)))
+        })
+    };
+    while let Some(over) = waits() {
+        let _ = wasm_bindgen_futures::JsFuture::from(over).await;
+    }
+}
+
 /// The song in memory let go, a file on its way stopped.
 fn let_go() {
     if let Some(h) = HELD.take() {
@@ -116,6 +153,10 @@ thread_local! {
     /// Where the browser keeps no files, or has no room: the stage's song,
     /// one at a time.
     static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
+    /// The shares whose song a stage's load brings ([`Coming`]), and what
+    /// waits for each.
+    static COMING: RefCell<BTreeMap<String, Vec<js_sys::Function>>> =
+        const { RefCell::new(BTreeMap::new()) };
     /// Bytes written to the area this session (the testing quota's).
     static WRITTEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -349,12 +390,17 @@ fn held_at(share: &str, path: &str) -> Option<Blob> {
 }
 
 /// File `file` of shared song `song_id` from the room's area, or held in
-/// memory, where it is there (none: read it down the link).
+/// memory, where it is there (none: read it down the link). Its music is
+/// waited for while a stage's load brings it ([`Coming`]; the load itself
+/// reads no music here).
 pub(crate) async fn blob(song_id: &str, file: &str) -> Option<Blob> {
+    let (share, _) = crate::share::parse_song_id(song_id)?;
+    if ddi_library::pack::is_audio(file) {
+        come(share).await;
+    }
     if let Some(blob) = held(song_id, file) {
         return Some(blob);
     }
-    let (share, _) = crate::share::parse_song_id(song_id)?;
     let path = ddi_library::share::share_path(file);
     let name = format!("{share}/{path}");
     let store = KEPT.with_borrow(|k| {

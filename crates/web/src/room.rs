@@ -805,14 +805,17 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
         // A song this device knows from the room's share alone (its chart
         // picked again) is read as it was the first time: where files are
         // not kept, another song may have taken its place in memory, and
-        // it is loaded once its music is here too.
+        // it is loaded once its music is here too. (Its Ready screen opens
+        // at once, and waits for this music instead of asking for it too.)
         if let Some((share, _)) = crate::share::parse_song_id(&job.song) {
+            let coming = crate::room_store::Coming::new(share);
             let again = LoadJob {
                 share: Some(share.to_string()),
                 store: Some(room.borrow().store()),
                 ..job.clone()
             };
             let result = read_shared(&again, &progress).await;
+            drop(coming);
             room.borrow_mut()
                 .finish_load_live(&job, result.map(|found| found.live));
             return;
