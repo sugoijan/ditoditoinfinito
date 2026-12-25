@@ -2887,6 +2887,93 @@ fn saved_chart_is_restored_before_the_first_frame_and_survives_resize() {
     assert_eq!(last_place(&calls).chart, Some(0));
 }
 
+/// Where the chosen song's row stands in the list, from the list's top:
+/// drawn whole, inside the list's own rectangle.
+fn chosen_row(h: &Harness, state: &SharedTheme, what: &str) -> f32 {
+    let list = h.ui.bounds("Wheel").unwrap();
+    let row = state.borrow().selected_row.clone();
+    let row = row.filter(|r| h.actor(r).visible);
+    let row = row.and_then(|r| h.ui.bounds(&r));
+    let row = row.unwrap_or_else(|| panic!("{what}: the chosen row is out of the list"));
+    assert!(
+        row[1] >= list[1] - 0.5 && row[3] <= list[3] + 0.5,
+        "{what}: {row:?} in {list:?}"
+    );
+    row[1] - list[1]
+}
+
+/// Round SM3: a saved song far down an opened pack shows in the list from
+/// the first frame, on a phone as on a wide window, stays where it is as
+/// the songs' data comes again, and is there again coming back from its
+/// play and as the window changes its layout.
+#[test]
+fn a_saved_song_far_down_its_pack_is_in_the_list_at_the_first_frame() {
+    // As the app opens it: the DDI estimate shown, its rows filled again
+    // as the first frame finds that out.
+    crate::state::ratings::set_mode(crate::state::ratings::Source::Estimate);
+    let mut data = library();
+    let one = data.songs.iter().find(|s| s.id == "u-one").unwrap().clone();
+    for i in 0..100 {
+        let mut song = one.clone();
+        song.id = format!("far-{i:03}");
+        song.title = song.id.clone();
+        song.pack = Some("A Hundred".into());
+        data.songs.push(song);
+    }
+    data.closed = data.songs.iter().map(|s| s.pack.clone()).collect();
+    data.closed.retain(|p| p.as_deref() != Some("A Hundred"));
+    let sizes = [
+        ([390.0, 844.0], COMPACT),
+        ([844.0, 390.0], COMPACT),
+        ([1280.0, 720.0], DESIGN),
+    ];
+    let open = |data: &Data, size: [f32; 2], design: [f32; 2]| {
+        let e = env();
+        let state = e.state.clone();
+        let calls: Calls = Rc::default();
+        let c = calls.clone();
+        let feed: SharedFeed = Rc::default();
+        let play: PlayFn = Rc::new(|_, _, _: &Env, _| {});
+        let shell: ShellFn = Rc::new(move |call, _| c.borrow_mut().push(call));
+        let mut h = Harness::new(design, size, 1.0, TextMode::Mirror);
+        h.push(
+            SelectScreen::new(e, data.clone(), None, play, Rc::new(|_, _| {}))
+                .with_shell(shell, feed.clone()),
+        );
+        h.frame(0.0);
+        (h, state, calls, feed)
+    };
+    for k in [0, 20, 45, 95, 99] {
+        let id = format!("far-{k:03}");
+        data.resume = Some((id.clone(), Some(0)));
+        for (size, design) in sizes {
+            let what = format!("{id} at {size:?}");
+            let (mut h, state, calls, feed) = open(&data, size, design);
+            assert_eq!(state.borrow().song, id);
+            let at = chosen_row(&h, &state, &what);
+            h.run(1.0);
+            assert_eq!(chosen_row(&h, &state, &what), at, "{what}, later");
+            feed.borrow_mut().data = Some(data.clone());
+            h.ui.broadcast(crate::Message::new(FEED));
+            h.run(0.5);
+            assert_eq!(chosen_row(&h, &state, &what), at, "{what}, its data again");
+            // Back from its play: a new screen with the place told.
+            let place = last_place(&calls);
+            let mut back = data.clone();
+            back.resume = place.song.map(|s| (s, place.chart));
+            let (mut h, state, _, _) = open(&back, size, design);
+            assert_eq!(state.borrow().song, id);
+            chosen_row(&h, &state, &format!("{what}, back from its play"));
+            for (size, design) in sizes {
+                h.ui.set_design(design);
+                h.send(crate::UiEvent::Resize { size, ratio: 1.0 });
+                h.frame(0.0);
+                chosen_row(&h, &state, &format!("{what}, then at {size:?}"));
+            }
+        }
+    }
+}
+
 #[test]
 fn refreshing_pack_art_keeps_the_selected_header_and_only_one_pack_open() {
     let data = library();

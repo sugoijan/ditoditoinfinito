@@ -2771,7 +2771,8 @@ fn song_selects_footer_hints_never_overlap() {
 /// Round ST1 moved the wide ones: the footer's link says Settings.
 /// Round SM moved the phone's: its list ends a little over the screen's
 /// edge, and its clip has room for the outline where that stands at an
-/// edge of it.
+/// edge of it. Round SM3 moved the phone's on the song's ratings: its
+/// rows stand as far apart as a phone's do from the first frame.
 #[test]
 fn song_select_draws_in_the_theme_as_pinned() {
     use ddi_ui::screens::select::SelectScreen;
@@ -2840,9 +2841,9 @@ const THEME_PINNED: [u64; 24] = [
     16139039727275870085,
     9411098070714548160,
     16596184721804501198,
-    15385272221278256876,
-    5092768033274051358,
-    11627970709590997853,
+    11146859951645099190,
+    17020932934623201893,
+    10068415964180917721,
     1869122418756813782,
     15173312669263563960,
     7217655075536431864,

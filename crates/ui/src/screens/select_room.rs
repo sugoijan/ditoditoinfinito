@@ -728,7 +728,7 @@ impl SelectScreen {
         }
         let left = root.tween_time_left();
         let old = std::mem::replace(root, self.build_tree(cx));
-        self.reload();
+        self.place_list();
         // What had the focus may be gone (the search, Pick songs).
         let names = self.focusables();
         if cx

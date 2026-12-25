@@ -2107,15 +2107,21 @@ impl SelectScreen {
         self.cancel_navigation();
         self.reduced = self.env.reduced();
         self.layout = self.side_layout(self.fit_layout([vp.width, vp.height], compact));
-        let selected = self.list.selected();
         let left = root.tween_time_left();
         *root = self.build_tree(cx);
+        self.place_list();
+        super::relaid(root, left, cx);
+    }
+
+    /// The list placed on the rows the layout just built gives it: the
+    /// same item selected, and in view.
+    pub(super) fn place_list(&mut self) {
+        let selected = self.list.selected();
         self.reload();
-        if let Some(s) = selected {
-            self.list.select(s);
+        if let Some(i) = selected {
+            self.list.select(i);
             self.list.finish();
         }
-        super::relaid(root, left, cx);
     }
 
     fn build_tree(&mut self, cx: &mut Cx) -> Actor {
@@ -4320,7 +4326,14 @@ impl Screen for SelectScreen {
         let compact = super::is_compact(&*self.env.look, vp);
         self.reduced = self.env.reduced();
         self.layout = self.side_layout(self.fit_layout([vp.width, vp.height], compact));
-        self.build_tree(cx)
+        // A new screen's list is the wide layout's wheel (`new` knows no
+        // viewport): a phone's is placed on its own rows.
+        let wheel = self.list.focus_line().is_some();
+        let root = self.build_tree(cx);
+        if wheel && self.layout.compact {
+            self.place_list();
+        }
+        root
     }
 
     fn focusables(&self) -> Vec<Focusable> {
