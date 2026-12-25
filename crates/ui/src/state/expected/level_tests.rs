@@ -268,6 +268,39 @@ fn a_song_read_after_all_is_no_longer_put_off() {
     assert_eq!(c.next(&h), None);
 }
 
+/// A song given up, or read with none of the charts asked for left in it:
+/// another chart of it first played later has all its tries.
+#[test]
+fn a_song_given_up_is_no_longer_put_off() {
+    for read in [false, true] {
+        let mut plays = first_plays(2, 0.75);
+        let h = history(plays.clone());
+        let mut c = Curves::default();
+        let job = c.next(&h).unwrap();
+        assert_eq!(job.song, "s2");
+        assert!(c.put_off(&job));
+        let other = c.next(&h).unwrap();
+        c.done(&other, &[(ChartDigest(1), Some(curve()))]);
+        if read {
+            let job = c.next(&h).unwrap();
+            c.done(&job, &[]);
+        } else {
+            for tries in 2..=READ_TRIES {
+                let job = c.next(&h).unwrap();
+                assert_eq!(c.put_off(&job), tries < READ_TRIES);
+            }
+        }
+        assert_eq!(c.next(&h), None);
+        let mut another = play(4, 4.0, 0.75);
+        another.chart.song = "s2".into();
+        plays.extend([play(3, 3.0, 0.75), another]);
+        let h = history(plays);
+        let job = c.next(&h).unwrap();
+        assert_eq!(job.song, "s2", "behind no other");
+        assert!(c.put_off(&job), "not its last try");
+    }
+}
+
 /// A play kept counts with nothing made again where its own expectation
 /// was made for it; with no choice, no worker or a play running, nothing
 /// is asked for.

@@ -180,7 +180,7 @@ struct Curves {
     /// The charts being made.
     busy: HashSet<ChartDigest>,
     /// How often a song's read did not end in time ([`put_off`]), until
-    /// one does.
+    /// one does or it is given up.
     unread: HashMap<String, u32>,
     /// Nothing is left to make for the history of this stamp.
     over: Option<u64>,
@@ -276,10 +276,7 @@ impl Curves {
 
     /// [`done`].
     fn done(&mut self, job: &Job, made: &[Curve]) {
-        if !made.is_empty() {
-            // Its song was read.
-            self.unread.remove(&job.song);
-        }
+        self.unread.remove(&job.song);
         for d in &job.digests {
             self.busy.remove(d);
             let curve = made.iter().find(|m| m.0 == *d).and_then(|m| m.1);
