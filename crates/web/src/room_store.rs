@@ -77,6 +77,33 @@ fn holds(share: &str) -> bool {
     HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share))
 }
 
+/// The song in memory made share `share`'s (another's let go): what stops
+/// a file on its way into it.
+fn slot(share: &str) -> Stop {
+    if !holds(share) {
+        let_go();
+    }
+    HELD.with_borrow_mut(|h| {
+        let h = h.get_or_insert_with(|| Held {
+            share: share.to_string(),
+            files: BTreeMap::new(),
+            stop: Stop::default(),
+        });
+        h.stop.clone()
+    })
+}
+
+/// File `path` of share `share` put into memory, where it is still the one
+/// `stop` stops ([`slot`]).
+fn take_in(stop: &Stop, path: String, blob: Blob) -> Result<(), PreloadProblem> {
+    HELD.with_borrow_mut(|h| {
+        // (Another is held, or none, where it was let go meanwhile.)
+        let h = h.as_mut().filter(|h| h.stop == *stop);
+        h.ok_or(PreloadProblem::Stopped)?.files.insert(path, blob);
+        Ok(())
+    })
+}
+
 /// The song in memory let go, a file on its way stopped.
 fn let_go() {
     if let Some(h) = HELD.take() {
@@ -301,35 +328,23 @@ pub(crate) async fn hold(
     }
     let url = crate::share::file_url(song_id, file).ok_or(PreloadProblem::Download)?;
     let total = crate::share::file_size(song_id, file).unwrap_or(0) as f64;
-    if !holds(share) {
-        let_go();
-    }
-    let stop = HELD.with_borrow_mut(|h| {
-        let h = h.get_or_insert_with(|| Held {
-            share: share.to_string(),
-            files: BTreeMap::new(),
-            stop: Stop::default(),
-        });
-        h.stop.clone()
-    });
-    let blob = fetch_blob_stopping(&url, "auto", &|got| progress(got, total), &stop).await?;
-    HELD.with_borrow_mut(|h| {
-        // (Another is held, or none, where it was let go meanwhile.)
-        let h = h.as_mut().filter(|h| h.stop == stop);
-        h.ok_or(PreloadProblem::Stopped)?
-            .files
-            .insert(ddi_library::share::share_path(file), blob);
-        Ok(())
-    })
+    let progress = |got| progress(got, total);
+    let stop = slot(share);
+    let blob = fetch_blob_stopping(&url, For::Stage.priority(), &progress, &stop).await?;
+    take_in(&stop, ddi_library::share::share_path(file), blob)
 }
 
-/// File `file` of shared song `song_id`, where [`hold`] has it.
+/// File `file` of shared song `song_id`, where it is held in memory.
 fn held(song_id: &str, file: &str) -> Option<Blob> {
     let (share, _) = crate::share::parse_song_id(song_id)?;
-    let path = ddi_library::share::share_path(file);
+    held_at(share, &ddi_library::share::share_path(file))
+}
+
+/// File `path` of share `share`, where it is held in memory.
+fn held_at(share: &str, path: &str) -> Option<Blob> {
     HELD.with_borrow(|h| {
         let h = h.as_ref().filter(|h| h.share == share)?;
-        h.files.get(&path).cloned()
+        h.files.get(path).cloned()
     })
 }
 
@@ -488,7 +503,7 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     if let Some(b) = entry.banner.as_ref() {
         let path = ddi_library::share::share_path(b.as_str());
         if let Some(f) = song.files.iter().find(|f| f.path == path) {
-            match fetch_into("low", store, share, f, &|_| {}, &Stop::default()).await {
+            match fetch_into(For::Ahead, store, share, f, &|_| {}, &Stop::default()).await {
                 Ok(()) => banner = source(share, &path),
                 // The rest of the listing is worth having without it.
                 Err(PreloadProblem::Refused) => {}
@@ -505,8 +520,29 @@ pub(crate) async fn listing(store: &str, share: &str) -> Result<Listing, Preload
     })
 }
 
-/// Room song `share` for a stage into the area ([`song_at`]), at the
-/// browser's own priority, stopped where the room is left.
+/// Whom a room's song is downloaded for.
+#[derive(Clone, Copy, PartialEq)]
+enum For {
+    /// The stage about to be played: at the browser's own priority, a file
+    /// the storage has no room for held in memory ([`hold`]).
+    Stage,
+    /// The room's list, ahead of a pick: at a low priority, for it may wait
+    /// for what matters more.
+    Ahead,
+}
+
+impl For {
+    /// The browser's `priority` of its requests.
+    fn priority(self) -> &'static str {
+        match self {
+            For::Stage => "auto",
+            For::Ahead => "low",
+        }
+    }
+}
+
+/// Room song `share` for a stage into the area ([`song_for`]), stopped
+/// where the room is left.
 pub(crate) async fn stage_song(
     store: &str,
     share: &str,
@@ -515,10 +551,10 @@ pub(crate) async fn stage_song(
     let stop = KEPT
         .with_borrow(|k| Some(k.as_ref().filter(|k| k.store == store)?.stop.clone()))
         .ok_or(PreloadProblem::Stopped)?;
-    song_at("auto", store, share, progress, &stop).await
+    song_for(For::Stage, store, share, progress, &stop).await
 }
 
-/// Room song `share` downloaded ahead into the area ([`song_at`]), given
+/// Room song `share` downloaded ahead into the area ([`song_for`]), given
 /// up where `stop` says so.
 pub(crate) async fn song(
     store: &str,
@@ -526,15 +562,14 @@ pub(crate) async fn song(
     progress: &dyn Fn(f64, f64),
     stop: &Stop,
 ) -> Result<(), PreloadProblem> {
-    song_at("low", store, share, progress, stop).await
+    song_for(For::Ahead, store, share, progress, stop).await
 }
 
-/// Room song `share` downloaded into the area at `priority`
-/// ([`fetch_blob_stopping`]): its chart, music and pictures (never a
-/// movie), `progress` told the bytes so far of all, given up where `stop`
-/// says so.
-async fn song_at(
-    priority: &str,
+/// Room song `share` downloaded into the area for `whom`: its chart, music
+/// and pictures (never a movie), `progress` told the bytes so far of all,
+/// given up where `stop` says so.
+async fn song_for(
+    whom: For,
     store: &str,
     share: &str,
     progress: &dyn Fn(f64, f64),
@@ -554,19 +589,19 @@ async fn song_at(
             return Err(PreloadProblem::Stopped);
         }
         let before = done;
-        fetch_into(priority, store, share, f, &|got| progress(before + got, total), stop).await?;
+        fetch_into(whom, store, share, f, &|got| progress(before + got, total), stop).await?;
         done += f.bytes.max(0.0);
         progress(done, total);
     }
     Ok(())
 }
 
-/// File `f` of share `share` into the area, unless it is there, asked for
-/// at `priority`; told its bytes so far. Not fetched where the browser
-/// keeps no files, or where the library cannot be opened (site data
+/// File `f` of share `share` into the area for `whom`, unless it is there;
+/// told its bytes so far. Not fetched where it is held in memory, where the
+/// browser keeps no files, or where the library cannot be opened (site data
 /// blocked, or a newer version of the game in another tab).
 async fn fetch_into(
-    priority: &str,
+    whom: For,
     store: &str,
     share: &str,
     f: &ddi_library::share::ShareFileDoc,
@@ -581,17 +616,24 @@ async fn fetch_into(
         full => full,
     })?;
     db.try_file().await.map_err(|e| not_kept(&e))?;
-    let base = crate::share::base();
-    let url = ddi_library::share::listed_url(&base, share, 0, f);
-    let blob = fetch_blob_stopping(&url, priority, progress, stop).await?;
+    let blob = match held_at(share, &f.path) {
+        Some(blob) => blob,
+        None => {
+            let url = ddi_library::share::listed_url(&crate::share::base(), share, 0, f);
+            fetch_blob_stopping(&url, whom.priority(), progress, stop).await?
+        }
+    };
     let size = blob.size() as u64;
-    put(&db, store, share, &f.path, blob.into(), size).await
+    let kept = put(&db, store, share, &f.path, blob.clone().into(), size).await;
+    if kept == Err(PreloadProblem::Quota) && whom == For::Stage && keeps(store) {
+        take_in(&slot(share), f.path.clone(), blob)?;
+    }
+    kept
 }
 
 /// `url`'s body as a `Blob`, read chunk by chunk (told its bytes so far,
 /// given up where `stop` says so: its request aborted), asked at the
-/// browser's `priority` (`low` for what may wait for what matters more, a
-/// stage's own load; else `auto`).
+/// browser's `priority` ([`For::priority`]).
 async fn fetch_blob_stopping(
     url: &str,
     priority: &str,
