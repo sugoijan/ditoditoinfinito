@@ -68,6 +68,8 @@ pub(crate) async fn blob_bytes(blob: &Blob) -> Result<Vec<u8>, String> {
 thread_local! {
     /// Whether the page is being left ([`page_shown`]).
     static LEFT: Cell<bool> = const { Cell::new(false) };
+    /// How often it was, so far.
+    static LEAVINGS: Cell<u32> = const { Cell::new(0) };
     /// What waits for it to be come back to.
     static WAITING: RefCell<Vec<Function>> = const { RefCell::new(Vec::new()) };
     /// What keeps [`LEFT`], from the first read on: the only listeners,
@@ -77,7 +79,10 @@ thread_local! {
         let document = gloo::utils::document();
         let seen = document.clone();
         [
-            EventListener::new(&window, "pagehide", |_| LEFT.set(true)),
+            EventListener::new(&window, "pagehide", |_| {
+                LEFT.set(true);
+                LEAVINGS.set(LEAVINGS.get() + 1);
+            }),
             EventListener::new(&window, "pageshow", |_| come_back()),
             EventListener::new(&document, "visibilitychange", move |_| {
                 if seen.visibility_state() == web_sys::VisibilityState::Visible {
@@ -113,14 +118,22 @@ async fn page_shown() {
 
 /// `blob`'s text, read while the page is shown: WebKit refuses a read once
 /// the page is being left, and cuts off one under way, which is no fault of
-/// the file's. Such a read waits for the page to be come back to.
+/// the file's. A read that failed is tried again, once the page is shown,
+/// where the page was left since it began: it may be come back to by the
+/// time the failure is seen.
 pub(crate) async fn blob_text(blob: &Blob) -> Result<String, String> {
     loop {
         page_shown().await;
-        match JsFuture::from(blob.text()).await {
+        let leavings = LEAVINGS.get();
+        let e = match JsFuture::from(blob.text()).await {
             Ok(text) => return text.as_string().ok_or_else(|| "not text".into()),
-            Err(_) if LEFT.get() => {}
-            Err(e) => return Err(js_err("reading a file", e)),
+            Err(e) => e,
+        };
+        // (WebKit's refusal can be seen in the middle of the `pagehide`,
+        // before [`WATCHED`] is told: the task it is told in goes first.)
+        gloo::timers::future::TimeoutFuture::new(0).await;
+        if LEAVINGS.get() == leavings {
+            return Err(js_err("reading a file", e));
         }
     }
 }
