@@ -557,6 +557,10 @@ pub struct SharedFound {
     /// song has one (the play's backdrop's picture: an audience seat's
     /// page shows the last played stage's behind its card).
     pub background: Option<String>,
+    /// Whether its files are in the job's store ([`LoadJob::store`]): not
+    /// where the device refused to keep them or had no room, the song then
+    /// here for the stage alone.
+    pub stored: bool,
     pub live: Option<LivePrep>,
 }
 
@@ -4777,7 +4781,11 @@ impl RoomClient {
         }
         if self.library_song(song).is_some()
             || self.ahead_here(song)
-            || self.picks.keys().any(|c| c.song == song.key)
+            // (One of this device's own: a stage's song read from the
+            // room's share is here where it was kept, `ahead_here`.)
+            || self.picks.iter().any(|(c, p)| {
+                c.song == song.key && !ddi_library::share::is_shared_id(&p.song.id)
+            })
         {
             return EntryState::Ready;
         }
@@ -5689,21 +5697,19 @@ impl RoomClient {
     /// it from the share ([`SharedFound`]).
     pub fn finish_shared_found(&mut self, job: &LoadJob, result: Result<SharedFound, LoadProblem>) {
         // A listed song read for a stage is here for the room's list too
-        // (stage 2): its files are in the room's store.
+        // (stage 2), where its files are in the room's store.
         if let (Ok(found), Some(share)) = (&result, &job.share)
             && job.stage != SPOTLIGHT
             && job.store.is_some()
             && self.readiness_rev(job.stage) == job.readiness_rev
         {
-            self.ahead_read(
-                share,
-                Listing {
-                    entry: found.entry.clone(),
-                    pack: found.pack.clone(),
-                    banner: found.banner.clone(),
-                    bytes: 0,
-                },
-            );
+            let listing = found.stored.then(|| Listing {
+                entry: found.entry.clone(),
+                pack: found.pack.clone(),
+                banner: found.banner.clone(),
+                bytes: 0,
+            });
+            self.ahead_read(share, listing);
         }
         self.finish_shared_load_live(job, result.and_then(SharedFound::picked));
     }

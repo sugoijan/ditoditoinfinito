@@ -915,6 +915,7 @@ async fn read_shared(
         entry: entry.clone(),
         index: p.index,
         pack: record.pack.clone(),
+        stored,
         live: p.live,
     })
 }

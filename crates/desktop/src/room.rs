@@ -365,6 +365,8 @@ pub fn prepare_online_with(
                     pack: first.pack.clone(),
                     banner: first.entry.banner.as_deref().map(|b| first.source(b)),
                     background: first.entry.background.as_deref().map(|b| first.source(b)),
+                    // (Read from the store's files alone.)
+                    stored: job.store.is_some(),
                     live: prepared.live,
                 }))
             })();
