@@ -845,6 +845,8 @@ pages-sound-check-device-changed = 途中で音の状態が変わりました。
 
 pages-sound-check-not-needed = 今の音の出力先は確認の必要がありません。何も変更していません。
 
+pages-sound-check-known = 今の音の出力先は以前に設定済みです。保存されているタイミングを使います。
+
 pages-sound-check-measured = 測定値 { $ms } ms、ばらつき { $spread } ms（クリック{ $clicks }回中{ $hits }回）
 
 pages-sound-check-offset = この出力の音声オフセットは{ $ms } msになりました。

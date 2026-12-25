@@ -80,7 +80,8 @@ pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
         End::Uneven { again: true } => m::sound_check_uneven(),
         End::Uneven { again: false } => m::sound_check_uneven_again(),
         End::DeviceChanged => m::sound_check_device_changed(),
-        End::NotNeeded { .. } => m::sound_check_not_needed(),
+        End::NotNeeded { now: Some(_), .. } => m::sound_check_known(),
+        End::NotNeeded { now: None, .. } => m::sound_check_not_needed(),
     };
     let mut lines: Vec<(String, String)> = Vec::new();
     if advanced {
@@ -94,7 +95,9 @@ pub fn show_end(state: &mut PromptState, end: End, measured: &Measured) {
             ));
         }
         match end {
-            End::Set(now) => push(m::sound_check_offset(ms(now))),
+            End::Set(now) | End::NotNeeded { now: Some(now), .. } => {
+                push(m::sound_check_offset(ms(now)));
+            }
             End::TooLate => push(m::sound_check_by_hand(
                 (MAX_DEVICE_OFFSET * 1000.0).round() as u32
             )),
@@ -181,15 +184,16 @@ pub(super) mod tests {
     }
 
     /// A run on an output known under the id it reported: its measure is
-    /// shown at Advanced, but where the report came among the presses, of
-    /// which some then held the delay and some did not.
+    /// shown at Advanced over the offset it now has as it says nothing, but
+    /// where the report came among the presses, of which some then held the
+    /// delay and some did not.
     #[test]
     fn a_measure_of_nothing_has_no_line() {
         use crate::state::settings::Settings;
         use crate::state::sound_check::Ran;
         let headset = |ms| check(Why::Late(ms)).output;
         let (silent, says) = (headset(0), headset(205));
-        for (counted, lines) in [(&says, 1), (&silent, 0)] {
+        for (counted, lines) in [(&says, 2), (&silent, 1)] {
             let mut settings = Settings {
                 sound_check: true,
                 ..Settings::default()
@@ -212,7 +216,46 @@ pub(super) mod tests {
         }
     }
 
-    const ENDS: [(End, f64); 10] = [
+    /// A run on an output known at another delay it says, whose offset is
+    /// its play's now too: the card says so, and what it is at Advanced.
+    /// Where the play had it already, nothing was changed.
+    #[test]
+    fn an_offset_put_to_use_is_told() {
+        use crate::state::settings::Settings;
+        use crate::state::sound_check::Ran;
+        let headset = |ms| check(Why::Late(ms)).output;
+        for (began, ended, changed) in [(200, 185, true), (185, 200, false)] {
+            let mut settings = Settings {
+                sound_check: true,
+                ..Settings::default()
+            };
+            Settings::set_profile_offset(&mut settings.audio_profiles, &headset(185), 0.045);
+            let mut check = check(Why::Late(200));
+            let run = Ran {
+                began: Some(&headset(began)),
+                counted: None,
+                ended: Some(&headset(ended)),
+            };
+            let end = check.settle(&mut settings, &measured(0.1), run, false);
+            assert!(check.not_needed);
+            for advanced in [false, true] {
+                let mut state = PromptState::default();
+                ddi_l10n::at_level(advanced, || show_end(&mut state, end, &measured(0.1)));
+                let PromptStep::Card { heading, lines, .. } = &state.step else {
+                    panic!("a card");
+                };
+                assert_eq!(
+                    heading.contains("Nothing was changed"),
+                    !changed,
+                    "{heading}"
+                );
+                let told = lines.iter().any(|(line, _)| line.contains("now +45 ms"));
+                assert_eq!(told, changed && advanced, "{lines:?}");
+            }
+        }
+    }
+
+    const ENDS: [(End, f64); 11] = [
         (End::Set(0.152), 0.152),
         (End::Set(-0.1), -0.1),
         (End::Fine, 0.011),
@@ -221,7 +264,20 @@ pub(super) mod tests {
         (End::Uneven { again: true }, 0.03),
         (End::Uneven { again: false }, 0.03),
         (End::DeviceChanged, 0.1),
-        (End::NotNeeded { void: false }, 0.045),
+        (
+            End::NotNeeded {
+                void: false,
+                now: None,
+            },
+            0.045,
+        ),
+        (
+            End::NotNeeded {
+                void: false,
+                now: Some(0.045),
+            },
+            0.03,
+        ),
         (End::Set(0.5), 0.29),
     ];
 
@@ -369,7 +425,20 @@ pub(super) mod tests {
             (End::Uneven { again: true }, &[AGAIN, ON]),
             (End::Uneven { again: false }, &[ON]),
             (End::DeviceChanged, &[AGAIN, ON]),
-            (End::NotNeeded { void: false }, &[ON]),
+            (
+                End::NotNeeded {
+                    void: false,
+                    now: None,
+                },
+                &[ON],
+            ),
+            (
+                End::NotNeeded {
+                    void: false,
+                    now: Some(0.1),
+                },
+                &[ON],
+            ),
         ] {
             let mut st = PromptState::default();
             show_end(&mut st, end, &measured(0.1));

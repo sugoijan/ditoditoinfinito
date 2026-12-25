@@ -400,13 +400,16 @@ pub enum End {
         /// Its report came among the presses that count: they measured
         /// nothing.
         void: bool,
+        /// The output's offset (seconds), where the run was not played at it
+        /// and a play like it is from now on.
+        now: Option<f64>,
     },
 }
 
 impl End {
     /// Whether the run's measure is of nothing, and not to be shown.
     pub fn is_void(self) -> bool {
-        matches!(self, End::DeviceChanged | End::NotNeeded { void: true })
+        matches!(self, End::DeviceChanged | End::NotNeeded { void: true, .. })
     }
 }
 
@@ -481,12 +484,16 @@ impl Check {
             (others.iter()).find(|o| apart(settings, o, &ran_on) && set_at(o))
         };
         if let Some(known_as) = known_as {
+            let at = |s: &Settings| [&ran_on, &began].map(|o| s.audio_offset_for(Some(o)));
+            let was = at(settings);
             for o in others.iter().chain([&ran_on]) {
                 keep_twin(settings, o, known_as, Asked::Fine);
             }
             self.not_needed = true;
+            let now = at(settings);
             return End::NotNeeded {
                 void: among.is_some(),
+                now: (now != was).then_some(now[0]),
             };
         }
         if let Some(twin) = among {
@@ -707,6 +714,13 @@ mod tests {
         )
     }
 
+    /// The run was on an output that needs no check, and moved no offset
+    /// of its play's.
+    const NOT_NEEDED: End = End::NotNeeded {
+        void: false,
+        now: None,
+    };
+
     fn measured(verdict: Verdict, mean: f64) -> Measured {
         Measured {
             verdict,
@@ -910,11 +924,7 @@ mod tests {
                 let mut s = settings.clone();
                 let mut c = check(&headset);
                 let end = c.settle(&mut s, &measured(verdict, 0.045), ran(ran_on), false);
-                assert_eq!(
-                    (end, &s),
-                    (End::NotNeeded { void: false }, &settings),
-                    "{verdict:?}"
-                );
+                assert_eq!((end, &s), (NOT_NEEDED, &settings), "{verdict:?}");
                 c.skip(&mut s);
                 assert_eq!(s, settings, "on, kept as no skip");
             }
@@ -956,7 +966,7 @@ mod tests {
             let before = s.clone();
             let mut c = check(&silent);
             let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&says), false);
-            assert_eq!(end, End::NotNeeded { void: false });
+            assert_eq!(end, NOT_NEEDED);
             assert_eq!(why(&s, &silent), None, "not asked at every press");
             // Its twin's mark, and nothing else.
             let mut but_the_twin = s.clone();
@@ -975,7 +985,7 @@ mod tests {
             ran(&desktop("Speakers", 12)),
             false,
         );
-        assert_eq!((end, s), (End::NotNeeded { void: false }, on()));
+        assert_eq!((end, s), (NOT_NEEDED, on()));
     }
 
     /// The report was there at the press, and the run's own sound had none
@@ -1039,7 +1049,7 @@ mod tests {
         let mut s = on();
         let run = came_late(&silent, &speakers);
         let end = check(&web(10, 200)).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
-        assert_eq!(end, End::NotNeeded { void: false });
+        assert_eq!(end, NOT_NEEDED);
         let kept: Vec<_> = (s.audio_profiles.iter())
             .map(|p| (&p.id, p.asked, p.offset))
             .collect();
@@ -1102,13 +1112,10 @@ mod tests {
                 Settings::set_profile_offset(&mut s.audio_profiles, &silent, 0.03);
                 let before = s.clone();
                 let end = check(&says).settle(&mut s, &off, never, false);
-                assert_eq!((end, &s), (End::NotNeeded { void: false }, &before));
+                assert_eq!((end, &s), (NOT_NEEDED, &before));
                 let mut c = check(&says);
                 c.settle(&mut s, &uneven, came_late(&silent, &says), false);
-                assert_eq!(
-                    c.settle(&mut s, &off, never, false),
-                    End::NotNeeded { void: false }
-                );
+                assert_eq!(c.settle(&mut s, &off, never, false), NOT_NEEDED);
                 assert_eq!(s.audio_offset_for(Some(&silent)), 0.03);
             }
         }
@@ -1167,7 +1174,10 @@ mod tests {
             };
             let mut c = check(&silent);
             let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
-            assert_eq!((end, c.not_needed), (End::NotNeeded { void: true }, true));
+            // (Its play's id has the offset now, where it names the output.)
+            let now = named(&silent).then_some(0.02);
+            let known = End::NotNeeded { void: true, now };
+            assert_eq!((end, c.not_needed), (known, true));
             assert_eq!(s.audio_offset_for(Some(&says)), 0.02);
             let twin = s.audio_profile(&silent.id).map(|p| p.asked);
             assert_eq!(twin, Some(Some(Asked::Fine)));
@@ -1312,11 +1322,7 @@ mod tests {
                         let (mut s, mut c) = tried();
                         let before = s.clone();
                         let end = c.settle(&mut s, &off, ran(&speakers), false);
-                        assert_eq!(
-                            (end, &s),
-                            (End::NotNeeded { void: false }, &before),
-                            "{what}"
-                        );
+                        assert_eq!((end, &s), (NOT_NEEDED, &before), "{what}");
                     }
                 }
             }
@@ -1501,11 +1507,12 @@ mod tests {
             };
             // Known already at one of its delays, where the run began or came
             // to be: that answer is the others' too.
-            for (known, asked_as, readings) in [
-                (185, 200, [185, 200, 200]),
-                (200, 185, [185, 195, 200]),
-                (200, 185, [185, 200, 185]),
-                (185, 0, [0, 185, 200]),
+            // One it began on or reported at last is told of it.
+            for (known, asked_as, readings, told) in [
+                (185, 200, [185, 200, 200], false),
+                (200, 185, [185, 195, 200], true),
+                (200, 185, [185, 200, 185], true),
+                (185, 0, [0, 185, 200], true),
             ] {
                 let (mut s, mut c) = (calibrated(known), check(&of(asked_as)));
                 let before = s.audio_profiles[0].clone();
@@ -1517,11 +1524,9 @@ mod tests {
                 };
                 let end = c.settle(&mut s, &off, run, false);
                 let what = format!("{known} known, {asked_as} {readings:?}");
-                assert_eq!(
-                    (end, c.not_needed),
-                    (End::NotNeeded { void: false }, true),
-                    "{what}"
-                );
+                let now = told.then_some(0.045);
+                assert_eq!(end, End::NotNeeded { void: false, now }, "{what}");
+                assert!(c.not_needed, "{what}");
                 assert_eq!(s.audio_profiles[0], before, "{what}");
                 one(&s, &[&began, &counted, &ended, &of(asked_as)], 0.045, &what);
             }
@@ -1565,7 +1570,7 @@ mod tests {
                 assert_eq!(end, End::Set(0.1));
                 assert_eq!((kept_of(&s, &short), kept_of(&s, &asked_as)), (set, set));
             } else {
-                assert_eq!((end, &s), (End::NotNeeded { void: false }, &on()));
+                assert_eq!((end, &s), (NOT_NEEDED, &on()));
                 assert!(why(&s, &asked_as).is_some(), "asked about again");
             }
         }
@@ -1582,7 +1587,7 @@ mod tests {
             let before = s.clone();
             let mut c = check(&asked_as);
             let end = c.settle(&mut s, &measured(Verdict::Off, 0.1), ran(&known), false);
-            assert_eq!((end, c.not_needed), (End::NotNeeded { void: false }, true));
+            assert_eq!((end, c.not_needed), (NOT_NEEDED, true));
             assert_eq!(s.audio_profiles[0], before.audio_profiles[0]);
             if named(&known) {
                 assert_eq!(kept_of(&s, &asked_as), Some((Some(Asked::Fine), 0.045)));
@@ -1708,7 +1713,7 @@ mod tests {
                 };
                 let end =
                     check(&output(200)).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
-                assert_eq!(end, End::NotNeeded { void: false }, "{readings:?}");
+                assert_eq!(end, NOT_NEEDED, "{readings:?}");
                 assert_eq!(s.audio_profiles[..2], before, "{readings:?}");
             }
         }
@@ -1793,7 +1798,7 @@ mod tests {
         let mut s = on();
         Settings::set_profile_offset(&mut s.audio_profiles, &says, 0.045);
         let end = check(&silent).settle(&mut s, &off, ran(&says), false);
-        assert_eq!((end, at(&s)), (End::NotNeeded { void: false }, 0.045));
+        assert_eq!((end, at(&s)), (NOT_NEEDED, 0.045));
         // Calibrated as it says nothing.
         let mut s = on();
         Settings::set_profile_offset(&mut s.audio_profiles, &silent, 0.03);
@@ -1826,7 +1831,7 @@ mod tests {
         let (long, short) = (desktop("Odd", 205), desktop("Odd", 1));
         let mut s = on();
         let end = check(&long).settle(&mut s, &measured(Verdict::Off, 0.1), ran(&short), false);
-        assert_eq!((end, s), (End::NotNeeded { void: false }, on()));
+        assert_eq!((end, s), (NOT_NEEDED, on()));
         // The report that came late may be as short.
         let mut s = on();
         let mut c = check(&desktop("Odd", 0));
@@ -1855,7 +1860,7 @@ mod tests {
                     // The run's play keeps what it is on.
                     Settings::touch_profile(&mut s.audio_profiles, &now, 0.0).last_seen = 5.0;
                     let end = c.settle(&mut s, &measured(verdict, 0.1), ran(&now), false);
-                    assert_ne!(end, End::NotNeeded { void: false }, "{}", now.id);
+                    assert_ne!(end, NOT_NEEDED, "{}", now.id);
                     assert_eq!((s.audio_profiles.len(), &c.output), (1, &now));
                     let p = &s.audio_profiles[0];
                     assert_eq!(

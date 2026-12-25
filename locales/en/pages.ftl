@@ -1409,6 +1409,12 @@ pages-sound-check-device-changed = Your sound changed on the way. Try again?
 # which, so do not write that the sound moved to another device.
 pages-sound-check-not-needed = Your sound is on a device that needs no check. Nothing was changed.
 
+# The same, where the game has a timing saved for this device, which it did
+# not find before the run (a wireless one may report another delay each day)
+# and uses from now on. With Show advanced options On, that timing is under
+# it (pages-sound-check-offset).
+pages-sound-check-known = Your sound is on a device that was set up before. Its saved timing is used.
+
 # Shown with Show advanced options On, under the result.
 # Variables:
 #   $hits (Number) - how many clicks had a press
@@ -1417,7 +1423,7 @@ pages-sound-check-not-needed = Your sound is on a device that needs no check. No
 #   $spread (String) - how much they varied (a standard deviation), in milliseconds ("12")
 pages-sound-check-measured = Measured { $ms } ms, spread { $spread } ms, from { $hits } of { $clicks } clicks.
 
-# The same, after a correction.
+# The same, after a correction, or where a saved one is used from now on.
 # Variables:
 #   $ms (String) - the output's audio offset now, in milliseconds, signed ("+152")
 pages-sound-check-offset = This output's audio offset is now { $ms } ms.
