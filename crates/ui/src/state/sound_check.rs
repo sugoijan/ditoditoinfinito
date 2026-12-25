@@ -170,13 +170,18 @@ fn known(settings: &Settings, output: &DeviceFingerprint) -> bool {
 }
 
 fn answered(p: &OffsetProfile) -> bool {
-    p.calibrated || p.asked.is_some() || p.offset != 0.0
+    p.asked.is_some() || has_offset(p)
+}
+
+/// Whether a profile's offset was measured, set by hand or copied to it.
+fn has_offset(p: &OffsetProfile) -> bool {
+    p.calibrated || p.offset != 0.0
 }
 
 /// Whether all that is known of `output` is that a run had no result.
 fn only_failed(settings: &Settings, output: &DeviceFingerprint) -> bool {
     (settings.audio_profile(&output.id))
-        .is_some_and(|p| p.asked == Some(Asked::Failed) && !p.calibrated && p.offset == 0.0)
+        .is_some_and(|p| p.asked == Some(Asked::Failed) && !has_offset(p))
 }
 
 /// The devices of `profiles`, sound outputs or displays, that a player
@@ -467,14 +472,13 @@ impl Check {
                 && (known(settings, &ran_on) || others.iter().all(short))
         };
         // One whose delay wandered may be known at another reading.
-        let has_offset = |o: &DeviceFingerprint| {
-            let p = settings.audio_profile(&o.id);
-            !says_nothing(o) && p.is_some_and(|p| p.calibrated || p.offset != 0.0)
+        let set_at = |o: &DeviceFingerprint| {
+            !says_nothing(o) && settings.audio_profile(&o.id).is_some_and(has_offset)
         };
         let known_as = if leave && !self.only_tried(settings, &ran_on) {
             Some(&ran_on)
         } else {
-            (others.iter()).find(|o| apart(settings, o, &ran_on) && has_offset(o))
+            (others.iter()).find(|o| apart(settings, o, &ran_on) && set_at(o))
         };
         if let Some(known_as) = known_as {
             for o in others.iter().chain([&ran_on]) {
@@ -654,7 +658,7 @@ fn keep_twin(
 ) {
     let of = |o: &DeviceFingerprint| settings.audio_profile(&o.id);
     let same = |p: &OffsetProfile| of(reported).is_some_and(|r| r.id == p.id);
-    let as_it_is = |p: &OffsetProfile| same(p) || (p.calibrated && !says_nothing(twin));
+    let as_it_is = |p: &OffsetProfile| same(p) || (has_offset(p) && !says_nothing(twin));
     if twin.id == reported.id || of(twin).is_some_and(as_it_is) {
         return;
     }
@@ -1682,6 +1686,30 @@ mod tests {
                 assert_eq!(listed, [1], "{} {facts}", output(0).id);
                 forget(&mut s.audio_profiles, 1);
                 assert_eq!(s.audio_profiles, []);
+            }
+        }
+    }
+
+    /// Two profiles of one output, each with an offset of its own that no
+    /// test measured, and a run that reads both: neither takes the other's.
+    #[test]
+    fn an_offset_of_its_own_is_never_another_reading_s() {
+        for output in SHELLS {
+            for readings in [[185, 215], [215, 185]] {
+                let [began, ended] = readings.map(output);
+                let mut s = on();
+                for (o, offset) in [(output(185), 0.03), (output(215), 0.05)] {
+                    Settings::touch_profile(&mut s.audio_profiles, &o, 0.0).offset = offset;
+                }
+                let before = s.audio_profiles.clone();
+                let run = Ran {
+                    ended: Some(&ended),
+                    ..ran(&began)
+                };
+                let end =
+                    check(&output(200)).settle(&mut s, &measured(Verdict::Off, 0.1), run, false);
+                assert_eq!(end, End::NotNeeded { void: false }, "{readings:?}");
+                assert_eq!(s.audio_profiles[..2], before, "{readings:?}");
             }
         }
     }
