@@ -791,15 +791,29 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
     }
     wasm_bindgen_futures::spawn_local(async move {
         let warn = |e: &str| stage_song_unready(&job, e);
+        // How far its music is, told the room as it comes.
+        let progress = |done: f64, total: f64| {
+            if let Ok(mut r) = room.try_borrow_mut() {
+                r.load_progress(&job, done, total);
+            }
+        };
         if job.share.is_some() {
-            // How far its music is, told the room as it comes.
-            let progress = |done: f64, total: f64| {
-                if let Ok(mut r) = room.try_borrow_mut() {
-                    r.load_progress(&job, done, total);
-                }
-            };
             let result = read_shared(&job, &progress).await;
             room.borrow_mut().finish_shared_found(&job, result);
+            return;
+        }
+        // A song this device knows from the room's share alone (its chart
+        // picked again) is read as it was the first time: where files are
+        // not kept, another song may have taken its place in memory, and
+        // it is loaded once its music is here too.
+        if let Some((share, _)) = crate::share::parse_song_id(&job.song) {
+            let again = LoadJob {
+                share: Some(share.to_string()),
+                store: Some(room.borrow().store()),
+                ..job.clone()
+            };
+            let result = read_shared(&again, &progress).await;
+            room.borrow_mut().finish_load_live(&job, result.map(|found| found.live));
             return;
         }
         let result = match crate::songs::load_chart(&job.song).await {
