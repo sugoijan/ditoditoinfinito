@@ -798,12 +798,13 @@ async fn decode(
     // load of it may have kept (`noteskin_cache`).
     let owner = stored.first().map(StoredSkin::key).unwrap_or_default();
     crate::noteskin_cache::take_reused();
-    // Component files: their components read, every part drawn as an SVG
-    // of its own with the others below (`ddi_noteskin::component`).
+    // Component files: their components read, every part of those the
+    // skin asked for drawn as an SVG of its own with the others below
+    // (`ddi_noteskin::component`).
     // Each with its text's hash, known for a component file's parts once
     // they are read (`noteskin_cache::part_documents`).
     let mut generated: Vec<(usize, String, Rc<str>, Option<String>)> = Vec::new();
-    for (i, path) in sizes.take_asked_components() {
+    for ((i, path), ids) in sizes.take_asked_components() {
         turns.turn().await;
         let Some(skin) = stored.get(i) else {
             continue;
@@ -817,6 +818,7 @@ async fn decode(
             generated.extend(
                 read.documents
                     .iter()
+                    .filter(|(p, ..)| ddi_noteskin::component::part_of(p, &ids))
                     .map(|(p, doc, hash)| (i, p.clone(), doc.clone(), Some(hash.clone()))),
             );
             Ok(read.components.clone())

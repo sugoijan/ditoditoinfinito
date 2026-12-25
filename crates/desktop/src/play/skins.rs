@@ -22,6 +22,7 @@ use ddi_chart::Layout;
 use ddi_noteskin::build::{Images, MAX_IMAGE_SIDE, MAX_PIXELS, ProbeSizes};
 use ddi_noteskin::said;
 use ddi_noteskin::bundled::Index;
+use ddi_noteskin::component::part_of;
 use ddi_noteskin::import::{MAX_TEXT, MAX_TEXTS};
 use ddi_noteskin::lua::{Env, Pause};
 use ddi_noteskin::recent::{ImageKey, RECENT_SECONDS, RecentImages};
@@ -594,10 +595,11 @@ impl Read {
     /// [`MAX_PIXELS`] (each one's from its header), then decoded on
     /// several threads.
     fn decode(&mut self) {
-        // Component files: their components read, every part drawn as an
-        // image of its own (`ddi_noteskin::component`).
+        // Component files: their components read, every part of those the
+        // skin asked for drawn as an image of its own
+        // (`ddi_noteskin::component`).
         let mut generated: Vec<(usize, String, String)> = Vec::new();
-        for (i, path) in self.sizes.take_asked_components() {
+        for ((i, path), ids) in self.sizes.take_asked_components() {
             let read = self
                 .dirs
                 .get(i)
@@ -606,7 +608,8 @@ impl Read {
                 .and_then(|file| std::fs::read_to_string(file).map_err(|e| e.to_string()));
             let found = read.and_then(|text| {
                 let read = ddi_noteskin::component::part_documents(&path, &text)?;
-                generated.extend(read.documents.into_iter().map(|(p, doc)| (i, p, doc)));
+                let asked = read.documents.into_iter().filter(|(p, _)| part_of(p, &ids));
+                generated.extend(asked.map(|(p, doc)| (i, p, doc)));
                 Ok(read.components)
             });
             if let Err(e) = &found {

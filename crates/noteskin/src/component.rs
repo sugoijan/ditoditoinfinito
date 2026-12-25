@@ -23,7 +23,7 @@
 //! size the skin sees; `data-raster-scale` on the symbol (else the file's
 //! root) caps its drawing as on a file.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::svg::{self, Element};
 
@@ -428,6 +428,13 @@ pub fn split_part_path(path: &str) -> Option<(&str, &str, usize, Option<usize>)>
         .next()
         .is_none()
         .then_some((file, component, part, frame))
+}
+
+/// Whether the part at `path` ([`part_path`]) is one of the components
+/// `ids`: a component file's others, which no lane of the layout draws,
+/// need not be drawn.
+pub fn part_of(path: &str, ids: &BTreeSet<String>) -> bool {
+    split_part_path(path).is_none_or(|(_, id, ..)| ids.contains(id))
 }
 
 /// A gradient's image path, as a material's image (`file#id`): the

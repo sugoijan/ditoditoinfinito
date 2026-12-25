@@ -469,6 +469,8 @@ impl<'gc> Convert<'_, 'gc> {
         let Some(read) = self.images.components(found.dir, &found.path) else {
             // Probing: the shell reads the file before the second pass, and
             // the materials' images are asked for now.
+            self.images
+                .ask_component(found.dir, &found.path, &component.id);
             if let Value::Table(parts) = self.get(t, "Parts") {
                 for (_, spec) in self.entries(parts)? {
                     if let Value::Table(spec) = spec
