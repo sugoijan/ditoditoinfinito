@@ -955,20 +955,22 @@ impl KeyDialog {
     fn tree(&self) -> Actor {
         let env = self.env.clone();
         let w = 460.0_f32.min(self.screen[0] - 32.0);
-        let h = 170.0;
         let (title, prompt) = if self.pad.is_some() {
             (m::key_title_pad(&self.lane), m::key_prompt_pad())
         } else {
             (m::key_title(&self.lane), m::key_prompt())
         };
+        let prompt = wrap_lines(&prompt, w - 48.0, 14.0);
+        let message = self.message.iter().flat_map(|m| wrap_lines(m, w - 48.0, 13.0));
+        let message: Vec<String> = message.collect();
+        let said = prompt.len() as f32 * 18.0;
+        // Room for a line of message before there is one.
+        let h = 134.0 + said + message.len().max(1) as f32 * 18.0;
         let (mut c, [x, y]) = shell(&env, self.screen, [w, h], &title);
-        let mut p = env.text("Prompt", &prompt, 14.0, 600, "Text");
-        crate::look::ellipsized(&mut p, w - 48.0);
-        c.push(left(p, x + 24.0, y + 66.0));
-        if let Some(m) = &self.message {
-            let mut a = env.text("Message", m, 13.0, 400, "Danger");
-            crate::look::ellipsized(&mut a, w - 48.0);
-            c.push(left(a, x + 24.0, y + 90.0));
+        dialog_body(&env, &mut c, &prompt, [x, y], w, |_| "Text");
+        for (i, line) in message.iter().enumerate() {
+            let a = env.text(&format!("Message{i}"), line, 13.0, 400, "Danger");
+            c.push(left(a, x + 24.0, y + 72.0 + said + i as f32 * 18.0));
         }
         c.push(super::dialog::foot_button(&env, "Cancel", &common::cancel(), [x, y, w, h]));
         fitted_dialog(c, self.screen, h, self.scale)

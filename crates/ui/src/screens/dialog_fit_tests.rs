@@ -270,12 +270,29 @@ fn the_sharing_token_fits_a_phone() {
     assert_fits(make, &["TokenField", "Cancel", "Save"]);
 }
 
+/// What the key's dialog waits for is said whole, on lines, at every size.
 #[test]
 fn a_keys_prompt_fits_a_phone() {
-    assert_fits(
-        || KeyDialog::new(env(), "Left", Rc::new(|_, _| {})),
-        &["Cancel"],
-    );
+    use ddi_l10n::msg::options as m;
+    let key = || KeyDialog::new(env(), "Left", Rc::new(|_, _| {}));
+    let on_pad = || {
+        let nothing = Rc::new(|_, _: &mut _| {});
+        KeyDialog::for_pad(env(), "Left", "x", Default::default(), vec![], nothing)
+    };
+    assert_fits(key, &["Cancel"]);
+    assert_fits(on_pad, &["Cancel"]);
+    let whole = |mut h: Harness, prompt: &str| {
+        assert!(h.texts().join(" ").contains(prompt), "{:?}", h.texts());
+        // What it says of a key it cannot take is under the prompt, over
+        // its button.
+        h.key("Backspace", "Backspace");
+        let ys: Vec<f32> = texts(&h).iter().map(|t| t.1[1]).collect();
+        assert!(ys.is_sorted_by(|a, b| a < b), "{:?}", texts(&h));
+    };
+    for size in [UPRIGHT, SIDEWAYS, TALL] {
+        whole(shown(size, key()), &m::key_prompt());
+        whole(shown(size, on_pad()), &m::key_prompt_pad());
+    }
 }
 
 #[test]
