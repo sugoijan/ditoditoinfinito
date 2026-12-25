@@ -325,6 +325,32 @@ fn a_play_before_its_first_callback_is_at_the_offset_of_the_output_seen_last_if_
     }
 }
 
+/// An output says its delay during an ordinary play: its clock moves by
+/// it, so that the play is flagged as one whose device changed.
+#[test]
+fn a_report_that_comes_during_a_play_flags_it() {
+    let made = system(
+        &[Out {
+            silent: true,
+            ..HEADSET
+        }],
+        Some(&HEADSET),
+    );
+    let mut rig = Rig::new(&made);
+    let clock = Arc::new(AtomicU64::new(1_000_000_000));
+    let c = clock.clone();
+    rig.shell.play.test_clock = Some(Arc::new(move || c.load(Ordering::SeqCst)));
+    rig.clock = Some(clock);
+    rig.start();
+    let flagged = |rig: &Rig| rig.shell.play.feed.borrow().device_changed;
+    rig.play_for(2.0);
+    assert!(rig.offsets_of().ends_with(":Headset:44100:0"));
+    assert!(!flagged(&rig));
+    made.report();
+    rig.play_for(2.0);
+    assert!(flagged(&rig));
+}
+
 /// An output that opens and fails before it ever runs, again and again,
 /// does not hold Start back for ever.
 #[test]

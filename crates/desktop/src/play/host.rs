@@ -377,6 +377,9 @@ pub struct Host {
     pub refresh_hint: Option<f64>,
     /// The devices as last seen, and the notices about them.
     pub watcher: crate::devices::Watcher,
+    /// They changed during the play by more than its output's report
+    /// coming: what a sound check asks ([`Host::devices_seen`]).
+    check_moved: bool,
     /// Calibration's menu, opened again when a test leaves.
     pub menu: Option<MenuFn>,
     /// Goes on from a sound check to where the player was going.
@@ -502,6 +505,7 @@ impl Default for Host {
             unseen: false,
             refresh_hint: None,
             watcher: crate::devices::Watcher::default(),
+            check_moved: false,
             menu: None,
             onward: None,
             settings: None,
@@ -725,15 +729,22 @@ impl Host {
     }
 
     /// The devices looked at again (`Watcher::probe`): a change during a
-    /// play flags it.
+    /// play flags it, an output's own report too, which moves the play's
+    /// clock; one that is more than that is told apart for the sound check.
     pub fn devices_seen(
         &mut self,
         audio: Option<DeviceFingerprint>,
         display: Option<DeviceFingerprint>,
     ) {
-        if self.watcher.probe(audio, display) && self.playing() {
-            self.feed.borrow_mut().device_changed = true;
+        let before = self.watcher.last.clone();
+        if !self.watcher.probe(audio, display) || !self.playing() {
+            return;
         }
+        self.feed.borrow_mut().device_changed = true;
+        let same = before.zip(self.watcher.last.as_ref()).is_some_and(|(b, now)| {
+            b.display.id == now.display.id && sound_check::same_output(&b.audio, &now.audio)
+        });
+        self.check_moved |= !same;
     }
 
     /// A scene's play runs: drawn into a picture in its frame, the
@@ -1574,7 +1585,6 @@ impl Host {
         mut r: Box<Readied>,
         play: &Play,
         measured: Measured,
-        device_changed: bool,
         ui: &mut Ui,
         env: &Env,
     ) -> Stage {
@@ -1588,13 +1598,11 @@ impl Host {
             counted: play.session.counted_on(),
             ended: ended.as_ref(),
         };
-        // The watcher takes a report that comes for another device.
-        let device_changed = device_changed && !ran.report_came();
         ddi_session::calibration::settle_check(
             check,
             &measured,
             ran,
-            device_changed,
+            self.check_moved,
             &mut r.prompt.borrow_mut(),
         );
         self.push_prompt(ui, env, &mut r);
@@ -2286,6 +2294,7 @@ impl Host {
             f.device_changed = false;
             f.edges.clear();
         }
+        self.check_moved = false;
         let refresh = r
             .view
             .as_ref()
@@ -2723,7 +2732,7 @@ impl Host {
                     _ if play.request.check.is_some()
                         && let Some(measured) = play.session.rough() =>
                     {
-                        self.show_check(r, &play, measured, device_changed, ui, env)
+                        self.show_check(r, &play, measured, ui, env)
                     }
                     (Some(mode), Some(o)) => {
                         // Settled: a meaningful correction applied, a

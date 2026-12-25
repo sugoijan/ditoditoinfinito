@@ -176,7 +176,7 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
 
 /// Whether `now`, read after `before` in one run, is the same output: to a
 /// few milliseconds, or by its report come since.
-fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
+pub fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
     same_audio_device(&before.id, &now.id) || reports_late(before, now)
 }
 
@@ -234,18 +234,6 @@ impl<'a> Ran<'a> {
             .collect();
         (read.iter().enumerate())
             .all(|(i, now)| read[..i].iter().all(|before| same_output(before, now)))
-    }
-
-    /// Whether the output's report came during the run, and nothing else
-    /// about it changed: where the ids name the output (desktop's), what a
-    /// shell saw as another device was that report.
-    pub fn report_came(&self) -> bool {
-        let (Some(began), Some(ended)) = (self.began, self.ended) else {
-            return false;
-        };
-        self.on_one_output()
-            && reports_late(began, ended)
-            && !same_audio_device(&began.id, &ended.id)
     }
 
     /// The output as its presses began to count, where its report came

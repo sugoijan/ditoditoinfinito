@@ -72,10 +72,20 @@ impl Made {
     /// The stream opened last, of a silent output, says its latency from
     /// now on.
     pub(crate) fn report(&self) {
+        let out = self.state().last.as_ref().expect("a stream").1.clone();
+        self.say(f64::from(out.frames) / f64::from(out.rate));
+    }
+
+    /// It says none again.
+    pub(crate) fn unreport(&self) {
+        self.say(0.0);
+    }
+
+    fn say(&self, latency: f64) {
         let s = self.state();
-        let (last, out) = s.last.as_ref().expect("a stream");
+        let (last, _) = s.last.as_ref().expect("a stream");
         let mut r = last.published.read().expect("seeded");
-        r.latency_ns = (f64::from(out.frames) / f64::from(out.rate) * 1e9) as i64;
+        r.latency_ns = (latency * 1e9) as i64;
         last.published.write(&r);
     }
 

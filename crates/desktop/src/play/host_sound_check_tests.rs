@@ -243,6 +243,15 @@ fn a_report_that_comes_among_the_presses_ends_the_run_as_a_changed_output() {
     }
 }
 
+/// The system moves the play's sound to `o`.
+fn move_to(rig: &mut Rig, made: &Made, o: &Out) {
+    made.reroute(o);
+    let Stage::Playing(_, play, _) = &mut rig.shell.play.stage else {
+        panic!("playing");
+    };
+    second(play.session.audio_mut());
+}
+
 /// The system moves the sound to another output during the run, whether
 /// or not the first had said its delay: nothing is kept of either.
 #[test]
@@ -256,11 +265,7 @@ fn a_run_moved_to_another_output_keeps_nothing() {
         key(&mut rig, "Enter");
         rig.until(|h| h.playing());
         rig.play_for(3.0);
-        made.reroute(&SPEAKERS);
-        let Stage::Playing(_, play, _) = &mut rig.shell.play.stage else {
-            panic!("playing");
-        };
-        second(play.session.audio_mut());
+        move_to(&mut rig, &made, &SPEAKERS);
         let now = rig.shell.play.play_fingerprint().expect("running").id;
         assert!(now.contains(":Speakers:"), "{now}");
         rig.play_on();
@@ -271,6 +276,60 @@ fn a_run_moved_to_another_output_keeps_nothing() {
         for p in Settings::load().audio_profiles {
             assert_eq!((p.asked, p.offset), (None, 0.0), "{}", p.id);
         }
+    }
+}
+
+/// The report comes before the presses count, and among them the sound is
+/// on another output for two seconds, or its report is gone as long: the
+/// readings say nothing of it, the devices' watcher does.
+#[test]
+fn a_run_away_from_its_output_for_a_while_keeps_nothing() {
+    let silent = Out {
+        silent: true,
+        ..HEADSET
+    };
+    for away in [&SPEAKERS, &silent] {
+        let made = system(&[silent.clone(), SPEAKERS], None);
+        let mut rig = game(&made, menus(&made), true, Some(0.150));
+        key(&mut rig, "Enter");
+        rig.until(|h| h.prompt_ready());
+        // Seen by the devices' watcher, as each second's look has it.
+        let Stage::Prompt(r) = &rig.shell.play.stage else {
+            panic!("a prompt");
+        };
+        let sound = r.audio.as_ref().and_then(|(a, _)| a.fingerprint());
+        let display = rig.shell.play.display.clone();
+        rig.shell.play.watcher.probe(sound, display);
+        key(&mut rig, "Enter");
+        rig.until(|h| h.playing());
+        assert!(rig.offsets_of().ends_with(":Headset:44100:0"));
+        let on = |rig: &Rig| rig.shell.play.play_fingerprint().expect("running").id;
+        rig.play_for(3.0);
+        made.report();
+        rig.play_for(7.0);
+        let headset = on(&rig);
+        assert!(headset.contains(":Headset:") && !headset.ends_with(":0"));
+        if away.id == SPEAKERS.id {
+            move_to(&mut rig, &made, away);
+        } else {
+            made.unreport();
+        }
+        assert_ne!(on(&rig), headset);
+        rig.play_for(2.0);
+        if away.id == SPEAKERS.id {
+            move_to(&mut rig, &made, &silent);
+        }
+        made.report();
+        assert_eq!(on(&rig), headset);
+        assert!(rig.shell.play.playing());
+        rig.play_on();
+        let Some(PromptStep::Card { actions, .. }) = rig.shell.play.prompt_step() else {
+            panic!("{:?}", rig.shell.play.prompt_step());
+        };
+        for p in Settings::load().audio_profiles {
+            assert_eq!((p.asked, p.offset), (None, 0.0), "{} {}", away.name, p.id);
+        }
+        assert!(actions.iter().any(|(id, _)| id == check_card::AGAIN));
     }
 }
 
