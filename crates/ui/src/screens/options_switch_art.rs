@@ -81,7 +81,13 @@ const POLL_PRESS: f32 = 0.5;
 /// the reading that catches it lit: at once On, late Off.
 pub fn fast_poll(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
     let cw = (w * 0.66).min(h * 0.5 / super::options_home_art::controller_height());
-    let mut c = vec![super::options_home_art::controller("Controller", cw, [0.0, -h * 0.16], cx)];
+    let mut c = vec![super::options_home_art::controller(
+        env,
+        "Controller",
+        cw,
+        [0.0, -h * 0.16],
+        cx,
+    )];
     let (x0, x1) = (-w * 0.42, w * 0.42);
     let y = h * 0.3;
     let tall = h * 0.16;

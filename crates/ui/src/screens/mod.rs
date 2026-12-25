@@ -183,6 +183,7 @@ use std::rc::Rc;
 use ddi_actor::commands::{Call, parse};
 use ddi_actor::{Actor, Kind, Rgba, Sprite};
 
+use crate::controller_hints;
 use crate::dev_widgets::FoldFn;
 use crate::hit;
 use crate::look::{self, Look, Spec, call, named, quad_at, text_weighted};
@@ -699,15 +700,18 @@ pub fn key_hint(
     label: &str,
     cx: &mut crate::Cx,
 ) -> (Actor, f32) {
-    key_hint_prefixed(env, name, keys, "", label, cx)
+    key_hint_prefixed(env, name, keys, "", label, 1.0, cx)
 }
 
+/// [`key_hint`] with a text before its caps. `zoom` is how large the caller
+/// draws it, where that is over its own size.
 pub(super) fn key_hint_prefixed(
     env: &Env,
     name: &str,
     keys: &[crate::keycaps::Keycap],
     prefix: &str,
     label: &str,
+    zoom: f32,
     cx: &mut crate::Cx,
 ) -> (Actor, f32) {
     let h = 22.0;
@@ -733,13 +737,14 @@ pub(super) fn key_hint_prefixed(
     }
     a.name = name.into();
     if !fallback && let Some(source) = env.look.image("KeyHint") {
-        let texture = cx.atlas_texture(source, keycaps_side(env, cx.viewport().screen));
+        let vp = cx.viewport().screen;
+        let texture = cx.atlas_texture(source, keycaps_side(env, vp));
         for (i, key) in keys.iter().enumerate() {
             if let Some(cap) = crate::widgets::part(&mut a, &format!("Cap{i}"))
                 && let Kind::Sprite(sprite) = &mut cap.kind
             {
                 sprite.texture = if matches!(key, crate::keycaps::Keycap::Controller(_)) {
-                    cx.texture("ui/controllers.png", 2048.0)
+                    cx.atlas_texture(controller_hints::SHEET, controllers_side(env, vp) * zoom)
                 } else {
                     texture
                 };
@@ -874,7 +879,7 @@ pub fn footer_caps(
         .iter()
         .enumerate()
         .map(|(i, (caps, prefix, label, drop))| {
-            let (a, w) = key_hint_prefixed(env, &format!("Hint{i}"), caps, prefix, label, cx);
+            let (a, w) = key_hint_prefixed(env, &format!("Hint{i}"), caps, prefix, label, 1.0, cx);
             (i, a, w, *drop)
         })
         .collect();
@@ -1178,7 +1183,7 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
         let width = env
             .metric("TitleMenu.TitleWidth", 520.0)
             .min(size[0] - 32.0);
-        v.push(TextureSource::drawn(s, width));
+        v.push(TextureSource::atlas(s, width));
     }
     if let Some(s) = env.look.image("TitleMenu.Background") {
         v.push(TextureSource::atlas(s, rain_side(env, size, zoom)));
@@ -1189,7 +1194,10 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
     if let Some(s) = env.look.image("KeyHint") {
         v.push(TextureSource::atlas(s, keycaps_side(env, vp)));
     }
-    v.push(TextureSource::drawn("ui/controllers.png", 2048.0));
+    v.push(TextureSource::atlas(
+        controller_hints::SHEET,
+        controllers_side(env, vp),
+    ));
     v
 }
 
@@ -1201,6 +1209,12 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
 fn keycaps_side(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> f32 {
     let side = env.look.image_side("KeyHint", [0.0; 2]);
     side.map_or(1280.0, |s| s * narrow_fit(env, vp).1)
+}
+
+/// The side the controllers' art is asked for at by the hints on a screen
+/// of `vp`: one for every hint, as [`keycaps_side`].
+fn controllers_side(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> f32 {
+    controller_hints::sheet_side(controller_hints::LONGEST_CAP) * narrow_fit(env, vp).1
 }
 
 /// The side the rain's atlas is asked for at, the rain `size` big in a

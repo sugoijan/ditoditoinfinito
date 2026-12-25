@@ -14,6 +14,9 @@ use ddi_ui::screens::{self, Env, sample};
 use ddi_ui::testing::Harness;
 
 const RAIN: (&str, [f32; 2]) = ("ui/menu-rain.svg", [320.0, 512.0]);
+/// The controllers' sheet, kept no larger than its file is wide.
+const CONTROLLERS: (&str, [f32; 2]) = ("ui/controllers.png", [1856.0, 640.0]);
+const TITLE: (&str, [f32; 2]) = ("title/dosis.png", [1996.0, 1600.0]);
 const CAPS: (&str, [f32; 2]) = ("ui/keycaps-deep-gray.svg", [768.0, 1280.0]);
 
 /// Windows in CSS pixels at a device pixel ratio: phones upright and
@@ -60,7 +63,12 @@ fn images(h: &Harness, atlases: &[(&str, [f32; 2])], out: &mut BTreeMap<String, 
         let key = ddi_shell::image_key(&image, scale);
         let mut texels = f32::INFINITY;
         if let Some((_, atlas)) = atlases.iter().find(|(s, _)| *s == &*image.source) {
-            let kept = atlas.map(|a| a / atlas[0].max(atlas[1]) * key.max_side as f32);
+            let longest = atlas[0].max(atlas[1]);
+            let side = match image.source.ends_with(".svg") {
+                true => key.max_side as f32,
+                false => longest.min(key.max_side as f32),
+            };
+            let kept = atlas.map(|a| a / longest * side);
             let [a, b, c, d, ..] = q.transform;
             let drawn = [a.hypot(b) * scale, c.hypot(d) * scale];
             texels = (kept[0] * (q.uv[2] - q.uv[0]) / drawn[0])
@@ -232,6 +240,64 @@ fn the_atlases_have_a_texel_for_each_pixel() {
             assert!(
                 (1.0..2.0).contains(&texels),
                 "{window:?} {source}: {side} a side, {texels} texels a pixel"
+            );
+        }
+    }
+}
+
+/// The controllers' art on a pad's hints and the credits' title: a texel
+/// for each pixel, or the whole file, and no larger than the sizes kept
+/// make of it.
+#[test]
+fn the_pads_art_and_the_credits_title_have_a_texel_for_each_pixel() {
+    use ddi_ui::controller_hints::{Cap, Family, Glyph};
+    struct Hints(Env);
+    impl ddi_ui::Screen for Hints {
+        fn build(&mut self, cx: &mut ddi_ui::Cx) -> ddi_actor::Actor {
+            let vp = cx.viewport().screen;
+            let zoom = if vp.width < vp.height {
+                (vp.width / 480.0).max(1.0)
+            } else {
+                1.0
+            };
+            let glyphs = (0..12).map(Glyph::Button).chain((0..16).map(Glyph::Dpad));
+            let mut c = Vec::new();
+            for glyph in glyphs {
+                for family in [Family::Generic, Family::Nintendo] {
+                    let cap = Keycap::Controller(Cap {
+                        family,
+                        glyph: glyph.clone(),
+                        side: None,
+                    });
+                    let name = format!("Pad{}", c.len());
+                    let (mut hint, _) = screens::key_hint(&self.0, &name, &[cap], "", cx);
+                    ddi_ui::look::call(&mut hint, "zoom", &[zoom]);
+                    c.push(hint);
+                }
+            }
+            ddi_actor::Actor::new(ddi_actor::Kind::Frame(c))
+        }
+    }
+    for window in WINDOWS {
+        let env = env();
+        for (what, source) in [
+            ("hints", CONTROLLERS),
+            ("credits", TITLE),
+        ] {
+            let mut h = harness(&env, window);
+            match what {
+                "hints" => h.push(Hints(env.clone())),
+                _ => h.push(sample::credits_screen(&env, &screens::credits::sample())),
+            }
+            h.run(1.0);
+            let mut drawn = BTreeMap::new();
+            images(&h, &[source], &mut drawn);
+            let (side, texels) = drawn[source.0];
+            println!("{window:?} {what}: {side} a side, {texels:.2} texels a pixel at least");
+            let whole = side == 2048;
+            assert!(
+                (texels >= 1.0 || whole) && texels < 2.0,
+                "{window:?} {what}: {side} a side, {texels} texels a pixel"
             );
         }
     }

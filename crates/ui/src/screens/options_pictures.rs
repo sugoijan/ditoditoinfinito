@@ -211,10 +211,74 @@ fn face_buttons(env: &Env, [w, h]: [f32; 2], family: crate::controller_hints::Fa
             glyph: Glyph::Button(button),
             side: None,
         });
-        let (mut a, _) = super::key_hint_prefixed(env, &format!("Face{n}"), &[cap], "", "", cx);
+        let (mut a, _) =
+            super::key_hint_prefixed(env, &format!("Face{n}"), &[cap], "", "", k.max(1.0), cx);
         call(&mut a, "zoom", &[k]);
         call(&mut a, "xy", &[gx * step, gy * step]);
         c.push(a);
     }
     frame("Pad", c)
+}
+
+#[cfg(test)]
+mod tests {
+    use ddi_actor::{Kind, Sprite};
+
+    use super::*;
+    use crate::controller_hints::{Family, LONGEST_CAP, SHEET, sheet_side};
+    use crate::look::{Look, Spec, named};
+
+    /// A look whose hints have one cap, on art of its own.
+    struct Caps;
+
+    impl Look for Caps {
+        fn component(&self, name: &str, _spec: &Spec) -> Option<Actor> {
+            let cap = || Kind::Sprite(Sprite::new(0, Vec::new(), [LONGEST_CAP; 2]));
+            let parts = || vec![named(cap(), "Extent"), named(cap(), "Cap0")];
+            (name == "KeyHint").then(|| frame("KeyHint", parts()))
+        }
+
+        fn image(&self, _name: &str) -> Option<&str> {
+            Some("caps")
+        }
+    }
+
+    /// The parts of the controllers' art under `a`, drawn at `zoom`: how
+    /// many, each asked for at the side it is drawn at.
+    fn parts_at_their_size(a: &mut Actor, zoom: f32, table: &crate::textures::TextureTable) -> usize {
+        let mut parts = 0;
+        super::super::sprites_mut(a, &mut |s| {
+            let Some(image) = table.source(s.texture).filter(|i| &*i.source == SHEET) else {
+                return;
+            };
+            let needs = sheet_side(s.frame_size[0].max(s.frame_size[1])) * zoom;
+            assert!(image.side >= needs, "{image:?}, needs {needs}");
+            parts += 1;
+        });
+        parts
+    }
+
+    /// The face buttons, drawn larger than a hint, and the controller of
+    /// Settings' home ask for the art at the size they are drawn.
+    #[test]
+    fn a_pads_pictures_ask_for_their_art_at_the_size_they_are_drawn() {
+        let env = Env::new(Rc::new(Caps), Rc::new(|s: &str| s.to_lowercase()));
+        // Sideways, and upright, whose layout is drawn larger.
+        for (screen, layout) in [([1280.0, 720.0], 1.0), ([844.0, 1827.0], 844.0 / 480.0)] {
+            let vp = ddi_actor::screen::Viewport::new(screen, screen, 1.0);
+            let table: Rc<std::cell::RefCell<crate::textures::TextureTable>> = Rc::default();
+            let mut cx = Cx::new(false, vp, 0.0, 0.0, None, table.clone());
+            let mut pad = face_buttons(&env, [280.0, 120.0], Family::Generic, &mut cx);
+            for hint in pad.children_mut() {
+                let zoom = hint.current().scale[0];
+                assert!(zoom > 1.5, "{zoom}");
+                assert_eq!(parts_at_their_size(hint, zoom * layout, &table.borrow()), 1);
+            }
+            let mut tile = super::super::options_home_art::controller(&env, "Pad", 75.6, [0.0; 2], &mut cx);
+            assert_eq!(parts_at_their_size(&mut tile, layout, &table.borrow()), 5);
+            let sides = table.borrow();
+            let largest = (1..=sides.len() as u32).filter_map(|i| sides.source(i)).map(|i| i.side);
+            assert!(largest.fold(0.0, f32::max) < 2.0 * sheet_side(LONGEST_CAP) * layout);
+        }
+    }
 }

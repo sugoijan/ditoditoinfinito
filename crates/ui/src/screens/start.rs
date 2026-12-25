@@ -220,7 +220,7 @@ impl StartScreen {
                 )
             });
         if let Some(source) = env.look.image("TitleMenu.Title") {
-            let texture = cx.texture(source, spec.size[0].max(spec.size[1]));
+            let texture = cx.atlas_texture(source, spec.size[0].max(spec.size[1]));
             super::sprites_mut(&mut title, &mut |s| s.texture = texture);
         }
         call(&mut title, "xy", &[w / 2.0, top + title_height / 2.0]);

@@ -689,7 +689,7 @@ impl CreditsRoll {
                         .unwrap_or_else(|| env.text(&name, &spec.text, 30.0, 700, "Text"));
                     title.name = "RollTitle".into();
                     if let Some(source) = env.look.image("TitleMenu.Title") {
-                        let texture = cx.texture(source, tw.max(th));
+                        let texture = cx.atlas_texture(source, tw.max(th) * self.zoom);
                         super::sprites_mut(&mut title, &mut |s| s.texture = texture);
                     }
                     call(&mut title, "xy", &[mid, y]);

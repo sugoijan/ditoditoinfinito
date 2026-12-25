@@ -44,6 +44,7 @@ use super::chooser::DrawFn;
 use super::data::OptionDef;
 use super::frame;
 use super::options_cards_art::{alpha, bar, piece};
+use crate::controller_hints;
 use crate::look::call;
 use crate::screen::Cx;
 
@@ -205,7 +206,12 @@ pub fn art(id: &str, rows: &[OptionDef]) -> Option<DrawFn> {
 
 /// A sprite of `source`'s cell `[u0, v0, u1, v1]`, `size` at `at`, tinted.
 fn cell(source: &str, side: f32, uv: [f32; 4], size: [f32; 2], at: [f32; 2], color: [f32; 4], cx: &mut Cx) -> Actor {
-    let mut s = Sprite::new(cx.texture(source, side), Vec::new(), size);
+    cell_of(cx.texture(source, side), uv, size, at, color)
+}
+
+/// [`cell`] of an image already asked for.
+fn cell_of(texture: u32, uv: [f32; 4], size: [f32; 2], at: [f32; 2], color: [f32; 4]) -> Actor {
+    let mut s = Sprite::new(texture, Vec::new(), size);
     s.custom = Some(uv);
     s.shape.hide_unloaded = true;
     let mut a = crate::look::named(Kind::Sprite(s), "");
@@ -345,19 +351,31 @@ const CONTROLLER_FACE: [f32; 2] = [140.0, 50.0];
 /// as the keycaps are (a lighter top face over a darker wall), with the
 /// controller hints' own D-pad and face buttons (`ui/controllers.png`)
 /// on it. Its height is `width` × [`controller_height`].
-pub(super) fn controller(name: &str, width: f32, at: [f32; 2], cx: &mut Cx) -> Actor {
+pub(super) fn controller(env: &Env, name: &str, width: f32, at: [f32; 2], cx: &mut Cx) -> Actor {
     let [bw, bh] = CONTROLLER_BOX;
     let k = width / bw;
     let place = |p: [f32; 2]| [at[0] + (p[0] - bw / 2.0) * k, at[1] + (p[1] - bh / 2.0) * k];
     let mut c = vec![cell("ui/controller.svg", width * 2.0, [0.0, 0.0, 1.0, 1.0], [width, bh * k], at, [1.0; 4], cx)];
-    let source = "ui/controllers.png";
     let d = 58.0 * k;
-    c.push(cell(source, 2048.0, pad_cell(12, 6), [d, d], place(CONTROLLER_DPAD), [1.0; 4], cx));
+    // At the side its largest part, the D-pad, needs in a layout drawn at
+    // the screen's zoom.
+    let zoom = super::narrow_fit(env, cx.viewport().screen).1;
+    let sheet = cx.atlas_texture(
+        controller_hints::SHEET,
+        controller_hints::sheet_side(d) * zoom,
+    );
+    c.push(cell_of(
+        sheet,
+        pad_cell(12, 6),
+        [d, d],
+        place(CONTROLLER_DPAD),
+        [1.0; 4],
+    ));
     // The face buttons in a tight diamond, as a controller has them.
     let b = 30.0 * k;
     let face = place(CONTROLLER_FACE);
     for (col, [dx, dy]) in [(0usize, [0.0, 1.0]), (1, [1.0, 0.0]), (2, [-1.0, 0.0]), (3, [0.0, -1.0])] {
-        c.push(cell(source, 2048.0, pad_cell(col, 0), [b, b], [face[0] + dx * b * 0.76, face[1] + dy * b * 0.76], [1.0; 4], cx));
+        c.push(cell_of(sheet, pad_cell(col, 0), [b, b], [face[0] + dx * b * 0.76, face[1] + dy * b * 0.76], [1.0; 4]));
     }
     frame(name, c)
 }
@@ -370,7 +388,13 @@ pub(super) fn controller_height() -> f32 {
 /// Controls: a controller over the arrow keys.
 fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     let bw = controller_width([w, h]);
-    let mut c = vec![controller("Controller", bw, [0.0, -h * 0.19 + bw * 0.12], cx)];
+    let mut c = vec![controller(
+        env,
+        "Controller",
+        bw,
+        [0.0, -h * 0.19 + bw * 0.12],
+        cx,
+    )];
     // The arrow keys as the footer's caps draw them: Up over Left, Down,
     // Right.
     use crate::keycaps::{Arrow, Keycap, KeyboardKey};
