@@ -18,8 +18,9 @@
 //!   for tests): [`PreloadProblem::Quota`], the plan falls back to Likely
 //!   next.
 //! - Where the browser keeps no files, or the library cannot be opened:
-//!   [`PreloadProblem::Refused`] before a file is fetched; a stage's song is read down the link when its time
-//!   comes, its chart and music kept in memory ([`hold`]).
+//!   [`PreloadProblem::Refused`] before a file is fetched; a stage's song
+//!   is read down the link when its time comes, its chart and music kept in
+//!   memory ([`hold`]).
 //! - `window.__DDI_ROOM_STORE` (tests): `{store, files, bytes}`.
 
 use std::cell::RefCell;
@@ -56,6 +57,11 @@ struct Held {
     share: String,
     files: BTreeMap<String, Blob>,
     stop: Stop,
+}
+
+/// Whether the song in memory is share `share`'s.
+fn holds(share: &str) -> bool {
+    HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share))
 }
 
 /// The song in memory let go, a file on its way stopped.
@@ -186,7 +192,7 @@ pub(crate) fn forget_store(store: &str) {
 /// Share `share`'s files deleted from room store `store` (its song left
 /// the list).
 pub(crate) async fn forget(store: &str, share: &str) {
-    if HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share)) {
+    if holds(share) {
         let_go();
     }
     KEPT.with_borrow_mut(|k| {
@@ -278,7 +284,7 @@ pub(crate) async fn hold(
     let (share, _) = crate::share::parse_song_id(song_id).ok_or(PreloadProblem::Download)?;
     let url = crate::share::file_url(song_id, file).ok_or(PreloadProblem::Download)?;
     let total = crate::share::file_size(song_id, file).unwrap_or(0) as f64;
-    if !HELD.with_borrow(|h| h.as_ref().is_some_and(|h| h.share == share)) {
+    if !holds(share) {
         let_go();
     }
     let stop = HELD.with_borrow_mut(|h| {
@@ -304,7 +310,10 @@ pub(crate) async fn hold(
 fn held(song_id: &str, file: &str) -> Option<Blob> {
     let (share, _) = crate::share::parse_song_id(song_id)?;
     let path = ddi_library::share::share_path(file);
-    HELD.with_borrow(|h| h.as_ref().filter(|h| h.share == share)?.files.get(&path).cloned())
+    HELD.with_borrow(|h| {
+        let h = h.as_ref().filter(|h| h.share == share)?;
+        h.files.get(&path).cloned()
+    })
 }
 
 /// File `file` of shared song `song_id` from the room's area, or held in
@@ -431,10 +440,12 @@ async fn share_in(
     store: &str,
     share: &str,
 ) -> Result<std::rc::Rc<crate::share::Share>, PreloadProblem> {
-    if has(store, share, SHARE_JSON) {
-        return crate::share::load(share).await.map_err(|e| share_unread(&e));
-    }
-    let Ok(db) = Db::open().await else {
+    let db = if has(store, share, SHARE_JSON) {
+        None
+    } else {
+        Db::open().await.ok()
+    };
+    let Some(db) = db else {
         return crate::share::load(share).await.map_err(|e| share_unread(&e));
     };
     let (loaded, text) = crate::share::load_text(share)

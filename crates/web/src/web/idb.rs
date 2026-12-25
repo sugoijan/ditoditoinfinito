@@ -494,9 +494,7 @@ impl Db {
             })?;
             if files {
                 // (The only `await` this loop may have: the module's docs.)
-                request_in(&tx, &asked)
-                    .await
-                    .map_err(|e| err(WRITING, e))?;
+                request_in(&tx, &asked).await.map_err(|e| err(WRITING, e))?;
             }
         }
         complete(&tx).await.map_err(|e| err(WRITING, e))
