@@ -1,7 +1,8 @@
 //! The dialogs on a phone: held upright each is zoomed as the screens
 //! under it are ([`super::compact_fit`]), its panel and its buttons on
 //! the screen; on its side, and in a tall window that is no phone's, it
-//! is drawn as laid out.
+//! is drawn as laid out, but a question and the folders' offer over a
+//! screen that is zoomed there too ([`super::dialog_fit`]).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -18,7 +19,7 @@ use super::select_dialogs::{
     ImportDialog, Manage, ManageDialog, NoticesDialog, PlaysDialog, ShareDialog, VolumeDialog,
 };
 use super::test_kit::env;
-use super::{COMPACT, DESIGN, compact_fit};
+use super::{COMPACT, DESIGN, Env, compact_fit, narrow_fit, sample};
 use crate::testing::Harness;
 use crate::{PointerKind, PointerPhase, Screen, TextMode};
 use ddi_actor::Drawn;
@@ -351,4 +352,145 @@ fn signing_in_fits_a_phone() {
     let make = || SignInDialog::new(env(), r.online.clone(), Dest::Home, Rc::default());
     // In a tall window it is zoomed as the multiplayer home under it is.
     assert_fits_in(make, &["Cancel", "Confirm"], &[SIDEWAYS]);
+}
+
+type Open = fn(&mut Harness, &Env);
+
+/// How much larger than laid out the button `name` of the dialog `dialog`
+/// opens is, over `screens` one on the other, the last at rest, in a
+/// window of `size`; and the two fits' zooms there.
+fn zoom_over(screens: &[Open], dialog: Open, name: &str, size: [f32; 2]) -> (f32, [f32; 2]) {
+    let design = if size == TALL { DESIGN } else { COMPACT };
+    let e = env();
+    let mut h = Harness::new(design, size, 1.0, TextMode::Own);
+    for screen in screens {
+        screen(&mut h, &e);
+        h.run(2.0);
+    }
+    dialog(&mut h, &e);
+    h.run(0.5);
+    let [_, top, _, bottom] = h.ui.bounds(name).expect(name);
+    let vp = h.ui.viewport().screen;
+    let fits = [compact_fit(&e, vp).1, narrow_fit(&e, vp).1];
+    ((bottom - top) / BUTTON, fits)
+}
+
+fn question(h: &mut Harness, e: &Env) {
+    let ask = ConfirmDialog::new(e.clone(), "Sure?", "It goes.", "Go", Rc::new(|_| {}));
+    assert!(h.ui.push_dialog(ask));
+}
+
+fn offer(h: &mut Harness, e: &Env) {
+    let folders = vec!["/Applications/ITGmania/Songs".into()];
+    let offer = FoldersOfferDialog::new(e.clone(), folders, Rc::new(|_, _| {}));
+    assert!(h.ui.push_dialog(offer));
+}
+
+fn sign_in(h: &mut Harness, e: &Env) {
+    use crate::state::online::{Dest, Platform};
+    let online = sample::online(Platform::Desktop);
+    let sign_in = SignInDialog::connecting(e.clone(), online, Dest::Home, "chat", None);
+    assert!(h.ui.push_dialog(sign_in));
+}
+
+fn start(h: &mut Harness, e: &Env) {
+    h.push(sample::start_screen(e, true));
+}
+
+fn home(h: &mut Harness, e: &Env) {
+    h.push(sample::multiplayer_screen(e));
+}
+
+fn editor(h: &mut Harness, e: &Env) {
+    h.push(sample::editor_screen(e, false));
+}
+
+fn select(h: &mut Harness, e: &Env) {
+    h.push(sample::select_screen(e, None));
+}
+
+fn settings(h: &mut Harness, e: &Env) {
+    h.push(sample::options_screen(e, None));
+}
+
+/// A question and the folders' offer are as large as the screen they open
+/// over: the start menu, the multiplayer home and the editor are zoomed
+/// in a tall window that is no phone's too, the others are not; whether
+/// the screen stands alone (the web) or over others (the desktop).
+#[test]
+fn a_question_is_as_large_as_the_screen_it_opens_over() {
+    use crate::state::room::RoomClient;
+    let screens: [(&str, Open, bool); 9] = [
+        ("start", start, true),
+        ("home", home, true),
+        ("editor", editor, true),
+        (
+            "room",
+            |h, e| h.push(sample::room_screen(e, RoomClient::shared(0, 1))),
+            false,
+        ),
+        ("select", select, false),
+        ("settings", settings, false),
+        ("results", |h, e| h.push(sample::results_screen(e)), false),
+        (
+            "calibration",
+            |h, e| h.push(sample::calibration_screen(e)),
+            false,
+        ),
+        (
+            "prompt",
+            |h, e| {
+                let step = crate::screens::prompt::PromptStep::Ready;
+                h.push(sample::prompt_screen(e, step));
+            },
+            false,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (under, screen, zoomed) in screens {
+        for (over, dialog, button) in [
+            ("question", question as Open, "Cancel"),
+            ("offer", offer, "Decline"),
+        ] {
+            for size in [TALL, UPRIGHT] {
+                for stack in [&[screen][..], &[start, screen], &[start, select, screen]] {
+                    let (drawn, fits) = zoom_over(stack, dialog, button, size);
+                    let zoom = fits[usize::from(zoomed)];
+                    if (drawn - zoom).abs() > 0.001 {
+                        let n = stack.len();
+                        wrong.push(format!(
+                            "{over} over {under} ({n}) at {size:?}: {drawn}, not {zoom}"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Also once a screen that was opened over it has closed again.
+#[test]
+fn a_question_is_as_large_as_the_screen_come_back_to() {
+    let back: Open = |h, _| {
+        h.key("Escape", "Escape");
+        h.run(2.0);
+    };
+    for (under, screen) in [("start", start as Open), ("home", home), ("editor", editor)] {
+        let stack = [screen, settings, back];
+        let (drawn, [_, narrow]) = zoom_over(&stack, question, "Cancel", TALL);
+        assert!((drawn - narrow).abs() < 0.001, "{under}: {drawn}");
+    }
+}
+
+/// The sign-in dialog is zoomed in any narrow window, whatever it opens
+/// over.
+#[test]
+fn signing_in_is_as_large_over_settings_as_over_the_multiplayer_home() {
+    for under in [home as Open, settings] {
+        for size in [TALL, UPRIGHT] {
+            let (drawn, [_, narrow]) = zoom_over(&[under], sign_in, "Cancel", size);
+            assert!((drawn - narrow).abs() < 0.001, "{size:?}: {drawn}");
+        }
+    }
 }

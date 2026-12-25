@@ -2828,6 +2828,10 @@ impl Screen for EditorScreen {
             }
         }
         self.refresh(root, cx);
+        // Back on top of a screen that said what it did: say it again.
+        if cx.is_current_screen() && self.env.state.borrow().screen != "editor" {
+            self.publish();
+        }
     }
 
     fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {

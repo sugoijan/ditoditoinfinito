@@ -69,7 +69,7 @@ impl Screen for FoldersOfferDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
-        let (screen, scale, _) = super::compact_fit(&self.env, cx.viewport().screen);
+        let (screen, scale) = super::dialog_fit(&self.env, cx.viewport().screen);
         let env = self.env.clone();
         let w = 600.0_f32.min(screen[0] - 32.0);
         let lines = self.lines(w - 48.0);

@@ -1114,6 +1114,21 @@ pub(crate) fn narrow_fit(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> ([f
     }
 }
 
+/// The layout size and zoom of a dialog drawn as large as the screen it
+/// opens over ([`ThemeState::screen`]; a question's, the folders'
+/// offer's): the start menu, the multiplayer home and the editor are laid
+/// out by [`narrow_fit`], every other screen by [`compact_fit`], as is a
+/// dialog over a screen that does not say its name.
+pub(crate) fn dialog_fit(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> ([f32; 2], f32) {
+    match env.state.borrow().screen.as_str() {
+        "start" | "multiplayer" | "editor" => narrow_fit(env, vp),
+        _ => {
+            let (size, zoom, _) = compact_fit(env, vp);
+            (size, zoom)
+        }
+    }
+}
+
 /// `input` to a layout drawn at `zoom` (a phone upright): pointers' moves
 /// and the wheel in the layout's pixels, so a list follows the finger one
 /// for one (places stay the screen's: the list finds its own through the
