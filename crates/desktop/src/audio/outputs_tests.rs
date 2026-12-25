@@ -79,6 +79,15 @@ impl Made {
         last.published.write(&r);
     }
 
+    /// The system's default is `o` now, and the system has moved the
+    /// stream opened last there itself.
+    pub(crate) fn reroute(&self, o: &Out) {
+        let mut s = self.state();
+        (s.default, s.moves) = (Some(o.id), true);
+        let (last, _) = s.last.as_ref().expect("a stream");
+        last.rerouted.store(true, Ordering::Relaxed);
+    }
+
     /// How many streams were asked for.
     pub(crate) fn opened(&self) -> usize {
         self.state().opened.len()

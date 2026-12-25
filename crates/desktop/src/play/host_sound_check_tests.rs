@@ -12,7 +12,7 @@ use ddi_ui::state::sound_check::Asked;
 use super::outputs_tests::Rig;
 use super::*;
 use crate::audio::Audio;
-use crate::audio::outputs_tests::{HEADSET, Made, Out, SPEAKERS, menus, system};
+use crate::audio::outputs_tests::{HEADSET, Made, Out, SPEAKERS, menus, second, system};
 use crate::shell::Shell;
 
 const SONGS: &str = "select";
@@ -203,7 +203,8 @@ fn a_run_whose_report_never_came_sets_nothing_of_the_one_that_reports() {
 
 /// The output says its delay only once the run is on: before its presses
 /// count, and it has the run's answer; among them, and nothing is kept of
-/// it, nor asked about less.
+/// it, nor asked about less. (The devices' watcher sees either as a device
+/// changed.)
 #[test]
 fn a_report_that_comes_among_the_presses_ends_the_run_as_a_changed_output() {
     let silent = Out {
@@ -239,6 +240,37 @@ fn a_report_that_comes_among_the_presses_ends_the_run_as_a_changed_output() {
             assert_eq!(answers, [(false, None, 0.0)]);
         }
         assert_eq!(again, !kept);
+    }
+}
+
+/// The system moves the sound to another output during the run, whether
+/// or not the first had said its delay: nothing is kept of either.
+#[test]
+fn a_run_moved_to_another_output_keeps_nothing() {
+    for silent in [false, true] {
+        let headset = Out { silent, ..HEADSET };
+        let made = system(&[headset, SPEAKERS], None);
+        let mut rig = game(&made, menus(&made), true, Some(0.150));
+        key(&mut rig, "Enter");
+        rig.until(|h| h.prompt_ready());
+        key(&mut rig, "Enter");
+        rig.until(|h| h.playing());
+        rig.play_for(3.0);
+        made.reroute(&SPEAKERS);
+        let Stage::Playing(_, play, _) = &mut rig.shell.play.stage else {
+            panic!("playing");
+        };
+        second(play.session.audio_mut());
+        let now = rig.shell.play.play_fingerprint().expect("running").id;
+        assert!(now.contains(":Speakers:"), "{now}");
+        rig.play_on();
+        let Some(PromptStep::Card { actions, .. }) = rig.shell.play.prompt_step() else {
+            panic!("{:?}", rig.shell.play.prompt_step());
+        };
+        assert!(actions.iter().any(|(id, _)| id == check_card::AGAIN));
+        for p in Settings::load().audio_profiles {
+            assert_eq!((p.asked, p.offset), (None, 0.0), "{}", p.id);
+        }
     }
 }
 

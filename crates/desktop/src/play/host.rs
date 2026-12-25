@@ -712,6 +712,18 @@ impl Host {
         }
     }
 
+    /// The devices looked at again (`Watcher::probe`): a change during a
+    /// play flags it.
+    pub fn devices_seen(
+        &mut self,
+        audio: Option<DeviceFingerprint>,
+        display: Option<DeviceFingerprint>,
+    ) {
+        if self.watcher.probe(audio, display) && self.playing() {
+            self.feed.borrow_mut().device_changed = true;
+        }
+    }
+
     /// A scene's play runs: drawn into a picture in its frame, the
     /// pointer the frame's.
     pub fn framed(&self) -> bool {
@@ -1564,6 +1576,8 @@ impl Host {
             counted: play.session.counted_on(),
             ended: ended.as_ref(),
         };
+        // The watcher takes a report that comes for another device.
+        let device_changed = device_changed && !ran.report_came();
         ddi_session::calibration::settle_check(
             check,
             &measured,

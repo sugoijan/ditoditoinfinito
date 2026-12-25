@@ -167,6 +167,12 @@ fn reports_late(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
     says_nothing(before) && !says_nothing(now) && path(&before.id) == path(&now.id)
 }
 
+/// Whether `now`, read after `before` in one run, is the same output: to a
+/// few milliseconds, or by its report come since.
+fn same_output(before: &DeviceFingerprint, now: &DeviceFingerprint) -> bool {
+    same_audio_device(&before.id, &now.id) || reports_late(before, now)
+}
+
 /// Whether plays on `a` and on `b` go by two profiles.
 fn apart(settings: &Settings, a: &DeviceFingerprint, b: &DeviceFingerprint) -> bool {
     let id = |o: &DeviceFingerprint| settings.audio_profile(&o.id).map(|p| &p.id);
@@ -209,6 +215,29 @@ pub struct Ran<'a> {
 }
 
 impl Ran<'_> {
+    /// Whether every reading is of one output, but for a report that had
+    /// not come at an earlier one.
+    fn on_one_output(&self) -> bool {
+        let read: Vec<_> = [self.began, self.counted, self.ended]
+            .into_iter()
+            .flatten()
+            .collect();
+        (read.iter().enumerate())
+            .all(|(i, now)| read[..i].iter().all(|before| same_output(before, now)))
+    }
+
+    /// Whether the output's report came during the run, and nothing else
+    /// about it changed: where the ids name the output (desktop's), what a
+    /// shell saw as another device was that report.
+    pub fn report_came(&self) -> bool {
+        let (Some(began), Some(ended)) = (self.began, self.ended) else {
+            return false;
+        };
+        self.on_one_output()
+            && reports_late(began, ended)
+            && !same_audio_device(&began.id, &ended.id)
+    }
+
     /// Whether the output's report came once presses counted. (Not one of
     /// a few milliseconds, which moves the measure by no more than that.)
     fn report_came_among_the_presses(&self) -> bool {

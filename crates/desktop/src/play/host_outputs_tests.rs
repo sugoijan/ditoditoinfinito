@@ -92,7 +92,7 @@ impl Rig {
     }
 
     /// The play stepped until it is over, a few milliseconds of its clock
-    /// at a time: waited for on the host's, at once on the rig's own.
+    /// at a time, the devices looked at each second as the shell does: waited for on the host's, at once on the rig's own.
     #[track_caller]
     pub(super) fn play_on(&mut self) {
         self.play_for(f64::INFINITY);
@@ -103,6 +103,7 @@ impl Rig {
     pub(super) fn play_for(&mut self, seconds: f64) {
         const STEP: std::time::Duration = std::time::Duration::from_millis(5);
         let began = self.now().0;
+        let mut look = began;
         while self.shell.play.playing() && self.now().0 - began < seconds {
             match &self.clock {
                 Some(c) => {
@@ -111,9 +112,13 @@ impl Rig {
                 None => std::thread::sleep(STEP),
             }
             let now = self.now();
-            self.shell
-                .play
-                .step_play(now, &mut self.shell.ui, &self.env);
+            let play = &mut self.shell.play;
+            play.step_play(now, &mut self.shell.ui, &self.env);
+            // Each second, the shell's look at the devices.
+            if now.0 >= look {
+                look += 1.0;
+                play.devices_seen(play.play_fingerprint(), play.display.clone());
+            }
             assert!(now.0 - began < HUNG.as_secs_f64(), "the play never ends");
         }
     }

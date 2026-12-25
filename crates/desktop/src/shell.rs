@@ -2182,9 +2182,7 @@ impl Shell {
             {
                 o.devices_changed();
             }
-            if self.play.watcher.probe(audio, display) && self.play.playing() {
-                self.play.feed.borrow_mut().device_changed = true;
-            }
+            self.play.devices_seen(audio, display);
         }
         self.play.watcher.checked.map(|c| c + crate::devices::EVERY)
     }
