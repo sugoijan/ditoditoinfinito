@@ -1402,8 +1402,11 @@ pages-sound-check-too-late = The sound seems to arrive very late here. Try other
 # say which, so do not write that the device changed.
 pages-sound-check-device-changed = Your sound changed on the way. Try again?
 
-# The sound output asked about was gone before the run, and the one in use
-# is known already (or not one to ask about), so nothing came of the run.
+# Nothing came of the run. Either the sound output asked about was gone
+# before it, and the one in use is known already (or not one to ask about);
+# or it is the very one asked about, which said its delay late (or said
+# another one), and by that the game knows it already. The game does not say
+# which, so do not write that the sound moved to another device.
 pages-sound-check-not-needed = Your sound is on a device that needs no check. Nothing was changed.
 
 # Shown with Show advanced options On, under the result.
