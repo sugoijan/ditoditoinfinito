@@ -360,6 +360,159 @@ mod tests {
         std::fs::remove_dir_all(&out).unwrap();
     }
 
+    /// What `script` writes, run under Node. Without Node it says so and
+    /// gives `None`, except on CI (`CI` set), where it fails.
+    fn under_node(script: &str) -> Option<Vec<u8>> {
+        use std::io::Write;
+        let child = std::process::Command::new("node")
+            .arg("-")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => {
+                assert!(
+                    std::env::var_os("CI").is_none(),
+                    "Node is needed on CI: {e}"
+                );
+                eprintln!("the loader's script not run: no Node ({e})");
+                return None;
+            }
+        };
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(script.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        Some(out.stdout)
+    }
+
+    /// Once the art has stopped, a resize of the window never starts it
+    /// again: not between its stop and the game letting its canvas go,
+    /// nor after, nor under the box that says the page cannot start. The
+    /// page's scripts, run under Node on a page of stand-ins whose timers
+    /// and frames run when the test says.
+    #[test]
+    fn a_resize_never_starts_the_stopped_art_again() {
+        let site = crate::repo_root().join("site");
+        let read = |name: &str| std::fs::read_to_string(site.join(name)).unwrap();
+        let table = serde_json::json!({
+            "shipped": ["en"], "en": {}, "first": {"en": {}}, "files": {},
+        });
+        let scripts = [
+            read("boot.js").replacen(LINES, &table.to_string(), 1),
+            read("boot-art-data.js"),
+            read("boot-art.js"),
+        ]
+        .join("\n");
+        let script = format!(
+            "const scripts = {};\n{}",
+            serde_json::Value::from(scripts),
+            r#"
+const page = () => {
+  let frames = [], timers = [];
+  const heard = {};
+  // Anything a canvas's context is asked: itself, but for the pixels.
+  const pixels = (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+  const context = new Proxy(() => {}, {
+    get: (_, name) => (name === "createImageData" ? pixels : context),
+    set: () => true,
+    apply: () => undefined,
+  });
+  const element = () => ({
+    width: 300, height: 150, style: {}, setAttribute() {}, getContext: () => context,
+    classList: { add() {}, remove() {} },
+  });
+  const elements = {};
+  const store = { getItem: () => null, setItem() {}, removeItem() {} };
+  const listeners = {
+    addEventListener: (name, f) => (heard[name] ??= new Set()).add(f),
+    removeEventListener: (name, f) => heard[name]?.delete(f),
+  };
+  const window = {
+    ...listeners, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    matchMedia: () => ({ matches: false }), localStorage: store, sessionStorage: store,
+    setTimeout: (f, ms) => timers.push([ms, f]),
+  };
+  const document = {
+    ...listeners, readyState: "loading", hidden: false, documentElement: {},
+    createElement: element, getElementById: (id) => (elements[id] ??= element()),
+  };
+  const outline = class { addPath() {} };
+  const matrix = class { translate() { return this; } };
+  new Function(
+    "window", "document", "location", "localStorage", "navigator", "getComputedStyle",
+    "requestAnimationFrame", "cancelAnimationFrame", "Path2D", "DOMMatrix", scripts,
+  )(
+    window, document, { hash: "" }, store, { languages: ["en"] },
+    () => ({ getPropertyValue: () => "" }),
+    (f) => frames.push(f), () => (frames = []), outline, matrix,
+  );
+  heard.DOMContentLoaded.forEach((f) => f());
+  // Ten of the browser's frames: how many the art drew.
+  const drew = () => {
+    const before = window.__DDI_ART.cost.frames;
+    for (let i = 0; i < 10; i++) for (const f of frames.splice(0)) f();
+    return window.__DDI_ART.cost.frames - before;
+  };
+  return {
+    boot: window.__DDI_BOOT,
+    canvas: elements["boot-canvas"],
+    resized: () => ((heard.resize ?? []).forEach((f) => f()), drew()),
+    // The timers up to `ms` long, in their order.
+    after(ms) {
+      timers.sort((a, b) => a[0] - b[0]);
+      while (timers.length && timers[0][0] <= ms) timers.shift()[1]();
+    },
+  };
+};
+const said = {};
+{
+  const p = page();
+  said.loading = p.resized();
+  p.boot.ready();
+  p.after(1000);
+  said.stopped = p.resized();
+  p.boot.letGo();
+  said.gone = p.resized();
+  said.canvas = [p.canvas.width, p.canvas.height];
+}
+{
+  // Let go before its own timer stopped it.
+  const p = page();
+  p.boot.ready();
+  p.boot.letGo();
+  said.early = p.resized();
+}
+{
+  const p = page();
+  p.boot.fail("blocked", "update", "update");
+  said.blocked = p.resized();
+}
+process.stdout.write(JSON.stringify(said));
+"#
+        );
+        let Some(out) = under_node(&script) else {
+            return;
+        };
+        let said: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(
+            said,
+            serde_json::json!({
+                "loading": 10, "stopped": 0, "gone": 0, "canvas": [0, 0], "early": 0, "blocked": 0,
+            })
+        );
+    }
+
     /// The loader's choice of language (`site/boot.js`'s `chooseLanguage`,
     /// between its `language-choice` marks) on every case of
     /// `locales/system-language-cases.txt`, run under Node: the game's
@@ -367,11 +520,8 @@ mod tests {
     /// `the_game_chooses_each_case_s_language`), so the loader says its
     /// lines in the language the game will speak. Given the languages
     /// there are and the shipped ones as `minify-boot` puts them in.
-    /// Without Node it says so and passes, except on CI (`CI` set), where
-    /// it fails.
     #[test]
     fn the_loader_chooses_each_case_s_language() {
-        use std::io::Write;
         let root = crate::repo_root();
         let js = std::fs::read_to_string(root.join("site/boot.js")).unwrap();
         let begin = js.find("// language-choice: begin").expect("boot.js's begin mark");
@@ -413,36 +563,10 @@ mod tests {
             serde_json::json!(tags),
             lines["shipped"],
         );
-        let child = std::process::Command::new("node")
-            .arg("-")
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn();
-        let mut child = match child {
-            Ok(c) => c,
-            Err(e) => {
-                assert!(
-                    std::env::var_os("CI").is_none(),
-                    "Node is needed on CI: {e}"
-                );
-                eprintln!("the loader's language cases not run: no Node ({e})");
-                return;
-            }
+        let Some(out) = under_node(&script) else {
+            return;
         };
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(script.as_bytes())
-            .unwrap();
-        let out = child.wait_with_output().unwrap();
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let chosen: Vec<String> = serde_json::from_slice(&out.stdout).unwrap();
+        let chosen: Vec<String> = serde_json::from_slice(&out).unwrap();
         assert_eq!(chosen.len(), wants.len());
         for ((line, want), chosen) in wants.iter().zip(&chosen) {
             assert_eq!(chosen, want, "{line}");
